@@ -2,7 +2,7 @@
     // 編集中のデッキが各時代の禁止・制限を通るかの一覧表示
     import { SvelteSet } from "svelte/reactivity"
     import { ERAS } from "../../../../shared/deckEra"
-    import { regulationProblems } from "../../../../shared/rules/regulation"
+    import { eraHasBanlist, regulationProblems } from "../../../../shared/rules/regulation"
     import { cardStore } from "../state/cards.svelte"
     import { deckCards } from "../state/deck.svelte"
 
@@ -16,8 +16,8 @@
         return ERAS.map((era, i) => ({
             era: i,
             heading: era.heading,
-            problems: regulationProblems(cards, { from: null, to: i, banlist: true }),
-        }))
+            problems: eraHasBanlist(i) ? regulationProblems(cards, { from: null, to: i, banlist: true }) : null,
+        })).filter((r): r is typeof r & { problems: string[] } => r.problems !== null)
     })
 
     const passCount = $derived(rows.filter((r) => r.problems.length === 0).length)

@@ -6,9 +6,10 @@
         COST_CHIP_MAX, filters, filterColors, filterTypes, filterCosts, filterFlags,
         filterSeries, filterKeywords, filterFamilies, filterNotes,
     } from "../state/filters.svelte"
-    import { MERGED_SERIES_LABELS, seriesByEra, seriesGroupOf, seriesLabel } from "../logic/series"
+    import { seriesByEra, seriesGroupOf } from "../logic/series"
     import { FAMILY_GROUPS, familyColors } from "../logic/families"
     import { keywordFilterLabel, ownedKeywordsOf } from "../logic/keywords"
+    import { effectBadgeKind, type EffectBadgeKind } from "../../effectText"
     import { hasActiveFilter } from "../logic/filterState"
     import { createFavoriteList, deleteFavoriteList, favoriteCardCount, favoriteLists, renameFavoriteList } from "../state/favorites.svelte"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
@@ -76,6 +77,7 @@
         draftMention = false
     }
 
+    const BADGE_ORDER: readonly EffectBadgeKind[] = ["burst", "sburst", "utrigger", "accel", "seal", "brave", "condition", "keyword"]
     const COLORS = [["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"]] as const
     const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
     const COSTS = Array.from({ length: COST_CHIP_MAX + 1 }, (_, i) => i)
@@ -107,15 +109,16 @@
         }
         for (const set of cardStore.mentionedKeywords.values()) for (const kw of set) keywords.add(kw)
         for (const set of cardStore.mentionedFamilies.values()) for (const f of set) families.add(f)
-        const sItem = (v: string) => ({ value: v, text: MERGED_SERIES_LABELS[v] ?? (seriesLabel(v) === "" ? v : `${v} ${seriesLabel(v)}`) })
-        const all = Array.from(series).sort()
-        const seriesGroups: PickerGroup[] = seriesByEra(all).map((g) => ({ heading: g.heading, items: g.series.map((v, i) => ({ ...sItem(v), newLine: v.startsWith("SD") && g.series[i - 1]?.startsWith("BS") === true })) }))
-        const keywordGroups: PickerGroup[] = [
-            { heading: null, items: Array.from(keywords).sort().map((kw) => ({ value: kw, text: keywordFilterLabel(kw) })) },
-        ]
+        const seriesGroups: PickerGroup[] = seriesByEra(Array.from(series))
+        // カードの文と同じ札で出す。札の種類ごとにまとめ、中は五十音順
+        const keywordItems = Array.from(keywords)
+            .map((kw) => ({ value: kw, text: keywordFilterLabel(kw), badge: effectBadgeKind(keywordFilterLabel(kw)) }))
+            .sort((a, b) => BADGE_ORDER.indexOf(a.badge) - BADGE_ORDER.indexOf(b.badge) || a.text.localeCompare(b.text, "ja"))
+        const keywordGroups: PickerGroup[] = [{ heading: null, items: keywordItems }]
         const color = familyColors(cardStore.cards, families)
         const familyGroups: PickerGroup[] = FAMILY_GROUPS.map(([key, label]) => ({
             heading: label,
+            color: key,
             items: Array.from(families)
                 .filter((f) => color.get(f) === key)
                 .sort((a, b) => a.localeCompare(b, "ja"))
