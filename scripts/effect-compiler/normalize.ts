@@ -106,8 +106,47 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション timedEffect の count:1 は省略に等しい",
         evidence: "server/src/logic/actions/timedEffect.ts:1273 `(action.count ?? 1)`・:866 `typeof action.count === \\\"number\\\" ? action.count : 1`（count:1 と省略は同じ1体分として読む）",
         apply: (e) => {
+            const normAction = (a: unknown): void => {
+                if (!a || typeof a !== "object") return
+                const obj = a as Record<string, unknown>
+                if (obj.type === "timedEffect" && obj.count === 1) delete obj.count
+                if (obj.type === "sequence" && Array.isArray(obj.actions)) {
+                    for (const sub of obj.actions) normAction(sub)
+                }
+            }
+            normAction(e.action)
+        },
+    },
+    {
+        id: "bpminus-count-1",
+        what: "アクション bpMinus の count:1 は省略に等しい",
+        evidence: "server/src/logic/actions/buff.ts:82 `(action.count ?? 1)`（count:1 と省略は同じ1体分として読む）",
+        apply: (e) => {
             const action = e.action as Record<string, unknown> | undefined
-            if (action?.type === "timedEffect" && action.count === 1) delete action.count
+            if (action?.type === "bpMinus" && action.count === 1) delete action.count
+        },
+    },
+    {
+        id: "removecores-target-one",
+        what: "アクション removeCores の target:\"one\"・（1体指定のときの）targets:1 は省略に等しい",
+        evidence: "server/src/logic/actions/removeCores.ts:405-409 defaultTarget（from が spirit/field/nexus を含むとき既定は \"one\"）・:760 `const picks = action.targets ?? 1`",
+        apply: (e) => {
+            const action = e.action as Record<string, unknown> | undefined
+            if (action?.type !== "removeCores") return
+            const from = (action.from as string[] | undefined) ?? ["spirit"]
+            const hasUnit = from.includes("spirit") || from.includes("field") || from.includes("nexus")
+            if (hasUnit && action.target === "one") delete action.target
+            if (hasUnit && action.target === undefined && action.targets === 1) delete action.targets
+        },
+    },
+    {
+        id: "pick-color-single-element",
+        what: "moveCards の pick.color の1要素配列は文字列と同じ意味",
+        evidence: "server/src/logic/actions/revealAction.ts:120 `Array.isArray(pick.color) ? pick.color : [pick.color]`",
+        apply: (e) => {
+            const action = e.action as Record<string, unknown> | undefined
+            const pick = action?.pick as Record<string, unknown> | undefined
+            if (pick && Array.isArray(pick.color) && pick.color.length === 1) pick.color = pick.color[0]
         },
     },
     {

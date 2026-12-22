@@ -44,10 +44,38 @@ const RULES: VerbRule[] = [
     },
 ]
 
+const EXTENDED_BP_RULES: VerbRule[] = [
+    {
+        id: "verb.bpMinus",
+        source: "BS19 以降の「このターンの間、相手のスピリット(N体/すべて)をBP-Nする。」（BS19-049・BS19-109・BS19-X05・BS39-X05）の手書きが bpMinus",
+        example: { cardId: "BS19-049", text: "このターンの間、相手のスピリット1体をBP-2000する。" },
+        match(clause, ctx) {
+            const prefix = readPrefix(clause, ctx)
+            if (!prefix) return null
+            if ("kind" in prefix.duration || prefix.duration.duration !== "turn") return null
+            const t = prefix.target
+            if (!t || t.ref !== undefined || t.target !== undefined || t.side !== undefined || t.anySide) return null
+            const m = prefix.rest.replace(/^、/, "").match(/^BP-(\d+)する。$/)
+            if (!m) return null
+            const action: Extract<EffectAction, { type: "bpMinus" }> = { type: "bpMinus", amount: Number(m[1]) }
+            if (t.all) {
+                if (prefix.amount?.countCounter) return null // 動的な全体BP-は lendSelfThisTurn + aura で書く（BS35-X05）
+                action.all = true
+            } else {
+                if (t.count === undefined) return null
+                action.count = t.count
+            }
+            if (t.filter) action.filter = t.filter
+            if (prefix.amount?.countCounter) action.countCounter = prefix.amount.countCounter
+            return { action }
+        },
+    },
+]
+
 export const BP_RULES: VerbRule[] = RULES
 
 export const parseBp = (clause: string, ctx: ParseContext): Parsed<EffectAction> | null => {
-    const hits = RULES.map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
+    const hits = [...RULES, ...EXTENDED_BP_RULES].map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
     if (hits.length !== 1) return null
     return { value: hits[0]!.m!.action, rest: "", consumed: clause.length, rule: hits[0]!.r.id }
 }

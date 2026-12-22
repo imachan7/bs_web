@@ -60,10 +60,73 @@ const RULES: VerbRule[] = [
     },
 ]
 
+const TRASH_COLOR_WORDS: Record<string, "red" | "purple" | "green" | "white" | "yellow" | "blue"> = {
+    赤: "red",
+    紫: "purple",
+    緑: "green",
+    白: "white",
+    黄: "yellow",
+    青: "blue",
+}
+
+const TRASH_CARD_TYPES: Record<string, "spirit" | "magic" | "brave" | "nexus"> = {
+    スピリット: "spirit",
+    マジック: "magic",
+    ブレイヴ: "brave",
+    ネクサス: "nexus",
+}
+
+const EXTENDED_RETURN_RULES: VerbRule[] = [
+    {
+        id: "verb.returnDeckBottom",
+        source: "BS04-104 など「デッキの下に戻す」の手書きが return to:\"deckBottom\" + count",
+        example: { cardId: "BS04-104", text: "相手のスピリット2体を好きな順番でデッキの下に戻す。" },
+        match(clause, ctx) {
+            const prefix = readPrefix(clause, ctx)
+            if (!prefix) return null
+            const t = prefix.target
+            if (!t || t.ref !== undefined || t.count === undefined || t.side === "both") return null
+            const m = prefix.rest.replace(/^、/, "").match(/^(?:相手の|自分の)?(?:好きな順番で)?デッキの下に戻す。$/)
+            if (!m) return null
+            const action: EffectAction = { type: "return", to: "deckBottom", count: t.count }
+            if (t.filter) action.filter = t.filter
+            if (t.all) action.all = true
+            if (t.anySide) action.anySide = true
+            if (t.side === "own") action.side = "own"
+            if (t.nexus) action.nexus = t.nexus
+            if (t.target === "self") action.target = "self"
+            if (prefix.amount?.countCounter) action.countCounter = prefix.amount.countCounter
+            return { action }
+        },
+    },
+    {
+        id: "verb.returnFromTrash",
+        source: "BS01-014・BS02-072・BS03-123・BS04-083・BS35-046 の手書きが moveCards from:\"trash\" dest:\"hand\" pick",
+        example: { cardId: "BS01-014", text: "自分のトラッシュにあるスピリットカード1枚を手札に戻す。" },
+        match(clause, ctx) {
+            const prefix = readPrefix(clause, ctx)
+            if (!prefix || prefix.target || !("kind" in prefix.duration) || prefix.amount) return null
+            const m = prefix.rest.match(
+                /^自分のトラッシュにある、?(?:系統：「([^」]+)」((?:\/「[^」]+」)*)を持つ)?(?:(赤|紫|緑|白|黄|青)の)?(スピリット|マジック|ブレイヴ|ネクサス)カード(?:(\d+)枚|すべて)を(?:選んで)?手札に戻す。$/,
+            )
+            if (!m) return null
+            const cardType = TRASH_CARD_TYPES[m[4]!]!
+            const pick: { cardType: "spirit" | "magic" | "brave" | "nexus"; family?: string | string[]; color?: "red" | "purple" | "green" | "white" | "yellow" | "blue" } = { cardType }
+            if (m[1]) {
+                const extra = [...(m[2] ?? "").matchAll(/「([^」]+)」/g)].map((x) => x[1]!)
+                pick.family = extra.length === 0 ? m[1] : [m[1], ...extra]
+            }
+            if (m[3]) pick.color = TRASH_COLOR_WORDS[m[3]!]!
+            const count: number | "all" = m[5] ? Number(m[5]) : "all"
+            return { action: { type: "moveCards", from: "trash", count, dest: "hand", pick } }
+        },
+    },
+]
+
 export const RETURN_RULES: VerbRule[] = RULES
 
 export const parseReturnCard = (clause: string, ctx: ParseContext): Parsed<EffectAction> | null => {
-    const hits = RULES.map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
+    const hits = [...RULES, ...EXTENDED_RETURN_RULES].map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
     if (hits.length !== 1) return null
     return { value: hits[0]!.m!.action, rest: "", consumed: clause.length, rule: hits[0]!.r.id }
 }

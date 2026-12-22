@@ -173,9 +173,10 @@ const RULES: VerbRule[] = [
                 form = "perSpirit"
                 count = Number(m[1])
                 to = trash ? "trash" : "reserve"
-            } else if ((m = rest.match(/^のコア(\d+)個を相手の(?:リザーブ|トラッシュ)に置く。$/))) {
-                // 「相手のスピリットのコア1個を」（個体を数えない。BS10-020・BS15-013 の 2件とも target:"spread"）
-                form = "spread"
+            } else if ((m = rest.match(/^のコア(\d+)個を、?相手の(?:リザーブ|トラッシュ)に置く。$/))) {
+                // 「相手のスピリットのコア1個を」（個体を数えない。BS10-020・BS15-013 の 2件とも target:"spread"）。
+                // 「相手のスピリット1体のコアN個を」（個体を数え、につきが無い形。BS02-021・BS10-066・BS36-014・BS37-013）は single
+                form = t?.count !== undefined && !prefix.amount?.countCounter ? "single" : "spread"
                 count = Number(m[1])
                 to = trash ? "trash" : "reserve"
             } else if ((m = rest.match(/^の上のコア(\d+)個ずつを相手の(?:リザーブ|トラッシュ)に置く。$/))) {
@@ -211,6 +212,8 @@ const RULES: VerbRule[] = [
             if (form === "allEach" && !(t?.all && spiritCount !== undefined)) return null
             const action: EffectAction = { type: "removeCores", count: 0 }
             if (t?.filter) action.filter = t.filter
+            // removeCores.ts:60 — from 省略時の既定 ["spirit"] はアルティメットを含まないため、ultimate を対象に含むときは ["field"] を明示する
+            if (t?.filter?.kinds?.includes("ultimate")) action.from = ["field"]
             if (t?.side === "own") action.side = "own"
             if (t?.anySide) action.side = t.all ? "both" : "any"
             if (to === "trash") action.to = "trash"

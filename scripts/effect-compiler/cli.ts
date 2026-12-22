@@ -42,7 +42,7 @@ type CardAudit = {
 }
 
 function auditCard(card: CardData, set: string): CardAudit {
-    const result = compileCard({ cardId: card.cardId, type: card.type, effect: card.effect })
+    const result = compileCard({ cardId: card.cardId, type: card.type, effect: card.effect, colors: card.colors })
     const packingProblem = checkPacking(card.effect, result)
     // 合体条件の行は効果ではないため CompileResult の外で braveCondition 欄と照合する。
     // 一致した行は「読めた」扱いに数え、それ以外は読めなかった所のまま（§5.1 の数え方）
@@ -145,7 +145,7 @@ function runDraft(cardId: string): void {
         process.exitCode = 1
         return
     }
-    const result = compileCard({ cardId: card.cardId, type: card.type, effect: card.effect })
+    const result = compileCard({ cardId: card.cardId, type: card.type, effect: card.effect, colors: card.colors })
     const entries = result.entries.map((e, i) => ({ id: `${card.cardId}-e${i + 1}`, ...e.effect, spans: e.spans, rules: e.rules }))
     console.log(JSON.stringify({ cardId: result.cardId, entries, unparsed: result.unparsed, ignored: result.ignored }, null, 2))
 }

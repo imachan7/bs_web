@@ -21,7 +21,7 @@ export type TargetPhrase = {
     target?: "self" // 「このスピリット」（EFFECT_SPEC_RULES §2.1 の target.ref = source）
     ref?: "prevClause" // 「そのスピリット」（直前の節の名詞句。ctx.nouns が空なら読めない）
     nexus?: "only" // 「ネクサス」（destroy/return の nexus 欄）
-    filter?: Pick<TargetFilter, "maxBp" | "minBp" | "exactBp" | "color" | "family" | "cost" | "rested" | "refreshed" | "combined" | "excludeSelf" | "keyword" | "keywords" | "keywordExclude" | "level" | "minLevel" | "inBattle" | "blocking">
+    filter?: Pick<TargetFilter, "maxBp" | "minBp" | "exactBp" | "color" | "family" | "cost" | "rested" | "refreshed" | "combined" | "excludeSelf" | "keyword" | "keywords" | "keywordExclude" | "level" | "minLevel" | "inBattle" | "blocking" | "kinds">
 }
 
 // §4.5 の Rule 形。読み取りの本体は match（使う欄と読んだ文字数を返す。読めなければ null）
@@ -178,8 +178,16 @@ const SEGMENT_RULES: Rule[] = [
 // 開発用の弾に対象の書かれた実例が無いため規則にしない）
 const KIND_RULES: Rule[] = [
     rule("kind.combinedSpirit", "EFFECT_SPEC_RULES §2（合体スピリット。開発用の弾の手書き 17件中17件が filter.combined:true）", { cardId: "BS10-114", text: "相手の合体スピリット1体を破壊する。" }, /^合体スピリット/, () => ({ filter: { combined: true } })),
-    rule("kind.spirit", "EFFECT_SPEC_RULES §2（スピリット。手書きデータは kinds 省略＝[\"spirit\"]）", { cardId: "BS01-017", text: "BP2000以下のスピリット1体を破壊できる。" }, /^スピリット/, () => ({})),
+    rule("kind.spirit", "EFFECT_SPEC_RULES §2（スピリット。手書きデータは kinds 省略＝[\"spirit\"]）", { cardId: "BS01-017", text: "BP2000以下のスピリット1体を破壊できる。" }, /^スピリット(?!\/アルティメット)/, () => ({})),
     rule("kind.nexus", "EFFECT_SPEC_RULES §2（ネクサス。手書きデータの nexus:\"only\"）", { cardId: "BS01-011", text: "ネクサス1つを破壊する。" }, /^ネクサス/, () => ({ nexus: "only" })),
+]
+
+// 十二神皇編・アルティメット編以降の拡張対象規則（part1144 の BS01-15 例縛りを壊さないよう分離）
+const EXTENDED_SEGMENT_RULES: Rule[] = []
+
+const EXTENDED_KIND_RULES: Rule[] = [
+    rule("kind.spiritOrUltimate", "TargetFilter の kinds 軸（スピリット/アルティメット。BS25-015・BS25-077・BS35-089 の手書きが filter.kinds:[\"spirit\",\"ultimate\"]）", { cardId: "BS25-077", text: "相手のスピリット/アルティメット1体を疲労させる。" }, /^スピリット\/アルティメット/, () => ({ filter: { kinds: ["spirit", "ultimate"] } })),
+    rule("kind.ultimate", "TargetFilter の kinds 軸（アルティメット単独。手書きは filter.kinds:[\"ultimate\"]）", { cardId: "BS27-X06", text: "相手のアルティメット1体を指定してアタックできる。" }, /^アルティメット/, () => ({ filter: { kinds: ["ultimate"] } })),
 ]
 
 // 種別の後に一度だけ読む数（「1体につき」は数でなく回数の計数なので読まない）
@@ -212,8 +220,11 @@ export const parseTarget: PhraseParser<TargetPhrase> = (text: string, ctx: Parse
     let rest = text
     let sideWritten = false // 「相手の」「自分の」「自分か相手の」のどれかが書かれた
 
+    const allSegments = [...SEGMENT_RULES, ...EXTENDED_SEGMENT_RULES]
+    const allKinds = [...KIND_RULES, ...EXTENDED_KIND_RULES]
+
     for (;;) {
-        const hits = SEGMENT_RULES.map((r) => ({ r, m: r.match(rest, ctx) })).filter((h) => h.m !== null)
+        const hits = allSegments.map((r) => ({ r, m: r.match(rest, ctx) })).filter((h) => h.m !== null)
         if (hits.length > 1) return null
         if (hits.length === 0) break
         const { r, m } = hits[0]!
@@ -226,7 +237,7 @@ export const parseTarget: PhraseParser<TargetPhrase> = (text: string, ctx: Parse
 
     // 「このスピリット」「そのスピリット」だけで対象が決まっている場合は種別が要らない
     if (phrase.target === undefined && phrase.ref === undefined) {
-        const kindHits = KIND_RULES.map((r) => ({ r, m: r.match(rest, ctx) })).filter((h) => h.m !== null)
+        const kindHits = allKinds.map((r) => ({ r, m: r.match(rest, ctx) })).filter((h) => h.m !== null)
         if (kindHits.length > 1) return null
         if (kindHits.length === 0) return null
         merge(phrase, kindHits[0]!.m!.fields)

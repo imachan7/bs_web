@@ -5,8 +5,8 @@
 // 1エントリにする。読めなければ従来どおりブロック全体を unparsed（部分的に読めた結果を出さない）。
 // 2文以上の本文は単位E で扱うため unparsed のまま。§5.2 の敷き詰め（entries の spans・unparsed・
 // ignored で効果文の全文字がちょうど1回覆われる）は checkPacking が機械的に保証する
-import type { EffectAction } from "../../server/src/type"
-import type { Block, CompileCard, CompileResult, Span } from "./types"
+import type { Color, EffectAction } from "../../server/src/type"
+import type { Block, CardInput, CompileCard, CompileResult, Span } from "./types"
 import { splitBlocks } from "./blocks"
 import { compileKeywordBlock } from "./keywords"
 import { kindForBlock } from "./kinds"
@@ -500,11 +500,170 @@ function compileSingleBlock(
     return compileKeywordBlock(effect, block)
 }
 
+const ACCEL_COLORS: Record<string, Color> = {
+    赤: "red",
+    紫: "purple",
+    緑: "green",
+    白: "white",
+    黄: "yellow",
+    青: "blue",
+}
+
+const ACCEL_TAIL_RE = /\n?この効果発揮後、このカードはオープンして手元に置く。$/
+
+function parseAccelCost(param: string, colors: readonly Color[] | undefined): { pay: number; reduction: Color[] } | string {
+    const m = /^コスト(\d+)\(([^)]+)\)$/.exec(param)
+    if (!m) return `【アクセル】のコスト指定「${param}」が読めない`
+    const pay = Number(m[1])
+    const inner = m[2]!
+    if (/^\d+$/.test(inner)) {
+        const n = Number(inner)
+        if (n === 0) return { pay, reduction: [] }
+        if (!colors || colors.length !== 1) return "【アクセル】の軽減色が省略されているがカード色が1色に決まらない"
+        return { pay, reduction: Array.from({ length: n }, () => colors[0]!) }
+    }
+    if (/^(?:(?:赤|紫|緑|白|黄|青)\d+)+$/.test(inner)) {
+        const reduction: Color[] = []
+        for (const cm of inner.matchAll(/(赤|紫|緑|白|黄|青)(\d+)/g)) {
+            const col = ACCEL_COLORS[cm[1]!]!
+            const n = Number(cm[2])
+            for (let k = 0; k < n; k++) reduction.push(col)
+        }
+        return { pay, reduction }
+    }
+    return `【アクセル】の軽減指定「${inner}」が読めない`
+}
+
+function isEmptyTimingOnlyBlock(effect: string, b: Block): boolean {
+    return (
+        (b.timing === "flash" || b.timing === "main") &&
+        b.levels === null &&
+        b.heading === null &&
+        b.keywords.length === 0 &&
+        !b.whileCombined &&
+        b.burst === null &&
+        effect.slice(b.body.start, b.body.end).trim() === ""
+    )
+}
+
+function isEmptyAccelKeywordBlock(effect: string, b: Block, allowTiming: boolean): boolean {
+    return (
+        (allowTiming ? b.timing === "flash" || b.timing === "main" : b.timing === null) &&
+        b.levels === null &&
+        b.heading === null &&
+        !b.whileCombined &&
+        b.burst === null &&
+        b.keywords.length === 1 &&
+        b.keywords[0]!.name === "アクセル" &&
+        b.keywords[0]!.param !== null &&
+        effect.slice(b.body.start, b.body.end).trim() === ""
+    )
+}
+
+// 【アクセル】の見出し群（フラッシュ：\n【アクセル：…】\n(注釈)\n本文 または メイン【アクセル：…】\n(注釈)\n本文）をまとめてコンパイルする
+function tryCompileAccel(
+    card: CardInput,
+    blocks: Block[],
+    i: number,
+): { consumed: number; entries: CompileResult["entries"] } | { consumed: number; unparsed: CompileResult["unparsed"] } | null {
+    let timing: "flash" | "main"
+    let param: string
+    let bodyBlock: Block
+    let headerBlocks: Block[]
+    let consumed: number
+
+    if (
+        i + 2 < blocks.length &&
+        isEmptyTimingOnlyBlock(card.effect, blocks[i]!) &&
+        isEmptyAccelKeywordBlock(card.effect, blocks[i + 1]!, false) &&
+        blocks[i + 2]!.header === null
+    ) {
+        timing = blocks[i]!.timing!
+        param = blocks[i + 1]!.keywords[0]!.param!
+        bodyBlock = blocks[i + 2]!
+        headerBlocks = [blocks[i]!, blocks[i + 1]!]
+        consumed = 3
+    } else if (
+        i + 1 < blocks.length &&
+        isEmptyAccelKeywordBlock(card.effect, blocks[i]!, true) &&
+        blocks[i + 1]!.header === null
+    ) {
+        timing = blocks[i]!.timing!
+        param = blocks[i]!.keywords[0]!.param!
+        bodyBlock = blocks[i + 1]!
+        headerBlocks = [blocks[i]!]
+        consumed = 2
+    } else {
+        return null
+    }
+
+    const failAll = (headerReason: string, bodyReason: string) => ({
+        consumed,
+        unparsed: [
+            ...headerBlocks.map((hb) => ({ span: hb.span, text: card.effect.slice(hb.span.start, hb.span.end), reason: headerReason })),
+            { span: bodyBlock.span, text: card.effect.slice(bodyBlock.span.start, bodyBlock.span.end), reason: bodyReason },
+        ],
+    })
+
+    if (card.type !== "spirit") return failAll("【アクセル】はスピリット以外は未対応", "【アクセル】はスピリット以外は未対応")
+
+    const costParsed = parseAccelCost(param, card.colors)
+    if (typeof costParsed === "string") return failAll(costParsed, "【アクセル】のコストが読めないため保留")
+
+    const rawBody = card.effect.slice(bodyBlock.body.start, bodyBlock.body.end).replace(/^\n+/, "").replace(/\n+$/, "")
+    if (!ACCEL_TAIL_RE.test(rawBody)) {
+        return failAll("【アクセル】の本文が手元送り定型で終わらないため保留", "【アクセル】の本文が「この効果発揮後、このカードはオープンして手元に置く。」で終わらない")
+    }
+    const mainBody = rawBody.replace(ACCEL_TAIL_RE, "").trim()
+    if (mainBody === "") return failAll("【アクセル】の本文が空", "【アクセル】の本文が空")
+
+    const sentences = mainBody.match(/。/g)?.length ?? 0
+    if (sentences !== 1 || mainBody.includes("\n")) {
+        return failAll("【アクセル】の本文が2文以上（未対応）", "【アクセル】の本文が2文以上（未対応）")
+    }
+
+    const v = tryVerbs(mainBody, { block: bodyBlock, nouns: [] })
+    if (!("parsed" in v)) {
+        return failAll("【アクセル】の本文が読めないため保留", `【アクセル】本文の動詞が読めない（${v.reason}）`)
+    }
+
+    const costObj = costParsed.reduction.length > 0 ? { pay: costParsed.pay, reduction: costParsed.reduction } : { pay: costParsed.pay }
+    const action: EffectAction = {
+        type: "sequence",
+        actions: [v.parsed.value, { type: "settleDerived" }, { type: "redirectUsedMagic", to: "tegamoto" }],
+    }
+    const effectObj = {
+        kind: "handActivated",
+        timing,
+        cost: costObj,
+        asSpiritEffect: true,
+        action,
+    }
+    return {
+        consumed,
+        entries: [
+            {
+                effect: effectObj as CompileResult["entries"][number]["effect"],
+                spans: [...headerBlocks.map((hb) => hb.span), bodyBlock.span],
+                rules: ["lower.accel", v.parsed.rule],
+            },
+        ],
+    }
+}
+
 export const compileCard: CompileCard = (card) => {
     const { blocks, unparsed, ignored } = splitBlocks(card.effect)
     const entries: CompileResult["entries"] = []
     for (let i = 0; i < blocks.length; i++) {
         const block = blocks[i]!
+        // 【アクセル】の見出し群＋本文をまとめてコンパイルする
+        const accel = tryCompileAccel(card, blocks, i)
+        if (accel !== null) {
+            if ("entries" in accel) entries.push(...accel.entries)
+            else unparsed.push(...accel.unparsed)
+            i += accel.consumed - 1
+            continue
+        }
         // 単独行の【封印時】/【封印中】は直後のブロックに条件を付けてまとめてコンパイルする
         if (isStandaloneSealedBlock(card.effect, block) && i + 1 < blocks.length) {
             const next = blocks[i + 1]!

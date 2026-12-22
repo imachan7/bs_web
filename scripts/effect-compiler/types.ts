@@ -1,5 +1,5 @@
 // 効果文コンパイラの型（docs/design/EFFECT_COMPILER.md §4.6）。変えるときはメインループだけ
-import type { EffectDef } from "../../server/src/type"
+import type { Color, EffectDef } from "../../server/src/type"
 
 export type Span = { start: number; end: number }   // CardData.effect の文字位置（end は含まない）
 
@@ -34,8 +34,8 @@ export type CompileResult = {
     ignored: Ignored[]
 }
 
-// effects を渡せない形にして、手書きの写しになるのを型で防ぐ
-export type CardInput = { cardId: string; type: string; effect: string }
+// effects を渡せない形にして、手書きの写しになるのを型で防ぐ（colors は【アクセル】の軽減色省略時の補完に使用）
+export type CardInput = { cardId: string; type: string; effect: string; colors?: readonly Color[] | undefined }
 export type CompileCard = (card: CardInput) => CompileResult
 
 export type Parsed<T> = { value: T; rest: string; consumed: number; rule: string }

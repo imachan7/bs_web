@@ -32,7 +32,7 @@ for (const s of staging) {
     if (!s.effect || s.effect.trim() === "") continue
     const hand = implemented.get(s.cardId)
     const effect = hand?.effect ?? s.effect
-    const r = compileCard({ cardId: s.cardId, type: s.type, effect })
+    const r = compileCard({ cardId: s.cardId, type: s.type, effect, colors: hand?.colors ?? s.colors })
     if (checkPacking(effect, r) !== null) throw new Error(`${s.cardId} の敷き詰めが崩れた`)
     blocksRead += r.entries.length
     blocksUnread += r.unparsed.length

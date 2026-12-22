@@ -55,9 +55,9 @@ const bump = (m: Map<string, Count>, k: string, ex: string) => {
 
 let entries = 0, unparsed = 0
 const reasons = new Map<string, Count>(), preds = new Map<string, Count>(), stumbles = new Map<string, Count>(), structural = new Map<string, Count>()
-for (const c of loadAllCards() as { cardId: string; type: string; effect?: string }[]) {
+for (const c of loadAllCards() as { cardId: string; type: string; effect?: string; colors?: readonly import("../../server/src/type").Color[] }[]) {
     if (!c.effect || DEV_SETS.test(c.cardId.replace(/-.*/, "")) !== dev) continue
-    const r = compileCard({ cardId: c.cardId, type: c.type, effect: c.effect })
+    const r = compileCard({ cardId: c.cardId, type: c.type, effect: c.effect, colors: c.colors })
     entries += r.entries.length
     unparsed += r.unparsed.length
     const blocks = splitBlocks(c.effect).blocks
