@@ -92,7 +92,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EraDef`（型）
 - `ERAS`（const）：BS・SD・BSC は番号の範囲で編に分ける（出典：バトルスピリッツ wiki「カードリスト/時期別」の期割り当て）。
-- `AFTER_ERA_INDEX`（const）：烈火伝編より後の弾（BS35〜・SD33〜・BSC25〜・PB等）。「〜烈火伝編」の範囲には入らない
+- `AFTER_ERA_INDEX`（const）：上の表の最後の編より後の弾。「〜○○編」の範囲には入らない
 - `AFTER_ERA_LABEL`（const）
 - `OTHER_ERA_LABEL`（const）：BS・SD が無いデッキの区分名
 - `eraIndexOfSeries`（fn）：弾コード（BS12・SD03・BSC15 等）が属する編の番号。判定できないものは null（その他）
@@ -103,7 +103,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EraRange`（型）：ランダム選択の範囲。「全区分」「〜○○編（それ以前全部）」「○○編のみ」
 - `eraRangeValue`（fn）
 - `parseEraRange`（fn）
-- `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
+- `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「最後の編より後」は全区分にだけ含まれる
 - `eraInRange`（fn）
 - `decksInEraRange`（fn）：範囲内の候補だけに絞る（「ランダム対戦する」の抽選で使う。#1281）
 - `RandomScopeSettings`（型）：ランダム対戦の抽選範囲の指定（#1285）。
@@ -641,7 +641,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `NO_REGULATION`（const）
 - `isNoRegulation`（fn）：制限なし（範囲の指定も banlist も無い）か。「制限なし」の判定は全部これに寄せる
 - `Banlist`（型）：改定データ1回分（data/banlist/rev<NN>.json の形。指定はカード名で、同名の別番号もまとめて効く）
-- `ERA_REVISIONS`（const）：時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定
+- `ERA_REVISIONS`（const）：時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定。
+- `eraHasBanlist`（fn）
 - `setBanlists`（fn）
 - `banlistForEra`（fn）
 - `banlistsFromApi`（fn）：GET /api/banlist の応答（区分ごとにカード名と当たる cardId）から、判定に要る名前の列だけ取り出す
@@ -2859,6 +2860,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/keywords.ts
 
 - `BURST_KEYWORD`（const）
+- `UTRIGGER_KEYWORD`（const）：【Uトリガー】（WU・XU を含む）はキーワード能力の表に無いが、カードを探すときの手がかりなので並べる
 - `FilterKeyword`（型）
 - `keywordFilterLabel`（fn）
 - `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kin…
@@ -2878,10 +2880,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/series.ts
 
 - `seriesOf`（fn）：プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
-- `seriesGroupOf`（fn）：弾の絞り込み用の枠。BS・SD・BSC 以外（P13・PB12・EX13 など）は年代の数字で割らず、頭の英字ごとに1つにまとめる（seriesOf と画像の置き場は変えない）
-- `MERGED_SERIES_LABELS`（const）
+- `seriesGroupOf`（fn）：弾の絞り込みの値。BS・SD・BSC は弾そのもの、それ以外（P13・PX・SJ16 など）は「頭の英字@編の番号」（編ごとに分けて並べるため）
 - `seriesLabel`（fn）
-- `seriesByEra`（fn）：弾の絞り込みの見出し。編の定義は deckEra.ts と共用する（BSC とプロモは最後の枠）
+- `SERIES_ROWS`（const）
+- `SeriesRow`（型）
+- `SeriesEra`（型）
+- `seriesByEra`（fn）：弾の絞り込みの並び：編 → 通常弾・デッキ・BSC・プロモ（2026-12-23 ユーザー）。空の編は出さない
 
 ## public/src/deck/state/cards.svelte.ts
 

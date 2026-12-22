@@ -1,11 +1,14 @@
 <script lang="ts">
     // 絞り込みウィンドウの中の1項目（見出しを押して開閉できるチップ群）。選択は呼び出し側の下書きの集合
     import { untrack, type Snippet } from "svelte"
+    import type { EffectBadgeKind } from "../../effectText"
     import { SvelteSet } from "svelte/reactivity"
 
     export interface PickerGroup {
         heading: string | null
-        items: { value: string; text: string; cls?: string | undefined; newLine?: boolean }[]
+        color?: string // 見出しを色の札にする（系統の「赤」「紫」）
+        // row＝同じ見出しの中の段（通常弾・デッキ・BSC・プロモ）。badge＝カードの文と同じ札で出す
+        items: { value: string; text: string; cls?: string | undefined; row?: string; badge?: EffectBadgeKind }[]
     }
     interface SelectionSet {
         readonly size: number
@@ -57,19 +60,19 @@
                         </button>
                         {#if gOpen}
                             <div class="chips">
-                                {#each g.items as item (item.value)}
-                                    {#if item.newLine}<span class="br"></span>{/if}
-                                    <button type="button" class="deck-btn-chip chip {item.cls ?? ''}" class:active={selected.has(item.value)} aria-pressed={selected.has(item.value)} onclick={() => flip(item.value)}>{item.text}</button>
+                                {#each g.items as item, i (item.value)}
+                                    {#if item.row !== undefined && item.row !== g.items[i - 1]?.row}<span class="row-label">{item.row}</span>{/if}
+                                    <button type="button" class="deck-btn-chip chip {item.cls ?? ''}" class:badged={item.badge !== undefined} class:active={selected.has(item.value)} aria-pressed={selected.has(item.value)} onclick={() => flip(item.value)}>{#if item.badge}<span class="kwb kwb-{item.badge}">{item.text}</span>{:else}{item.text}{/if}</button>
                                 {/each}
                             </div>
                         {/if}
                     </div>
                 {:else}
-                    {#if g.heading !== null}<div class="label">{g.heading}</div>{/if}
+                    {#if g.heading !== null}<div class="label" class:colored={g.color !== undefined} data-color={g.color}>{g.heading}</div>{/if}
                     <div class="chips">
-                        {#each g.items as item (item.value)}
-                            {#if item.newLine}<span class="br"></span>{/if}
-                            <button type="button" class="deck-btn-chip chip {item.cls ?? ''}" class:active={selected.has(item.value)} aria-pressed={selected.has(item.value)} onclick={() => flip(item.value)}>{item.text}</button>
+                        {#each g.items as item, i (item.value)}
+                            {#if item.row !== undefined && item.row !== g.items[i - 1]?.row}<span class="row-label">{item.row}</span>{/if}
+                            <button type="button" class="deck-btn-chip chip {item.cls ?? ''}" class:badged={item.badge !== undefined} class:active={selected.has(item.value)} aria-pressed={selected.has(item.value)} onclick={() => flip(item.value)}>{#if item.badge}<span class="kwb kwb-{item.badge}">{item.text}</span>{:else}{item.text}{/if}</button>
                         {/each}
                     </div>
                 {/if}
@@ -91,7 +94,20 @@
     .sub-label { min-width: 0; }
     .label { flex: none; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-    .br { flex-basis: 100%; }
+    .row-label { flex-basis: 100%; margin-top: 4px; font-size: 12px; color: #b8bdd4; }
+    /* 札そのものを押す（ボタンの枠と札の枠を二重にしない）。選ぶと金の枠が付く */
+    .chip.badged { padding: 2px; background: none; border-color: transparent; box-shadow: none; }
+    .chip.badged:hover { border-color: #8b9690; }
+    .chip.badged.active { background: var(--t-gold, #ffd968); border-color: var(--t-gold, #ffd968); }
+    .chip.badged .kwb { margin: 0; padding: 2px 9px; max-width: none; white-space: nowrap; font-size: 13px; }
+    .label.colored { align-self: flex-start; margin-top: 4px; padding: 1px 12px; border-radius: 4px; font-weight: 700; color: #fff; background: #5a6078; }
+    .label.colored[data-color="red"] { background: #c0392b; }
+    .label.colored[data-color="purple"] { background: #8245b8; }
+    .label.colored[data-color="green"] { background: #2e8b45; }
+    .label.colored[data-color="white"] { background: #e5e7eb; color: #20232c; }
+    .label.colored[data-color="yellow"] { background: #e6c43e; color: #20232c; }
+    .label.colored[data-color="blue"] { background: #2f6fd0; }
+    .label.colored[data-color="multi"] { background: linear-gradient(90deg, #c0392b, #8245b8, #2e8b45, #2f6fd0); }
     @media (max-width: 899px) {
         .sec-toggle, .sub-toggle { min-height: 40px; }
         .chip { padding: 0 12px; font-size: 14px; }

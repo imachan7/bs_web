@@ -1,6 +1,6 @@
 // ロビーの「対戦の条件」選択（から・まで・禁止・制限）と一覧モーダル（#1292・#1483。設計は docs/design/BANLIST_ERA.md）
 import { ERAS } from "../../../shared/deckEra"
-import { banlistsFromApi, NO_REGULATION, parseRegulation, setBanlists, type Regulation } from "../../../shared/rules/regulation"
+import { banlistsFromApi, eraHasBanlist, NO_REGULATION, parseRegulation, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
 
 const REGULATION_STORAGE_KEY = "bsweb:regulation"
@@ -148,7 +148,7 @@ function readRegulationFromControls(): Regulation | null {
     if (!els || els.fromSel.options.length === 0 || els.toSel.options.length === 0) return null
     const from = parseEraSelectValue(els.fromSel.value)
     const to = parseEraSelectValue(els.toSel.value)
-    const banlist = to !== null && els.banlistSel.value === "1"
+    const banlist = to !== null && eraHasBanlist(to) && els.banlistSel.value === "1"
     const parsed = parseRegulation({ from, to, banlist })
     return "regulation" in parsed ? parsed.regulation : selectedRegulation
 }
@@ -173,7 +173,7 @@ function syncRegulationControls(reg: Regulation): void {
         }
         opt.disabled = reg.from !== null && Number(opt.value) < reg.from
     }
-    const canBanlist = reg.to !== null
+    const canBanlist = reg.to !== null && eraHasBanlist(reg.to)
     // 「あり」で使う改定は「まで」の時代のもの。どの時代の禁止・制限かを選択肢の文で見せる（2026-12-18 ユーザー「わかりやすく」）
     const yesOpt = els.banlistSel.querySelector<HTMLOptionElement>('option[value="1"]')
     if (yesOpt) {
@@ -193,7 +193,7 @@ function syncRegulationControls(reg: Regulation): void {
             els.note.textContent = ""
             els.note.classList.add("hidden")
         } else {
-            els.note.textContent = "「まで」を選ぶと禁止・制限を指定できます"
+            els.note.textContent = reg.to === null ? "「まで」を選ぶと禁止・制限を指定できます" : `${ERAS[reg.to]?.heading ?? ""}の禁止・制限の一覧はまだありません`
             els.note.classList.remove("hidden")
         }
     }
@@ -391,7 +391,7 @@ export function openBanlistModal(): void {
             meta.textContent = ""
             const empty = document.createElement("p")
             empty.className = "bl-note"
-            empty.textContent = `${heading}の禁止・制限データを読み込めませんでした`
+            empty.textContent = eraHasBanlist(reg.to) ? `${heading}の禁止・制限データを読み込めませんでした` : `${heading}の禁止・制限の一覧はまだありません`
             body.appendChild(empty)
         }
     }

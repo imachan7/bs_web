@@ -1,6 +1,7 @@
 // 弾（シリーズ）の判定と表示名
-import { AFTER_ERA_INDEX, AFTER_ERA_LABEL, ERAS, eraIndexOfSeries } from "../../../../shared/deckEra"
+import { AFTER_ERA_INDEX, AFTER_ERA_LABEL, ERAS, eraIndexOfCardId, eraIndexOfSeries, OTHER_ERA_LABEL } from "../../../../shared/deckEra"
 
+// 公式サイトの弾の一覧（Q&A 検索のページ。2026-12-23 時点）から、まだ入れていない先の弾まで入れてある。弾を足しても、ここは触らなくてよい
 const SERIES_LABELS: Record<string, string> = {
     "BS01": "第一弾",
     "BS02": "激翔",
@@ -41,6 +42,44 @@ const SERIES_LABELS: Record<string, string> = {
     "BS37": "十二神皇編 第3章",
     "BS38": "十二神皇編 第4章",
     "BS39": "十二神皇編 第5章",
+    "BS40": "煌臨編 第1章 伝説ノ英雄",
+    "BS41": "煌臨編 第2章 蒼キ海賊",
+    "BS42": "煌臨編 第3章 革命ノ神器",
+    "BS43": "煌臨編 第4章 選バレシ者",
+    "BS44": "神煌臨編 第1章 創界神の鼓動",
+    "BS45": "神煌臨編 第2章 蘇る究極神",
+    "BS46": "神煌臨編 第3章 神々の運命",
+    "BS47": "神煌臨編 第4章 神の帰還",
+    "BS48": "超煌臨編 第1章 神話覚醒",
+    "BS49": "超煌臨編 第2章 双刃乃神",
+    "BS50": "超煌臨編 第3章 全知全能",
+    "BS51": "超煌臨編 第4章 神攻勢力",
+    "BS52": "転醒編 第1章 輪廻転生",
+    "BS53": "転醒編 第2章 神出鬼没",
+    "BS54": "転醒編 第3章 紫電一閃",
+    "BS55": "転醒編 第4章 天地万象",
+    "BS56": "真・転醒編 第1章 世界の真実",
+    "BS57": "真・転醒編 第2章 究極の神醒",
+    "BS58": "真・転醒編 第3章 始原の鼓動",
+    "BS59": "真・転醒編 第4章 運命の変革",
+    "BS60": "契約編 第1章 ファーストパートナー",
+    "BS61": "契約編 第2章 リベレーションオブゴッド",
+    "BS62": "契約編 第3章 ライズオブライバルズ",
+    "BS63": "契約編 第4章 ビヨンドエボリューション",
+    "BS64": "契約編:界 第1章 閃刃",
+    "BS65": "契約編:界 第2章 極争",
+    "BS66": "契約編:界 第3章 紡約",
+    "BS67": "契約編:界 第4章 界導",
+    "BS68": "契約編:真 第1章 神々の戦い",
+    "BS69": "契約編:真 第2章 原初の襲来",
+    "BS70": "契約編:真 第3章 全天の覇神",
+    "BS71": "契約編:真 第4章 神王の帰還",
+    "BS72": "契約編:環 第1章 廻帰再醒",
+    "BS73": "契約編:環 第2章 天地転世",
+    "BS74": "契約編:環 第3章 覇極来臨",
+    "BS75": "契約編:環 第4章 英雄傑集",
+    "BS76": "エターナルブースター 永皇の輝き",
+    "BS77": "エターナルブースター 契約編:証 第2章 戦神の轟臨",
     "SD01": "紅蓮の稲妻／白銀の機神",
     "SD02": "轟天のヘヴンズドア",
     "SD03": "太陽の合体ドラゴン",
@@ -68,6 +107,41 @@ const SERIES_LABELS: Record<string, string> = {
     "SD33": "十二神皇降臨",
     "SD34": "異魔神襲来",
     "SD35": "神速封印",
+    "SD36": "獄炎のブラム・ザンド",
+    "SD37": "煌臨スル神皇",
+    "SD38": "煌臨スル龍皇",
+    "SD39": "鉄壁ナル龍ト神",
+    "SD40": "暁ノ忍法帳",
+    "SD41": "双黒ノ龍皇",
+    "SD42": "仮面ライダー ～リ・イマジネーション～",
+    "SD43": "太陽と月の絆",
+    "SD44": "光と闇の邂逅",
+    "SD45": "デジモン 選ばれし子どもたち",
+    "SD46": "灼熱の神皇",
+    "SD47": "翡翠の神皇",
+    "SD48": "開闢の剣",
+    "SD49": "アイツのデッキ",
+    "SD50": "アイカツ！始まりの学園",
+    "SD51": "ダブルノヴァデッキX",
+    "SD52": "ガンダム OPERATION SEED",
+    "SD53": "ガンダム OPERATION 00",
+    "SD54": "ガンダム OPERATION UC",
+    "SD55": "創醒の書",
+    "SD56": "覇王見斬",
+    "SD57": "魔王災誕",
+    "SD58": "学園演奏会",
+    "SD59": "革命の竜騎士",
+    "SD60": "紫翼の未来",
+    "SD61": "白銀の記憶",
+    "SD62": "エヴァンゲリオン 目醒めの刻",
+    "SD63": "光主の共鳴",
+    "SD64": "無限の絆",
+    "SD65": "ニュージェネレーション",
+    "SD66": "紅蓮の異世界",
+    "SD67": "究極の新星",
+    "SD68": "太陽神の顕現",
+    "SD69": "豪炎の創世主",
+    "SD70": "ペルソナ３ リロード",
     "BSC05": "太陽のブレイヴパック",
     "BSC15": "ドリームブースター バーストインパクト",
     "BSC16": "ディーバブースター【女神達の調べ】",
@@ -79,6 +153,29 @@ const SERIES_LABELS: Record<string, string> = {
     "BSC22": "リバイバルブースター 龍皇再誕",
     "BSC23": "ディーバブースター【戦乱魂歌】",
     "BSC24": "コラボブースター【ウルトラ怪獣超決戦】",
+    "BSC25": "ドリームブースター 炎と風の異魔神",
+    "BSC26": "コラボブースター 怪獣王ノ咆哮",
+    "BSC28": "ディーバブースター 詩姫学園",
+    "BSC29": "ドリームブースター バトスピフェスティバル",
+    "BSC30": "オールキラブースター 烈火伝承",
+    "BSC31": "ディーバブースター 真夏の学園",
+    "BSC32": "ドリームブースター 俺たちのキセキ",
+    "BSC33": "ディーバブースター 学園神話",
+    "BSC34": "オールキラブースター 神光の導き",
+    "BSC35": "ディーバブースター ドリームアイドルフェスティバル！",
+    "BSC37": "オールキラブースター プレミアムディーバセレクション",
+    "BSC39": "ディーバブースター 詩姫の戦歌",
+    "BSC40": "ディーバブースター 白黒幻奏",
+    "BSC42": "ドラフトブースター 巡るキセキ",
+    "BSC43": "ディーバブースター 10thパーティー",
+    "BSC44": "テーマブースター AGE OF AVENGERS",
+    "BSC45": "ドリームブースター 巡るヒカリ",
+    "BSC46": "ディーバブースター 10thアフターパーティー",
+    "BSC47": "テーマブースター REBIRTH OF LEGENDS",
+    "BSC48": "アニメブースター バーニングレガシー",
+    "BSC49": "ドリームブースター 巡る星々",
+    "BSC50": "アニメブースター RESONATING STARS",
+    "BSC51": "ディーバブースター メモリアルレコード",
 }
 
 // プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
@@ -86,28 +183,45 @@ export function seriesOf(cardId: string): string {
     return cardId.includes("-") ? cardId.split("-")[0]! : cardId.replace(/\d.*$/, "")
 }
 
-// 弾の絞り込み用の枠。BS・SD・BSC 以外（P13・PB12・EX13 など）は年代の数字で割らず、頭の英字ごとに1つにまとめる（seriesOf と画像の置き場は変えない）
+// 弾の絞り込みの値。BS・SD・BSC は弾そのもの、それ以外（P13・PX・SJ16 など）は「頭の英字@編の番号」（編ごとに分けて並べるため）
 export function seriesGroupOf(cardId: string): string {
     const s = seriesOf(cardId)
     if (/^(BS|SD|BSC)\d/.test(s)) return s
-    return /^[A-Z]+/.exec(s)?.[0] ?? s
+    return `${/^[A-Z]+/.exec(s)?.[0] ?? s}@${eraIndexOfCardId(cardId) ?? ""}`
 }
-
-export const MERGED_SERIES_LABELS: Record<string, string> = { P: "プロモ（P）", SJ: "最強ジャンプ（SJ）", X: "その他", CP: "CP" }
 
 export function seriesLabel(series: string): string {
     if (series === "P" || series === "PX" || series === "X") return "プロモ"
     return SERIES_LABELS[series] ?? ""
 }
 
-// 弾の絞り込みの見出し。編の定義は deckEra.ts と共用する（BSC とプロモは最後の枠）
-export function seriesByEra(all: string[]): { heading: string; series: string[] }[] {
-    const eraOf = (s: string): string => {
-        // 弾絞り込みでは BSC は従来どおりコレクション枠（環境区分の判定とは分ける）
-        if (s.startsWith("BSC")) return "コレクション"
-        const idx = eraIndexOfSeries(s)
-        if (idx === AFTER_ERA_INDEX) return AFTER_ERA_LABEL
-        return idx !== null && idx < ERAS.length ? ERAS[idx]!.heading : "プロモ・その他"
+export const SERIES_ROWS = ["通常弾", "デッキ", "BSC", "プロモ"] as const
+export type SeriesRow = (typeof SERIES_ROWS)[number]
+export interface SeriesEra { heading: string; items: { value: string; text: string; row: SeriesRow }[] }
+
+function eraHeadingOf(value: string): string {
+    const promo = /@(\d*)$/.exec(value)
+    const idx = promo ? (promo[1] === "" ? null : Number(promo[1])) : eraIndexOfSeries(value)
+    if (idx === null) return OTHER_ERA_LABEL
+    if (idx !== AFTER_ERA_INDEX) return ERAS[idx]!.heading
+    // deckEra.ts の表にまだ無い編は、弾の名前（「煌臨編 第1章」など）から分ける
+    return /^(.+?編)[: ]/.exec(seriesLabel(value))?.[1] ?? AFTER_ERA_LABEL
+}
+
+// 弾の絞り込みの並び：編 → 通常弾・デッキ・BSC・プロモ（2026-12-23 ユーザー）。空の編は出さない
+export function seriesByEra(values: readonly string[]): SeriesEra[] {
+    const groups = new Map<string, SeriesEra>()
+    for (const heading of ERAS.map((e) => e.heading)) groups.set(heading, { heading, items: [] })
+    const last: SeriesEra[] = [AFTER_ERA_LABEL, OTHER_ERA_LABEL].map((heading) => ({ heading, items: [] }))
+    for (const value of [...values].sort()) {
+        const row: SeriesRow = value.includes("@") ? "プロモ" : value.startsWith("BSC") ? "BSC" : value.startsWith("SD") ? "デッキ" : "通常弾"
+        const text = row === "プロモ" ? value.split("@")[0]! : `${value} ${seriesLabel(value)}`.trim()
+        const heading = eraHeadingOf(value)
+        const group = groups.get(heading) ?? last.find((g) => g.heading === heading) ?? { heading, items: [] }
+        if (!last.includes(group)) groups.set(heading, group)
+        group.items.push({ value, text, row })
     }
-    return [...ERAS.map((e) => e.heading), AFTER_ERA_LABEL, "コレクション", "プロモ・その他"].map((heading) => ({ heading, series: all.filter((s) => eraOf(s) === heading) }))
+    const all = [...groups.values(), ...last]
+    for (const g of all) g.items.sort((x, y) => SERIES_ROWS.indexOf(x.row) - SERIES_ROWS.indexOf(y.row))
+    return all.filter((g) => g.items.length > 0)
 }
