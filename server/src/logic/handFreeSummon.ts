@@ -581,11 +581,22 @@ export function ownSummonedHandItems(
 ): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
-        const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            // 召喚されたスピリットの名前・系統・召喚の由来で絞る形（F7）。カード名の完全一致だけの形（下の spiritSummoned）とは別の kind
+            const byFilter = when === "spiritSummoned" && summonedInst !== undefined
+                ? getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSummoned")
+                : undefined
+            if (byFilter?.kind === "freeSummonFromHand" && byFilter.event === "ownSpiritSummoned" && summonedInst !== undefined) {
+                if (!byFilter.zones.includes(zone)) continue
+                if (byFilter.summonedBy !== "any" && summonedInst.summonedBy !== byFilter.summonedBy) continue
+                if (!matchesTarget(state, pid, summonedInst, byFilter.subjectFilter)) continue
+                noteCoverage(byFilter, "freeSummonFromHand")
+                items.push(freeSummonItem(cardId, zone, undefined))
+                continue
+            }
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnSummoned" && e.when === when)
             if (!effect || effect.kind !== "freeSummonFromHandOnOwnSummoned") continue
             if (!effect.zones.includes(zone)) continue
@@ -601,13 +612,16 @@ export function ownSummonedHandItems(
                 }
             }
             noteCoverage(effect, "freeSummonFromHandOnOwnSummoned")
-            const cost = effect.when === "spiritSummoned" ? undefined : effect.cost
-            items.push({
-                key: `handFreeSummonOn:${when}:${zone}:${pid}:${cardId}`,
-                label: cost !== undefined ? `${getCard(cardId).name}（${zoneLabel}からコスト${cost}として召喚）` : `${getCard(cardId).name}（${zoneLabel}からのコスト不払い召喚）`,
-                frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId, zone, ...(cost !== undefined ? { cost } : {}) } },
-                run: () => resolveHandFreeSummon(state, pid, cardId, cost, undefined, undefined, zone),
-            })
+            items.push(freeSummonItem(cardId, zone, effect.when === "spiritSummoned" ? undefined : effect.cost))
+        }
+    }
+    const freeSummonItem = (cardId: string, zone: "hand" | "trash", cost: number | undefined): CollectedTrigger => {
+        const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
+        return {
+            key: `handFreeSummonOn:${when}:${zone}:${pid}:${cardId}`,
+            label: cost !== undefined ? `${getCard(cardId).name}（${zoneLabel}からコスト${cost}として召喚）` : `${getCard(cardId).name}（${zoneLabel}からのコスト不払い召喚）`,
+            frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId, zone, ...(cost !== undefined ? { cost } : {}) } },
+            run: () => resolveHandFreeSummon(state, pid, cardId, cost, undefined, undefined, zone),
         }
     }
     scanZone("hand", state.players[pid].hand)
