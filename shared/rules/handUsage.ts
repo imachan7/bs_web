@@ -129,8 +129,25 @@ export type HandUsageOption =
 
 export interface HandUsageContext {
     fieldCores?: number
-    summonConditionUnmet?: boolean
     pendingChoice?: boolean
+}
+
+export type HandUseDenialOp =
+    | { kind: "summon"; mode: SummonMode; optionalCost?: number }
+    | { kind: "magic"; timing: "main" | "flash" }
+
+// viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions が共用するキー
+export function handUseDenialKey(zone: "hand" | "tegamoto", index: number, op: HandUseDenialOp): string {
+    if (op.kind === "magic") return `${zone}:${index}:magic:${op.timing}`
+    if (op.optionalCost !== undefined) return `${zone}:${index}:summon:opt:${op.optionalCost}`
+    const modePart = op.mode.kind === "flashSummon" ? `flashSummon:${op.mode.effectId}` : op.mode.kind
+    return `${zone}:${index}:summon:${modePart}`
+}
+
+// どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
+export function handUseDenialReason(board: Board, zone: "hand" | "tegamoto", index: number): string | null {
+    const prefix = `${zone}:${index}:`
+    return Object.entries(board.handUseDenials ?? {}).find(([key]) => key.startsWith(prefix))?.[1] ?? null
 }
 
 function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto"): number {
@@ -219,12 +236,13 @@ function buildSummonOption(
         myMainFree || (inFlash && !flashLocked && (flashSummonable || extras.swapReady))
             ? null
             : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
+    const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "summon", mode, ...(optionalCost !== undefined ? { optionalCost } : {}) })] ?? null
     const denial =
         pendingDenial ??
-        (ctx?.summonConditionUnmet ? "召喚条件を満たしていません" : null) ??
         onlyUsableDenial(board, pid, cardId) ??
         cantSummonByCostDenial(board, pid, m, "hand", optionalCost !== undefined ? currentSummonCost(board, pid, m, "hand", optionalCost) : undefined) ??
-        timingDenial
+        timingDenial ??
+        serverDenial
 
     const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
     // リザーブ固定（#1756）は通常コアだけで足りるときだけ使える（[ソウルコア]は通常召喚側で選ぶ）
@@ -329,7 +347,8 @@ function buildMagicOptions(
               (hasFlashMagic ? null : "このマジックはフラッシュタイミングで使用できません")
             : checkMainTimingError(board, pid) ??
               (hasMainMagic || hasFlashMagic || m.type === "magic" ? null : "このマジックはメインステップでは使用できません")
-        const denial = commonDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial
+        const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "magic", timing: spec.timing })] ?? null
+        const denial = commonDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial ?? serverDenial
         const usable =
             denial === null && (reserve >= magicCost || (soulCoreOnlyReady && normalRes >= soulSurcharge))
         const usableField = denial === null && !usable && reserve + fieldCores >= magicCost
