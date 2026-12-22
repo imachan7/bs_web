@@ -13,10 +13,10 @@
 // 誘発も同じ列に並び、ターンプレイヤーが順序を決める（Q5920）。
 // その解決の途中で場に出た個体は発生源にならない（BS36-X05 がオープンされて召喚されても
 // そののトラッシュは戻せない。Q5952）ので、記録の arrivedInstanceIds を除く。
-import type { ActionHandler, ActionRegistry} from "../actions/types"
-import type { EffectAction, Keyword, KeywordResolvedRecord} from "../../type"
-import { findInstanceAnywhere, getCard} from "../GameState"
-import { fireFieldEventTriggers} from "../fieldEventTriggers"
+import type { ActionHandler, ActionRegistry } from "../actions/types"
+import type { EffectAction, Keyword, KeywordResolvedRecord } from "../../type"
+import { findInstanceAnywhere, getCard } from "../GameState"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 
 // 解決完了の出来事を起こすキーワード。ほかのラベル付きキーワードは解決の包み方
 // （オープンした札の記録の仕方）が違うので、ここに足すときは記録の意味をそのキーワードでも確かめる
@@ -26,8 +26,8 @@ export function isResolvedKeyword(keyword: Keyword | undefined): keyword is "fri
 
 // キーワードの解決を出来事の判定で包む。通常の誘発・付与誘発のどちらから発揮しても通す
 export function wrapKeywordResolved(action: EffectAction, keyword: Keyword, instanceId: string): EffectAction {
-if (!isResolvedKeyword(keyword)) return action
-return { type: "keywordResolvedWrap", keyword, instanceId, action}
+    if (!isResolvedKeyword(keyword)) return action
+    return { type: "keywordResolvedWrap", keyword, instanceId, action }
 }
 
 // 内側の action の複製に記録の参照を付ける。カードデータの action をそのまま触ると
@@ -35,75 +35,75 @@ return { type: "keywordResolvedWrap", keyword, instanceId, action}
 // moveCards／summon（オープンされたカード自身の immediate 節の召喚）だけで、
 // 入れ子（sequence・if・pay の then 等）の中も辿る
 export function withKeywordResolvedRecord(action: EffectAction, record: KeywordResolvedRecord): EffectAction {
-const copy = structuredClone(action)
-const visit = (node: unknown): void => {
-if (node === null || typeof node!== "object") return
-if (Array.isArray(node)) {
-for (const item of node) visit(item)
-return
-}
-const obj = node as Record<string, unknown>
-if (obj.type === "revealOpen" || obj.type === "moveCards" || obj.type === "summon" || obj.type === "lifeCrush") obj.keywordResolvedRecord = record
-for (const value of Object.values(obj)) visit(value)
-}
-visit(copy)
-return copy
+    const copy = structuredClone(action)
+    const visit = (node: unknown): void => {
+        if (node === null || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const item of node) visit(item)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (obj.type === "revealOpen" || obj.type === "moveCards" || obj.type === "summon" || obj.type === "lifeCrush") obj.keywordResolvedRecord = record
+        for (const value of Object.values(obj)) visit(value)
+    }
+    visit(copy)
+    return copy
 }
 
 const keywordResolvedWrapHandler: ActionHandler<"keywordResolvedWrap"> = (ctx, action) => {
-const record: KeywordResolvedRecord = action.record?? {
-openedCardIds: [],
-trashedCardIds: [],
-summonedInstanceIds: [],
-arrivedInstanceIds: [],
-}
-action.record = record
-ctx.resolve({
-type: "sequence",
-keepScope: true,
-actions: [
-withKeywordResolvedRecord(action.action, record),
-{
-type: "keywordResolvedAfter",
-keyword: action.keyword,
-instanceId: action.instanceId,
-record,
-},
-],
-})
+    const record: KeywordResolvedRecord = action.record ?? {
+        openedCardIds: [],
+        trashedCardIds: [],
+        summonedInstanceIds: [],
+        arrivedInstanceIds: [],
+    }
+    action.record = record
+    ctx.resolve({
+        type: "sequence",
+        keepScope: true,
+        actions: [
+            withKeywordResolvedRecord(action.action, record),
+            {
+                type: "keywordResolvedAfter",
+                keyword: action.keyword,
+                instanceId: action.instanceId,
+                record,
+            },
+        ],
+    })
 }
 
 const keywordResolvedAfterHandler: ActionHandler<"keywordResolvedAfter"> = (ctx, action) => {
-const { state, owner} = ctx
-const record = action.record
-const holder = findInstanceAnywhere(state, action.instanceId)
-if (holder === undefined) return
-fireFieldEventTriggers(
-state,
-owner,
-"ownKeywordResolved",
-{ pid: owner, inst: holder},
-undefined,
-undefined,
-undefined,
-    {
-    keyword: action.keyword,
-    keywordSummoned: record.summonedInstanceIds.length > 0,
-    keywordLifeReduced: record.lifeReduced === true,
-    openedCardIds: [...record.openedCardIds],
-    keywordTrashedCardIds: [...record.trashedCardIds],
-    openedCostTotal: record.openedCardIds.reduce((n, id) => n + getCard(id).cost, 0),
-    },
-undefined,
-undefined,
-// 途中で場に出た個体は発生源にならない（Q5952）
-[...record.arrivedInstanceIds],
-)
+    const { state, owner } = ctx
+    const record = action.record
+    const holder = findInstanceAnywhere(state, action.instanceId)
+    if (holder === undefined) return
+    fireFieldEventTriggers(
+        state,
+        owner,
+        "ownKeywordResolved",
+        { pid: owner, inst: holder },
+        undefined,
+        undefined,
+        undefined,
+        {
+            keyword: action.keyword,
+            keywordSummoned: record.summonedInstanceIds.length > 0,
+            keywordLifeReduced: record.lifeReduced === true,
+            openedCardIds: [...record.openedCardIds],
+            keywordTrashedCardIds: [...record.trashedCardIds],
+            openedCostTotal: record.openedCardIds.reduce((n, id) => n + getCard(id).cost, 0),
+        },
+        undefined,
+        undefined,
+        // 途中で場に出た個体は発生源にならない（Q5952）
+        [...record.arrivedInstanceIds],
+    )
 }
 
 const handlers = {
-keywordResolvedWrap: keywordResolvedWrapHandler,
-keywordResolvedAfter: keywordResolvedAfterHandler,
+    keywordResolvedWrap: keywordResolvedWrapHandler,
+    keywordResolvedAfter: keywordResolvedAfterHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers
