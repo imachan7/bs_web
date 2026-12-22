@@ -345,6 +345,16 @@ export function hasGlobalConstraint(
     return false
 }
 
+// globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
+// 破棄アクション（discardBurstOf）だけでなく、自分で上書きセットする経路も同じ判定で止める（Q17994）
+export function ownBurstDiscardBlocked(board: Board, pid: PlayerId): boolean {
+    return hasGlobalConstraint(board, "noOwnBurstDiscard", (effect, sourcePid) =>
+        sourcePid === pid &&
+        (effect.phase === undefined || board.phase === effect.phase) &&
+        (effect.turn === undefined || effect.turn === "both" || (effect.turn === "own") === (sourcePid === board.turnPlayer)),
+    )
+}
+
 // globalConstraint "singleCoreCantAct"：コアがちょうど1個のスピリット／アルティメットはアタック・ブロックできない。
 // 発生源の色・種別に対する装甲／耐性（continuousEffectReaches）を見る（BSC22-105-1）。
 // coresAfter：アタック通行料を支払った後のコア数で見る場合（Q23614）に渡す
