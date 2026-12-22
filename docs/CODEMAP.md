@@ -260,6 +260,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canExhaustNexus`（fn）：BS09-063花の宮殿Lv2：発生源の持ち主から見た相手のネクサスは疲労させられない。
 - `ownHandKeyword`（fn）：手札にあるカード自身のキーワード（【神速】【烈神速】）を行使できるか。持っているかの参照には hasKeyword を使うこと
 - `hasGlobalConstraint`（fn）：match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
+- `ownBurstDiscardBlocked`（fn）：globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 - `instSingleCoreCantAct`（fn）：globalConstraint "singleCoreCantAct"：コアがちょうど1個のスピリット／アルティメットはアタック・ブロックできない。
 - `effectDrawCapFor`（fn）：globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
 - `deckMillBlockedByRule`（fn）：pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
@@ -509,6 +510,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kidoActionColors`（fn）：【起導】のアクション（pay→activateBurstIgnoringCondition）から対象色を取り出す。色指定なしは全色
 - `instStaticKidoColors`（fn）：個体自身（合体中ブレイヴ含む）が素で持つ【起導】の色。現在Lvで有効なものだけ
 - `kidoColorsOf`（fn）：盤面の継続付与（keywordGrant keyword:"kido"）を含めた【起導】の色（P15-20-1）
+- `grantedSpiritSoulColors`（fn）：継続付与（keywordGrant keyword:"spiritSoul"）で得た【スピリットソウル】の色（P16-13）。
 - `hasDestroyAsMaxLevelGrant`（fn）：器N（BS12-057ハイドランディア【合体時】/BS12-069定規山脈）：「相手のスピリット/ブレイヴ/マジックの
 - `hasContinuousKeywordGrant`（fn）：継続付与（kind: "keywordGrant"）によるキーワード保持判定（暴双龍ディラノス）
 - `continuousKeywordGrantCount`（fn）：継続付与（kind: "keywordGrant"）で持つキーワードの指定数（【強襲】等、数値を伴うキーワード用。
@@ -2120,6 +2122,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/lifeCores.ts
 
 - `opponentLifeDamageToVoid`（fn）：継続効果（BS35-073 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）へ振り替える（Q22727・Q22728）
+- `lifeCoresRedirectToVoid`（fn）：相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
+- `spiritLifeSource`（fn）：効果の発生源がスピリットのときだけ、lifeCoresRedirectToVoid の source にする
 - `LifeCoreDest`（型）：void＝元からボイドに置く効果（Q991：[ソウルコア]は置けない）。
 - `normalLifeOf`（fn）：ライフにある通常のコアの数（[ソウルコア]がライフにあれば1個引く）
 - `needsLifeSoulChoice`（fn）：ライフから n 個外すとき、持ち主に「[ソウルコア]を含めるか」を聞く必要があるか（Q990・Q991・Q22728）。

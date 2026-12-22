@@ -365,6 +365,29 @@ export function kidoColorsOf(board: Board, ownerPid: PlayerId, inst: CardInstanc
     return [...colors]
 }
 
+// 継続付与（keywordGrant keyword:"spiritSoul"）で得た【スピリットソウル】の色（P16-13）。
+// 印刷分は kind:"symbolWhenSummoning" が別に数えるので、ここは付与分だけ。同色の重複付与は1つに数える
+export function grantedSpiritSoulColors(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
+    if (instEffectsSuppressed(inst)) return []
+    const colors = new Set<Color>()
+    for (const source of effectSources(board, ownerPid)) {
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "keywordGrant" || effect.keyword !== "spiritSoul") continue
+            if (effect.lentOnly && !isVirtualSource(source)) continue
+            if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue
+            if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
+            if (effect.phase && board.phase !== effect.phase) continue
+            if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+            if (!keywordGrantTargetMatches(board, ownerPid, source, effect, inst)) continue
+            noteCoverage(effect, "keywordGrant")
+            for (const c of effect.colors ?? []) colors.add(c)
+        }
+    }
+    return [...colors]
+}
+
 // 器N（BS12-057ハイドランディア【合体時】/BS12-069定規山脈）：「相手のスピリット/ブレイヴ/マジックの
 // 効果でコアが0個になったとき、最高Lvとして破壊される」を持つか。destroySpiritが cause:"deplete" の
 // 直前にこれを見て、通常の維持コア割れ（消滅・onDestroy不発火）ではなく破壊（onDestroy誘発あり・最大Lv扱い）に切り替える

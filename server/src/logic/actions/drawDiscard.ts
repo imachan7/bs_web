@@ -11,7 +11,7 @@ import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced }
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
-import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword, isMagicCard } from "../../../../shared/rules"
+import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { handGainDenial } from "../handGate"
 import { recordDrawn, recordMoved } from "../record"
@@ -265,11 +265,7 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
         return
     }
     // F28（CP14-X22-3）：発生源の持ち主のバーストは破棄されない（自分の効果でも相手の効果でも）
-    if (hasGlobalConstraint(state, "noOwnBurstDiscard", (effect, sourcePid) =>
-        sourcePid === pid &&
-        (effect.phase === undefined || state.phase === effect.phase) &&
-        (effect.turn === undefined || effect.turn === "both" || (effect.turn === "own") === (sourcePid === state.turnPlayer)),
-    )) {
+    if (ownBurstDiscardBlocked(state, pid)) {
         recordMoved(state, [])
         log(state, `${sourceName}：${player.name}のバーストは破棄されなかった。`)
         return
