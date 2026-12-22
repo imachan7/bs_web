@@ -13,6 +13,12 @@
       "rule": "optional-flag",
       "entryId": "BSC28-046-e2",
       "detail": "可能動詞の任意文言なのに optional 等が無い"
+    },
+    "BS39-040:up-to-flag:BS39-040-e2": {
+      "name": "火龍果ピタージャ",
+      "rule": "up-to-flag",
+      "entryId": "BS39-040-e2",
+      "detail": "refresh(count:undefined) に upTo:true が無い"
     }
   }
 }

@@ -19,6 +19,6 @@ export function doPlayerSummonAction(
     const braveFree = tryBraveFreeSummon(state, pid, action)
     if (braveFree !== undefined) return braveFree
     if (action.fromTegamoto) return doSummonFromTegamoto(state, pid, action)
-    return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount, undefined, action.oppReserveCores, action.useOptionalCost, action.mode, action.conditionExhaustSourceId, action)
+    return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount, undefined, action.oppReserveCores, action.useOptionalCost, action.mode, action.conditionExhaustSourceId, action, action.preludeTargets)
 }
 

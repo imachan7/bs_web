@@ -217,6 +217,7 @@ function distinctOpponentTrashMagicColors(state: GameState, opp: PlayerId): numb
 // 「残り N 体」を再開フレームに積むときは体数を固定する（countCounter を再開のたびに数え直さない）。
 // append を付けたものは分割再開の継続（lastMoved に追記する。この効果で破壊した分が選択の中断で消えないように）
 function fixedCount(a: DestroyAction, count: number, append = false): DestroyAction {
+    if (a.keepOne) throw new Error("fixedCount: keepOne は非対応")
     const { countCounter: _counted, ...rest } = a
     return { ...rest, count, countPerOpponentTrashMagicColors: false, ...(append ? { recordAppend: true } : {}) }
 }
@@ -645,6 +646,59 @@ function destroyAllTargets(
         const settled = settleList(ctx, action, list, attemptOf(ctx, "destroy", "area", extraAttempt))
         if (settled === null) return
         destroyTargetList(ctx, settled, action)
+}
+
+// 「1体を残し、それ以外すべてを破壊する」（F23。BS39-XX03・Q19482）。
+// 効果を受ける候補（破壊待機中は除外）から効果の使用者が残す1体を選び、残りの候補すべてを同時に破壊する。
+// 効果を受けない個体はそもそも候補に入らないため「残す1体」に指定できない
+function destroyKeepOneTargets(
+    ctx: ActionCtx,
+    action: Extract<EffectAction, { type: "destroy" }>,
+): void {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const list = destroyAllTargetList(ctx, action)
+    if (list === SELF_REQUIRED) {
+        log(state, `${sourceName}：BP参照元がいなかった。`)
+        return
+    }
+    const candidates = list
+        .map((t) => findSpiritAny(state, t.instanceId)?.inst)
+        .filter((inst): inst is CardInstance => inst !== undefined && !isTrashWaiting(inst))
+    if (candidates.length <= 1) {
+        log(state, `${sourceName}：残す1体以外の破壊対象がいなかった。`)
+        destroyTargetList(ctx, [], action)
+        return
+    }
+    let keptId: string | undefined =
+        action.choosing && targetInstanceId !== undefined && candidates.some((c) => c.instanceId === targetInstanceId)
+            ? targetInstanceId
+            : undefined
+    if (keptId === undefined) {
+        if (
+            tryInteractiveTargetChoice(
+                state,
+                owner,
+                self,
+                `${sourceName}：残す対象を1体選んでください`,
+                candidates,
+                { ...action, choosing: true },
+                null,
+            )
+        ) {
+            return
+        }
+        // 非対話（テスト・自動解決）は destroyDuplicateNames と同じく先頭側を残す
+        keptId = candidates[0]!.instanceId
+    }
+    const candidateIds = new Set(candidates.map((c) => c.instanceId))
+    const doomed = list.filter((t) => t.instanceId !== keptId && candidateIds.has(t.instanceId))
+    const extraAttempt =
+        typeof action.filter?.maxBp === "number" && destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, true, ctx.self?.cardId)
+            ? { ignoreSuperArmor: true as const }
+            : undefined
+    const settled = settleList(ctx, action, doomed, attemptOf(ctx, "destroy", "area", extraAttempt))
+    if (settled === null) return
+    destroyTargetList(ctx, settled, action)
 }
 
 // まとめた破壊。1体ごとに「復活しますか」で中断できる（中断したら destroyBatch フレームを積んで抜ける）
@@ -1657,11 +1711,14 @@ const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFr
 // recordAppend（「残りN体」の分割再開）のときは上書きでなく追記：対象選びのたびに再入しても
 // 「この効果で破壊したスピリット1体につき」が全数を見られる（nexusProgress の gone と同じ枠の渡し方）
 const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
-    const { count } = action
     const scope = currentRecordScope(ctx.state)
     if (!action.recordAppend) recordLeftCombined(ctx.state, false, scope)
     const ids = recordDestroysOf(ctx.destroyContext, () =>
-        count === "any" ? destroyOwnSpiritsAny(ctx, action) : destroyHandler(ctx, { ...action, count: count ?? 1 }),
+        action.keepOne
+            ? destroyKeepOneTargets(ctx, action)
+            : action.count === "any"
+              ? destroyOwnSpiritsAny(ctx, action)
+              : destroyHandler(ctx, { ...action, count: action.count ?? 1 }),
     )
     recordMoved(ctx.state, action.recordAppend ? [...lastMovedOf(ctx.state, scope), ...ids] : ids, scope)
 }
@@ -1679,6 +1736,7 @@ const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
         return
     }
     if (action.nexus === "only") {
+        if (action.keepOne) throw new Error('destroy: nexus:"only" と keepOne は非対応')
         const { count } = action
         if (count === "any") destroyOwnNexusesAny(ctx, action)
         else destroyNexusHandler(ctx, { ...action, count: count ?? 1 })

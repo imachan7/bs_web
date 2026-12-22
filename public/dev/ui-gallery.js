@@ -3877,6 +3877,44 @@ const SCENES = [
       }
     },
   },
+  // BS39-040 火龍果ピタージャ：場の漂精3体で支払いシートを開き、破壊対象選択とコスト変動を確認
+  {
+    id: "summonPrelude040",
+    name: "34 召喚前効果の支払い（BS39-040 火龍果ピタージャ・場の漂精3体）",
+    board: () => ({
+      me: base({
+        reserve: 2,
+        hand: ["BS39-040", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-035", cores: 1 },
+            { cardId: "BS39-035", cores: 1 },
+            { cardId: "BS39-035", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "BS39-040", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const sheet = c.A.querySelector("#choice-options .pay-sheet")
+      if (!sheet) throw new Error("支払いシートが開かない")
+      if (!(sheet.textContent || "").includes("火龍果ピタージャ：破壊する自分のスピリットを選んでください（5体まで）")) {
+        throw new Error(`案内文が想定と違う: ${(sheet.textContent || "").slice(0, 120)}`)
+      }
+      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
+      if (targetables < 3) throw new Error(`場の漂精3体が .targetable になっていない（${targetables}体）`)
+      const preludeBtns = [...sheet.querySelectorAll('[data-ps="prelude"]')]
+      if (preludeBtns.length !== 3) throw new Error(`破壊候補ボタンが3つ無い（${preludeBtns.length}）`)
+      preludeBtns[0].click()
+      await sleep(200)
+      const selected = c.A.querySelectorAll("#my-spirits .card.choice-selected").length
+      if (selected !== 1) throw new Error(`選んだ漂精に .choice-selected が付いていない（${selected}体）`)
+      c.notes.push(`火龍果ピタージャ支払いシート OK（候補${preludeBtns.length}体・選択${selected}体）`)
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {

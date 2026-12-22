@@ -3,8 +3,8 @@
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { magicUseTaxDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
-import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
-import type { SummonPayOffOption } from "../../../shared/summonPayOff"
+import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed } from "./coreGate"
 import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
@@ -112,13 +112,16 @@ export function validatePaySources(
     paySources: PaySource[] | undefined,
     paySoulCoreFromReserve?: boolean,
     sourceKeep?: { instanceId: string; keepCores: number },
+    extraReserve?: { normal: number; soul: boolean },
 ): string | null {
     const player = state.players[pid]
+    const extraNormal = extraReserve?.normal ?? 0
+    const extraSoul = extraReserve?.soul === true
     const soulFromReserve = paySoulCoreFromReserve === true
-    if (soulFromReserve && !soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
+    if (soulFromReserve && !soulCoreInReserve(player) && !extraSoul) return "リザーブに[ソウルコア]がありません"
     // 案B-inside: reserve の数値には[ソウルコア]が含まれる。使わないなら通常コアぶんを差し引く
     // 召喚中の維持コアとして確保済みのぶんも、まだ引かれていないだけで使えない（#771）
-    const usableReserve = (soulFromReserve ? player.reserve : normalReserveOf(player)) - committedSummonReserve(state, pid)
+    const usableReserve = (soulFromReserve ? player.reserve + extraNormal + (extraSoul ? 1 : 0) : normalReserveOf(player) + extraNormal) - committedSummonReserve(state, pid)
     if (!paySources || paySources.length === 0) {
         if (usableReserve < need) return "コアが足りません"
         return null
@@ -223,6 +226,7 @@ export function validateSummon(
     oppReserveCores?: number,
     useOptionalCost?: number,
     modeArg?: SummonMode,
+    preludeTargets?: SummonPreludeTarget[],
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -418,12 +422,6 @@ export function validateSummon(
         substituteInstanceId === undefined &&
         findSokuFreeSummonSource(state, pid) !== null &&
         sokuFreeChoice !== false
-    let payOff: SummonPayOffOption | undefined
-    if (payOffInstanceId !== undefined) {
-        if (altSummon !== null || sokuFree || isSoulSoku || isFlashFree) return "この召喚では破壊による支払いは使えません"
-        payOff = summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
-        if (payOff === undefined) return "指定した個体を破壊して召喚コストを払うことはできません"
-    }
     if (millDeckCount !== undefined && millDeckCount !== 0) {
         const millSpec = selfMillDeckSpec(state, pid, card, false, fromTegamoto === true ? "tegamoto" : "hand")
         if (!millSpec) return "このカードはデッキ破棄でコストを下げられません"
@@ -440,13 +438,13 @@ export function validateSummon(
         const optDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand", useOptionalCost))
         if (optDenial) return optDenial
     }
-    const costBeforeAssist = sokuFree
-        ? 0
-        : altSummon !== null || isSoulSoku
-          ? summonSurcharge(state, pid, card)
-          : payOff !== undefined
-            ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
-            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0)
+    const preludeCheck = validateSummonPreludeAndCost(state, pid, cardId, {
+        preludeTargets, paySources, exReductionSymbols, fromTegamoto, useOptionalCost, millDeckCount,
+        sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku,
+        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isFlashFree,
+    })
+    if ("error" in preludeCheck) return preludeCheck.error
+    const { destroyIds: preludeDestroyIds, returned: preludeReturned, costBeforeAssist } = preludeCheck
     if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
         return "支払うコストを超える数のネクサスは疲労させられません"
     }
@@ -515,7 +513,7 @@ export function validateSummon(
         const paidBy = new Map<string, number>()
         for (const src of paySources ?? []) paidBy.set(src.instanceId, src.count)
         const survivors = candidates.filter(
-            (s) => s.cores - (paidBy.get(s.instanceId) ?? 0) >= instMinLevelCores(s),
+            (s) => !preludeDestroyIds.has(s.instanceId) && s.cores - (paidBy.get(s.instanceId) ?? 0) >= instMinLevelCores(s),
         )
         if (survivors.length === 0) {
             return "その支払いでは、【転召】でコアを置く自分のスピリットがいなくなります"
@@ -532,7 +530,7 @@ export function validateSummon(
         return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
     }
     if (placeSoulCoreFromReserve === true) {
-        if (!soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
+        if (!soulCoreInReserve(player) && !preludeReturned.soul) return "リザーブに[ソウルコア]がありません"
         if (maintain < 1) return "このカードはコアを置かないため[ソウルコア]を維持コアにできません"
     }
     if (paySources?.some((s) => s.soulCoreToMaintain === true) && maintain < 1) {
@@ -552,7 +550,7 @@ export function validateSummon(
     if (oppReserveError) return oppReserveError
     const reserveSoulUsed = soulSokuFromReserve || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
     const oppPaid = summonOppReservePayAmount(state, pid, card, remainingCostForOpp, maintain, paySources, reserveSoulUsed, oppReserveCores)
-    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed)
+    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed, undefined, preludeReturned)
     if (payError) {
         return payError === "コアが足りません"
             ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount - oppPaid + maintain}個必要）`
@@ -562,7 +560,8 @@ export function validateSummon(
     const toll = summonVoidToll(state, card, pid)
     if (toll > 0) {
         const fromField = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
-        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        const reserveAfterDestroy = player.reserve + preludeReturned.normal + (preludeReturned.soul ? 1 : 0)
+        if (reserveAfterDestroy - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     return null
 }

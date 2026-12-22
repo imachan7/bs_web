@@ -45,7 +45,7 @@ import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
-import { cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isImajinBrave, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst } from "../../../shared/rules"
+import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isImajinBrave, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst } from "../../../shared/rules"
 import { canExhaustNexus, exhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex } from "./EffectModules"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
@@ -688,10 +688,15 @@ function tryReviveOnDestroy(
     const player = state.players[ownerPid]
     // 消滅待機は直前のLvで解決する（PENDING_STATE §1。コアが0個だと currentLevel が最低Lvに落ちる）
     const level = inst.waiting?.kind === "vanish" && inst.waiting.levelAtVanish !== undefined ? inst.waiting.levelAtVanish : currentLevel(inst).level
-    // F4（BSC15-007-2）：onVanishByOpponent は相手の効果による消滅のときだけ、通常の「残る」は破壊のときだけ。
-    // 両方持つカード（BSC15-007）で二重に発火しないための門
+    // F4（BSC15-007-2）：onVanishByOpponent は相手の効果による消滅のときだけ、
+    // F17（BS39-037-2）：alsoOnVanishByOpponent は破壊と相手の効果による消滅の両方、
+    // 通常の「残る」は破壊のときだけ。両方持つカード（BSC15-007）で二重に発火しないための門
     const vanishGate = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>): boolean =>
-        effect.onVanishByOpponent === true ? context?.vanishedByOpponent === true : context?.vanishedByOpponent !== true && inst.waiting?.kind !== "vanish"
+        effect.onVanishByOpponent === true
+            ? context?.vanishedByOpponent === true
+            : effect.alsoOnVanishByOpponent === true
+              ? context?.vanishedByOpponent === true || inst.waiting?.kind !== "vanish"
+              : context?.vanishedByOpponent !== true && inst.waiting?.kind !== "vanish"
 
     const matchesWhen = (when: {
         byOpponentEffect?: boolean
@@ -711,14 +716,14 @@ function tryReviveOnDestroy(
         if (when.byOpponentEffect) {
             // バトル／一騎打のBP比べによる破壊は「効果」ではない（BS19-X05・Q972。効果による破壊だけに効く）
             if (context?.battle !== undefined || context?.bpCompare === true) return false
-            if (context?.sourcePid === undefined || context.sourcePid === ownerPid) return false
+            if (context?.vanishedByOpponent !== true && (context?.sourcePid === undefined || context.sourcePid === ownerPid)) return false
             if (when.opponentEffectSourceTypes && !effectSourceTypeMatches(when.opponentEffectSourceTypes, context.sourceType, context.extraSourceTypes)) return false
         }
         // 「相手によって破壊されたとき」＝相手の効果 **または** バトルのBP比較（BS12-X05）。
-        // 自分の効果で自分を破壊した場合は含まない
+        // 自分の効果で自分を破壊した場合は含まない。alsoOnVanishByOpponent の相手による消滅も含む（F17）
         if (when.byOpponent) {
             const byOppEffect = context?.sourcePid !== undefined && context.sourcePid !== ownerPid
-            if (!byOppEffect && context?.battle === undefined) return false
+            if (!byOppEffect && context?.battle === undefined && context?.vanishedByOpponent !== true) return false
         }
         if (when.byBattleVsArmorColor) {
             const attackerColors = context?.battle?.attackerColors
@@ -951,12 +956,18 @@ function tryReviveOnDestroy(
             // BS11-065 満天の牧草地：『お互いのメインステップ』手札を破棄できない（コストとしての破棄も止まる。COST_MODEL.md §1）。
             // 止まるのは手札の破棄だけで、alsoFromTegamoto の手元の破棄は手札の破棄ではないので止めない
             const cardType = effect.cost.handDiscardCardType
+            const cardColor = effect.cost.handDiscardColor
             // ownHandDiscardMod（BS28-071-2）：発生源の色・種別で引く。1枚が0枚になるなら手札の候補を空にする（手元の経路は残る）
             const handModZero = ownHandDiscardModFor(state, ownerPid, instColors(source ?? inst), costSourceType(source)) >= 1
             const indices = handModZero || !canDiscardHand(state, ownerPid)
                 ? []
                 : player.hand
-                      .map((id, i) => (cardType === undefined || cardIsType(state, ownerPid, getCard(id), cardType) ? i : -1))
+                      .map((id, i) => {
+                          const c = getCard(id)
+                          if (cardType !== undefined && !cardIsType(state, ownerPid, c, cardType)) return -1
+                          if (cardColor !== undefined && !cardHasColor(c, cardColor)) return -1
+                          return i
+                      })
                       .filter((i) => i !== -1)
             const tegamotoMagics = effect.cost.alsoFromTegamoto ? [...new Set(player.tegamoto.filter((id) => isMagicCard(getCard(id), "tegamoto", state, ownerPid)))] : []
             const trashTegamoto = (cardId: string): void => {
@@ -1406,7 +1417,11 @@ function tryReviveOnDestroy(
             // ownHandDiscardMod（BS28-071-2）：発生源（reviveOnDestroy を持つ個体）の色・種別で引く。1枚が0枚になるなら手札の経路は選べない
             if (ownHandDiscardModFor(state, ownerPid, instColors(source ?? inst), costSourceType(source)) >= 1) return "手札に破棄できるカードがない"
             const type = cost.handDiscardCardType
-            const has = type !== undefined ? player.hand.some((id) => getCard(id).type === type) : player.hand.length > 0
+            const color = cost.handDiscardColor
+            const has = player.hand.some((id) => {
+                const c = getCard(id)
+                return (type === undefined || cardIsType(state, ownerPid, c, type)) && (color === undefined || cardHasColor(c, color))
+            })
             return has ? null : "手札に破棄できるカードがない"
         }
         if (cost.millSelfOneMatching) return player.deck.length === 0 ? "デッキがない" : null
@@ -1628,7 +1643,7 @@ function tryReviveOnDestroy(
         const redirected = applyRevived(effect.revived)
         log(
             state,
-            `${player.name}の${name}は、${sourceName}の効果で${effect.onVanishByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
+            `${player.name}の${name}は、${sourceName}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
         )
         // then（BS19-X05「フィールドに残り、1枚ドローする」）：復活の直後に解決する
         if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
@@ -1772,7 +1787,7 @@ function tryReviveOnDestroy(
             const redirected = applyRevived(effect.revived)
             log(
                 state,
-                `${player.name}の${name}は、${getCard(source.cardId).name}の効果で${effect.onVanishByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
+                `${player.name}の${name}は、${getCard(source.cardId).name}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
             )
             // then は scope:"self\" と同じく復活の直後に解決する（SD15-X01「手札に戻る。その後、1枚ドローする」）
             if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
@@ -1796,7 +1811,7 @@ function tryReviveOnDestroy(
                 const redirected = applyRevived(effect.revived)
                 log(
                     state,
-                    `${player.name}の${getCard(inst.cardId).name}は、${getCard(forced.sourceCardId).name}の効果で${effect.onVanishByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
+                    `${player.name}の${getCard(inst.cardId).name}は、${getCard(forced.sourceCardId).name}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
                 )
                 if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
                 return true

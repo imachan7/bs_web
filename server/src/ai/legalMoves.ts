@@ -8,6 +8,8 @@
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
+import { summonPreludeExhaustEffective, summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { instBaseCost } from "../../../shared/rules/level"
 import type { ActionCtx } from "../logic/actions/types"
 import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { autoPayPlan } from "../logic/EffectModules"
@@ -285,6 +287,57 @@ function bestMillDeckCount(state: GameState, pid: PlayerId, card: CardData): num
     return bestCount > 0 ? bestCount : undefined
 }
 
+// 強制の summonPrelude（BS39-023：相手の疲労）の対象を選ぶ。回復状態のコスト降順、足りなければ疲労状態から補う
+function mandatoryPreludeTargets(state: GameState, pid: PlayerId, cardId: string): SummonPreludeTarget[] {
+    const oppPid = opponentOf(pid)
+    const out: SummonPreludeTarget[] = []
+    for (const spec of summonPreludeSpecs(state, pid, cardId)) {
+        if (spec.optional || spec.minCount <= 0) continue
+        const targetPid = spec.side === "own" ? pid : oppPid
+        const spirits = state.players[targetPid].field.spirits
+        const ranked = [...spec.candidateIds].sort((a, b) => {
+            const sa = spirits.find((s) => s.instanceId === a)
+            const sb = spirits.find((s) => s.instanceId === b)
+            const ra = sa && (spec.op !== "exhaust" || summonPreludeExhaustEffective(state, pid, spec, targetPid, sa)) ? 1 : 0
+            const rb = sb && (spec.op !== "exhaust" || summonPreludeExhaustEffective(state, pid, spec, targetPid, sb)) ? 1 : 0
+            if (ra !== rb) return rb - ra
+            return (sb ? instBaseCost(sb) : 0) - (sa ? instBaseCost(sa) : 0)
+        })
+        out.push({
+            effectId: spec.effectId,
+            ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+            instanceIds: ranked.slice(0, spec.minCount),
+        })
+    }
+    return out
+}
+
+// 任意の summonPrelude（BS39-040：漂精の破壊）で、破壊する体数を 1..maxCount と増やした候補を順に返す（コストの低い漂精から選ぶ）
+function optionalPreludeTargetSets(state: GameState, pid: PlayerId, cardId: string, base: SummonPreludeTarget[]): SummonPreludeTarget[][] {
+    const optSpecs = summonPreludeSpecs(state, pid, cardId).filter((s) => s.optional && s.maxCount > 0)
+    if (optSpecs.length === 0) return []
+    const spec = optSpecs[0]!
+    const targetPid = spec.side === "own" ? pid : opponentOf(pid)
+    const spirits = state.players[targetPid].field.spirits
+    const byLowCost = [...spec.candidateIds].sort((a, b) => {
+        const sa = spirits.find((s) => s.instanceId === a)
+        const sb = spirits.find((s) => s.instanceId === b)
+        return (sa ? instBaseCost(sa) : 0) - (sb ? instBaseCost(sb) : 0)
+    })
+    const sets: SummonPreludeTarget[][] = []
+    for (let n = 1; n <= spec.maxCount; n++) {
+        sets.push([
+            ...base,
+            {
+                effectId: spec.effectId,
+                ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                instanceIds: byLowCost.slice(0, n),
+            },
+        ])
+    }
+    return sets
+}
+
 // 手札からのカード使用（召喚・配置・マジック）。メインとフラッシュの両方から呼ぶ。
 // 召喚と配置は、払える最大レベルと（召喚は）最低レベルだけを候補にする（全レベルを混ぜても評価が薄まるだけのため）
 function handMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -300,9 +353,25 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)
             const soulAsTwo = hasSummonSoulCoreAsTwo(state, pid, card)
             const paySoulRes = (needSoulForCond || soulAsTwo) && soulCoreInReserve(player) ? (true as const) : undefined
-            const checkSummon = (lv: number, ps?: PaySource[]) =>
-                validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode)
-            const summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
+            const basePrelude = mandatoryPreludeTargets(state, pid, cardId)
+            let chosenPrelude: SummonPreludeTarget[] | undefined = basePrelude.length > 0 ? basePrelude : undefined
+            const makeCheck = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
+                validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode, pt)
+            let checkSummon = makeCheck(chosenPrelude)
+            let summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
+            // 漂精を破壊しなくても払えるなら破壊しない。払えない場合のみ最小限の破壊を試す
+            if (summonOpts.length === 0) {
+                for (const pt of optionalPreludeTargetSets(state, pid, cardId, basePrelude)) {
+                    const tryCheck = makeCheck(pt)
+                    const tryOpts = payLevels(state, pid, levelsDesc, true, tryCheck)
+                    if (tryOpts.length > 0) {
+                        chosenPrelude = pt
+                        checkSummon = tryCheck
+                        summonOpts = tryOpts
+                        break
+                    }
+                }
+            }
             if (levelsDesc.length >= 3) {
                 const minLv = levelsDesc[levelsDesc.length - 1]!
                 for (const midLv of levelsDesc) {
@@ -322,26 +391,28 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             }
             for (const o of summonOpts) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
+                    action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(chosenPrelude ? { preludeTargets: chosenPrelude } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
         } else if (card.type === "brave") {
             const millDeckCount = bestMillDeckCount(state, pid, card)
+            const basePrelude = mandatoryPreludeTargets(state, pid, cardId)
+            const pt = basePrelude.length > 0 ? basePrelude : undefined
             // ブレイヴは「スピリットとして単体で出す」手と「自分のスピリットに合体させて出す」手（ダイレクトブレイヴ）がある。
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode))) {
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode, pt))) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
+                    action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
             for (const hostId of braveCombineCandidates(state, pid, cardId)) {
                 const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
-                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode))) {
+                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode, pt))) {
                     moves.push({
-                        action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
+                        action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
                         reason: `${card.name}を${hostName}に合体させて召喚`,
                         ...(o.added ? { added: true as const } : {}),
                     })

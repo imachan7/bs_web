@@ -185,6 +185,7 @@ export function submitPaying(): void {
         // 相手リザーブ払い（BS36-016-2）：使える場面では0も明示する（省略だとサーバーが不足分を自動充当する）
         payingOppReserveMax(view, pay) > 0 || (pay.oppReserveCores ?? 0) > 0 ? (pay.oppReserveCores ?? 0) : undefined,
         pay.mode,
+        pay.preludeTargets?.filter((t) => t.instanceIds.length > 0),
     )
     ui.paying = null
 }
