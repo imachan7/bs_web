@@ -1958,7 +1958,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/rensa.ts
 
-- `applyRensaSymbolSnapshot`（fn）：F19（Q6267）：【連鎖】の開始時点の自分の各色シンボル数を記録し、配下の if（rensa:true）へ引数で運ぶ。
+- `applyRensaSymbolSnapshot`（fn）：Q6267：2段以上の【連鎖】の開始時点の自分の各色・究極シンボル数を控え、配下の if（rensa:true）へ引数で運ぶ。
 - `markRensa`（fn）：【連鎖】の節の中のアクションすべてに rensa を付ける。選択待ちで中断しても、再開用の action（{...action}）が印を運ぶ。
 - `fireRensaActivated`（fn）：節を解決し終えた直後（選択待ちから再開した後でも sequence の続きとして）呼ばれる
 
