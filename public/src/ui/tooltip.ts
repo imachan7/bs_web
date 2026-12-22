@@ -20,7 +20,27 @@ export function cardLargeShown(): boolean {
 }
 
 // 効果を出す対象。.tip-card は選択待ちのカードの選択肢・発生源の表示（2026-11-12 ユーザー要望）
-const TIP_SELECTOR = ".card, .brave-combined, .log-card-name, .tip-card"
+// .brave-ops button は合体の操作ボタンに載せている間、対象のブレイヴに説明と橙の枠を切り替える
+const TIP_SELECTOR = ".brave-ops button[data-brave-card-id], .card, .brave-combined, .log-card-name, .tip-card"
+
+let highlightedBrave: HTMLElement | null = null
+function clearBraveHighlight(): void {
+    if (highlightedBrave) {
+        highlightedBrave.classList.remove("brave-op-hover")
+        highlightedBrave = null
+    }
+}
+function highlightBrave(instanceId: string | undefined): void {
+    clearBraveHighlight()
+    if (!instanceId) return
+    const el = document.querySelector<HTMLElement>(
+        `.brave-combined[data-instance-id="${instanceId}"], .brave-combined[data-brave-instance-id="${instanceId}"]`,
+    )
+    if (el) {
+        el.classList.add("brave-op-hover")
+        highlightedBrave = el
+    }
+}
 
 // 支払いモード中はホバーの効果ツールチップを出さない（2026-10-06 ユーザー要望。
 // コスト支払いでフィールドをクリックするときにチラつくため）
@@ -36,6 +56,7 @@ export function hideEffectTooltip(): void {
         tip.classList.add("hidden")
         tip.classList.remove("interactive")
     }
+    clearBraveHighlight()
     currentHoverCard = null
 }
 
@@ -55,8 +76,11 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     // longPress：スマホの長押し。カードの絵を大きく出し、吹き出しを画面の真ん中に置く（2026-11-25 ユーザー要望）
     const showFor = (card: HTMLElement, longPress = false): void => {
         cancelHide()
-        const cardId = card.dataset.cardId
+        const braveCardId = card.dataset.braveCardId
+        const cardId = braveCardId || card.dataset.cardId
         if (!cardId) return
+        if (braveCardId) highlightBrave(card.dataset.braveInstanceId)
+        else clearBraveHighlight()
         const m = master(cardId)
         
         tip.innerHTML = ""
@@ -271,7 +295,8 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         tip.style.maxHeight = ""
         tip.classList.remove("hidden")
         // PC のコア増減（Lv）のボタンはカードの右の外に出る（合体中はさらに外）。説明がそれを覆わないよう、ボタンの場所もカードの一部として避ける（2026-12-11 ユーザー指摘）
-        const rect = withCoreButtons(card)
+        const anchor = braveCardId ? (card.closest<HTMLElement>(".card") ?? card) : card
+        const rect = withCoreButtons(anchor)
         const tipRect = tip.getBoundingClientRect()
         const vw = window.innerWidth
         const vh = window.innerHeight

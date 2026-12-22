@@ -672,6 +672,25 @@ button:active {
         padding-left: 112px;
         padding-right: 84px;
     }
+    .spirit-zone[data-pc-scroll="x"]:has(.brave-combined) {
+        padding-top: 32px;
+        padding-bottom: 8px;
+    }
+    .spirit-zone[data-pc-scroll="x"]:has(.brave-combined:nth-child(2)) {
+        padding-top: 44px;
+        padding-bottom: 4px;
+    }
+    #opponent-area .spirit-zone[data-pc-scroll="x"]:has(.brave-combined) {
+        padding-top: 8px;
+        padding-bottom: 32px;
+    }
+    #opponent-area .spirit-zone[data-pc-scroll="x"]:has(.brave-combined:nth-child(2)) {
+        padding-top: 4px;
+        padding-bottom: 44px;
+    }
+    :root[data-brave="art"] .spirit-zone[data-pc-scroll="x"] .brave-combined-box:has(> .has-brave-art) { top: -22px; }
+    :root[data-brave="full"] .spirit-zone[data-pc-scroll="x"] .brave-combined-box:has(> .has-brave-art) { top: -26px; }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone[data-pc-scroll="x"] .brave-combined-box:has(> .has-brave-art) > .brave-combined:nth-child(2) { top: -18px; }
     .my-hand-area { min-height: 158px; }
 }
 
@@ -1416,6 +1435,12 @@ button:active {
     outline-offset: 2px;
     box-shadow: 0 0 0 2px #000, 0 0 14px rgba(245, 158, 11, 0.75);
 }
+.brave-combined.brave-op-hover {
+    outline: 3px solid var(--warning, #f59e0b);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #000, 0 0 14px rgba(245, 158, 11, 0.75);
+    z-index: 7;
+}
 /* 複数選択で既に選んだカードの右上角に置く「✓」の丸印（Lv・BP・コア数・コスト・シンボルに重ねず、白を含む全6色で埋もれないようにする） */
 .choice-selected-badge {
     position: absolute;
@@ -1988,7 +2013,7 @@ button:active {
     transform: rotate(180deg);
 }
 .card.rested:not([data-side="opp"]):not(.heavy-rested) > .state-badges {
-    top: calc(100% + 2px);
+    top: calc(100% + 6px);
     right: 0;
     left: auto;
     bottom: auto;
@@ -2049,8 +2074,10 @@ button:active {
 }
 
 .core-buttons {
-    left: calc(100% + 2px);
+    top: -4px;
+    left: calc(100% + 6px);
     right: auto;
+    gap: 2px;
 }
 
 /* カードから右側のコア操作の列へ移動するときに :hover が途切れない透明な橋 */
@@ -2061,7 +2088,7 @@ button:active {
     top: 0;
     bottom: 0;
     right: 100%;
-    width: 8px;
+    width: 10px;
     background: transparent;
 }
 
@@ -2124,12 +2151,31 @@ button:active {
     box-shadow: 0 2px 6px rgba(0,0,0,0.4);
 }
 
-.brave-ops.brave-ops-multi button {
+.core-buttons button {
+    min-width: 22px;
+    height: 20px;
+    padding: 0 5px;
+    font-size: 10px;
+    border-radius: 10px;
+}
+
+.brave-ops.brave-ops-multi button,
+.brave-ops.brave-ops-multi .brave-op-spacer {
     min-width: 0;
     height: 18px;
     padding: 0 5px;
     font-size: 10px;
     border-radius: 9px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.brave-ops.brave-ops-multi .brave-op-spacer {
+    border: 1px solid transparent;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 .core-buttons button:hover,
@@ -2149,9 +2195,9 @@ button:active {
 }
 .card.rested.heavy-rested:not([data-side="opp"]) > .core-buttons {
     top: auto;
-    bottom: 0;
+    bottom: -4px;
     left: auto;
-    right: calc(100% + 2px);
+    right: calc(100% + 6px);
     min-height: 0;
     transform: rotate(180deg);
 }
@@ -2802,10 +2848,10 @@ button:active {
 .nexus-slot .core-buttons {
     opacity: 0;
     top: 0;
-    left: calc(100% + 2px);
+    left: calc(100% + 6px);
     right: auto;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     z-index: 10;
 }
 .nexus-slot:hover .core-buttons,
@@ -2813,10 +2859,10 @@ button:active {
     opacity: 1;
 }
 .nexus-slot .core-buttons button {
-    min-width: 26px;
-    height: 26px;
-    font-size: 13px;
-    padding: 0 6px;
+    min-width: 24px;
+    height: 22px;
+    font-size: 11px;
+    padding: 0 5px;
     background: var(--bg-panel);
     border: 1px solid #666;
     box-shadow: 0 2px 8px rgba(0,0,0,0.6);

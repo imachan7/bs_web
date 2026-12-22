@@ -86,14 +86,34 @@ function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance
     }
 }
 // PC の合体スピリット左側に並べるブレイヴ操作の列（分離・交換・合体）。
-// 1枚なら縦にボタンを並べ、2枚以上はブレイヴ1枚につき1行（色の丸＋操作）を braveStacks の順で並べる
+// 1枚なら縦にボタンを並べ、2枚以上はブレイヴ1枚につき1行（色の丸＋操作）を braveStacks の順で並べる。
+// 2枚以上のときは「分離」「交換」「合体」の各列を縦にそろえ、無いボタンの位置は同じ幅の空枠を置く
 function braveOpsEl(entries: BraveStackEntry[]): HTMLElement {
     const ops = document.createElement("div")
     const isMulti = entries.length >= 2
     ops.className = isMulti ? "brave-ops brave-ops-multi" : "brave-ops"
     ops.dataset.count = String(entries.length)
+    const hasDetach = entries.some((e) => e.detachBtn !== undefined)
+    const hasExchange = entries.some((e) => e.exchangeBtn !== undefined)
+    const hasCombine = entries.some((e) => e.combineBtn !== undefined)
+    const tagBtn = (btn: HTMLButtonElement | undefined, entry: BraveStackEntry): HTMLButtonElement | undefined => {
+        if (!btn) return undefined
+        btn.dataset.braveCardId = entry.cardId
+        btn.dataset.braveInstanceId = entry.instanceId
+        return btn
+    }
+    const spacer = (label: string): HTMLSpanElement => {
+        const sp = document.createElement("span")
+        sp.className = "brave-op-spacer"
+        sp.setAttribute("aria-hidden", "true")
+        sp.textContent = label
+        return sp
+    }
     for (const entry of entries) {
-        const btns = [entry.detachBtn, entry.exchangeBtn, entry.combineBtn].filter((b): b is HTMLButtonElement => b !== undefined)
+        const detachBtn = tagBtn(entry.detachBtn, entry)
+        const exchangeBtn = tagBtn(entry.exchangeBtn, entry)
+        const combineBtn = tagBtn(entry.combineBtn, entry)
+        const btns = [detachBtn, exchangeBtn, combineBtn].filter((b): b is HTMLButtonElement => b !== undefined)
         if (btns.length === 0) continue
         if (!isMulti) {
             ops.append(...btns)
@@ -109,7 +129,10 @@ function braveOpsEl(entries: BraveStackEntry[]): HTMLElement {
             dot.className = `brave-color-dot bg-dot-${c}`
             dots.appendChild(dot)
         }
-        row.append(dots, ...btns)
+        row.appendChild(dots)
+        if (hasDetach) row.appendChild(detachBtn ?? spacer("分離"))
+        if (hasExchange) row.appendChild(exchangeBtn ?? spacer("交換"))
+        if (hasCombine) row.appendChild(combineBtn ?? spacer("合体"))
         ops.appendChild(row)
     }
     return ops

@@ -171,7 +171,7 @@ async function checkCardSeats(c, zones = "#my-spirits") {
       if (isScrollX) {
         if (ci === 0) zoneEl.scrollLeft = 0
         else if (ci === cards.length - 1) zoneEl.scrollLeft = zoneEl.scrollWidth
-        else card.scrollIntoView({ inline: "center", block: "nearest" })
+        else zoneEl.scrollLeft = Math.max(0, card.offsetLeft - (zoneEl.clientWidth - card.offsetWidth) / 2)
         await new Promise((r) => win.requestAnimationFrame(r))
       }
 
@@ -258,6 +258,47 @@ async function checkCardSeats(c, zones = "#my-spirits") {
         }
         if (isScrollX && (bd.r.left < zoneRect.left - 2 || bd.r.right > zoneRect.right + 2)) {
           errors.push(`${label}: 横スクロール欄の端で札切れ ${bd.name}`)
+        }
+      }
+      // 横スクロール欄でブレイヴの絵が上下の縁で切れないこと
+      if (isScrollX) {
+        for (const br of card.querySelectorAll(".brave-combined")) {
+          if (!isShown(br)) continue
+          const brRect = br.getBoundingClientRect()
+          if (zone !== "#opp-spirits" && brRect.top < zoneRect.top - 1) {
+            errors.push(`${label}: 横スクロール欄の上端でブレイヴ絵切れ (zoneTop=${Math.round(zoneRect.top)}, braveTop=${Math.round(brRect.top)})`)
+          }
+          if (zone === "#opp-spirits" && brRect.bottom > zoneRect.bottom + 1) {
+            errors.push(`${label}: 横スクロール欄の下端でブレイヴ絵切れ (zoneBottom=${Math.round(zoneRect.bottom)}, braveBottom=${Math.round(brRect.bottom)})`)
+          }
+        }
+      }
+      // ブレイヴ2枚以上の操作の列は「分離」どうし・「交換」どうし・「合体」どうしが縦にそろう
+      const multiOps = card.querySelector(":scope > .brave-ops.brave-ops-multi")
+      if (multiOps && isShown(multiOps)) {
+        const cols = { detach: [], exchange: [], combine: [] }
+        for (const b of multiOps.querySelectorAll(".brave-op-row button")) {
+          if (!isShown(b)) continue
+          const r = b.getBoundingClientRect()
+          if (b.dataset.detach) cols.detach.push(r)
+          else if (b.dataset.exchange || b.dataset.exchangeSide) cols.exchange.push(r)
+          else if (b.dataset.combine) cols.combine.push(r)
+        }
+        for (const [k, rects] of Object.entries(cols)) {
+          if (rects.length < 2) continue
+          const lefts = rects.map((r) => r.left)
+          const rights = rects.map((r) => r.right)
+          if (Math.max(...lefts) - Math.min(...lefts) > 1.5 || Math.max(...rights) - Math.min(...rights) > 1.5) {
+            errors.push(`${label}: ブレイヴ操作の「${k}」列が縦にそろっていない (left=${lefts.map((v) => Math.round(v)).join(",")})`)
+          }
+        }
+        const order = [cols.detach, cols.exchange, cols.combine].filter((a) => a.length > 0)
+        for (let oi = 0; oi + 1 < order.length; oi++) {
+          const maxRight = Math.max(...order[oi].map((r) => r.right))
+          const minLeft = Math.min(...order[oi + 1].map((r) => r.left))
+          if (maxRight > minLeft + 1) {
+            errors.push(`${label}: ブレイヴ操作の列順が崩れている (right=${Math.round(maxRight)} > nextLeft=${Math.round(minLeft)})`)
+          }
         }
       }
       host.classList.remove("gallery-hover")
@@ -4521,7 +4562,8 @@ const SCENES = [
         effects: [
           { id: "dbg-step", kind: "step", step: "each", levels: [1, 2], text: "テスト発動中", actions: [] },
           { id: "dbg-rokuten", kind: "continuous", keyword: "rokutenRensha", levels: [1, 2], condition: { ownSymbolColorsAtLeast: 1 }, text: "テスト六天", actions: [] },
-          { id: "dbg-act-1", kind: "activated", timing: "main", levels: [1, 2], text: "テスト起動1", action: { type: "draw", count: 1 } },
+          { id: "dbg-cant-atk", kind: "constraint", levels: [1, 2], constraint: { type: "cantAttack" }, text: "このスピリットはアタックできない" },
+          { id: "dbg-act-1", kind: "activated", timing: "main", levels: [1, 2], text: "テスト起動1", action: { type: "refresh", count: 1, filter: { nameContains: "テスト多機能" }, thenCantAttackThisTurn: true } },
           { id: "dbg-awk", kind: "keyword", keyword: "awaken", levels: [1, 2], text: "【覚醒】" },
         ],
       }
@@ -4538,7 +4580,7 @@ const SCENES = [
           { id: "dbg-nx-act", kind: "activated", timing: "main", levels: [1, 2], text: "テストネクサス起動", action: { type: "draw", count: 1 } },
         ],
       }
-      const B6 = ["BS26-052", "BS26-054", "BS26-056", "BS26-058", "BS26-060", "BS24-084"]
+      const B6 = ["CP14-X15", "CP14-X16", "CP14-X17", "CP14-X18", "CP14-X19", "CP14-X20"]
       return {
         debugCards: [multiSpirit, actNexus],
         me: base({
@@ -4546,12 +4588,12 @@ const SCENES = [
           soulCore: "reserve",
           field: {
             spirits: [
-              { cardId: GRIP, cores: 3 },
-              { cardId: "BS37-X01", cores: 3, braves: [BRAVE1] },
+              { cardId: GRIP, cores: 3, isRested: true },
+              { cardId: "BS37-X01", cores: 3, braves: [BRAVE2] },
+              { cardId: "BS13-X01", cores: 3, braves: [BRAVE2, "BS26-052"] },
               { cardId: FILL[2], cores: 2, isRested: true },
             ],
             ultimates: [
-              { cardId: "BS30-X06", cores: 4, braves: [BRAVE1, BRAVE2], isRested: true },
               { cardId: "BS30-X06", cores: 6, braves: B6 },
             ],
             nexuses: [{ cardId: "BS01-097", cores: 2 }, { cardId: NEXUS, cores: 1 }],
@@ -4600,16 +4642,51 @@ const SCENES = [
       if (oppHeavy2) oppHeavy2.classList.add("rested", "heavy-rested")
       await sleep(100)
       await checkCardSeats(c, ["#my-spirits", "#my-nexuses", "#opp-spirits"])
-      // アタックステップへ進めて「発動中」「六天」「疲労不可」の3状態（札2つ＋「+1」）を検証
-      const nextStepBtn = [...c.A.querySelectorAll("button")].find((b) => vis(b) && (b.textContent || "").includes("アタックステップ"))
-      if (!nextStepBtn) throw new Error("アタックステップへ進むボタンが見つからない")
-      nextStepBtn.click()
-      await sleep(400)
+      // 同じ色のブレイヴ2枚（BS13-X01 + BRAVE2/BS26-052）の操作ボタンへ mouseover を送り、
+      // 説明の欄の切り替えと場のブレイヴ絵の橙の枠（.brave-op-hover）・外したら戻ることを確かめる
+      const sameColorCard = c.A.querySelector('#my-spirits .card[data-card-id="BS13-X01"]')
+      if (!sameColorCard) throw new Error("同色ブレイヴ2枚のカード(BS13-X01)が見つからない")
+      sameColorCard.classList.add("gallery-hover")
+      const braveRows = [...sameColorCard.querySelectorAll(":scope > .brave-ops.brave-ops-multi > .brave-op-row")]
+      if (braveRows.length !== 2) throw new Error(`同色ブレイヴ2枚の操作行が2行ではない: ${braveRows.length}`)
+      for (const [idx, expectedName] of [[0, "ゴルニック・イーグル"], [1, "砲星鎧バルド・リザード"]]) {
+        const btn = braveRows[idx].querySelector("button[data-brave-card-id]")
+        if (!btn) throw new Error(`同色ブレイヴ${idx + 1}枚目の操作ボタンが無い`)
+        btn.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))
+        await sleep(80)
+        const tipName = c.A.querySelector("#effect-tooltip:not(.hidden) .tooltip-name")?.textContent?.trim()
+        if (tipName !== expectedName) {
+          throw new Error(`ブレイヴ操作 hover の説明が切り替わらない (${idx + 1}枚目: 期待=${expectedName}, 実際=${tipName})`)
+        }
+        const hovered = [...c.A.querySelectorAll(".brave-combined.brave-op-hover")]
+        if (hovered.length !== 1 || hovered[0].dataset.instanceId !== btn.dataset.braveInstanceId) {
+          throw new Error(`ブレイヴ操作 hover の橙の枠が対象だけについていない (${idx + 1}枚目: count=${hovered.length})`)
+        }
+      }
+      sameColorCard.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))
+      await sleep(80)
+      const hostTip = c.A.querySelector("#effect-tooltip:not(.hidden) .tooltip-name")?.textContent?.trim()
+      if (hostTip !== "光龍騎神サジット・アポロドラゴン") {
+        throw new Error(`ボタンから外した後にスピリットの説明へ戻らない: ${hostTip}`)
+      }
+      if (c.A.querySelectorAll(".brave-combined.brave-op-hover").length !== 0) {
+        throw new Error("ボタンから外した後に橙の枠が残っている")
+      }
+      sameColorCard.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: c.A.body }))
+      await sleep(80)
+      sameColorCard.classList.remove("gallery-hover")
+      // スピリット起動で「アタック不可」を付けて「発動中」「六天」「アタック不可」の3状態（札2つ＋「+1」）を検証
+      const spActBtn = c.A.querySelector(`#my-spirits .card[data-card-id="${GRIP}"] > .card-actions .activate-badge`)
+      if (!spActBtn) throw new Error("スピリット起動ボタンが見つからない")
+      spActBtn.click()
+      await sleep(300)
+      await pressOpt(c.A, "テスト起動1", 500)
       const more = c.A.querySelector(`#my-spirits .card[data-card-id="${GRIP}"] .state-badges .state-more`)
       if (!more || more.textContent?.trim() !== "+1") {
-        throw new Error(`3状態以上の「+1」が出ていない: ${more?.textContent}`)
+        const badges = [...c.A.querySelectorAll(`#my-spirits .card[data-card-id="${GRIP}"] .state-badge`)].map((e) => e.textContent?.trim())
+        throw new Error(`3状態以上の「+1」が出ていない: badges=[${badges.join(",")}]`)
       }
-      await checkCardSeats(c, ["#my-spirits", "#opp-spirits"])
+      await checkCardSeats(c, ["#my-spirits", "#my-nexuses", "#opp-spirits"])
       c.notes.push("起動(スピリット・ネクサス)・ソウルコア交換・3状態(+1) OK")
     },
   },
@@ -4674,10 +4751,10 @@ const SCENES = [
         soulCore: "reserve",
         field: {
           spirits: [
-            { cardId: FILL[0], cores: 3, braves: [BRAVE1, BRAVE2] },
-            { cardId: FILL[1], cores: 3, braves: [BRAVE1] },
+            { cardId: "BS13-X01", cores: 3, braves: [BRAVE2, "BS26-052"] },
+            { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
             ...spirits(8, 2),
-            { cardId: FILL[2], cores: 3, braves: [BRAVE1] },
+            { cardId: "BS37-X01", cores: 3, braves: [BRAVE2] },
           ],
           nexuses: [],
         },

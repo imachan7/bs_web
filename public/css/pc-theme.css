@@ -1006,6 +1006,22 @@
         padding-left: 112px;
         padding-right: 84px;
     }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone[data-pc-scroll="x"]:has(.brave-combined) {
+        padding-top: 32px;
+        padding-bottom: 8px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone[data-pc-scroll="x"]:has(.brave-combined:nth-child(2)) {
+        padding-top: 44px;
+        padding-bottom: 4px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row > .spirit-zone[data-pc-scroll="x"]:has(.brave-combined) {
+        padding-top: 8px;
+        padding-bottom: 32px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row > .spirit-zone[data-pc-scroll="x"]:has(.brave-combined:nth-child(2)) {
+        padding-top: 4px;
+        padding-bottom: 44px;
+    }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone {
         height: 100%;
