@@ -202,8 +202,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             s.players.p1.life = 2
             s.players.p2.life = 2
             // 相手に2体（1体は疲労状態）。破壊・疲労・コア除去の対象になる
+            // leaveAtLeast 付きのコア除去（BS39-RV030-e2 等）は、残す個数より多くコアが無いと動かない
             const foe = CARDS.find((c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 99) <= 3)!
-            put(s, "p2", foe, coresFor(foe, 1))
+            const leaveMatch = entryActJson.match(/"leaveAtLeast":(\d+)/)
+            const foeCores = Math.max(coresFor(foe, 1), leaveMatch ? Number(leaveMatch[1]) + 1 : 1)
+            put(s, "p2", foe, foeCores)
             const restedFoe = put(s, "p2", foe, coresFor(foe, 1))
             restedFoe.isRested = true
             // partnerFilter がアルティメット限定（「相手のアルティメットにブロックされたとき」BS31-005-3 等）は、

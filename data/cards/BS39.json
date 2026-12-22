@@ -2899,7 +2899,7 @@
           "from": [
             "field"
           ],
-          "target": "one",
+          "targets": 1,
           "count": "all",
           "leaveAtLeast": 1,
           "filter": {
