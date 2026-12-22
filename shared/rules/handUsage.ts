@@ -51,6 +51,7 @@ import {
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
+import { flashSummonCostAs, isFlashFreeSummon } from "./flashSummon"
 
 export type HandUsageOption =
     | {
@@ -139,9 +140,15 @@ export type HandUseDenialOp =
 // viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions が共用するキー
 export function handUseDenialKey(zone: "hand" | "tegamoto", index: number, op: HandUseDenialOp): string {
     if (op.kind === "magic") return `${zone}:${index}:magic:${op.timing}`
-    if (op.optionalCost !== undefined) return `${zone}:${index}:summon:opt:${op.optionalCost}`
     const modePart = op.mode.kind === "flashSummon" ? `flashSummon:${op.mode.effectId}` : op.mode.kind
-    return `${zone}:${index}:summon:${modePart}`
+    return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}`
+}
+
+// 「コストNとして召喚できる」を一緒に選べる召喚の方式。コストを払う方式だけで、通常の召喚はこの外で扱う
+// （BSC29-021。Q26205：《神速封印》も含む。【ソウル神速】【烈神速】は召喚コストを払わない方式なので、選んでも変わらない）。
+// 方式そのものがコストを決めているとき（【雷神速】のコスト4）は重ねない
+export function modeTakesOptionalCost(board: Board, pid: PlayerId, cardData: CardData, mode: SummonMode): boolean {
+    return mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonCostAs(board, pid, cardData) === undefined && !isFlashFreeSummon(board, pid, cardData.cardId))
 }
 
 // どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
@@ -267,7 +274,7 @@ function buildSummonOption(
 
     return {
         kind: "summon",
-        label: optionalCost !== undefined ? `コスト${optionalCost}として召喚する` : m.type === "nexus" ? "配置する" : (modeDef?.label ?? "召喚する"),
+        label: optionalCost !== undefined ? (modeDef !== undefined ? `${modeDef.label}（コスト${optionalCost}）` : `コスト${optionalCost}として召喚する`) : m.type === "nexus" ? "配置する" : (modeDef?.label ?? "召喚する"),
         denial,
         usable,
         usableField,
@@ -408,10 +415,16 @@ export function handUsageOptions(
                 ),
             )
         }
-        for (const optCost of optionalSummonCosts(board, m)) {
+        for (const optCost of optionalSummonCosts(board, pid, m)) {
             options.push(
                 buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, optCost),
             )
+            for (const modeDef of modeDefs) {
+                if (!modeTakesOptionalCost(board, pid, m, modeDef.mode)) continue
+                options.push(
+                    buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, optCost, modeDef),
+                )
+            }
         }
     }
 

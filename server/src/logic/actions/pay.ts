@@ -103,7 +103,7 @@ export const PAYABLE_TYPES = [
     "moveCards", "destroyBlockerAfterBattle",
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
-    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
+    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "discardKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect",
@@ -479,6 +479,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return achievable >= need
     },
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
+    // 「ドローするかわりに〜できる」の、ドローしない側（BSC29-011）。まだドローしていないドローステップでだけ成り立つ
+    skipDrawStep: (state) => state.phase === "draw" && state.drawStepSkipped !== true,
     // 【連刃】：自分のアタック中で、まだブロックが確定していないときだけ成立（BS31-X01）
     renjin: (state, _owner, self) => self !== null && state.battle !== null && state.battle.attackerInstanceId === self.instanceId && state.battle.blockerInstanceId === null,
     // 指定アタック：複数指定や真・連刃（maxTargets/kinds/allowRested）ではアタック中かつ指定できる相手が1体以上いるときだけ成立（Q5725・Q5726）
@@ -752,6 +754,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     summon: "バーストのカードを召喚できない",
     lifeCrush: "相手のライフを減らせない",
     treatAsUnblocked: "ブロックしたスピリットがいない",
+    skipDrawStep: "ドローをやめられない",
     renjin: "【連刃】を発揮できるアタック中ではない",
     directAttack: "指定アタックできる相手がいない",
     destroyBrave: "破壊できる合体中のブレイヴがない",

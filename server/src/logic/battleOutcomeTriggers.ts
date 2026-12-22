@@ -11,6 +11,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { fireBattleWonTriggers, matchesBattleWinnerCondition } from "./stepTriggers"
 import { fireTrigger, isStillOnField } from "./triggers"
+import { collectTrashReturnOnBattleWon } from "./trashReturnOnBattleWon"
 import { resolveAction } from "./EffectModules"
 import { levelStillMet } from "./levelRecheck"
 import { withWaitingEvent, currentLevel, findBattler, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
@@ -33,6 +34,7 @@ export function collectBattleOutcomeTriggers(
     fireTrigger(state, winner.pid, winnerInst, "onBattleWin", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
     fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
     fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, loser, raw)
+    collectTrashReturnOnBattleWon(state, winner.pid, winnerInst, loser, raw)
     fireFieldEventTriggers(state, winner.pid, "ownSpiritBattleWon", { pid: winner.pid, inst: winnerInst }, instColors(winnerInst), loser.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
     // 勝者側は同じ勝者・同じエントリで1回だけ（敗者側は敗者ごとに集める）
     const winnerItems = raw.filter((item) => {

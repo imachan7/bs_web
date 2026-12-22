@@ -13,7 +13,7 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
-import { flashSummonCostAs, isFlashFreeSummon } from "./rules/flashSummon"
+import { flashSummonCostAs, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { matchesPick } from "./rules/cardPick"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
@@ -1134,16 +1134,29 @@ export function selfSetCost(board: Board, pid: PlayerId, cardData: CardData, via
     return selfSummonCostNotes(board, pid, cardData, "setCost", viaSoryo)[0]?.setTo
 }
 
-// 「手札にあるこのカードはコストNとして召喚できる」（任意コスト変更。BS36 五賢龍帝）で選べるコスト値の一覧
-export function optionalSummonCosts(board: Board, cardData: CardData): number[] {
+// 「手札にあるこのカードはコストNとして召喚できる」（任意コスト変更。BS36 五賢龍帝）で選べるコスト値の一覧。
+// kind:"grantedOptionalSummonCost"（BSC29-021）は、貸された仮想発生源から手札の「神速」名のスピリットカードへ与える
+export function optionalSummonCosts(board: Board, pid: PlayerId, cardData: CardData): number[] {
     if (zoneSpiritEffectsDisabled(board, cardData.cardId)) return []
     const seen = new Set<number>()
     const out: number[] = []
+    const add = (setTo: number): void => {
+        if (seen.has(setTo)) return
+        seen.add(setTo)
+        out.push(setTo)
+    }
     for (const e of cardData.effects) {
-        if (e.kind !== "optionalSummonCost") continue
-        if (seen.has(e.setTo)) continue
-        seen.add(e.setTo)
-        out.push(e.setTo)
+        if (e.kind === "optionalSummonCost") add(e.setTo)
+    }
+    if (cardData.type === "spirit" && hasShinsokuNamedEffect(cardData.cardId)) {
+        for (const source of effectSources(board, pid)) {
+            if (!isVirtualSource(source)) continue
+            for (const e of card(source.cardId).effects) {
+                if (e.kind !== "grantedOptionalSummonCost") continue
+                noteCoverage(e, "grantedOptionalSummonCost")
+                add(e.setTo)
+            }
+        }
     }
     return out
 }

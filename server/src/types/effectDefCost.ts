@@ -323,6 +323,13 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "grantedOptionalSummonCost" // マジックが貸した仮想発生源（lendSelfThisTurn）が有効な間、持ち主の手札にある効果名に「神速」を含む効果を持つスピリットカードを、コスト setTo としても召喚できる（任意。BSC29-021。Q26205）
+          // optionalSummonCost の「発生源の手札のカードが持つ」版。総コストの置換で、軽減はそのあとに効く（CONFIRMED_RULES 142行）。読みは shared/cost.ts の optionalSummonCosts の1か所
+          levels: null
+          setTo: number
+      }
+    | {
+          id: string
           kind: "soulCoreOnlyCast" // 「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」（26系マジック32枚。2026-10-05ユーザー確定）: 自分のフィールドに color のシンボルが1つ以上あるなら、使用コスト全額をリザーブの[ソウルコア]1個だけで支払って使用できる（軽減シンボルは無関係。ソウルコアは支払いとしてトラッシュへ。リザーブに[ソウルコア]がなければこの道は使えない）。castMagic の useSoulCoreOnly で指定
           levels: null // 使用コストの性質でレベルの概念が無いため常にnull
           color: Color // 「自分の◯シンボル」の色
