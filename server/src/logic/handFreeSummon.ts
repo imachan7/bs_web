@@ -580,6 +580,8 @@ export function ownSummonedHandItems(
     summonedInst?: CardInstance,
 ): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
+    // uniqueByName（「この効果は重複しない」。P16-22）：同名を既に列へ入れたら2枚目以降は聞かない
+    const queuedUniqueNames = new Set<string>()
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
@@ -593,6 +595,11 @@ export function ownSummonedHandItems(
                 if (!byFilter.zones.includes(zone)) continue
                 if (byFilter.summonedBy !== "any" && summonedInst.summonedBy !== byFilter.summonedBy) continue
                 if (!matchesTarget(state, pid, summonedInst, byFilter.subjectFilter)) continue
+                if (byFilter.uniqueByName) {
+                    const name = getCard(cardId).name
+                    if (queuedUniqueNames.has(name)) continue
+                    queuedUniqueNames.add(name)
+                }
                 noteCoverage(byFilter, "freeSummonFromHand")
                 items.push(freeSummonItem(cardId, zone, undefined))
                 continue
