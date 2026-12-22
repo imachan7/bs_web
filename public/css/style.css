@@ -4507,18 +4507,12 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
 
 /* オープンしたカードの戻し順選択（順番バッジ＋決定、2026-12-21） */
 #choice-options .order-pick-note { grid-column: 1 / -1; font-size: 12.5px; font-weight: 700; text-align: left; padding: 2px 2px 0; }
-#choice-options .order-pick-grid { grid-column: 1 / -1; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 4px 2px; }
-#choice-options .order-pick-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 104px; padding: 6px 6px 8px; border-radius: 10px; }
-#choice-options .order-pick-card img { width: 88px; aspect-ratio: 675 / 983; object-fit: cover; border-radius: 6px; display: block; }
-#choice-options .order-pick-name { font-size: 12px; font-weight: 700; line-height: 1.25; }
+/* 左から番号順に1列。入りきらない枚数は横に送る（折り返すと余りの1枚が離れて見える。2026-12-22 ユーザー） */
+#choice-options .order-pick-grid { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-start; overflow-x: auto; padding: 12px 12px 6px 2px; }
+#choice-options .order-pick-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 auto; width: 78px; padding: 4px 4px 6px; border-radius: 10px; }
+#choice-options .order-pick-card img { width: 66px; aspect-ratio: 675 / 983; object-fit: cover; border-radius: 6px; display: block; }
+#choice-options .order-pick-name { font-size: 11px; font-weight: 700; line-height: 1.25; }
 #choice-options .order-pick-card.order-picked { outline: 3px solid #f5c542; outline-offset: 1px; }
 #choice-options .order-pick-badge { position: absolute; top: -10px; right: -10px; width: 34px; height: 34px; border-radius: 50%; background: #f5c542; color: #111; font-size: 19px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #111; z-index: 2; }
 #choice-options .order-pick-confirm { grid-column: 1 / -1; min-height: 48px; font-size: 16px; font-weight: 900; }
-@media (max-width: 768px) {
-    /* 4枚（スピリット＋ネクサス＋バースト等）が1行に収まる大きさ。96pxだと4枚目と決定が画面外に出た */
-    #choice-options .order-pick-grid { gap: 6px; }
-    #choice-options .order-pick-card { width: 78px; padding: 4px 4px 6px; }
-    #choice-options .order-pick-card img { width: 66px; }
-    #choice-options .order-pick-name { font-size: 11px; }
-}
 

@@ -33,8 +33,10 @@ export function renderOrderPick(
     container.appendChild(note)
     const grid = document.createElement("div")
     grid.className = "order-pick-grid"
-    for (const [pos, k] of orderPick.keys.entries()) {
-        const cardId = orderPick.cardIds[pos] ?? ""
+    // 押したカードは番号順に左へ寄せ、まだ押していないカードが右に残る（2026-12-22 ユーザー）
+    const shown = [...orderPicks, ...orderPick.keys.filter((k) => !orderPicks.includes(k))]
+    for (const k of shown) {
+        const cardId = orderPick.cardIds[orderPick.keys.indexOf(k)] ?? ""
         // IDが無いものは伏せたバースト。裏面と「バースト」の名前だけ出す（中身は渡ってこない）
         const faceDown = cardId === ""
         const card = faceDown ? null : master(cardId)
