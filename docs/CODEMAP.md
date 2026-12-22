@@ -371,6 +371,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sideOf`（fn）
 - `headingRewritesOn`（fn）
 
+## shared/rules/effectSectionMatch.ts
+
+- `EffectSection`（型）
+- `parseEffectSections`（fn）
+- `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
+- `effectSectionText`（fn）：効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
+- `extractEffectExcerptByHeading`（fn）：発動中の説明バナー用：見出しの【キーワード】または見出し文字列に合う節だけを返す（複数ならすべてつなぐ）
+
 ## shared/rules/effectSections.ts
 
 - `isEffectHeadingLine`（fn）
@@ -1666,7 +1674,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/effectNotice.ts
 
-- `noticeOf`（fn）：決められないときは何も返さない（違う段落を出すより出さないほうがよい）
+- `noticeOf`（fn）：節の対応付けは shared/rules/effectSectionMatch.ts（matchEffectSections）を使う（#1630）。
 - `emitEffectNotice`（fn）
 - `emitReservedNotice`（fn）：発生源の個体を持たない予約（ターン終了時・エンドステップ）の解決通知。どのカードの予約かは action の記録（sourceCardId）が運ぶ
 - `emitSourceEffectNotice`（fn）：self が発生源でない解決（合体中ブレイヴの効果をホストを self にして解く形）の通知。
@@ -2947,7 +2955,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/logic/keywords.ts
 
-- `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword" と LABELED_KEYWORDS。付…
+- `BURST_KEYWORD`（const）
+- `FilterKeyword`（型）
+- `keywordFilterLabel`（fn）
+- `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kin…
 - `buildMentionedKeywords`（fn）：効果文で扱うキーワード（cardId -> キーワード集合）。自身が持つキーワードは「持つ」側で拾うため除く
 - `matchesKeywordFilter`（fn）：キーワード絞り込みの判定。両方オフになったときは系統と同じく「持つ」として扱う
 
@@ -3080,12 +3091,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/state/toast.svelte.ts
 
-- `toast`（const）：画面下の通知。同時に1件だけ出し、次が来たら置き換える
+- `ToastAction`（型）：画面下の通知。同時に1件だけ出し、次が来たら置き換える
+- `toast`（const）
 - `showToast`（fn）
+- `hideToast`（fn）
 
 ## public/src/effectText.ts
 
+- `EffectBadgeKind`（型）
 - `EffectSegment`（型）
+- `effectBadgeKind`（fn）：【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
+- `effectSegmentHtml`（fn）：札・軽減シンボル・ただの文字を HTML に変える（innerHTML に入れるためエスケープ必須）。note は出す側が扱う
+- `effectInlineHtml`（fn）：文字列中の【…】を種別ごとの札 HTML に変える。cardColors は、その文が載っているカードの色
 - `effectLineSegments`（fn）：バースト効果の「召喚する／配置する」は、「コストを支払わずに」と書かれていなくても無償
 - `burstConditionText`（fn）：【バースト：条件】／【Sバースト：条件】の条件部分。見出しが無ければ空
 - `burstEffectSection`（fn）：バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
@@ -3228,6 +3245,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `dockActionsOf`（fn）
 - `BraveStackEntry`（型）：3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と分離・交換を出す）
 - `braveStackOf`（fn）
+- `CardStateEntry`（型）
+- `cardStatesOf`（fn）
 - `renderField`（fn）
 - `coreButtonsEl`（fn）：コア移動ボタン（+/−、および各レベルへのショートカット）。スピリットとネクサスで共用する
 - `fieldCardEl`（fn）

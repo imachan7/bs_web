@@ -297,7 +297,10 @@ console.log("=== 8. BSC22-067 スワロウアイヴィー（対話ありで中�
     handleAction(s, "p1", { type: "resolveChoice", option: optVal })
     let guard = 0
     while (s.pendingChoice && guard++ < 15) {
-        if (s.pendingChoice.kind === "card" && s.pendingChoice.cardIndices && s.pendingChoice.cardIndices.length > 0) {
+        if (s.pendingChoice.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す（今の順のまま）
+            handleAction(s, "p1", { type: "resolveChoice", order: [...s.pendingChoice.orderPick.keys] })
+        } else if (s.pendingChoice.kind === "card" && s.pendingChoice.cardIndices && s.pendingChoice.cardIndices.length > 0) {
             handleAction(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice.cardIndices[0]! })
         } else if (s.pendingChoice.kind === "option" && s.pendingChoice.options && s.pendingChoice.options.length > 0) {
             handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options[0]! })

@@ -29,7 +29,7 @@
             <p class="hint">カードにマウスを載せると詳しく表示します</p>
         {:else}
             {#if detail.pinned && !mobile}
-                <div class="pin"><span><PinIcon /> 固定中</span><button type="button" onclick={unpinDetail}>固定を外す</button></div>
+                <div class="pin"><span><PinIcon /> 固定中</span><button type="button" class="deck-btn-normal" onclick={unpinDetail}>固定を外す</button></div>
             {/if}
             {#key card.cardId}
                 {#if art && artFailed !== art}
@@ -44,8 +44,10 @@
                 {#if !mobile && inDeckCount > 0}
                     <button
                         type="button"
-                        class="cover-btn"
+                        class="deck-btn-chip cover-btn"
+                        class:active={isCover}
                         class:is-cover={isCover}
+                        aria-pressed={isCover}
                         onclick={() => updateDeckCover(deck.name, isCover ? null : card.cardId)}
                     >{isCover ? "表紙に設定中" : "表紙にする"}</button>
                 {/if}
@@ -53,7 +55,7 @@
         {/if}
     </div>
     {#if mobile}
-        <div class="foot"><button type="button" class="closebar" onclick={() => (detail.mobile = false)}>閉じる</button></div>
+        <div class="foot"><button type="button" class="deck-btn-normal closebar" onclick={() => (detail.mobile = false)}>閉じる</button></div>
     {/if}
 </div>
 
@@ -64,11 +66,12 @@
     .col.mobile { background: #1a1d2b; position: relative; width: 100%; }
     .foot { flex-shrink: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: #1a1d2b; border-top: 1px solid #333; }
     .closebar { width: 100%; height: 52px; font-size: 16px; font-weight: bold; border-radius: 10px; }
-    .col.mobile .adjust :global(button) { width: 44px; height: 44px; font-size: 22px; }
+    .col.mobile .adjust :global(.adjust button) { width: 44px; height: 44px; font-size: 22px; }
     .hint { color: #889; font-size: 13px; }
     .pin { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #8fa8ff; }
-    .pin button { font-size: 12px; padding: 2px 8px; }
+    .pin button { font-size: 12px; }
     .art { width: 100%; max-width: 260px; align-self: center; height: auto; aspect-ratio: 675 / 985; border-radius: 8px; background: #0003; }
     .adjust { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .cover-btn { margin-left: auto; }
     .n { color: #8fa8ff; font-weight: bold; }
 </style>

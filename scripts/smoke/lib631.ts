@@ -32,7 +32,12 @@ export function resolveAll(t: ScenarioCtx, prefer: string[] = [], accept: boolea
     for (let i = 0; i < 30 && t.state.pendingChoice; i++) {
         const pc = t.state.pendingChoice
         const side: Side = pc.pid === t.me ? "me" : "opp"
-        if (pc.kind === "target" && accept === false && pc.optional) {
+        if (pc.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す。prefer の名前のカードを先に、残りは今の順
+            const keys = pc.orderPick.keys
+            const head = prefer.flatMap((name) => keys.filter((k, i) => getCard(pc.orderPick!.cardIds[i]!).name === name))
+            t.act(side, { type: "resolveChoice", order: [...new Set([...head, ...keys])] })
+        } else if (pc.kind === "target" && accept === false && pc.optional) {
             t.act(side, { type: "resolveChoice" })
         } else if (pc.kind === "target") {
             const ids = prefer.flatMap((l) => {

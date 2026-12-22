@@ -45,7 +45,12 @@ export function drive(t: ScenarioCtx, w: Want = {}): void {
         const side = pc.pid === t.me ? "me" : "opp"
         const skip = () => t.act(side, { type: "resolveChoice" })
         w.onPrompt?.(t)
-        if (pc.kind === "option") {
+        if (pc.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す。picks のカードを先に、残りは今の順
+            const keys = pc.orderPick.keys
+            const head = (w.picks ?? []).flatMap((cardId) => keys.filter((k, i) => pc.orderPick!.cardIds[i] === cardId))
+            t.act(side, { type: "resolveChoice", order: [...new Set([...head, ...keys])] })
+        } else if (pc.kind === "option") {
             if (pc.confirm) {
                 if (w.decline) skip()
                 else t.act(side, { type: "resolveChoice", option: pc.options![0]! })

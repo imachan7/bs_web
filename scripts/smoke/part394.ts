@@ -272,13 +272,8 @@ console.log("=== 18. rest：trash・hand・deckTop・deckBottom（デッキへ�
     s.players.p1.deck = [RED, GREEN, NEXUS]
     resolveAction(s, "p1", null, { type: "reveal", count: 3, pick: { cardType: "magic" }, rest: "deckBottom" })
     assert(s.pendingChoice?.kind === "card" && s.pendingChoice.cardZone === "reveal", "3枚とも非該当→デッキへ戻す順番を選ばせる")
-    // 最後の1枚は選ぶ余地が無いので自動で戻る（旧 revealReturnToDeck と同じ）
-    let picks = 0
-    while (s.pendingChoice && picks < 5) {
-        act(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice.cardIndices![0]! })
-        picks++
-    }
-    assert(picks === 2, "選ぶのは2回（最後の1枚は自動）")
+    // 順番は1回で全部送る（#1784）
+    act(s, "p1", { type: "resolveChoice", order: s.pendingChoice!.orderPick!.keys })
     assert(!s.pendingChoice, "選び終えて選択待ちが解消する")
     assert(s.players.p1.deck.length === 3, "3枚とも山札へ戻っている")
 }

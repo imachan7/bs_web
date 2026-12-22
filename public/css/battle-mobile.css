@@ -35,11 +35,9 @@
     #status-bar #turn-info { margin-left: 0 !important; white-space: nowrap; }
     #phase-bar { margin: 0 auto; }
     #btn-toggle-trash { display: none; }
-    /* 六天バッジ（#1717）はカード幅に合わせて小さく */
-    .state-badges { top: 24px; left: -4px; }
+    /* 状態の札（スマホはカード幅に合わせて小さく、従来どおり左上に寄せる） */
+    .state-badges { top: 24px; left: -4px; right: auto; bottom: auto; align-items: flex-start; }
     .state-badge { font-size: 9px; padding: 1px 5px; }
-    /* 「発動中」はコスト丸とカード上半分に重ならないよう、右上の端に小さく寄せて折り返さない */
-    .step-active-badge { top: -5px; right: -3px; min-width: 0; padding: 1px 4px; font-size: 8px; white-space: nowrap; }
     #btn-status-menu { display: inline-block; flex: none; }
     #status-menu { display: none; }
     /* ≡ は中央の帯の右端（ui/statusMenu.ts が移す）。欄は画面の下から横幅いっぱい・2列で出す（片手で届く。2026-11-25 試作） */

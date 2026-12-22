@@ -49,7 +49,8 @@ function game(seed: string, top: string[], interactive = true): GameState {
 function drain(s: GameState): void {
     for (let i = 0; i < 30 && s.pendingChoice; i++) {
         const pc = s.pendingChoice
-        if (pc.kind === "option") act(s, "p1", { type: "resolveChoice", option: pc.options?.[0]! })
+        if (pc.orderPick) act(s, "p1", { type: "resolveChoice", order: pc.orderPick.keys })
+        else if (pc.kind === "option") act(s, "p1", { type: "resolveChoice", option: pc.options?.[0]! })
         else if (pc.kind === "card" && (pc.cardIndices?.length ?? 0) > 0) act(s, "p1", { type: "resolveChoice", cardIndex: pc.cardIndices![0]! })
         else act(s, "p1", { type: "resolveChoice" })
     }

@@ -1,10 +1,10 @@
 // カードと注記の読み込み。読み込み後は変わらないので、$state は読み込み完了の合図（loaded）だけに使う
-import type { CardData, Keyword } from "../../../../server/src/type"
+import type { CardData } from "../../../../server/src/type"
 import { isTokenCard, setCardLookup } from "../../../../shared/cardDb"
 import { banlistsFromApi, setBanlists } from "../../../../shared/rules/regulation"
 import { assetUrl } from "../../assetUrl"
 import { buildMentionedFamilies } from "../logic/families"
-import { buildMentionedKeywords } from "../logic/keywords"
+import { buildMentionedKeywords, type FilterKeyword } from "../logic/keywords"
 
 export type NoteStatus = "unimplemented" | "partial" | "simplified"
 export interface CardNote {
@@ -19,7 +19,7 @@ export const cardStore = $state<{
     cards: CardData[]
     notes: Record<string, CardNote>
     mentionedFamilies: Map<string, Set<string>>
-    mentionedKeywords: Map<string, Set<Keyword>>
+    mentionedKeywords: Map<string, Set<FilterKeyword>>
 }>({ loaded: false, banlistLoaded: false, error: "", cards: [], notes: {}, mentionedFamilies: new Map(), mentionedKeywords: new Map() })
 
 export async function loadCards(): Promise<void> {
