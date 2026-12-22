@@ -170,24 +170,24 @@
     <div class="overlay" onclick={(e) => e.target === e.currentTarget && onclose()}>
         <div class="menu" role="dialog" aria-modal="true" aria-label="デッキの共有">
             <div class="title">共有</div>
-            <button type="button" class="item" onclick={copyDeckLink}>このデッキのリンクをコピー</button>
-            <button type="button" class="item" onclick={copyDeckImage} disabled={imageBusy}>
+            <button type="button" class="deck-btn-normal item" onclick={copyDeckLink}>このデッキのリンクをコピー</button>
+            <button type="button" class="deck-btn-normal item" onclick={copyDeckImage} disabled={imageBusy}>
                 {imageBusy ? "デッキ画像を準備中…" : "このデッキの画像をコピー"}
             </button>
-            <button type="button" class="item" onclick={saveDeckImage} disabled={imageBusy}>デッキ画像を保存（PNG）</button>
+            <button type="button" class="deck-btn-normal item" onclick={saveDeckImage} disabled={imageBusy}>デッキ画像を保存（PNG）</button>
             {#if fallbackImageUrl}
                 <div class="image-fallback">
                     <img class="preview-img" src={fallbackImageUrl} alt="デッキ画像" />
                     <button
                         type="button"
-                        class="item"
+                        class="deck-btn-normal item"
                         onclick={() => fallbackBlob && downloadDeckImage(fallbackBlob, fallbackName)}>
                         画像を保存（PNG）
                     </button>
                 </div>
             {/if}
-            <button type="button" class="item" onclick={copyShelfLink}>{shelfLabel}</button>
-            <button type="button" class="item sub" onclick={() => (showPicker = !showPicker)}>
+            <button type="button" class="deck-btn-normal item" onclick={copyShelfLink}>{shelfLabel}</button>
+            <button type="button" class="deck-btn-normal item sub" onclick={() => (showPicker = !showPicker)}>
                 送るデッキを選ぶ（{picked.size}/{saved.list.length}）{showPicker ? "▾" : "▸"}
             </button>
             {#if showPicker}
@@ -206,14 +206,14 @@
                 </div>
             {/if}
             {#if canShare}
-                <button type="button" class="item" onclick={shareDeck}>LINEなどで送る</button>
+                <button type="button" class="deck-btn-normal item" onclick={shareDeck}>LINEなどで送る</button>
             {/if}
-            <button type="button" class="item" onclick={() => (showPaste = !showPaste)}>
+            <button type="button" class="deck-btn-normal item" onclick={() => (showPaste = !showPaste)}>
                 コードから読み込む {showPaste ? "▾" : "▸"}
             </button>
             {#if showPaste}
                 <textarea class="io-text" rows="2" placeholder="デッキの文字列またはリンクを貼り付け" bind:value={pasteText}></textarea>
-                <button type="button" class="item" onclick={importPasted} disabled={pasteText.trim() === ""}>読み込む</button>
+                <button type="button" class="deck-btn-normal item" onclick={importPasted} disabled={pasteText.trim() === ""}>読み込む</button>
                 {#if pasteFailure}<div class="paste-error">{pasteFailure}</div>{/if}
                 {#if linkImportResult.errors.length > 0}
                     <div class="result">
@@ -224,7 +224,7 @@
             {#if manualLink}
                 <textarea class="io-text" readonly rows="2" value={manualLink} onfocus={(e) => e.currentTarget.select()}></textarea>
             {/if}
-            <button type="button" class="close" onclick={onclose}>閉じる</button>
+            <button type="button" class="deck-btn-normal close" onclick={onclose}>閉じる</button>
         </div>
     </div>
 {/if}
@@ -258,7 +258,8 @@
     }
     .title { margin: 2px 0 10px; font-size: 15px; font-weight: bold; color: #ffd968; }
     .item {
-        display: block;
+        display: flex;
+        justify-content: flex-start;
         width: 100%;
         min-height: 44px;
         box-sizing: border-box;
@@ -266,15 +267,9 @@
         padding: 10px 12px;
         text-align: left;
         font-size: 14px;
-        background: #2a2e45;
-        color: #fff;
-        border: 1px solid #3a3f5c;
-        border-radius: 8px;
-        cursor: pointer;
     }
-    .item:hover { background: #343a58; }
     .item:disabled { opacity: 0.45; cursor: default; }
-    .sub { background: #23263a; font-size: 13px; }
+    .sub { font-size: 13px; }
     .picker { background: #14161f; border-radius: 8px; padding: 6px; margin-bottom: 8px; max-height: 180px; overflow-y: auto; }
     .pick { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; cursor: pointer; }
     .pick input { width: 18px; height: 18px; }
@@ -286,18 +281,13 @@
     .result { font-size: 12px; background: #14161f; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
     .error { color: #ff8888; }
     .close {
-        display: block;
+        display: flex;
         width: 100%;
         min-height: 44px;
         box-sizing: border-box;
         margin-top: 4px;
         padding: 10px 12px;
         font-size: 14px;
-        background: #4a4a55;
-        color: #fff;
-        border: none;
-        border-radius: 8px;
-        cursor: pointer;
     }
     @media (max-width: 899px) {
         .overlay { align-items: flex-end; }

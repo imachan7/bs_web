@@ -40,13 +40,13 @@
 <section>
     <h2>保存・読み込み</h2>
     <div class="row shelf-row">
-        <button type="button" class="shelf-btn" onclick={() => openShelf("custom")}>マイデッキ棚（{saved.list.length}）</button>
-        <button type="button" class="shelf-btn" onclick={() => openShelf("starter")}>構築済みデッキ棚（{recipes.list.length}）</button>
-        <button type="button" onclick={() => (shareOpen = true)}>共有</button>
+        <button type="button" class="deck-btn-normal shelf-btn" onclick={() => openShelf("custom")}>マイデッキ棚（{saved.list.length}）</button>
+        <button type="button" class="deck-btn-normal shelf-btn" onclick={() => openShelf("starter")}>構築済みデッキ棚（{recipes.list.length}）</button>
+        <button type="button" class="deck-btn-normal" onclick={() => (shareOpen = true)}>共有</button>
     </div>
     <div class="row">
-        <button type="button" onclick={saveCurrentDeck}>ブラウザに保存</button>
-        <button type="button" onclick={clear}>デッキを空にする</button>
+        <button type="button" class="deck-btn-normal" onclick={saveCurrentDeck}>ブラウザに保存</button>
+        <button type="button" class="deck-btn-normal" onclick={clear}>デッキを空にする</button>
     </div>
     <div class="list">
         {#each saved.list as d (d.name)}
@@ -57,12 +57,13 @@
                     <span class="badge" class:valid={n >= DECK_MIN_SIZE}>{n}枚</span>
                     {d.updatedAt ? new Date(d.updatedAt).toLocaleString("ja-JP") : ""}
                 </span>
-                <button type="button" onclick={() => loadSaved(d.name)}>読込</button>
-                <button type="button" onclick={() => duplicateSaved(d)}>複製</button>
+                <button type="button" class="deck-btn-normal sm" onclick={() => loadSaved(d.name)}>読込</button>
+                <button type="button" class="deck-btn-normal sm" onclick={() => duplicateSaved(d)}>複製</button>
                 <button
                     type="button"
+                    class="deck-btn-normal sm"
                     onclick={() => renameSaved(d.name, prompt("新しいデッキ名を入力してください", d.name)?.trim() ?? "")}>名前</button>
-                <button type="button" class="danger" onclick={() => confirm(`「${d.name}」を削除しますか？`) && deleteSaved(d.name)}>削除</button>
+                <button type="button" class="deck-btn-normal sm danger" onclick={() => confirm(`「${d.name}」を削除しますか？`) && deleteSaved(d.name)}>削除</button>
             </div>
         {:else}
             <p class="empty">保存済みデッキはありません</p>
@@ -84,21 +85,16 @@
 
 <style>
     section { flex-shrink: 0; }
-    h2 { margin: 4px 0; font-size: 14px; color: #ffd968; }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
     .shelf-row { align-items: stretch; gap: 6px; }
-    .shelf-row button { flex: 1 0 auto; white-space: nowrap; }
-    .row select { flex: 1; min-width: 0; }
-    @media (max-width: 899px) {
-        .shelf-row button { min-height: 44px; }
-    }
+    .shelf-row button { flex: 1 0 auto; white-space: nowrap; padding: 0 9px; font-size: 12.5px; }
+    .row select { flex: 1; min-width: 0; height: var(--db-btn-h); }
     .label { font-size: 12px; color: #b8bdd4; }
     .list { background: #14161f; border-radius: 8px; padding: 6px; margin-bottom: 6px; max-height: 140px; overflow-y: auto; }
     .saved { display: flex; align-items: center; gap: 6px; padding: 3px 4px; font-size: 12px; }
     .info { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .saved button { padding: 3px 8px; font-size: 11px; }
-    .danger { background: #d44a4a; }
-    .danger:hover { background: #e05d5d; }
+    .saved button.sm { min-height: 26px; padding: 0 8px; font-size: 11px; }
+    .danger { color: var(--t-crimson-text, #ff9a9a); }
     .badge { padding: 2px 6px; border-radius: 10px; font-size: 10px; font-weight: bold; margin: 0 4px; background: #ffd968; color: #1a1d2b; }
     .badge.valid { background: #2f7a3a; color: #fff; }
     .empty { margin: 8px; font-size: 12px; color: #6a7090; }

@@ -26,7 +26,7 @@
             <div class="chips">
                 {#each g.items as item (item.value)}
                     {#if item.newLine}<span class="br"></span>{/if}
-                    <button type="button" class="chip {item.cls ?? ''}" class:active={selected.has(item.value)} onclick={() => flip(item.value)}>{item.text}</button>
+                    <button type="button" class="deck-btn-chip chip {item.cls ?? ''}" class:active={selected.has(item.value)} aria-pressed={selected.has(item.value)} onclick={() => flip(item.value)}>{item.text}</button>
                 {/each}
             </div>
         {/if}
@@ -39,16 +39,7 @@
     .label { flex: none; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .br { flex-basis: 100%; }
-    .chip { background: #2c3044; color: #cdd2e8; border: 1px solid #555; padding: 4px 10px; font-size: 12px; }
-    .chip:hover { background: #3a4059; }
-    .chip.active { background: #4a6cd4; border-color: #7fa0ff; color: #fff; }
-    .chip.active.chip-red { background: #a43a32; border-color: #d4564a; }
-    .chip.active.chip-purple { background: #6e34a0; border-color: #9a4ad4; }
-    .chip.active.chip-green { background: #2f7a3a; border-color: #4ad45e; }
-    .chip.active.chip-white { background: #8a8fa8; border-color: #d8dcef; color: #1a1d2b; }
-    .chip.active.chip-yellow { background: #b09a2a; border-color: #e8cf4a; color: #1a1d2b; }
-    .chip.active.chip-blue { background: #2f4aa0; border-color: #4a6cd4; }
     @media (max-width: 899px) {
-        .chip { min-height: 44px; padding: 8px 12px; font-size: 14px; }
+        .chip { padding: 0 12px; font-size: 14px; }
     }
 </style>

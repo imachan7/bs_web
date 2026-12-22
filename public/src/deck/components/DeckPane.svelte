@@ -35,7 +35,7 @@
 
 <div class="deckpane">
     <div class="head">
-        <button type="button" class="close" onclick={onclose}>× 閉じる</button>
+        <button type="button" class="deck-btn-normal close" onclick={onclose}>× 閉じる</button>
         <input type="text" placeholder="デッキ名" bind:value={deck.name} />
         <span class="total" class:ok={total >= DECK_MIN_SIZE}>{total} / {DECK_MIN_SIZE}以上</span>
     </div>
@@ -60,7 +60,7 @@
 <style>
     .deckpane { height: 100%; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 10px; }
     .head { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
-    .head input { flex: 1; min-width: 0; }
+    .head input { flex: 1; min-width: 0; height: var(--db-btn-h); }
     .progress { flex-shrink: 0; height: 6px; background: #33363d; border-radius: 99px; overflow: hidden; }
     .progress div { height: 100%; background: #ffd23e; transition: width 0.15s; }
     .close { display: none; }
@@ -69,6 +69,6 @@
     .valid { flex-shrink: 0; margin: 0; font-size: 12px; color: #6fd68a; }
     .errors { flex-shrink: 0; margin: 0; padding-left: 18px; font-size: 12px; color: #e8a0a0; }
     @media (max-width: 899px) {
-        .close { display: block; }
+        .close { display: inline-flex; }
     }
 </style>

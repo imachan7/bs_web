@@ -27,7 +27,13 @@
 
 <section class="pool">
     <Filters count={visible.length} {searchOpen} {onsearchopenchange}>
-        <button type="button" onclick={() => (mode = mode === "grid" ? "list" : "grid")}>
+        <button
+            type="button"
+            class="deck-btn-chip tool-sub"
+            class:active={mode === "list"}
+            aria-pressed={mode === "list"}
+            onclick={() => (mode = mode === "grid" ? "list" : "grid")}
+        >
             {mode === "grid" ? "リスト表示" : "グリッド表示"}
         </button>
     </Filters>
@@ -68,7 +74,7 @@
                 {/each}
             {/if}
             {#if visible.length > limit}
-                <button type="button" class="more" onclick={() => (limit += PAGE)}>
+                <button type="button" class="deck-btn-normal more" onclick={() => (limit += PAGE)}>
                     もっと見る（残り{visible.length - limit}件）
                 </button>
             {/if}

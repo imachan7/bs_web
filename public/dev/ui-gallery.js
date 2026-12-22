@@ -3247,6 +3247,50 @@ const SCENES = [
       c.notes.push(`6時代表示・烈火伝編 × 2件展開（${probs.join(" / ")}）・はみ出し無し OK`)
     },
   },
+  {
+    id: "deckColorChipActive", name: "28b デッキビルダー：色チップ押下（赤・混色）とタイプ丸なし",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      if (win.innerWidth < 900) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(250)
+      }
+      const red = doc.querySelector(".filters .chip-red")
+      const multi = doc.querySelector(".filters .chip-multi")
+      const spirit = doc.querySelector(".filters .type-spirit")
+      if (!red || !multi || !spirit) throw new Error("色・混色・タイプチップが見つからない")
+      red.click()
+      multi.click()
+      await sleep(200)
+      if (!red.classList.contains("active") || !multi.classList.contains("active")) {
+        throw new Error("赤または混色が押下状態(.active)になっていない")
+      }
+      const redDot = win.getComputedStyle(red, "::before")
+      const multiDot = win.getComputedStyle(multi, "::before")
+      const spiritDot = win.getComputedStyle(spirit, "::before")
+      if (redDot.content === "none" || parseFloat(redDot.borderTopWidth) <= 0) {
+        throw new Error(`赤チップの丸または縁が無い: content=${redDot.content}, border=${redDot.borderTopWidth}`)
+      }
+      if (multiDot.content === "none" || parseFloat(multiDot.borderTopWidth) <= 0) {
+        throw new Error(`混色チップの丸または縁が無い: content=${multiDot.content}, border=${multiDot.borderTopWidth}`)
+      }
+      if (spiritDot.content !== "none") {
+        throw new Error(`タイプチップに丸が残っている: content=${spiritDot.content}`)
+      }
+      c.notes.push(`赤・混色押下(丸+縁 ${redDot.borderTopWidth} ${redDot.borderTopColor})・タイプ丸なし OK`)
+    },
+  },
   // 【封印】ライフ・リザーブの通常コアとソウルコアの区別（PC は総数＋絵並び、スマホは通常コア数＋ソウルコア印、高さ不変・はみ出し無し）
   {
     id: "soulCoreLife", name: "29 ライフ＆リザーブのソウルコア区別（自分＆相手）",
