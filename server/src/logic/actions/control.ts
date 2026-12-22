@@ -1603,7 +1603,7 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
             state,
             `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
         )
-        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true }
+        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手札を破棄して効果を受けなかった" }
         const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
         if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
     } else {
@@ -1614,6 +1614,39 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
     // 発生源の種別・色も渡し直す（落とすと耐性判定が発生源種別を見られず、払ったのに効果を受ける）
     ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
     return
+}
+
+// kind:"targetNegateByExhaust"（BS39-RV019）の確認応答。
+// 「疲労させる」なら自身を疲労させて payNegateDecision に paid:true を置き、「効果を受ける」なら paid:false にして resume を解決し直す
+const exhaustNegateDecideHandler: ActionHandler<"exhaustNegateDecide"> = (ctx, action) => {
+    const { state, chosenOption } = ctx
+    const found = findSpiritAny(state, action.targetInstanceId)
+    if (!found) {
+        ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
+        return
+    }
+    const defender = state.players[found.pid]
+    const exhaustSrc = findSpiritAny(state, action.exhaustSourceInstanceId)
+    if (
+        chosenOption === "疲労させる" &&
+        exhaustSrc !== null &&
+        exhaustSrc.pid === found.pid &&
+        exhaustSpirit(state, exhaustSrc.pid, exhaustSrc.inst, {
+            kind: "cost",
+            actorPid: exhaustSrc.pid,
+            sourceType: getCard(exhaustSrc.inst.cardId).type,
+            sourceInstanceId: exhaustSrc.inst.instanceId,
+        })
+    ) {
+        log(
+            state,
+            `${action.sourceName}：${defender.name}は${getCard(exhaustSrc.inst.cardId).name}を疲労させ、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
+        )
+        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "疲労して効果を受けなかった" }
+    } else {
+        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
+    }
+    ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
 }
 
 // burstMagicFreeEffect（BS16-070）の選択肢の解決（keywords/burst.tsのtryBurstMagicFreeOrThenPayが積む）。
@@ -1693,6 +1726,7 @@ const handlers = {
     markUnblockableByIceWallColorThisTurn: markUnblockableByIceWallColorThisTurnHandler,
     setBurstFromHand: setBurstFromHandHandler,
     payNegateDecide: payNegateDecideHandler,
+    exhaustNegateDecide: exhaustNegateDecideHandler,
     burstMagicFreeOrThenPay: burstMagicFreeOrThenPayHandler,
 } satisfies Partial<ActionRegistry>
 

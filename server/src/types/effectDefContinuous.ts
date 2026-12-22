@@ -196,6 +196,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "targetNegateByExhaust" // 持ち主のスピリットが、相手の効果の対象になるとき、回復状態の発生源自身を疲労させることでその効果を受けない（BS39-RV019）
+          // 払うかは対象1体ごとに守る側へ確認する（askPayToNegateIfNeeded）。probing（候補列挙）では払わない＝対象にはなる。非対話（テスト・自動解決）だけ払える限り自動で払う
+          levels: number[] | null
+          target: "self" // 省略不可（発生源自身が対象になるときだけ）
+      }
+    | {
+          id: string
           kind: "exhaustPreventByPay" // 持ち主の filter 合致スピリットが相手の bySourceTypes の効果で疲労するとき、疲労する1体ごとに cost を払って疲労を防げる（BS18-014）
           // exhaustSpirit（疲労の唯一の入口）で判定する。対話では確認を出して、疲労をその答えまで保留する（同じ効果の後続は先に進む）
           levels: number[] | null
