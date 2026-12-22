@@ -1,0 +1,82 @@
+// 召喚の方式の一覧（#1756）。方式を足すときはここに1つ足すだけで、
+// 画面の選択肢（handUsageOptions）とサーバーの分岐（mode の switch）がついてくる。
+// 支払いから方式を推し量らない：方式は操作（GameAction.mode）に明示する。
+import type { EffectDef, PlayerId } from "../../server/src/type"
+import type { Board } from "../board"
+import { card } from "../cardDb"
+import { checkMainTimingError } from "../magicTiming"
+import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
+import { flashHandSummonKind } from "./flashSummon"
+import { activeFlashSummonFromHand, flashSummonFromHandConditionMet } from "./keywordState"
+import type { SummonMode, SummonModeDef } from "./summonMode"
+
+export type { SummonMode, SummonModeDef, SummonModePayment } from "./summonMode"
+
+function flashSummonLabel(cardId: string): string {
+    const heading = /【([^】]+)】/.exec(card(cardId).effect)?.[1]
+    return `${heading ?? "神速"}で召喚する`
+}
+
+// いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
+export function summonModesFor(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" = "hand",
+): SummonModeDef[] {
+    const c = card(cardId)
+    if (c.type !== "spirit" && c.type !== "brave" && c.type !== "ultimate") return []
+    const defs: SummonModeDef[] = []
+    if (board.isFlashTiming) {
+        const kind = flashHandSummonKind(board, pid, cardId, zone)
+        if (kind === "soku") defs.push({ mode: { kind: "soku" }, label: "神速で召喚する", payment: "reserveOnly" })
+        if (kind === "soulSoku") defs.push({ mode: { kind: "soulSoku" }, label: "ソウル神速で召喚する", payment: "soulCoreReserve" })
+        if (kind === "flashEffect") {
+            const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+            if (entry !== undefined) {
+                defs.push({
+                    mode: { kind: "flashSummon", effectId: entry.id },
+                    label: flashSummonLabel(cardId),
+                    payment: entry.payment === "reserveOnly" ? "reserveOnly" : "normal",
+                })
+            }
+        }
+        if (zone === "hand" && board.phase === "attack" && ownHandKeyword(board, cardId, "resshinsoku") && board.players[pid].trashCores >= 5) {
+            defs.push({ mode: { kind: "resshinsoku" }, label: "烈神速で召喚する", payment: "trashCores" })
+        }
+        return defs
+    }
+    if (checkMainTimingError(board, pid) !== null) return defs
+    defs.push({ mode: { kind: "normal" }, label: "召喚する", payment: "normal" })
+    if (zone !== "hand" || zoneSpiritEffectsDisabled(board, cardId)) return defs
+    if (ownHandKeyword(board, cardId, "soku")) {
+        defs.push({ mode: { kind: "soku" }, label: "神速で召喚する（リザーブから払う）", payment: "reserveOnly" })
+    }
+    const entry = c.effects.find(
+        (e): e is Extract<EffectDef, { kind: "flashSummonFromHand" }> =>
+            e.kind === "flashSummonFromHand" &&
+            e.payment === "reserveOnly" &&
+            e.alsoInMainReserveOnly === true &&
+            flashSummonFromHandConditionMet(board, pid, cardId, e),
+    )
+    if (entry !== undefined) {
+        defs.push({
+            mode: { kind: "flashSummon", effectId: entry.id },
+            label: `${flashSummonLabel(cardId)}（リザーブから払う）`,
+            payment: "reserveOnly",
+        })
+    }
+    return defs
+}
+
+export function summonModeAvailable(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    mode: SummonMode,
+    zone: "hand" | "tegamoto" = "hand",
+): boolean {
+    return summonModesFor(board, pid, cardId, zone).some(
+        (d) => d.mode.kind === mode.kind && (d.mode.kind !== "flashSummon" || (mode.kind === "flashSummon" && d.mode.effectId === mode.effectId)),
+    )
+}

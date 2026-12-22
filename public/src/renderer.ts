@@ -219,7 +219,7 @@ export interface UiState {
     // ブレイヴの召喚方法を選択中。ブレイヴは「スピリット状態で単体召喚」と
     // 「合体した状態で召喚（ダイレクトブレイヴ）」のどちらかを毎回選ぶ（2026-08-28 ユーザー指示）。
     // candidateIds は合体先に選べる自分のスピリット（空でも単体召喚の選択肢は出す）
-    braveSummonSelect: { handIndex: number; cardId: string; candidateIds: string[] } | null
+    braveSummonSelect: { handIndex: number; cardId: string; candidateIds: string[]; mode?: import("../../shared/rules/summonModes").SummonMode } | null
     // 代替召喚（kind:"altSummonFromHand"）の方法を選択中。通常召喚と、
     // 支払いに使えるネクサスごとの選択肢を出す（BS10-058 水星神龍メルクリウス・サーペント）
     altSummonSelect: { handIndex: number; cardId: string; candidateNexusIds: string[] } | null

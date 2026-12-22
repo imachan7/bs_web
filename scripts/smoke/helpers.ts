@@ -34,7 +34,7 @@ function runTurnStart(s: GameState): void {
     }
     s.turn = 3
 }
-import { handleAction } from "../../server/src/logic/GameEngine"
+import { handleAction as engineHandleAction } from "../../server/src/logic/GameEngine"
 import {
     applyDeclaredBursts,
     destroyNexus as engineDestroyNexus,
@@ -77,6 +77,9 @@ const fireFieldEventTriggers = settling(engineFireFieldEventTriggers)
 const fireSummonTrigger = settling(engineFireSummonTrigger)
 const fireTrigger = settling(engineFireTrigger)
 const resolveFunsai = settling(engineResolveFunsai)
+
+const handleAction = engineHandleAction
+
 export { applyDeclaredBursts }
 export const destroyTargetsBatch = settling(engineDestroyTargetsBatch)
 export const fireBurstOnEvent = settling(engineFireBurstOnEvent)

@@ -67,7 +67,7 @@ console.log("=== 1. F25 動く場面: 【神速】で召喚したとき手札の
     handleAction(s, "p1", { type: "attack", instanceId: v.instanceId })
     handleAction(s, "p2", { type: "pass" })
     // フラッシュタイミングで【神速】のマッハジーを召喚
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     assert(err === null, `【神速】召喚成功: ${err} (priority=${s.priorityPlayer})`)
     const donCount = s.players.p1.field.spirits.filter((sp) => sp.cardId === DON).length
     assert(donCount === 2, `【神速】召喚からドンぬらりひょん2枚が召喚される (got ${donCount})`)

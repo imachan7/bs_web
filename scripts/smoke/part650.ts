@@ -59,7 +59,7 @@ try {
     {
         const s = game("t650-soku-off")
         flash(s)
-        assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "発生源が無いとき：手札の神速で召喚できる")
+        assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "発生源が無いとき：手札の神速で召喚できる")
         assert(s.players.p1.field.spirits.some((x) => x.cardId === SOKU), "マッハジーが場に出た")
         const t = game("t650-soku-on")
         withConstraint(t)
@@ -121,7 +121,7 @@ try {
             flash(s)
             s.players.p1.hand = ["BS01-005"]
             s.players.p1.tempHandKeywordGrants = [{ cardId: "BS01-005", keyword: "soku" }]
-            const err = act(s, "p1", { type: "summon", handIndex: 0 })
+            const err = act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
             assert(on ? err !== null : err === null, on ? `発生源があると与えられた神速でも召喚できない（${String(err)}）` : "発生源が無ければ与えられた神速で召喚できる")
         }
     }

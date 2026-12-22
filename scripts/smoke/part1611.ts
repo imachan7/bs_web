@@ -86,7 +86,7 @@ console.log("=== 1. BS35-033: 封印中・お互いのアタックフラッシ�
     assert(sumOpt !== undefined && sumOpt.usable === true && sumOpt.cost === 0 && sumOpt.need === 1, "封印中フラッシュでhandUsageOptionsがコスト0・必要1で召喚可を返す")
     assert(effectiveCost(s, "p1", getCard(MOA), false, [], false, true) === 0, "effectiveCostが0")
 
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS35-033-e1" }, handIndex: 0 })
     assert(err === null, `封印中フラッシュ無償召喚成功: ${err}`)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === MOA), "BS35-033が場に出た")
     assert(s.players.p1.reserve === 0, "コスト0＋置くコア1個のみ消費（残り0）")
@@ -104,7 +104,7 @@ console.log("=== 1. BS35-033: 封印中・お互いのアタックフラッシ�
     const sumOpt = opts.find((o) => o.kind === "summon")
     assert(sumOpt !== undefined && sumOpt.usable === false && sumOpt.usableField === true, "リザーブ0でも場のコアで置くコアを払える（usableField=true）")
 
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, paySources: [{ instanceId: helper.instanceId, count: 1 }] })
+    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS35-033-e1" }, handIndex: 0, paySources: [{ instanceId: helper.instanceId, count: 1 }] })
     assert(err === null, `場のコアで維持コアを払って無償フラッシュ召喚成功: ${err}`)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === MOA), "BS35-033が場に出た")
     assert(helper.cores === 1, "場のスピリットから1コア移動した")
@@ -122,11 +122,11 @@ console.log("=== 1. BS35-033: 封印中・お互いのアタックフラッシ�
     const sumOpt1 = opts1.find((o) => o.kind === "summon")
     assert(sumOpt1 !== undefined && sumOpt1.cost === 1 && sumOpt1.need === 2 && sumOpt1.usable === false, "余分コスト+1が残り必要コア2になる")
 
-    const errShort = handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    const errShort = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS35-033-e1" }, handIndex: 0 })
     assert(errShort !== null, "余分コスト1+置くコア1に対してリザーブ1では召喚できない")
 
     s.players.p1.reserve = 2
-    const errOk = handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    const errOk = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS35-033-e1" }, handIndex: 0 })
     assert(errOk === null, `リザーブ2なら余分1+置くコア1を払って召喚できる: ${errOk}`)
     assert(s.players.p1.reserve === 0 && s.players.p1.trashCores === 1, "余分1がトラッシュ、置くコア1がスピリット上")
 }
@@ -185,14 +185,14 @@ console.log("=== 2. BS37-026: アクセル→手元置き＋手元からのリ�
     const optShort = tegamotoUsageOptions(s, "p1", 0).find((o) => o.kind === "summon")
     assert(optShort !== undefined && optShort.denial === null && optShort.cost === 1 && optShort.usable === false && optShort.usableField === false, "リザーブ1では場のコアが5あってもusableField=false（リザーブ限定・BS19-087対象外でコスト1のまま）")
 
-    const errField = handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamoto: true, paySources: [{ instanceId: fieldSp.instanceId, count: 1 }] })
+    const errField = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS37-026-e1" }, handIndex: 0, fromTegamoto: true, paySources: [{ instanceId: fieldSp.instanceId, count: 1 }] })
     assert(errField !== null, "手元フラッシュ召喚で場のコアをpaySourcesに使うと拒否される")
 
     s.players.p1.reserve = 2
     const optOk = tegamotoUsageOptions(s, "p1", 0).find((o) => o.kind === "summon")
     assert(optOk !== undefined && optOk.usable === true && optOk.action.type === "summon" && optOk.action.fromTegamoto === true, "リザーブ2でtegamotoUsageOptionsが召喚可を返す")
 
-    const errOk = handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamoto: true, placeSoulCoreFromReserve: true })
+    const errOk = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS37-026-e1" }, handIndex: 0, fromTegamoto: true, placeSoulCoreFromReserve: true })
     assert(errOk === null, `手元からリザーブのみでフラッシュ召喚成功: ${errOk}`)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === BASILY), "BS37-026が場に出た")
     assert(s.players.p1.tegamoto.length === 0 && s.players.p1.reserve === 0, "手元から消えリザーブ2消費")
@@ -237,10 +237,10 @@ console.log("=== 3. BS37-028: アクセル（BP+5000）→手元置き＋手元�
     // 同じフラッシュで手元から召喚（リザーブ限定・緑シンボル1でコスト2+置くコア1=3）
     s.priorityPlayer = "p1"
     s.players.p1.reserve = 3
-    const errField = handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamoto: true, paySources: [{ instanceId: ownSp.instanceId, count: 1 }] })
+    const errField = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS37-028-e1" }, handIndex: 0, fromTegamoto: true, paySources: [{ instanceId: ownSp.instanceId, count: 1 }] })
     assert(errField !== null, "BS37-028も手元フラッシュ召喚で場のコア使用は拒否")
 
-    const errSum = handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamoto: true, placeSoulCoreFromReserve: true })
+    const errSum = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS37-028-e1" }, handIndex: 0, fromTegamoto: true, placeSoulCoreFromReserve: true })
     assert(errSum === null, `BS37-028を手元からリザーブのみでフラッシュ召喚成功: ${errSum}`)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === RURIMON), "BS37-028が場に出た")
 }

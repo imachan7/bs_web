@@ -60,7 +60,7 @@ console.log("=== 1. 成立する場面：コア5個、置き先を分けて召�
     const other = put(s, "p1", VANILLA, 1)
     const beforeCount = s.players.p1.field.spirits.length
 
-    const err = handleAction(s, "p1", { type: "resshinsokuSummon", handIndex: 0 })
+    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } })
     assert(err === null, `resshinsokuSummon が通る（実際: ${String(err)}）`)
     assert(s.pendingChoice !== null && s.pendingChoice.distributeCores !== undefined, "コアの置き先の選択待ちが立つ")
     assert(
@@ -101,7 +101,7 @@ console.log("=== 2. トラッシュのコアが4個では使えない ===")
     s.phase = "attack"
     s.isFlashTiming = true
     s.priorityPlayer = "p1"
-    const err = handleAction(s, "p1", { type: "resshinsokuSummon", handIndex: 0 })
+    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } })
     assert(err !== null, "コア4個では【烈神速】を使えない")
 }
 
@@ -112,7 +112,7 @@ console.log("=== 3. アタックステップのフラッシュタイミング外
     s.players.p1.trashCores = 5
     s.phase = "main"
     s.isFlashTiming = false
-    const err = handleAction(s, "p1", { type: "resshinsokuSummon", handIndex: 0 })
+    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } })
     assert(err !== null, "メインステップでは【烈神速】を使えない")
 }
 
@@ -130,7 +130,7 @@ console.log("=== 5. 非対話（AI・自動応答）は全部リザーブに置�
     s.phase = "attack"
     s.isFlashTiming = true
     s.priorityPlayer = "p1"
-    const err = handleAction(s, "p1", { type: "resshinsokuSummon", handIndex: 0 })
+    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } })
     assert(err === null, `非対話でも resshinsokuSummon が通る（実際: ${String(err)}）`)
     assert(s.pendingChoice === null, "非対話では選択待ちを立てない")
     const summoned = s.players.p1.field.spirits.find((sp) => sp.cardId === TARGET)
@@ -148,7 +148,7 @@ console.log("=== 5. 「残り全部をリザーブに置く」は残り2個以�
     s.phase = "attack"
     s.isFlashTiming = true
     s.priorityPlayer = "p1"
-    assert(handleAction(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "resshinsokuSummon が通る")
+    assert(handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) === null, "resshinsokuSummon が通る")
     const opts = () => s.pendingChoice?.options ?? []
     assert(opts().some((o) => o.includes("残り全部をリザーブ")), "最初から「残り全部をリザーブに置く」が出る")
     assert(answer(s, "p1", "残り全部をリザーブ") === null, "5個まとめてリザーブへ")
@@ -169,7 +169,7 @@ console.log("=== 6. 配分画面：置き先ごとの数をまとめて送る（
     s.isFlashTiming = true
     s.priorityPlayer = "p1"
     const other = put(s, "p1", VANILLA, 1)
-    assert(handleAction(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "resshinsokuSummon が通る")
+    assert(handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) === null, "resshinsokuSummon が通る")
     assert(!(s.pendingChoice?.distributeCores?.destinations ?? []).includes("self"), "配分の置き先に『このスピリット』は無い")
     const send = (allocation: Record<string, number>) => handleAction(s, "p1", { type: "resolveChoice", allocation })
     assert(send({ self: 0, reserve: 5 }) !== null, "『このスピリット』への配分は受け付けない")
