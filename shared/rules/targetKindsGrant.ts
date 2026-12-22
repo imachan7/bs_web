@@ -21,6 +21,7 @@ export function grantedTargetKinds(board: Board, actorPid: PlayerId, self: CardI
             if (effect.kind !== "targetKindsGrant") continue
             if (!entryActive(board, actorPid, source, effect, currentLevel(source).level)) continue
             if (effect.turn === "own" && board.turnPlayer !== actorPid) continue
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.kidoBurstOnly === true) {
                 if (inKidoBurst !== true) continue
             } else {

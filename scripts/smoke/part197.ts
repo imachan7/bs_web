@@ -116,13 +116,15 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const wantTeam = sf["team"] as string | undefined
     // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
     const kinds = sf["kinds"] as string[] | undefined
-    const wantTypes = kinds !== undefined && !kinds.includes("spirit") ? kinds : ["spirit"]
+    const imajinOnly = sf["imajinOnly"] === true
+    const wantTypes = imajinOnly ? ["brave"] : kinds !== undefined && !kinds.includes("spirit") ? kinds : ["spirit"]
     // subjectFilter.maxBp があるときは Lv1 の BP がそれ以下の札を主体にする（置くコア数も Lv1 に合わせる）
     const maxBp = sf["maxBp"] as number | undefined
     const minColors = sf["minColors"] as number | undefined
     return CARDS.find(
         (c) =>
             wantTypes.includes(c.type ?? "") &&
+            (!imajinOnly || (c as { braveSlots?: unknown }).braveSlots !== undefined) &&
             (maxBp === undefined || (c.levels?.[0]?.bp ?? 999999) <= maxBp) &&
             (minColors === undefined || (c.colors ?? []).length >= minColors) &&
             c.cardId !== exclude &&
@@ -639,12 +641,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
                 const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
                 const byAnyEffectInfo = entry["byAnyEffectOnly"] === true ? { causePid: "p2" as const } : undefined
+                const byEffectInfo = entry["byEffectOnly"] === true ? { byEffect: true as const } : undefined
                 const summonedTargetInfo = entry["summonedSpiritAsTarget"] === true ? { sourceInstanceId: fireSubject.inst.instanceId } : undefined
                 const anyHandInfo = event === "anyHandAdded" ? { gainerPid: "p2" as const, handCountAfter: Math.max(s.players.p2.hand.length, Number(entry["handCountAtLeast"] ?? 1)) } : undefined
                 if (event === "anyHandAdded" && anyHandInfo !== undefined) {
                     while (s.players.p2.hand.length < anyHandInfo.handCountAfter) s.players.p2.hand.push("BS01-002")
                 }
-                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}) }
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
