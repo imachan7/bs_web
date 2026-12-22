@@ -6,6 +6,7 @@ import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, pushS
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { emitEvent, fireSummonSequence, resolveTensho } from "../EffectModules"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
+import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { createSummoned } from "../summonInstance"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askSummonCores } from "../summonCores"
@@ -109,6 +110,10 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
         action.conditionExhaustChoice === "asked"
             ? resolveAskedSummonConditionExhaustChoice(state, actorPid, card, "revealed", ctx.targetInstanceId)
             : action.conditionExhaustChoice
+    const ultimateTollChoice =
+        action.ultimateTollChoice?.askingIndex !== undefined
+            ? resolveAskedEffectUltimateSummonTollChoice(state, actorPid, card, action.ultimateTollChoice, ctx.targetInstanceId)
+            : action.ultimateTollChoice
     const braveHostId = braveChoiceHostId(braveChoice)
     const maintain = braveHostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, actorPid, card)
     // 合体すれば維持コア0で召喚できる場合があるので、候補があるブレイヴは合体前提でも払えるか見る
@@ -166,18 +171,30 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
         )
         if (asked) return
     }
+    // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
+    if (action.placeCores === undefined && !action.surchargePrepaid) {
+        const asked = askEffectUltimateSummonTollChoice(
+            state,
+            actorPid,
+            card,
+            (nextChoice) => ({ ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ultimateTollChoice: nextChoice }),
+            self ? self.instanceId : null,
+            ultimateTollChoice,
+        )
+        if (asked) return
+    }
 
     if (action.surchargePrepaid) state.summonSurchargePaid = actorPid
     const owed = surchargeOwed(state, actorPid, card, true)
     const surchargeOnly = owed > 0
-    const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
+    const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
     if (action.placeCores === undefined && askSummonCores(state, actorPid, card, owed, resumeBase, surchargeOnly, false, false)) return
     if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card, actorPid)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
         return
     }
-    if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), surchargePrepaid: true })) return
+    if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}), surchargePrepaid: true })) return
 
     const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
     const paid = payFreeSummonSurchargeKeeping(state, actorPid, card, true, maintain - (placeSoul ? 1 : 0))
@@ -185,6 +202,7 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     paySummonConditionIgnoreByExhaust(state, actorPid, card, "revealed", summonConditionExhaustChosenId(conditionExhaustChoice))()
+    payEffectUltimateSummonToll(state, actorPid, card, ultimateTollChoice)()
     const inst = createSummoned(state, actorPid, cardId, maintain, "deck", undefined, undefined, effectOwner)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const braveHost =

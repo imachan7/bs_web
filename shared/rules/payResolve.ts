@@ -1065,10 +1065,11 @@ export function canPayResolveShared(
             if (action.target === "self") return self !== null && !self.isRested && !costExhaustLocked(board, owner, self)
             if (action.count === "any") return true
             if (action.nexusOnly) {
+                const filter = action.filter as unknown as ResolvedTargetFilter | undefined
                 return (
                     !hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) &&
                     canExhaustNexus(board, owner) &&
-                    board.players[owner].field.nexuses.filter((n) => !n.isRested).length >= (action.count ?? 1)
+                    board.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined || matchesTarget(board, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
                 )
             }
             if (action.side === "own") {

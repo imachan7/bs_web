@@ -61,7 +61,7 @@ export interface GameState {
     // **1回の対象化につき1つ**だけ立ち、resume を解決し終えたら消える。
     // 手札の破棄は聞いた時点で済ませてあるので、resistanceAgainst 側はこの値を読むだけでよい。
     // **非対話（テスト・自動解決）ではセットされず、従来どおり払える限り自動で払う**
-    payNegateDecision?: { targetInstanceId: string; paid: boolean }
+    payNegateDecision?: { targetInstanceId: string; paid: true; label: string } | { targetInstanceId: string; paid: false }
     meisaiPaidFor?: string // 【迷彩】の支払いを選択で済ませた対象（tryMeisaiToll が1回だけ読んで消す）
     summonSurchargePaid?: string // 無償召喚で転召の祭壇などの余分を払った「効果の記録枠:召喚者」（同時召喚は1回。logic/summonSurcharge.ts）
     summonBatch?: { instanceId: string; paidOriginalCost?: true }[] // 効果で同時に召喚している個体の instanceId と本来コスト扱い印。召喚時効果は全員を出してから選んだ順に発揮する（summon.ts の flushSummonBatch。RESUME_STACK §6.2）

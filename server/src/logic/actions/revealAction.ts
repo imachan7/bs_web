@@ -21,6 +21,7 @@ import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTur
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
+import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUnits, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -340,6 +341,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 const { conditionExhaustChoice: _asked, ...rest } = action
                 action = resolved !== undefined ? { ...rest, conditionExhaustChoice: resolved } : rest
             }
+            if (action.ultimateTollChoice?.askingIndex !== undefined) {
+                const resolved = resolveAskedEffectUltimateSummonTollChoice(state, owner, card, action.ultimateTollChoice, ctx.targetInstanceId)
+                const { ultimateTollChoice: _asked, ...rest } = action
+                action = resolved !== undefined ? { ...rest, ultimateTollChoice: resolved } : rest
+            }
             const hostId = action.braveTargetInstanceId ?? braveChoiceHostId(action.braveChoice)
             const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
             if (denial) {
@@ -364,6 +370,21 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 const inZone = action.fromRevealed === true || action.fromDeck === true
                 if (inZone) putBack()
                 const asked = askSummonConditionExhaustChoice(state, owner, card, "revealed", { ...action, conditionExhaustChoice: "asked" }, ctx.self ? ctx.self.instanceId : null)
+                if (asked) return
+                if (inZone) takeOut()
+            }
+            // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
+            if (action.placeCores === undefined) {
+                const inZone = action.fromRevealed === true || action.fromDeck === true
+                if (inZone) putBack()
+                const asked = askEffectUltimateSummonTollChoice(
+                    state,
+                    owner,
+                    card,
+                    (ultimateTollChoice) => ({ ...action, ultimateTollChoice }),
+                    ctx.self ? ctx.self.instanceId : null,
+                    action.ultimateTollChoice,
+                )
                 if (asked) return
                 if (inZone) takeOut()
             }
@@ -423,6 +444,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
             if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
+            payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
             const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
             record?.summonedInstanceIds.push(inst.instanceId)
             record?.arrivedInstanceIds.push(inst.instanceId)

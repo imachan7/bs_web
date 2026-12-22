@@ -388,6 +388,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isNonContinuousEntry`（fn）
 - `whileEntryHolds`（fn）：whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
 
+## shared/rules/effectUltimateSummonToll.ts
+
+- `EffectUltimateSummonTollRequirement`（型）
+- `effectUltimateSummonTollRequirements`（fn）：両陣営の場から、今有効な effectUltimateSummonToll を maxCost 昇順で集める
+- `effectUltimateSummonTollCandidates`（fn）：召喚する側（pid）の場にいる、コスト maxCost 以下でデッキの下に戻せるアルティメット候補
+- `effectUltimateSummonTollDenial`（fn）：効果によるアルティメット召喚に必要なアルティメット戻しを満たせるか（summonDenial が呼ぶ）
+
 ## shared/rules/endStepLock.ts
 
 - `isEndStepLocked`（fn）
@@ -1564,7 +1571,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/counterHitCost.ts
 
-- `withCounterHitCost`（fn）：moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える
+- `withCounterHitCost`（fn）：moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える。
 - `withEventTarget`（fn）：timedEffect の target:"event"（BS29-080-1）に、解決中の出来事の主語を action 自体へ印付けする。
 
 ## server/src/logic/coverageRecorder.ts
@@ -1643,6 +1650,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEffectTax`（fn）：払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）
+
+## server/src/logic/effectUltimateSummonToll.ts
+
+- `askEffectUltimateSummonTollChoice`（fn）：対話ありで戻すアルティメットの候補が2体以上あるとき、どれをデッキの下に戻すか選ばせる
+- `resolveAskedEffectUltimateSummonTollChoice`（fn）：選択待ちからの再開で、選んだ instanceId を choice に足す
+- `payEffectUltimateSummonToll`（fn）：召喚確定直前に呼ぶクロージャを返す（paySummonConditionIgnoreByExhaust と同型）。
 
 ## server/src/logic/entryBinding.ts
 
@@ -1945,6 +1958,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/rensa.ts
 
+- `applyRensaSymbolSnapshot`（fn）：F19（Q6267）：【連鎖】の開始時点の自分の各色シンボル数を記録し、配下の if（rensa:true）へ引数で運ぶ。
 - `markRensa`（fn）：【連鎖】の節の中のアクションすべてに rensa を付ける。選択待ちで中断しても、再開用の action（{...action}）が印を運ぶ。
 - `fireRensaActivated`（fn）：節を解決し終えた直後（選択待ちから再開した後でも sequence の続きとして）呼ばれる
 
@@ -2427,6 +2441,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `askCostPay`（fn）
 - `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す。
 
+## server/src/logic/targetNegate.ts
+
+- `tryPayableTargetNegate`（fn）：コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
+- `askTargetNegateIfNeeded`（fn）：対話中に守る側へ「コストを払って効果を受けないか」を聞く。聞いて中断したら true
+
 ## server/src/logic/targeting.ts
 
 - `targetableSpirits`（fn）：対象の候補にするスピリット・ネクサス。待機中のカードは待機の出来事で誘発した効果の対象にだけなる（waiting.ts canBeTargeted）。
@@ -2799,6 +2818,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/summonAction.ts
 
+- `EffectUltimateSummonTollChoice`（型）：N7（BS39-045）：効果によるアルティメット召喚の追加コストでデッキ下に戻すアルティメットの選択進行（内部用）
 - `SummonBurstAction`（型）
 - `SummonHandAction`（型）
 - `SummonAction`（型）

@@ -22,6 +22,7 @@ import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
 import { summonVoidToll } from "./summonToll"
+import { effectUltimateSummonTollDenial } from "./effectUltimateSummonToll"
 import { instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { triggerCounterFree } from "./triggerCounterFree"
 
@@ -263,6 +264,8 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
                 return "効果による召喚が禁じられています"
             }
         }
+        const ultTollDenial = effectUltimateSummonTollDenial(board, a.pid, card)
+        if (ultTollDenial) return ultTollDenial
     }
 
     // 効果による召喚は払うコストを持たない（コストを払う効果の召喚も止めてしまう簡略化。Q20364）

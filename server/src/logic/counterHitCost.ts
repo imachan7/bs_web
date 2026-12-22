@@ -3,11 +3,17 @@
 import type { EffectAction, IfCond, TargetFilter } from "../type"
 import { matchesPick } from "./actions/revealAction"
 
-// moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える
-export function withCounterHitCost(a: EffectAction, hitCost: number | undefined, hitCardId?: string): EffectAction {
-    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withCounterHitCost(x, hitCost, hitCardId)) }
-    if (a.type === "if") return { ...a, ...(a.cond === undefined ? {} : { cond: resolveHitCardCond(a.cond, hitCardId) }), then: withCounterHitCost(a.then, hitCost, hitCardId), ...(a.else !== undefined ? { else: withCounterHitCost(a.else, hitCost, hitCardId) } : {}) }
+// moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える。
+// countCounter:"uTriggerAttackerCost"（BS39-RV020）はUトリガーを発揮したアルティメットのコスト（attackerCost）で count に置き換える
+export function withCounterHitCost(a: EffectAction, hitCost: number | undefined, hitCardId?: string, attackerCost?: number): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withCounterHitCost(x, hitCost, hitCardId, attackerCost)) }
+    if (a.type === "if") return { ...a, ...(a.cond === undefined ? {} : { cond: resolveHitCardCond(a.cond, hitCardId) }), then: withCounterHitCost(a.then, hitCost, hitCardId, attackerCost), ...(a.else !== undefined ? { else: withCounterHitCost(a.else, hitCost, hitCardId, attackerCost) } : {}) }
     if (a.type === "moveCards" && a.hitCardOnly) return { ...a, onlyCardIds: hitCardId === undefined ? [] : [hitCardId] }
+    if ("countCounter" in a && a.countCounter === "uTriggerAttackerCost") {
+        const { countCounter: _cc, ...rest } = a as EffectAction & { countCounter?: unknown; count?: number }
+        const base = typeof rest.count === "number" ? rest.count : 1
+        return { ...rest, count: base * (attackerCost ?? 0) } as EffectAction
+    }
     const filter = ("filter" in a ? a.filter : undefined) as TargetFilter | undefined
     if (filter?.maxCostPer?.counter !== "uTriggerHitCardCost") return a
     const { maxCostPer, ...rest } = filter

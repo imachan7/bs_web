@@ -6,6 +6,7 @@ import { isWaiting } from "../../../shared/rules/waiting"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
+import { effectUltimateSummonTollDenial } from "../../../shared/rules/effectUltimateSummonToll"
 import type { CardData, CardInstance, Color, EffectAction, EffectCounter, EffectDef, GameState, PendingChoice, PlayerId, ResolvedTargetFilter, SummonConditionExhaustChoice } from "../type"
 import type { IfCond } from "../types/effectAction"
 import { countEffectCounter } from "./EffectModules"
@@ -328,6 +329,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
                 return "効果による召喚が禁じられています"
             }
         }
+        const ultTollDenial = effectUltimateSummonTollDenial(state, a.pid, card)
+        if (ultTollDenial) return ultTollDenial
     }
 
     // 効果による召喚は払うコストを持たない（コストを払う効果の召喚も止めてしまう簡略化。Q20364）
