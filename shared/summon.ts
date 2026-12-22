@@ -61,7 +61,7 @@ export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId:
 export function combineOwnBraveCandidates(
     board: Board,
     pid: PlayerId,
-    action: { braveFamily?: FamilyFilter | undefined; alsoCombinedBraves?: true | undefined },
+    action: { braveFamily?: FamilyFilter | undefined; alsoCombinedBraves?: true | undefined; imajinEmptySlotOnly?: true | undefined },
 ): CardInstance[] {
     const player = board.players[pid]
     const familyOk = (sp: CardInstance): boolean =>
@@ -69,8 +69,14 @@ export function combineOwnBraveCandidates(
     const spiritState = player.field.spirits.filter(
         (sp) => card(sp.cardId).type === "brave" && (sp.braveRefs ?? []).length === 0 && familyOk(sp),
     )
-    if (action.alsoCombinedBraves !== true) return spiritState
-    return [...spiritState, ...player.field.combinedBraves.filter((sp) => familyOk(sp))]
+    if (action.alsoCombinedBraves === true) return [...spiritState, ...player.field.combinedBraves.filter((sp) => familyOk(sp))]
+    if (action.imajinEmptySlotOnly === true) {
+        return [
+            ...spiritState,
+            ...player.field.combinedBraves.filter((sp) => isImajinBrave(sp.cardId) && familyOk(sp) && imajinFreeSlots(player, sp.instanceId).length > 0),
+        ]
+    }
+    return spiritState
 }
 
 // メインステップの交換（BRAVE.md §6.4.1）で、合体中のブレイヴを to へ移せるか。
