@@ -2,6 +2,7 @@
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { emitEvent } from "./EffectModules"
+import { effectSections, isEffectBadgeOnlyLine, isEffectHeadingLine } from "../../../shared/rules/effectSections"
 
 // 誘発の種類ごとに、効果文の段落を探す語。head は見出し行（『このスピリットのアタック時』）、trig は本文の「〜したとき、」の文。
 // head が当たる段落を先に採り、無ければ trig で探す。trig だけで探した場合と fieldEvent・battleWon は、画面に誘発の文を出す
@@ -99,27 +100,27 @@ function specOf(effect: EffectDef): Spec | undefined {
 }
 
 type Para = { head: string | undefined; lvs: number[] | null; triggers: string[] }
-// 行頭が見出しの形の行から次の見出し行の手前まで（public/src/ui/effectNotice.ts の effectBodyText と同じ見出しの形）
-const HEAD_LINE = /^(Lv\d(･Lv\d)*($|『|：|【)|(【[^】]*】)+($|Lv|『)|『)/
-
+// 節の切り分けは effectSections（【封印中】だけの行は次の節の頭に付く。#1761）。
+// 見出しの無い書き出しと、札の付かないメイン：/フラッシュ：の節は段落にしない（従来どおり）
 function paragraphsOf(cardId: string): Para[] {
-    const lines = getCard(cardId).effect.split("\n")
     const out: Para[] = []
-    let i = 0
-    while (i < lines.length) {
-        const line = lines[i]!
-        if (!HEAD_LINE.test(line)) { i++; continue }
-        let end = i + 1
-        while (end < lines.length && !HEAD_LINE.test(lines[end]!)) end++
-        const at = line.indexOf("』")
-        const hasHead = line.includes("『") && at !== -1
-        const head = hasHead ? line.slice(0, at + 1) : undefined
-        const headPart = line.split(/『|$/)[0]!
+    for (const section of effectSections(getCard(cardId).effect)) {
+        const headAt = section.findIndex((l) => !isEffectBadgeOnlyLine(l))
+        const line = headAt === -1 ? section[0]! : section[headAt]!
+        if (headAt === 0 && !isEffectHeadingLine(line)) continue
+        if (headAt === 0 && (line.startsWith("メイン：") || line.startsWith("フラッシュ："))) continue
+        // 札の次が本文なら見出し行は無く、本文は札の次から全部（【合体時】だけの行＋本文など）
+        const headingLine = headAt !== -1 && isEffectHeadingLine(line) ? line : undefined
+        const at = headingLine?.indexOf("』") ?? -1
+        const hasHead = headingLine !== undefined && headingLine.includes("『") && at !== -1
+        const head = hasHead ? headingLine.slice(0, at + 1) : undefined
+        const headPart = headingLine?.split(/『|$/)[0] ?? ""
         const lvs = [...headPart.matchAll(/Lv(\d)/g)].map((m) => Number(m[1]))
-        const body = [hasHead ? line.slice(at + 1) : "", ...lines.slice(i + 1, end)].join("\n")
+        const body = headingLine === undefined
+            ? section.slice(headAt === -1 ? section.length : headAt).join("\n")
+            : [hasHead ? headingLine.slice(at + 1) : "", ...section.slice(headAt + 1)].join("\n")
         const triggers = [...body.matchAll(/[^。\n]*?(?:とき|たび|時、)/g)].map((m) => m[0].replace(/、$/, ""))
         out.push({ head, lvs: lvs.length > 0 ? lvs : null, triggers })
-        i = end
     }
     return out
 }
