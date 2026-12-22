@@ -11,6 +11,8 @@
 import * as fs from "fs"
 import * as path from "path"
 import { loadAllCards } from "../data/loadCards"
+import type { CardData, EffectDef } from "../server/src/type"
+import { matchEffectSections, parseEffectSections } from "../shared/rules/effectSectionMatch"
 
 // ---- 型 ----
 interface CardEffect {
@@ -63,112 +65,11 @@ interface RuleDef {
     check: (block: TextBlock, matchedSentence: string, entries: CardEffect[], card: Card) => { entryId: string; detail: string } | null
 }
 
-// ---- 節の切り方（scripts/check-effect-gaps.ts の BLOCK_HEADER_RE / COMBINED_HEADER_RE を踏襲） ----
-const BLOCK_HEADER_RE =
-    /^(?:(?:フラッシュ|メイン)(?:：?$|\s*【[^】]*】$)|(?:【[^】]+】)?Lv\d(?:[･・/]Lv\d)*(?:：フラッシュ)?(?:\s*(?:【[^】]*】|『[^』]*』|[/･・]))*\s*$)/
-const COMBINED_HEADER_RE = /^【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中)】/
-const BURST_HEADER_RE = /^【S?バースト：[^】]+】$/
-
-function parseLevels(headerText: string): number[] | null {
-    if ((headerText.includes("フラッシュ") || headerText.includes("メイン")) && !headerText.includes("Lv")) return null
-    const matches = headerText.match(/Lv\d/g)
-    if (!matches) return null
-    return [...new Set(matches.map((m) => parseInt(m.replace("Lv", ""), 10)))]
-}
-
-function segmentBlocks(text: string): TextBlock[] {
-    const blocks: TextBlock[] = []
-    let curHeader: string | null = null
-    let curLevels: number[] | null = null
-    let bodyLines: string[] = []
-    const flush = () => {
-        if (curHeader !== null || bodyLines.length > 0) {
-            blocks.push({ header: curHeader, levels: curLevels, body: bodyLines.join("\n") })
-        }
-        bodyLines = []
-    }
-    for (const rawLine of text.split("\n")) {
-        const line = rawLine.trim()
-        if (!line) continue
-        if (BLOCK_HEADER_RE.test(line) || COMBINED_HEADER_RE.test(line) || BURST_HEADER_RE.test(line)) {
-            flush()
-            curHeader = line
-            curLevels = parseLevels(line)
-        } else {
-            bodyLines.push(line)
-        }
-    }
-    flush()
-    return blocks
-}
-
 // 括弧内の定型注釈（例: (この効果は手札から使用できる)）を落とす
 function stripReminderParens(text: string): string {
     return text.replace(/[（(][^）)\n]*(?:手札から使用できる|この効果はターンに|シンボルがあるとき|トラッシュに置く|ライフが減ったとき|発動できる)[^）)\n]*[）)]/g, (m) =>
         m.includes("この効果はターンに1回しか使えない") ? m : ""
     )
-}
-
-// 節の見出しとレベルから対応する effects[] エントリを絞る
-function entriesForBlock(effects: CardEffect[], block: TextBlock): CardEffect[] {
-    let pool = effects
-    const h = block.header ?? ""
-    if (h.startsWith("【バースト") || h.startsWith("【Sバースト")) {
-        const bursts = pool.filter((e) => e.kind === "burst")
-        if (bursts.length > 0) return bursts
-    } else if (h !== "") {
-        // バースト見出しでない節には burst エントリを当てない
-        const nonBursts = pool.filter((e) => e.kind !== "burst")
-        if (nonBursts.length > 0) pool = nonBursts
-    }
-    if (COMBINED_HEADER_RE.test(h)) {
-        const combined = pool.filter((e) => e.whileCombined === true)
-        if (combined.length > 0) pool = combined
-    }
-    if (h.startsWith("メイン【アクセル") || h.startsWith("フラッシュ【アクセル") || h.startsWith("フラッシュ") || h.startsWith("メイン")) {
-        const timing = h.startsWith("メイン") ? "main" : "flash"
-        const matched = pool.filter((e) => (e.kind === "magic" || e.kind === "handActivated") && e.timing === timing)
-        if (matched.length > 0) return matched
-    }
-    if (block.levels !== null) {
-        // 見出しのレベルと完全一致するエントリがあれば優先し、別節の重複レベルを除外する
-        const exactLv = pool.filter(
-            (e) =>
-                Array.isArray(e.levels) &&
-                e.levels.length === block.levels!.length &&
-                block.levels!.every((lv) => e.levels!.includes(lv))
-        )
-        if (exactLv.length > 0) {
-            pool = exactLv
-        } else {
-            const byLv = pool.filter((e) => !Array.isArray(e.levels) || e.levels.some((lv) => block.levels!.includes(lv)))
-            if (byLv.length > 0) pool = byLv
-        }
-    }
-    if (/『自分(?:の|のターン)/.test(h)) {
-        const own = pool.filter((e) => e.turn === "own")
-        if (own.length > 0) pool = own
-    } else if (/『相手(?:の|のターン)/.test(h)) {
-        const opp = pool.filter((e) => e.turn === "opponent")
-        if (opp.length > 0) pool = opp
-    }
-    if (h.includes("召喚時』")) {
-        const t = pool.filter((e) => e.kind === "triggered" && e.trigger === "onSummon")
-        if (t.length > 0) return t
-    }
-    if (h.includes("破壊時』")) {
-        const t = pool.filter((e) => e.kind === "triggered" && e.trigger === "onDestroy")
-        if (t.length > 0) return t
-    }
-    if (h.includes("アタック時』") && !h.includes("ブロック時")) {
-        const t = pool.filter((e) => e.kind === "triggered" && (e.trigger === "onAttack" || e.heading === "attack"))
-        if (t.length > 0) return t
-    }
-    if (h.includes("ブロック時』") && !h.includes("アタック")) {
-        const t = pool.filter((e) => e.kind === "triggered" && (e.trigger === "onBlock" || e.heading === "block"))
-        if (t.length > 0) return t
-    }
-    return pool
 }
 
 // ---- 再帰走査ヘルパー ----
@@ -525,9 +426,12 @@ export function runCheck(cardFilter: string | null = null): Hit[] {
         if (cardFilter && card.cardId !== cardFilter) continue
         if (!card.effect || !Array.isArray(card.effects) || card.effects.length === 0) continue
 
-        const blocks = segmentBlocks(card.effect)
-        for (const block of blocks) {
-            const entries = entriesForBlock(card.effects, block)
+        const sections = parseEffectSections(card.effect)
+        for (const section of sections) {
+            const block: TextBlock = { header: section.heading || null, levels: section.levels, body: section.body }
+            const entries = card.effects.filter((e) =>
+                matchEffectSections(card as unknown as CardData, e as unknown as EffectDef).some((m) => m.index === section.index),
+            )
             if (entries.length === 0) continue
             const cleaned = stripReminderParens(block.body)
             const sentences = cleaned.split(/[。\n]+/).map((s) => s.trim()).filter(Boolean)

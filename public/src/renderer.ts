@@ -39,7 +39,7 @@ import {
     spiritHasKeyword, type DirectAttackFilter, isEndStepLocked
 } from "../../shared/rules"
 import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui/tooltip"
-import { effectSections } from "./effectText"
+import { extractEffectExcerptByHeading } from "../../shared/rules/effectSectionMatch"
 import { renderPayStageSheet, payStageHeading, effectSummonSheet } from "./ui/payStages"
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
@@ -1771,20 +1771,8 @@ function detectProcessLabel(
     return "効果処理"
 }
 
-function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined, nth = 0): string | null {
-    if (!card?.effect) return null
-    // 「(Uトリガー：〜)」のような括弧の注釈は、何をどれにする効果かの判断に要らないので出さない（2026-12-02 ユーザー指摘）
-    const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
-    if (lines.length === 0) return null
-    // 当たった行を含む節を丸ごと出す（【封印時】だけの行は節の頭に付いている。#1761）
-    const sections = effectSections(lines.join("\n"))
-    const baseKw = processLabel.replace(/（.*）$/, "")
-    let section = baseKw === "" ? undefined : sections.find((s) => s.some((l) => l.includes(`【${baseKw}`)))
-    if (section === undefined && heading) {
-        const hits = sections.filter((s) => s.some((l) => l.includes(heading)))
-        section = hits[nth] ?? hits[0]
-    }
-    return section ? section.join("\n") : null
+function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined): string | null {
+    return extractEffectExcerptByHeading(card, processLabel, heading)
 }
 
 // 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文

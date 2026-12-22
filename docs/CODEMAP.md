@@ -368,6 +368,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sideOf`（fn）
 - `headingRewritesOn`（fn）
 
+## shared/rules/effectSectionMatch.ts
+
+- `EffectSection`（型）
+- `parseEffectSections`（fn）
+- `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
+- `effectSectionText`（fn）：効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
+- `extractEffectExcerptByHeading`（fn）：発動中の説明バナー用：見出しの【キーワード】または見出し文字列に合う節だけを返す（複数ならすべてつなぐ）
+
 ## shared/rules/effectSections.ts
 
 - `isEffectHeadingLine`（fn）
@@ -1616,7 +1624,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/effectNotice.ts
 
-- `noticeOf`（fn）：決められないときは何も返さない（違う段落を出すより出さないほうがよい）
+- `noticeOf`（fn）：節の対応付けは shared/rules/effectSectionMatch.ts（matchEffectSections）を使う（#1630）。
 - `emitEffectNotice`（fn）
 - `emitReservedNotice`（fn）：発生源の個体を持たない予約（ターン終了時・エンドステップ）の解決通知。どのカードの予約かは action の記録（sourceCardId）が運ぶ
 - `emitSourceEffectNotice`（fn）：self が発生源でない解決（合体中ブレイヴの効果をホストを self にして解く形）の通知。
