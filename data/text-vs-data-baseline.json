@@ -26,12 +26,6 @@
       "entryId": "BS13-014-e2",
       "detail": "moveCards(summon) に pay:\"cost\" が無い"
     },
-    "BS14-081:optional-flag:BS14-081-e1": {
-      "name": "神樹の切り株都市",
-      "rule": "optional-flag",
-      "entryId": "BS14-081-e1",
-      "detail": "revealOpen に optional/upTo が無い"
-    },
     "BS16-011:exact-card-name:BS16-011-e1": {
       "name": "銀狼角",
       "rule": "exact-card-name",
@@ -67,12 +61,6 @@
       "rule": "once-scope-name",
       "entryId": "BS22-082-e1",
       "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
-    },
-    "BS22-X04:up-to-flag:BS22-X04-e1": {
-      "name": "黒皇機獣ダークネス・グリフォン",
-      "rule": "up-to-flag",
-      "entryId": "BS22-X04-e1",
-      "detail": "return(count:2) に upTo:true が無い"
     },
     "BS23-072:once-scope-name:BS23-072-e3": {
       "name": "戒めの天空の祠",
@@ -164,29 +152,11 @@
       "entryId": "BS34-X02-e3",
       "detail": "無償召喚の文言なのに pay:\"cost\"/payCost:true がある"
     },
-    "BS35-028:soushitatoki-not-pay:BS35-028-e1": {
-      "name": "はぐれ忍者マンティスロウ",
-      "rule": "soushitatoki-not-pay",
-      "entryId": "BS35-028-e1",
-      "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
-    },
-    "BS35-029:soushitatoki-not-pay:BS35-029-e1": {
-      "name": "乙騎士エウロス・ファルコン",
-      "rule": "soushitatoki-not-pay",
-      "entryId": "BS35-029-e1",
-      "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
-    },
     "BS35-086:optional-flag:BS35-086-e1": {
       "name": "エンペラードロー",
       "rule": "optional-flag",
       "entryId": "BS35-086-e1",
       "detail": "revealOpen に optional/upTo が無い"
-    },
-    "BS37-029:soushitatoki-not-pay:BS37-029-e2": {
-      "name": "ハイカラ忍者バーバリホッパー",
-      "rule": "soushitatoki-not-pay",
-      "entryId": "BS37-029-e2",
-      "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
     },
     "BS37-CP01:optional-flag:BS37-CP01-e1": {
       "name": "加速戦士リボル・レッド",
@@ -229,12 +199,6 @@
       "rule": "optional-flag",
       "entryId": "GX23-e1",
       "detail": "revealOpen に optional/upTo が無い"
-    },
-    "LM13-01:optional-flag:LM13-01-e2": {
-      "name": "光と闇の聖剣シャイニング・オブ・ダーク",
-      "rule": "optional-flag",
-      "entryId": "LM13-01-e2",
-      "detail": "directAttack に optional:true が無い"
     },
     "P060:once-scope-name:P060-e3": {
       "name": "ナイト・ドラゴン",

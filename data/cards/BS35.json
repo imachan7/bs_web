@@ -590,18 +590,26 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "placeCores",
-            "from": "void",
-            "to": "spirit",
-            "target": "self",
-            "count": 1
-          },
-          "then": {
-            "type": "exhaust",
-            "count": 1
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastPlacedOnSelf": true
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 1
+              }
+            }
+          ]
         }
       },
       {
