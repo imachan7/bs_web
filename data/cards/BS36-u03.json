@@ -681,6 +681,9 @@
         "id": "BS36-040-e1",
         "kind": "freeSummonFromHandOnOwnSummoned",
         "when": "braveSummoned",
+        "zones": [
+          "hand"
+        ],
         "bravePick": {
           "symbolless": true
         },
