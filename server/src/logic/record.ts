@@ -157,6 +157,11 @@ export function recordMagicUsed(state: GameState, pid: PlayerId, cardId: string)
     state.magicIdsUsedThisTurn = { ...(state.magicIdsUsedThisTurn ?? {}), [pid]: [...(state.magicIdsUsedThisTurn?.[pid] ?? []), cardId] }
 }
 
+// このターンの手札【アクセル】使用回数（F15。BS40-064 Lv2「お互い、ターンに1回しか手札の【アクセル】を使用できない」用）
+export function recordAccelUsed(state: GameState, pid: PlayerId): void {
+    state.accelUsedThisTurn[pid] = (state.accelUsedThisTurn[pid] ?? 0) + 1
+}
+
 export function lastTargetsOf(state: GameState, scope: string = currentRecordScope(state)): string[] {
     return state.lastTargets?.[scope] ?? []
 }

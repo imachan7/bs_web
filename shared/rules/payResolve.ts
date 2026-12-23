@@ -49,7 +49,7 @@ import {
 import { entryActive } from "./effectStop"
 import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./filterNormalize"
 import { handGainDenial, ownHandDiscardModFor } from "./handGate"
-import { handImmuneFor } from "./handImmunity"
+import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
 import { bofuCountFor } from "./keywordState"
 import { kyokaBonus } from "./kyoka"
 import {
@@ -259,13 +259,32 @@ function discardPayableShared(
         }
         if (action.from === "tegamoto") return p.tegamoto.length >= 1
         const handImmune = pid !== owner && handImmuneFor(board, pid, srcType)
-        if (action.from === "handAndTegamoto") return (handImmune ? 0 : handSizeOf(p)) + p.tegamoto.length >= 1
+        const visibleHand = p.hand ?? null
+        if (action.from === "handAndTegamoto") {
+            const handCount = handImmune
+                ? 0
+                : visibleHand !== null
+                    ? visibleHand.filter((id) => !(pid !== owner && handCardSelfImmune(board, pid, id))).length
+                    : handSizeOf(p)
+            return handCount + p.tegamoto.length >= 1
+        }
         if (handImmune) return false
-        if (action.downToOrLess !== undefined) return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
-        if (action.count === "all") return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
-        const n = action.cardTypeFilter
-            ? (p.hand ?? []).filter((id) => cardIsType(board, pid, card(id), action.cardTypeFilter!)).length
-            : handSizeOf(p)
+        if (action.downToOrLess !== undefined) {
+            if (pid !== owner && visibleHand !== null && !visibleHand.some((id) => !handCardSelfImmune(board, pid, id))) return false
+            return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
+        }
+        if (action.count === "all") {
+            if (pid !== owner && visibleHand !== null && visibleHand.some((id) => handCardSelfImmune(board, pid, id))) return false
+            return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
+        }
+        const n = visibleHand !== null
+            ? visibleHand.filter((id) =>
+                (action.cardTypeFilter === undefined || cardIsType(board, pid, card(id), action.cardTypeFilter)) &&
+                !(pid !== owner && !action.random && handCardSelfImmune(board, pid, id)),
+            ).length
+            : action.cardTypeFilter
+                ? 0
+                : handSizeOf(p)
         const need = action.count ?? 1
         if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {
             const effective = need - ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource)
