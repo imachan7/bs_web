@@ -12,6 +12,7 @@ import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { applyBlockDiscardTolls, askBlockDiscardIfNeeded } from "./blockDiscardToll"
 import { takeFromTrash } from "./zones/trash"
 import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
+import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
@@ -1882,7 +1883,7 @@ export function finishBlockDeclaration(
                     return null
                 }
                 // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
-                fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost" } })
+                fireLifeLostTriggers(state, pid, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost" } }, "ownFirst")
                 continue
             }
         }

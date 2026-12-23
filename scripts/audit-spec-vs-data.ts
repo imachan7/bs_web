@@ -27,7 +27,7 @@ const EVENT_ALIASES: Record<string, string[]> = {
     "合体した": ["anySpiritCombined"],
     "回復した": ["ownSpiritRefreshed", "anySpiritRefreshed"],
     "手札に戻った": ["ownSpiritReturnedToHand", "anySpiritReturnedToHand"],
-    "ライフが減った": ["ownLifeDamaged", "opponentLifeDamaged", "ownSpiritDealtLife"],
+    "ライフが減った": ["ownLifeDamaged", "opponentLifeLost", "ownSpiritDealtLife"],
     "デッキが破棄された": ["opponentDeckMilled", "ownDeckMilled", "ownFunsaiMilled"],
     "ドローした": ["opponentDrew", "opponentDrewByEffect"],
     "マジックを使用した": ["ownMagicUsed", "opponentMagicUsed"],

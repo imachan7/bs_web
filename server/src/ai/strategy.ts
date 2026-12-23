@@ -655,7 +655,7 @@ const ATTACK_BENEFIT_FIELD_EVENTS = new Set([
     "ownSpiritAttacked",
     "anySpiritAttacked",
     "ownUltimateBattled",
-    "opponentLifeDamaged",
+    "opponentLifeLost",
 ])
 
 // アタック自体がライフ減少以外のアドバンテージ（ドロー・コアブースト・除去・Uトリガー・粉砕・盤面強制交換など）を生むか

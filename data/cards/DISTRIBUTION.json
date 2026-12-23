@@ -2178,7 +2178,7 @@
    {
     "id": "X020-e2",
     "kind": "fieldEvent",
-    "event": "opponentLifeDamaged",
+    "event": "opponentLifeLost",
     "levels": [
      1,
      2

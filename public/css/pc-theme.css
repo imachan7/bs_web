@@ -1688,6 +1688,10 @@
         box-shadow: none;
         border-radius: 3px;
     }
+    /* アタック・ブロックできるスピリットの光は、スマホと同じに出す（上の box-shadow: none で消えていた。2026-12-23） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card.usable {
+        box-shadow: 0 0 0 2px var(--warning), 0 0 14px 2px rgba(245, 158, 11, 0.65);
+    }
     /* 場のスピリットはテキスト表示でも名前を隠し、疲労時に Lv・BP と重ならないようにする（ネクサスの名前は残す） */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card.clickable:hover {
         box-shadow: none;

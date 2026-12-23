@@ -278,7 +278,7 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritCoresRemovedByOpponent" 限定：実際に取り除かれたコア数。
         // effect.countMode === "cores" のエントリのみ repeatPerCount の繰り返し回数として使う（BS06希望の大灯台Lv1）
         coresRemoved?: number
-        // event: "ownLifeDamaged"／"ownLifeLost"：その出来事で減ったライフの数。draw の countCounter:"lifeReducedThisEvent" の count へ書き換える（BS24-090・BS31-089-1）。ownLifeLost の発火点は全部この数を載せる
+        // event: "ownLifeDamaged"／"ownLifeLost"／"opponentLifeLost"：その出来事で減ったライフの数。draw の countCounter:"lifeReducedThisEvent" の count へ書き換える（BS24-090・BS31-089-1）。ownLifeLost／opponentLifeLost の発火点（lifeReducedTriggers.ts）は全部この数を載せる
         lifeReduced?: number
         // event: "ownSpiritSummoned" 限定：その召喚が【不死】によるものだったか（fushiSummonOnly の判定に使う。BS09-013ミミズクロ）
         byFushi?: boolean
@@ -355,7 +355,7 @@ export function fireFieldEventTriggers(
         // event: "ownLifeLost" 限定：noOwnBurst 付きの placeCores（BS21_PLAN §3 N14）で減ったライフか。
         // その減少をきっかけにしたバーストの発動確認は、ライフが減った本人に対しては出さない
         lifeLossByNoOwnBurst?: boolean
-        // event: "ownLifeLost"／"ownLifeDamaged" 限定：ライフ減少の原因の持ち主と種別（byOpponentEffectOnly が読む）
+        // event: "ownLifeLost"／"ownLifeDamaged"／"opponentLifeLost" 限定：ライフ減少の原因の持ち主と種別（byOpponentEffectOnly・byAttackOnly が読む）
         lifeLossCause?: LifeLossCause
         // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
         // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
@@ -673,9 +673,15 @@ export function fireFieldEventTriggers(
             if (effect.byBattleOnly && !eventInfo?.byBattle) continue
             // 「相手のスピリットのアタックによって自分のライフが減るまで」（BS19-103・110・112）：
             // アタックによるライフ減少は targetInstanceId にアタッカーが渡り、効果による減少（lifeCrush 等）は渡らない。
-            // ownSpiritReducedLife は主体（減らしたスピリット）が self に渡る形なので、アタック側の発火点が載せる byAttack の印で区別する
+            // ownSpiritReducedLife は主体（減らしたスピリット）が self に渡る形なので、アタック側の発火点が載せる byAttack の印で区別する。
+            // opponentLifeLost は原因（lifeLossCause）がアタックのときだけ（BS39-019「このスピリットのアタックによって」。
+            // duringSelfAttack と合わせて発生源自身のアタックに絞る。コスト・効果で減ったときは働かない。#1895）
             if (effect.byAttackOnly) {
-                const byAttack = event === "ownLifeDamaged" ? targetInstanceId !== undefined : event === "ownSpiritReducedLife" && eventInfo?.byAttack === true
+                const byAttack =
+                    event === "ownLifeDamaged" ? targetInstanceId !== undefined
+                    : event === "ownSpiritReducedLife" ? eventInfo?.byAttack === true
+                    : event === "opponentLifeLost" ? eventInfo?.lifeLossCause?.kind === "attack"
+                    : false
                 if (!byAttack) continue
             }
             // 「アタックした自分のスピリットが破壊されるたび」（BS06ベリアルドロー）：

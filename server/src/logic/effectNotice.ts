@@ -36,7 +36,7 @@ const FIELD_EVENT: Record<string, RegExp> = {
     anySpiritSummoned: /召喚/,
     anyBraveSummoned: /ブレイヴ/,
     ownLifeDamaged: /ライフ/,
-    opponentLifeDamaged: /ライフ/,
+    opponentLifeLost: /ライフ/,
     ownSpiritDealtLife: /ライフ/,
     ownBurstActivated: /バースト/,
     opponentBurstActivated: /バースト/,

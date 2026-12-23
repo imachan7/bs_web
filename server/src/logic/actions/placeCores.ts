@@ -6,6 +6,7 @@ import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInReserve, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
+import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import type { CardInstance, CardType, EffectAction, GameState, PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresTo, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coresForLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import {
@@ -372,11 +373,11 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     if (action.from === "life" && lifeTaken > 0) {
         if (action.downTo !== undefined) {
             if (!state.winner) {
-                fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, {
+                fireLifeLostTriggers(state, owner, {
                     lifeReduced: lifeTaken,
                     lifeLossCause: { pid: owner, kind: "cost" },
-                    ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
-                })
+                    ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
+                }, "ownFirst")
             }
         } else {
             finishReplacedLifeLoss(state, owner, lifeTaken)

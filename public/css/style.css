@@ -1346,6 +1346,9 @@ button:active {
     transform: rotate(90deg);
     opacity: 0.7;
 }
+/* 疲労したままブロックできる・効果で選べるなど、今押せるものは暗くしない（2026-12-23 ユーザー指摘） */
+.card.rested:is(.usable, .targetable, .choice-selected),
+.spirit-zone .imajin-group > .card.imajin-host-left.rested:not(.heavy-rested):is(.usable, .targetable, .choice-selected) > * { opacity: 1; }
 
 .card.clickable {
     cursor: pointer;
@@ -1953,18 +1956,18 @@ button:active {
 }
 
 /* 状態の札（CARD_UI.md §2：発動中・疲労不可・アタック不可・スピリット化中・六天・煌臨元）。
-   PC はカードの左下に1列で並べ、Lv・BP・コア数・シンボル・ソウルコアの印と重ねない */
+   PC はカードの左、Lv のすぐ上に1列で並べ、Lv・BP・コア数・シンボル・ソウルコアの印と重ねない */
 .state-badges {
     position: absolute;
-    right: calc(100% + 2px);
-    bottom: 0;
-    left: auto;
+    left: 1px;
+    bottom: 52%;
+    right: auto;
     top: auto;
     width: max-content;
     z-index: 5;
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 2px;
     pointer-events: none;
 }
@@ -2004,35 +2007,48 @@ button:active {
     cursor: pointer;
     pointer-events: auto;
 }
+/* 煌臨元カード：下に重ねたカードの端を右下にずらして見せる。カードの外側（右と下）だけに描くので、絵・数字・場の並びには触らない */
+.kourin-under { position: absolute; inset: 0; pointer-events: none; --d: 6px; --u: #9aa3b5; }
+.kourin-under-2 { --o: 6px; }
+.kourin-under::before, .kourin-under::after { content: ""; position: absolute; background: var(--u); border: 0 solid #0b0d12; box-sizing: border-box; }
+.kourin-under::before { border-left-width: 2px; left: calc(100% + var(--o, 0px)); width: var(--d); top: calc(6px + var(--o, 0px)); bottom: calc(-1 * var(--d) - var(--o, 0px)); border-radius: 0 4px 4px 0; }
+.kourin-under::after { border-top-width: 2px; top: calc(100% + var(--o, 0px)); height: var(--d); left: calc(6px + var(--o, 0px)); right: calc(-1 * var(--o, 0px)); border-radius: 0 0 0 4px; }
+.kourin-under.red { --u: #ef4444; } .kourin-under.purple { --u: #a855f7; } .kourin-under.green { --u: #22c55e; }
+.kourin-under.white { --u: #e5e7eb; } .kourin-under.yellow { --u: #facc15; } .kourin-under.blue { --u: #3b82f6; }
+.state-badge.state-under {
+    background: #37474f;
+    color: #fff;
+}
 .state-badge.state-more {
     background: rgba(15, 23, 42, 0.92);
     color: #f8fafc;
     border: 1px solid rgba(255, 255, 255, 0.35);
 }
-/* 相手側・疲労・重疲労でカードが回っても、見た目の左下・文字が読める向きに揃える */
+/* 相手側・疲労・重疲労でカードが回っても、文字が読める向きに揃える。
+   札はカードの外へ出さない（外の左に出すと、隣が疲労して横向きになったときにかぶった。2026-12-23 ユーザー指摘）。
+   疲労したカードは、見た目の左上の角（コストもシンボルも来ない）に置く */
 .card[data-side="opp"]:not(.rested) > .state-badges,
 .card.rested.heavy-rested:not([data-side="opp"]) > .state-badges {
-    left: calc(100% + 2px);
-    right: auto;
-    top: 0;
-    bottom: auto;
+    left: auto;
+    right: 1px;
     transform: rotate(180deg);
 }
+.card.rested:not(.heavy-rested) > .state-badges { flex-direction: row; gap: 1px; }
 .card.rested:not([data-side="opp"]):not(.heavy-rested) > .state-badges {
-    top: calc(100% + 6px);
-    right: 0;
-    left: auto;
-    bottom: auto;
-    transform-origin: 100% 100%;
-    transform: translateY(-100%) rotate(-90deg);
-}
-.card[data-side="opp"].rested:not(.heavy-rested) > .state-badges {
-    left: 0;
-    bottom: calc(100% + 2px);
     top: auto;
     right: auto;
-    transform-origin: 100% 100%;
-    transform: translateX(-100%) rotate(90deg);
+    left: 1px;
+    bottom: 1px;
+    transform-origin: 0 100%;
+    transform: rotate(-90deg) translateY(100%);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .state-badges {
+    left: auto;
+    bottom: auto;
+    right: 1px;
+    top: 1px;
+    transform-origin: 100% 0;
+    transform: rotate(90deg) translateX(100%);
 }
 .tooltip-state-section {
     margin-bottom: 6px;
