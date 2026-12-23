@@ -457,7 +457,9 @@
     "effects": [
       {
         "id": "BSC24-035-e1",
-        "kind": "freeSummonFromHandOnLifeDamaged",
+        "kind": "freeSummonFromHand",
+        "event": "ownLifeLost",
+        "cause": "any",
         "levels": null,
         "phaseTurn": {
           "phase": "attack",

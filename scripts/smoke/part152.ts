@@ -2,13 +2,13 @@
 //
 //   kind"jugekiOnBlockReplace"（【呪撃】の発揮タイミングを『ブロック時』へ**差し替える**。
 //     funsaiOnBlock 等の「にも発揮される」＝追加とは違い、アタック時には発揮されなくなる）／
-//   kind"freeSummonFromHandOnLifeDamaged"（**手札にあるカード自身**が持つ効果。
+//   kind"freeSummonFromHand" event:"ownLifeLost"（**手札にあるカード自身**が持つ効果。
 //     ライフが減ったときコストを支払わず召喚できる。実対戦では確認を出す）
 import { act, assert, createGame, createInstance, declareBlock, refreshLevelAsOverrides, runTurnStart, takeLifeAndResolve, answerCoreLevel } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { loadAllCards } from "../../data/loadCards"
 import { resolveAction } from "./helpers"
-import { tryHandFreeSummonOnLifeDamaged } from "../../server/src/logic/EffectModules"
+import { ownLifeLostHandItems } from "../../server/src/logic/EffectModules"
 
 interface CardRow {
     cardId: string
@@ -123,7 +123,7 @@ console.log("--- 貸与のないターンには差し替えは効かない ---")
 
 console.log("=== BS08猫娘アニー：ライフが減ったとき、手札からコストを支払わず召喚できる ===")
 {
-    const annie = findByEffect((e) => e["kind"] === "freeSummonFromHandOnLifeDamaged")
+    const annie = findByEffect((e) => e["kind"] === "freeSummonFromHand" && e["event"] === "ownLifeLost")
     // 非対話（テスト既定）は自動で召喚する
     const s = battleBase("annie-auto")
     const attacker = put(s, "p2", BIG.cardId, BIG.levels?.[0]?.cores ?? 1)
@@ -143,7 +143,7 @@ console.log("=== BS08猫娘アニー：ライフが減ったとき、手札か�
 
 console.log("--- 実対戦では召喚するかを確認する ---")
 {
-    const annie = findByEffect((e) => e["kind"] === "freeSummonFromHandOnLifeDamaged")
+    const annie = findByEffect((e) => e["kind"] === "freeSummonFromHand" && e["event"] === "ownLifeLost")
     const s = battleBase("annie-confirm")
     s.interactiveTargets = true
     const attacker = put(s, "p2", BIG.cardId, BIG.levels?.[0]?.cores ?? 1)
@@ -178,7 +178,7 @@ console.log("--- 実対戦では召喚するかを確認する ---")
 
 console.log("--- 『相手のアタックステップ』以外では候補にならない ---")
 {
-    const annie = findByEffect((e) => e["kind"] === "freeSummonFromHandOnLifeDamaged")
+    const annie = findByEffect((e) => e["kind"] === "freeSummonFromHand" && e["event"] === "ownLifeLost")
     // 条件判定そのものを直接叩いて確かめる（自分のターンに自分のライフが減る局面は通常作れないため）
     const s = battleBase("annie-phaseturn")
     s.interactiveTargets = true
@@ -186,28 +186,24 @@ console.log("--- 『相手のアタックステップ』以外では候補にな
 
     s.turnPlayer = "p1" // 持ち主がターンプレイヤー＝『相手のアタックステップ』ではない
     s.phase = "attack"
-    tryHandFreeSummonOnLifeDamaged(s, "p1")
-    assert(s.pendingChoice === null, "自分のターンでは確認が出ない")
+    assert(ownLifeLostHandItems(s, "p1", { lifeLossCause: { pid: "p2", kind: "attack" }, causeType: "spirit" }).length === 0, "自分のターンでは候補にならない")
 
     s.turnPlayer = "p2"
     s.phase = "main" // ステップが違う
-    tryHandFreeSummonOnLifeDamaged(s, "p1")
-    assert(s.pendingChoice === null, "メインステップでは確認が出ない")
+    assert(ownLifeLostHandItems(s, "p1", { lifeLossCause: { pid: "p2", kind: "attack" }, causeType: "spirit" }).length === 0, "メインステップでは候補にならない")
 
     s.phase = "attack" // 相手のアタックステップ
-    tryHandFreeSummonOnLifeDamaged(s, "p1")
-    assert(s.pendingChoice !== null, "『相手のアタックステップ』でだけ確認が出る")
+    assert(ownLifeLostHandItems(s, "p1", { lifeLossCause: { pid: "p2", kind: "attack" }, causeType: "spirit" }).length === 1, "『相手のアタックステップ』でだけ候補になる")
 }
 
 console.log("--- リザーブが足りなければ確認自体を出さない ---")
 {
-    const annie = findByEffect((e) => e["kind"] === "freeSummonFromHandOnLifeDamaged")
+    const annie = findByEffect((e) => e["kind"] === "freeSummonFromHand" && e["event"] === "ownLifeLost")
     const s = battleBase("annie-no-reserve")
     s.interactiveTargets = true
     s.players.p1.hand.push(annie.cardId)
     s.turnPlayer = "p2"
     s.phase = "attack"
     s.players.p1.reserve = 0 // 維持コアを置けない
-    tryHandFreeSummonOnLifeDamaged(s, "p1")
-    assert(s.pendingChoice === null, "維持コアを置けないなら確認を出さない")
+    assert(ownLifeLostHandItems(s, "p1", { lifeLossCause: { pid: "p2", kind: "attack" }, causeType: "spirit" }).length === 0, "維持コアを置けないなら候補にならない")
 }

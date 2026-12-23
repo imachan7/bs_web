@@ -217,7 +217,7 @@ export interface PendingChoice {
         action: Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" }>
         checkedIds: string[]
     }
-    // 手札/トラッシュのカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
+    // 手札/トラッシュのカード自身による召喚の確認待ち（kind:"freeSummonFromHand" 等）。
     // **action は解決しない**。選べばそのカードを召喚する
     handFreeSummon?: HandFreeSummonInfo
     trashFreeSummon?: {

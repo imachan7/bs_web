@@ -10,12 +10,12 @@
 //   onMilledFromDeck 2件 デッキから破棄されたとき自分をコストなしで使う3枚のうち2枚が未検証
 //   targetRedirect（includes:"bothSides"） 1件  BS06-086 開かれし魔導書（BS02-087 封印された魔導書だけが通っていた）
 //   freeSummonFromHandOnDiscardedByOpponent 1件  BS09-025 忍者サルトベ
-//   freeSummonFromHandOnLifeDamaged 1件          BS09-035 巨獣皇スミドロード（条件つきの成立側が未検証）
+//   freeSummonFromHand（ownLifeLost） 1件          BS09-035 巨獣皇スミドロード（条件つきの成立側が未検証）
 //   bofuChooserSelf 1件   BS09-060 緑翼の大樹Lv2
 //   magicNegateTurnOverrideGrant 1件  BS09-077 アイスバーグ
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { millDeck, resolveMagic, tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged } from "../../server/src/logic/EffectModules"
+import { millDeck, resolveMagic, tryFreeSummonOnHandDiscard, fireFieldEventTriggers } from "../../server/src/logic/EffectModules"
 import { findBothSidesRedirectSource } from "../../server/src/logic/triggers"
 
 function base(seed: string, colors: { p1: string; p2: string } = { p1: "white", p2: "red" }): GameState {
@@ -166,7 +166,7 @@ console.log("=== BS09-035 巨獣皇スミドロード：ライフが3以下で�
     s.phase = "attack"
     s.players.p1.life = 3 // 条件：自分のライフが3以下
     s.players.p1.hand = [cardId]
-    tryHandFreeSummonOnLifeDamaged(s, "p1")
+    fireFieldEventTriggers(s, "p1", "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, causeType: "spirit", lifeLossCause: { pid: "p2", kind: "attack" } })
     assert(
         s.players.p1.field.spirits.some((x) => x.cardId === cardId),
         "ライフ3以下なら手札からコストを支払わずに召喚される",
@@ -179,7 +179,7 @@ console.log("=== BS09-035 巨獣皇スミドロード：ライフが3以下で�
     high.phase = "attack"
     high.players.p1.life = 4
     high.players.p1.hand = [cardId]
-    tryHandFreeSummonOnLifeDamaged(high, "p1")
+    fireFieldEventTriggers(high, "p1", "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, causeType: "spirit", lifeLossCause: { pid: "p2", kind: "attack" } })
     assert(high.players.p1.hand.includes(cardId), "ライフ4では召喚されない（condition.ownLifeAtMost）")
 }
 
