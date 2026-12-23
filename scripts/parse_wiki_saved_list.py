@@ -51,6 +51,8 @@ def effect_text(cell_html):
     s = re.sub(r'<span class="Ability Accele">(.*?)</span>',
                lambda m: "\x02【アクセル：" + re.sub(r"\s*(\(この効果は手札から使用できる\))\s*$", r"】\n\1", text(m.group(1))), s, flags=re.S)
     s = re.sub(r'<span class="Koukatxt Accele">\s*</span>', "【アクセル】", s)
+    s = re.sub(r'<span class="Koukatxt Change"\s*>\s*</span>', "【チェンジ】", s)
+    s = re.sub(r'<span class="Kourin"\s*>\s*</span>', "《煌臨》", s)
     # 《煌臨》【チェンジ】も名前は画像（2026-12-23。文字だけ読むと「フラッシュ【コスト3以上…】」になっていた）
     s = re.sub(r'<span class="Ability Change">(.*?)</span>(?=\s*(?:\n|$))',
                lambda m: "\x02【チェンジ：" + re.sub(r"\s*(\(この効果は手札から使用できる\))\s*$", r"】\n\1", text(re.sub(r'<span class="Koukatxt (\w+)">\s*</span>', lambda c: f"[{MARK[c.group(1)]}]", m.group(1)))), s, flags=re.S)
