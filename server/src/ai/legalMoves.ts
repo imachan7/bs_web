@@ -6,6 +6,7 @@
 // （クライアントUIが共有層の activatableAbility を通してボタンを出すのと同じ考え方）。
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
+import { isImajinBrave } from "../../../shared/rules/imajin"
 import { validateAwaken } from "../logic/keywords/awaken"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
@@ -606,7 +607,7 @@ function combineBraveMoves(state: GameState, pid: PlayerId): AiMove[] {
     const spiritState = player.field.spirits.filter(
         (inst) => getCard(inst.cardId).type === "brave" && (inst.braveRefs ?? []).length === 0,
     )
-    const combinedImajin = player.field.combinedBraves.filter((inst) => getCard(inst.cardId).braveSlots !== undefined)
+    const combinedImajin = player.field.combinedBraves.filter((inst) => isImajinBrave(inst.cardId))
     for (const inst of [...spiritState, ...combinedImajin]) {
         const card = getCard(inst.cardId)
         for (const hostId of braveCombineCandidates(state, pid, inst.cardId, { braveInstanceId: inst.instanceId })) {

@@ -4064,6 +4064,7 @@
     "action": {"type": "declare", "what": "color", "from": "spirits", "chooser": "opponent", "then": {"type": "sequence", "actions": [{"type": "destroy", "count": 1, "all": true, "filter": {"declared": "except"}}, {"type": "destroy", "nexus": "only", "count": 1, "all": true, "filter": {"declared": "except"}}]}}
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -4120,6 +4121,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -4162,6 +4164,7 @@
    }
   ],
   "braveConditionText": "コスト4以上/【暴風】を持つ",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4224,6 +4227,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4280,6 +4284,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4340,6 +4345,7 @@
    }
   ],
   "braveConditionText": "コスト5以上/【粉砕】を持つ",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 5

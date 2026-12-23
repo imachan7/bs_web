@@ -3876,6 +3876,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -3948,6 +3949,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -3989,6 +3991,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4047,6 +4050,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },
@@ -4150,6 +4154,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 5
@@ -4209,6 +4214,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4252,6 +4258,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4314,6 +4321,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4395,6 +4403,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4489,6 +4498,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4549,6 +4559,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4648,6 +4659,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -6412,6 +6424,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },
@@ -6485,6 +6498,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },

@@ -599,6 +599,23 @@ export type EffectDefTrigger =
           alsoByOpponentUTrigger?: true
           thenProtectDeckThisTurn?: true
       }
+    | {
+          id: string
+          kind: "kourinOriginEffect" // 煌臨元カード自身の効果（N2。BS40-RV004）：このカードに【煌臨中】のスピリットの効果で破棄されたとき（コストとしての破棄も含む。元の効果の後に派生として解決）
+          levels: null
+          when: "discardedByHost"
+          hostColors: Color[] | "any" // ホストの色の絞り込み（"any"＝色不問）
+          action: EffectAction
+      }
+    | {
+          id: string
+          kind: "kourinOriginEffect" // 煌臨元カード自身の効果（N2。BS40-XX01）：このカードに【煌臨中】のスピリットの効果で破棄されるとき、複数枚分として扱う（コストとしての破棄は対象外）
+          levels: null
+          when: "discardingByHost"
+          hostColors: Color[] | "any" // ホストの色の絞り込み（BS40-XX01 は ["blue"]）
+          countAs: number // 何枚分として扱うか（BS40-XX01 は 2）
+          optional: boolean // 「できる」＝true（持ち主が選ぶ）
+      }
     | ({
           id: string
           kind: "openedBy" // 【フレンド】/【増食】・特定カード名の効果でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563・BS38-002/006）。

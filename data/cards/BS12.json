@@ -3342,6 +3342,7 @@
       }
     ],
     "braveConditionText": "神星/光導/星魂",
+    "braveKind": "normal",
     "braveCondition": [
       {
         "family": "神星"
@@ -3429,6 +3430,7 @@
       }
     ],
     "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 3
     },
@@ -3525,6 +3527,7 @@
       }
     ],
     "braveConditionText": "神星/光導/星魂",
+    "braveKind": "normal",
     "braveCondition": [
       {
         "family": "神星"
@@ -3600,6 +3603,7 @@
     ],
     "braveConditionText": "コスト4以上",
     "limitCount": 1,
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -3683,6 +3687,7 @@
       }
     ],
     "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 3
     },
@@ -3772,6 +3777,7 @@
       }
     ],
     "braveConditionText": "神星/光導/星魂",
+    "braveKind": "normal",
     "braveCondition": [
       {
         "family": "神星"
@@ -3855,6 +3861,7 @@
       }
     ],
     "braveConditionText": "神星/光導/星魂",
+    "braveKind": "normal",
     "braveCondition": [
       {
         "family": "神星"
@@ -3937,6 +3944,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -4000,6 +4008,7 @@
       }
     ],
     "braveConditionText": "コスト2以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 2
     },
@@ -4073,6 +4082,7 @@
       }
     ],
     "braveConditionText": "神星/光導/星魂",
+    "braveKind": "normal",
     "braveCondition": [
       {
         "family": "神星"
@@ -4169,6 +4179,7 @@
       }
     ],
     "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 3
     },
@@ -4221,6 +4232,7 @@
       }
     ],
     "braveConditionText": "神星/光導/星魂",
+    "braveKind": "normal",
     "braveCondition": [
       {
         "family": "神星"

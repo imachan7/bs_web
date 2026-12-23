@@ -186,6 +186,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -416,6 +417,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "kind": [
     "spirit",

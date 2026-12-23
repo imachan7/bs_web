@@ -472,6 +472,7 @@
       }
     ],
     "braveConditionText": "詩姫",
+    "braveKind": "normal",
     "braveCondition": [
       {
         "family": "詩姫"

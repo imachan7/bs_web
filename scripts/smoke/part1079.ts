@@ -17,14 +17,14 @@ assert((getCard(REAL_BRAVE).braveCondition as { kind?: unknown }).kind === undef
 
 // 合体条件 kind を持つ偽ブレイヴ（コスト2）。kind＝["ultimate"] / ["spirit","ultimate"] / 省略
 const mkBrave = (id: string, kind?: object): string => {
-    CARD_DB.set(id, { ...getCard(REAL_BRAVE), cardId: id, cost: 2, braveCondition: { ...(kind ?? {}) } })
+    CARD_DB.set(id, { ...getCard(REAL_BRAVE), cardId: id, cost: 2, braveCondition: { ...(kind ?? {}) } } as never)
     return id
 }
 const BU = mkBrave("TEST-BU", { kind: ["ultimate"] })
 const BSU = mkBrave("TEST-BSU", { kind: ["spirit", "ultimate"] })
 const BNO = mkBrave("TEST-BNO")
 const ULT = "TEST-ULT"
-CARD_DB.set(ULT, { ...getCard(BASE), cardId: ULT, type: "ultimate", cost: 5, levels: lv, effects: [] })
+CARD_DB.set(ULT, { ...getCard(BASE), cardId: ULT, type: "ultimate", cost: 5, levels: lv, effects: [] } as never)
 
 function scene(seed: string): { s: GameState; ult: ReturnType<typeof createInstance>; sp: ReturnType<typeof createInstance> } {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "green" })
@@ -74,7 +74,7 @@ console.log("=== braveComposite（C3）：コスト合算で Uトリガーを判
     // コスト5のアルティメット＋コスト2のブレイヴ＝7。デッキ札コスト6は、合体前はミス・合体後はヒット
     const mk = (attach: boolean): GameState => {
         CARD_DB.set("TEST-D6", { ...getCard(BASE), cardId: "TEST-D6", cost: 6 })
-        CARD_DB.set("TEST-UU", { ...getCard(BASE), cardId: "TEST-UU", type: "ultimate", cost: 5, levels: lv, effects: [{ id: "TEST-UU-e1", kind: "triggered", trigger: "onAttack", levels: null, action: { type: "uTrigger", count: 1, hit: [{ type: "draw", count: 2 }] } }] as never })
+        CARD_DB.set("TEST-UU", { ...getCard(BASE), cardId: "TEST-UU", type: "ultimate", cost: 5, levels: lv, effects: [{ id: "TEST-UU-e1", kind: "triggered", trigger: "onAttack", levels: null, action: { type: "uTrigger", count: 1, hit: [{ type: "draw", count: 2 }] } }] as never } as never)
         const s = createGame("c3", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "green" })
         runTurnStart(s)
         s.turn = 3

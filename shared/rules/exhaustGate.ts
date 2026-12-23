@@ -2,7 +2,7 @@
 import type { CardInstance, CardType, Color, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { hasGlobalConstraint } from "./constraints"
-import { isImajinBrave } from "./imajin"
+import { braveKindRules } from "./braveKind"
 import { boardResistanceAgainst, isExhaustImmuneOnBoard } from "./resistance"
 
 // 効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
@@ -46,7 +46,7 @@ export function exhaustCauseActor(cause: ExhaustCause): { actorPid: PlayerId; so
 export function spiritExhaustDenial(board: Board, ownerPid: PlayerId, target: CardInstance, cause: ExhaustCause): string | null {
     const { actorPid, sourceType } = exhaustCauseActor(cause)
     // 異魔神ブレイヴは疲労しない（効果ではなくルールのため打ち消せない。Q564・Q568・Q571）
-    if (isImajinBrave(target.cardId)) return "異魔神ブレイヴは疲労しない"
+    if (!braveKindRules(target.cardId).exhausts) return "異魔神ブレイヴは疲労しない"
     if (cause.kind === "effect" && actorPid !== ownerPid && isExhaustImmuneOnBoard(board, ownerPid, target, sourceType)) {
         return "相手の効果で疲労しない"
     }

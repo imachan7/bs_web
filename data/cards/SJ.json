@@ -659,6 +659,7 @@
         "whileCombined": true
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -826,6 +827,7 @@
         "whileCombined": true
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -886,6 +888,7 @@
         "whileCombined": true
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -974,6 +977,7 @@
         }
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -1044,6 +1048,7 @@
         }
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -1113,6 +1118,7 @@
         "whileCombined": true
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -1947,6 +1953,7 @@
         }
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }

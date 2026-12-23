@@ -3,14 +3,25 @@ import type { CardData, Keyword } from "../../../../server/src/type"
 import { KEYWORDS, LABELED_KEYWORDS } from "../../../../shared/rules"
 
 export const BURST_KEYWORD = "burst" as const
-// 【Uトリガー】（WU・XU を含む）はキーワード能力の表に無いが、カードを探すときの手がかりなので並べる
+// キーワード能力の表（shared/keywords.ts）に無いが、カードを探す手がかりなので並べるもの。効果文の見出しで見分ける。
+// text＝自分が持つときの書き方。【アクセル】・《煌臨》は「：」が続くのが持つ側で、続かないのは「【アクセル】を持つ」のような参照
+const TEXT_KEYWORDS = {
+    uTrigger: { label: "Uトリガー", text: /【[WX]?Uトリガー】/ }, // WU・XU を含む
+    sBurst: { label: "Sバースト", text: /【Sバースト：/ },
+    accel: { label: "アクセル", text: /【アクセル：/ },
+    spiritSoul: { label: "スピリットソウル", text: /【スピリットソウル[：】]/ },
+    criticalHit: { label: "クリティカルヒット", text: /【クリティカルヒット/ },
+    doubleHit: { label: "ダブルヒット", text: /【ダブルヒット/ },
+    kagemusha: { label: "影武者", text: /【影武者[：】]/ },
+    kourin: { label: "煌臨", text: /《煌臨：/ },
+} as const
+type TextKeyword = keyof typeof TEXT_KEYWORDS
 export const UTRIGGER_KEYWORD = "uTrigger" as const
-const UTRIGGER_TEXT = /【[WX]?Uトリガー】/
-export type FilterKeyword = Keyword | typeof BURST_KEYWORD | typeof UTRIGGER_KEYWORD
+export type FilterKeyword = Keyword | typeof BURST_KEYWORD | TextKeyword
 
 export function keywordFilterLabel(kw: string): string {
     if (kw === BURST_KEYWORD) return "バースト"
-    if (kw === UTRIGGER_KEYWORD) return "Uトリガー"
+    if (kw in TEXT_KEYWORDS) return TEXT_KEYWORDS[kw as TextKeyword].label
     return KEYWORDS[kw as Keyword]?.label ?? kw
 }
 
@@ -18,6 +29,7 @@ export function keywordFilterLabel(kw: string): string {
 const KEYWORD_LABELS: ReadonlyArray<{ kw: FilterKeyword; label: string }> = [
     ...(Object.keys(KEYWORDS) as Keyword[]).map((kw) => ({ kw, label: KEYWORDS[kw].label })),
     { kw: BURST_KEYWORD, label: "バースト" },
+    ...(Object.keys(TEXT_KEYWORDS) as TextKeyword[]).filter((kw) => kw !== UTRIGGER_KEYWORD).map((kw) => ({ kw, label: TEXT_KEYWORDS[kw].label })),
 ]
 
 // キーワードを「持つ」のではなく、付与・参照条件として keyword 欄を使う kind
@@ -36,7 +48,7 @@ const NON_OWNED_KEYWORD_KINDS: ReadonlySet<string> = new Set([
 // カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kind:"burst"。付与・参照 kind は除く）
 export function ownedKeywordsOf(card: CardData): Set<FilterKeyword> {
     const set = new Set<FilterKeyword>()
-    if (UTRIGGER_TEXT.test(card.effect ?? "")) set.add(UTRIGGER_KEYWORD)
+    for (const kw of Object.keys(TEXT_KEYWORDS) as TextKeyword[]) if (TEXT_KEYWORDS[kw].text.test(card.effect ?? "")) set.add(kw)
     for (const e of card.effects) {
         if (e.kind === "burst") {
             set.add(BURST_KEYWORD)
@@ -58,12 +70,12 @@ export function buildMentionedKeywords(cards: CardData[]): Map<string, Set<Filte
     const result = new Map<string, Set<FilterKeyword>>()
     for (const card of cards) {
         const text = card.effect ?? ""
-        if (!text.includes("【")) continue
+        if (!/[【《]/.test(text)) continue
         const owned = ownedKeywordsOf(card)
         const set = new Set<FilterKeyword>()
         for (const { kw, label } of KEYWORD_LABELS) {
             if (owned.has(kw)) continue
-            if (text.includes(`【${label}】`) || text.includes(`【${label}：`) || text.includes(`【${label}:`)) {
+            if (text.includes(`【${label}】`) || text.includes(`【${label}：`) || text.includes(`【${label}:`) || text.includes(`《${label}》`)) {
                 set.add(kw)
             }
         }

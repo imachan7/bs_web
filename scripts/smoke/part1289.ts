@@ -21,7 +21,7 @@ function testBrave(cardId: string, name: string, braveCondition: { minCost?: num
         reduction: ["red"], family: ["機獣"],
         levels: [{ level: 1, cores: 1, bp: 2000 }, { level: 2, cores: 4, bp: 4000 }],
         braveLevels: [{ level: 1, cores: 0, bp: 3000 }, { level: 2, cores: 3, bp: 5000 }],
-        braveCondition,
+        braveKind: "normal", braveCondition,
         symbol: ["red"], flash: false, rarity: "C", limited: false, effect: "（テスト用）", effects: [],
     }
 }

@@ -24,7 +24,7 @@ const MERCURY = "BS29-065" // 水星神剣マーキュリーブレイド（合�
 const ULT = "TEST-U04" // BP6000・コスト6 のアルティメット（偽）
 const BP7K = "TEST-U04B" // BP7000 のスピリット（偽）
 const lv = (bp: number) => [{ level: 1, cores: 1, bp }, { level: 2, cores: 2, bp }, { level: 3, cores: 3, bp }]
-CARD_DB.set(ULT, { ...getCard(VANILLA), cardId: ULT, name: "テストアルティメット", type: "ultimate", cost: 6, levels: lv(6000) })
+CARD_DB.set(ULT, { ...getCard(VANILLA), cardId: ULT, name: "テストアルティメット", type: "ultimate", cost: 6, levels: lv(6000) } as never)
 CARD_DB.set(BP7K, { ...getCard(VANILLA), cardId: BP7K, name: "テストBP7000", levels: lv(7000) })
 
 console.log("=== 前提: カードの機械確認 ===")

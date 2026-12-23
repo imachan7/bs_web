@@ -508,9 +508,10 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         // combineIndex は召喚の枝だけの欄なので、枝ごとに落とす（#1466）
         const nextCount = action.count === "all" || action.count === undefined ? "all" : action.count - 1
         const nextBudget = action.costBudget !== undefined ? { costBudget: action.costBudget - zoneCardCost(state, action, pid, cardId) } : {}
+        // 手札/トラッシュの合計で N 枚まで（Q6375）なので、選んだ場所は1枚ごとに選び直す
         const next: MoveCards = isSummonMove(action)
-            ? (() => { const { asked: _a, combineIndex: _c, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], ...nextBudget } })()
-            : (() => { const { asked: _a, picked: _p, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], ...nextBudget } })()
+            ? (() => { const { asked: _a, combineIndex: _c, pendingZone: _z, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], ...nextBudget } })()
+            : (() => { const { asked: _a, picked: _p, pendingZone: _z, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], ...nextBudget } })()
         if (state.winner) return
         // 続きは同じ効果の同じ記録枠で（枠が変わると end() の recordMoved が別枠に入り、後段の cond.last が読めない。#1358）
         if (state.pendingChoice) pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
@@ -1237,7 +1238,13 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         const zones = [action.from, action.alsoFrom] as readonly ["hand" | "trash" | "tegamoto", "hand" | "trash" | "tegamoto"]
         if (chosenOption !== undefined) {
             const zone = zones.find((z) => chosenOption === `${zoneLabel(z)}から選ぶ`) ?? zones[0]
-            ctx.resolve({ ...action, pendingZone: zone }, carry(ctx))
+            const { asked: _a, ...rest } = action
+            ctx.resolve({ ...rest, pendingZone: zone } as MoveCards, carry(ctx))
+            return
+        }
+        // 2枚目以降の場所選びをスキップした：asked のまま下へ送り、moveOneAtATime に終わりの処理をさせる
+        if (action.asked) {
+            ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
             return
         }
         const cands = zones.map((z) => moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
@@ -1245,15 +1252,17 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
             return
         }
-        if (state.interactiveTargets && cands[0]!.length > 0 && cands[1]!.length > 0) {
+        if (state.interactiveTargets && cands[0]!.length > 0 && cands[1]!.length > 0 && (action.count === undefined || action.count === "all" || action.count > 0)) {
+            const canStop = (action.done?.length ?? 0) > 0 && (action.upTo === true || action.optional === true)
             suspend(state, {
                 pid: owner,
                 kind: "option",
-                prompt: `${sourceName}：${destLabel(action)}カードを${zoneLabel(zones[0])}／${zoneLabel(zones[1])}のどちらから選びますか`,
+                prompt: `${sourceName}：${destLabel(action)}カードを${zoneLabel(zones[0])}／${zoneLabel(zones[1])}のどちらから選びますか${canStop ? "（選ばない場合は終了します）" : ""}`,
                 candidates: [],
                 options: zones.map((z) => `${zoneLabel(z)}から選ぶ`),
-                optional: action.optional === true,
-                action,
+                optional: canStop || action.optional === true,
+                ...(canStop ? { resolveOnSkip: true as const } : {}),
+                action: canStop ? { ...action, asked: true } : action,
                 selfInstanceId: self ? self.instanceId : null,
             })
             return

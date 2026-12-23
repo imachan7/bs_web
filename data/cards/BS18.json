@@ -3813,6 +3813,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -3853,6 +3854,7 @@
    }
   ],
   "braveConditionText": "コスト4以上/魔影",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -3928,6 +3930,7 @@
    }
   ],
   "braveConditionText": "シンボル2つ以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minSymbols": 2
   },
@@ -4006,6 +4009,7 @@
    }
   ],
   "braveConditionText": "コスト6以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 6
   },
@@ -4105,6 +4109,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -4170,6 +4175,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }

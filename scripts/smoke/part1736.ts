@@ -34,12 +34,12 @@ function registerTestCards(): void {
         family: [],
         levels: [{ level: 1, cores: 0, bp: 5000 }],
         braveLevels: [{ level: 1, cores: 0, bp: 5000 }],
-        braveSlots: {
+        braveKind: "imajin", braveSlots: {
             left: { minCost: 1 },
             right: { minCost: 1 },
         },
         effects: [],
-    })
+    } as never)
 }
 
 registerTestCards()

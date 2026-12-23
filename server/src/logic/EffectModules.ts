@@ -1303,6 +1303,10 @@ export function countEffectCounter(
         const pick = counter.ownTegamotoCards
         return state.players[owner].tegamoto.filter((id) => matchesPick(id, pick, undefined, undefined, state, owner)).length
     }
+    if ("selfKourinOrigins" in counter) {
+        const pick = counter.selfKourinOrigins
+        return (self?.kourinOrigins ?? []).filter((id) => matchesPick(id, pick, undefined, self?.cardId, state, owner)).length
+    }
     if ("ownFieldMagics" in counter) {
         const pick = counter.ownFieldMagics
         return state.players[owner].field.magics.filter((m) => matchesPick(m.cardId, pick)).length

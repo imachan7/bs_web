@@ -127,3 +127,4 @@ export type EffectCounter =
     | "uTriggerAttackerCost" // 【トリガーカウンター】の中でUトリガーを発揮したアルティメットのコスト（withCounterHitCost が action.count に書き換えて運ぶ。「コスト1につき」BS39-RV020）
     | { kidoBurstRemovedOpponentSpirits: true | string } // 起導で発動したバースト効果で消滅/破壊が確定した相手スピリット数（true は起導の入口で trackId 文字列へ束縛して運ぶ。BSC21-X01-2）
     | "destroyedThisBattle" // このバトル中に自分の効果または自分のBP比べで破壊され実際にトラッシュへ置かれたスピリット/アルティメットの総数（BattleState.destroyedBattlersBy。BS39-X01【炎走破】）
+    | { selfKourinOrigins: CardPick } // このスピリット/アルティメット（self）の煌臨元カードのうち pick に合う枚数（F8。絞り込み無しは {}。self が null なら 0）

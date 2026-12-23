@@ -45,12 +45,12 @@ function registerTestCards(): void {
         family: [], // 系統「異魔神」は見ず braveSlots の有無だけで判定する（Q29235）
         levels: [{ level: 1, cores: 0, bp: 5000 }],
         braveLevels: [{ level: 1, cores: 0, bp: 5000 }],
-        braveSlots: {
+        braveKind: "imajin", braveSlots: {
             left: { minCost: 1 },
             right: { minCost: 1 },
         },
         effects: [],
-    })
+    } as never)
     CARD_DB.set(TEST_IMAJIN_2, {
         ...CARD_DB.get(TEST_IMAJIN)!,
         cardId: TEST_IMAJIN_2,
@@ -75,7 +75,7 @@ function registerTestCards(): void {
                 constraint: { type: "summonExhausted", cardTypes: ["brave"], opponentOnly: true },
             },
         ],
-    })
+    } as never)
 }
 
 registerTestCards()

@@ -9,9 +9,9 @@ import { matchesTarget } from "./targetFilter"
 export const IMAJIN_SLOT_LEFT = "左に合体"
 export const IMAJIN_SLOT_RIGHT = "右に合体"
 
-// 異魔神かどうかは braveSlots の有無だけで決める（系統「異魔神」は見ない。Q29235）
+// 異魔神かどうかはカードの braveKind で決める（系統「異魔神」は見ない。Q29235）
 export function isImajinBrave(cardId: string): boolean {
-    return card(cardId).braveSlots !== undefined
+    return card(cardId).braveKind === "imajin"
 }
 
 // 異魔神ブレイヴの空いている枠（1体目は左右両方、2体目は空いた側だけ。Q11853）

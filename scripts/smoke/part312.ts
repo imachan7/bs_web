@@ -13,7 +13,7 @@ function makeBurstCard(cardId: string, over: Partial<CardData> = {}): CardData {
         levels: [{ level: 1, cores: 1, bp: 1000 }],
         symbol: ["purple"], flash: false, rarity: "C", limited: false, effect: "（テスト用）", effects: [],
         ...over,
-    }
+    } as CardData
     CARD_DB.set(cardId, c)
     return c
 }
