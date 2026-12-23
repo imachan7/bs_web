@@ -49,6 +49,11 @@ function finishMagicUse(state: GameState, magicUseId?: string): void {
         notifyHandGained(state, entry.pid, 1)
         return
     }
+    if (entry.dest === "deckBottom") {
+        player.deck.push(entry.cardId)
+        log(state, `${getCard(entry.cardId).name}はデッキの下に戻った。`)
+        return
+    }
     player.trashCards.push(entry.cardId)
 }
 
@@ -57,12 +62,12 @@ export function inUseOf(state: GameState, pid: PlayerId, cardId: string): boolea
     return (state.magicsInUse ?? []).some((e) => e.pid === pid && e.cardId === cardId && e.dest === undefined)
 }
 
-// 使用中のこのマジックの行き先を変える（「このマジックカードは手札に戻る」・場に残るマジック）。使用中でなければ false
+// 使用中のこのマジックの行き先を変える（「このマジックカードは手札/デッキの下に戻る」・場に残るマジック）。使用中でなければ false
 export function redirectMagicInUse(
     state: GameState,
     pid: PlayerId,
     cardId: string,
-    dest: "hand" | "field",
+    dest: "hand" | "field" | "deckBottom",
     fieldInstanceId?: string,
 ): boolean {
     const entry = [...(state.magicsInUse ?? [])].reverse().find((e) => e.pid === pid && e.cardId === cardId && e.dest === undefined)
