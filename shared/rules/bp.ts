@@ -655,7 +655,7 @@ export function effectiveBp(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
-    opts?: { duringIkkidachi?: true; duringBattleCompare?: true }, // 一騎打／バトルのBP比べだけが渡す
+    opts?: { duringIkkidachi?: true; duringBattleCompare?: true; ignoreBraveBp?: true }, // 一騎打／バトルのBP比べ／合体ブレイヴのBP+無視だけが渡す
 ): number {
     // 発生源の実効BPへの完全固定（bpEqualizeFamily の fixed:true。Q5686：受けた側へのBP修正や合体BP+を上乗せしない）
     if (inst.bpFixedContinuous !== undefined) return Math.max(0, inst.bpFixedContinuous)
@@ -669,7 +669,7 @@ export function effectiveBp(
     let total =
         lvBpAs !== undefined
             ? lvBpAs + inst.tempBpBuff + (inst.battleBpBuff ?? 0)
-            : currentLevel(inst).bp + braveBpBonus(board, board.players[ownerPid], inst)
+            : currentLevel(inst).bp + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
     eachBpAura(board, ownerPid, inst, (amount) => {
         total += amount
     }, opts)
