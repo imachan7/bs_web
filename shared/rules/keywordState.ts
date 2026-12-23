@@ -21,7 +21,7 @@ import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive } from "./effectStop"
-import { bravesOf, cardHasColor, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
+import { bravesOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
@@ -66,6 +66,8 @@ export function spiritHasKeyword(
     // 「持つ効果すべては発揮されない」を受けている個体は、静的キーワードも付与キーワードも発揮しない
     // （kind:"spiritEffectsDisabledGrant"。BS07ルナースラッシュ）
     if (instEffectsSuppressed(inst)) return false
+    // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（cardHasKourin が単一の判定。#1914 F1）
+    if (keyword === "kourin") return cardHasKourin(inst.cardId)
     if (LABELED_KEYWORDS.has(keyword) && spiritHasLabeledKeyword(board, ownerPid, inst, keyword)) return true
     // カード静的なキーワード。**【合体時】のキーワードは合体しているときだけ**（BS10のブレイヴ：
     // 【合体時】【激突】など）。

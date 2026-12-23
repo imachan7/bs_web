@@ -2080,6 +2080,7 @@
         ],
         "target": "self",
         "against": "destroy",
+        "by": "opponent",
         "condition": {
           "ownSpiritMatches": {
             "kinds": [
@@ -8341,7 +8342,7 @@
           "byOpponent": true
         },
         "cost": {
-          "reserveOneToTrash": true
+          "reserveCoresToTrash": 1
         },
         "revived": {
           "toHand": true
@@ -8427,7 +8428,7 @@
           "byOpponent": true
         },
         "cost": {
-          "reserveOneToTrash": true
+          "reserveCoresToTrash": 1
         },
         "revived": {
           "toHand": true

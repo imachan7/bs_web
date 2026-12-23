@@ -35,8 +35,11 @@ import { availableFromSource, canMoveSoulFromZone, isLegacyPlaceCores, gainTo, p
 import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
+import { kourinOriginPayable, kourinOriginPositioned } from "../../../../shared/rules/kourinOrigin"
+import { summonDenial } from "../summonGate"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance, swapLifeSoulCoreWithSelfCoreAllowed } from "./soulCoreEffects"
+import { fuuinDenial } from "../keywords/fuuinGate"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
@@ -54,7 +57,7 @@ import { moveSoulCore as moveSoulCorePrimitive, moveSoulCoreAllowed, soulCoreOnI
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
-import { handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import {
     canPayResolveShared,
@@ -79,11 +82,23 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         // 相手の手札が効果を受けない状態なら手札は破棄できないので「ことで」が成立しない（BS30-083-1。#968）。
         // 自分の手札（pid === owner）は自分の効果では防がない。手元は耐性の対象外なので handAndTegamoto は手元だけで判定する
         const handImmune = pid !== owner && handImmuneFor(state, pid, srcType)
-        if (action.from === "handAndTegamoto") return (handImmune ? 0 : p.hand.length) + p.tegamoto.length >= 1
+        if (action.from === "handAndTegamoto") {
+            const handCount = handImmune ? 0 : p.hand.filter((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))).length
+            return handCount + p.tegamoto.length >= 1
+        }
         if (handImmune) return false
-        if (action.downToOrLess !== undefined) return p.hand.length >= 1 && canDiscardHand(state, pid)
-        if (action.count === "all") return p.hand.length >= 1 && canDiscardHand(state, pid)
-        const n = action.cardTypeFilter ? p.hand.filter((id) => cardIsType(state, pid, getCard(id), action.cardTypeFilter!)).length : p.hand.length
+        if (action.downToOrLess !== undefined) {
+            return p.hand.some((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))) && canDiscardHand(state, pid)
+        }
+        if (action.count === "all") {
+            // Q6451：「手札すべてを破棄することで」は手札に相手の効果を受けないカードがあればすべて破棄できないため不成立
+            if (pid !== owner && p.hand.some((id) => handCardSelfImmune(state, pid, id))) return false
+            return p.hand.length >= 1 && canDiscardHand(state, pid)
+        }
+        const n = p.hand.filter((id) =>
+            (action.cardTypeFilter === undefined || cardIsType(state, pid, getCard(id), action.cardTypeFilter)) &&
+            !(pid !== owner && !action.random && handCardSelfImmune(state, pid, id)),
+        ).length
         const need = action.count ?? 1
         // ownHandDiscardMod（BS28-071-2）：破棄される側が効果の持ち主のときだけ count − 減算。0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない
         if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {
@@ -104,7 +119,7 @@ export const PAYABLE_TYPES = [
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
-    "discardUnder", "discardKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
+    "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect",
 ] as const
@@ -293,6 +308,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     applyAttackLifeDamageGuardInternal: () => true,
     // accelActivated：アクセルの発揮を伝える内部専用（redirectUsedMagic ハンドラが手元置きの後ろに積む）
     accelActivated: () => true,
+    // accelRepeatAfter：アクセルのもう1度発揮の内部専用（handAbility.ts）
+    accelRepeatAfter: () => true,
+    // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
+    resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
     keywordActivatedInternal: () => true,
     // resolveSoulCoreTrashedAfterEffect：内部専用
@@ -350,6 +369,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
         if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) return false
         if (!moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) return false
+        // 《封印》できない間はライフへ置くコストも払えない（F33。「することで」は両方解決できるときだけ）
+        if (action.to === "life" && fuuinDenial(state, owner) !== null) return false
         if (action.to !== "instance") return true
         // 行き先の個体が1体でもあること（ハンドラと同じ候補）
         return moveSoulCoreDestinationCandidates(state, owner, self, action).length > 0
@@ -366,13 +387,21 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
-    // discardKourinOrigin：発生源のスピリットの煌臨元カードが count 枚以上あること（BS39-XX01・XX02）
-    discardKourinOrigin: (state, owner, self, action) => action.type === "discardKourinOrigin" && self !== null && (self.kourinOrigins?.length ?? 0) >= action.count,
+    // moveKourinOrigin：候補が枚数ぶんあること。召喚行きは召喚できる候補で数える
+    moveKourinOrigin: (state, owner, self, action, _srcColors, srcType, eventTarget) =>
+        action.type === "moveKourinOrigin" &&
+        kourinOriginPayable(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId) &&
+        (action.dest.to !== "summonFree" ||
+            kourinOriginPositioned(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId).some(
+                (c) => summonDenial(state, { pid: owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null,
+            )),
     setBurstFromHand: (state, owner, self, action) => {
         if (action.type !== "setBurstFromHand") return false
         const p = state.players[owner]
         // 「自分のバーストは破棄されない」間は上書きセットもできない（Q17994。P16-15）
         if (p.burstSet && ownBurstDiscardBlocked(state, owner)) return false
+        // 「バーストをセットできない」記録（F11。BS40-CP03）では効果によるセットもできない
+        if (timedPlayerRules(state, owner).some((r) => r.type === "noBurstSetForPid")) return false
         const cards = action.from === "tegamoto" ? p.tegamoto : action.from === "trash" ? p.trashCards : action.from === "handAndTegamoto" ? [...p.hand, ...p.tegamoto] : p.hand
         return cards.some((cardId) =>
             getCard(cardId).effects.some((e) => e.kind === "burst") &&
@@ -471,9 +500,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.count === "any") return true
         const achievable = removeCoresAchievableCountForPay(state, owner, self, action, srcColors, srcType)
         if (typeof action.count !== "number") {
-            // targets 体ぶんの「すべて」は、その体数がいなければ払えない
+            // targets 体ぶんの「すべて」は、その体数がいなければ払えない。minCount があれば最低個数も満たすこと（BS40-070 F18）
+            const min = action.count === "all" && action.minCount !== undefined ? action.minCount : 1
             const spirits = state.players[action.side === "own" ? owner : opponentOf(owner)].field.spirits.length
-            return achievable >= 1 && (action.targets === undefined || spirits >= action.targets)
+            return achievable >= min && (action.targets === undefined || spirits >= action.targets)
         }
         const need = (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType) : action.count) + removeCoresKyokaBonus(state, owner, action, srcType)
         return achievable >= need
@@ -558,7 +588,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
         const opp = opponentOf(owner)
-        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust").length >= 1
+        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter).length >= 1
     },
     // 回復禁止（cantRefresh）で回復できない個体は数えない（BS23-X04。Q4606「回復できなければバーストも破棄できない」）
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {
@@ -742,7 +772,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     moveSoulCore: "移せる[ソウルコア]がない",
     swapLifeSoulCoreWithSelfCore: "ライフの[ソウルコア]と入れ替えられるコアがない",
     discardUnder: "このスピリットの下のカードが足りない",
-    discardKourinOrigin: "このスピリットの煌臨元カードが足りない",
+    moveKourinOrigin: "このスピリットの煌臨元カードが足りない",
     destroyBlockerAfterBattle: "破壊できるブロックしたスピリットがいない",
     return: "デッキに戻すカードがない",
     returnToBurst: "バーストとしてセットできない",
@@ -1001,7 +1031,8 @@ function narrowCostByLastRecord(state: GameState, owner: PlayerId, self: CardIns
     const same = then.filter.sameCostAsLast === true
     if (!same && then.filter.maxCostAsLast !== true) return null
     const opp = opponentOf(owner)
-    const costs = state.players[opp].field.spirits
+    const oppTargets = then.filter.kinds?.includes("ultimate") ? [...state.players[opp].field.spirits, ...state.players[opp].field.ultimates] : state.players[opp].field.spirits
+    const costs = oppTargets
         .filter((s) => matchesTarget(state, opp, s, then.filter as unknown as ResolvedTargetFilter, self?.instanceId))
         .map((s) => instBaseCost(s))
     if (costs.length === 0) return "none"
@@ -1057,7 +1088,12 @@ function judgePay(
         return judgePayShared(state, owner, self, action, srcColors, srcType, payJudgeCtx(state, owner, srcType, eventTargetId, activated), skipThen)
     }
     // コストの破壊は、破壊されないネクサスを候補から外す（Q1711）。印は払う側のハンドラも読む
-    let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
+    let c: EffectAction =
+        action.cost.type === "destroy" && action.cost.nexus === "only"
+            ? { ...action.cost, asCost: true }
+            : action.cost.type === "moveKourinOrigin"
+              ? { ...action.cost, asCost: true }
+              : action.cost
     const narrowed = narrowCostByLastRecord(state, owner, self, action, c)
     if (narrowed !== null) {
         if (narrowed === "none") return { cost: c, reason: action.then.type === "activateBurstIgnoringCondition" ? "発動できるバーストがない" : "破壊する相手のスピリットがいない" }

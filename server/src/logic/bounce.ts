@@ -15,6 +15,7 @@ import { recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
 import { leaveField } from "./leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
+import { runKourinLeaveSummon } from "./keywords/kourinLeaveSummon"
 import { instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { emitEvent } from "./EffectModules"
@@ -243,6 +244,18 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
 // 誘発の列を解決し終えた後：この出来事でまだ戻す待機のカードを移す。途中で破壊されて待機が変わったカードは、ここでは移さない（C4）
 export function moveReturned(state: GameState, event: string, order?: string[]): void {
     if (suspendReturnMoveOrderIfNeeded(state, event, order)) return
+    const kourinItems: { pid: PlayerId; instanceId: string; byOpponentEffect: boolean }[] = []
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const inst of battlers(state.players[pid])) {
+            if (inst.waiting?.kind === "return" && inst.waiting.event === event && inst.waiting.to !== "burst" && inst.waiting.kourinLeaveDone !== true && inst.bunshinOf === undefined && (inst.kourinOrigins?.length ?? 0) > 0) {
+                kourinItems.push({ pid, instanceId: inst.instanceId, byOpponentEffect: inst.waiting.byOpponent === true })
+            }
+        }
+    }
+    if (kourinItems.length > 0 && runKourinLeaveSummon(state, kourinItems)) {
+        pushResumeFrames(state, [{ kind: "returnMove", event, ...(order ? { order } : {}) }])
+        return
+    }
     const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[] }[] = []
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank

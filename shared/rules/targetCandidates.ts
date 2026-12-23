@@ -433,7 +433,7 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     }
     if (q.cause === "effect" && timedContentsOn(board, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
     if (hasIndestructibleConstraint(board, q.ownerPid, q.target)) return "破壊されない"
-    if (q.cause === "effect" && q.actorPid !== undefined && q.actorPid !== q.ownerPid && hasDestroyImmunity(board, q.ownerPid, q.target, q.sourceType)) {
+    if (q.cause === "effect" && q.actorPid !== undefined && hasDestroyImmunity(board, q.ownerPid, q.target, q.sourceType, q.actorPid)) {
         return "破壊耐性"
     }
     if (card(q.target.cardId).type !== "nexus") return null

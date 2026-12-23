@@ -3,13 +3,20 @@ import type { EffectDef } from "./effectDef"
 import type { CardPick } from "./effectAction"
 import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
 
-export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
+export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" | "kourinOrigin" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
 
 // このターンに召喚したカード1枚の記録（#1812）。場を離れても残るので、
 // 「ターンに1枚しか召喚できない」は場の個体でなくこの記録を数える
 export interface SummonThisTurnRecord {
     cardId: string
     from: SummonedFrom | null // null＝召喚元が記録されていない個体（テストの直接構築など。本番の召喚経路は createSummoned が必ず書く）
+}
+
+// このターンに《煌臨》で重ねたカード1枚の記録（#1914）。重ねた時点で積み、
+// 維持コア不足で消滅しても・その後場を離れても残る（「このターン、自分が《煌臨》していたとき」。
+// BS40-069-1・077-2）。消え方は summonsThisTurn と同じ（ターンの始め）
+export interface KourinThisTurnRecord {
+    cardId: string // 重ねたカード
 }
 
 // 盤面インスタンス（可変）。data.md 6.2 に対応
@@ -108,6 +115,8 @@ export interface CardInstance {
     levelCostBonusFromOpponentContinuous?: boolean // 上の levelCostBonusContinuous に相手側の発生源が1つ以上寄与しているか（ネクサスのLvコスト上昇による消滅で「相手によって」を判定する。refreshLevelAsOverrides が毎回再計算する）
     levelCostLv1LockContinuous?: number // 継続的な「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）。最低Lvのコストをこの値に固定し、levelCostBonusContinuous では変えない。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostSetContinuous?: { level: number; value: number } // 継続的な「Lv◯コストを◯にする」（P16-06-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
+    levelCostBonusByLevelContinuous?: Record<number, number> // 特定Lvだけの継続的なLvコスト増減の合計（F21。BS40-068-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
+    levelCostMinByLevelContinuous?: Record<number, number> // 特定LvだけのLvコスト下限（F21。BS40-068-2「ただし、Lvコストは0にならない」＝下限1。Q22795）。複数重なったときは大きい方を採る
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）
     bpZeroTurn?: number // 最後に BP が 0超→0 になったターン（firstZeroOfSpiritThisTurn 用。recordBp と fireBpReachedTriggers が書く）
     corePlacedByNonOwnEffectTurn?: number // 自分の効果以外（手動移動・合体・相手の効果）でコアが置かれた最新ターン（召喚時の維持コアは含まない Q11719。BSC22-006）
@@ -227,11 +236,11 @@ export type WaitingState =
     // context：その破壊の発生源など（「フィールドに残る」の判定と、破壊時効果の条件が読む）。
     // skipRevive：「フィールドに残る」を見ない（復活を断った後の破壊）。
     // burstInfo：破壊後バースト用に、破壊直前（まだ場にいてコアも乗っている時点）で確定させた値。トラッシュ行きの確定で読む
-    | { kind: "destroy"; event: string; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true } // soulCoreAtLeave＝待機に入る時点で[ソウルコア]が置かれていた（BS31-021-1。列の action に写して if の selfHasSoulCore だけが読む。instanceHasSoulCore は変えない。#1138）。firedOpponentLeaveTrigger＝待機中に相手起因の破壊時効果を発揮した（SD34-011 Lv2）
-    | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）
+    | { kind: "destroy"; event: string; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true } // soulCoreAtLeave＝待機に入る時点で[ソウルコア]が置かれていた（BS31-021-1。列の action に写して if の selfHasSoulCore だけが読む。instanceHasSoulCore は変えない。#1138）。firedOpponentLeaveTrigger＝待機中に相手起因の破壊時効果を発揮した（SD34-011 Lv2）。kourinLeaveDone＝離れる直前の煌臨元召喚（KOURIN.md §5）を済ませた印
+    | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; braveCantRemain?: true; coresToTrash?: true; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId } // bounceRedirect＝手札行きがデッキの上/下へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）
+    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; braveCantRemain?: true; coresToTrash?: true; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId; kourinLeaveDone?: true } // bounceRedirect＝手札行きがデッキの上/下へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {

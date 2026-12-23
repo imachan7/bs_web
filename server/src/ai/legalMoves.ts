@@ -813,7 +813,7 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
         if (typeof checked === "string") continue
         const cardName = getCard(cardId).name
         for (const cand of checked.candidates) {
-            if (kourinWouldDeplete(state, pid, cardId, cand)) continue
+            if (kourinWouldDeplete(state, pid, cardId, cand, { from: "hand", soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
             moves.push({
                 action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
                 reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,

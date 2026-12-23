@@ -11,6 +11,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     millCap: "p1",
     cantRefresh: "p2",
     cantUseHandCardsForPid: "p2",
+    cantUseAccelForPid: "p2",
     nexusEffectsDisabledForPid: "p2",
     freeFushiSummonForPid: "p1",
     bounceToDeckTopForPid: "p1",
@@ -34,6 +35,8 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     attackStepEndPrevented: "p1",
     negateOwnBlockConstraintForPid: "p1",
     noDraw: "p2",
+    noBurstSetForPid: "p2",
+    noFuuinForPid: "p2",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {

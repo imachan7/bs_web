@@ -17,7 +17,7 @@ import { exhaustNexus, exhaustSpirit } from "./state/exhaust"
 export interface SummonAttempt {
     pid: PlayerId
     cardId: string
-    from: "hand" | "trash" | "tegamoto" | "burst" | "deck" | "revealed"
+    from: "hand" | "trash" | "tegamoto" | "burst" | "deck" | "revealed" | "kourinOrigin"
     cause: "normal" | "effect"
     flash?: true
     braveTargetInstanceId?: string | undefined // ダイレクトブレイヴは体数が増えない

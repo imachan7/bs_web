@@ -89,29 +89,22 @@ export function checkExhaustOnCoreChange(
     }
 }
 
-// スピリットを疲労させる唯一の入口。すでに疲労していれば何もしない（誘発も起きない）。
-// 実際に疲労したときだけ「疲労したとき」のフィールドイベントを発火する。
-// アタック宣言・ブロック宣言・効果による疲労のいずれもここを通す
-// （疲労の代入が13箇所に散っていて誘発点が無かったのを 2026-08-07 に一元化）。
-// 原因（ExhaustCause）は必須で、効果のときは入口で exhaustDenial と盤面耐性まで見る（#1641）
-export function exhaustSpirit(
+// 疲労を止めるものがあるか（exhaustDenial・盤面耐性・コスト支払いによる疲労防止）。止まったら true
+function exhaustBlocked(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
     cause: ExhaustCause,
 ): boolean {
-    // 破壊待機状態のカードは**疲労できない**（docs/design/TIMING_CHART.md §1.5）
-    if (isTrashWaiting(inst)) return false
-    if (inst.isRested) return false
     const denied = exhaustDenial(state, { ownerPid, target: inst, cause })
     if (denied) {
         log(state, `${getCard(inst.cardId).name}は疲労しなかった（${denied}）。`)
-        return false
+        return true
     }
     const resisted = exhaustBoardResistance(state, ownerPid, inst, cause)
     if (resisted) {
         log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
-        return false
+        return true
     }
     const { actorPid: causePid, sourceType: causeType } = exhaustCauseActor(cause)
     const bofu = cause.kind === "effect" ? cause.bofu : undefined
@@ -131,16 +124,18 @@ export function exhaustSpirit(
             scope: cause.source.scope,
         })
     )
-        return false
-    inst.isRested = true
-    if (bofu !== undefined && ownerPid !== bofu.pid) {
-        state.bofuExhaustedThisBattle.push({
-            pid: ownerPid,
-            instanceId: inst.instanceId,
-            ...(bofu.instanceId !== undefined ? { bofuSourceInstanceId: bofu.instanceId } : {}),
-        })
-        fireFieldEventTriggers(state, bofu.pid, "ownBofuExhausted", { pid: ownerPid, inst })
-    }
+        return true
+    return false
+}
+
+// 疲労したことを知らせる（相手効果で疲労させたとき・疲労したときの誘発）
+function notifySpiritExhausted(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    cause: ExhaustCause,
+): void {
+    const { actorPid: causePid, sourceType: causeType } = exhaustCauseActor(cause)
     // 「自分のスピリット/ブレイヴの効果で相手のスピリットを疲労させたとき」（BS20-069）。効果1回の解決につき1回：
     // 選択待ちをまたいでも1回に数えるため、印は state に置き、一番外側の効果を解決し終えた時点で消す（EffectModules の resolveAction）
     if (
@@ -155,6 +150,34 @@ export function exhaustSpirit(
         fireFieldEventTriggers(state, causePid, "opponentSpiritExhaustedByOwnSpiritEffect", { pid: ownerPid, inst }, undefined, undefined, undefined, { causeType, ...(state.currentEffectSource?.pid === causePid && state.currentEffectSource.extraSourceTypes !== undefined ? { causeExtraTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(causeInstanceId !== undefined ? { sourceInstanceId: causeInstanceId } : {}) })
     }
     fireExhaustedTriggers(state, ownerPid, inst, cause)
+}
+
+// スピリットを疲労させる唯一の入口。すでに疲労していれば何もしない（誘発も起きない）。
+// 実際に疲労したときだけ「疲労したとき」のフィールドイベントを発火する。
+// アタック宣言・ブロック宣言・効果による疲労のいずれもここを通す
+// （疲労の代入が13箇所に散っていて誘発点が無かったのを 2026-08-07 に一元化）。
+// 原因（ExhaustCause）は必須で、効果のときは入口で exhaustDenial と盤面耐性まで見る（#1641）
+export function exhaustSpirit(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    cause: ExhaustCause,
+): boolean {
+    // 破壊待機状態のカードは**疲労できない**（docs/design/TIMING_CHART.md §1.5）
+    if (isTrashWaiting(inst)) return false
+    if (inst.isRested) return false
+    if (exhaustBlocked(state, ownerPid, inst, cause)) return false
+    const bofu = cause.kind === "effect" ? cause.bofu : undefined
+    inst.isRested = true
+    if (bofu !== undefined && ownerPid !== bofu.pid) {
+        state.bofuExhaustedThisBattle.push({
+            pid: ownerPid,
+            instanceId: inst.instanceId,
+            ...(bofu.instanceId !== undefined ? { bofuSourceInstanceId: bofu.instanceId } : {}),
+        })
+        fireFieldEventTriggers(state, bofu.pid, "ownBofuExhausted", { pid: ownerPid, inst })
+    }
+    notifySpiritExhausted(state, ownerPid, inst, cause)
     return true
 }
 
@@ -186,9 +209,12 @@ export function heavyExhaustSpirit(
     cause: ExhaustCause,
 ): void {
     if (isTrashWaiting(inst) || inst.heavyRested) return
-    if (!inst.isRested) exhaustSpirit(state, ownerPid, inst, cause)
+    const wasRested = inst.isRested
+    if (!wasRested) exhaustSpirit(state, ownerPid, inst, cause)
     if (!inst.isRested) return
+    if (wasRested && exhaustBlocked(state, ownerPid, inst, cause)) return
     inst.heavyRested = true
+    if (wasRested) notifySpiritExhausted(state, ownerPid, inst, cause)
     const { actorPid: causePid, sourceType: causeType } = exhaustCauseActor(cause)
     if (cause.kind === "effect" && causeType !== undefined && causePid !== ownerPid) returnTrashOnHeavyExhaust(state, causePid)
 }

@@ -46,7 +46,7 @@ function countSummonConditionCounter(board: Board, pid: PlayerId, counter: Effec
 export interface SummonAttempt {
     pid: PlayerId
     cardId: string
-    from: "hand" | "trash" | "tegamoto" | "burst" | "deck" | "revealed"
+    from: "hand" | "trash" | "tegamoto" | "burst" | "deck" | "revealed" | "kourinOrigin"
     cause: "normal" | "effect"
     flash?: true
     braveTargetInstanceId?: string | undefined // ダイレクトブレイヴは体数が増えない
@@ -60,7 +60,7 @@ export interface SummonAttempt {
 // このターンに召喚したカードの記録のうち、条件に合うものの数（#1812）。
 // 場の個体で数えると場を離れた分が抜けるため、記録（summonsThisTurn）を数える。
 // 画面（GameView）とサーバー（GameState）が同じ記録・同じ数え方を使う
-export function countSummonsThisTurn(board: Board, pid: PlayerId, match: (card: CardData, from: "hand" | "tegamoto" | "trash" | "deck" | "burst" | "field" | null) => boolean): number {
+export function countSummonsThisTurn(board: Board, pid: PlayerId, match: (card: CardData, from: "hand" | "tegamoto" | "trash" | "deck" | "burst" | "field" | "kourinOrigin" | null) => boolean): number {
     return (board.summonsThisTurn?.[pid] ?? []).filter((r) => match(cardDataOf(r.cardId), r.from)).length
 }
 

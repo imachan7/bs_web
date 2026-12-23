@@ -1,6 +1,7 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
+import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { createSummoned } from "./summonInstance"
 import { placeSummonedOnField } from "./summonPlacement"
@@ -8,7 +9,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
 import { removeCores } from "./coreRemoval"
-import { combinedGateOk, entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
+import { entryActive } from "../../../shared/rules/effectStop"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { noteCoverage, noteGrantedFrom } from "../../../shared/coverage"
@@ -28,7 +29,8 @@ import type { CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContex
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
-import { moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
+import { applyMoveKourinOrigin, doKourinByMode, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
+import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
@@ -44,7 +46,7 @@ import { unpayableLine } from "./actions/pay"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
-import { placeSoulCoreOnSummoned, soulCoreLeavesField } from "./soulCore"
+import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
@@ -534,7 +536,7 @@ export function applyReviveCostPick(
     entry: NonNullable<PendingChoice["reviveCostPick"]>,
     instanceId?: string,
     cardIndex?: number,
-    source?: { fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean },
+    source?: { fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string },
 ): void {
     const player = state.players[entry.pid]
     const inst = findBattler(player, entry.instanceId)
@@ -688,7 +690,7 @@ function tryReviveOnDestroy(
     collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true }[],
     // reviveCostPick の選択で持ち主が選んだ対象（スピリット/ネクサスのinstanceId、手札のcardIndex）。
     // 指定時は applyCost がその候補を使う（候補外・既に使えなければ不発）
-    chosen?: { instanceId?: string; cardIndex?: number; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean },
+    chosen?: { instanceId?: string; cardIndex?: number; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string },
 ): boolean {
     const player = state.players[ownerPid]
     // 消滅待機は直前のLvで解決する（PENDING_STATE §1。コアが0個だと currentLevel が最低Lvに落ちる）
@@ -859,6 +861,24 @@ function tryReviveOnDestroy(
         return auto(candidates)
     }
 
+    // cost.kourinStack で選んだ重ねるカード。重ねる手順自体は破壊待機を解いたあと
+    // （applyRevived の後）に doKourinByMode で行うので、ここでは選んだ1枚を運ぶだけ
+    let kourinStackCardId: string | undefined
+
+    // cost.kourinStack で重ねられる手札の添字一覧。条件は無視できず（Q6415）、
+    // [ソウルコア]の扱いもその回の重ね方どおりに判定する（KOURIN.md §4）
+    const kourinStackCandidates = (
+        effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    ): number[] => {
+        const mode = effect.cost?.kourinStack
+        if (!mode) return []
+        return player.hand.flatMap((id, i) =>
+            typeof kourinCheckCard(state, ownerPid, id, mode, inst.instanceId, { allowWaitingTarget: true }) === "string"
+                ? []
+                : [i],
+        )
+    }
+
     const applyCost = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         source?: CardInstance,
@@ -917,11 +937,17 @@ function tryReviveOnDestroy(
             player.trashCores += 1
             return true
         }
-        if (effect.cost?.reserveOneToTrash) {
-            // 持ち主のリザーブのコア1個を持ち主のトラッシュへ（リザーブ0なら不発）
-            if (player.reserve <= 0) return false
-            player.reserve -= 1
-            player.trashCores += 1
+        if (effect.cost?.reserveCoresToTrash !== undefined) {
+            // 持ち主のリザーブのコアN個を持ち主のトラッシュへ（F19・SD38-001）
+            const need = effect.cost.reserveCoresToTrash
+            if (player.reserve < need) return false
+            let rest = need
+            if (soulCoreInReserve(player) && normalReserveOf(player) < need) {
+                moveSoulCore(player, { zone: "trash" })
+                rest -= 1
+            }
+            player.reserve -= rest
+            player.trashCores += rest
             return true
         }
         if (effect.cost?.fieldOrReserveOneToTrash) {
@@ -1274,6 +1300,51 @@ function tryReviveOnDestroy(
             if (trashUnderCards(state, ownerPid, inst, 1) < 1) return false
             return true
         }
+        if (effect.cost?.moveKourinOrigin) {
+            // N1：煌臨元カードを動かすことがコスト（BS40-CP04等）。選ぶのは持ち主で、候補が
+            // 複数あれば reviveCostPick の選択肢で聞く（カード名を出す。Q1068）
+            const move = effect.cost.moveKourinOrigin
+            const result = applyMoveKourinOrigin({
+                state,
+                owner: ownerPid,
+                self: source ?? inst,
+                eventTargetId: inst.instanceId,
+                action: move,
+                sourceName: getCard((source ?? inst).cardId).name,
+                srcType: costSourceType(source),
+                srcInstanceId: (source ?? inst).instanceId,
+                asCost: true,
+                ...(chosen?.kourinOriginKey !== undefined ? { preselectedKey: chosen.kourinOriginKey } : {}),
+                askExternally: true,
+            })
+            if (result.status === "pending") {
+                const candidates = result.candidates ?? []
+                const costOptions = candidates.map((c) => ({
+                    label: `${getCard(c.cardId).name}（${getCard(c.hostCardId).name}の下）`,
+                    kourinOriginKey: `${c.hostInstanceId}:${c.index}:${c.cardId}`,
+                }))
+                suspend(state, {
+                    pid: ownerPid,
+                    kind: "option",
+                    prompt: `${getCard((source ?? inst).cardId).name}：${move.dest.to === "hand" ? "手札に戻す" : "破棄する"}煌臨元カードを選んでください`,
+                    candidates: [],
+                    options: costOptions.map((o) => o.label),
+                    optional: false,
+                    reviveCostPick: {
+                        pid: ownerPid,
+                        instanceId: inst.instanceId,
+                        effectId: effect.id,
+                        sourceInstanceId: source?.instanceId ?? inst.instanceId,
+                        ...(context ? { context } : {}),
+                        costOptions,
+                    },
+                    action: { type: "noop" },
+                    selfInstanceId: inst.instanceId,
+                })
+                return "pending"
+            }
+            return result.status === "done"
+        }
         if (effect.cost?.trashCardsToHandAll) {
             // PX14-05：自分のトラッシュにある pick に合うカードすべてを手札に戻すことがコスト（最低 min 枚）
             const { pick, min } = effect.cost.trashCardsToHandAll
@@ -1368,6 +1439,25 @@ function tryReviveOnDestroy(
             })
             return "pending"
         }
+        if (effect.cost?.kourinStack) {
+            // N5：このスピリットに《煌臨》でカードを重ねることがコスト（BS40-052）。
+            // 重ねるカードは持ち主が選ぶ（候補1枚なら選ばせない。非対話は先頭）。
+            // 実際に重ねるのは破壊待機を解いたあとなので、ここでは選んだ1枚を控えるだけ
+            const indices = kourinStackCandidates(effect)
+            if (indices.length === 0) return false
+            const pickedIndex = chosen?.cardIndex !== undefined && indices.includes(chosen.cardIndex) ? chosen.cardIndex : undefined
+            if (pickedIndex === undefined && chosen?.cardIndex !== undefined) return false
+            const index = pickedIndex ?? (indices.length === 1 || !state.interactiveTargets ? indices[0]! : -1)
+            if (index === -1) {
+                return suspendReviveCostPick(
+                    state, ownerPid, inst, effect, source, context,
+                    undefined, indices,
+                    `${getCard((source ?? inst).cardId).name}：《煌臨》で重ねる手札のカード1枚を選んでください`,
+                )
+            }
+            kourinStackCardId = player.hand[index]!
+            return true
+        }
         return true
     }
 
@@ -1414,7 +1504,7 @@ function tryReviveOnDestroy(
         if (cost.sourceCoresToTrash !== undefined) return !source || source.cores < cost.sourceCoresToTrash ? "コアが足りない" : null
         if (cost.oneCoreToVoid) return inst.cores <= 1 ? "コアが足りない" : null
         if (cost.oneCoreToTrash) return inst.cores <= 0 ? "コアが足りない" : null
-        if (cost.reserveOneToTrash) return player.reserve <= 0 ? "リザーブにコアがない" : null
+        if (cost.reserveCoresToTrash !== undefined) return player.reserve < cost.reserveCoresToTrash ? "リザーブのコアが足りない" : null
         if (cost.fieldOrReserveOneToTrash) {
             const any = player.reserve > 0 || inst.cores >= 2 || [...player.field.spirits, ...player.field.nexuses].some((i) => i.instanceId !== inst.instanceId && i.cores > 0)
             return any ? null : "トラッシュへ置けるコアがない"
@@ -1454,6 +1544,11 @@ function tryReviveOnDestroy(
             return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
         }
         if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
+        if (cost.moveKourinOrigin) {
+            return kourinOriginPayable(state, ownerPid, source ?? inst, inst.instanceId, cost.moveKourinOrigin.source, cost.moveKourinOrigin.dest, costSourceType(source), (source ?? inst).instanceId)
+                ? null
+                : "煌臨元カードがない"
+        }
         if (cost.trashCardsToHandAll) return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) || player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHandAll!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid)).length < cost.trashCardsToHandAll.min ? "トラッシュに戻せるカードがない" : null
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
@@ -1472,6 +1567,9 @@ function tryReviveOnDestroy(
         }
         if (cost.summonBraveFromHand) {
             return summonBraveCandidates(cost.summonBraveFromHand.family).length > 0 ? null : "召喚できる手札のブレイヴがない"
+        }
+        if (cost.kourinStack) {
+            return kourinStackCandidates(effect).length > 0 ? null : "《煌臨》で重ねられるカードがない"
         }
         return null
     }
@@ -1596,6 +1694,19 @@ function tryReviveOnDestroy(
         return unknownCondition("reviveOnDestroy", _exhaustive)
     }
 
+    // cost.kourinStack の重ねる手順。破壊待機を解いて同じ状態で残ったあとに、
+    // 通常の《煌臨》と同じ手順（doKourinByMode）で重ねる。『煌臨時』も
+    // 「《煌臨》したとき」も通常どおり起きる（BS40-052-2）
+    const applyKourinStackAfterRevive = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>): void => {
+        if (!effect.cost?.kourinStack || kourinStackCardId === undefined) return
+        const cardId = kourinStackCardId
+        kourinStackCardId = undefined
+        const result = doKourinByMode(state, ownerPid, cardId, inst.instanceId, effect.cost.kourinStack, () => {})
+        if (result === "failed") {
+            log(state, `${getCard(cardId).name}は《煌臨》できなくなったため、重ねなかった。`)
+        }
+    }
+
     // source＝発生源の個体。scope:"self" は破壊される個体自身、合体中ブレイヴ由来（BS30-063）は
     // 合体中ブレイヴの走査から引数で渡るブレイヴ（state には置かない）
     const tryEffect = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>, sourceName: string, source: CardInstance = inst): boolean => {
@@ -1662,6 +1773,7 @@ function tryReviveOnDestroy(
             state,
             `${player.name}の${name}は、${sourceName}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
         )
+        applyKourinStackAfterRevive(effect)
         // then（BS19-X05「フィールドに残り、1枚ドローする」）：復活の直後に解決する
         if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
         return true
@@ -1671,8 +1783,7 @@ function tryReviveOnDestroy(
     for (const effect of getCard(inst.cardId).effects) {
         if (effect.kind !== "reviveOnDestroy") continue
         if (effect.scope !== "self") continue
-        // スピリットの【合体時】：合体していなければ働かない（ブレイヴ側の合体時は下のホスト経由の走査が持つ）
-        if (effect.whileCombined && getCard(inst.cardId).type !== "brave" && !state.players[ownerPid].field.combinedBraves.some((b) => hostsOf(state.players[ownerPid], b).some((h) => h.instanceId === inst.instanceId)) && !hasCombinedEffectsUsable(state, ownerPid, inst)) continue
+        if (!entryActive(state, ownerPid, inst, effect, level)) continue
         if (tryEffect(effect, getCard(inst.cardId).name)) return true
     }
 
@@ -1715,8 +1826,7 @@ function tryReviveOnDestroy(
         for (const effect of getCard(brave.cardId).effects) {
             if (effect.kind !== "reviveOnDestroy") continue
             if (effect.scope !== "self" || effect.whileCombined === undefined) continue
-            if (!combinedGateOk(state, ownerPid, brave, effect, inst)) continue
-            if (!effectActiveAtLevel(effect.levels, braveLevel)) continue
+            if (!entryActive(state, ownerPid, brave, effect, braveLevel, inst)) continue
             if (tryEffect({ ...effect, levels: null }, getCard(brave.cardId).name, brave)) return true
         }
     }

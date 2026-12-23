@@ -284,6 +284,7 @@
           "ヒルダ・マーガレット"
         ],
         "against": "destroy",
+        "by": "opponent",
         "condition": {
           "selfHasSoulCore": true
         }
@@ -367,6 +368,7 @@
           "ローズ・ベリィ"
         ],
         "against": "destroy",
+        "by": "opponent",
         "condition": {
           "selfHasSoulCore": true
         }
@@ -524,6 +526,7 @@
           "キャンディ・サード"
         ],
         "against": "destroy",
+        "by": "opponent",
         "condition": {
           "selfHasSoulCore": true
         }

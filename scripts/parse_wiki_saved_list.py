@@ -51,6 +51,11 @@ def effect_text(cell_html):
     s = re.sub(r'<span class="Ability Accele">(.*?)</span>',
                lambda m: "\x02【アクセル：" + re.sub(r"\s*(\(この効果は手札から使用できる\))\s*$", r"】\n\1", text(m.group(1))), s, flags=re.S)
     s = re.sub(r'<span class="Koukatxt Accele">\s*</span>', "【アクセル】", s)
+    s = re.sub(r'<span class="Koukatxt Change"\s*>\s*</span>', "【チェンジ】", s)
+    s = re.sub(r'<span class="Kourin"\s*>\s*</span>', "《煌臨》", s)
+    # 《煌臨》【チェンジ】も名前は画像（2026-12-23。文字だけ読むと「フラッシュ【コスト3以上…】」になっていた）
+    s = re.sub(r'<span class="Ability Change">(.*?)</span>(?=\s*(?:\n|$))',
+               lambda m: "\x02【チェンジ：" + re.sub(r"\s*(\(この効果は手札から使用できる\))\s*$", r"】\n\1", text(re.sub(r'<span class="Koukatxt (\w+)">\s*</span>', lambda c: f"[{MARK[c.group(1)]}]", m.group(1)))), s, flags=re.S)
     s = re.sub(r'<span class="Koukatxt SCore">\s*</span>', "[ソウルコア]", s)
     for cls, ch in MARK.items():
         s = re.sub(rf'<span class="Koukatxt {cls}">\s*</span>', f"[{ch}]", s)
@@ -58,6 +63,8 @@ def effect_text(cell_html):
     # 「フラッシュ【神速】」「フラッシュ『〜』」のように後ろにキーワード・タイミングが続くときは同じ行（既存データ）
     s = re.sub(r'<span class="TFlush">([^<]*)</span>(?=\s*<span class="(?:Ability|Timing))', lambda m: f"\n{text(m.group(1))}\x04", s, flags=re.S)
     s = re.sub(r'<span class="TFlush">(.*?)</span>', lambda m: f"\n{text(m.group(1))}：\n", s, flags=re.S)
+    s = re.sub(r'<span class="Ability Kourin">(.*?)<span class="Timing">(.*?)</span>(?:\s|&nbsp;)*</span>',
+               lambda m: f"\x02《煌臨：{text(m.group(1))}》\x03{text(m.group(2))}", s, flags=re.S)
     s = re.sub(r'<span class="Ability Uhand">(?:\s|&nbsp;)*(\S+?)\s*<span class="Level">(.*?)</span>(?:\s|&nbsp;)*</span>',
                lambda m: f"\n【Uハンド：{text(m.group(1))}】{text(m.group(2))}\n", s, flags=re.S)
     s = re.sub(r'<span class="Level">(.*?)</span>', lambda m: f"\n{text(m.group(1))}\x01", s, flags=re.S)
@@ -65,11 +72,12 @@ def effect_text(cell_html):
     s = re.sub(r'<span class="GJoken">(.*?)</span>', lambda m: f"\n{text(m.group(1)).replace(':', '：')}\n", s, flags=re.S)
     s = re.sub(r'<span class="Shokan">(.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
     # 【Uトリガー】は Lv 行を包む形で書かれている。既存データは「【Uトリガー】Lv4･Lv5『…』」
-    label = {"Utrigger": "Uトリガー", "WUTrigger": "WUトリガー", "XUTrigger": "XUトリガー"}
-    s = re.sub(r'<span class="Ability (Utrigger|WUTrigger|XUTrigger)">(.*?)</span>(?=\s*\n|\s*<br)',
+    label = {"Utrigger": "Uトリガー", "WUTrigger": "WUトリガー", "XUTrigger": "XUトリガー", "OUTrigger": "OUトリガー"}
+    s = re.sub(r'<span class="Ability (Utrigger|WUTrigger|XUTrigger|OUTrigger)">(.*?)</span>(?=\s*\n|\s*<br)',
                lambda m: f"\n【{label[m.group(1)]}】{m.group(2).lstrip()}", s, flags=re.S)
-    s = re.sub(r'<span class="Ability (WUTrigger|XUTrigger|Utrigger)">(?:\s|&nbsp;)*</span>', lambda m: f"\n【{label[m.group(1)]}】", s)
+    s = re.sub(r'<span class="Ability (WUTrigger|XUTrigger|OUTrigger|Utrigger)">(?:\s|&nbsp;)*</span>', lambda m: f"\n【{label[m.group(1)]}】", s)
     s = re.sub(r'<span class="Ability SBurst">(?:\s|&nbsp;)*バースト', '<span class="Ability SBurst">Sバースト', s)
+    s = re.sub(r'<span class="Setchu">(.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
     s = re.sub(r'<span class="Setchu Fuuin">(.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
     # キーワード（Ability 系・起導・ダブルヒット・合体時など）は【】。Lv 行の直後なら同じ行に続ける
     s = re.sub(
@@ -80,7 +88,7 @@ def effect_text(cell_html):
     s = re.sub(r'<span class="Team">((?:\s|&nbsp;)*チーム：.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
     s = re.sub(r'<span class="(?:Team|Type)">(.*?)</span>', lambda m: f"【{text(m.group(1))}】", s, flags=re.S)
     s = text(s).replace("\u2009", "")
-    s = re.sub(r"(【[WX]?Uトリガー】)\s*\n", r"\1", s)
+    s = re.sub(r"(【[WXO]?Uトリガー】)\s*\n", r"\1", s)
     s = re.sub(r"(【合体(?:時|中)】)\s*\x02?\s*\n(?=Lv)", r"\1", s)
     s = re.sub(r"\x01\s*(?=[\x03\x02])", "", s)  # Lv 行に『』（タイミング）・【】を続ける
     s = re.sub(r"\x01\s*", "\n", s)  # Lv 行だけの行（そのあとに地の文）

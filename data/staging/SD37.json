@@ -1,0 +1,537 @@
+[
+ {
+  "cardId": "SD37-001",
+  "name": "ドロージェネット",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD37-002",
+  "name": "パイル・ピューマ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス1つを破壊する。\nLv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。\nLv2･Lv3\n自分の【砲撃】/【煌砲撃】でオープンするカードを3枚にする。"
+ },
+ {
+  "cardId": "SD37-003",
+  "name": "ヒートエッジウルフ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。"
+ },
+ {
+  "cardId": "SD37-004",
+  "name": "ロイヤルタイガーキッド",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP5000以下の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "SD37-005",
+  "name": "煌炎狐サンビフォックス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：皇獣》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\nBP5000以下の相手のスピリット/アルティメット3体を破壊する。\nこの効果で破壊したスピリット/アルティメット1体につき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD37-006",
+  "name": "ルビークロージャガー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある《煌臨》を持つスピリットカード1枚を手札に戻す。\nLv2『このスピリットのアタック時』\nBP6000以下の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "SD37-007",
+  "name": "盾獣シールダーテル",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "皇獣",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【煌臨中】の自分のスピリットすべては、相手によって破壊されたとき、そのスピリットの煌臨元カード1枚を破棄することで、同じ状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+4000する。"
+ },
+ {
+  "cardId": "SD37-008",
+  "name": "新星砲皇エヴォル・ティーガ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "皇獣",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP13000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3【煌砲撃】『このスピリットのアタック時』\n【煌臨中】の自分のスピリットがいるとき、自分のデッキを上から2枚オープンできる。\nその中の系統：「皇獣」を持つスピリットカード1枚につき、相手のライフのコア1個を相手のリザーブに置く。\nそれらのカードは手札に加える。"
+ },
+ {
+  "cardId": "SD37-009",
+  "name": "煌獅子ディバレオン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：皇獣＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nBP合計20000まで、相手のスピリット/アルティメットを好きなだけ破壊する。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "SD37-010",
+  "name": "赤の聖遺物",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n自分が《煌臨》したとき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\n自分の赤のスピリットすべてをBP+3000する。\nさらに、【煌臨中】の自分のスピリットすべてをBP+3000する。"
+ },
+ {
+  "cardId": "SD37-011",
+  "name": "寅の穴",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n自分が《煌臨》したとき、BP10000以下の相手のスピリット1体を破壊する。\nこの効果は重複しない。\nLv2\nフラッシュ『相手のアタックステップ』\nこのネクサスを疲労させることで、アタックしているBP5000以下の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "SD37-012",
+  "name": "アドベントドロー",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nBP合計7000まで相手のスピリット/アルティメットを好きなだけ破壊する。\nその後コストを支払うことで、このカードのメイン効果を発揮する。\nメイン：\n自分はデッキから2枚ドローする。\nその後、自分のデッキを上から3枚オープンできる。\nその中の《煌臨》を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "SD37-013",
+  "name": "レッドライトニング",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手の合体しているブレイヴ1つを破壊する。\nこの効果発揮後、BP6000以下の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "SD37-014",
+  "name": "エヴォリューションアタック",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\nBP10000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果でスピリット/アルティメットを破壊したとき、【煌臨中】の自分のスピリット1体を回復させ、このターンの間、そのスピリットに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "SD37-X01",
+  "name": "砲撃の神皇リボル・ティーガ・零式",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "神皇",
+   "皇獣",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 14000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：皇獣＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【煌臨中】\nLv1･Lv2･Lv3【砲撃零式】『このスピリットの煌臨/アタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが、系統：「皇獣」を持つスピリットカードのとき、相手のライフのコア1個を相手のリザーブに置く。\n《煌臨》を持つスピリットカードのとき、かわりに、相手のライフのコア2個を相手のリザーブに置く。\nそのカードは手札に加える。"
+ }
+]

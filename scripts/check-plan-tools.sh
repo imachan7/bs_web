@@ -16,5 +16,7 @@ for u in $(grep -oE '^\| (u[0-9]+) ' "$U" | awk '{print $2}'); do
 done
 rows=$(npx tsx scripts/rules-check.ts lint docs/design/${set}_PLAN_*.md 2>&1 | grep -c '^⚠️')
 echo "rules-check の候補 ${rows} 件（表の行を読めていれば、規則に当たる行がここに出る）"
+# 表の「」の中が、効果文と Q&A の原文どおりか（2026-12-23。BS40 の赤の表の後半が言い換えと作り話の引用だった）
+python3 scripts/check-plan-quotes.py docs/design/${set}_PLAN_*.md > /tmp/plan-quotes.$$; [ $? = 0 ] || bad=1; grep -v '写しが無い' /tmp/plan-quotes.$$; rm -f /tmp/plan-quotes.$$
 [ $bad = 0 ] && echo "✅ $set の全単位で、カードと処理順の行が資料に出る"
 exit $bad

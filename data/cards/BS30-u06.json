@@ -54,7 +54,8 @@
           2
         ],
         "target": "self",
-        "against": "destroy"
+        "against": "destroy",
+        "by": "opponent"
       },
       {
         "id": "BS30-021-e3",

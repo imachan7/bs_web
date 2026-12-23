@@ -1119,11 +1119,12 @@ function readGlobalConstraintEffects(s: GameState, card: CardData, selfInst: Ret
         if (e.constraint.role === "blocker") setBattle(s, opp?.instanceId ?? battler.instanceId, battler.instanceId)
         else setBattle(s, battler.instanceId, opp?.instanceId ?? null)
         const lock = e.constraint.lock
+        const fromHand = e.constraint.fromHandOnly === true
         try {
             if (hasSelfSoulCoreCond(e.condition)) {
-                withSoulCoreOn(s, battler, () => battleLockedByConstraint(s, "p2", lock))
+                withSoulCoreOn(s, battler, () => battleLockedByConstraint(s, "p2", lock, undefined, fromHand))
             } else {
-                battleLockedByConstraint(s, "p2", lock)
+                battleLockedByConstraint(s, "p2", lock, undefined, fromHand)
             }
         } finally {
             s.turnPlayer = savedTurn
@@ -1417,7 +1418,7 @@ function readImmunityGrantEffects(s: GameState, card: CardData, selfInst: Return
                 for (const inst of targets) {
                     if (e.against === "magic") hasMagicImmunity(s, "p1", inst)
                     else if (e.against === "bounce") hasBounceImmunity(s, "p1", inst, sourceType, to)
-                    else hasDestroyImmunity(s, "p1", inst, sourceType)
+                    else hasDestroyImmunity(s, "p1", inst, sourceType, "p2")
                 }
             }
             if (selfInst && hasSelfSoulCoreCond(e.condition)) withSoulCoreOn(s, selfInst, readTargets)
@@ -2631,11 +2632,13 @@ for (const card of targets) {
                         const opener =
                             "keyword" in e
                                 ? findOpener(e.keyword, e.sameTeam === true)
-                                : (() => {
-                                      const c = CARDS.find((x) => x.name === e.sourceName)
-                                      const entry = c?.effects.find((x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && JSON.stringify(x.action).includes('"revealOpen"'))
-                                      return c && entry ? { card: c, entry } : undefined
-                                  })()
+                                : "keywordLabelContains" in e
+                                  ? findOpener("hogeki", false)
+                                  : (() => {
+                                        const c = CARDS.find((x) => x.name === e.sourceName)
+                                        const entry = c?.effects.find((x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && JSON.stringify(x.action).includes('"revealOpen"'))
+                                        return c && entry ? { card: c, entry } : undefined
+                                    })()
                         if (!opener) continue
                         const ob = buildBoard(card)
                         hooks.setup?.(ob.s, card)

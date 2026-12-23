@@ -2,7 +2,7 @@
 import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./GameState"
 import { wouldDeplete, soulCoreOnInstance, moveSoulCore, normalCoresOn } from "./soulCore"
-import { battlers, coresToOpponentReserveGoToTrash, effectActiveAtLevel, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
+import { battlers, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { isResisted, checkExhaustOnCoreChange } from "./EffectModules"
@@ -359,7 +359,7 @@ function coreFloorOwnNamedFor(state: GameState, inst: CardInstance, ownerPid?: P
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorOwnNamedByOpponent") continue
-            if (!effectActiveAtLevel(effect.levels, level)) continue
+            if (!entryActive(state, ownerPid, source, effect, level)) continue
             if (source.instanceId !== inst.instanceId && !getCard(inst.cardId).name.includes(effect.constraint.nameContains)) continue
             floor = Math.max(floor, effect.constraint.floor)
         }

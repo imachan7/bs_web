@@ -264,13 +264,15 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
         ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : {}),
+        ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
         ...(action.remainRestedIfFilter ? { remainRestedIfFilter: action.remainRestedIfFilter } : {}),
         ...(action.ifBraveRemained ? { braveRemainedAction: { actorPid: owner, action: action.ifBraveRemained, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } } : {}),
     }
     const marked = Object.keys(marks).length > 0
-    const destroyContext = marked ? { ...ctx.destroyContext, ...marks } : ctx.destroyContext
+    const alreadyMarked = marked && (Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] !== undefined)
+    const destroyContext = marked && !alreadyMarked ? { ...ctx.destroyContext, ...marks } : ctx.destroyContext
     // all／anySide など ctx.destroyContext を直接読む経路にも印を届ける（印は true かオブジェクトなので、鍵の有無で再入済みを見る）
-    if (marked && !(Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] !== undefined)) return destroyHandler({ ...ctx, destroyContext }, action)
+    if (marked && !alreadyMarked) return destroyHandler({ ...ctx, destroyContext }, action)
     // kindSwitch（BS26-053-4）：「BP破壊効果」（BP数値・自BP以下。最高BPなどは除く：Q20385）ごとに、対象をアルティメットへ変えるかを持ち主に確認する
     if (action.kindSwitch === undefined && action.side === undefined && !action.anySide && !action.all && !action.eachFilter && action.nexus === undefined && action.filter?.kinds === undefined && action.filter?.maxBp !== undefined && grantedBpDestroySwitch(state, owner, self)) {
         requestChoice(state, owner, `${sourceName}：破壊する対象をスピリットからアルティメットに変更しますか？`, [], false, { ...action, kindSwitch: "asked" }, self, "option", [KIND_SWITCH_ULTIMATE, "変更しない"])
@@ -1207,6 +1209,19 @@ function budgetToggleDestroy(
     return true
 }
 
+// budget の重み（BP／合体ブレイヴのBP+を除いたBP／コスト）。想定外の値は止める
+function budgetWeightOf(state: GameState, ownerPid: PlayerId, sp: CardInstance, by: NonNullable<DestroyAction["budget"]>["by"]): number {
+    if (by === "bp") return effectiveBp(state, ownerPid, sp)
+    if (by === "bpIgnoringBraves") return effectiveBp(state, ownerPid, sp, { ignoreBraveBp: true })
+    if (by === "cost") return instBaseCost(sp)
+    const msg = `想定外の destroy.budget.by: ${String(by)}`
+    if (process.env.NODE_ENV === "production") {
+        log(state, msg)
+        return Infinity
+    }
+    throw new Error(msg)
+}
+
 // 予算の値（効果の解決時に決まる）
 function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, action: DestroyAction, srcType: CardType | undefined): number {
     const b = action.budget!
@@ -1225,11 +1240,12 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
             .filter((s) => matchesFamilyFilter(state, owner, s, b.fromFamilyBpSum!))
             .reduce((sum, s) => sum + effectiveBp(state, owner, s), 0)
     }
+    const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
     // 【強化】（赤）は数値で書かれた予算だけに足す（counter・BP合計参照は除く：Q756）
-    const kyoka = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? kyokaBonus(state, owner, "bpDestroy", srcType) * 1000 : 0
+    const kyoka = byBp && b.counter === undefined && b.amount !== undefined ? kyokaBonus(state, owner, "bpDestroy", srcType) * 1000 : 0
     // destroyBpThresholdBonus も BP合計・コスト合計の数値の予算に乗る（BS32 F1・BS34 F2）
     const threshold =
-        b.by === "bp" && b.counter === undefined && b.amount !== undefined
+        byBp && b.counter === undefined && b.amount !== undefined
             ? destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
             : b.by === "cost" && b.counter === undefined && b.amount !== undefined
               ? destroyCostThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
@@ -1242,8 +1258,9 @@ export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: 
     const opp = opponentOf(owner)
     const budget = budgetOf(state, owner, self, action, srcType)
     const b = action.budget!
-    const ignoreSuperArmor = b.by === "bp" && b.counter === undefined && b.amount !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId)
-    const weightOf = (sp: CardInstance): number => (b.by === "bp" ? effectiveBp(state, opp, sp) : instBaseCost(sp))
+    const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
+    const ignoreSuperArmor = byBp && b.counter === undefined && b.amount !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId)
+    const weightOf = (sp: CardInstance): number => budgetWeightOf(state, opp, sp, b.by)
     return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType, "other", action.filter, ignoreSuperArmor).length >= 1
 }
 
@@ -1253,10 +1270,10 @@ export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: 
 export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext } = ctx
     const b = action.budget!
-    const byBp = b.by === "bp"
+    const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
     const budget = budgetOf(state, owner, self, action, srcType)
     const ignoreSuperArmor = byBp && b.counter === undefined && b.amount !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId)
-    const weightOf = (sp: CardInstance): number => (byBp ? effectiveBp(state, opp, sp) : instBaseCost(sp))
+    const weightOf = (sp: CardInstance): number => budgetWeightOf(state, opp, sp, b.by)
     const unit = byBp ? "BP" : "コスト"
     if (budgetToggleDestroy(ctx, action, budget, unit, weightOf)) return
     let remaining = budget
@@ -1746,12 +1763,14 @@ const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFr
 const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
     const scope = currentRecordScope(ctx.state)
     if (!action.recordAppend) recordLeftCombined(ctx.state, false, scope)
-    const ids = recordDestroysOf(ctx.destroyContext, () =>
+    const dCtx = action.summonBottomKourinOriginOnLeave ? { ...ctx.destroyContext, summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : ctx.destroyContext
+    const dActionCtx = dCtx === ctx.destroyContext ? ctx : { ...ctx, destroyContext: dCtx }
+    const ids = recordDestroysOf(dCtx, () =>
         action.keepOne
-            ? destroyKeepOneTargets(ctx, action)
+            ? destroyKeepOneTargets(dActionCtx, action)
             : action.count === "any"
-              ? destroyOwnSpiritsAny(ctx, action)
-              : destroyHandler(ctx, { ...action, count: action.count ?? 1 }),
+              ? destroyOwnSpiritsAny(dActionCtx, action)
+              : destroyHandler(dActionCtx, { ...action, count: action.count ?? 1 }),
     )
     recordMoved(ctx.state, action.recordAppend ? [...lastMovedOf(ctx.state, scope), ...ids] : ids, scope)
 }

@@ -10819,6 +10819,7 @@
                     "type": "playerRule",
                     "rule": {
                       "type": "cantSummonByCostForPid",
+                      "from": "any",
                       "cardTypes": [
                         "ultimate"
                       ]
@@ -12148,6 +12149,8 @@
         "id": "BS39-XX01-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "family": "十冠",
           "cost": {
@@ -12202,8 +12205,20 @@
         "action": {
           "type": "pay",
           "cost": {
-            "type": "discardKourinOrigin",
-            "count": 1
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
           },
           "then": {
             "type": "destroy",
@@ -12267,6 +12282,8 @@
         "id": "BS39-XX02-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "family": "光導",
           "cost": {
@@ -12291,8 +12308,20 @@
         "action": {
           "type": "pay",
           "cost": {
-            "type": "discardKourinOrigin",
-            "count": 1
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
           },
           "then": {
             "type": "sequence",

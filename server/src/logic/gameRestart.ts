@@ -73,7 +73,7 @@ export function restartGame(state: GameState): void {
     for (const k of [
         "extraStepAfterAttackUsed", "extraMainStep", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "endTurnPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid",
-        "magicIdsUsedThisTurn", "summonsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
+        "magicIdsUsedThisTurn", "summonsThisTurn", "kourinsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
         "ownSpiritDestroyedByBattleThisTurn", "spiritVanishedThisTurn", "oppSpiritRemovedByEffectThisTurn",
         "ownSpiritDestroyedByOwnEffectColors", "ownSpiritWithOnDestroyDestroyedByOwnEffect", "selfSummonCostUsedNames",
         "millCountThisTurnBrave", "activatedUsedBattle", "declaredBursts", "pendingBurstDestroyQueue",
@@ -83,6 +83,7 @@ export function restartGame(state: GameState): void {
     state.attacksThisTurn = 0
     state.blocksThisTurn = 0
     state.magicUsedThisTurn = { p1: 0, p2: 0 }
+    state.accelUsedThisTurn = { p1: 0, p2: 0 }
     state.millCountThisTurn = { p1: 0, p2: 0 }
     state.coreGainCountThisTurn = { p1: 0, p2: 0 }
     state.millCountThisTurnMutual = { p1: 0, p2: 0 }

@@ -471,6 +471,44 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
             }
 
+            // ownKourinStacking／ownKourinStacked（#1914）は、stackedPick に合う重ねたカードを渡す。
+            // あわせて action の材料（トラッシュから戻す札・コアの置き先の色と体数）を用意する
+            let kourinInfo: { kourinCardId: string } | undefined
+            if (event === "ownKourinStacking" || event === "ownKourinStacked") {
+                const sp = (entry["stackedPick"] ?? {}) as Record<string, unknown>
+                const stacked = CARDS.find(
+                    (c) =>
+                        (sp["cardType"] === undefined || c.type === sp["cardType"]) &&
+                        (sp["color"] === undefined || (c.colors ?? []).includes(sp["color"] as string)) &&
+                        (sp["family"] === undefined || (c.family ?? []).includes(sp["family"] as string)) &&
+                        (sp["keyword"] !== "kourin" || (c.effects ?? []).some((e) => e["kind"] === "kourin")),
+                )
+                if (stacked) kourinInfo = { kourinCardId: stacked.cardId }
+                const act = (entry["action"] ?? {}) as Record<string, unknown>
+                if (act["type"] === "moveCards" && act["from"] === "trash") {
+                    const pick = (act["pick"] ?? {}) as Record<string, unknown>
+                    const material = CARDS.find(
+                        (c) =>
+                            (pick["cardType"] === undefined || c.type === pick["cardType"]) &&
+                            (pick["color"] === undefined || (c.colors ?? []).includes(pick["color"] as string)) &&
+                            (pick["keyword"] !== "kourin" || (c.effects ?? []).some((e) => e["kind"] === "kourin")),
+                    )
+                    if (material) s.players.p1.trashCards.push(material.cardId)
+                }
+                if (act["type"] === "placeCores" && act["to"] === "spirit") {
+                    const color = ((act["filter"] ?? {}) as Record<string, unknown>)["color"] as string | undefined
+                    const targets = typeof act["targets"] === "number" ? act["targets"] : 1
+                    if (color !== undefined) {
+                        const helper = CARDS.find((c) => c.type === "spirit" && (c.colors ?? []).includes(color) && (c.effects ?? []).length === 0)
+                        let have = s.players.p1.field.spirits.filter((x) => (getCard(x.cardId).colors as string[]).includes(color)).length
+                        while (helper && have < targets) {
+                            put(s, "p1", helper, coresFor(helper, 1))
+                            have++
+                        }
+                    }
+                }
+            }
+
             const before = snapshot(s)
             // 「自分の効果で相手のスピリットを疲労させたとき」は、疲労させた効果の種別（sourceTypes。省略はスピリット）を渡す
             // opponentUTriggerPlaced は、placedPick に合う札が自分のトラッシュに置かれた場面を組む（BS30-021-2）
@@ -506,7 +544,15 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 ? { ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}), firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
                 : undefined
             const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost" || event === "opponentLifeLost"
-                ? { lifeReduced: 2, ...(entry["byOpponentEffectOnly"] === true ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } } : entry["byAttackOnly"] === true ? { lifeLossCause: { pid: "p1" as PlayerId, kind: "attack" as const, sourceType: "spirit" as const } } : {}) }
+                ? {
+                      lifeReduced: 2,
+                      ...(entry["byOpponentEffectOnly"] === true
+                          ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } }
+                          : entry["byAttackOnly"] === true
+                            ? { lifeLossCause: { pid: "p1" as PlayerId, kind: "attack" as const, sourceType: "spirit" as const } }
+                            : {}),
+                      ...(entry["sourceTypes"] !== undefined ? { causeType: ((entry["sourceTypes"] as string[])[0] ?? "spirit") as never } : {}),
+                  }
                 : event === "opponentSpiritExhaustedByOwnSpiritEffect" || (event === "opponentDrewByEffect" && entry["sourceTypes"] !== undefined)
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 : entry["refreshSourceTypeFilter"] !== undefined
@@ -665,13 +711,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 if (event === "anyHandAdded" && anyHandInfo !== undefined) {
                     while (s.players.p2.hand.length < anyHandInfo.handCountAfter) s.players.p2.hand.push("BS01-002")
                 }
-                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}) }
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
                 }
                 fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
-                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" || event === "anyHandAdded" ? 1 : undefined, causeInfo8)
+                    event === "ownKourinStacking" || event === "ownKourinStacked" ? undefined : partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" || event === "anyHandAdded" ? 1 : undefined, causeInfo8)
             }
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {

@@ -725,6 +725,7 @@
         ],
         "target": "opponentAll",
         "amount": 3,
+        "targetLevels": "all",
         "costIn": [
           0,
           2,

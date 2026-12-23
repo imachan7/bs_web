@@ -277,6 +277,7 @@ export function createGame(
         events: [],
         eventSeq: 0,
         magicUsedThisTurn: { p1: 0, p2: 0 },
+        accelUsedThisTurn: { p1: 0, p2: 0 },
         millCountThisTurn: { p1: 0, p2: 0 },
         coreGainCountThisTurn: { p1: 0, p2: 0 },
         millCountThisTurnMutual: { p1: 0, p2: 0 },
@@ -635,7 +636,7 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
     if (typeof a.cardId === "string" && CARD_DB.has(a.cardId)) return withOwner({ cardId: a.cardId })
     const self = first.selfInstanceId !== null ? findInstanceAnywhere(state, first.selfInstanceId) : undefined
     // 破壊されたカード自身の『破壊時』『バトルで破壊されたとき』は、そのカードの該当する最初のエントリの文を出す
-    const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : first.action.type === "resolveOwnVanishTriggers" ? "onVanish" : undefined
+    const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : first.action.type === "resolveOwnVanishTriggers" ? "onVanish" : first.action.type === "resolveKourinTriggers" ? "onKourin" : undefined
     if (self && ownTrigger !== undefined) {
         const entry = getCard(self.cardId).effects.find((e) => "trigger" in e && e.trigger === ownTrigger)
         if (entry) return withOwner({ cardId: self.cardId, effectId: entry.id })
@@ -1381,10 +1382,12 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         costSpendable: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costSpendableOn(state, viewer, i)])),
         costRemovalAllowed: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costRemovalAllowedOn(state, viewer, i)])),
         magicUsedThisTurn: { ...state.magicUsedThisTurn },
+        accelUsedThisTurn: { ...state.accelUsedThisTurn },
         ...(state.lifeLostThisTurn ? { lifeLostThisTurn: state.lifeLostThisTurn } : {}),
         ...(state.spiritVanishedThisTurn ? { spiritVanishedThisTurn: state.spiritVanishedThisTurn } : {}),
         ...(state.magicIdsUsedThisTurn ? { magicIdsUsedThisTurn: state.magicIdsUsedThisTurn } : {}),
         ...(state.summonsThisTurn ? { summonsThisTurn: state.summonsThisTurn } : {}),
+        ...(state.kourinsThisTurn ? { kourinsThisTurn: state.kourinsThisTurn } : {}),
         ...(state.oncePerStepMagicFreeUsed ? { oncePerStepMagicFreeUsed: [...state.oncePerStepMagicFreeUsed] } : {}),
         ...(state.keishoExcludedCardIds ? { keishoExcludedCardIds: [...state.keishoExcludedCardIds] } : {}),
         ...(state.waitingEvent !== undefined ? { waitingEvent: state.waitingEvent } : {}),

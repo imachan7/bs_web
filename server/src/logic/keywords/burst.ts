@@ -6,7 +6,7 @@ import { battlers, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
-import { matchesBurstDestroyed, stampKidoBurst, withBurstActivatedFromHand, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
+import { matchesBurstDestroyed, stampKidoBurst, withBurstActivatedFromHand, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards, withLifeReducedCount } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -20,7 +20,7 @@ import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeF
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
-import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
@@ -456,25 +456,29 @@ function burstActivationBlocked(
     if (eventInfo?.destroyBurstForbiddenBy !== undefined && holderPid !== eventInfo.destroyBurstForbiddenBy) return true
     if (burstFeeUnpayable(state, holderPid, burstCardId, origin)) return true
     if (ignoreProhibition) return false
+    // セット中のバースト自身が相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
+    const ignoreOppBan = origin === "set" && getCard(burstCardId).effects.some((e) => e.kind === "burst" && e.ignoreOpponentActivationBan === true)
     // この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止（F10。2026-12-14 ユーザー確認）
-    if (eventInfo?.burstForbiddenFor === holderPid) return true
+    if (!ignoreOppBan && eventInfo?.burstForbiddenFor === holderPid) return true
     // 相手の noBurstActivationByEvent／ByColor／burstOnlyOwnFieldSymbolColors
-    if (burstActivationForbidden(state, holderPid, event, burstCardId, eventInfo?.destroyedBp)) return true
-    const timed = timedContentsFor(state, holderPid)
-    // 「このスピリットのバトル時、相手はバーストを発動できない」（BS15-X03）。colors 指定時はその色のバーストカードだけ（BS19-060）
-    if (timed.some((c) => c.type === "battleLock" && c.lock === "burst" && (c.colors === undefined || getCard(burstCardId).colors.some((col) => c.colors!.includes(col))))) return true
+    if (burstActivationForbidden(state, holderPid, event, burstCardId, eventInfo?.destroyedBp, ignoreOppBan)) return true
+    // 「このスピリットのバトル時、相手はバーストを発動できない」（BS15-X03。colors 指定時はその色のバーストカードだけ。BS19-060）と
     // playerRule "noBurstActivation"（N13）。byEvent 指定時はそのバースト条件のバーストだけ。
     // whileOwnAttackerMatches 指定時は、記録を置いた側のフィルタに合うスピリットがアタックしている間だけ（BS37-074 Q20582）
-    return timedRecordsFor(state, holderPid).some((r) =>
-        r.content.some((c) => {
+    return timedRecordsFor(state, holderPid).some((r) => {
+        if (ignoreOppBan && r.ownerPid !== holderPid) return false
+        return r.content.some((c) => {
+            if (c.type === "battleLock" && c.lock === "burst") {
+                return c.colors === undefined || getCard(burstCardId).colors.some((col) => c.colors!.includes(col))
+            }
             if (c.type !== "playerRule" || c.rule.type !== "noBurstActivation") return false
             if (c.rule.byEvent !== undefined && c.rule.byEvent !== event) return false
             if (c.rule.whileOwnAttackerMatches === undefined) return true
             if (!state.battle) return false
             const attacker = battlers(state.players[r.ownerPid]).find((s) => s.instanceId === state.battle!.attackerInstanceId)
             return attacker !== undefined && matchesTarget(state, r.ownerPid, attacker, c.rule.whileOwnAttackerMatches)
-        }),
-    )
+        })
+    })
 }
 
 
@@ -548,7 +552,7 @@ function matchBurstForEvent(
                 e.kind === "globalConstraint" &&
                 e.constraint.type === "burstAltEventFromOpponentSummon" &&
                 (e.constraint.alsoOn ?? "ownLifeDamaged") === event &&
-                effectActiveAtLevel(e.levels, srcLevel),
+                entryActive(state, holderPid, src, e, srcLevel),
         )
     })
     if (altEventHere) {
@@ -659,6 +663,7 @@ function burstRecord(
         lifeLossByNoOwnBurst?: boolean
         destroyedCardIds?: string[]
         count?: number
+        lifeReduced?: number
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
@@ -696,6 +701,7 @@ function burstRecord(
         ...(eventInfo?.members !== undefined ? { members: eventInfo.members } : {}),
         ...(eventInfo?.destroyedBp !== undefined ? { destroyedBp: eventInfo.destroyedBp } : {}),
         ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count } : {}),
+        lifeReduced: event === "ownLifeDamaged" ? (eventInfo?.lifeReduced ?? 0) : 0,
         ...(eventInfo?.summonSourceType !== undefined ? { summonSourceType: eventInfo.summonSourceType } : {}),
         ...(eventInfo?.summonedInstanceId !== undefined ? { summonedInstanceIds: [eventInfo.summonedInstanceId] } : {}),
         ...(eventInfo?.summonedByEffectId !== undefined ? { summonedByEffectId: eventInfo.summonedByEffectId } : {}),
@@ -750,6 +756,7 @@ export function fireBurstOnEvent(
         lifeLossByNoOwnBurst?: boolean
         destroyedCardIds?: string[]
         count?: number
+        lifeReduced?: number
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
@@ -1009,7 +1016,7 @@ export function canDeclareHandIgnoredBurst(state: GameState, holderPid: PlayerId
 export function declareHandIgnoredBurst(state: GameState, holderPid: PlayerId, cardId: string): boolean {
     if (!canDeclareHandIgnoredBurst(state, holderPid, cardId)) return false
     const effect = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")!
-    const record: DeclaredBurst = { pid: holderPid, cardId, event: effect.event, origin: "hand", ignoreCondition: true }
+    const record: DeclaredBurst = { pid: holderPid, cardId, event: effect.event, origin: "hand", ignoreCondition: true, lifeReduced: 0 }
     noteCoverage(effect, "burst")
     if (negateBurstActivation(state, holderPid, cardId, { kind: "declare", record })) return true
     declareBurst(state, record)
@@ -1114,7 +1121,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
             : baseAction
     const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
     const boundBurstAction: EffectAction = d.summonedInstanceIds ? bindEventTargets(effectiveBurstAction, d.summonedInstanceIds) : effectiveBurstAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount), d.ignoreCondition ? 0 : d.lifeReduced), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
@@ -1188,7 +1195,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type, undefined, treatOwnLifeAs) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
     const kidoStamped = via === "kido" ? stampKidoBurst(prepared) : prepared
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(kidoStamped, undefined), via), undefined), origin === "uHand" || origin === "hand"))
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(kidoStamped, 0), undefined), via), undefined), origin === "uHand" || origin === "hand"))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算

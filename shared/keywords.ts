@@ -85,6 +85,8 @@ export const KEYWORD_REGISTRY = {
     hishou: { label: "飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" } },
     // 挙動は triggered（onAttack）の sequence（revealOpen→lifeCrush→moveCards dest:"hand"。Q6063）
     hogeki: { label: "砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "オープンした神皇/十冠の数だけライフ減少", color: "#E05232", style: "crush" } },
+    // BS40（SD37-X01）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない。Q16845）。挙動は triggered の revealOpen＋lifeCrush
+    hogekiZeroshiki: { label: "砲撃零式", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     hyoheki: { label: "氷壁", grant: "paired", vfx: { caption: "相手マジック無効", color: "#88C5E8", style: "shield" } },
     // 相手のスタートステップの step エントリ＋action:"ikkidachi"（keywords/ikkidachi.ts）
     ikkidachi: { label: "一騎打", grant: "labelOnly", labeled: true, vfx: { caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" } },
@@ -97,7 +99,17 @@ export const KEYWORD_REGISTRY = {
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
+    // BS40-CP01〜03。挙動は triggered（onAttack）の keyword ラベル。条件は ownFieldOnlySymbolColor＋ownColorSymbolsAtLeast（KOURIN.md §6 F10）
+    kisekiOugiTen: { label: "輝石奥義・天", grant: "labelOnly", labeled: true, vfx: { caption: "指定色シンボルのみで発揮", color: "#C9A227", style: "radiance" } },
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
+    // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）
+    koufuuin: { label: "煌封印", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨のソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
+    // BS40（SD37）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は triggered の revealOpen＋lifeCrush
+    kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
+    // BS40（BS40-X01）。【覚醒】とは別枠（Q6443。KEYWORD_INCLUDES に入れない）。挙動は activated の pay(moveSoulCore)
+    koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
+    // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
+    kourin: { label: "煌臨", grant: "labelOnly" },
     // 数値の加算は keywords/kyoka.ts
     kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
     // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き
@@ -132,6 +144,8 @@ export const KEYWORD_REGISTRY = {
     // 【連鎖】とは別枠（Q16785・Q28126・Q5642）
     rokutenRensha: { label: "六天連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" } },
     seimei: { label: "聖命", grant: "paired", vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
+    // BS40。挙動は heavyExhaust（重疲労済みは対象外 Q590・疲労状態は対象可 Q591・【強化】で体数増 Q1110）
+    senpu: { label: "旋風", grant: "labelOnly", labeled: true, vfx: { caption: "相手を重疲労させる", color: "#2F9E5A", style: "gale" } },
     // BSC28-X03。挙動は constraintGrant の condition ownDistinctTeamSpiritsAtLeast
     shikiRensa: { label: "詩姫連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "異なるチームで連鎖", color: "#E0679A", style: "chain" } },
     // 挙動は fieldEvent（anySpiritAttacked）の timedEffect blockCost lifeCoreToVoid（Q6284）

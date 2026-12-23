@@ -24,6 +24,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { zoneCardCostAs } from "../cost"
 import { isEndStepLocked } from "./endStepLock"
+import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { refreshBlockedByRule } from "./cantRefresh"
@@ -48,7 +49,7 @@ import {
 import { entryActive } from "./effectStop"
 import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./filterNormalize"
 import { handGainDenial, ownHandDiscardModFor } from "./handGate"
-import { handImmuneFor } from "./handImmunity"
+import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
 import { bofuCountFor } from "./keywordState"
 import { kyokaBonus } from "./kyoka"
 import {
@@ -102,7 +103,7 @@ export const ACTIVATED_PAY_TYPES = [
     "moveCards",
     "removeCores",
     "discard",
-    "discardKourinOrigin",
+    "moveKourinOrigin",
     "placeCores",
     "moveCoresFromSpirit",
     "summon",
@@ -167,8 +168,9 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
             if (action.forcedTargetPid !== undefined) return false
             return true
-        case "discardKourinOrigin":
-            return true
+        case "moveKourinOrigin":
+            // 召喚の可否（summonDenial・維持コア）はサーバー判定。共有では trash/hand/kourinOrigin 行きだけ
+            return action.dest.to !== "summonFree" && !pickUnsupported(action.source.pick)
         case "timedEffect":
             return action.target === undefined || action.target === "self" || action.target === "braveHost" || action.target === "event"
         case "bpMinus":
@@ -257,13 +259,32 @@ function discardPayableShared(
         }
         if (action.from === "tegamoto") return p.tegamoto.length >= 1
         const handImmune = pid !== owner && handImmuneFor(board, pid, srcType)
-        if (action.from === "handAndTegamoto") return (handImmune ? 0 : handSizeOf(p)) + p.tegamoto.length >= 1
+        const visibleHand = p.hand ?? null
+        if (action.from === "handAndTegamoto") {
+            const handCount = handImmune
+                ? 0
+                : visibleHand !== null
+                    ? visibleHand.filter((id) => !(pid !== owner && handCardSelfImmune(board, pid, id))).length
+                    : handSizeOf(p)
+            return handCount + p.tegamoto.length >= 1
+        }
         if (handImmune) return false
-        if (action.downToOrLess !== undefined) return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
-        if (action.count === "all") return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
-        const n = action.cardTypeFilter
-            ? (p.hand ?? []).filter((id) => cardIsType(board, pid, card(id), action.cardTypeFilter!)).length
-            : handSizeOf(p)
+        if (action.downToOrLess !== undefined) {
+            if (pid !== owner && visibleHand !== null && !visibleHand.some((id) => !handCardSelfImmune(board, pid, id))) return false
+            return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
+        }
+        if (action.count === "all") {
+            if (pid !== owner && visibleHand !== null && visibleHand.some((id) => handCardSelfImmune(board, pid, id))) return false
+            return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
+        }
+        const n = visibleHand !== null
+            ? visibleHand.filter((id) =>
+                (action.cardTypeFilter === undefined || cardIsType(board, pid, card(id), action.cardTypeFilter)) &&
+                !(pid !== owner && !action.random && handCardSelfImmune(board, pid, id)),
+            ).length
+            : action.cardTypeFilter
+                ? 0
+                : handSizeOf(p)
         const need = action.count ?? 1
         if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {
             const effective = need - ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource)
@@ -923,8 +944,8 @@ export function canPayResolveShared(
         case "discard":
             if (action.from === "deck") return false
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
-        case "discardKourinOrigin":
-            return self !== null && (self.kourinOrigins?.length ?? 0) >= action.count
+        case "moveKourinOrigin":
+            return kourinOriginPayable(board, owner, self, ctx?.eventTarget, action.source, action.dest, srcType, self?.instanceId)
         case "destroyBrave": {
             if (action.side === "own") {
                 return self !== null && bravesOf(board.players[owner], self).some((b) => b.cardId === action.cardId)
@@ -1058,8 +1079,9 @@ export function canPayResolveShared(
             if (action.count === "any") return true
             const achievable = removeCoresAchievableCountForPayShared(board, owner, self, action, srcColors, srcType, ctx)
             if (typeof action.count !== "number") {
+                const min = action.count === "all" && action.minCount !== undefined ? action.minCount : 1
                 const spirits = board.players[action.side === "own" ? owner : opponentOf(owner)].field.spirits.length
-                return achievable >= 1 && (action.targets === undefined || spirits >= action.targets)
+                return achievable >= min && (action.targets === undefined || spirits >= action.targets)
             }
             const need =
                 (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count) +
@@ -1168,7 +1190,7 @@ export function canPayResolveShared(
 const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = {
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
-    discardKourinOrigin: "煌臨元カードが足りない",
+    moveKourinOrigin: "煌臨元カードが足りない",
     timedEffect: "指定できるスピリットがいない",
     destroy: "破壊するスピリットがいない",
     moveSoulCore: "移せる[ソウルコア]がない",
@@ -1371,7 +1393,8 @@ function narrowCostByLastRecordShared(
     const same = then.filter.sameCostAsLast === true
     if (!same && then.filter.maxCostAsLast !== true) return null
     const opp = opponentOf(owner)
-    const costs = board.players[opp].field.spirits
+    const oppTargets = then.filter.kinds?.includes("ultimate") ? [...board.players[opp].field.spirits, ...board.players[opp].field.ultimates] : board.players[opp].field.spirits
+    const costs = oppTargets
         .filter((s) => matchesTarget(board, opp, s, then.filter as unknown as ResolvedTargetFilter, self?.instanceId))
         .map((s) => instBaseCost(s))
     if (costs.length === 0) return "none"

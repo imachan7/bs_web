@@ -1515,6 +1515,7 @@ export function cantSummonByCostDenial(
 ): string | null {
     for (const r of timedPlayerRules(board, pid, from === "hand")) {
         if (r.type !== "cantSummonByCostForPid") continue
+        if (r.from === "hand" && from !== "hand") continue
         if (!r.cardTypes.includes(cardData.type)) continue
         if (r.maxCost === undefined) return "効果により、このカードは召喚できません"
         const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)

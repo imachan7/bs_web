@@ -114,6 +114,7 @@
         "type": "playerRule",
         "rule": {
          "type": "cantSummonByCostForPid",
+         "from": "any",
          "maxCost": 4,
          "cardTypes": [
           "spirit",

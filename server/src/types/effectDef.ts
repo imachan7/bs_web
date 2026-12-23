@@ -7,6 +7,7 @@ import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
 import type { EffectDefCost } from "./effectDefCost"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
+import type { KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./kourin"
 export type { EffectDefCost } from "./effectDefCost"
 export type { EffectDefContinuous } from "./effectDefContinuous"
 export type { EffectDefTrigger } from "./effectDefTrigger"
@@ -192,10 +193,31 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "kourin" // 《煌臨》：自分の[ソウルコア]をトラッシュに置き、手札にあるこのカードを条件に合う自分のスピリットに同じ状態で重ねる（BS39-XX01・XX02。KOURIN.md §2）
+          kind: "kourin" // 《煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
-          filter: TargetFilter
+          soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
+          onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
+          filter: TargetFilter // 条件（色・系統・コスト等）
           window: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "kourinOntoGrant" // 重ねる先の許可・制限（KOURIN.md §4.2。types/kourin.ts の KourinOntoGrant）。判定は shared/rules/kourin.ts の1関数が読む
+          levels: number[] | null
+          grant: KourinOntoGrant
+      }
+    | {
+          id: string
+          kind: "kourinTargetCostAs" // 自分が《煌臨》するとき、このスピリットをコストNにできる（F4。KOURIN.md §4.3。判定は shared/rules/kourin.ts が読む）
+          levels: number[] | null
+          costAs: KourinTargetCostAs
+      }
+    | {
+          id: string
+          kind: "kourinSoulToLife" // 【煌封印】：このスピリットに《煌臨》でカードを重ねるとき、[ソウルコア]をトラッシュに置くかわりにライフに置ける（F5。BS40-CP01〜03。KOURIN.md §6）。置く直前に持ち主が置き先を選ぶ（logic/keywords/kourin.ts の stackKourin）。ライフに置いたら《封印》として扱う（Q992）
+          keyword?: Keyword // 【煌封印】のラベル
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // 効果文のステップ（『自分のアタックステップ』）
       }
     | {
           id: string
@@ -215,6 +237,7 @@ export type EffectDef =
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ起動できる（BS40-X01。entryActive が判定）
           // 起動の対象は合体中のブレイヴ自身のinstanceIdだが、効果のselfにはホスト（合体スピリット）が渡る
           timing: "flashBattle" | "flash" | "main" | "attackInstead" // attackInstead＝自分のアタックステップでアタックを宣言するかわりに使う（shared/rules/onstage.ts の attackInsteadDenial。優先権は見ない）／flashBattle＝フラッシュ中のバトルのみ／flash＝フラッシュで使えるタイミング全般／
           // main＝自分のメインステップ中の任意のタイミング（バトル中は不可、フラッシュ優先権も見ない）。

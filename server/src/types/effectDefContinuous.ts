@@ -253,6 +253,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           whileInTegamoto?: true // 手元にある間だけ働く（effectSources が player.tegamoto から合成し、entryActive が場と手元を排他に判定）
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（Q1041・KOURIN.md §2）
           whileOwnBurstSet?: true
           whileSelfAttacking?: true // アタック中窓。hasGlobalConstraintが見る
           constraint: GlobalConstraintDef // 持ち主を問わず効く。ただしownNexusIndestructibleは持ち主自身のみ
@@ -317,6 +318,11 @@ export type EffectDefContinuous =
           kind: "handAsSpiritCard" // 手札にあるこのアルティメットカードを、スピリットカードとして扱う。shoraiOnly＝【招雷】の召喚元としてだけ。levels は常に null（手札のカードに Lv は無い）。読み手は revealAction.ts の isSpiritCardInHand（shoraiHandCandidates・moveCards の手札 pick・summonFromHandFreeCandidateMatches）
           levels: null
           shoraiOnly?: true
+      }
+    | {
+          id: string
+          kind: "handSelfImmune" // 手札にあるこのカードは相手の効果を受けない（F14。BS40-X04。Q6423・Q6448〜Q6452）。読み手は shared/rules/handImmunity.ts の handCardSelfImmune
+          levels: null
       }
     | {
           id: string
@@ -394,6 +400,19 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "extraCoreStep" // 自分のコアステップを2回続けて行う（N4。BS40-042-2。Q6402）
+          levels: number[] | null
+          oncePerTurnByName: true // 「この効果はターンに1回しか使えない」（カード名単位）
+      }
+    | {
+          id: string
+          kind: "coreStepReplace" // 自分のコアステップでコアを増やすかわりに別の効果を発揮する（N4。BS40-042-3）
+          levels: number[] | null
+          optional: boolean // 「〜できる」なら true、強制なら false
+          action: EffectAction
+      }
+    | {
+          id: string
           kind: "ownHandDiscardMod" // 持ち主の手札を破棄する枚数の増減（BS28-071-2）。発生源の色・種別で絞る
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -465,6 +484,7 @@ export type EffectDefContinuous =
           kind: "familyGrant" // 持ち主の対象スピリットに付与
           levels: number[] | null
           whileCombined?: WhileCombined
+          whileKourin?: true
           target: "ownAll" | "self"
           alsoOutsideField?: true // target:"self" 専用：手札・トラッシュ・デッキ等、場の外のカード状態でも系統を得る（BS38-RV011 イグア・バギー）
           family?: string
@@ -597,27 +617,40 @@ export type EffectDefContinuous =
           target: "self" // 038-2 は発生源自身だけ
           teams: string[]
       }
-    | {
+    | ({
           id: string
           kind: "immunityGrant" // target:"self"は発生源自身だけが受けない。whileCombined のブレイヴでは合体先ホストに寄せる（BS30-055-3）
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（ソロパート。spiritHasLabeledKeyword が判定）
           levels: number[] | null
           whileCombined?: WhileCombined // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す
+          whileKourin?: true
           target: "ownAll" | "self"
           familyFilter?: FamilyFilter
           includeSelf?: boolean // familyFilterに関わらず発生源自身も対象に含む
           colorFilter?: Color | Color[] // 配列＝OR（多色が二重に数えられないよう1エントリで書く）
           keywordFilter?: Keyword
           combinedFilter?: true
+          filter?: TargetFilter // 対象の共通の絞り込み。新しい条件は、下の専用の欄を増やさずここに書く（BS40-009-3 の【煌臨中】）
           vanillaFilter?: true
           nameIncludes?: string[] // 配列＝OR・部分一致（constraintGrant.nameIncludes と同じ）
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll" で届く種別。省略はスピリットだけ（「スピリット」と書いた効果はアルティメットに当たらない）
-          against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
           condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）。ownSpiritMatches＝絞り込みに合う自分のスピリット/アルティメットがいる間だけ防ぐ（BS38-024-2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-      }
+      } & (
+          // 破壊は「相手の効果で破壊されない」と「効果で破壊されず」（自分の効果も含む。F17。
+          // BS40-CP01〜03。Q6467）の2通りあるので、どちらかを必須で書く。既定値は置かない。
+          // マジック・バウンスは従来どおり相手の効果だけが対象で by は書けない
+          | {
+                against: "destroy"
+                by: "opponent" | "any"
+            }
+          | {
+                against: "magic" | "bounce"
+                by?: never
+            }
+      ))
     | ({
           // sourceFamily の自分のスピリットの効果が選ぶ・当たる相手の側に、アルティメットも加える（SD27-005。Q19723）。
           // 数える効果・ブロックの人数の制限には効かない（Q19725・Q19726）
@@ -734,6 +767,12 @@ export type EffectDefContinuous =
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
+          subjectRawLevels?: number[] // 対象の素のレベル（コア数基準・上書き無視）がこのどれかのときだけ（BS40-RV011「Lv1/Lv2の自分のスピリットすべては、Lv2として扱う」）
+      }
+    | {
+          id: string
+          kind: "handUseBanImmune" // 手札にあるこのカード自身は、相手の「手札のカードを使用できない」効果を受けない（BS40-008。Q6366。手札破棄など他の効果への耐性は与えない）
+          levels: null
       }
     | {
           id: string
@@ -852,7 +891,7 @@ export type EffectDefContinuous =
           colorFilter?: Color // target:"ownAll" の絞り。その色を持つスピリットだけ（familyFilterと併用ならAND）
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
           minBp?: number // target:"ownAll" の絞り。実効BPがこの値以上のスピリットだけ。毎回の再計算で判定するので下がれば外れる
-          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownSymbolColorsAtLeast: number } | { ownFieldOnlySelfAndNamed: { nameContains: string } } // ownFieldOnlySelfAndNamed＝自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけの間（発生源が名前に合っても数は変えない。PB16-D04-2）。ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）。ownSymbolColorsAtLeast＝自分のフィールドのシンボル色数がこれ以上（1シンボル1色・究極シンボル除外。BS35-XX02-3）
+          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownSymbolColorsAtLeast: number } | { ownFieldOnlySelfAndNamed: { nameContains: string } } | { ownSpiritNameCountAtLeast: { nameContains: string; count: number } } // ownFieldOnlySelfAndNamed＝自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけの間（発生源が名前に合っても数は変えない。PB16-D04-2）。ownSpiritNameCountAtLeast＝カード名に nameContains を含む自分のスピリットが count 体以上いる間（F29・BS40-074-2）。ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）。ownSymbolColorsAtLeast＝自分のフィールドのシンボル色数がこれ以上（1シンボル1色・究極シンボル除外。BS35-XX02-3）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝そのターンの間ずっと（BS35-XX02-3）
@@ -1052,6 +1091,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
           whileCombined?: WhileCombined
+          whileKourin?: true
           target: "ownAll" | "opponentAll" | "ownAllNexuses" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）。ownAllNexuses＝自分のネクサスすべて（BS36-XX02）
           condition?: AuraCondition
           filter?: ResolvedTargetFilter // 付与先の絞り込み。発生源は selfInstanceId として渡す
@@ -1223,6 +1263,13 @@ export type EffectDefContinuous =
           levels: number[] | null
           condition?: "selfInBattle" // magicFreeGrantと同じ
           oncePerBattle?: true
+      }
+    | {
+          id: string
+          kind: "accelRepeatGrant" // 持ち主が使用した【アクセル】の効果発揮後、手元でもう1度だけ同じ効果を発揮できる（F31。BS40-RV010-2。Q6439・Q6440）
+          levels: number[] | null
+          condition: "selfInBattle"
+          oncePerBattle: true
       }
     | {
           id: string

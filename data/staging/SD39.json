@@ -1,0 +1,558 @@
+[
+ {
+  "cardId": "SD39-001",
+  "name": "SD0-L9",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは相手の効果で破壊されない。\nLv2『お互いのアタックステップ』\n自分が《煌臨》でカードを重ねるとき、ボイドからコア1個を自分のスピリットに置く。"
+ },
+ {
+  "cardId": "SD39-002",
+  "name": "秩序軍オブリ・ガード",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超装甲：赤/黄】\nこのスピリットは、相手の赤/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットをBP+5000する。\nさらに、このスピリットは疲労状態でブロックできる。"
+ },
+ {
+  "cardId": "SD39-003",
+  "name": "秩序軍ソルダー・アズール",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このスピリットカードは、デッキから破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "SD39-004",
+  "name": "愛国の機士パトリオート",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv2『このスピリットのアタック時』\n相手のバースト1つを破棄する。"
+ },
+ {
+  "cardId": "SD39-005",
+  "name": "白の探索者WG-7",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装",
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のブレイヴカード1枚と、《煌臨》を持つスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットをBP+3000する。\nさらに、自分が《煌臨》するとき、このスピリットをコスト6にできる。"
+ },
+ {
+  "cardId": "SD39-006",
+  "name": "戦乙女機シュベルトラウテ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装",
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：相手の効果によるスピリット/ブレイヴの召喚後】\nコスト5以下の相手のスピリットすべてをデッキの下に戻す。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは、相手のスピリット/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "SD39-007",
+  "name": "秩序軍 白炎機神ローゲ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：武装＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【超装甲：紫/白/黄/青】\nこのスピリットは、相手の紫/白/黄/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【煌臨中】\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。"
+ },
+ {
+  "cardId": "SD39-008",
+  "name": "防衛の神皇グロリアス・シープType-F",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "神皇",
+   "機獣",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：機獣/武装＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分のデッキを上から3枚破棄できる。\nその中の系統：「武装」を持つスピリットカードを、このスピリットの下に煌臨元カードとして好きなだけ追加する。\nLv2･Lv3『相手のアタックステップ』\n相手によって自分のライフが減るとき、このスピリットの煌臨元カード1枚を破棄することで、自分のライフは減らない。"
+ },
+ {
+  "cardId": "SD39-009",
+  "name": "栄光の機士オー・スペリア",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このスピリットカードは、デッキから破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を手札に戻すことで、このターンの間、このスピリットはブロックされない。"
+ },
+ {
+  "cardId": "SD39-010",
+  "name": "グロリアス・フリューゲル",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "動器",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このブレイヴカードは、デッキから破棄されたとき、コストを支払わずに召喚できる。\n合体条件：コスト3以上\n【合体時】『相手のアタックステップ』\nこのスピリットをBP+5000する。\nさらに、カード名に「シープ」を含むスピリットとの合体時、このスピリットは相手の効果を受けない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上"
+ },
+ {
+  "cardId": "SD39-011",
+  "name": "煌龍銃剣ガンズ・バルムンク",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "神銃",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このカード/ブレイヴは、カード名に「ジーク」を含む自分のスピリットの合体可能なブレイヴ数に数えない。\nLv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n《煌臨》を持つスピリットとの合体中、このスピリットはブロックされない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "braveConditionText": "コスト5以上"
+ },
+ {
+  "cardId": "SD39-012",
+  "name": "ラインの黄金",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n系統：「武装」以外を持つスピリットの『このスピリットの召喚時』効果は発揮されない。\nLv2『相手のエンドステップ』\nこのターン、自分のライフが減っていなかったとき、自分はデッキから1枚ドローするか、ボイドからコア1個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "SD39-013",
+  "name": "ランパートウォール",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\nこのバースト発動時に消滅/破壊された、自分のトラッシュにあるスピリットカード1枚を手札に戻せる。\nそうしたとき、自分の手札にあるブレイヴカードか、系統：「武装」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。"
+ },
+ {
+  "cardId": "SD39-014",
+  "name": "バルムンクショット",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nその後、自分の合体しているブレイヴを好きなだけ分離できる。\nこの効果で分離したブレイヴ1つにつき、相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果は、メインステップで使えない。"
+ },
+ {
+  "cardId": "SD39-X01",
+  "name": "秩序龍機νジークフリード",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "古竜",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【煌転装】『このスピリットの煌臨時』\n系統1つを指定し、自分のデッキを上から、指定した系統を持つブレイヴカードが出るまで破棄できる。\nそうしたとき、そのカード1枚をコストを支払わずに召喚する。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットは相手の効果を受けない。\nバトル終了時、ターンに1回、このスピリットは回復できる。"
+ }
+]

@@ -27,8 +27,8 @@ console.log("=== 並びと差 ===")
 {
     const t = buildBanTimeline({
         revisions: [
-            { rev: 1, from: "2009-05-01", to: "2009-12-31", banned: [], limit1: ["A", "B"] },
-            { rev: 2, from: "2010-01-01", to: "2010-05-31", banned: ["A"], limit1: ["C"] },
+            { rev: 1, from: "2009-05-01", to: "2009-12-31", banned: [], limit1: ["A", "B"], limit20: [] },
+            { rev: 2, from: "2010-01-01", to: "2010-05-31", banned: ["A"], limit1: ["C"], limit20: [] },
         ],
         releases: [{ code: "BS02", date: "2010-01-01" }, { code: "BS01", date: "2008-09-13" }, { code: "SD01", date: "2008-09-13" }],
     })

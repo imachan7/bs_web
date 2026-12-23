@@ -26,7 +26,7 @@ import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHas
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
-import { combinedGateOk } from "./effectStop"
+import { combinedGateOk, effectActiveOnBoard } from "./effectStop"
 
 // ---- キーワード ----
 
@@ -65,11 +65,20 @@ export function keywordMatches(has: Keyword, asked: Keyword): boolean {
     return has === asked || (KEYWORD_INCLUDES[asked]?.includes(has) ?? false)
 }
 
+// 《煌臨》を持つカードか（kind:"kourin" エントリの有無。#1914 F1）。
+// 手札・トラッシュ・煌臨元カードの絞り込み（CardPick.keyword:"kourin"）と場のスピリット
+// （TargetFilter.keyword:"kourin"、keywordState.ts の spiritHasKeyword）が同じこの判定を読む
+// （判定を経路ごとに書き足さない）。《煌臨》のエントリに Lv は無い（levels:null）ので Lv は見ない
+export function cardHasKourin(cardId: string): boolean {
+    return card(cardId).effects.some((e) => e.kind === "kourin")
+}
+
 // カード静的なキーワード保持判定（一時付与・継続付与は spiritHasKeyword を使うこと）。配列＝いずれかでOR
 // ラベルだけのキーワード（【連鎖】など。宣言エントリを持たない）は、効果エントリの keyword ラベルでも持つとみなす
 // （手札・トラッシュ・デッキのカードを「【連鎖】を持つ」で選ぶとき。BS19 の連鎖持ちは宣言を持たない）
 export function hasKeyword(cardId: string, keyword: Keyword | Keyword[]): boolean {
     const wanted = Array.isArray(keyword) ? keyword : [keyword]
+    if (wanted.includes("kourin") && cardHasKourin(cardId)) return true
     return card(cardId).effects.some((e) => {
         if (e.kind === "keyword") {
             if (!wanted.includes(e.keyword)) return false
@@ -358,7 +367,7 @@ function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: Ca
             if (effect.constraint.sourceTeam !== undefined) continue
             const against = effect.constraint.against
             if (against !== undefined && !(Array.isArray(against) ? against.includes(sourceType) : against === sourceType)) continue
-            if (!effectActiveAtLevel(effect.levels, level) || !combinedBraveEntryOk(source, effect) || !combinedGateOk(board, pid, source, effect)) continue
+            if (!effectActiveOnBoard(board, pid, source, effect, level)) continue
             if (effect.phaseTurn) {
                 if (board.phase !== effect.phaseTurn.phase) continue
                 if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
@@ -1013,23 +1022,47 @@ export function instLevels(inst: CardInstance): LevelDef[] {
         inst.braveCombined === true
             ? (card(inst.cardId).braveLevels ?? card(inst.cardId).levels)
             : (inst.braveStatsAsContinuous?.braveLevels ?? inst.asSpiritThisTurn?.levels ?? card(inst.cardId).levels)
-    return adjustedLevels(levels, { bonus: inst.levelCostBonusContinuous ?? 0, lv1Lock: inst.levelCostLv1LockContinuous, set: inst.levelCostSetContinuous })
+    return adjustedLevels(levels, {
+        bonus: inst.levelCostBonusContinuous ?? 0,
+        lv1Lock: inst.levelCostLv1LockContinuous,
+        set: inst.levelCostSetContinuous,
+        bonusByLevel: inst.levelCostBonusByLevelContinuous,
+        minByLevel: inst.levelCostMinByLevelContinuous,
+    })
 }
 
 // Lvコストの増減をレベル表に反映する。場の個体（instLevels）と、これから出すカード（summonLevels）が共用する。
 // - bonus＝「Lvコストを+Nする」（BS09-017蛇凰神バァラル）。**Lv1のコストも上がる**ので、維持コアも自然に引き上がる
+// - bonusByLevel／minByLevel＝特定LvだけのLvコスト増減と下限（F21。BS40-068-2。Q22795・Q22796）
 // - lv1Lock＝「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）：最低Lvは固定値のまま、上のLvだけ bonus を足す
 // - set＝「Lv2コストを2にする」（P16-06-2）：bonus では変わらない。ただし Lv1コストより小さくても、
 //   Lv1コストを満たさなければ消滅するので、Lv1コストまで上げる（Q24386：Lv1コスト3なら、コア2個で消滅、3個でLv2）
-export function adjustedLevels(levels: LevelDef[], mod: { bonus: number; lv1Lock: number | undefined; set: { level: number; value: number } | undefined }): LevelDef[] {
-    const { bonus, lv1Lock, set } = mod
-    if (bonus === 0 && lv1Lock === undefined && set === undefined) return levels
+export function adjustedLevels(
+    levels: LevelDef[],
+    mod: {
+        bonus: number
+        lv1Lock: number | undefined
+        set: { level: number; value: number } | undefined
+        bonusByLevel?: Record<number, number> | undefined
+        minByLevel?: Record<number, number> | undefined
+    },
+): LevelDef[] {
+    const { bonus, lv1Lock, set, bonusByLevel, minByLevel } = mod
+    const hasByLevel = bonusByLevel !== undefined && Object.keys(bonusByLevel).length > 0
+    if (bonus === 0 && lv1Lock === undefined && set === undefined && !hasByLevel) return levels
     const minCores = Math.min(...levels.map((lv) => lv.cores))
-    const lv1Cost = lv1Lock ?? minCores + bonus
+    const calcCores = (lv: LevelDef): number => {
+        const raw = lv.cores + bonus + (bonusByLevel?.[lv.level] ?? 0)
+        const floor = minByLevel?.[lv.level]
+        return floor !== undefined ? Math.max(floor, raw) : raw
+    }
+    const minLv = levels.find((lv) => lv.cores === minCores)
+    const lv1Cost = lv1Lock ?? (minLv !== undefined ? calcCores(minLv) : minCores + bonus)
     return levels.map((lv) => {
         if (lv1Lock !== undefined && lv.cores === minCores) return { ...lv, cores: lv1Lock }
         if (set !== undefined && lv.level === set.level) return { ...lv, cores: Math.max(set.value, lv1Cost) }
-        return { ...lv, cores: lv.cores + bonus }
+        const c = calcCores(lv)
+        return { ...lv, cores: lv.cores === minCores ? c : Math.max(c, lv1Cost) }
     })
 }
 

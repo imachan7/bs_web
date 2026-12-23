@@ -227,6 +227,7 @@
           "ペンタン"
         ],
         "against": "destroy",
+        "by": "opponent",
         "condition": {
           "selfHasSoulCore": true
         }

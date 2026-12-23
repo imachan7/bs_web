@@ -156,6 +156,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `randomId`（fn）：使い捨ての ID。crypto.randomUUID は https か localhost で開いたページでしか使えない。エンジンは AI 戦でブラウザ（aiWorker）でも動…
 
+## shared/rules/accelUse.ts
+
+- `handAccelUseDenial`（fn）
+
 ## shared/rules/activatedCondition.ts
 
 - `activatedConditionDenial`（fn）：source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
@@ -330,6 +334,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handCardBanned`（fn）：手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
 - `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
 - `timedPlayerRules`（fn）：このプレイヤーに掛かっている「このターンの間」の制約
+- `timedPlayerRulesWithOwner`（fn）：ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
 - `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
 - `battleLockedByConstraint`（fn）：globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 - `timedAllFlashLocked`（fn）：プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
@@ -470,8 +475,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handImmunity.ts
 
+- `handImmunitySuppressed`（fn）
 - `handImmuneFor`（fn）
-- `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
+- `handCardSelfImmune`（fn）：手札にある特定カード1枚自身が相手の効果を受けないか（F14。BS40-X04。Q6423・Q6448〜Q6452）。
+- `handCardImmuneFor`（fn）：手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性の両方）
+- `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける。
 
 ## shared/rules/handSwap.ts
 
@@ -548,9 +556,29 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `KourinEffect`（型）
 - `KourinCheckOk`（型）
-- `kourinCheck`（fn）
+- `kourinTargetCostOptions`（fn）：F4：この個体を重ねる先にするとき、持ち主が選べるコスト扱いの一覧（本来のコストは含めない）。
+- `canKourinOnto`（fn）：この個体に《煌臨》を重ねられるか（§4.2 の重ねる先の判定。1つの関数にまとめる）。
+- `kourinCheckCard`（fn）：その回の重ね方で、このカードを重ねられるか。cardId は重ねるカード、
+- `kourinCheck`（fn）：手札のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
 - `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
-- `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）
+- `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）。
+- `kourinSoulToLifeEffect`（fn）：【煌封印】（F5。BS40-CP01〜03）：この個体へ重ねるとき、[ソウルコア]をライフに
+
+## shared/rules/kourinOrigin.ts
+
+- `KourinOriginCandidate`（型）
+- `kourinOriginCandidates`（fn）：動かせる煌臨元カードの候補。ホストがこの効果を受けない状態なら、その下のカードは動かせない
+- `kourinOriginPositioned`（fn）：位置の指定（top/bottom）で決まる候補だけに絞る。choose は全候補が選べる。
+- `kourinOriginPayable`（fn）：pay の cost／reviveOnDestroy.cost として払えるか（exact はちょうど枚数あること。
+
+## shared/rules/kourinSoul.ts
+
+- `KourinSoulPlace`（型）：[ソウルコア]のある場所（§4.1 の5つ）。個体の上はフィールド
+- `KourinSoulTreatment`（型）：その回の扱い（KourinMode.soul と印刷された払い方を合わせた実効の扱い）
+- `kourinSoulPlace`（fn）
+- `kourinSoulTreatment`（fn）：印刷された払い方と、その回の重ね方から実効の扱いを決める。
+- `KourinSoulJudgment`（型）
+- `judgeKourinSoul`（fn）
 
 ## shared/rules/kyoka.ts
 
@@ -568,6 +596,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KEYWORD_GRANT_FORMS`（const）：キーワード付与（kind:"keywordGrant"）の形（本体は shared/keywords.ts の KEYWORD_REGISTRY。validate-cards が検…
 - `TIMED_KEYWORD_GRANT_FORMS`（const）：期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
 - `keywordMatches`（fn）
+- `cardHasKourin`（fn）：《煌臨》を持つカードか（kind:"kourin" エントリの有無。#1914 F1）。
 - `hasKeyword`（fn）：カード静的なキーワード保持判定（一時付与・継続付与は spiritHasKeyword を使うこと）。配列＝いずれかでOR
 - `instHasTriggerEffect`（fn）：指定トリガーの誘発効果（kind:"triggered"）を現在のレベルで静的に持つか（TargetFilter.hasTrigger）。
 - `staticKeywordCount`（fn）：効果の levels 指定が現在のレベルで有効か（null = レベル不問）
@@ -1459,6 +1488,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `lastBurstAction`（fn）：発動した本人でなければ（相手のバースト発動後に反応する書き方になったときのため）繰り返さない
 
+## server/src/logic/actions/returnEachKind.ts
+
+- `EachKindReturnAction`（型）
+- `returnEachKindToDeckTop`（fn）
+
 ## server/src/logic/actions/revealAction.ts
 
 - `grantedZoneNames`（fn）：nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）／selfInZones（F32。BSC19-014-1）：ゾーンにあるスピリットカードに付…
@@ -1675,6 +1709,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeCoresFromSpirit`（fn）
 - `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
 - `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
+
+## server/src/logic/coreStepControl.ts
+
+- `CORE_STEP_REPLACE_OPTIONS`（const）
+- `gainCoreStepCores`（fn）：通常のコアステップのコア増加本体（coreStepBonus・BS19-092 toLife を含む）
+- `runCoreStepGainOrReplace`（fn）：コアステップ②（コア置き本体）：置き換えがあれば増やす直前に持ち主へ聞き、無ければ通常のコア増加を行う
+- `resolveCoreStepReplaceHandler`（const）：置き換えの確認待ちからの再開
+- `tryRepeatCoreStep`（fn）：コアステップの直後に2回目のコアステップを行うか判定し、該当すれば使用済み（カード名単位）を記録して true を返す（Q6402）
 
 ## server/src/logic/counted.ts
 
@@ -1908,6 +1950,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveKagemushaChoice`（fn）：choice.ts から呼ばれる pending.kagemusha の応答処理
 - `runKagemushaStep`（fn）：再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】を1枚ずつ召喚し、最後に元の効果へ再入する
 
+## server/src/logic/keywords/accel.ts
+
+- `takeAccelGrants`（fn）：手札の【アクセル】を1枚使ったときの、付与の消費。「1枚を無償で使い、その効果をもう1度」は同じ1枚の話なので、
+- `repeatAccelAfter`（fn）：【アクセル】の解決の直後に、もう1度発揮するかの確認へ進む（解決が選択待ちなら、そのあとに回す）
+
 ## server/src/logic/keywords/awaken.ts
 
 - `validateAwaken`（fn）
@@ -1985,6 +2032,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fushiSummonOrConfirm`（fn）：【不死】の確認で「召喚する」が選ばれたときの後処理。**コストはここで支払う**
 - `applyFushiSummon`（fn）
 
+## server/src/logic/keywords/fuuinGate.ts
+
+- `fuuinDenial`（fn）：このプレイヤーが《封印》できない理由。できるなら null。
+- `applyFuuin`（fn）：[ソウルコア]をライフへ移し、元の個体の消滅を通し、「《封印》したとき」を起こす。
+
 ## server/src/logic/keywords/godatsu.ts
 
 - `hasGodatsuAllowAccel`（fn）：自分の場に有効な godatsuAllowAccel（BS39-065 Lv2）があるか。
@@ -2044,6 +2096,22 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveKourinOriginsTo`（fn）：煌臨元カードを本体と同じ行き先（トラッシュ・手札・手元・除外）へ移す（Q1040）
 - `returnCardsToDeckWithOrder`（fn）：スピリット本体と煌臨元カードをまとめてデッキの上／下へ戻す。
 - `doKourin`（fn）
+- `doKourinByMode`（fn）：その回の重ね方（mode）を引数で受け取る《煌臨》の入口。手札から押す《煌臨》も
+- `MoveKourinOriginParams`（型）：煌臨元カードを動かす器（N1）の解決。pay の cost・reviveOnDestroy.cost・通常の効果で共有する。
+- `kourinOriginMoveCandidates`（fn）
+- `applyMoveKourinOrigin`（fn）
+
+## server/src/logic/keywords/kourinLeaveSummon.ts
+
+- `KourinLeaveItem`（型）
+- `runKourinLeaveSummon`（fn）：場を離れることが確定した個体一覧について、カードを動かす直前の煌臨元カード召喚を1体ずつ処理する。
+
+## server/src/logic/keywords/kourinOriginEffect.ts
+
+- `KourinOriginCountAsEffect`（型）
+- `KourinOriginDiscardedEffect`（型）
+- `findKourinOriginCountAsEffect`（fn）：破棄される前に「N枚分として扱う」効果（BS40-XX01-1）を探す。コストとしての破棄は対象外（BS40_PLAN_blue.md）
+- `notifyKourinOriginDiscarded`（fn）：破棄された後に発揮する煌臨元カード自身の効果（BS40-RV004-1）を派生として積む。コストとしての破棄も含む
 
 ## server/src/logic/keywords/kyoshu.ts
 
@@ -2068,10 +2136,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `OpenedByEntry`（型）
 - `OpenedByKeywordEntry`（型）
+- `OpenedByKeywordLabelEntry`（型）
 - `OpenedBySourceEntry`（型）
 - `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 - `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
 - `openedBySourceEntries`（fn）：オープンしたカードが持つ openedBy のうち、発生源のカード名（namesAs を含む）・持ち主の条件を満たすもの（BS38-002・006。Q6095・Q6105）
+- `openedByKeywordLabelEntries`（fn）：オープンしたカードが持つ openedBy のうち、キーワード効果名に指定語を含むもの（BS40-005。Q6362）
+- `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `KeywordRevealCostModResult`（型）
 - `resolveKeywordRevealCostMod`（fn）：N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
@@ -2344,6 +2415,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordTargets`（fn）：直前に疲労させた個体（カードは動かないので lastMoved とは別に instanceId で持つ）
 - `recordMagicUse`（fn）：このターンのマジック使用（回数は magicRestriction 用、カードIDは26系「このターンに【X】を持つマジックカードを使用していたなら」用）
 - `recordMagicUsed`（fn）
+- `recordAccelUsed`（fn）：このターンの手札【アクセル】使用回数（F15。BS40-064 Lv2「お互い、ターンに1回しか手札の【アクセル】を使用できない」用）
 - `lastTargetsOf`（fn）
 - `recordLifeLost`（fn）
 
@@ -2381,7 +2453,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `suspendReturnMoveOrderIfNeeded`（fn）：待機時誘発の解決後に、まだ戻す待機に残っているカードが2枚以上あれば戻される側へ順番を聞く（Q29480）
 - `applyReturnMoveOrderChoice`（fn）
 - `returnBurstToDeckBottom`（fn）：セット中のバーストを非公開のまま（カード名を出さず）持ち主のデッキの一番下へ戻す（BS34-079-2）
-- `moveReturnedNexusIfNexus`（fn）：戻す待機のネクサスなら実際にデッキの下へ移して true を返す（移動手順は returnNexusToDeckBottom と揃える）
+- `moveReturnedNexusIfNexus`（fn）：戻す待機のネクサスなら実際にデッキの上/下へ移して true を返す（移動手順は returnNexusToDeckTop / Bottom と揃える）
 
 ## server/src/logic/revive.ts
 
@@ -2517,6 +2589,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonFreeFromTrashIndex`（fn）：summonFromTrashFree 共通の召喚実行部：summonFreeFromHandIndexのトラッシュ版。
 - `fchangeCostAs`（fn）：summon{from:"hand"} の候補判定（色・系統・コスト等の絞り込み＋payCost指定時の支払い可否）。
 - `summonFromHandFreeCandidateMatches`（fn）
+- `summonFreeFromKourinOrigin`（fn）：煌臨元カードをコストを支払わずに召喚する（N1 dest:"summonFree"）。
 
 ## server/src/logic/summonCores.ts
 
@@ -2832,6 +2905,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `SummonedFrom`（型）
 - `SummonThisTurnRecord`（型）：このターンに召喚したカード1枚の記録（#1812）。場を離れても残るので、
+- `KourinThisTurnRecord`（型）：このターンに《煌臨》で重ねたカード1枚の記録（#1914）。重ねた時点で積み、
 - `CardInstance`（型）：盤面インスタンス（可変）。data.md 6.2 に対応
 - `WaitingState`（型）：kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 - `DerivedDestroy`（型）：効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
@@ -2958,6 +3032,23 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KEYWORD_GRANT_COMMON_AXES`（const）：kind:"keywordGrant" の軸。付与先の絞り込み・発揮条件は
 - `KEYWORD_GRANT_AXES`（const）
 - `TIMED_KEYWORD_AXES`（const）：期間つき付与（timedContent の type:"keyword"）の軸。colors を読むのは
+
+## server/src/types/kourin.ts
+
+- `KourinSoulPrinted`（型）：印刷された[ソウルコア]の払い方。「トラッシュに置くことで」／「ゲームから除外することで」
+- `KourinOnto`（型）：印刷された重ねる先の種類。本文「対象の自分のスピリット／アルティメットに手札から重ねる」で決まる。
+- `KourinMode`（型）：その回の重ね方。手札から押す《煌臨》も効果による《煌臨》も、全部書いて手順関数へ渡す
+- `KOURIN_MODE_AS_PRINTED`（const）：通常の手札からの《煌臨》の重ね方（全部印刷どおり）
+- `KourinOntoGrant`（型）：重ねる先の許可（§4.2）。ネクサス・スピリット状態のブレイヴへは、許可が無ければ重ねられない。
+- `KourinTargetCostAs`（型）：《煌臨》するとき、重ねる先のこのスピリットをコストNにできる（F4。BS40-004等）。
+
+## server/src/types/kourinOrigin.ts
+
+- `KourinOriginCount`（型）：何枚動かすか。exact＝ちょうど／upTo＝N枚まで／all＝すべて／any＝好きなだけ
+- `KourinOriginHost`（型）：だれの下から。self＝発生源自身／ownAll＝自分の【煌臨中】のスピリットすべて／
+- `KourinOriginSource`（型）
+- `KourinOriginDest`（型）
+- `MoveKourinOriginAction`（型）
 
 ## server/src/types/lifeGuard.ts
 

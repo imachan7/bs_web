@@ -4,7 +4,7 @@
 // ここは解決中の効果の記録（currentEffectSource）を渡す薄い包みと、場に残る処理（副作用）だけ
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
-import { effectActiveAtLevel } from "../../../shared/rules/level"
+import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
 import type { CardInstance, GameState, PlayerId } from "../type"
@@ -26,7 +26,7 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
     const level = currentLevel(target).level
     for (const effect of getCard(target.cardId).effects) {
         if (effect.kind !== "reviveOnDestroy" || effect.alsoOnReturn !== true || effect.scope !== "self") continue
-        if (!effectActiveAtLevel(effect.levels, level)) continue
+        if (!entryActive(state, ownerPid, target, effect, level)) continue
         // cost が無い形（PX13 共通）は無償で残る。discardUnderOne 以外のコスト形は戻しでは払えないので不発
         if (effect.cost !== undefined && effect.cost.discardUnderOne !== true) continue
         if (effect.cost?.discardUnderOne === true && (target.underCards?.length ?? 0) < 1) continue

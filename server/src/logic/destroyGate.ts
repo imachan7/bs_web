@@ -138,7 +138,7 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
     if (q.cause === "effect" && timedContentsOn(state, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
     if (hasIndestructibleConstraint(state, q.ownerPid, q.target)) return "破壊されない"
-    if (q.cause === "effect" && q.actorPid !== undefined && q.actorPid !== q.ownerPid && hasDestroyImmunity(state, q.ownerPid, q.target, q.sourceType)) {
+    if (q.cause === "effect" && q.actorPid !== undefined && hasDestroyImmunity(state, q.ownerPid, q.target, q.sourceType, q.actorPid)) {
         return "破壊耐性"
     }
     if (getCard(q.target.cardId).type !== "nexus") return null

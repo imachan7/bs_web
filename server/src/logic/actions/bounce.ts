@@ -24,7 +24,9 @@ import { withBounceBraveCantRemain } from "../bounce"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kourin"
+import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
+import { returnEachKindToDeckTop } from "./returnEachKind"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -951,7 +953,7 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 }
 
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
+    action.eachKinds !== undefined ? returnEachKindToDeckTop(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
     action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
@@ -1285,6 +1287,12 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                 returnNexusToHand(state, owner, self.instanceId)
                 return
             }
+            if (self.waiting?.kourinLeaveDone !== true && self.bunshinOf === undefined && (self.kourinOrigins?.length ?? 0) > 0) {
+                if (runKourinLeaveSummon(state, [{ pid: owner, instanceId: self.instanceId, byOpponentEffect: false }])) {
+                    pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self.instanceId, action: { type: "return", to: "hand", target: "self", count: 1 }, actorPid: owner, ...(sourceName !== undefined ? { sourceName } : {}) }])
+                    return
+                }
+            }
             const redirected = bounceRedirectToDeckBottom(state, owner, self)
             if (leaveField(state, owner, self, false)) {
                 detachBravesOnLeave(state, owner, self, false, "hand") // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1。残さないなら手札へ §6.3.2）
@@ -1330,6 +1338,12 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
         const player = state.players[owner]
         // returnDestroyedSelfToHand と同じ形：破壊待機状態ならそこからデッキトップへ、既にトラッシュならそこから
         if (isTrashWaiting(self)) {
+            if (self.waiting?.kourinLeaveDone !== true && self.bunshinOf === undefined && (self.kourinOrigins?.length ?? 0) > 0) {
+                if (runKourinLeaveSummon(state, [{ pid: owner, instanceId: self.instanceId, byOpponentEffect: false }])) {
+                    pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self.instanceId, action: { type: "return", to: "deckTop", target: "self", count: 1 }, actorPid: owner, ...(ctx.sourceName !== undefined ? { sourceName: ctx.sourceName } : {}) }])
+                    return
+                }
+            }
             if (leaveField(state, owner, self, false)) {
                 detachBravesOnLeave(state, owner, self, false, "deckTop")
             }

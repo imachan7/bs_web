@@ -17,6 +17,7 @@ import type {
     Phase,
     PlayerId,
     TimedRecord,
+    KourinThisTurnRecord,
     SummonThisTurnRecord,
 } from "../server/src/type"
 import type { MonthDay } from "./rules/dateRange"
@@ -72,12 +73,14 @@ export interface Board {
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。両陣営に効く
     attacksThisTurn: number
     magicUsedThisTurn: Record<PlayerId, number>
+    accelUsedThisTurn: Record<PlayerId, number>
     lifeLostThisTurn?: Partial<Record<PlayerId, true>> // 手札からの召喚条件（flashSummonFromHand.condition）をクライアントも読む
     oppSpiritRemovedByEffectThisTurn?: Partial<Record<PlayerId, string[]>> // AuraCondition.ownEffectVanishedOpponentSpirit（公開情報。GameState と同じ）
     ownSpiritDestroyedByOwnEffectColors?: Partial<Record<PlayerId, Color[]>> // selfSummonCost.condition.ownEffectDestroyedOwnSpirit（破壊は公開情報）
     selfSummonCostUsedNames?: Partial<Record<PlayerId, string[]>> // selfSummonCost.oncePerTurnName：このターンに注記のコストで召喚したカード名
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // selfSummonCost.condition.ownMagicUsedThisTurn をクライアントの軽減計算も読む（使用済みマジックは公開情報）
     summonsThisTurn?: Partial<Record<PlayerId, SummonThisTurnRecord[]>> // このターンに召喚したカードの記録（#1812。ターンに1枚しか召喚できない制限を画面とサーバーで同じに数える）
+    kourinsThisTurn?: Partial<Record<PlayerId, KourinThisTurnRecord[]>> // このターンに《煌臨》で重ねたカードの記録（#1914。step 条件 ownKourinThisTurn を画面とサーバーで同じに読む）
     oncePerStepMagicFreeUsed?: string[] // magicFreeGrant.oncePerStep：このステップに無償化を使い切った発生源の instanceId（ステップ終了でリセット）
     keishoExcludedCardIds?: string[] // 直近の召喚・マジック使用の《継召》で除外したカード（除外は公開の出来事。ownKeishoExcludedTeamAtLeast の判定材料。#1529）
     // pay 成立判定（shared/rules/payResolve.ts）が読む公開情報（#1529 PR2）。

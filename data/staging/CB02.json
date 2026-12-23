@@ -1,0 +1,3155 @@
+[
+ {
+  "cardId": "CB02-001",
+  "name": "アグモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "成長期",
+   "爬獣",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「成熟期」/「完全体」を持つスピリットカード1枚を手札に加える。\n自分のカード名：「ガブモン」がいるとき、手札に加えるカードを2枚にする。\n残ったカードは破棄する。\nLv2･Lv3【進化：赤】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ赤のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-002",
+  "name": "ピヨモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "成長期",
+   "空牙",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のネクサス1つを破壊する。\nLv2【進化：赤】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ赤のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-003",
+  "name": "バードラモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "成熟期",
+   "空牙",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2【超進化：赤】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ赤のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "CB02-004",
+  "name": "グレイモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "成熟期",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv2･Lv3【超進化：赤】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ赤のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-005",
+  "name": "メラモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "成熟期",
+   "幽魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP7000以下の相手のスピリット1体を破壊する。\nLv1･Lv2\nこのスピリットの色とシンボルは紫としても扱う。\nLv2【超進化：赤/紫】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ赤/紫のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-006",
+  "name": "レオモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "成熟期",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nBP10000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、自分の手札にある系統：「究極体」を持つカード1枚を、条件を無視して、このスピリットに《煌臨》できる。\nLv2【超進化：コスト5以上】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つコスト5以上のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-007",
+  "name": "パロットモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "green",
+   "green"
+  ],
+  "family": [
+   "完全体",
+   "空牙",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP5000以下の相手のスピリット1体を破壊できる。\nこの効果で破壊したとき、ボイドからコア2個をこのスピリットに置く。"
+ },
+ {
+  "cardId": "CB02-008",
+  "name": "スカルグレイモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "完全体",
+   "地竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット3体のコア1個ずつを相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\nBP7000以下の相手のスピリット3体を破壊する。"
+ },
+ {
+  "cardId": "CB02-009",
+  "name": "メタルグレイモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "完全体",
+   "地竜",
+   "機竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP12000以下の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nBP10000以下の相手のスピリット1体を破壊できる。\nそうしたとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "CB02-010",
+  "name": "ピコデビモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "成長期",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2【進化：紫】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ紫のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-011",
+  "name": "ガブモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "成長期",
+   "爬獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「成熟期」/「完全体」を持つスピリットカード1枚を手札に加える。\n自分のカード名：「アグモン」がいるとき、オープンするカードを3枚にする。\n残ったカードは破棄する。\nLv2･Lv3【進化：紫】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ紫のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-012",
+  "name": "ガルルモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "成熟期",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2【超進化：紫】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ紫のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置くことで、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "CB02-013",
+  "name": "オーガモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "成熟期",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超進化：紫】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ紫のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-014",
+  "name": "デビモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "成熟期",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにあるカード名：「デビモン」以外の系統：「成長期」/「成熟期」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3【超進化：紫】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ紫のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-015",
+  "name": "パンプモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "完全体",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n相手のスピリットすべてのコアを、それぞれ1個になるように相手のリザーブに置く。\nこのターンの間、コアが1個の相手のスピリットのアタックでは、自分のライフは減らない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n自分のカード名：「ゴツモン」がいるとき、自分はデッキから2枚ドローする。"
+ },
+ {
+  "cardId": "CB02-016",
+  "name": "レディーデビモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "完全体",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n疲労状態の相手のスピリット1体を破壊できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv2･Lv3『お互いのアタックステップ』\n自分のスピリットが相手の効果でフィールドを離れるとき、相手のスピリットのコア1個を相手のトラッシュに置く。"
+ },
+ {
+  "cardId": "CB02-017",
+  "name": "ワーガルルモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "完全体",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n相手のスピリットのコア2個を相手のリザーブに置く。\nLv2･Lv3『自分のアタックステップ』\n相手のスピリットが消滅したとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "CB02-018",
+  "name": "ヴァンデモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "完全体",
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「完全体」を持つ自分のスピリットがアタックしたとき、相手は、相手のスピリットのコア1個を相手のトラッシュに置かなければブロックできない。\nLv2･Lv3『このスピリットのアタック時』\n自分は、相手の手札1枚を内容を見ないで破棄できる。\nこの効果でマジックカードを破棄したとき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB02-019",
+  "name": "ヴェノムヴァンデモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 10,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "究極体",
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 13000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：紫＆完全体》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリット/アルティメットのコア3個を相手のトラッシュに置く。\nLv2･Lv3『自分のアタックステップ』\n自分の紫のスピリットがアタックしたとき、相手は、相手のスピリットのコア1個を相手のトラッシュに置かなければブロックできない。"
+ },
+ {
+  "cardId": "CB02-020",
+  "name": "テントモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "成長期",
+   "殻虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2【進化：緑】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ緑のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-021",
+  "name": "パルモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "成長期",
+   "樹魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「成熟期」/「完全体」を持つ緑のスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2【進化：緑】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ緑のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-022",
+  "name": "ウッドモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "成熟期",
+   "樹魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n【進化】で召喚されたとき、自分の手札すべて(最低1枚)を破棄することで、相手の手札1枚につき、自分はデッキから1枚ドローする。\nLv2･Lv3【超進化：緑】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ緑のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-023",
+  "name": "トゲモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "成熟期",
+   "樹魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のスピリット1体を疲労させ、ボイドからコア1個をこのスピリットに置く。\nLv2【超進化：緑】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ緑のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-024",
+  "name": "カブテリモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "成熟期",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\n相手のスピリット1体を疲労させる。\nLv1･Lv2【超進化：緑】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ緑のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット1体をデッキの上に戻す。"
+ },
+ {
+  "cardId": "CB02-025",
+  "name": "ジュレイモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "完全体",
+   "樹魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット3体を疲労させる。\nLv2･Lv3『このスピリットの破壊時』\nこのスピリット以外のスピリット1体を疲労させることで、このスピリットは同じ状態でフィールドに残る。"
+ },
+ {
+  "cardId": "CB02-026",
+  "name": "ピノッキモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "究極体",
+   "樹魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：紫/緑＆完全体》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\n疲労状態の相手のスピリット/アルティメットすべてを好きな順番でデッキの下に戻す。\nLv2\nフラッシュ『このスピリットのアタック時』\n3コスト支払うことで、このターンの間、系統：「究極体」を持つ自分のスピリットすべてのシンボルを、緑のシンボル2つにする。"
+ },
+ {
+  "cardId": "CB02-027",
+  "name": "ゴツモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "成長期",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「成熟期」/「完全体」を持つ白のスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2･Lv3【進化：白】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ白のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-028",
+  "name": "ハグルモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "成長期",
+   "動器"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリット以外の系統：「成長期」を持つ自分のスピリットに置く。\nLv2【進化：白】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ白のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-029",
+  "name": "タンクモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "成熟期",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻すことができる。\nLv2【超進化：白】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ白のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-030",
+  "name": "メカノリモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "成熟期",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\nこのスピリットをBP+5000する。\nLv1･Lv2【超進化：白】『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ白のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。"
+ },
+ {
+  "cardId": "CB02-031",
+  "name": "ベーダモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "完全体",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n相手のネクサス1つを手札に戻すことができる。\nそうしたとき、ボイドからコア2個を自分のスピリットに置く。\nLv2『自分のエンドステップ』\n系統：「完全体」を持つ自分のスピリットすべてを回復させる。"
+ },
+ {
+  "cardId": "CB02-032",
+  "name": "メガドラモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "完全体",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP8000以下の相手のスピリットすべてを手札に戻す。\nLv1･Lv2【重装甲：赤/紫/緑】\nこのスピリットは、相手の赤/紫/緑のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "CB02-033",
+  "name": "アンドロモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "完全体",
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットと系統：「成熟期」を持つ自分のスピリットすべてに“【重装甲：紫/白】このスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を手札に戻すことができる。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットはブロックされない。"
+ },
+ {
+  "cardId": "CB02-034",
+  "name": "もんざえモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "完全体",
+   "巨獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「成長期」/「成熟期」/「完全体」を持つ相手のスピリット1体ずつを手札に戻す。\nLv2･Lv3【重装甲：黄/青】\nこのスピリットは、相手の黄/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "CB02-035",
+  "name": "ムゲンドラモン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "究極体",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 13000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：紫/白＆完全体》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリット2体を好きな順番でデッキの上に戻す。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nバトル終了時、自分のデッキを上から1枚オープンできる。\nそのカードが系統：「完全体」を持つスピリットカードのとき、コストを支払わずに召喚できる。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "CB02-036",
+  "name": "メタルエテモン",
+  "type": "spirit",
+  "colors": [
+   "white",
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "究極体",
+   "道化",
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：完全体》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\n最もコアの多いスピリット1体をデッキの下に戻す。\nLv2『このスピリットの破壊時』\nこのスピリットは手札に戻る。"
+ },
+ {
+  "cardId": "CB02-037",
+  "name": "パタモン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "成長期",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「成熟期」/「完全体」を持つ黄のスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2【進化：黄】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-038",
+  "name": "プロットモン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "成長期",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの破壊時』\n相手のスピリット1体を疲労させることで、このスピリットは疲労状態でフィールドに残る。\nLv2･Lv3【進化：黄】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-039",
+  "name": "テイルモン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "成熟期",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、自分のデッキを上から1枚オープンできる。\nそのカードが系統：「完全体」を持つスピリットカードのとき、ボイドからコア1個を自分のライフに置く。\nオープンしたカードは手札に加える。\nLv2･Lv3【超進化：黄】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-040",
+  "name": "ユニモン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "成熟期",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超進化：黄】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったスピリットを破壊する。"
+ },
+ {
+  "cardId": "CB02-041",
+  "name": "エンジェモン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "成熟期",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-6000する。\nまたは、系統：「呪鬼」/「夜族」を持つ相手のスピリット1体をBP-12000する。\nこれらの効果でBP0になったとき破壊する。\nLv2･Lv3【超進化：黄】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-042",
+  "name": "ウィザーモン",
+  "type": "spirit",
+  "colors": [
+   "yellow",
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "yellow"
+  ],
+  "family": [
+   "成熟期",
+   "魔人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n自分の手札にあるカード名：「テイルモン」/「エンジェウーモン」1枚を、コストを支払わずに召喚できる。\nLv2【超進化：紫/黄】『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ紫/黄のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-043",
+  "name": "ピエモン",
+  "type": "spirit",
+  "colors": [
+   "yellow",
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "究極体",
+   "魔人",
+   "四道"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：紫/黄＆完全体》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果を4回発揮し、BP0になったスピリットすべてを好きな順番でデッキの下に戻す。\nLv2･Lv3『お互いのアタックステップ』\n相手のスピリットすべてのLv2BPを1000にする。"
+ },
+ {
+  "cardId": "CB02-044",
+  "name": "オタマモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "成長期",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2【進化：青】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『相手のメインステップ』\n相手は、コストを支払わずにスピリットカードを召喚できない。"
+ },
+ {
+  "cardId": "CB02-045",
+  "name": "ゴマモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "成長期",
+   "戦獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「成熟期」/「完全体」を持つ青のスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2･Lv3【進化：青】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-046",
+  "name": "ゲコモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "成熟期",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\nお互い、手札の【アクセル】を使用できない。\nLv2【超進化：青】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-047",
+  "name": "イッカクモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "成熟期",
+   "戦獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超進化：青】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。\nLv3『このスピリットのアタック時』\n相手のデッキを上から3枚破棄する。\nこの効果でマジックカード/【アクセル】を持つスピリットカードが破棄されたとき、コスト5以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB02-048",
+  "name": "シードラモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "成熟期",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト5以下の相手のスピリット1体を破壊できる。\nそうしたとき、このスピリットは次の『自分のリフレッシュステップ』で回復できない。\nLv2【超進化：青】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-049",
+  "name": "ホエーモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "完全体",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n相手の『このスピリットの召喚時』効果は発揮されない。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\nブレイヴのコストを無視して、コスト6以下の相手のスピリットすべてを破壊する。\nLv3『相手のアタックステップ』\nコスト5以下の相手のスピリットのアタックでは、自分のライフは減らない。"
+ },
+ {
+  "cardId": "CB02-050",
+  "name": "メガシードラモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "完全体",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト6以下の相手のスピリット1体を破壊する。\nLv2【強襲：2】『このスピリットのアタック時』\nこのスピリットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復する。"
+ },
+ {
+  "cardId": "CB02-051",
+  "name": "トノサマゲコモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "完全体",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n相手の『このスピリットの召喚時』効果は発揮されない。\nLv2･Lv3『お互いのアタックステップ』\nお互い、手札の【アクセル】を使用できない。\nLv3『お互いのアタックステップ』\nお互い、手札のマジックカードを使用できない。"
+ },
+ {
+  "cardId": "CB02-052",
+  "name": "メタルシードラモン",
+  "type": "spirit",
+  "colors": [
+   "blue",
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "究極体",
+   "海首",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：白/青＆完全体》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨/アタック時』\nブレイヴのコストを無視して、このスピリットのコスト以下の相手のスピリット/アルティメット1体を破壊する。\nLv2\nフラッシュ『お互いのアタックステップ』\n自分のネクサス1つを疲労させることで、系統：「究極体」を持つ自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "CB02-053",
+  "name": "ケラモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "成長期",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "手札にあるこのカードの色を無色として扱う。\nLv1･Lv2『このスピリットの破壊時』\n自分はデッキから1枚ドローできる。\nそうしたとき、ターンに1回、このスピリットは同じ状態でフィールドに残る。\nLv2【超進化：「インフェルモン」】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つカード名に「インフェルモン」を含むスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-054",
+  "name": "スカモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [],
+  "family": [
+   "成熟期",
+   "幽魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超進化：コスト6】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つコスト6のスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-055",
+  "name": "ヌメモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [],
+  "family": [
+   "成熟期",
+   "幽魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1【超進化：コスト5】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つコスト5のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2【超進化：巨獣】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」と「巨獣」を持つスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-056",
+  "name": "クリサリモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "成熟期",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "手札にあるこのカードの色を無色として扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるカード名：「インフェルモン」/「ディアボロモン」すべてを手札に戻す。\nLv2【超進化：「インフェルモン」】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つカード名に「インフェルモン」を含むスピリットカード1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB02-057",
+  "name": "インフェルモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "完全体",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "手札にあるこのカードの色を無色として扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットのコア2個を相手のリザーブに置く。\nLv1･Lv2･Lv3\nこのスピリットは相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\n相手のスピリットが【進化】/【超進化】するとき、相手は、そのスピリットのコア1個を相手のトラッシュに置かなければならない。"
+ },
+ {
+  "cardId": "CB02-058",
+  "name": "エテモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "完全体",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットにはカード名に「エテモン」を含むカードしか《煌臨》できない。\nLv1･Lv2『このスピリットのアタック時』\n系統：「完全体」を持つ相手のスピリット1体をデッキの上に戻せる。\nそうしたとき、相手は、手札にある系統：「成熟期」を持つスピリットカード1枚を召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。"
+ },
+ {
+  "cardId": "CB02-059",
+  "name": "アポカリモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 10,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "究極体",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 13000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：究極体》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手の手札すべてを破棄する。\nその後、破棄したカード1枚につき、相手はデッキから1枚ドローできる。\nLv2･Lv3\n系統：「究極体」を持つコスト8の自分のスピリット1体につき、このスピリットに紫のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "CB02-060",
+  "name": "ディアボロモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 10,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "究極体",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 16000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：「インフェルモン」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカードはデッキに何枚でも入れることができる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分の手札にあるカード名：「ディアボロモン」を、コストを支払わずに好きなだけ召喚する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから2枚ドローし、相手のスピリットのコア2個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB02-061",
+  "name": "デジタマ",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードはデッキに何枚でも入れることができる。\nLv1･Lv2『自分のメインステップ』\n自分が系統：「成長期」を持つスピリットカードを召喚するとき、このネクサスのシンボルは、紫/緑/白/黄/青としても扱う。\nLv2\n系統：「成熟期」/「完全体」/「究極体」を持つ自分のスピリットが相手によって破壊されたとき、このネクサスを破壊することで、そのスピリットを手札に戻す。"
+ },
+ {
+  "cardId": "CB02-062",
+  "name": "ファイル島",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 2,
+  "reduction": [],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\n自分が系統：「成熟期」を持つスピリットカードを召喚するとき、このネクサスのシンボルは、赤/紫/白/黄/青としても扱う。\nLv2『自分のアタックステップ』\n自分のスピリットが【超進化】したとき、ボイドからコア1個を自分のスピリットに置く。"
+ },
+ {
+  "cardId": "CB02-063",
+  "name": "デジヴァイス",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ開始時』\n系統：「成長期」を持つ自分のスピリットがいるとき、このネクサスを疲労させることで、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\n系統：「成熟期」を持つ自分のスピリットがアタックしたとき、自分のトラッシュにある系統：「完全体」/「究極体」を持つスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "CB02-064",
+  "name": "ムゲンマウンテン",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n自分の紫のスピリットが【進化】したとき、相手のスピリットのコア1個を相手のリザーブに置く。\nLv2\n系統：「成熟期」/「完全体」/「究極体」を持つ自分の紫のスピリットすべてのLvコストを-1する。\nただし、Lvコストは0にならない。"
+ },
+ {
+  "cardId": "CB02-065",
+  "name": "スパイラルマウンテン",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「完全体」/「究極体」を持つ自分のスピリットがアタックしたとき、自分はデッキから1枚ドローする。\nLv2\n自分が《煌臨》でカード名：「ピノッキモン」、「ムゲンドラモン」、「ピエモン」、「メタルシードラモン」を重ねるとき、条件を《緑/白/黄/青＆完全体》にできる。"
+ },
+ {
+  "cardId": "CB02-066",
+  "name": "ガイアフォース",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\nブレイヴの「BP+」を無視して、BP10000以下の相手のスピリット1体を破壊する。\nさらに、カード名に「グレイモン」を含む自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "CB02-067",
+  "name": "ナイトレイド",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット3体のコア1個ずつを相手のリザーブに置く。\nこの効果で消滅したスピリット1体につき、自分はデッキから1枚ドローする。\nカード名に「ヴァンデモン」を含む自分のスピリットがいるとき、コアを置く場所を相手のトラッシュにする。"
+ },
+ {
+  "cardId": "CB02-068",
+  "name": "シャドーウィング",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット2体を、相手が疲労させる。\nさらに、このターンの間、系統：「完全体」を持つ自分のスピリット1体は、系統：「成長期」/「成熟期」/「完全体」を持つ相手のスピリットからブロックされない。"
+ },
+ {
+  "cardId": "CB02-069",
+  "name": "グレイソード",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このマジックカードが相手の「デッキ破棄効果」で破棄されるとき、このターンの間、自分のデッキは破棄されず、このマジックカードは、トラッシュに置くかわりに、手札に加える。\nフラッシュ：\n相手のスピリット1体をデッキの上に戻す。\nこの効果でスピリットをデッキの上に戻したとき、このターンの間、系統：「完全体」/「究極体」を持つ相手のスピリットのアタックでは、自分のライフは減らない。"
+ },
+ {
+  "cardId": "CB02-070",
+  "name": "ヘブンズナックル",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\nLv2の相手のスピリットすべてか、Lv3の相手のスピリットすべてを疲労させる。\nさらに、カード名に「エンジェモン」を含む自分のスピリット1体を手札に戻すことで、系統：「呪鬼」/「夜族」を持つ相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB02-071",
+  "name": "アルティメットストリーム",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\nブレイヴのコストを無視して、コスト5/6の相手のスピリット1体ずつを破壊する。\nさらに、系統：「究極体」を持つ自分のスピリットがいるとき、ブレイヴのコストを無視して、コスト7の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB02-X01",
+  "name": "ウォーグレイモン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "white"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "究極体",
+   "竜人",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：赤/白＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nブレイヴの「BP+」を無視して、BP合計15000まで相手のスピリット/アルティメットを好きなだけ破壊する。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、自分のトラッシュにある[ソウルコア]をこのスピリットに置くことで、相手のライフのコア1個をボイドに置く。"
+ },
+ {
+  "cardId": "CB02-X02",
+  "name": "ガルダモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "完全体",
+   "獣頭",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが赤のスピリットカードのとき、このターンの間、このスピリットに赤のシンボル1つを追加する。\nオープンしたカードは手札に加える。\nLv3『このスピリットのアタック時』\nバトル終了時、自分の手札にある赤のカード2枚を破棄することで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "CB02-X03",
+  "name": "メタルガルルモン",
+  "type": "spirit",
+  "colors": [
+   "purple",
+   "white"
+  ],
+  "cost": 9,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [
+   "究極体",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 14000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：紫/白＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nこのスピリットは相手の効果で破壊されない。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット/リザーブのコア2個を相手のトラッシュに置くことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "CB02-X04",
+  "name": "アトラーカブテリモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "完全体",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\n相手のスピリット2体を疲労させる。\nまたは、疲労状態の相手のスピリット2体を手札に戻す。\nLv2『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、系統：「完全体」を持つ自分のスピリット1体につき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB02-X05",
+  "name": "リリモン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "完全体",
+   "樹魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nボイドからコア2個を自分のスピリットに置き、ターンに1回、このスピリットは回復する。\nLv2･Lv3【旋風：1】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2･Lv3\n自分の緑のスピリットすべてのコアは、相手の効果で取り除かれない。"
+ },
+ {
+  "cardId": "CB02-X06",
+  "name": "エンジェウーモン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "完全体",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nLv1の相手のスピリットすべてを手札に戻す。\nこの効果で手札に戻したスピリット1体につき、ボイドからコア1個を自分のライフに置く。\nLv1･Lv2･Lv3\n系統：「天霊」を持つ自分のスピリットが相手の効果でフィールドを離れるとき、自分のライフのコアを好きなだけ、それらのスピリットに置ける。\nこの効果でコアを置いたスピリットは同じ状態でフィールドに残る。"
+ },
+ {
+  "cardId": "CB02-X07",
+  "name": "ホーリーエンジェモン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "完全体",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nボイドからコア1個を自分のライフに置き、このターンの間、相手のスピリット/アルティメット1体をBP-12000する。\nこの効果でBP0になったとき破壊する。\nLv2･Lv3\nこのスピリットのコアは、相手の効果で取り除かれない。\nLv3『このスピリットのアタック時』\nブロックした相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB02-X08",
+  "name": "ズドモン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "完全体",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【大粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLv1につき5枚破棄し、バースト効果を持つカードが破棄されたとき、相手のスピリット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\n系統：「完全体」/「究極体」を持つ自分のスピリットの効果で破壊したスピリットの効果は発揮されない。"
+ },
+ {
+  "cardId": "CB02-XX01",
+  "name": "オメガモン",
+  "type": "spirit",
+  "colors": [
+   "white",
+   "red"
+  ],
+  "cost": 10,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "究極体",
+   "戦騎"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 17000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 21000
+   }
+  ],
+  "symbol": [
+   "white",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：煌臨中》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊し、ターンに1回、このスピリットは回復する。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\nこのスピリットの《煌臨》を持つコスト9の煌臨元カード1枚を破棄することで、相手のライフのコア2個までを相手のトラッシュに置く。"
+ }
+]

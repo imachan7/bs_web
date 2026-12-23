@@ -108,12 +108,12 @@ console.log("=== 5. 038-1：回復状態のアーシアは相手のスピリッ�
     const s = game("u11-038-imm-ok")
     const asia = put(s, "p1", ASIA, 1)
     assert(!asia.isRested, "置いた直後は回復状態")
-    assert(hasDestroyImmunity(s, "p1", asia, "spirit") === true, "回復状態なら相手スピリットの破壊を受けない")
-    assert(hasDestroyImmunity(s, "p1", asia, "magic") === true, "回復状態なら相手マジックの破壊を受けない")
-    assert(hasDestroyImmunity(s, "p1", asia, "nexus") === false, "ネクサスの効果の破壊は防げない")
-    assert(hasDestroyImmunity(s, "p1", asia, "ultimate") === false, "アルティメットの効果の破壊は防げない")
+    assert(hasDestroyImmunity(s, "p1", asia, "spirit", "p2") === true, "回復状態なら相手スピリットの破壊を受けない")
+    assert(hasDestroyImmunity(s, "p1", asia, "magic", "p2") === true, "回復状態なら相手マジックの破壊を受けない")
+    assert(hasDestroyImmunity(s, "p1", asia, "nexus", "p2") === false, "ネクサスの効果の破壊は防げない")
+    assert(hasDestroyImmunity(s, "p1", asia, "ultimate", "p2") === false, "アルティメットの効果の破壊は防げない")
     asia.isRested = true
-    assert(hasDestroyImmunity(s, "p1", asia, "spirit") === false, "疲労状態なら破壊される")
+    assert(hasDestroyImmunity(s, "p1", asia, "spirit", "p2") === false, "疲労状態なら破壊される")
 }
 
 console.log("=== 6. 038-2：詩姫/調査員3体でドロー+1・重複しない ===")

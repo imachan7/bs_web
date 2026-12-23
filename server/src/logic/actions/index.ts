@@ -9,6 +9,7 @@ import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { handSwapWithFieldInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
+import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import battleFlow from "./battleFlow"
 import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
@@ -68,6 +69,7 @@ import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
 import kourinHandlers from "../keywords/kourin"
+import kourinLeaveSummonHandlers from "../keywords/kourinLeaveSummon"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
@@ -141,6 +143,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...forcedBlock,
     ...underCards,
     ...kourinHandlers,
+    ...kourinLeaveSummonHandlers,
     ...fieldMagic,
     ...extraTurn,
     ...returnAllToDeckBottom,
@@ -149,6 +152,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
+    resolveCoreStepReplace: resolveCoreStepReplaceHandler,
 }
 
 export default ACTION_HANDLERS

@@ -1058,7 +1058,8 @@
      3
     ],
     "target": "self",
-    "against": "destroy"
+    "against": "destroy",
+    "by": "opponent"
    },
    {
     "id": "BS27-013-e1b",

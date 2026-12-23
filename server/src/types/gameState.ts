@@ -2,7 +2,7 @@
 import type { EffectAction, IfCond } from "./effectAction"
 import type { DeclaredBurst, PendingChoice, ResumeFrame } from "./choice"
 import type { MonthDay } from "../../../shared/rules/dateRange"
-import { PlayerId, Phase, Color, CardType, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, SummonThisTurnRecord } from "../type"
+import { PlayerId, Phase, Color, CardType, Keyword, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, KourinThisTurnRecord, SummonThisTurnRecord } from "../type"
 
 // 合体スピリットが場を離れたとき、残さないブレイヴの行き先（合体していたスピリットと同じ領域）
 export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom"
@@ -57,7 +57,7 @@ export interface GameState {
     lastBattleDestroyedCardId?: string // トラッシュから探す用（インスタンスは破壊後に消える）
     lastBattleDestroyedInstanceId?: string // 直前のバトル解決でBP比較により破壊された側の instanceId
     // （action:"battleLoserCoresToVoid" が読む。破壊待機中＝コアがまだ乗っている間に呼ぶ前提。BS10-065 ヘッジボルグ）
-    revealedCards?: { pid: PlayerId; cardIds: string[]; declaredSummons?: { index: number; exhausted?: true }[] } // 「デッキを上からN枚オープンする」の公開ゾーン（両者に見える一時領域）。declaredSummons は特定カード名の効果でオープン時に召喚宣言した位置（BS38-002・006。Q6095）
+    revealedCards?: { pid: PlayerId; cardIds: string[]; declaredSummons?: { index: number; exhausted?: true }[]; openedKeyword?: Keyword; withLifeCrushDone?: true } // 「デッキを上からN枚オープンする」の公開ゾーン（両者に見える一時領域）。declaredSummons は特定カード名の効果でオープン時に召喚宣言した位置（BS38-002・006。Q6095）。openedKeyword／withLifeCrushDone は効果名部分一致の openedBy（F23。BS40-005）をライフ減少と同時に解決するための控え
     // deckReveal が積み、手札に加える／デッキの下に戻す処理が終わったら消す。cardZone:"reveal" の選択元になる
     // 「手札1枚を破棄することで、その効果を受けない」（BS08竜騎集う円卓Lv2）の答え。
     // **1回の対象化につき1つ**だけ立ち、resume を解決し終えたら消える。
@@ -231,9 +231,11 @@ export interface GameState {
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（EffectDef.oncePerTurnByName の判定。2026-10-08 ユーザー確定）
     lifeLostThisTurn?: Partial<Record<PlayerId, true>> // このターンにライフが1以上減ったプレイヤー（26系「このターンに自分のライフが減っていたなら」）
     summonsThisTurn?: Partial<Record<PlayerId, SummonThisTurnRecord[]>> // このターンにそのプレイヤーが召喚したカードの記録（cardId・召喚元。スピリット・アルティメット・ブレイヴを通算し、ネクサス配置は数えない。BS31-091-1「ターンの最初に召喚されたとき」Q22674・Q22675 と、ターンに1枚しか召喚できない制限（#1812。場を離れても数える）が同じ記録を読む。召喚の合流点 fireSummonSequence と迂回経路で積み、ターンの始めに消す。公開情報なので GameView にも渡す）
+    kourinsThisTurn?: Partial<Record<PlayerId, KourinThisTurnRecord[]>> // このターンにそのプレイヤーが《煌臨》で重ねたカードの記録（重ねた時点で積み、維持コア不足で消滅しても残る。BS40-069-1・077-2「このターン、自分が《煌臨》していたとき」。summonsThisTurn と同じ場所・消え方で、ターンの始めに消す。公開情報なので GameView にも渡す。#1914）
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // このターンに各プレイヤーが使用したマジックのカードID（record.ts の recordMagicUsed）
     oncePerStepMagicFreeUsed?: string[] // magicFreeGrant.oncePerStep：このステップに無償化を使い切った発生源の instanceId（PhaseManager.endStepScoped でリセット）
     magicUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーがマジックを使用した回数（ターン終了でリセット。magicRestriction:"oncePerTurnAll"用。作戦参謀フォクシン）
+    accelUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが手札の【アクセル】を使用した回数（ターン終了でリセット。F15。BS40-064）
     coreGainCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の発生源の coreGainCap の対象となる配置で置いたコアの累計（サーバー内部のみ）
     millCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の効果でデッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の perTurn用。BS04侵されざる聖域Lv2。隠匿情報を含まないがGameViewには含めない＝サーバー内部のみで判定に使う）
     millCountThisTurnBrave?: Record<PlayerId, number> // millCountThisTurn のうちブレイヴの効果によるもの（millCap の sourceTypes 用）

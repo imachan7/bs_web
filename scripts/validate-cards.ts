@@ -81,8 +81,8 @@ const VALID_TRIGGERS = (() => {
 // 「このスピリットが回復するたび」「【転召】の対象になったとき」は印刷テキストが『』を
 // 使わないため、借りる／止める器の対象にもならない。
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
-    onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時"],
-    onKourin: ["煌臨時"],
+    onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時", "召喚/煌臨時"],
+    onKourin: ["煌臨時", "煌臨/アタック時"],
     onDeploy: ["配置時"],
     onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
     onDestroy: ["破壊時", "召喚/破壊時"],
@@ -194,6 +194,7 @@ const ACTION_BEARING_KINDS = new Set([
     "activated",
     "burst", // バーストエリアから発動する側のエントリ（levels概念が無く、貸与対象にもならない。BS14-110天災之禍風：同カードにlendSelfThisTurnを持つ）
     "handActivated", // 手札から使う側のエントリ（BS15-011ミーアバット）。発動側であって貸与対象ではない
+    "kourinOriginEffect", // 煌臨元カード自身の節（N2）。貸与対象ではない
     "openedBy", // オープンされたカード自身の節（#1563）。貸与対象ではない
 ])
 
@@ -764,7 +765,98 @@ function checkFilterAxes(
                 add(cardId, `${effectId} の battleLockWhileBattling の role が "${String(role)}"（"attacker" | "blocker" | "either" のみ。型と違う値は無言で無視される）`)
             }
         }
+        if (obj["kind"] === "kourin") {
+            // 印刷された《煌臨》は soul・onto・filter・window 全部必須（KOURIN.md §4.5）。
+            // filter.kinds で重ねる先を決める書き方はやめた（onto が正）
+            const filter = obj["filter"] as Record<string, unknown> | undefined
+            const window_ = obj["window"] as Record<string, unknown> | undefined
+            const bad =
+                !["trash", "exclude"].includes(String(obj["soul"])) ||
+                !["spirit", "ultimate"].includes(String(obj["onto"])) ||
+                !filter || typeof filter !== "object" || "kinds" in filter ||
+                !window_ || typeof window_["phase"] !== "string" ||
+                !["own", "opponent", "both"].includes(String(window_["turn"]))
+            if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window の形が不正（全部必須。filter.kinds は書かない。KOURIN.md §4.5）`)
+        }
+        if (obj["kind"] === "kourinOntoGrant") {
+            const grant = obj["grant"] as Record<string, unknown> | undefined
+            const bad =
+                !grant ||
+                !["nexus", "self", "restrictCard", "ignoreCondition"].includes(String(grant["onto"])) ||
+                // ignoreCondition（F6）は filter を書かない。他は filter 必須
+                (grant["onto"] === "ignoreCondition"
+                    ? grant["filter"] !== undefined
+                    : typeof grant["filter"] !== "object" || grant["filter"] === null) ||
+                (grant["conditionIgnoreWhen"] !== undefined && grant["onto"] !== "self")
+            if (bad) add(cardId, `${effectId} の kourinOntoGrant の grant の形が不正（KOURIN.md §4.2）`)
+        }
+        if (obj["kind"] === "kourinSoulToLife") {
+            // 【煌封印】（F5）は phaseTurn 必須（KOURIN.md §6）
+            const phaseTurn = obj["phaseTurn"] as Record<string, unknown> | undefined
+            const bad =
+                !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
+                !["own", "opponent", "both"].includes(String(phaseTurn["turn"]))
+            if (bad) add(cardId, `${effectId} の kourinSoulToLife の phaseTurn の形が不正（必須。KOURIN.md §6）`)
+        }
+        if (obj["kind"] === "immunityGrant") {
+            // 破壊耐性は by 必須（F17）。マジック・バウンスに by は書けない
+            const bad =
+                obj["against"] === "destroy"
+                    ? !["opponent", "any"].includes(String(obj["by"]))
+                    : obj["by"] !== undefined
+            if (bad) add(cardId, `${effectId} の immunityGrant の by の形が不正（against:"destroy" は by:"opponent"|"any" 必須、他は書かない。F17）`)
+        }
+        if (obj["type"] === "timedEffect" && obj["duration"] === "game") {
+            // 「ゲーム中」はプレイヤーへの記録だけ（F33。noFuuinForPid）
+            const content = obj["content"]
+            const bad = !Array.isArray(content) || content.length === 0 ||
+                !content.every((c) => c && typeof c === "object" && (c as Record<string, unknown>)["type"] === "playerRule")
+            if (bad) add(cardId, `${effectId} の timedEffect duration:"game" の content が playerRule だけではない（F33）`)
+        }
+        if (obj["kind"] === "kourinTargetCostAs") {
+            const costAs = obj["costAs"] as Record<string, unknown> | undefined
+            const phaseTurn = costAs?.["phaseTurn"] as Record<string, unknown> | undefined
+            const bad =
+                !costAs || typeof costAs["cost"] !== "number" ||
+                !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
+                !["own", "opponent", "both"].includes(String(phaseTurn["turn"])) ||
+                !(costAs["kourinCardColors"] === "any" || (Array.isArray(costAs["kourinCardColors"]) && costAs["kourinCardColors"].length > 0))
+            if (bad) add(cardId, `${effectId} の kourinTargetCostAs の costAs の形が不正（KOURIN.md §4.3）`)
+        }
+        if ("kourinStack" in obj) {
+            // reviveOnDestroy.cost のその回の重ね方は全部書く（KOURIN.md §4.5）
+            const mode = obj["kourinStack"] as Record<string, unknown> | undefined
+            const cond = mode?.["condition"]
+            const bad =
+                !mode ||
+                !["hand", "tegamoto", "trash", "revealed"].includes(String(mode["from"])) ||
+                !["asPrinted", "life", "keep", "treatAsPlaced"].includes(String(mode["soul"])) ||
+                !(cond === "asPrinted" || cond === "ignore" ||
+                    (typeof cond === "object" && cond !== null && typeof (cond as Record<string, unknown>)["replace"] === "object")) ||
+                !["asPrinted", "byEffect"].includes(String(mode["timing"]))
+            if (bad) add(cardId, `${effectId} の cost.kourinStack の形が不正（from/soul/condition/timing を全部書く。KOURIN.md §4.5）`)
+        }
+        if (obj["type"] === "moveKourinOrigin") {
+            const src = obj["source"] as Record<string, unknown> | undefined
+            const dest = obj["dest"] as Record<string, unknown> | undefined
+            const count = src?.["count"] as Record<string, unknown> | undefined
+            const bad =
+                !src || src["from"] !== "kourinOrigin" ||
+                !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
+                typeof src["pick"] !== "object" || src["pick"] === null ||
+                !["choose", "top", "bottom"].includes(String(src["position"])) ||
+                !count || !["exact", "upTo", "all", "any"].includes(String(count["kind"])) ||
+                ((count["kind"] === "exact" || count["kind"] === "upTo") && (typeof count["count"] !== "number" || (count["count"] as number) < 1)) ||
+                !dest || !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                (dest["to"] === "kourinOrigin" && !["self", "eventTarget"].includes(String(dest["host"])))
+            if (bad) add(cardId, `${effectId} の moveKourinOrigin の source/dest の形が不正（N1 の判別共用体と違う値は無言で不発になる）`)
+        }
         for (const [key, value] of Object.entries(obj)) {
+            // moveKourinOrigin の source は煌臨元カードの移動の器（TargetFilter ではない）なので照らさない
+            if (obj["type"] === "moveKourinOrigin" && key === "source") {
+                walk(value, effectId)
+                continue
+            }
             // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
             // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）
             if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
@@ -903,6 +995,8 @@ function checkFieldEventSubjects(cardId: string, node: unknown, add: (cardId: st
         for (const [axis, events] of Object.entries(LEGACY_FIELD_EVENT_AXES)) {
             if (axis in obj && !events.includes(String(obj["event"]))) add(cardId, `fieldEvent(${String(obj["event"])}) に旧軸 ${axis} がある（subjectFilter／partnerFilter に統合済み。無言で無視される）`)
         }
+        // stackedPick は《煌臨》の2イベント専用（他のイベントでは重ねたカードが渡らず無言で不発になる。#1914）
+        if ("stackedPick" in obj && obj["event"] !== "ownKourinStacking" && obj["event"] !== "ownKourinStacked") add(cardId, `fieldEvent(${String(obj["event"])}) に stackedPick がある（ownKourinStacking／ownKourinStacked 専用）`)
         // subjectFilter／partnerFilter の未知の軸の検査は checkFilterAxes に一本化した
         for (const name of ["subjectFilter", "partnerFilter"]) {
             const f = obj[name]
@@ -1553,10 +1647,10 @@ const VALID_PICK_KEYS = (() => {
 // CardPick を受け取る欄の名前（型の宣言から洗ったもの。filter は
 // activateBurstIgnoringCondition のときだけ CardPick で、通常は TargetFilter）
 const PICK_FIELD_NAMES = new Set([
-    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick",
+    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
-    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash",
+    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins",
 ])
 
 function checkPickObject(

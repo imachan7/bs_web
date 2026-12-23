@@ -1202,3 +1202,67 @@ function summonPayable(state: GameState, owner: PlayerId, card: CardData, cost: 
     if (opts.paySources !== undefined) return state.players[owner].reserve - toll + fromField >= maintain + cost
     return summonPayPlan(state, owner, cost + maintain + toll, opts.reserveOnly === true, requireSoulForCost, opts.sourceKeep) !== null
 }
+
+// 煌臨元カードをコストを支払わずに召喚する（N1 dest:"summonFree"）。
+// カードは下から抜けてから場へ出る（二重に数えない）。選択待ち（合体先・置くコア）の間は
+// まだ下にあり、resume（moveKourinOriginInternal）で同じ召喚を再開する。
+// 戻り値：done＝召喚した／pending＝選択待ち／failed＝召喚できなかった（カードは下に残る）
+export function summonFreeFromKourinOrigin(
+    state: GameState,
+    owner: PlayerId,
+    sourceName: string,
+    hostInstanceId: string,
+    cardId: string,
+    progress: { braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true; skipOnSummon?: true; originIndex?: number },
+    makeResume: (progress: { braveChoice?: BraveCombineChoice }) => EffectAction,
+): "done" | "pending" | "failed" {
+    const player = state.players[owner]
+    const host = battlers(player).find((s) => s.instanceId === hostInstanceId)
+    if (!host || !(host.kourinOrigins ?? []).includes(cardId)) return "failed"
+    const denial = summonDenial(state, { pid: owner, cardId, from: "kourinOrigin", cause: "effect" })
+    if (denial) {
+        log(state, `${sourceName}：${denial}：${getCard(cardId).name}を召喚できなかった。`)
+        return "failed"
+    }
+    const card = getCard(cardId)
+    if (progress.braveChoice === undefined) {
+        const asked = askBraveCombineChoice(state, owner, cardId, makeResume({ braveChoice: "asked" }), null, { sourceName })
+        if (asked) return "pending"
+    }
+    const braveHostId = braveChoiceHostId(progress.braveChoice)
+    const maintain = braveHostId !== undefined ? 0 : progress.placeCores ?? summonMinCores(state, owner, card)
+    const resume = makeResume({ ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}) })
+    if (progress.placeCores === undefined && braveHostId === undefined) {
+        const owed = surchargeOwed(state, owner, card, false)
+        if (askSummonCores(state, owner, card, owed, resume, owed > 0)) return "pending"
+    }
+    if (askSurchargePay(state, owner, card, false, maintain, resume)) return "pending"
+    if (!canPayFreeSummonSurcharge(state, owner, card, maintain)) {
+        log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+        return "failed"
+    }
+    // 下から抜けてから場へ出す
+    const origins = host.kourinOrigins!
+    const idx = progress.originIndex !== undefined && origins[progress.originIndex] === cardId ? progress.originIndex : origins.indexOf(cardId)
+    origins.splice(idx, 1)
+    if (origins.length === 0) delete host.kourinOrigins
+    refreshLevelAsOverrides(state)
+    const paid = payFreeSummonSurchargeKeeping(state, owner, card, false, maintain - (progress.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player) ? 1 : 0))
+    const placedFromField = paid?.placedFromField ?? 0
+    const soulMaintain = (paid?.soulMaintain ?? false) || (progress.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player))
+    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+    const inst = createSummoned(state, owner, cardId, maintain, "kourinOrigin", undefined, undefined, owner)
+    if (progress.skipOnSummon) inst.noOnSummon = true
+    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
+    const braveHost = braveHostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === braveHostId)
+    if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst, { summoned: true })
+    else placeSummonedOnField(state, owner, inst)
+    log(state, `${player.name}は${sourceName}の効果で、煌臨元カードの${card.name}をコストを支払わずに召喚した。`)
+    if (!state.winner) resolveTensho(state, owner, inst, false, true)
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } }])
+    } else {
+        fireSummonSequence(state, owner, inst)
+    }
+    return "done"
+}
