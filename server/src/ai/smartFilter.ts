@@ -305,6 +305,7 @@ function withinBudget(view: GameView, opp: PlayerId, target: CardInstance, budge
     const b = budget as Record<string, any>
     if (typeof b.amount !== "number" || b.counter !== undefined || b.atLeast !== undefined) return true
     if (b.by === "bp") return effectiveBp(view, opp, target) <= b.amount
+    if (b.by === "bpIgnoringBraves") return effectiveBp(view, opp, target, { ignoreBraveBp: true }) <= b.amount
     if (b.by === "cost") return (ignoreBraveCost ? instCostWithoutBraves(target) : instBaseCost(target)) <= b.amount
     return true
 }
@@ -1223,7 +1224,14 @@ export function scoreActionModeForBoard(
             } else if (x.budget && typeof x.budget === "object" && typeof x.budget.amount === "number") {
                 let rem = x.budget.amount as number
                 for (const u of sorted) {
-                    const cost = x.budget.by === "bp" ? effectiveBp(view, opp, u) : ignoreBraveCost ? instCostWithoutBraves(u) : instBaseCost(u)
+                    const cost =
+                        x.budget.by === "bp"
+                            ? effectiveBp(view, opp, u)
+                            : x.budget.by === "bpIgnoringBraves"
+                              ? effectiveBp(view, opp, u, { ignoreBraveBp: true })
+                              : ignoreBraveCost
+                                ? instCostWithoutBraves(u)
+                                : instBaseCost(u)
                     if (cost <= rem) {
                         picked.push(u)
                         rem -= cost

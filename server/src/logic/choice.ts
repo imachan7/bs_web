@@ -616,9 +616,11 @@ function resolveChoiceInner(
                 undefined,
                 picked.soulFromLife !== undefined
                     ? { soulFromLife: picked.soulFromLife }
-                    : picked.cardId !== undefined
-                      ? { tegamotoCardId: picked.cardId }
-                      : { fromHand: true },
+                    : picked.kourinOriginKey !== undefined
+                      ? { kourinOriginKey: picked.kourinOriginKey }
+                      : picked.cardId !== undefined
+                        ? { tegamotoCardId: picked.cardId }
+                        : { fromHand: true },
             )
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)

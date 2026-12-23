@@ -1,5 +1,6 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
+import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { createSummoned } from "./summonInstance"
 import { placeSummonedOnField } from "./summonPlacement"
@@ -27,7 +28,7 @@ import type { CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContex
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
-import { moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
+import { applyMoveKourinOrigin, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
@@ -533,7 +534,7 @@ export function applyReviveCostPick(
     entry: NonNullable<PendingChoice["reviveCostPick"]>,
     instanceId?: string,
     cardIndex?: number,
-    source?: { fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean },
+    source?: { fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string },
 ): void {
     const player = state.players[entry.pid]
     const inst = findBattler(player, entry.instanceId)
@@ -687,7 +688,7 @@ function tryReviveOnDestroy(
     collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true }[],
     // reviveCostPick の選択で持ち主が選んだ対象（スピリット/ネクサスのinstanceId、手札のcardIndex）。
     // 指定時は applyCost がその候補を使う（候補外・既に使えなければ不発）
-    chosen?: { instanceId?: string; cardIndex?: number; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean },
+    chosen?: { instanceId?: string; cardIndex?: number; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string },
 ): boolean {
     const player = state.players[ownerPid]
     // 消滅待機は直前のLvで解決する（PENDING_STATE §1。コアが0個だと currentLevel が最低Lvに落ちる）
@@ -1273,6 +1274,50 @@ function tryReviveOnDestroy(
             if (trashUnderCards(state, ownerPid, inst, 1) < 1) return false
             return true
         }
+        if (effect.cost?.moveKourinOrigin) {
+            // N1：煌臨元カードを動かすことがコスト（BS40-CP04等）。選ぶのは持ち主で、候補が
+            // 複数あれば reviveCostPick の選択肢で聞く（カード名を出す。Q1068）
+            const move = effect.cost.moveKourinOrigin
+            const result = applyMoveKourinOrigin({
+                state,
+                owner: ownerPid,
+                self: source ?? inst,
+                eventTargetId: inst.instanceId,
+                action: move,
+                sourceName: getCard((source ?? inst).cardId).name,
+                srcType: costSourceType(source),
+                srcInstanceId: (source ?? inst).instanceId,
+                ...(chosen?.kourinOriginKey !== undefined ? { preselectedKey: chosen.kourinOriginKey } : {}),
+                askExternally: true,
+            })
+            if (result.status === "pending") {
+                const candidates = result.candidates ?? []
+                const costOptions = candidates.map((c) => ({
+                    label: `${getCard(c.cardId).name}（${getCard(c.hostCardId).name}の下）`,
+                    kourinOriginKey: `${c.hostInstanceId}:${c.index}:${c.cardId}`,
+                }))
+                suspend(state, {
+                    pid: ownerPid,
+                    kind: "option",
+                    prompt: `${getCard((source ?? inst).cardId).name}：${move.dest.to === "hand" ? "手札に戻す" : "破棄する"}煌臨元カードを選んでください`,
+                    candidates: [],
+                    options: costOptions.map((o) => o.label),
+                    optional: false,
+                    reviveCostPick: {
+                        pid: ownerPid,
+                        instanceId: inst.instanceId,
+                        effectId: effect.id,
+                        sourceInstanceId: source?.instanceId ?? inst.instanceId,
+                        ...(context ? { context } : {}),
+                        costOptions,
+                    },
+                    action: { type: "noop" },
+                    selfInstanceId: inst.instanceId,
+                })
+                return "pending"
+            }
+            return result.status === "done"
+        }
         if (effect.cost?.trashCardsToHandAll) {
             // PX14-05：自分のトラッシュにある pick に合うカードすべてを手札に戻すことがコスト（最低 min 枚）
             const { pick, min } = effect.cost.trashCardsToHandAll
@@ -1453,6 +1498,11 @@ function tryReviveOnDestroy(
             return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
         }
         if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
+        if (cost.moveKourinOrigin) {
+            return kourinOriginPayable(state, ownerPid, source ?? inst, inst.instanceId, cost.moveKourinOrigin.source, cost.moveKourinOrigin.dest, costSourceType(source), (source ?? inst).instanceId)
+                ? null
+                : "煌臨元カードがない"
+        }
         if (cost.trashCardsToHandAll) return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) || player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHandAll!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid)).length < cost.trashCardsToHandAll.min ? "トラッシュに戻せるカードがない" : null
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"

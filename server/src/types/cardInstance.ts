@@ -3,7 +3,7 @@ import type { EffectDef } from "./effectDef"
 import type { CardPick } from "./effectAction"
 import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
 
-export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
+export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" | "kourinOrigin" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
 
 // このターンに召喚したカード1枚の記録（#1812）。場を離れても残るので、
 // 「ターンに1枚しか召喚できない」は場の個体でなくこの記録を数える

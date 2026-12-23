@@ -741,6 +741,7 @@ function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBo
                     if (op === "exhaust" && isExhaustImmuneOnBoard(view, opp, t, "magic")) return false
                     if (x.budget && typeof x.budget.amount === "number" && x.budget.counter === undefined) {
                         if (x.budget.by === "bp" && effectiveBp(view, opp, t) > x.budget.amount) return false
+                        if (x.budget.by === "bpIgnoringBraves" && effectiveBp(view, opp, t, { ignoreBraveBp: true }) > x.budget.amount) return false
                         if (x.budget.by === "cost" && instBaseCost(t) > x.budget.amount) return false
                     }
                     try {
