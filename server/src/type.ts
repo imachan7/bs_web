@@ -238,6 +238,7 @@ export interface DestroyContext {
     ownerAction?: true // 消滅（deplete）限定：持ち主自身の行動（コストの支払い・コアの手動移動・【転召】）で維持コアを割った。待機に ownerAction として載り、anySpiritVanished の vanishedBy:"ownerAction" が読む
     byAwaken?: true // 消滅（deplete）限定：【覚醒】のコア移動で維持コアを割った（Q5512）
     vanishedByOpponent?: true // 消滅（deplete）限定：相手の効果で消滅待機になった（waiting.byOpponent を列の項目から reviveOnDestroy の判定へ運ぶ。F4。BSC15-007-2）
+    levelAtVanish?: number // 消滅（deplete）限定：Lvコスト上昇で維持コア割れしたとき、上昇前のLvを消滅待機へ運ぶ（Q6610）
     suppressOnDestroy?: true
     suppressOwnEffects?: true // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）

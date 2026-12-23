@@ -997,6 +997,20 @@ function checkFieldEventSubjects(cardId: string, node: unknown, add: (cardId: st
         }
         // stackedPick は《煌臨》の2イベント専用（他のイベントでは重ねたカードが渡らず無言で不発になる。#1914）
         if ("stackedPick" in obj && obj["event"] !== "ownKourinStacking" && obj["event"] !== "ownKourinStacked") add(cardId, `fieldEvent(${String(obj["event"])}) に stackedPick がある（ownKourinStacking／ownKourinStacked 専用）`)
+        if ("alsoOnVanishByOpponent" in obj) {
+            if (obj["event"] !== "ownSpiritDestroyed" && obj["event"] !== "ownNexusDestroyed") {
+                add(cardId, `fieldEvent(${String(obj["event"])}) に alsoOnVanishByOpponent がある（ownSpiritDestroyed／ownNexusDestroyed 専用）`)
+            } else if (obj["byOpponentOnly"] !== true && obj["byOpponentEffectOnly"] !== true) {
+                add(cardId, `fieldEvent(${String(obj["event"])}) の alsoOnVanishByOpponent は byOpponentOnly または byOpponentEffectOnly と併用しないと読まれない`)
+            }
+        }
+        if ("alsoOnReturnByOpponent" in obj) {
+            if (obj["event"] !== "ownSpiritDestroyed") {
+                add(cardId, `fieldEvent(${String(obj["event"])}) に alsoOnReturnByOpponent がある（ownSpiritDestroyed 専用）`)
+            } else if (obj["byOpponentOnly"] !== true && obj["byOpponentEffectOnly"] !== true) {
+                add(cardId, `fieldEvent(${String(obj["event"])}) の alsoOnReturnByOpponent は byOpponentOnly または byOpponentEffectOnly と併用しないと読まれない`)
+            }
+        }
         // subjectFilter／partnerFilter の未知の軸の検査は checkFilterAxes に一本化した
         for (const name of ["subjectFilter", "partnerFilter"]) {
             const f = obj[name]

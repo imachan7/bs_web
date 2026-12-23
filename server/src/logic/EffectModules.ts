@@ -887,6 +887,15 @@ export function voidCoreToOwnTrash(state: GameState, ownerPid: PlayerId, count: 
 
 // 維持コア（Lv1に必要なコア数。Lvコスト上昇・Lv1コスト固定を反映した今の値）を下回った個体を、
 // 理由を問わず消滅させる（2026-12-11 ユーザー決定。#1035）。必要なコア数が増えた場合（継続効果）や
+// 相手の効果による Lv コスト上昇分（levelCostMod／levelCostUp）を除けば維持できていたか（Q6610・Q6611）
+function depletedByOpponentLevelCost(inst: CardInstance): boolean {
+    const oppBonus = inst.levelCostOpponentMinBonusContinuous ?? 0
+    if (oppBonus <= 0) return false
+    const cores = inst.coresOverride ?? inst.cores
+    const minCores = instMinLevelCores(inst)
+    return cores < minCores && cores >= minCores - oppBonus
+}
+
 // 固定が外れた場合はコアを動かす各所の判定では拾えないので、プレイヤーに手番が戻る地点
 // （GameEngine.handleAction の事後フック）で場のスピリット・アルティメット・ネクサスすべてを掃除する。
 // 破壊待機中の個体は除き、選択待ち（pendingChoice）の間は走らせない
@@ -898,7 +907,11 @@ export function sweepLevelCostDepletion(state: GameState): void {
             for (const inst of battlers(state.players[pid])) {
                 if (isTrashWaiting(inst)) continue
                 if (!wouldDeplete(state, pid, inst)) continue
-                if (destroySpirit(state, pid, inst.instanceId, "deplete")) destroyed = true
+                const byOpp = depletedByOpponentLevelCost(inst)
+                const levelAtVanish = byOpp
+                    ? currentLevel({ ...inst, coresOverride: (inst.coresOverride ?? inst.cores) + (inst.levelCostOpponentMinBonusContinuous ?? 0) }).level
+                    : undefined
+                if (destroySpirit(state, pid, inst.instanceId, "deplete", byOpp ? { vanishedByOpponent: true, ...(levelAtVanish !== undefined && levelAtVanish > 0 ? { levelAtVanish } : {}) } : undefined)) destroyed = true
                 if (state.winner || state.pendingChoice) return
             }
         }
@@ -910,7 +923,7 @@ export function sweepLevelCostDepletion(state: GameState): void {
             const colors: Color[] = []
             for (const nexus of [...state.players[pid].field.nexuses]) {
                 if (isTrashWaiting(nexus) || !wouldDeplete(state, pid, nexus)) continue
-                if (nexus.levelCostBonusFromOpponentContinuous === true) {
+                if (depletedByOpponentLevelCost(nexus)) {
                     opponentVanishedIds.push(nexus.instanceId)
                     for (const c of instColors(nexus)) if (!colors.includes(c)) colors.push(c)
                 }

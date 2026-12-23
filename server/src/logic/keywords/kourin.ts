@@ -624,7 +624,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
     if (action.dest.to === "trash") {
         hostOwner.trashCards.push(chosen.cardId)
         log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を破棄した。`)
-        notifyKourinOriginDiscarded(state, chosen.hostOwnerPid, host, chosen.cardId, self, params.srcType)
+        notifyKourinOriginDiscarded(state, chosen.hostOwnerPid, host, chosen.cardId, owner, self, params.srcType)
     } else if (action.dest.to === "hand") {
         hostOwner.hand.push(chosen.cardId)
         log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を手札に戻した。`)
