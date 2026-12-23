@@ -4,6 +4,7 @@ import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { takeCoreGainAllowance } from "../coreGainCap"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
 import { checkNexusDeplete } from "../removal"
 import {
     moveSoulCore,
@@ -1409,8 +1410,8 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
     if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "cost" } })
 }
 
-// 相手のライフを downTo 個になるまで置く。「ライフの減少」としての後続（ownLifeDamaged等）は呼び出し側が扱う
-// （lifeDamageReplace の settle）。勝敗だけはここで確定する（settle を経ない直接の経路があった。#437 R10-2）
+// 相手のライフを downTo 個になるまで置く。直接の形（BS30-X04等）はここでライフ減少の誘発を発火する（#1886）。
+// lifeDamageReplace の置き換え先だけは lifeTriggersByCaller が付き、呼び出し側の settle が発火するので二重にしない
 function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): void {
     const { state, owner, opp, sourceName, self, srcType } = ctx
     const player = state.players[opp]
@@ -1466,7 +1467,9 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     } else {
         depositTo(state, opp, dest, taken, "ライフ")
     }
-    settleLifeZero(state, opp)
+    if (settleLifeZero(state, opp) !== "lost" && action.lifeTriggersByCaller !== true) {
+        fireLifeReducedByEffect(state, opp, owner, taken, srcType, self)
+    }
     finishHandLifeGuardThenPay(state, thenPay)
 }
 
