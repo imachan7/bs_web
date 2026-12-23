@@ -5352,6 +5352,39 @@ const SCENES = [
     },
   },
   {
+    id: "restedBlocker",
+    name: "35d 疲労したままブロックできるスピリット（明るい）とできないスピリット（暗い）",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        field: {
+          spirits: [
+            { cardId: FILL[0], cores: 2 },
+            { cardId: "BS08-029", cores: 4, isRested: true },
+            { cardId: FILL[1], cores: 2, isRested: true },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      for (let i = 0; i < 8 && !c.A.querySelector("#my-spirits .card.usable"); i++) {
+        for (const d of [c.A, c.B]) {
+          const pass = [...d.querySelectorAll("#action-buttons button")].find((b) => b.offsetParent && (b.textContent || "").includes("パス"))
+          if (pass) pass.click()
+        }
+        await sleep(450)
+      }
+      const alpha = (id) => getComputedStyle(c.A.querySelector(`#my-spirits .card.rested[data-card-id="${id}"]`)).opacity
+      if (alpha("BS08-029") !== "1") throw new Error("疲労したままブロックできるスピリットが暗い")
+      if (getComputedStyle(c.A.querySelector("#my-spirits .card.usable")).boxShadow === "none") throw new Error("ブロックできるスピリットが光っていない")
+      if (alpha(FILL[1]) === "1") throw new Error("ブロックできない疲労スピリットまで明るい")
+    },
+  },
+  {
     id: "noTargetMagicHand",
     name: "35f 対象がいないマジックが手札にある場面",
     board: () => ({

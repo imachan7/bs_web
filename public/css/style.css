@@ -1346,6 +1346,9 @@ button:active {
     transform: rotate(90deg);
     opacity: 0.7;
 }
+/* 疲労したままブロックできる・効果で選べるなど、今押せるものは暗くしない（2026-12-23 ユーザー指摘） */
+.card.rested:is(.usable, .targetable, .choice-selected),
+.spirit-zone .imajin-group > .card.imajin-host-left.rested:not(.heavy-rested):is(.usable, .targetable, .choice-selected) > * { opacity: 1; }
 
 .card.clickable {
     cursor: pointer;
