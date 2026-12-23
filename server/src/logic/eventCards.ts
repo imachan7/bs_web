@@ -23,7 +23,8 @@ export function withBurstEventCount(a: EffectAction, n: number | undefined): Eff
     return a
 }
 
-// 「減ったライフ1つにつき〜」。減った数は eventInfo に載せて運び、適用の直前に count へ掛け合わせて書き換える。
+// 「減ったライフ1つにつき〜」「自分のライフがN以上減っていたとき」。減った数は eventInfo に載せて運び、
+// 適用の直前に count へ掛け合わせて書き換え、if.cond の lifeReducedAtLeast を真偽へ解決する。
 // countCounter:"lifeReducedThisEvent" を持つ action 一般が対象（draw＝BS24-090、placeCores＝LM16-05-2）。
 // ドローは1回でN枚（draw() を N 回呼ぶと opponentDrewByEffect・ownDrew がN回発揮される。Q22566）
 export function withLifeReducedCount(a: EffectAction, n: number | undefined): EffectAction {
@@ -34,7 +35,16 @@ export function withLifeReducedCount(a: EffectAction, n: number | undefined): Ef
         return { ...rest, count: unit * n } as EffectAction
     }
     if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
-    if (a.type === "if") return { ...a, then: withLifeReducedCount(a.then, n), ...(a.else ? { else: withLifeReducedCount(a.else, n) } : {}) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("lifeReducedAtLeast" in cond) return n >= cond.lifeReducedAtLeast ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withLifeReducedCount(a.then, n), ...(a.else ? { else: withLifeReducedCount(a.else, n) } : {}) }
+    }
     if (a.type === "pay") return { ...a, then: withLifeReducedCount(a.then, n) }
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withLifeReducedCount(x, n)) })) }
     return a

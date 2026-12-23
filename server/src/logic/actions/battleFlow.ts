@@ -1,6 +1,7 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { canTakeBattleRole, setBattler } from "../battler"
+import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -1686,8 +1687,15 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
         if (action.mode === "destroy") {
             const ok = destroyNexus(state, opp, chosen.instanceId, destroyContext)
             if (ok) recordDestroyedCount(state, lastDestroyedCountOf(state) + 1)
-        } else if (action.mode === "toDeckBottom") returnNexusToDeckBottom(state, opp, chosen.instanceId)
-        else returnNexusToHand(state, opp, chosen.instanceId)
+        } else {
+            const toDeck = action.mode === "toDeckBottom"
+            if (hasOwnNexusBounceProtection(state, opp, chosen, destroyContext, toDeck ? "deck" : "hand")) {
+                log(state, `${getCard(chosen.cardId).name}は${sourceName}の効果で${toDeck ? "デッキ" : "手札"}に戻らなかった。`)
+                return
+            }
+            if (toDeck) returnNexusToDeckBottom(state, opp, chosen.instanceId)
+            else returnNexusToHand(state, opp, chosen.instanceId)
+        }
     }
     // count/countCounter（器：BS13-X06巨人勇者ペルセウス「自分のネクサス1つにつき」）：
     // countCounter指定時はcount(??1)×EffectCounterの値、無指定なら1回。0なら不発（候補が尽きたぶんは不発＝COST_MODEL.mdの「あるだけ処理」）

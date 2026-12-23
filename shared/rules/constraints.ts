@@ -577,6 +577,7 @@ export function coresToOpponentReserveGoToTrash(
     board: Board,
     targetPid: PlayerId,
     sourceType: CardType | undefined,
+    source?: { pid?: PlayerId; inst?: CardInstance | null; cardId?: string },
 ): boolean {
     if (sourceType !== "spirit" && sourceType !== "brave" && sourceType !== "magic") return false
     for (const owner of ["p1", "p2"] as PlayerId[]) {
@@ -586,6 +587,18 @@ export function coresToOpponentReserveGoToTrash(
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
                 if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                const src = effect.constraint.source
+                if (src !== undefined) {
+                    if (src.side === "own" && source?.pid !== owner) continue
+                    if (sourceType !== src.type) continue
+                    if (source?.inst !== undefined && source.inst !== null) {
+                        if (!matchesFamilyFilter(board, owner, source.inst, src.family)) continue
+                    } else if (source?.cardId !== undefined) {
+                        if (!card(source.cardId).family.includes(src.family)) continue
+                    } else {
+                        continue
+                    }
+                }
                 return true
             }
         }

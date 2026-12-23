@@ -399,7 +399,7 @@ export type EffectDefTrigger =
           magicPick?: never
           then?: never
           reviveDestroyedIfName?: never
-          uniqueByName?: never
+          uniqueByName?: true
       }
     | {
           // 「手札にあるこのスピリットカードは、相手がブレイヴを召喚したとき、コストを支払わずに召喚できる」（BS41-XX01。Q6643〜Q6647）。
@@ -800,7 +800,7 @@ export type EffectDefTrigger =
               exhaustOwnOne?: ResolvedTargetFilter // 疲労させる1体をこの絞り込みで選ぶ。対話モードでは持ち主が選ぶ（候補1体なら選ばせない。2026-11-05 ユーザー確認）。非対話は実効BP最小を自動選択
               exhaustOpponentOne?: ResolvedTargetFilter // 疲労させる1体を相手のフィールドからこの絞り込みで選ぶ（BS24-040）。耐性で疲労させられなければ支払い不可＝不発
               returnOpponentOne?: ResolvedTargetFilter // 手札に戻す1体を相手のフィールドからこの絞り込みで選ぶ（BS41-CP07）。耐性等で戻せなければ支払い不可＝不発
-              destroyOwnNexusOne?: true // 破壊する1つ。対話モードでは持ち主が選ぶ（候補1つなら選ばせない。2026-11-05 ユーザー確認）。非対話は先頭を自動選択
+              destroyOwnNexusOne?: true | { nameContains: string } // 破壊する1つ。対話モードでは持ち主が選ぶ（候補1つなら選ばせない。2026-11-05 ユーザー確認）。非対話は先頭を自動選択。nameContains 指定時はその文字列をカード名に含むネクサスのみ（BS42-065-2）
               ownLifeOneToVoid?: boolean // リザーブへは戻らない。ライフ0なら不発。結果0になればそのまま勝敗が決まる
               ownLifeOneToReserve?: boolean // 自分のライフのコア1個を自分のリザーブへ。ライフ0なら不発
               millSelfCount?: number // 自分のデッキを上からこの枚数だけ無条件に破棄

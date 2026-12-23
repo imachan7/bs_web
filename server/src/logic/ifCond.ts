@@ -1,13 +1,14 @@
 // if アクションの条件（IfCond）の判定。actions/control.ts から切り出した（#1523）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
+import { zoneCardCostAs } from "../../../shared/cost"
 import type { ActionCtx } from "./actions/types"
 import { normalizeFilter, SELF_REQUIRED } from "./actions/filter"
 import { matchesPick } from "./actions/revealAction"
 import { countEffectCounter, findSpiritAny } from "./EffectModules"
-import { findInstanceAnywhere } from "./GameState"
+import { findInstanceAnywhere, getCard } from "./GameState"
 import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
-import type { EffectAction, GameState, SymbolMark } from "../type"
+import type { EffectAction, GameState, PlayerId, SymbolMark } from "../type"
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
@@ -160,6 +161,10 @@ export function ifCondMet(
           ? false // バースト適用の直前に withBurstSummonSourceType が真偽に解決済み（ここに来たのは出来事の無い発動・誤用）
           : "burstActivatedVia" in cond
           ? false // バースト適用の直前に withBurstActivatedVia が真偽に解決済み（ここに来たのは起導でない発動・誤用）
+          : "lifeReducedAtLeast" in cond
+          ? false // 適用の直前に withLifeReducedCount が真偽に解決済み（ここに来たのはライフ減少の出来事の外・誤用）
+          : "ownTegamotoSameCostAtLeast" in cond
+          ? ownTegamotoSameCostAtLeast(state, owner, cond.ownTegamotoSameCostAtLeast)
           : "burstActivatedFromHand" in cond
           ? false // バースト適用の直前に withBurstActivatedFromHand が真偽に解決済み（ここに来たのは誤用）
           : "burstDestroyed" in cond
@@ -186,4 +191,17 @@ function lastTargetsShareBrave(state: GameState): boolean {
     if (!first || !second) return false
     const firstBraves = (first.inst.braveRefs ?? []).map((r) => r.instanceId)
     return (second.inst.braveRefs ?? []).some((r) => firstBraves.includes(r.instanceId))
+}
+
+// 自分の手元にコストが同じカードが min 枚以上あるか（BS42-054-1）
+function ownTegamotoSameCostAtLeast(state: GameState, owner: PlayerId, min: number): boolean {
+    const counts = new Map<number, number>()
+    for (const cardId of state.players[owner].tegamoto) {
+        const card = getCard(cardId)
+        const cost = zoneCardCostAs(state, owner, card, "tegamoto") ?? card.cost
+        const next = (counts.get(cost) ?? 0) + 1
+        if (next >= min) return true
+        counts.set(cost, next)
+    }
+    return false
 }

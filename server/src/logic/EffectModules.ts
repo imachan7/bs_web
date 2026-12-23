@@ -1452,6 +1452,35 @@ export function drawDoubleMultiplier(state: GameState, owner: PlayerId, opts?: {
     return 1
 }
 
+// 効果ドロー加算（kind:"drawEffectBonus"。BS42-020-2・Q6709）：
+// 指定系統の自分のスピリットの効果による1回のドローの枚数を+amountする（ドローステップは drawHandler を通らないため対象外）。
+// 複数体いればそれぞれ加算する
+export function drawEffectBonusFor(
+    state: GameState,
+    owner: PlayerId,
+    opts: { srcType?: CardType; srcPid?: PlayerId; srcInst?: CardInstance | null; srcCardId?: string },
+): number {
+    if (opts.srcPid !== owner) return 0
+    let total = 0
+    for (const source of effectSources(state, owner)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "drawEffectBonus") continue
+            if (!entryActive(state, owner, source, effect, level)) continue
+            if (opts.srcType !== effect.sourceType) continue
+            if (opts.srcInst !== undefined && opts.srcInst !== null) {
+                if (!matchesFamilyFilter(state, owner, opts.srcInst, effect.sourceFamily)) continue
+            } else {
+                const cid = opts.srcCardId ?? state.currentEffectSource?.cardId
+                if (cid === undefined || !getCard(cid).family.includes(effect.sourceFamily)) continue
+            }
+            noteCoverage(effect, "drawEffectBonus")
+            total += effect.amount
+        }
+    }
+    return total
+}
+
 // drawDouble の払い（BS24-094「このネクサスを疲労させることで」）：ドローの直前に持ち主が払うかを聞く。
 // 答えは draw アクションの drawDoublePaid に溜めて再入する（removeCores の floorPayAnswers と同じ形）。
 // 非対話は自動で払う（coreFloorByPay と同じ）。疲労済み・待機状態なら払えない
