@@ -296,6 +296,10 @@ export function fireFieldEventTriggers(
         summonedBy?: string | undefined
         // event: "ownSpiritDestroyed" 限定：消滅（維持コア割れ）で、その原因が相手の効果だったか（byOpponentVanishOnly の判定に使う。26RBS02-079）
         vanishedByOpponent?: boolean
+        // event: "ownSpiritDestroyed" 限定：相手の効果で手札・デッキに戻るときの発火か（alsoOnReturnByOpponent 指定のエントリだけが拾う。BS41-074-1・RV003-3）
+        returnedByOpponent?: boolean
+        // 同上：戻しの出来事 ID（同時に2体以上戻っても1回だけ発揮するための groupOnce 鍵に使う）
+        returnEvent?: string
         // event: "ownSpiritDestroyed" 限定：【影武者】によって対象になった効果そのもので消滅/破壊されたか（byKagemushaEffect の判定に使う）
         byKagemushaEffect?: boolean
         // 同上：手札からの召喚だったか（fromHandOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ）
@@ -706,10 +710,16 @@ export function fireFieldEventTriggers(
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (event === "ownNexusDestroyed" && eventInfo?.vanished === true && effect.alsoOnVanishByOpponent !== true) continue
+            if (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true && effect.alsoOnReturnByOpponent !== true) continue
             if (effect.byOpponentEffectOnly) {
                 if (event === "ownLifeLost" || event === "ownLifeDamaged") {
                     if (!(eventInfo?.lifeLossCause !== undefined && eventInfo.lifeLossCause.pid !== pid && eventInfo.lifeLossCause.kind === "effect")) continue
-                } else if (!(eventInfo?.byOpponentEffect && !eventInfo.byBattle && !eventInfo.byBpCompare)) continue
+                } else if (
+                    !(
+                        (eventInfo?.byOpponentEffect && !eventInfo.byBattle && !eventInfo.byBpCompare) ||
+                        (event === "ownSpiritDestroyed" && effect.alsoOnVanishByOpponent === true && eventInfo?.vanishedByOpponent === true)
+                    )
+                ) continue
             }
             if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.destroySourceType, eventInfo?.destroyExtraSourceTypes)) continue
             // 「スピリット/アルティメットの効果で消滅/破壊されたとき」（BS25-002 Q4733）：両陣営の効果で、バトルは含まない。
@@ -898,7 +908,9 @@ export function fireFieldEventTriggers(
             const groupOnce =
                 (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed" || event === "opponentSpiritVanished" || event === "anySpiritVanished") && state.destroyGroup && effect.perDestroyed !== true
                     ? `${onceEventOf}|${inst.instanceId}:${effect.id}` // 出来事ごとに1回（効果の出口で別の出来事が1本の列に並ぶ）
-                    : undefined
+                    : event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true && eventInfo.returnEvent !== undefined && effect.perDestroyed !== true
+                      ? `returnLeave:${eventInfo.returnEvent}|${inst.instanceId}:${effect.id}`
+                      : undefined
             // 「この効果は重複しない」：同じ持ち主の同名の発生源の同じ効果idが、この出来事で既に候補に入っていたら出さない
             if (effect.uniqueByName) {
                 const key = `${pid}:${card.name}:${effect.id}`
@@ -1026,7 +1038,7 @@ export function fireFieldEventTriggers(
     // 「手札に戻るとき／戻ったとき」は、解決する時点で主語のスピリットが戻す待機でなくなっていれば発揮しない
     // （同じ列で先に解決した効果に破壊されて、待機が変わった。PENDING_STATE §3 P6・C4）
     const returnGuard =
-        (event === "ownSpiritReturnedToHand" || event === "ownSpiritReturned" || event === "anySpiritReturnedToHand") && selfOverride !== undefined && isReturnWaiting(selfOverride.inst)
+        (event === "ownSpiritReturnedToHand" || event === "ownSpiritReturned" || event === "anySpiritReturnedToHand" || (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true)) && selfOverride !== undefined && isReturnWaiting(selfOverride.inst)
             ? selfOverride.inst.instanceId
             : undefined
     const related = isLeaveRelatedTrigger(event)
@@ -1133,7 +1145,7 @@ export function fireFieldEventTriggers(
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
-                ...(destroyGuard !== undefined && e.effect.alsoOnVanishByOpponent !== true ? { requiresPendingDestructionOf: destroyGuard } : {}),
+                ...(destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),
                 ...(returnGuard !== undefined ? { requiresReturnWaitingOf: returnGuard } : {}),
