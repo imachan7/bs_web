@@ -1681,6 +1681,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
 - `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
 
+## server/src/logic/coreStepControl.ts
+
+- `CORE_STEP_REPLACE_OPTIONS`（const）
+- `gainCoreStepCores`（fn）：通常のコアステップのコア増加本体（coreStepBonus・BS19-092 toLife を含む）
+- `runCoreStepGainOrReplace`（fn）：コアステップ②（コア置き本体）：置き換えがあれば増やす直前に持ち主へ聞き、無ければ通常のコア増加を行う
+- `resolveCoreStepReplaceHandler`（const）：置き換えの確認待ちからの再開
+- `tryRepeatCoreStep`（fn）：コアステップの直後に2回目のコアステップを行うか判定し、該当すれば使用済み（カード名単位）を記録して true を返す（Q6402）
+
 ## server/src/logic/counted.ts
 
 - `countedAmount`（fn）
@@ -1912,6 +1920,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `askRedirectOrKagemusha`（fn）：場の付け替えと手札の【影武者】を1回の確認にまとめて並べる（TARGET_REDIRECT.md §1：1つの指定で付け替えは1回）。
 - `resolveKagemushaChoice`（fn）：choice.ts から呼ばれる pending.kagemusha の応答処理
 - `runKagemushaStep`（fn）：再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】を1枚ずつ召喚し、最後に元の効果へ再入する
+
+## server/src/logic/keywords/accel.ts
+
+- `takeAccelGrants`（fn）：手札の【アクセル】を1枚使ったときの、付与の消費。「1枚を無償で使い、その効果をもう1度」は同じ1枚の話なので、
+- `repeatAccelAfter`（fn）：【アクセル】の解決の直後に、もう1度発揮するかの確認へ進む（解決が選択待ちなら、そのあとに回す）
 
 ## server/src/logic/keywords/awaken.ts
 

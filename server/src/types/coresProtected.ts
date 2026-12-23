@@ -6,7 +6,9 @@ export type CoreProtectCause = "effect" | "cost" | "player" | "tensho"
 
 export type CoresProtectedRule = {
     // opponent＝取り除く側が対象の持ち主の相手のときだけ止める（効果・支払いとも持ち主自身は通る）
-    by?: "any" | "opponent"
+    // owner＝取り除く側が対象の持ち主自身のときだけ止める（BS40-RV006「相手のスピリットは、相手によってコアを取り除かれない」。
+    // カードの文の「相手」は、いつもカードの持ち主から見た相手＝そのスピリットの持ち主）
+    by?: "any" | "opponent" | "owner"
     causes?: CoreProtectCause[]
     // 指定時は、発生源の無いルール処理（sourceType が undefined）を止めない。ネクサスの効果も止めない（BS12-022 の「スピリット/ブレイヴ/マジックの効果で」）
     sourceTypes?: CardType[]

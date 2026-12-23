@@ -253,6 +253,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           whileInTegamoto?: true // 手元にある間だけ働く（effectSources が player.tegamoto から合成し、entryActive が場と手元を排他に判定）
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（Q1041・KOURIN.md §2）
           whileOwnBurstSet?: true
           whileSelfAttacking?: true // アタック中窓。hasGlobalConstraintが見る
           constraint: GlobalConstraintDef // 持ち主を問わず効く。ただしownNexusIndestructibleは持ち主自身のみ
@@ -399,6 +400,19 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "extraCoreStep" // 自分のコアステップを2回続けて行う（N4。BS40-042-2。Q6402）
+          levels: number[] | null
+          oncePerTurnByName: true // 「この効果はターンに1回しか使えない」（カード名単位）
+      }
+    | {
+          id: string
+          kind: "coreStepReplace" // 自分のコアステップでコアを増やすかわりに別の効果を発揮する（N4。BS40-042-3）
+          levels: number[] | null
+          optional: boolean // 「〜できる」なら true、強制なら false
+          action: EffectAction
+      }
+    | {
+          id: string
           kind: "ownHandDiscardMod" // 持ち主の手札を破棄する枚数の増減（BS28-071-2）。発生源の色・種別で絞る
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -470,6 +484,7 @@ export type EffectDefContinuous =
           kind: "familyGrant" // 持ち主の対象スピリットに付与
           levels: number[] | null
           whileCombined?: WhileCombined
+          whileKourin?: true
           target: "ownAll" | "self"
           alsoOutsideField?: true // target:"self" 専用：手札・トラッシュ・デッキ等、場の外のカード状態でも系統を得る（BS38-RV011 イグア・バギー）
           family?: string
@@ -608,6 +623,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（ソロパート。spiritHasLabeledKeyword が判定）
           levels: number[] | null
           whileCombined?: WhileCombined // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す
+          whileKourin?: true
           target: "ownAll" | "self"
           familyFilter?: FamilyFilter
           includeSelf?: boolean // familyFilterに関わらず発生源自身も対象に含む
@@ -1063,6 +1079,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
           whileCombined?: WhileCombined
+          whileKourin?: true
           target: "ownAll" | "opponentAll" | "ownAllNexuses" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）。ownAllNexuses＝自分のネクサスすべて（BS36-XX02）
           condition?: AuraCondition
           filter?: ResolvedTargetFilter // 付与先の絞り込み。発生源は selfInstanceId として渡す
@@ -1234,6 +1251,13 @@ export type EffectDefContinuous =
           levels: number[] | null
           condition?: "selfInBattle" // magicFreeGrantと同じ
           oncePerBattle?: true
+      }
+    | {
+          id: string
+          kind: "accelRepeatGrant" // 持ち主が使用した【アクセル】の効果発揮後、手元でもう1度だけ同じ効果を発揮できる（F31。BS40-RV010-2。Q6439・Q6440）
+          levels: number[] | null
+          condition: "selfInBattle"
+          oncePerBattle: true
       }
     | {
           id: string
