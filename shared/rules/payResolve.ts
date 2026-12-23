@@ -114,6 +114,7 @@ export const ACTIVATED_PAY_TYPES = [
     "bpMinus",
     "magicFreeUseFromHandOrTegamoto",
     "endBattle",
+    "extraTurnAfterThis",
     "negateOpponentEffectsOnOwnOne",
     "returnToBurst",
     "sequence",
@@ -950,8 +951,22 @@ export function canPayResolveShared(
             if (action.side === "own") {
                 return self !== null && bravesOf(board.players[owner], self).some((b) => b.cardId === action.cardId)
             }
-            const oppPlayer = board.players[opponentOf(owner)]
-            return battlers(oppPlayer).some((sp) => bravesOf(oppPlayer, sp).length > 0)
+            const braveFilter = action.filter as ResolvedTargetFilter | undefined
+            const kinds = action.hostKinds
+            const hasHost = (pid: PlayerId): boolean => {
+                const p = board.players[pid]
+                const hosts = kinds
+                    ? [
+                          ...(kinds.includes("spirit") ? p.field.spirits : []),
+                          ...(kinds.includes("ultimate") ? p.field.ultimates : []),
+                      ]
+                    : battlers(p)
+                return hosts.some((sp) =>
+                    bravesOf(p, sp).some((b) => braveFilter === undefined || matchesTarget(board, pid, b, braveFilter, self?.instanceId)),
+                )
+            }
+            const opp = opponentOf(owner)
+            return hasHost(opp) || (action.side === "both" && hasHost(owner))
         }
         case "sequence": {
             const open = action.actions.findIndex((a) => a.type === "revealOpen")
@@ -1178,6 +1193,8 @@ export function canPayResolveShared(
             return moveCoresFromSpiritPayableShared(board, owner, self, action, srcColors, srcType, ctx)
         case "endBattle":
             return board.battle !== null
+        case "extraTurnAfterThis":
+            return true
         case "negateOpponentEffectsOnOwnOne":
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":

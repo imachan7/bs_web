@@ -115,7 +115,7 @@ export type GlobalConstraintDef =
     | { type: "summonLimitByEffectForOpponent"; limit: number; from: ("hand" | "tegamoto")[]; kinds: ("spirit" | "ultimate")[] } // summonLimitByCostForOpponent の兄弟：コストでなく効果の記述を持つ（isVanillaCard が false）カードでターンに limit 枚までしか召喚できない。from（手札/手元）と kinds（スピリット/アルティメット）は必須
     | { type: "voidCoreBlockedOutsideCoreStep" } // お互い、コアステップ以外でボイドからフィールド/リザーブにコアを置けない（ライフ・トラッシュへは対象外）。
     // ボイドから直接置く各アクションが冒頭で coreGainCap.ts の coreGainBlocked を呼ぶ（コアステップ自身の `player.reserve += 1` はガード不要）
-    | { type: "noFreeSummonByEffect"; kinds: ("spirit" | "brave")[] } // お互い、効果/バースト効果による無償の召喚ができない（kinds で対象種別を指定。P040 は ["brave"]、PX13-04 は ["spirit"]）。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" かつ !paid の対象種別を弾く
+    | { type: "noFreeSummonByEffect"; kinds: ("spirit" | "brave")[]; burst: "banned" | "allowed" } // お互い、効果による無償の召喚ができない（kinds で対象種別を指定。burst:"banned"＝バースト効果も止める（P040・PX13-04）、burst:"allowed"＝バースト効果以外を止める（BS41-069））。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" かつ !paid の対象種別を弾く
     | { type: "noSummonByEffect"; spiritOnly?: true } // お互い、スピリット/ブレイヴ/ネクサス/マジックの効果でスピリット/ブレイヴを召喚できない（通常の doSummon 経由は対象外。主語なし）。
     // エントリの phase を書けばその区間だけ有効。summonByEffectBlocked が判定し、
     // summonFreeFromHandIndex/summonFreeFromTrashIndex/summonRevealedFree（効果による召喚の共通経路）の冒頭で弾く
@@ -151,3 +151,4 @@ export type GlobalConstraintDef =
     | { type: "redirectToHandOnOpponentLeaveTrigger" } // 『相手によるこのスピリットの消滅/破壊時』効果（『相手による消滅時』『相手による破壊時』含む）を発揮した自分のスピリットすべては、自分のトラッシュではなく手札に戻す（バウンス耐性貫通・破壊後バースト不発。SD34-011 Lv2。Q24202〜Q24204）
     | { type: "noBurstMagicThenPay" } // お互い、マジックのバースト効果でメイン/フラッシュ効果を発揮できない（thenPay・burstMagicFreeEffect の両方を止める。バースト効果本体や通常のマジック使用は止めない。BS39-018）
     | { type: "effectUltimateSummonToll"; maxCost: number } // N7：お互い、効果でアルティメットカードを召喚するとき、コスト maxCost 以下の持ち主のアルティメット1体をデッキの下に戻さなければ召喚できない（BS39-045 持国天将シュトラ）
+    | { type: "destroyedByOwnEffectSuppressed" } // 発生源の持ち主の効果で破壊した相手のスピリット/アルティメットの効果は発揮されない（BS41-072-1。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）

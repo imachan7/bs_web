@@ -869,6 +869,27 @@ export function clearBattle(state: GameState): void {
     delete state.lastMagicCast
 }
 
+// ドローそのものを止める制約の理由（止まらなければ null）。draw の入口と「ドローすることで」のコストの判定が同じものを通す
+export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined): string | null {
+    // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
+    if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) return "効果によりドローできない"
+    // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
+    if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) return "効果によりメインステップにドローできない"
+    if (fromDrawStep) return null
+    if (hasGlobalConstraint(state, "noDrawOutsideDrawStep")) return "ドローステップ以外でドローできない"
+    // handGainOnlyInDrawStep（BS19-103）：ドローも「手札を増やす」ので、ドローステップ以外では引けない
+    if (hasGlobalConstraint(state, "handGainOnlyInDrawStep")) return "ドローステップ以外で手札を増やせない"
+    if (handGainDenial(state, { pid, from: "deck", cause: "effect", srcColors })) return "効果によって手札が増やせない"
+    // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
+    // バースト効果そのもの（currentEffectSource.burst）だけが対象。色は「色として扱う」を含む
+    // （#877 の回答⑤）。thenPay のメイン/フラッシュ効果はバースト効果そのものではないので止めない。
+    // 派生効果は別の効果なので止めない（#877 の回答③）
+    if (state.currentEffectSource?.burst === true && hasGlobalConstraint(state, "noDrawInNonBlueBurst") && !(state.currentEffectSource.colors ?? []).includes("blue")) {
+        return "青以外のカードのバースト効果ではドローできない"
+    }
+    return null
+}
+
 // デッキからドローする。引けない場合は相手の勝利（デッキアウト）
 // fromDrawStep: PhaseManagerのドローステップからの呼び出しだけtrueを渡す。
 // globalConstraint "noDrawOutsideDrawStep"（BS08豚人チョウハッカイ）は、この引数がfalseの
@@ -876,39 +897,10 @@ export function clearBattle(state: GameState): void {
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
 // fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
 export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
-    // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
-    if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) {
-        log(state, `${state.players[pid].name}は、効果によりドローできないため、ドローしなかった。`)
+    const denied = drawDenial(state, pid, fromDrawStep === true, state.currentEffectSource?.colors)
+    if (denied !== null) {
+        log(state, `${state.players[pid].name}は、${denied}ため、ドローしなかった。`)
         return
-    }
-    // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
-    if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) {
-        log(state, `${state.players[pid].name}は、効果によりメインステップにドローできない。`)
-        return
-    }
-    if (!fromDrawStep && hasGlobalConstraint(state, "noDrawOutsideDrawStep")) {
-        log(state, `${state.players[pid].name}は、ドローステップ以外でドローできないため、ドローしなかった。`)
-        return
-    }
-    // handGainOnlyInDrawStep（BS19-103）：ドローも「手札を増やす」ので、ドローステップ以外では引けない
-    if (!fromDrawStep && hasGlobalConstraint(state, "handGainOnlyInDrawStep")) {
-        log(state, `${state.players[pid].name}は、ドローステップ以外で手札を増やせないため、ドローしなかった。`)
-        return
-    }
-    if (!fromDrawStep && handGainDenial(state, { pid, from: "deck", cause: "effect", srcColors: state.currentEffectSource?.colors })) {
-        log(state, `${state.players[pid].name}は、効果によって手札が増やせないため、ドローしなかった。`)
-        return
-    }
-    // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
-    // バースト効果そのもの（currentEffectSource.burst）だけが対象。色は「色として扱う」を含む
-    // （#877 の回答⑤）。thenPay のメイン/フラッシュ効果はバースト効果そのものではないので止めない。
-    // 派生効果は別の効果なので止めない（#877 の回答③）
-    if (!fromDrawStep && state.currentEffectSource?.burst === true && hasGlobalConstraint(state, "noDrawInNonBlueBurst")) {
-        const colors = state.currentEffectSource.colors ?? []
-        if (!colors.includes("blue")) {
-            log(state, `${state.players[pid].name}は、青以外のカードのバースト効果ではドローできないため、ドローしなかった。`)
-            return
-        }
     }
     // BS29-068 翡翠の老木 Lv1･Lv2：相手が効果でドローするとき、1枚しかドローできない。
     // 「1回の発揮」は currentEffectSource.effectId が単位。ドローステップのドロー（effectId 無し）は対象外。
@@ -971,9 +963,10 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // eventCount=count：repeatPerCount指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
     // （BS08マンゴース：相手がドローしたカード1枚につき系統「剣獣」を1体回復）
     fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
-    // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2）。eventCount を渡さないので
-    // 1回のドロー（複数枚）でも発火は1回（Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
-    fireFieldEventTriggers(state, pid, "ownDrew")
+    // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2・BS41-X02黒龍神ゼオ・デュラム）。
+    // eventCount=count：repeatPerCount 指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
+    // （repeatPerCount を書かない BS24-088 は1回のドローで複数枚引いても発火は1回。Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
+    fireFieldEventTriggers(state, pid, "ownDrew", undefined, undefined, undefined, count)
     // フィールドイベント誘発「相手が**効果で**ドローしたとき」（ドローステップの枚数増減は含まない。#26。BS13-067光導く巨塔Lv2・BS35-078）
     if (!fromDrawStep) {
         const causeType = sourceType ?? state.currentEffectSource?.type

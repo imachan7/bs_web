@@ -643,6 +643,74 @@ export function ownSummonedHandItems(
     return items
 }
 
+// 自分のスピリットが《煌臨》したとき、手札/トラッシュの「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-060・Q6593）。
+// fieldEvent ownKourinStacked の extraItems として『煌臨時』と同じ列に混ぜる
+export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stacked: CardInstance): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
+        const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownKourinStacked")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownKourinStacked") continue
+            if (!effect.zones.includes(zone)) continue
+            if (!matchesTarget(state, pid, stacked, effect.subjectFilter)) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            items.push({
+                key: `handFreeSummonOnKourin:${zone}:${pid}:${cardId}`,
+                label: `${getCard(cardId).name}（${zoneLabel}からのコスト不払い召喚）`,
+                action: { type: "resolveHandFreeSummon", pid, cardId, zone },
+                selfInstanceId: null,
+                actorPid: pid,
+            })
+        }
+    }
+    scanZone("hand", state.players[pid].hand)
+    scanZone("trash", state.players[pid].trashCards)
+    return items
+}
+
+// 相手がブレイヴを召喚したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-XX01・Q6643〜Q6647）。
+// 召喚されたブレイヴの『召喚時』と同じ列に混ぜ、ターンプレイヤーが解決順を決める
+export function opponentBraveSummonedHandItems(state: GameState, oppPid: PlayerId): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    for (const cardId of state.players[oppPid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, oppPid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentBraveSummoned")
+        if (!effect || effect.kind !== "freeSummonFromHand") continue
+        noteCoverage(effect, "freeSummonFromHand")
+        items.push({
+            key: `handFreeSummonOnOppBrave:${oppPid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            frame: { kind: "action", selfInstanceId: null, actorPid: oppPid, action: { type: "resolveHandFreeSummon", pid: oppPid, cardId } },
+            run: () => resolveHandFreeSummon(state, oppPid, cardId),
+        })
+    }
+    return items
+}
+
+// バースト効果以外で相手がコストを支払わずにスピリットを召喚したとき、手札の「ただちに召喚できる」すべて（BS41-069・Q6600）。
+// 召喚された側の『召喚時』の列より前に確認・解決する
+export function opponentSpiritFreeSummonedHandItems(state: GameState, oppPid: PlayerId): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    for (const cardId of state.players[oppPid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, oppPid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentSpiritFreeSummoned")
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentSpiritFreeSummoned") continue
+        noteCoverage(effect, "freeSummonFromHand")
+        const then = effect.then
+        items.push({
+            key: `handFreeSummonOnOppSpiritFree:${oppPid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            frame: { kind: "action", selfInstanceId: null, actorPid: oppPid, action: { type: "resolveHandFreeSummon", pid: oppPid, cardId, ...(then !== undefined ? { then } : {}) } },
+            run: () => resolveHandFreeSummon(state, oppPid, cardId, undefined, then),
+        })
+    }
+    return items
+}
+
 // 自分のUトリガーがガードされたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 // fieldEvent ownUTriggerGuarded の extraItems として、ガードされた側の誘発と同じ列に混ぜる
 export function uTriggerGuardedHandItems(state: GameState, pid: PlayerId): FieldEventExtraItem[] {

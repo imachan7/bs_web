@@ -1,0 +1,263 @@
+[
+  {
+    "cardId": "BS41-025",
+    "name": "タケノコラクーン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2『相手によるこのスピリットの破壊時』\n相手のスピリットが2体以上いるとき、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS41-025-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS41-025-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "condition": {
+          "count": {
+            "opponentSpirits": {}
+          },
+          "atLeast": 2
+        },
+        "revived": {
+          "toHand": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-030",
+    "name": "勇輝トビカミキリー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "輝属",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットと系統：「誕晶神」を持つ自分のスピリットすべては、相手の効果でフィールドを離れるとき、ボイドからコア1個をそのスピリットに置くことで、疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS41-030-e1a",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": true,
+        "optional": true,
+        "cost": {
+          "voidOneToSelf": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS41-030-e1b",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": "誕晶神",
+          "excludeSelf": true
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": true,
+        "optional": true,
+        "cost": {
+          "voidOneToSelf": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-X02",
+    "name": "黒龍神ゼオ・デュラム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "妖蛇",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n系統：「妖蛇」を持つ自分のスピリット1体につき、自分はデッキから1枚ドローできる。\nLv1･Lv2\n自分がドローしたとき、ドローしたカード1枚につき、相手のスピリット/アルティメットのコア1個をリザーブに置く。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札3枚を破棄することで、このスピリットは同じ状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS41-X02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "family": "妖蛇"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS41-X02-e2",
+        "kind": "fieldEvent",
+        "event": "ownDrew",
+        "levels": [
+          1,
+          2
+        ],
+        "repeatPerCount": true,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "to": "reserve",
+          "count": 1,
+          "target": "spread"
+        }
+      },
+      {
+        "id": "BS41-X02-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "optional": true,
+        "cost": {
+          "handDiscardMany": 3
+        },
+        "revived": {
+          "keepState": true
+        }
+      }
+    ]
+  }
+]

@@ -18,14 +18,13 @@ export function bounceDenial(state: GameState, ownerPid: PlayerId, target: CardI
     return sharedBounceDenial(state, ownerPid, target, to, asEffect, state.currentEffectSource)
 }
 
-// kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、
-// 破壊のときと同じコスト（cost.discardUnderOne のみ対応）で revived の状態で場に残る。
-// optional（「〜できる」）の問い直しは出さず、コストを払えるなら自動で残る。
-// 破壊側の reviveConfirm の確認経路は破壊待機の列にぶら下がる造りなので、戻し待機のこちらには流用できない（簡略化）
+// kind:"reviveOnDestroy".alsoOnReturn（PX13-01〜05）：相手の効果で手札・デッキに戻るとき、
+// 無償・強制（optional でない）のものは markBounce で即座に場に残す。
+// optional:true のもの（BS19-X02・BS41-030）はいったん戻る待機に入れ、flushBounces の先頭で bounceStayChoice.ts が持ち主に確認する
 export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance): boolean {
     const level = currentLevel(target).level
     for (const effect of getCard(target.cardId).effects) {
-        if (effect.kind !== "reviveOnDestroy" || effect.alsoOnReturn !== true || effect.scope !== "self") continue
+        if (effect.kind !== "reviveOnDestroy" || effect.alsoOnReturn !== true || effect.optional === true || effect.scope !== "self") continue
         if (!entryActive(state, ownerPid, target, effect, level)) continue
         // cost が無い形（PX13 共通）は無償で残る。discardUnderOne 以外のコスト形は戻しでは払えないので不発
         if (effect.cost !== undefined && effect.cost.discardUnderOne !== true) continue

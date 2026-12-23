@@ -62,6 +62,8 @@ export const KEYWORD_REGISTRY = {
     clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
     // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
     daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
+    // BS41-CP09。【強襲】とは別枠（KEYWORD_INCLUDES に入れない）。回数上限・使用回数も【強襲】と別に数える
+    daikyoshu: { label: "大強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復・5枚破棄", color: "#D9662F", style: "assault" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
     dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
     // 挙動は globalConstraint（battleLockWhileBattling lock:"handCards"、braveBothSlots 神皇）と CP01 の consecutiveAttack。表示だけの印
@@ -137,6 +139,8 @@ export const KEYWORD_REGISTRY = {
     reawaken: { label: "Re覚醒", grant: "labelOnly", vfx: { caption: "再覚醒", color: "#D95638", style: "awaken" } },
     // BS31-X01。挙動は triggered の pay→action:"renjin"
     renjin: { label: "連刃", grant: "labelOnly", vfx: { caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" } },
+    // BS41-X01。挙動は activated（flash・whileAttacking）の pay(moveKourinOrigin)→extraTurnAfterThis（sameTurn:"once"。Q6624〜Q6627）
+    renpa: { label: "連覇", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元破棄で追加ターン", color: "#D9432F", style: "awaken" } },
     // Q774・Q775：シンボルの有無を問わずその Lv で持つ
     rensa: { label: "連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "混色シンボル連動", color: "#D4A64A", style: "chain" } },
     // BS16-X03。【神速】とは別枠

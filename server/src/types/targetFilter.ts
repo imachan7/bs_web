@@ -12,6 +12,7 @@ import { Color, FamilyFilter, EffectCounter, TriggerEvent, Keyword } from "../ty
 // （cards.json は無変更のまま。個別フィールドの削除は第2段階の別タスク）。
 export interface TargetFilter {
     maxBp?: number | "selfBp" | "subjectBp" // 実効BPがこれ以下。"selfBp"=発生源の実効BP以下（BS04七龍帝の玉座Lv2）。"subjectBp"=イベント主体の実効BP以下（fieldEvent の action の filter 専用。BS20-X03鳥武神シシグイ＝「アタックしたスピリットのBP以下の相手」）
+    bpIgnoresBraves?: true // maxBp と比べるとき、合体しているブレイヴの「BP+」を除いた BP で見る（BS41-X01-2）。上限は maxBp に書く（上限を引き上げる効果がそのまま掛かる）
     minBp?: number | "selfBp" // 実効BPがこれ以上。"selfBp"=発生源の実効BP以上（BS05火龍王ボルケノス：BP7000以上）
     orMinBp?: number // maxBp と併用：実効BPが maxBp 以下、または orMinBp 以上（26RBS02-045「5000以下か8000以上」）
     exactBp?: "selfBp" // 発生源と実効BPが同じものだけ（BS01プテラトマホーク）
