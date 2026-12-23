@@ -1082,7 +1082,12 @@ function judgePay(
         return judgePayShared(state, owner, self, action, srcColors, srcType, payJudgeCtx(state, owner, srcType, eventTargetId, activated), skipThen)
     }
     // コストの破壊は、破壊されないネクサスを候補から外す（Q1711）。印は払う側のハンドラも読む
-    let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
+    let c: EffectAction =
+        action.cost.type === "destroy" && action.cost.nexus === "only"
+            ? { ...action.cost, asCost: true }
+            : action.cost.type === "moveKourinOrigin"
+              ? { ...action.cost, asCost: true }
+              : action.cost
     const narrowed = narrowCostByLastRecord(state, owner, self, action, c)
     if (narrowed !== null) {
         if (narrowed === "none") return { cost: c, reason: action.then.type === "activateBurstIgnoringCondition" ? "発動できるバーストがない" : "破壊する相手のスピリットがいない" }

@@ -194,6 +194,7 @@ const ACTION_BEARING_KINDS = new Set([
     "activated",
     "burst", // バーストエリアから発動する側のエントリ（levels概念が無く、貸与対象にもならない。BS14-110天災之禍風：同カードにlendSelfThisTurnを持つ）
     "handActivated", // 手札から使う側のエントリ（BS15-011ミーアバット）。発動側であって貸与対象ではない
+    "kourinOriginEffect", // 煌臨元カード自身の節（N2）。貸与対象ではない
     "openedBy", // オープンされたカード自身の節（#1563）。貸与対象ではない
 ])
 
@@ -1578,7 +1579,7 @@ const PICK_FIELD_NAMES = new Set([
     "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
-    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash",
+    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins",
 ])
 
 function checkPickObject(

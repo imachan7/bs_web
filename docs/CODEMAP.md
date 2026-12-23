@@ -2066,6 +2066,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kourinOriginMoveCandidates`（fn）
 - `applyMoveKourinOrigin`（fn）
 
+## server/src/logic/keywords/kourinOriginEffect.ts
+
+- `KourinOriginCountAsEffect`（型）
+- `KourinOriginDiscardedEffect`（型）
+- `findKourinOriginCountAsEffect`（fn）：破棄される前に「N枚分として扱う」効果（BS40-XX01-1）を探す。コストとしての破棄は対象外（BS40_PLAN_blue.md）
+- `notifyKourinOriginDiscarded`（fn）：破棄された後に発揮する煌臨元カード自身の効果（BS40-RV004-1）を派生として積む。コストとしての破棄も含む
+
 ## server/src/logic/keywords/kyoshu.ts
 
 - `hasKyoshuOnBlock`（fn）：持ち主のフィールドに kyoshuOnBlock（BS07蹴撃の戦場跡Lv2）が有効な発生源があるか。
