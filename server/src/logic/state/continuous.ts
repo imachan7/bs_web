@@ -1191,6 +1191,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 // 欄が無い既存データは素通りする
                 const applyLevelAs = (subject: CardInstance, subjectPid: PlayerId): boolean => {
                     if (continuousNegatedFor(state, subject, source.instanceId, effect.id)) return false // N10
+                    if (effect.subjectRawLevels !== undefined && !effect.subjectRawLevels.includes(rawLevel(subject))) return false
                     if (effect.subjectFilter !== undefined && !matchesTarget(state, subjectPid, subject, effect.subjectFilter, source.instanceId)) return false
                     if (effect.subjectCondition !== undefined) {
                         if ("ownSpiritSameColorWithFamily" in effect.subjectCondition) {

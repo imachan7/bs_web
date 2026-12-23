@@ -13,6 +13,7 @@ import { moveCardCandidates } from "../actions/moveCards"
 import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
 import { magicEffectsOf, matchesTarget } from "../../../../shared/rules"
+import { kourinOriginPositioned } from "../../../../shared/rules/kourinOrigin"
 import { ifCondMet } from "../ifCond"
 import { removeCoresKyokaBonus, removeCoresTargetCandidateCount } from "../actions/removeCores"
 import { countedAmount } from "../counted"
@@ -106,6 +107,10 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return destroyBraveHostCandidates(ctx, "targeted", filter, undefined, action.hostKinds).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
+    // 煌臨元カードを動かすマジック（BS40-091 セイクリッドウィング）：対象に取れる【煌臨中】スピリットの該当煌臨元カードが1枚もなければ使用できない（Q6456）
+    if (action.type === "moveKourinOrigin") {
+        return kourinOriginPositioned(state, pid, null, undefined, action.source, action.dest, "magic", undefined).length === 0
+    }
     // 自分の分身スピリットを表にする形：表にできる分身がいなければ使用できない（BS33-076）
     if (action.type === "flipBunshin") return !state.players[pid].field.spirits.some((sp) => sp.bunshinOf !== undefined && sp.waiting === undefined)
     // 自分のスピリットの効果を発揮させる形は、発揮させられる効果を持つスピリットがいなければ使用できない
