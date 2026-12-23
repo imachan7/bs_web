@@ -1,0 +1,494 @@
+[
+  {
+    "cardId": "BS40-009",
+    "name": "煌刃皇セブンソードタイガー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nBP7000以下の相手のスピリット/アルティメット1体を破壊し、自分のトラッシュにあるソウルコア以外のコアすべてを自分のスピリットに好きなだけ置く。\n【煌臨中】\nLv2･Lv3【煌臨中】の自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS40-009-e1",
+        "kind": "kourin",
+        "levels": null,
+        "filter": {
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS40-009-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 7000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "spirit",
+              "count": "all",
+              "spread": true,
+              "upTo": true,
+              "excludeSoulCore": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-009-e3",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "target": "ownAll",
+        "filter": { "kourin": true },
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-067",
+    "name": "紅きオベリスク",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のエンドステップ』\nこのターン、自分が《煌臨》していたとき、自分のトラッシュにある[ソウルコア]を自分のリザーブに置くことができる。\nそうしたとき、自分のトラッシュにあるコスト6以下の赤のスピリットカード1枚を手札に戻す。\nLv2\nフラッシュ『相手のアタックステップ』\nターンに1回、自分の手札1枚を破棄することで、シンボル2つ以上の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS40-067-e1",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "ownKourinThisTurn": true
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "trash",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "red",
+              "cost": {
+                "max": 6
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS40-067-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "minSymbols": 2,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-X01",
+    "name": "煌龍皇シン・ジークフリード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの煌臨元カード1枚を破棄することで、このスピリットをBP+10000し、相手のスピリット1体を指定してアタックする。\n【煌臨中】\nLv2･Lv3\nフラッシュ【煌覚醒】『自分のアタックステップ』\n自分のトラッシュの[ソウルコア]をこのスピリットに置ける。\nそうしたとき、BP20000以下の相手のスピリット/アルティメット1体を破壊し、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS40-X01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "filter": {
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS40-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "whileEntry": true,
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 10000
+                  }
+                ]
+              },
+              {
+                "type": "directAttack",
+                "constraint": {
+                  "type": "canDirectAttack",
+                  "targetFilter": "any"
+                },
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS40-X01-e3",
+        "kind": "activated",
+        "keyword": "koukakusei",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "trash",
+            "to": "instance",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 20000,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "refresh",
+                "target": "self"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-X05",
+    "name": "火の熾天使アラフィエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：黄＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの煌臨元カード2枚を破棄することで、相手のスピリット/アルティメット/ネクサスすべてを好きな順番でデッキの下に戻す。\n【煌臨中】\nLv3【煌臨中】の自分のスピリットすべては、このスピリットと《煌臨》を持つ相手のスピリット以外の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS40-X05-e1",
+        "kind": "kourin",
+        "levels": null,
+        "filter": {
+          "color": "yellow",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS40-X05-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 2
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "nexus": "also"
+          }
+        }
+      },
+      {
+        "id": "BS40-X05-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          3
+        ],
+        "whileKourin": true,
+        "target": "ownAll",
+        "filter": {
+          "kourin": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "any",
+          "exceptGrantSource": true,
+          "exceptOpponentKourinSpirit": true
+        }
+      }
+    ]
+  }
+]
