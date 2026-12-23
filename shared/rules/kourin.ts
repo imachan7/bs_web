@@ -109,13 +109,13 @@ function matchesKourinCondition(
     target: CardInstance,
     filter: TargetFilter,
 ): boolean {
-    if (matchesTarget(board, pid, target, filter as ResolvedTargetFilter)) return true
+    if (matchesTarget(board, pid, target, filter as unknown as ResolvedTargetFilter)) return true
     if (filter.cost === undefined) return false
     const options = kourinTargetCostOptions(board, pid, kourinCardId, target)
     if (options.length === 0) return false
     // コスト以外の軸は本来の姿で見る。cost 軸だけ外して判定し、コストは選んだ値で見る
     const { cost: _cost, ...rest } = filter
-    if (!matchesTarget(board, pid, target, rest as ResolvedTargetFilter)) return false
+    if (!matchesTarget(board, pid, target, rest as unknown as ResolvedTargetFilter)) return false
     const ok = options.some((c) => matchesCostFilter(c, filter.cost))
     if (ok) {
         for (const e of card(target.cardId).effects) {
@@ -173,7 +173,7 @@ export function canKourinOnto(
         // 「アルティメットに」と書かれたカードも、ネクサス側の許可があれば重ねられる（Q22839）
         const cardGrant = kourinCardNexusGrant(kourinCardId)
         const byCard =
-            cardGrant !== null && matchesTarget(board, pid, target, cardGrant as ResolvedTargetFilter)
+            cardGrant !== null && matchesTarget(board, pid, target, cardGrant as unknown as ResolvedTargetFilter)
         const byTarget = grants.filter(
             (g) => g.grant.onto === "self" && kourinCardMatches(kourinCardId, g.grant.filter),
         )
@@ -211,7 +211,7 @@ export function canKourinOnto(
             g.grant.onto === "self" &&
             g.grant.conditionIgnoreWhen !== undefined &&
             kourinCardMatches(kourinCardId, g.grant.filter) &&
-            matchesTarget(board, pid, target, g.grant.conditionIgnoreWhen as ResolvedTargetFilter),
+            matchesTarget(board, pid, target, g.grant.conditionIgnoreWhen as unknown as ResolvedTargetFilter),
     )
     if (conditionIgnoredByTarget) return true
     const filter = mode.condition === "asPrinted" ? effect.filter : mode.condition.replace
