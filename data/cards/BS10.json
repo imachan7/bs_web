@@ -4278,7 +4278,7 @@
       {
         "id": "BS10-034-e3",
         "kind": "fieldEvent",
-        "event": "ownLifeDamaged",
+        "event": "ownLifeLost",
         "levels": [
           1,
           2
