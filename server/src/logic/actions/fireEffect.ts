@@ -173,7 +173,7 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
         if (action.soryoOnly) ids = soryoIds(inst)
         // dokubaOnly＝【毒刃】の節だけに絞る（effectGroupsWithLabel が毒刃だけに絞ったグループの id すべて）
         if (action.dokubaOnly && ids === undefined) ids = effectGroupsWithLabel(state, owner, inst, action).flatMap((g) => g.ids)
-        log(state, `${sourceName}：${getCard(inst.cardId).name}の${{ onSummon: "『召喚時』", onDestroy: "『破壊時』", onDestroyOrVanishByOpponent: "『相手による消滅/破壊時』", onBlock: "『ブロック時』", onBattleStart: "『バトル時』" }[action.trigger]}効果を発揮させる。`)
+        log(state, `${sourceName}：${getCard(inst.cardId).name}の${{ onSummon: "『召喚時』", onDestroy: "『破壊時』", onDestroyOrVanishByOpponent: "『相手による消滅/破壊時』", onBlock: "『ブロック時』", onBattleStart: "『バトル時』", onKourin: "『煌臨時』" }[action.trigger]}効果を発揮させる。`)
         if (action.trigger === "onSummon") {
             fireSummonTrigger(state, owner, inst, false, ids)
         } else if (action.trigger === "onDestroyOrVanishByOpponent") {

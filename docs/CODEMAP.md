@@ -2109,6 +2109,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kourinOriginMoveCandidates`（fn）
 - `applyMoveKourinOrigin`（fn）
 
+## server/src/logic/keywords/kourinAdd.ts
+
+- `addFieldCardAsKourinOrigin`（fn）：場のスピリット／ネクサスを煌臨元カードとして別のスピリットの下へ移す共通手順（KOURIN.md §7.1）。
+- `kourinAddHostCandidates`（fn）
+- `isMoveKourinOriginAdd`（fn）
+- `runMoveKourinOriginAdd`（fn）
+
 ## server/src/logic/keywords/kourinLeaveSummon.ts
 
 - `KourinLeaveItem`（型）
@@ -3079,8 +3086,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `KourinOriginCount`（型）：何枚動かすか。exact＝ちょうど／upTo＝N枚まで／all＝すべて／any＝好きなだけ
 - `KourinOriginHost`（型）：だれの下から。self＝発生源自身／ownAll＝自分の【煌臨中】のスピリットすべて／
+- `KourinAddHost`（型）：煌臨元カードとして足す先。self＝発生源自身／eventTarget＝出来事の対象／
 - `KourinOriginSource`（型）
+- `KourinOriginAddSource`（型）：煌臨元カード以外の取り元（KOURIN.md §7.1）。行き先は dest.to:"kourinOrigin" だけに型で絞る
 - `KourinOriginDest`（型）
+- `MoveKourinOriginFromOriginAction`（型）
+- `MoveKourinOriginAddAction`（型）
 - `MoveKourinOriginAction`（型）
 
 ## server/src/types/lifeGuard.ts

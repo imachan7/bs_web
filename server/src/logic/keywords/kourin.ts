@@ -19,7 +19,8 @@ import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { battlers, bravesOf } from "../../../../shared/rules/level"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
-import type { CardType, MoveKourinOriginAction } from "../../type"
+import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
+import { isMoveKourinOriginAdd, runMoveKourinOriginAdd } from "./kourinAdd"
 import { summonFreeFromKourinOrigin } from "../summon"
 import { summonDenial } from "../summonGate"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
@@ -432,7 +433,7 @@ export interface MoveKourinOriginParams {
     owner: PlayerId
     self: CardInstance | null
     eventTargetId: string | undefined
-    action: MoveKourinOriginAction
+    action: MoveKourinOriginFromOriginAction
     sourceName: string
     srcType: CardType | undefined
     srcInstanceId: string | undefined
@@ -465,7 +466,7 @@ function candidateKey(c: KourinOriginCandidate): string {
     return `${c.hostInstanceId}:${c.index}:${c.cardId}`
 }
 
-function destLabel(action: MoveKourinOriginAction): string {
+function destLabel(action: MoveKourinOriginFromOriginAction): string {
     return action.dest.to === "trash" ? "破棄する" : action.dest.to === "hand" ? "手札に戻す" : action.dest.to === "summonFree" ? "召喚する" : "下に足す"
 }
 
@@ -638,7 +639,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
             recordMoved(state, moved)
             return { status: "failed" }
         }
-        destHost.kourinOrigins = [chosen.cardId, ...(destHost.kourinOrigins ?? [])]
+        destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), chosen.cardId] // 足す位置は一番下（末尾）。KOURIN.md §7.1
         log(state, `${sourceName}：煌臨元カード${getCard(chosen.cardId).name}を${getCard(destHost.cardId).name}の下に足した。`)
     }
     refreshLevelAsOverrides(state)
@@ -655,6 +656,10 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
 
 const handlers = {
     moveKourinOrigin: (ctx, action) => {
+        if (isMoveKourinOriginAdd(action)) {
+            runMoveKourinOriginAdd(ctx, action)
+            return
+        }
         const result = applyMoveKourinOrigin({
             state: ctx.state,
             owner: ctx.owner,

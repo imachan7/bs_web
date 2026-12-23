@@ -5,6 +5,7 @@
 // source に from の枝を足して同じ器で書く（dest の kourinOrigin 枝は先に用意した）。
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
+import type { ResolvedTargetFilter } from "../type"
 
 // 何枚動かすか。exact＝ちょうど／upTo＝N枚まで／all＝すべて／any＝好きなだけ
 export type KourinOriginCount =
@@ -17,6 +18,14 @@ export type KourinOriginCount =
 // eventTarget＝出来事の対象（破壊される個体など。reviveOnDestroy.cost の SD37-007-2）
 export type KourinOriginHost = "self" | "ownAll" | "eventTarget"
 
+// 煌臨元カードとして足す先。self＝発生源自身／eventTarget＝出来事の対象／
+// choose＝条件に合う自分のスピリット1体を選ぶ／spread＝1枚ごとに足す先を選ぶ（BS41-X06「好きなように」）
+export type KourinAddHost =
+    | "self"
+    | "eventTarget"
+    | { choose: ResolvedTargetFilter }
+    | { spread: ResolvedTargetFilter }
+
 export type KourinOriginSource = {
     from: "kourinOrigin"
     host: KourinOriginHost
@@ -26,15 +35,31 @@ export type KourinOriginSource = {
     position: "choose" | "top" | "bottom"
 }
 
+// 煌臨元カード以外の取り元（KOURIN.md §7.1）。行き先は dest.to:"kourinOrigin" だけに型で絞る
+export type KourinOriginAddSource =
+    | { from: "self" } // 場にいる発生源自身（破壊・消滅の待機中でもよい）
+    | { from: "field"; kinds: ("spirit" | "nexus")[]; filter: ResolvedTargetFilter; count: KourinOriginCount }
+    | { from: ("hand" | "trash")[]; pick: CardPick; count: KourinOriginCount }
+
 export type KourinOriginDest =
     | { to: "trash" } // トラッシュへ破棄
     | { to: "hand" } // 持ち主の手札に戻す
     | { to: "summonFree" } // コストを支払わずに召喚（下から抜けてから場へ出る）
-    | { to: "kourinOrigin"; host: "self" | "eventTarget" } // ほかのカードの下に煌臨元カードとして足す（BS41〜43）
+    | { to: "kourinOrigin"; host: KourinAddHost } // ほかのカードの下に煌臨元カードとして足す（BS41〜43）
 
-export type MoveKourinOriginAction = {
+export type MoveKourinOriginFromOriginAction = {
     type: "moveKourinOrigin"
     source: KourinOriginSource
     dest: KourinOriginDest
     asCost?: Runtime<true>
 }
+
+export type MoveKourinOriginAddAction = {
+    type: "moveKourinOrigin"
+    source: KourinOriginAddSource
+    dest: { to: "kourinOrigin"; host: KourinAddHost }
+    optional?: true // 「〜追加できる」（from:"self" 等で候補が1体でも追加しない選択を出せる）
+    asCost?: Runtime<true>
+}
+
+export type MoveKourinOriginAction = MoveKourinOriginFromOriginAction | MoveKourinOriginAddAction
