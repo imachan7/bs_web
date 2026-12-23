@@ -41,7 +41,7 @@ import {
 } from "../../shared/rules"
 import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui/tooltip"
 import { extractEffectExcerptByHeading } from "../../shared/rules/effectSectionMatch"
-import { renderPayStageSheet, payStageHeading, effectSummonSheet } from "./ui/payStages"
+import { renderPayStageSheet, renderHandPickBar, payStageHeading, effectSummonSheet } from "./ui/payStages"
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
 import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
@@ -200,7 +200,7 @@ export interface UiState {
     exReductionSelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] } | null // 《継召》の「する／しない」→ 対象選択（同一カードはグループまとめ）
     // 《ソウルマジック》（kind:"soulCoreOnlyCast"）の選択モード:「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」
     // 召喚の追加コスト（summonExtraDiscard）で破棄する手札を選ぶ段。選び終えると resume で支払いへ進む
-    extraDiscardPick: { handIndex: number; fromTegamoto?: true; cardId: string; eligible: number[]; count: number; picked: number[]; resume: (picked: number[]) => void } | null
+    extraDiscardPick: { handIndex: number; fromTegamoto?: true; cardId: string; eligible: number[]; count: number; picked: number[]; optional?: true; resume: (picked: number[]) => void } | null
     soulCoreOnlySelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string } | null
     // 起動能力が複数発動可能な合体スピリットで「起動」を押したときの選択モード（#772）。
     // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
@@ -937,7 +937,7 @@ export function render(view: GameView, ui: UiState): void {
     // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）・ui.magicConfirm（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
     const inPaySheet = ui.paying?.step !== undefined
-    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null || ui.awakenSoulPick !== null
+    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null || ui.awakenSoulPick !== null || ui.extraDiscardPick?.optional === true
     show("btn-cancel-target", anyMode && !hasInlineCancel)
     $("btn-cancel-target").textContent =
         ui.combineBrave !== null
@@ -1128,6 +1128,9 @@ export function render(view: GameView, ui: UiState): void {
             choiceOptionsEl.appendChild(b)
         }
         appendInlineSkip()
+        show("choice-options", true)
+    } else if (ui.extraDiscardPick?.optional === true) {
+        renderHandPickBar(ui.extraDiscardPick.picked.length, ui.extraDiscardPick.count, choiceOptionsEl)
         show("choice-options", true)
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
@@ -1357,11 +1360,7 @@ export function render(view: GameView, ui: UiState): void {
                 : ui.paying.forBlock !== undefined
                 ? `ブロックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : `コアの支払い：残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
-        if (alt.kind === "handDiscard") {
-            // 破棄する手札は「どれを捨てるか」を選ぶので、手札そのものをクリックさせる
-            $("targeting-info").textContent =
-                `${base}／手札を破棄してコストに充てられます（${alt.used}/${alt.max}枚）。手札をクリックして選んでください`
-        } else if (alt.kind === "mill") {
+        if (alt.kind === "mill") {
             // 配置コストはコアかデッキ破棄のどちらか一方（併用不可）なので、枚数ではなく方法を選ぶ
             const on = alt.used > 0
             $("targeting-info").innerHTML =
@@ -1457,8 +1456,10 @@ export function render(view: GameView, ui: UiState): void {
             ? `${head}：コアの移動元にする自分のスピリットまたはリザーブを選んでください`
             : `${head}：コアの移動元にする自分のスピリットを選んでください`
     } else if (ui.extraDiscardPick !== null) {
-        const { count, picked, cardId } = ui.extraDiscardPick
-        $("targeting-info").textContent = `${master(cardId).name}の召喚：追加コストで破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
+        const { count, picked, cardId, optional } = ui.extraDiscardPick
+        $("targeting-info").textContent = optional === true
+            ? `${master(cardId).name}の召喚：破棄してコストに充てる手札を選んでください（${picked.length}/${count}枚・0枚可）`
+            : `${master(cardId).name}の召喚：追加コストで破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
     } else if (ui.awakenSoulPick !== null) {
         const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenSoulPick!.instanceId)
         const awakenName = awakenInst ? master(awakenInst.cardId).name : ""

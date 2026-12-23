@@ -206,22 +206,6 @@ export function changeAltPay(delta: number): void {
     rerender()
 }
 
-// 支払いモード中に、手札1枚を「破棄して払う」対象として選ぶ／外す（BS08ビクティム）
-export function toggleDiscardPay(handIndex: number): void {
-    if (!view || !ui.paying) return
-    const pay = ui.paying
-    if (pay.fromTegamoto !== true && handIndex === pay.handIndex) return // 召喚するカード自身は破棄に使えない
-    const alt = payingAltPay(view, pay)
-    if (alt.kind !== "handDiscard") return
-    const at = pay.discardHandIndices.indexOf(handIndex)
-    if (at !== -1) {
-        pay.discardHandIndices.splice(at, 1)
-    } else if (pay.discardHandIndices.length < alt.max) {
-        pay.discardHandIndices.push(handIndex)
-    }
-    rerender()
-}
-
 // 選択待ちで選んだカードのコストがリザーブだけでは足りないとき、通常の召喚と同じ
 // 支払いモードを開始する（開始したら true）。フィールドのコアでも足りないカードは
 // そもそもサーバーが候補に入れないので、ここでは不足＝フィールドから払う場面とみなす。

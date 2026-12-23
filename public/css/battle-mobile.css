@@ -528,6 +528,71 @@
     #choice-options .pay-sheet.pay-folded .pay-bar-actions { flex: none; display: flex; align-items: center; gap: 6px; }
     #choice-options .pay-sheet.pay-folded .pay-bar-actions > button { flex: none; width: auto; min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
     #choice-options .pay-sheet.pay-folded .pay-bar-actions > .pay-sheet-toggle { padding: 0; width: 44px; justify-content: center; font-size: 16px; }
+    /* 手札を選ぶ帯（BS08ビクティムの .hand-pick-bar／BS10-046等の #choice-counter）：支払いの帯と同じ1行・高さ64px以内・ボタン44px以上 */
+    #action-buttons-container:has(#choice-options .hand-pick-bar),
+    #action-buttons-container:has(#choice-counter:not(.hidden)):not(:has(#choice-options:not(.hidden))) {
+        padding: 6px 8px;
+        overflow: hidden;
+    }
+    #choice-options:not(.hidden):has(.hand-pick-bar) { display: block; }
+    #choice-options .hand-pick-bar {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        padding: 0;
+        background: none;
+        border: none;
+        border-radius: 0;
+    }
+    #choice-options .hand-pick-bar .pay-bar-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    #choice-options .hand-pick-bar .pay-bar-counts { font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #choice-options .hand-pick-bar .pay-bar-note { font-size: 11px; line-height: 1.25; color: #f6b26b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #choice-options .hand-pick-bar .pay-bar-actions { flex: none; flex-direction: row; align-items: center; gap: 6px; }
+    #choice-options .hand-pick-bar .pay-bar-actions > button { flex: none; width: auto; min-height: 44px; min-width: 44px; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+    #action-buttons:has(#choice-counter:not(.hidden)):not(:has(#choice-options:not(.hidden))) {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+    }
+    #action-buttons:has(#choice-counter:not(.hidden)):not(:has(#choice-options:not(.hidden))) > #choice-counter {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0;
+        padding: 0 4px;
+        background: none;
+        border: none;
+        text-align: left;
+        font-size: 13px;
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    #action-buttons:has(#choice-counter:not(.hidden)):not(:has(#choice-options:not(.hidden))) > button:not(.hidden) {
+        flex: none;
+        width: auto;
+        min-height: 44px;
+        padding: 0 12px;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+    /* 手札を選ぶ帯（#choice-counter / .hand-pick-bar）が出ている間は、手札の行を帯のすぐ上へ出して1枚も隠さない */
+    #game:has(#hand .targetable):has(#choice-counter:not(.hidden), #choice-options .hand-pick-bar) .my-hand-area {
+        position: fixed;
+        bottom: calc(70px + env(safe-area-inset-bottom));
+        left: 0;
+        right: 0;
+        z-index: 970;
+        padding: 4px 8px;
+        background: var(--bg-panel);
+        border-top: 1px solid #444;
+        box-shadow: 0 -4px 12px #000a;
+    }
+    #game:has(#hand .targetable):has(#choice-counter:not(.hidden), #choice-options .hand-pick-bar) #hand:has(.targetable) {
+        padding-right: 0;
+    }
     /* スマホの【神速】肩代わり・破壊払いボタン（広げた支払い欄の中） */
     #choice-options .pay-sheet .pay-assist-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
     #choice-options .pay-sheet .pay-assist-list > button { width: 100%; min-height: 44px; text-align: left; padding: 6px 10px; font-size: 12px; white-space: normal; }
@@ -543,9 +608,22 @@
        ◆ を残すと「1」が右下の色シンボルの丸に隠れて読めないことを実測で確認）。
        図が無くても行の位置（コアの行）と帯の文言でコアの数だと分かる */
     .card .cores { white-space: nowrap; }
+    .spirit-zone .card.has-art > .card-overlay .cores:has(.spread-core-delta),
+    .nexus-zone .card.has-art > .card-overlay .cores:has(.spread-core-delta),
+    .card .cores:has(.spread-core-delta) { flex: none; font-size: 8px; line-height: 1.25; max-width: 100%; overflow: hidden; letter-spacing: -0.04em; }
     .card .cores:has(.spread-core-delta) .core-icon { display: none; }
-    .card .cores .spread-core-delta { margin-left: 0; background: #b3541e; color: #fff; padding: 0; border-radius: 2px; font-size: 8px; }
+    /* リザーブの枠は小さく、「使う」の札が増減の数を隠す。同じ切り替えは支払いの欄にある */
+    #mat-reserve-self > .mat-soul-pay-badge { display: none; }
+    /* ソウルコアを払う間は、増減の側に絵が出る（枠に2つは入らない） */
+    #mat-reserve-self:has(.spread-core-delta .soul-core-inline) .mat-head-soul { display: none; }
+    .card .cores .spread-core-delta { margin-left: 0; background: #b3541e; color: #fff; padding: 0 1px; border-radius: 2px; font-size: 8px; }
     .card .cores .spread-core-delta.planned { background: none; color: #f08a1d; }
+    .card .cores .spread-core-delta .soul-core-inline,
+    #mat-reserve-self.mat-box .mat-n .spread-core-delta .soul-core-inline { height: 8px; vertical-align: -1px; margin-left: 1px; }
+    /* リザーブの増減もカードと同じ「今→あと」の形にする（狭い箱に −6 の札が重なって元の数が隠れていた） */
+    #mat-reserve-self.mat-box .mat-n:has(.spread-core-delta) { flex: none; font-size: 9px; line-height: 13px; letter-spacing: -0.04em; max-width: 100%; overflow: hidden; }
+    #mat-reserve-self.mat-box .mat-n:has(.spread-core-delta)::before { display: none; }
+    #mat-reserve-self.mat-box .mat-n .spread-core-delta { margin-left: 0; background: #b3541e; color: #fff; padding: 0 1px; border-radius: 2px; font-size: 8.5px; }
     #choice-options .pay-no-reserve { text-align: center; }
     .display-settings .mobile-only { display: block; }
 
