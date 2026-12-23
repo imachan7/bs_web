@@ -213,14 +213,6 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnLifeDamaged" // 手札にあるこのカード自身の効果（「できる」＝任意）
-          // 手札のカードが発揮する唯一の形なので、GameEngine の ownLifeDamaged 発火点が持ち主の手札を直接走査する
-          levels: null // 手札のカードにレベルは無いので常にnull
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定
-          condition?: { ownLifeAtMost: number } // 持ち主のライフがこの数以下のときだけ召喚できる
-      }
-    | {
-          id: string
           kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときにコストを支払わずに召喚できる）
           by: "opponentSpirit" | "opponent" | "ownEffect" // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）
           levels: null // 手札のカードにレベルは無いので常にnull
@@ -281,6 +273,33 @@ export type EffectDefTrigger =
           event: "opponentSpiritVanishedByOwnEffect"
           sourceFilter: ResolvedTargetFilter // 消滅させた自分のスピリットの絞り込み
           subjectKinds: ("spirit" | "ultimate")[] // 消滅した相手の種別
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          byOpponentEffectOnly?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「自分のライフが減ったとき、コストを支払わずに召喚できる」（手札のカード自身。ownLifeLost の列に並ぶ。2026-12-23 ユーザー確認）。
+          // 原因は省略すると意味が変わるので必須：any＝原因を問わない／opponentSpirit＝相手のスピリット（アタックでも効果でも。アルティメットは含まない）によるものだけ
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownLifeReduced"
+          cause: "any" | "opponentSpirit"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
+          condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ
           keywordActivatedFilter?: never
           zones?: never
           attackerFilter?: never

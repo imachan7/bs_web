@@ -5,7 +5,7 @@ import { levelStillMet } from "./levelRecheck"
 import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
-import { ownNexusDeployedHandItems } from "./handFreeSummon"
+import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withBurstCost, withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
@@ -126,6 +126,12 @@ function cardHasEndAttackStep(cardId: string, timing: string | undefined): boole
 // destroySpirit 自身への再入となる。現対象カードの action は draw / coreGain のみで
 // destroySpirit を呼ばないため安全だが、将来 destroy 系アクションを組み合わせる場合は
 // 無限ループ（破壊→誘発→破壊→…）が起きないよう設計時に確認すること。
+// ライフ減少の原因：pid＝減らした側（コスト・自分の効果では持ち主）、sourceType＝減らしたカードの種別（相手のスピリットによるものかの判定に使う）。コストと、自分のライフを自分の効果で減らすもの（種別を使わない）は持たない
+export type LifeLossCause =
+    | { pid: PlayerId; kind: "attack"; sourceType: CardType }
+    | { pid: PlayerId; kind: "effect"; sourceType: CardType | undefined }
+    | { pid: PlayerId; kind: "cost" }
+
 // 上の extraItems の1件分。fieldEvent の誘発と同じ列に並ぶ
 export interface FieldEventExtraItem {
     key: string // 「同じ効果か」の判定用（askOrder.key と同じ役目）
@@ -350,7 +356,7 @@ export function fireFieldEventTriggers(
         // その減少をきっかけにしたバーストの発動確認は、ライフが減った本人に対しては出さない
         lifeLossByNoOwnBurst?: boolean
         // event: "ownLifeLost"／"ownLifeDamaged" 限定：ライフ減少の原因の持ち主と種別（byOpponentEffectOnly が読む）
-        lifeLossCause?: { pid: PlayerId; kind: "attack" | "effect" | "cost" }
+        lifeLossCause?: LifeLossCause
         // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
         // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
         soulCoreOwnerPid?: PlayerId
@@ -973,7 +979,8 @@ export function fireFieldEventTriggers(
     type PoolItem =
         | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string }
         | { extra: FieldEventExtraItem }
-    const extras = extraItems ?? []
+    // 手札の「自分のライフが減ったとき召喚できる」は、ownLifeLost の列に同じ項目として並ぶ（2026-12-23 ユーザー確認）
+    const extras = event === "ownLifeLost" ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause)] : (extraItems ?? [])
     // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
     // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が

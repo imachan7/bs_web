@@ -15,7 +15,7 @@ import { summonPayPlan } from "./summonCores"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "./summon"
 import { returnSpiritToHand } from "./bounce"
 import { withCoresGainedCount } from "./eventCards"
-import type { FieldEventExtraItem } from "./fieldEventTriggers"
+import type { FieldEventExtraItem, LifeLossCause } from "./fieldEventTriggers"
 import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
 
@@ -291,30 +291,37 @@ export function tryFreeSummonOnHandDiscard(
     return true
 }
 
-// ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する。
-// 同じライフ減少で手札の候補すべてを順に提示する（1枚を召喚・辞退しても残りへ進む。BSC24-003-1）
-export function tryHandFreeSummonOnLifeDamaged(state: GameState, pid: PlayerId): void {
-    if (state.pendingChoice || state.winner) return
+// 自分のライフが減ったとき（ownLifeLost の列）、手札の「コストを支払わずに召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
+// 場の「自分のライフが減ったとき」の誘発と同じ列に並び、順番はターンプレイヤーが選ぶ（2026-12-23 ユーザー確認）。
+// cause が分からない（lifeLossCause を渡さない）減少は、相手のスピリットによるものとは扱わない
+export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: LifeLossCause | undefined): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
     const player = state.players[pid]
-    const candidates: ZoneCandidate[] = []
+    const byOpponentSpirit = cause !== undefined && cause.pid !== pid && cause.kind !== "cost" && cause.sourceType === "spirit"
     for (const cardId of player.hand) {
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnLifeDamaged")
-        if (!effect || effect.kind !== "freeSummonFromHandOnLifeDamaged") continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownLifeReduced")
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownLifeReduced") continue
+        if (effect.cause === "opponentSpirit" && !byOpponentSpirit) continue
         if (effect.phaseTurn) {
-            // phase 省略＝ステップ不問（turn 条件だけ見る）
-            if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue
+            if (state.phase !== effect.phaseTurn.phase) continue
             if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
             if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
         }
-        // condition：この関数はライフが減った後に呼ばれるので、減った後のライフで判定される
+        // 減った後のライフで判定する（呼ばれるのはライフが減ったあと）
         if (effect.condition && player.life > effect.condition.ownLifeAtMost) continue
         // 維持コアを置けないなら召喚できないので、確認自体を出さない
         if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
-        noteCoverage(effect, "freeSummonFromHandOnLifeDamaged")
-        candidates.push({ pid, cardId, summonAllCandidates: true })
+        noteCoverage(effect, "freeSummonFromHand")
+        items.push({
+            key: `handFreeSummonOnLifeReduced:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid, cardId },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
     }
-    continueZoneFreeSummonCandidates(state, candidates)
+    return items
 }
 
 type ZoneCandidate = Omit<HandFreeSummonInfo, "remainingZoneCandidates">

@@ -103,7 +103,7 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
             if (settleLifeZero(state, owner) !== "lost") {
                 fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, {
                     lifeReduced: 1,
-                    lifeLossCause: { pid: owner, kind: "effect" },
+                    lifeLossCause: { pid: owner, kind: "effect", sourceType: undefined },
                 })
             }
             return
