@@ -629,7 +629,6 @@
           3
         ],
         "optional": false,
-        "oncePerTurn": true,
         "action": {
           "type": "pay",
           "cost": {
@@ -639,8 +638,12 @@
             "count": 3
           },
           "then": {
-            "type": "refresh",
-            "target": "self"
+            "type": "if",
+            "oncePerTurn": "BS42-044-e2",
+            "then": {
+              "type": "refresh",
+              "target": "self"
+            }
           }
         }
       },
@@ -654,7 +657,6 @@
           3
         ],
         "optional": false,
-        "oncePerTurn": true,
         "action": {
           "type": "pay",
           "cost": {
@@ -664,8 +666,12 @@
             "count": 3
           },
           "then": {
-            "type": "refresh",
-            "target": "self"
+            "type": "if",
+            "oncePerTurn": "BS42-044-e2",
+            "then": {
+              "type": "refresh",
+              "target": "self"
+            }
           }
         }
       },
@@ -899,12 +905,12 @@
         "levels": [
           2
         ],
-        "winnerNameContains": "巨神機トール",
         "selfMode": "source",
         "action": {
           "type": "refresh",
           "target": "self"
-        }
+        },
+        "winnerName": "巨神機トール"
       },
       {
         "id": "BS42-RV007-e3",
@@ -913,12 +919,12 @@
         "levels": [
           2
         ],
-        "winnerNameContains": "鎧神機ヴァルハランス",
         "selfMode": "source",
         "action": {
           "type": "refresh",
           "target": "self"
-        }
+        },
+        "winnerName": "鎧神機ヴァルハランス"
       }
     ]
   },
@@ -1008,7 +1014,7 @@
             },
             {
               "type": "timedEffect",
-              "duration": "turn",
+              "duration": "battle",
               "target": "self",
               "content": [
                 {
@@ -1047,7 +1053,7 @@
             },
             {
               "type": "timedEffect",
-              "duration": "turn",
+              "duration": "battle",
               "target": "self",
               "content": [
                 {

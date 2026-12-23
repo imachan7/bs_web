@@ -11,6 +11,7 @@ import {
     placeBurst,
     refreshLevelAsOverrides,
     runTurnStart,
+    resolveAction,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
@@ -524,6 +525,38 @@ console.log("=== 11. BS42-RV008（e1 重装甲：∞ / e2 Lv2疲労ブロック 
     blockWith(s5, attacker5, blk)
     assert(s5.players.p1.trashCards.length === 3, "RV008-e4: ブロック時も3枚破棄")
     assert(effectiveBp(s5, "p1", blk) === 13000, "RV008-e4: 武装スピリット1枚ぶんBP+3000")
+}
+
+console.log("=== レビューで直した点：044 の「ターンに1回」は煌臨時とアタック時で合わせて1回 ===")
+{
+    const s = game("044-once-shared")
+    const base = put(s, "p1", C041, 1) // 白・コスト5
+    s.players.p1.hand = [C044]
+    s.players.p1.reserve = 5
+    s.players.p1.soulCore = { zone: "reserve" }
+    handleAction(s, "p1", { type: "attack", instanceId: base.instanceId })
+    handleAction(s, "p2", { type: "pass" })
+    const deck0 = s.players.p1.deck.length
+    assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: base.instanceId }) === null, "アタック中に《煌臨》した")
+    assert(s.players.p1.deck.length === deck0 - 3 && !base.isRested, "煌臨時：3枚破棄して回復した")
+    for (let k = 0; k < 6 && s.battle; k++) {
+        if (s.isFlashTiming) handleAction(s, s.priorityPlayer!, { type: "pass" })
+        else handleAction(s, "p2", { type: "takeLife" })
+    }
+    assert(s.battle === null, "バトルが終わった")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: base.instanceId }) === null, "同じターンにもう1度アタックした")
+    assert(s.players.p1.deck.length === deck0 - 3 && base.isRested, `アタック時：もう使えない（デッキ ${deck0 - 3} 枚のまま。実際 ${s.players.p1.deck.length}）`)
+}
+
+console.log("=== レビューで直した点：「追加できる」は、足せるカードが1枚だけでも断れる（トラッシュ・手札） ===")
+for (const [from, seed] of [["trash", "decline-trash"], ["hand", "decline-hand"]] as const) {
+    const s = game(seed, "attack", true)
+    const host = put(s, "p1", C041, 1)
+    if (from === "trash") s.players.p1.trashCards = [VANILLA]
+    else s.players.p1.hand = [VANILLA]
+    resolveAction(s, "p1", host, { type: "moveKourinOrigin", optional: true, source: { from: [from], pick: { cardType: "spirit" }, count: { kind: "exact", count: 1 } }, dest: { to: "kourinOrigin", host: "self" } })
+    assert(s.pendingChoice?.optional === true, `${from}：1枚だけでも聞かれ、断れる`)
+    assert(handleAction(s, "p1", { type: "resolveChoice" }) === null && !host.kourinOrigins?.length, `${from}：断ると追加されない`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1911）")
