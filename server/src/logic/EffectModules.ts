@@ -1849,7 +1849,6 @@ export {
     resumeDestroyBatch,
     destroySpirit,
     tryFreeSummonOnHandDiscard,
-    tryHandFreeSummonOnLifeDamaged,
     applyHandFreeSummon,
     declineHandFreeSummon,
     tryAttackEndedZoneFreeSummon,

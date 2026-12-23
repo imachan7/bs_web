@@ -385,9 +385,9 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             // 相手（opp）から見て「相手（owner）によって自分のライフが減らされたとき」に該当（命の果実）
             // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
             // バーストは ownLifeLost 側の1回だけ（skipBurst。#887 指摘）
-            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect" } }, undefined, undefined, undefined, true)
+            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } }, undefined, undefined, undefined, true)
             fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
-            fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect" } })
+            fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } })
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
             if ((srcType === "spirit" || srcType === "ultimate") && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
@@ -1391,7 +1391,7 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
     // triggerOnly：召喚時と「召喚されたとき」の列が止まったあと、召喚時だけを再開する
     if (action.tail) finishSummonSequence(state, owner, self, action.tail)
     else if (action.triggerOnly) fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true)
-    else fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true)
+    else fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust)
 }
 
 const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {

@@ -17,3 +17,7 @@ export interface SummonModeDef {
     label: string
     payment: SummonModePayment
 }
+
+// 召喚の手順（fireSummonSequence）へ運ぶ「疲労状態で召喚するか」の答え（kind:"optionalSummonExhausted"）。
+// 省略＝まだ聞いていない（ふつうの召喚以外は手順の先頭で聞く）。chosen＝選んだ（「そうしたとき」はこれから）。settled＝済んだ（聞かない・何もしない）
+export type SummonExhaustAnswer = "chosen" | "settled"

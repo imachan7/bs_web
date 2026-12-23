@@ -1463,7 +1463,7 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         setWaitingEvent(state, undefined)
         if (frame.kind === "placeSummon") {
             // 【転召】の対象選択で中断していた召喚の続き。維持コアを置いて場に出し、召喚時効果へ進む
-            placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction, frame.soulCoreTrashed, frame.flashSummonEffectId, frame.paidOriginalCost)
+            placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction, frame.soulCoreTrashed, frame.flashSummonEffectId, frame.paidOriginalCost, frame.exhaust)
             continue
         }
         if (frame.kind === "kagemushaStep") {

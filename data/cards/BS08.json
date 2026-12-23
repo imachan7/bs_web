@@ -2573,7 +2573,9 @@
   "effects": [
    {
     "id": "BS08-038-e1",
-    "kind": "freeSummonFromHandOnLifeDamaged",
+    "kind": "freeSummonFromHand",
+    "event": "ownLifeReduced",
+    "cause": "any",
     "levels": null,
     "phaseTurn": {
      "phase": "attack",

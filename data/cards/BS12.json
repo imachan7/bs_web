@@ -3943,7 +3943,9 @@
     "effects": [
       {
         "id": "BS12-056-e1",
-        "kind": "freeSummonFromHandOnLifeDamaged",
+        "kind": "freeSummonFromHand",
+        "event": "ownLifeReduced",
+        "cause": "opponentSpirit",
         "levels": null,
         "condition": {
           "ownLifeAtMost": 3

@@ -775,6 +775,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonMode`（型）：召喚の方式の型だけ（#1756）。一覧と判定は summonModes.ts。
 - `SummonModePayment`（型）
 - `SummonModeDef`（型）
+- `SummonExhaustAnswer`（型）：召喚の手順（fireSummonSequence）へ運ぶ「疲労状態で召喚するか」の答え（kind:"optionalSummonExhausted"）。
 
 ## shared/rules/summonModes.ts
 
@@ -1786,7 +1787,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/fieldEventTriggers.ts
 
 - `ULTIMATE_SUBJECT_EVENTS`（const）：主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
-- `FieldEventExtraItem`（型）：フィールドイベント誘発：「フィールド上の他の何かに起きたこと」に対してネクサス／スピリットが反応する。
+- `LifeLossCause`（型）：フィールドイベント誘発：「フィールド上の他の何かに起きたこと」に対してネクサス／スピリットが反応する。
+- `FieldEventExtraItem`（型）：上の extraItems の1件分。fieldEvent の誘発と同じ列に並ぶ
 - `restStateHolds`（fn）：個体の疲労状態が g.rested と一致するか（解決する時点で見る。見つからなければ一致しない）
 - `vanishWaitingHolds`（fn）：opponentSpiritVanished：解決する時点で、同時に消滅したグループ（vanishEvent）の消滅待機が1体でも場に残っているか。
 - `groupOnceUsed`（fn）：同時破壊につき1回の項目（groupOnce）が、この同時破壊で既に解決されたか
@@ -1831,7 +1833,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `presentMagicUsedHandCards`（fn）：マジック本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（Q5582）
 - `magicUsedHandItems`（fn）：自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582）。
 - `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、コストを支払わずに召喚できる」。
-- `tryHandFreeSummonOnLifeDamaged`（fn）：ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する。
+- `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札の「コストを支払わずに召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
 - `resumeHandFreeSummonAfterReturn`（fn）：アタッカーを手札に戻し終わったあとの続き（attackEndedZoneFreeSummonInternal の afterReturn）。
 - `declineHandFreeSummon`（fn）
@@ -2500,9 +2502,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonExtraDiscardPlan`（fn）：summonExtraDiscard：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使うカードは除く）。
 - `noteSummonExtraDiscard`（fn）
 
-## server/src/logic/summonExhaustThen.ts
+## server/src/logic/summonExhaust.ts
 
-- `queueSummonExhaustThen`（fn）
+- `settleSummonExhaust`（fn）："suspended" は選択待ちが立って、続きを再開スタックへ積んだ（呼び出し側はそのまま戻る）
 
 ## server/src/logic/summonGate.ts
 
@@ -2520,6 +2522,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/summonInstance.ts
 
+- `summonRestBlocked`（fn）：疲労状態で召喚することを選べない個体（異魔神ブレイヴ・回復状態で召喚する効果が優先する召喚）
 - `createSummoned`（fn）：「疲労状態で召喚する」は「疲労する」ではないため exhaustSpirit を経由しない（ownSpiritExhausted は発火しない。Q20431）。
 
 ## server/src/logic/summonMillCost.ts

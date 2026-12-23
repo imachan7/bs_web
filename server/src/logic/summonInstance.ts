@@ -24,6 +24,12 @@ function resolveSummonRested(
     return initialRested || exhausted === true || summonExhausted(state, summonedCard, pid, byEffect)
 }
 
+// 疲労状態で召喚することを選べない個体（異魔神ブレイヴ・回復状態で召喚する効果が優先する召喚）
+export function summonRestBlocked(state: GameState, pid: PlayerId, inst: CardInstance): boolean {
+    if (isImajinBrave(inst.cardId)) return true
+    return ownEffectSummonRefreshed(state, pid, getCard(inst.cardId), inst.summonedByEffectActor !== undefined ? { actorPid: inst.summonedByEffectActor } : undefined)
+}
+
 // 「疲労状態で召喚する」は「疲労する」ではないため exhaustSpirit を経由しない（ownSpiritExhausted は発火しない。Q20431）。
 // ダイレクトブレイヴは後続の attachBrave の疲労合成がこの疲労を拾い、合体先へ伝播する。
 // 異魔神ブレイヴは疲労できないため、疲労召喚の効果を受けても回復状態で召喚する（Q573）
