@@ -1,0 +1,741 @@
+[
+  {
+    "cardId": "SD39-001",
+    "name": "SD0-L9",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは相手の効果で破壊されない。\nLv2『お互いのアタックステップ』\n自分が《煌臨》でカードを重ねるとき、ボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "SD39-001-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "SD39-001-e2",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-002",
+    "name": "秩序軍オブリ・ガード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【超装甲：赤/黄】\nこのスピリットは、相手の赤/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットをBP+5000する。\nさらに、このスピリットは疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "SD39-002-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "yellow"
+        ]
+      },
+      {
+        "id": "SD39-002-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      },
+      {
+        "id": "SD39-002-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-003",
+    "name": "秩序軍ソルダー・アズール",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このスピリットカードは、デッキから破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "SD39-003-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "anyEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true
+      },
+      {
+        "id": "SD39-003-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-004",
+    "name": "愛国の機士パトリオート",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv2『このスピリットのアタック時』\n相手のバースト1つを破棄する。",
+    "effects": [
+      {
+        "id": "SD39-004-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-005",
+    "name": "白の探索者WG-7",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のブレイヴカード1枚と、《煌臨》を持つスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットをBP+3000する。\nさらに、自分が《煌臨》するとき、このスピリットをコスト6にできる。",
+    "effects": [
+      {
+        "id": "SD39-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "brave"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "keyword": "kourin"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD39-005-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "SD39-005-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2,
+          3
+        ],
+        "costAs": {
+          "cost": 6,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          },
+          "kourinCardColors": "any"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-006",
+    "name": "戦乙女機シュベルトラウテ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手の効果によるスピリット/ブレイヴの召喚後】\nコスト5以下の相手のスピリットすべてをデッキの下に戻す。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは、相手のスピリット/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "SD39-006-e1",
+        "kind": "burst",
+        "event": "opponentEffectSummoned",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "all": true,
+              "filter": {
+                "cost": {
+                  "max": 5
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD39-006-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "magic"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-007",
+    "name": "秩序軍 白炎機神ローゲ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：武装＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【超装甲：紫/白/黄/青】\nこのスピリットは、相手の紫/白/黄/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【煌臨中】\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "SD39-007-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "武装",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "SD39-007-e2",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "purple",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "SD39-007-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-009",
+    "name": "栄光の機士オー・スペリア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このスピリットカードは、デッキから破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を手札に戻すことで、このターンの間、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "SD39-009-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "anyEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true
+      },
+      {
+        "id": "SD39-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ],
+            "duration": "turn",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-013",
+    "name": "ランパートウォール",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\nこのバースト発動時に消滅/破壊された、自分のトラッシュにあるスピリットカード1枚を手札に戻せる。\nそうしたとき、自分の手札にあるブレイヴカードか、系統：「武装」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。",
+    "effects": [
+      {
+        "id": "SD39-013-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "destroyedAsTarget": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "count": 1,
+              "dest": "hand",
+              "onlyEventCard": true,
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "count": 1,
+                "dest": "summon",
+                "pay": "free",
+                "declinable": true,
+                "pick": {
+                  "anyOf": [
+                    {
+                      "cardType": "brave"
+                    },
+                    {
+                      "cardType": "spirit",
+                      "family": "武装"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "SD39-013-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "endAttackStepAfterBattle"
+        }
+      }
+    ]
+  }
+]
