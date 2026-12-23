@@ -242,6 +242,7 @@
         "optional": true,
         "action": {
           "type": "pay",
+          "costOnly": true,
           "cost": {
             "type": "exhaust",
             "target": "self",

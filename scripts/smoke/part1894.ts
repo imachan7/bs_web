@@ -274,6 +274,12 @@ console.log("=== 3. BS41-063 龍皇海賊団 見張りのネコジャジャ（e1
     s4.phase = "attack"
     fireStepTriggers(s4, "attack")
     assert(!sp4.isRested, "063-e2: Lv1では疲労しない")
+    // 「そうしたとき」：相手のバーストが無くても疲労させること自体はできる（ことでではない）
+    const s5 = game("063-e2-no-burst", "main")
+    const sp5 = put(s5, "p1", C063, coresForLv(C063, 2))
+    s5.phase = "attack"
+    fireStepTriggers(s5, "attack")
+    assert(sp5.isRested, "063-e2: 相手のバーストが無くても疲労する")
 }
 
 console.log("=== 4. BS41-064 龍皇海賊団 鉄拳のシュモクック（e1 アタック時ネクサスへコア / e2 Lv2【強襲】） ===")
