@@ -1,0 +1,677 @@
+[
+  {
+    "cardId": "SD38-002",
+    "name": "オハヤシバード",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n相手のスピリット/アルティメット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "SD38-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD38-002-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-003",
+    "name": "アオレッグゥ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "歌鳥",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のデッキを上から2枚オープンできる。\nその中のスピリットカードをコスト合計5まで、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nLv2『自分のエンドステップ』\nこのスピリットは回復する。",
+    "effects": [
+      {
+        "id": "SD38-003-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": "all",
+              "upTo": true,
+              "costBudget": 5,
+              "pick": {
+                "cardType": "spirit"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD38-003-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-004",
+    "name": "グラスワロー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を相手が疲労させる。\nLv2『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "SD38-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "chooserIsTarget": true
+        }
+      },
+      {
+        "id": "SD38-004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-005",
+    "name": "シルバーリーフイーグル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "SD38-005-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "SD38-005-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-007",
+    "name": "拳闘鳥ブルース・ケー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットが相手の効果で破壊されたとき、同じ状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "SD38-007-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "SD38-007-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-008",
+    "name": "煌翼鳥グリューゲル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットは回復し、このターンの間、このスピリットをBP+5000する。\nLv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア1個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "SD38-008-e1",
+        "kind": "kourin",
+        "levels": null,
+        "filter": {
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "SD38-008-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD38-008-e3",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-009",
+    "name": "酋鳥タイランバード",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の緑のスピリットカードをコスト合計6まで、コストを支払わずに好きなだけ召喚する。\n残ったカードはデッキの上に戻す。\nさらに、このターンの間、自分のスピリットすべては、相手によって消滅/破壊されたとき手札に戻る。",
+    "effects": [
+      {
+        "id": "SD38-009-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "SD38-009-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": "all",
+              "upTo": true,
+              "costBudget": 6,
+              "pick": {
+                "cardType": "spirit",
+                "color": "green"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTop",
+              "count": "all"
+            },
+            {
+              "type": "lendSelfThisTurn"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD38-009-e3",
+        "kind": "reviveOnDestroy",
+        "levels": null,
+        "lentOnly": true,
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "revived": {
+          "toHand": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-011",
+    "name": "不死鳥の尾羽",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のコアステップ』\nボイドからコアを自分のリザーブに置かないことで、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2『相手のアタックステップ』\n系統：「爪鳥」を持つ自分のスピリットが破壊されたとき、このネクサスを疲労させることで、そのスピリット1体を疲労状態でフィールドに残す。",
+    "effects": [
+      {
+        "id": "SD38-011-e1",
+        "kind": "step",
+        "step": "core",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "beforeStepAction": true,
+        "optional": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "costSkipCoreStep": true
+        }
+      },
+      {
+        "id": "SD38-011-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "optional": true,
+        "filter": {
+          "family": "爪鳥"
+        },
+        "when": {},
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "revived": {
+          "rested": true
+        },
+        "cost": {
+          "exhaustSelf": true
+        }
+      }
+    ]
+  }
+]

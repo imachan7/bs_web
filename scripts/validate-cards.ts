@@ -81,7 +81,7 @@ const VALID_TRIGGERS = (() => {
 // 「このスピリットが回復するたび」「【転召】の対象になったとき」は印刷テキストが『』を
 // 使わないため、借りる／止める器の対象にもならない。
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
-    onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時"],
+    onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時", "召喚/煌臨時"],
     onKourin: ["煌臨時"],
     onDeploy: ["配置時"],
     onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
@@ -764,7 +764,27 @@ function checkFilterAxes(
                 add(cardId, `${effectId} の battleLockWhileBattling の role が "${String(role)}"（"attacker" | "blocker" | "either" のみ。型と違う値は無言で無視される）`)
             }
         }
+        if (obj["type"] === "moveKourinOrigin") {
+            const src = obj["source"] as Record<string, unknown> | undefined
+            const dest = obj["dest"] as Record<string, unknown> | undefined
+            const count = src?.["count"] as Record<string, unknown> | undefined
+            const bad =
+                !src || src["from"] !== "kourinOrigin" ||
+                !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
+                typeof src["pick"] !== "object" || src["pick"] === null ||
+                !["choose", "top", "bottom"].includes(String(src["position"])) ||
+                !count || !["exact", "upTo", "all", "any"].includes(String(count["kind"])) ||
+                ((count["kind"] === "exact" || count["kind"] === "upTo") && (typeof count["count"] !== "number" || (count["count"] as number) < 1)) ||
+                !dest || !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                (dest["to"] === "kourinOrigin" && !["self", "eventTarget"].includes(String(dest["host"])))
+            if (bad) add(cardId, `${effectId} の moveKourinOrigin の source/dest の形が不正（N1 の判別共用体と違う値は無言で不発になる）`)
+        }
         for (const [key, value] of Object.entries(obj)) {
+            // moveKourinOrigin の source は煌臨元カードの移動の器（TargetFilter ではない）なので照らさない
+            if (obj["type"] === "moveKourinOrigin" && key === "source") {
+                walk(value, effectId)
+                continue
+            }
             // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
             // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）
             if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {

@@ -24,6 +24,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { zoneCardCostAs } from "../cost"
 import { isEndStepLocked } from "./endStepLock"
+import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { refreshBlockedByRule } from "./cantRefresh"
@@ -102,7 +103,7 @@ export const ACTIVATED_PAY_TYPES = [
     "moveCards",
     "removeCores",
     "discard",
-    "discardKourinOrigin",
+    "moveKourinOrigin",
     "placeCores",
     "moveCoresFromSpirit",
     "summon",
@@ -167,8 +168,9 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
             if (action.forcedTargetPid !== undefined) return false
             return true
-        case "discardKourinOrigin":
-            return true
+        case "moveKourinOrigin":
+            // 召喚の可否（summonDenial・維持コア）はサーバー判定。共有では trash/hand/kourinOrigin 行きだけ
+            return action.dest.to !== "summonFree" && !pickUnsupported(action.source.pick)
         case "timedEffect":
             return action.target === undefined || action.target === "self" || action.target === "braveHost" || action.target === "event"
         case "bpMinus":
@@ -923,8 +925,8 @@ export function canPayResolveShared(
         case "discard":
             if (action.from === "deck") return false
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
-        case "discardKourinOrigin":
-            return self !== null && (self.kourinOrigins?.length ?? 0) >= action.count
+        case "moveKourinOrigin":
+            return kourinOriginPayable(board, owner, self, ctx?.eventTarget, action.source, action.dest, srcType, self?.instanceId)
         case "destroyBrave": {
             if (action.side === "own") {
                 return self !== null && bravesOf(board.players[owner], self).some((b) => b.cardId === action.cardId)
@@ -1168,7 +1170,7 @@ export function canPayResolveShared(
 const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = {
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
-    discardKourinOrigin: "煌臨元カードが足りない",
+    moveKourinOrigin: "煌臨元カードが足りない",
     timedEffect: "指定できるスピリットがいない",
     destroy: "破壊するスピリットがいない",
     moveSoulCore: "移せる[ソウルコア]がない",

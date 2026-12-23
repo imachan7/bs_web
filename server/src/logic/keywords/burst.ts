@@ -6,7 +6,7 @@ import { battlers, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
-import { matchesBurstDestroyed, stampKidoBurst, withBurstActivatedFromHand, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
+import { matchesBurstDestroyed, stampKidoBurst, withBurstActivatedFromHand, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards, withLifeReducedCount } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -659,6 +659,7 @@ function burstRecord(
         lifeLossByNoOwnBurst?: boolean
         destroyedCardIds?: string[]
         count?: number
+        lifeReduced?: number
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
@@ -696,6 +697,7 @@ function burstRecord(
         ...(eventInfo?.members !== undefined ? { members: eventInfo.members } : {}),
         ...(eventInfo?.destroyedBp !== undefined ? { destroyedBp: eventInfo.destroyedBp } : {}),
         ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count } : {}),
+        lifeReduced: event === "ownLifeDamaged" ? (eventInfo?.lifeReduced ?? 0) : 0,
         ...(eventInfo?.summonSourceType !== undefined ? { summonSourceType: eventInfo.summonSourceType } : {}),
         ...(eventInfo?.summonedInstanceId !== undefined ? { summonedInstanceIds: [eventInfo.summonedInstanceId] } : {}),
         ...(eventInfo?.summonedByEffectId !== undefined ? { summonedByEffectId: eventInfo.summonedByEffectId } : {}),
@@ -750,6 +752,7 @@ export function fireBurstOnEvent(
         lifeLossByNoOwnBurst?: boolean
         destroyedCardIds?: string[]
         count?: number
+        lifeReduced?: number
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
@@ -1009,7 +1012,7 @@ export function canDeclareHandIgnoredBurst(state: GameState, holderPid: PlayerId
 export function declareHandIgnoredBurst(state: GameState, holderPid: PlayerId, cardId: string): boolean {
     if (!canDeclareHandIgnoredBurst(state, holderPid, cardId)) return false
     const effect = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")!
-    const record: DeclaredBurst = { pid: holderPid, cardId, event: effect.event, origin: "hand", ignoreCondition: true }
+    const record: DeclaredBurst = { pid: holderPid, cardId, event: effect.event, origin: "hand", ignoreCondition: true, lifeReduced: 0 }
     noteCoverage(effect, "burst")
     if (negateBurstActivation(state, holderPid, cardId, { kind: "declare", record })) return true
     declareBurst(state, record)
@@ -1114,7 +1117,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
             : baseAction
     const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
     const boundBurstAction: EffectAction = d.summonedInstanceIds ? bindEventTargets(effectiveBurstAction, d.summonedInstanceIds) : effectiveBurstAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount), d.ignoreCondition ? 0 : d.lifeReduced), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
@@ -1188,7 +1191,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type, undefined, treatOwnLifeAs) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
     const kidoStamped = via === "kido" ? stampKidoBurst(prepared) : prepared
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(kidoStamped, undefined), via), undefined), origin === "uHand" || origin === "hand"))
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(kidoStamped, 0), undefined), via), undefined), origin === "uHand" || origin === "hand"))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
