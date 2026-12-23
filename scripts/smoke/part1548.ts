@@ -7,7 +7,7 @@ import { setCardLookup } from "../../shared/cardDb"
 import { resolveDeckSpec } from "../../server/src/matchSetup"
 import { MatchQueue } from "../../server/src/roomManager"
 import { MatchTickets } from "../../server/src/matchTickets"
-import { eraIndexOfCardId } from "../../shared/deckEra"
+import { eraIndexOfCardId, ERAS } from "../../shared/deckEra"
 import {
     banlistForEra,
     checkRegulation,
@@ -22,7 +22,7 @@ const EVIL = "BS01-124" // イビルオーラ（第一弾〜超星。全時代�
 const CLOAK = "BS01-141" // インビジブルクローク（剣刃編＝第11回で制限＜1＞）
 const KERURU = "BS02-063" // 冥犬ケルル・ベロス（改定の一覧には無い）
 const LATER = "BS31-001" // ムシャトカゲ（烈火伝編）
-const AFTER = "PB14-X01" // シーズグローリー（十二神皇編より後）
+const AFTER = "PB14-X01" // シーズグローリー（表の最後の編より後）
 const OTHER = "ZZ99-01" // 編の決まっていない番号の仮のカード（収録済みのカードは全部どれかの編に入る。part1388）
 setCardLookup(getCard) // 先に走ったパートが画面側の引き当てに差し替えていても、仮のカードを引けるようにする
 CARD_DB.set(OTHER, { ...getCard("BS01-001"), cardId: OTHER })
@@ -37,7 +37,7 @@ console.log("=== 前提: カードと改定データの機械確認 ===")
     assert(banlistForEra(3)?.banned.includes("イビルオーラ") === true, "イビルオーラは剣刃編で禁止")
     assert(banlistForEra(3)?.limit1.includes("インビジブルクローク") === true, "インビジブルクロークは剣刃編で制限＜1＞")
     assert(getCard(KERURU).name === "冥犬ケルル・ベロス" && banlistForEra(0)?.banned.includes("冥犬ケルル・ベロス") === false, "ケルル・ベロスは第3回の禁止に無い")
-    assert(eraIndexOfCardId(LATER) === 5 && eraIndexOfCardId(AFTER) === 7 && eraIndexOfCardId(OTHER) === null, "烈火伝編・十二神皇編より後・その他の例")
+    assert(eraIndexOfCardId(LATER) === 5 && eraIndexOfCardId(AFTER) === ERAS.length && eraIndexOfCardId(OTHER) === null, "烈火伝編・表の最後の編より後・その他の例")
 }
 
 // その時代までの、禁止・制限に当たらないカードだけで40枚組む（同名3枚まで。part1543 と同じ作り）
@@ -72,13 +72,13 @@ console.log("=== 1. parseRegulation（新しい形・旧い形の読み替え・
     for (const bad of [
         null,
         "era3",
-        { kind: "era", era: 7 },
+        { kind: "era", era: ERAS.length },
         { kind: "foo" },
         {},
         { from: null, to: null, banlist: true }, // banlist ありは to 指定が要る
         { from: 3, to: null, banlist: true },
         { from: 4, to: 3, banlist: false }, // from > to
-        { from: 7, to: null, banlist: false }, // 範囲外
+        { from: ERAS.length, to: null, banlist: false }, // 範囲外
         { from: null, to: -1, banlist: false },
         { from: 1.5, to: null, banlist: false },
         { from: null, to: 3, banlist: "yes" }, // banlist が boolean でない
@@ -99,7 +99,7 @@ console.log("=== 2. checkRegulation（from の下限・to の上限・banlist �
 {
     assert((checkRegulation({ [EVIL]: 1 }, FROM_KENJIN) ?? "").includes("イビルオーラは剣刃編より前のカードです"), "from より前のカードは弾く")
     assert(checkRegulation({ [LATER]: 1 }, FROM_KENJIN) === null, "from 以後のカードは通る")
-    assert(checkRegulation({ [AFTER]: 1 }, FROM_KENJIN) === null, "from だけなら十二神皇編より後も通る")
+    assert(checkRegulation({ [AFTER]: 1 }, FROM_KENJIN) === null, "from だけなら表の最後の編より後も通る")
     assert((checkRegulation({ [OTHER]: 1 }, FROM_KENJIN) ?? "").includes("時代区分に入らないカードです（剣刃編からの対戦では使えません）"), "from だけでもその他は弾く")
     assert((checkRegulation({ [LATER]: 1 }, TO_KENJIN_NO_BAN) ?? "").includes("剣刃編より後のカードです"), "to より後のカードは弾く")
     assert((checkRegulation({ [OTHER]: 1 }, TO_KENJIN_NO_BAN) ?? "").includes("剣刃編の時代区分に入らないカードです"), "to 指定でもその他は弾く")

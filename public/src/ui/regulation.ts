@@ -20,6 +20,7 @@ export interface BanlistEraData {
     to: string
     banned: BanlistCardEntry[]
     limit1: BanlistCardEntry[]
+    limit20: BanlistCardEntry[]
 }
 
 let banlistEras: BanlistEraData[] = []
@@ -98,6 +99,7 @@ export function setBanlistApiData(data: unknown): void {
             to?: unknown
             banned?: unknown
             limit1?: unknown
+            limit20?: unknown
         }
         if (typeof row?.era !== "number" || typeof row.rev !== "number") return []
         return [{
@@ -108,6 +110,7 @@ export function setBanlistApiData(data: unknown): void {
             to: typeof row.to === "string" ? row.to : "",
             banned: parseRows(row.banned),
             limit1: parseRows(row.limit1),
+            limit20: parseRows(row.limit20),
         }]
     })
     // 「あり」の選択肢に改定の回を出すため、読み込み後に描き直す
@@ -395,6 +398,7 @@ export function openBanlistModal(): void {
             meta.textContent = formatPeriodMeta(era)
             body.appendChild(createSection("禁止", era.banned))
             body.appendChild(createSection("制限＜1＞", era.limit1))
+            if (era.limit20.length > 0) body.appendChild(createSection("制限＜20＞", era.limit20))
         } else {
             meta.textContent = ""
             const empty = document.createElement("p")
