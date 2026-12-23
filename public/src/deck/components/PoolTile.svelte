@@ -147,7 +147,7 @@
     .name { font-weight: bold; }
     .era-mark { position: absolute; top: 30px; right: 3px; z-index: 1; padding: 2px 7px; border-radius: 4px; font-size: 12px; font-weight: 700; color: #fff; }
     .era-mark.banned, .era-mark.out { background: #b03a30; }
-    .era-mark.limit1 { background: #a87a14; }
+    .era-mark:is(.limit1, .limit20) { background: #a87a14; }
     .tile.era-banned > :global(.card-art) { filter: grayscale(0.85) brightness(0.6); }
     .note, .limited {
         position: absolute;

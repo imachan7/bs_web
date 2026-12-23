@@ -57,7 +57,7 @@ const BANLIST_JSON = JSON.stringify({
     history: {
         ...BAN_HISTORY,
         cardIds: Object.fromEntries(
-            [...new Set(BAN_HISTORY.revisions.flatMap((r) => [...r.banned, ...r.limit1]))].map((name) => [name, ALL_CARDS.find((c) => c.name === name)?.cardId]),
+            [...new Set(BAN_HISTORY.revisions.flatMap((r) => [...r.banned, ...r.limit1, ...r.limit20]))].map((name) => [name, ALL_CARDS.find((c) => c.name === name)?.cardId]),
         ),
     },
     eras: ERAS.map((era, i) => {
@@ -75,6 +75,7 @@ const BANLIST_JSON = JSON.stringify({
             to: banlist?.to ?? "",
             banned: rows(banlist?.banned),
             limit1: rows(banlist?.limit1),
+            limit20: rows(banlist?.limit20),
         }
     }),
 })

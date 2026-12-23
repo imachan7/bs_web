@@ -1,0 +1,466 @@
+[
+  {
+    "cardId": "BS40-006",
+    "name": "勇輝竜エラス・モーディアス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "輝属",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nブレイヴの「BP+」を無視して、BP合計8000まで相手のスピリットを好きなだけ破壊する。\nこの効果で破壊したスピリット1体につき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\nカード名に「輝石十二晶」を含む自分のスピリットがいる間、このスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "BS40-006-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": "any",
+          "budget": {
+            "by": "bpIgnoringBraves",
+            "amount": 8000
+          },
+          "drawPerDestroyed": 1
+        }
+      },
+      {
+        "id": "BS40-006-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 10000,
+          "condition": {
+            "ownSpiritMatches": {
+              "nameContains": "輝石十二晶"
+            }
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-023",
+    "name": "コツノアントマン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "刃虫",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "[コツノアントマン]はデッキに何枚でも入れることができる。\nLv1･Lv2『このスピリットの召喚/破壊時』\n自分の手札にある[コツノアントマン]1枚を、コストを支払わずに召喚できる。\nLv2\nこのスピリットの色とシンボルは赤としても扱う。",
+    "effects": [
+      {
+        "id": "BS40-023-e1",
+        "kind": "deckRule",
+        "rule": "anyCopies"
+      },
+      {
+        "id": "BS40-023-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "from": "hand",
+          "declinable": true,
+          "pick": {
+            "name": "コツノアントマン"
+          }
+        }
+      },
+      {
+        "id": "BS40-023-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "from": "hand",
+          "declinable": true,
+          "pick": {
+            "name": "コツノアントマン"
+          }
+        }
+      },
+      {
+        "id": "BS40-023-e4",
+        "kind": "colorAs",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-024",
+    "name": "マスクドフウキン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv2『このスピリットの破壊時』\n相手のスピリット1体を疲労させることで、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS40-024-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BS40-024-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {},
+        "revived": {
+          "toHand": true
+        },
+        "cost": {
+          "exhaustOpponentOne": {}
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-025",
+    "name": "勇輝コブノハシ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "輝属",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\nカード名に「輝石十二晶」を含む自分のスピリットがいるとき、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS40-025-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS40-025-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "condition": {
+          "ownSpiritMatches": {
+            "nameContains": "輝石十二晶"
+          }
+        },
+        "revived": {
+          "toHand": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-094",
+    "name": "ブレイクチェーン",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのターンの間、コスト4以下の相手のスピリットすべてはアタックできない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nブレイヴのコストを無視して、コスト4以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS40-094-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "all": true,
+          "filter": {
+            "cost": {
+              "max": 4
+            }
+          },
+          "content": [
+            {
+              "type": "cantAttack"
+            }
+          ]
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "BS40-094-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "costIgnoringBraves": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-RV012",
+    "name": "英雄巨人タイタス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、このバースト発動時にアタックしたスピリット/アルティメットがコスト8以上なら、相手のデッキを上から10枚破棄する。\nLv2『このスピリットのアタック時』\nコスト7以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したスピリット/アルティメットのコスト1につき、相手のデッキを上から1枚破棄する。",
+    "effects": [
+      {
+        "id": "BS40-RV012-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "attackerCost",
+                "atLeast": 8
+              },
+              "then": {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 10
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-RV012-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 7
+                },
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1,
+              "countCounter": "lastCost"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
