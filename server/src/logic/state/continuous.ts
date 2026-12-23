@@ -134,25 +134,39 @@ function applyTimedCopies(state: GameState): void {
         }
     }
     // 照合は写しを空にした状態で全員ぶん先に済ませる（写しを書きながら照合すると処理順で結果が変わるため）
-    const hits = all.map((inst) => [inst, timedContentsOn(state, inst)] as const)
-    for (const [inst, contents] of hits) {
+    const ownerOf = new Map<string, PlayerId>()
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const inst of [...battlers(state.players[pid]), ...state.players[pid].field.nexuses, ...state.players[pid].field.combinedBraves]) {
+            ownerOf.set(inst.instanceId, pid)
+        }
+    }
+    const hits = all.map((inst) => [inst, timedRecordsOn(state, inst)] as const)
+    for (const [inst, records] of hits) {
+        const instPid = ownerOf.get(inst.instanceId)
         // 記録順に処理する＝後から掛けた Lv が勝つ
-        for (const c of contents) {
-            if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
-            // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
-            if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
-            if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
-            else if (c.type === "symbolAdd") inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
-            if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
-            else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
-            if (c.type === "vanillaAs") inst.timedVanillaAs = true
-            if (c.type === "attackStepEffectsDisabled") (inst.timedAttackStepEffectsDisabled ??= []).push(c.turn)
-            if (c.type === "colorless") inst.colorless = true
-            if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
-            if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
-            else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
-            if (c.type === "levelCostUp") inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
-            // symbolSet は継続効果のシンボル増減・固定と合体ブレイヴを載せた後（applyTimedSymbolSets）で適用する（BS32-069-2）
+        for (const r of records) {
+            for (const c of r.content) {
+                if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
+                // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
+                if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
+                if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
+                else if (c.type === "symbolAdd") inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
+                if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
+                else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
+                if (c.type === "vanillaAs") inst.timedVanillaAs = true
+                if (c.type === "attackStepEffectsDisabled") (inst.timedAttackStepEffectsDisabled ??= []).push(c.turn)
+                if (c.type === "colorless") inst.colorless = true
+                if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
+                if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
+                else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
+                if (c.type === "levelCostUp") {
+                    inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
+                    if (instPid !== undefined && r.ownerPid !== instPid && c.amount > 0) {
+                        inst.levelCostOpponentMinBonusContinuous = (inst.levelCostOpponentMinBonusContinuous ?? 0) + c.amount
+                    }
+                }
+                // symbolSet は継続効果のシンボル増減・固定と合体ブレイヴを載せた後（applyTimedSymbolSets）で適用する（BS32-069-2）
+            }
         }
     }
     // 1体に掛けた記録を写す。BP+ は一定量だけ（「すべて」と「1体につき」の量は effectiveBp が読むたびに数え直す＝timedRuleBp）
@@ -464,7 +478,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.bpFixedContinuous
             delete inst.levelAsEffectsOnly
             delete inst.levelCostBonusContinuous
-            delete inst.levelCostBonusFromOpponentContinuous
+            delete inst.levelCostOpponentMinBonusContinuous
             delete inst.levelCostLv1LockContinuous
             delete inst.levelCostSetContinuous
             delete inst.levelCostBonusByLevelContinuous
@@ -830,7 +844,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.amount === undefined) return
                         if (effect.targetLevels === "all") {
                             target.levelCostBonusContinuous = (target.levelCostBonusContinuous ?? 0) + effect.amount
-                            if (fromOpponent && effect.amount > 0) target.levelCostBonusFromOpponentContinuous = true
+                            if (fromOpponent && effect.amount > 0) target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
                             return
                         }
                         if (!Array.isArray(effect.targetLevels) || effect.targetLevels.length === 0) {
@@ -844,7 +858,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                                 minMap[lv] = minMap[lv] === undefined ? effect.minCost : Math.max(minMap[lv]!, effect.minCost)
                             }
                         }
-                        if (fromOpponent && effect.amount > 0) target.levelCostBonusFromOpponentContinuous = true
+                        const minLv = getCard(target.cardId).levels[0]?.level
+                        if (fromOpponent && effect.amount > 0 && minLv !== undefined && effect.targetLevels.includes(minLv)) {
+                            target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
+                        }
                     }
                     if (effect.target === "opponentNexusesAll") {
                         // BS15-015吸血令嬢エサルフリーダ：相手のネクサスすべての「Lvコスト」を+amount
@@ -857,7 +874,12 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         continue
                     }
                     const targetPid = effect.target === "opponentAll" ? opponentOf(pid) : pid
-                    for (const spirit of state.players[targetPid].field.spirits) {
+                    const kinds = effect.kinds ?? ["spirit"]
+                    const targets = [
+                        ...(kinds.includes("spirit") ? state.players[targetPid].field.spirits : []),
+                        ...(kinds.includes("ultimate") ? state.players[targetPid].field.ultimates : []),
+                    ]
+                    for (const spirit of targets) {
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
                         // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
