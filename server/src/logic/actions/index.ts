@@ -73,6 +73,7 @@ import kourinHandlers from "../keywords/kourin"
 import kourinAddHandlers from "../keywords/kourinAdd"
 import kourinByEffectHandlers from "../keywords/kourinByEffect"
 import kourinLeaveSummonHandlers from "../keywords/kourinLeaveSummon"
+import soutenHandlers from "../keywords/souten"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
@@ -149,6 +150,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...kourinAddHandlers,
     ...kourinByEffectHandlers,
     ...kourinLeaveSummonHandlers,
+    ...soutenHandlers,
     ...fieldMagic,
     ...extraTurn,
     ...returnAllToDeckBottom,

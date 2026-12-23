@@ -22,11 +22,13 @@ import { askSummonCores } from "./summonCores"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
 import { summonDenial } from "./summonGate"
 import { braveCombineCandidates } from "../../../shared/summon"
+import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
+import { attachBrave } from "./brave"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import type { LifeCoreDest } from "./lifeCores"
-import type { CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
+import type { BraveCombineChoice, CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
@@ -369,6 +371,7 @@ export function applySpiritMillFreeSummon(
     prepaid?: true,
     placeCores?: number,
     placeSoulCore?: true,
+    braveChoice?: BraveCombineChoice,
 ): void {
     const player = state.players[info.pid]
     const index =
@@ -377,11 +380,28 @@ export function applySpiritMillFreeSummon(
             : player.trashCards.indexOf(info.cardId)
     if (index === -1) return
     const card = getCard(info.cardId)
-    const maintain = placeCores ?? summonMinCores(state, info.pid, card)
-    const resume = { type: "trashSummonPaidInternal", via: "mill", cardId: info.cardId, trashIndex: index } as const
+    if (braveChoice === undefined) {
+        const askResume = {
+            type: "trashSummonPaidInternal" as const,
+            via: "mill" as const,
+            cardId: info.cardId,
+            trashIndex: index,
+            braveChoice: "asked" as const,
+        }
+        if (askBraveCombineChoice(state, info.pid, info.cardId, askResume, null, { sourceName: card.name })) return
+    }
+    const braveHostId = braveChoiceHostId(braveChoice)
+    const maintain = braveHostId !== undefined ? 0 : placeCores ?? summonMinCores(state, info.pid, card)
+    const resume = {
+        type: "trashSummonPaidInternal",
+        via: "mill",
+        cardId: info.cardId,
+        trashIndex: index,
+        ...(braveChoice !== undefined ? { braveChoice } : {}),
+    } as const
     if (!prepaid) {
         const owed = surchargeOwed(state, info.pid, card, false)
-        if (askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
+        if (braveHostId === undefined && askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
         if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid), resume, { declinable: true })) return
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
@@ -393,14 +413,19 @@ export function applySpiritMillFreeSummon(
     }
     const { placedFromField: placed, soulMaintain } = paid
     if (takeFromTrash(state, info.pid, index, "effect") === null) return
-    // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（フィールドのコアで賄えたぶんは除く）
+    // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（ダイレクトブレイヴ時は 0 コア）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
     const inst = createSummoned(state, info.pid, info.cardId, cores, "trash", undefined, undefined, info.pid)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
-    // デッキ破棄からの無償召喚持ちは現行データではスピリットのみ（【不死】と同じ扱い。#1476）
-    placeSummonedOnField(state, info.pid, inst)
-    log(state, `${player.name}は${card.name}をコストを支払わずに召喚した。`)
+    const braveHost = braveHostId !== undefined ? findBattler(player, braveHostId) : undefined
+    if (braveHost !== undefined) {
+        attachBrave(state, info.pid, braveHost, inst, { summoned: true })
+    } else {
+        placeSummonedOnField(state, info.pid, inst)
+    }
+    const braveNote = braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""
+    log(state, `${player.name}は${braveNote}${card.name}をコストを支払わずに召喚した。`)
     if (!state.winner) resolveTensho(state, info.pid, inst, false, true)
     if (state.winner) return
     if (state.pendingChoice) {

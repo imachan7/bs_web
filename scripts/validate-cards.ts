@@ -799,6 +799,12 @@ function checkFilterAxes(
                 !["own", "opponent", "both"].includes(String(phaseTurn["turn"]))
             if (bad) add(cardId, `${effectId} の kourinSoulToLife の phaseTurn の形が不正（必須。KOURIN.md §6）`)
         }
+        if (obj["kind"] === "kourinConditionReplace") {
+            const bad =
+                typeof obj["cardPick"] !== "object" || obj["cardPick"] === null ||
+                typeof obj["condition"] !== "object" || obj["condition"] === null
+            if (bad) add(cardId, `${effectId} の kourinConditionReplace の cardPick/condition の形が不正（必須）`)
+        }
         if (obj["kind"] === "immunityGrant") {
             // 破壊耐性は by 必須（F17）。マジック・バウンスに by は書けない
             const bad =

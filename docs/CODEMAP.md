@@ -246,7 +246,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `braveSlotsUsed`（fn）：追加枠を除いた、通常の合体数。上限との比較はこちらで行う
 - `extraCombineAllowed`（fn）：このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
-- `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型）
+- `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型＋hostNameContains 型）
 
 ## shared/rules/braveKind.ts
 
@@ -2216,6 +2216,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `findSoulDrivePays`（fn）：効果アクションの木から、ソウルドライブのコスト（moveSoulCore to:"removed"）を持つ pay をすべて見つける
 - `extractSoulDriveBody`（fn）：ソウルドライブ節の本体（コスト除外を省いた then と発動時点束縛の印）を1か所から取り出す
 - `fireSoulDrivesHasCandidate`（fn）：pay の成立判定用：発揮できる他のアルティメットが1体以上いるか（0体ならソウルコア除外を発動できない）
+
+## server/src/logic/keywords/souten.ts
+
+- `resolvePostStackOriginEffects`（fn）：重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果の単一入口（KOURIN.md §7.3）。
 
 ## server/src/logic/keywords/tensho.ts
 
