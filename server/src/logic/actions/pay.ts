@@ -495,9 +495,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.count === "any") return true
         const achievable = removeCoresAchievableCountForPay(state, owner, self, action, srcColors, srcType)
         if (typeof action.count !== "number") {
-            // targets 体ぶんの「すべて」は、その体数がいなければ払えない
+            // targets 体ぶんの「すべて」は、その体数がいなければ払えない。minCount があれば最低個数も満たすこと（BS40-070 F18）
+            const min = action.count === "all" && action.minCount !== undefined ? action.minCount : 1
             const spirits = state.players[action.side === "own" ? owner : opponentOf(owner)].field.spirits.length
-            return achievable >= 1 && (action.targets === undefined || spirits >= action.targets)
+            return achievable >= min && (action.targets === undefined || spirits >= action.targets)
         }
         const need = (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType) : action.count) + removeCoresKyokaBonus(state, owner, action, srcType)
         return achievable >= need
