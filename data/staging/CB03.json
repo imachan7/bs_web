@@ -1,0 +1,50 @@
+[
+ {
+  "cardId": "CB03-CP01",
+  "name": "ズバモン",
+  "type": "brave",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "成長期",
+   "機竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "Lv1【進化：全色】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つスピリットカード1枚を、コストを支払わずに召喚する。\n合体条件：コスト4以上\n【合体時】\nこのブレイヴは、合体しているスピリットが【超進化】するとき、回復状態にし、召喚されたスピリットに合体できる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ }
+]

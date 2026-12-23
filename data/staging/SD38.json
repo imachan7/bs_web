@@ -1,0 +1,512 @@
+[
+ {
+  "cardId": "SD38-001",
+  "name": "シロエナ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "歌鳥",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv2『相手によるこのスピリットの破壊時』\n自分のリザーブのコア2個を自分のトラッシュに置くことで、このスピリットは手札に戻る。"
+ },
+ {
+  "cardId": "SD38-002",
+  "name": "オハヤシバード",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n相手のスピリット/アルティメット1体を疲労させる。"
+ },
+ {
+  "cardId": "SD38-003",
+  "name": "アオレッグゥ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "歌鳥",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のデッキを上から2枚オープンできる。\nその中のスピリットカードをコスト合計5まで、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nLv2『自分のエンドステップ』\nこのスピリットは回復する。"
+ },
+ {
+  "cardId": "SD38-004",
+  "name": "グラスワロー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を相手が疲労させる。\nLv2『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を疲労させる。"
+ },
+ {
+  "cardId": "SD38-005",
+  "name": "シルバーリーフイーグル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を手札に戻す。"
+ },
+ {
+  "cardId": "SD38-006",
+  "name": "風煌鳥ペレグリーフ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：爪鳥》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\nボイドからコア2個をこのスピリットに置く。\nLv2『相手によるこのスピリットの破壊時』\nこのスピリットの煌臨元カード1枚を手札に戻すことで、このスピリットは同じ状態でフィールドに残る。"
+ },
+ {
+  "cardId": "SD38-007",
+  "name": "拳闘鳥ブルース・ケー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットが相手の効果で破壊されたとき、同じ状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。"
+ },
+ {
+  "cardId": "SD38-008",
+  "name": "煌翼鳥グリューゲル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットは回復し、このターンの間、このスピリットをBP+5000する。\nLv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア1個を相手のトラッシュに置く。"
+ },
+ {
+  "cardId": "SD38-009",
+  "name": "酋鳥タイランバード",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の緑のスピリットカードをコスト合計6まで、コストを支払わずに好きなだけ召喚する。\n残ったカードはデッキの上に戻す。\nさらに、このターンの間、自分のスピリットすべては、相手によって消滅/破壊されたとき手札に戻る。"
+ },
+ {
+  "cardId": "SD38-010",
+  "name": "シムルグ煌帝",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：爪鳥＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリット/アルティメット3体を疲労させる。\nLv3\nフラッシュ『お互いのアタックステップ』\nこのスピリットの煌臨元カード1枚を破棄することで、疲労状態の相手のスピリット/アルティメットすべてを好きな順番でデッキの下に戻す。"
+ },
+ {
+  "cardId": "SD38-011",
+  "name": "不死鳥の尾羽",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のコアステップ』\nボイドからコアを自分のリザーブに置かないことで、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2『相手のアタックステップ』\n系統：「爪鳥」を持つ自分のスピリットが破壊されたとき、このネクサスを疲労させることで、そのスピリット1体を疲労状態でフィールドに残す。"
+ },
+ {
+  "cardId": "SD38-012",
+  "name": "バードキック",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\nこのターンの間、自分のスピリット1体をBP+5000する。\n【煌臨中】の自分のスピリットがいるとき、さらに、自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "SD38-013",
+  "name": "ソニックウィンド",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を疲労させる。\nその後、このターンの間、【煌臨中】の自分のスピリットすべては、アタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "SD38-014",
+  "name": "バインディングペタル",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\nその後、【煌臨中】の自分のスピリットがいるとき、疲労状態の相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "SD38-X01",
+  "name": "翼龍皇ジークフリード・ヴェール",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "古竜",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 13000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n【煌臨中】の自分のスピリットすべてを回復させる。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nそうしたとき、バトル終了時、このスピリットは回復する。"
+ }
+]

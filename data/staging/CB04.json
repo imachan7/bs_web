@@ -1,0 +1,3138 @@
+[
+ {
+  "cardId": "CB04-001",
+  "name": "ゴウラム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "動器"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある系統：「仮面」を持つスピリットカード/アルティメットカード1枚を手札に戻す。\nLv2『自分のアタックステップ』\nカード名に「クウガ」を含む自分のスピリット/アルティメットすべてをBP+3000する。"
+ },
+ {
+  "cardId": "CB04-002",
+  "name": "仮面ライダークウガ グローイングフォーム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「仮面」を持つスピリットカード/アルティメットカード1枚を手札に加える。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "CB04-003",
+  "name": "仮面ライダークウガ マイティフォーム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト3[赤]】\n(この効果は手札から使用できる)\nこのバトルの間、アタックしている自分のスピリットをBP+2000する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv3『このスピリットのアタック時』\n自分はデッキから2枚ドローする。"
+ },
+ {
+  "cardId": "CB04-004",
+  "name": "仮面ライダークウガ＆トライチェイサー2000",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローし、このターンの間、このスピリットをBP+3000する。\nLv2･Lv3【真・激突】『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。"
+ },
+ {
+  "cardId": "CB04-005",
+  "name": "仮面ライダークウガ ペガサスフォーム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト5[赤][赤][赤]】\n(この効果は手札から使用できる)\nBP合計7000まで相手のスピリットを好きなだけ破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2\nフラッシュ『お互いのアタックステップ』\nBP10000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このスピリットは手札に戻る。"
+ },
+ {
+  "cardId": "CB04-006",
+  "name": "仮面ライダークウガ タイタンフォーム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[赤][赤]】\n(この効果は手札から使用できる)\n相手のネクサス1つを破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv1･Lv2･Lv3\nこのスピリットは相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "CB04-007",
+  "name": "仮面ライダークウガ ドラゴンフォーム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト5[赤][赤][赤]】\n(この効果は手札から使用できる)\nシンボル2つの相手のスピリット1体を破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローし、相手の合体しているブレイヴ1つを破壊する。"
+ },
+ {
+  "cardId": "CB04-008",
+  "name": "仮面ライダークウガ アメイジングマイティ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：赤＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\nBP15000以下の相手のスピリット1体を破壊する。\nさらに、このスピリットの、カード名に「クウガ」を含む煌臨元カード1枚を破棄することで、自分のトラッシュの[ソウルコア]をこのスピリットに置く。\nLv2『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB04-009",
+  "name": "仮面ライダービルド ラビットラビットフォーム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "blue"
+  ],
+  "family": [
+   "仮面",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n手札にあるこのカードは、系統：「仮面」を持つ自分のスピリットが相手のライフを減らしたとき、そのスピリットにで重ねられる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\n系統：「仮面」を持つ自分のスピリット1体を回復させる。\nさらに、カード名に「ハザード」を含むスピリットにしていたとき、このターンの間、自分のスピリットすべてに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "CB04-010",
+  "name": "仮面ライダークウガ ライジングアルティメット",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+10000する。"
+ },
+ {
+  "cardId": "CB04-011",
+  "name": "仮面ライダービルド ホークガトリングフォーム",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "white"
+  ],
+  "family": [
+   "仮面",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[赤][白][白]】\n(この効果は手札から使用できる)\nBP合計6000まで相手のスピリットを好きなだけ手札に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2『このスピリットのアタック/ブロック時』\nこのスピリットをBP+3000する。"
+ },
+ {
+  "cardId": "CB04-012",
+  "name": "仮面ライダーW ヒートメタル",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[緑][緑]】\n(この効果は手札から使用できる)\n相手のスピリット1体を疲労させる。\nまたは、疲労状態の相手の合体スピリットのブレイヴ1つをデッキの下に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を疲労させ、ボイドからコア1個をこのスピリットに置く。"
+ },
+ {
+  "cardId": "CB04-013",
+  "name": "メ・バヂス・バ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "夜族",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv2\nフラッシュ『このスピリットのアタック時』\n自分の手札にある紫のスピリットカード1枚を破棄することで、疲労状態のコスト5以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB04-014",
+  "name": "マスカレイド・ドーパント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードはデッキに何枚でも入れることができる。\nLv1･Lv2『このスピリットの破壊時』\n自分のデッキを上から2枚オープンできる。\nその中のカード名に「ドーパント」を含むスピリットカード1枚を手札に加える。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "CB04-015",
+  "name": "クレイドール・ドーパント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札1枚を破棄することで、このスピリットは疲労状態でフィールドに残る。\n破棄したカードのカード名に「ドーパント」を含むとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "CB04-016",
+  "name": "スミロドン・ドーパント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "冥主",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "手札にあるこのスピリットカードは、相手のスピリットによって自分のライフが減ったとき、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\nこのスピリットをBP+3000し、相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB04-017",
+  "name": "ズ・ゴオマ・グ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、自分のエンドステップに召喚できる。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB04-018",
+  "name": "ゴ・バダー・バ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "夜族",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットのコア1個を相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\nコアが2個以下の相手のスピリット1体を指定してアタックできる。\nさらに、このスピリットに[ソウルコア]が置かれている間、このスピリットをBP+5000する。"
+ },
+ {
+  "cardId": "CB04-019",
+  "name": "タブー・ドーパント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のスピリット1体を破壊することで、相手のスピリット1体を相手が破壊する。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\n自分のスピリットのコア2個を自分のリザーブに置くことで、相手のスピリットのコア1個を相手のトラッシュに置く。"
+ },
+ {
+  "cardId": "CB04-020",
+  "name": "仮面ライダーガオウ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n相手のスピリットのコア3個を相手のリザーブに置く。\nこの効果で相手のスピリットのコアを0個にはできない。"
+ },
+ {
+  "cardId": "CB04-021",
+  "name": "ウェザー・ドーパント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2\nカード名に「ドーパント」を含む自分のスピリットが相手の効果で破壊されたとき、そのスピリット1体を疲労状態でフィールドに残す。\nLv2『このスピリットのアタック時』\nこのスピリット以外の疲労状態のスピリット1体を破壊できる。\nこの効果でスピリットを破壊したとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "CB04-022",
+  "name": "ゴ・ガドル・バ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "夜族",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手は、相手の手札1枚を破棄しなければブロックできない。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\n自分の手札/トラッシュにあるカード名：「ン・ダグバ・ゼバ」1枚を、コストを支払わずに召喚できる。\nLv3『このスピリットのアタック時』\n相手のスピリット1体のコアすべてを相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB04-023",
+  "name": "ナスカ・ドーパント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのLv1につき、相手のスピリット1体のコア2個を相手のリザーブに置く。\nLv3\nこのスピリットの効果で相手のリザーブに置かれるコアすべては相手のトラッシュに置かれる。"
+ },
+ {
+  "cardId": "CB04-024",
+  "name": "仮面ライダーネガ電王 ネガフォーム",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリットのコア2個を相手のリザーブに置く。\nこの効果で消滅したスピリット1体につき、自分はデッキから1枚ドローする。\n【合体時】Lv2･Lv3『自分のアタックステップ』\n自分のスピリットがアタックしたとき、相手は、相手のスピリット1体を破壊しなければブロックできない。"
+ },
+ {
+  "cardId": "CB04-025",
+  "name": "仮面ライダー幽汽 ハイジャックフォーム",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "仮面",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\n相手のスピリット2体のコア2個ずつを相手のリザーブに置く。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\nコアが2個以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB04-026",
+  "name": "テラー・ドーパント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにあるカード名に「ドーパント」を含むスピリットカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、相手のスピリットのコア3個を相手のリザーブに置く。\nLv2･Lv3『お互いのアタックステップ』\nコアが2個以下の相手のスピリット/アルティメットすべてはアタック/ブロックできない。"
+ },
+ {
+  "cardId": "CB04-027",
+  "name": "ユートピア・ドーパント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分のカード名：「ユートピア・ドーパント」1体につき、相手の手札にあるカードすべてをコスト+2する。\nLv2『このスピリットのアタック時』\n相手のスピリットのコア3個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB04-028",
+  "name": "仮面ライダービルド ニンニンコミックフォーム",
+  "type": "spirit",
+  "colors": [
+   "purple",
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "yellow"
+  ],
+  "family": [
+   "仮面",
+   "異合",
+   "忍風"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[紫][紫][黄]】\n(この効果は手札から使用できる)\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットはLv2/Lv3の相手のスピリットからブロックされない。"
+ },
+ {
+  "cardId": "CB04-029",
+  "name": "仮面ライダーアクセル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットのアタック/ブロック時』\nボイドからコア1個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "CB04-030",
+  "name": "仮面ライダーアクセルトライアル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『お互いのアタックステップ』\n系統：「仮面」を持つ自分のスピリットすべてのコアは0個にならない。\nLv2『このスピリットのアタック時』\nこのスピリットのコア3個を自分のトラッシュに置くことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "CB04-031",
+  "name": "仮面ライダーエターナル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n相手のスピリットが相手の効果で召喚されたか、入れ替わったとき、そのスピリットすべてを疲労させる。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を手札に戻す。\nLv3\nこのスピリットは相手のスピリットの効果を受けない。"
+ },
+ {
+  "cardId": "CB04-032",
+  "name": "仮面ライダーアクセルブースター",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[緑][緑]】\n(この効果は手札から使用できる)\nボイドからコア1個を自分のトラッシュに置く。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "CB04-033",
+  "name": "仮面ライダーW サイクロンジョーカー",
+  "type": "spirit",
+  "colors": [
+   "green",
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト3[緑]】\n(この効果は手札から使用できる)\nこのバトルの間、アタックしている自分のスピリットをBP+2000する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "CB04-034",
+  "name": "仮面ライダースカル",
+  "type": "spirit",
+  "colors": [
+   "green",
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ『お互いのアタックステップ』\n自分のトラッシュにあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリット1体のコア2個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットのシンボルは紫としても扱う。"
+ },
+ {
+  "cardId": "CB04-035",
+  "name": "仮面ライダーW サイクロンジョーカーエクストリーム",
+  "type": "spirit",
+  "colors": [
+   "green",
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：仮面＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手の手札すべてを見て、その中のスピリットカード1枚につき、相手のスピリット/アルティメット1体を疲労させ、それ以外のカード1枚につき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\nこのスピリットの、カード名に「W」を含む煌臨元カード1枚を破棄することで、疲労状態の相手のスピリット1体をデッキの下に戻す。"
+ },
+ {
+  "cardId": "CB04-036",
+  "name": "仮面ライダー電王 プラットフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「仮面」を持つスピリットカード1枚と、系統：「道化」を持つブレイヴカード1枚を手札に加える。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "CB04-037",
+  "name": "仮面ライダーゼロノス アルタイルフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2【重装甲：紫/白】\nこのスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2\nコスト3以下の自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。"
+ },
+ {
+  "cardId": "CB04-038",
+  "name": "仮面ライダーゼロノス ベガフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[白][白]】\n(この効果は手札から使用できる)\nコスト3以下の相手のスピリットすべてを手札に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2\n系統：「仮面」を持つ自分のスピリットすべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "CB04-039",
+  "name": "仮面ライダー電王 ロッドフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト3[白]】\n(この効果は手札から使用できる)\nこのバトルの間、アタックしている自分のスピリットをBP+2000する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つを手札に戻す。"
+ },
+ {
+  "cardId": "CB04-040",
+  "name": "仮面ライダー電王 ウイングフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[白][白]】\n(この効果は手札から使用できる)\nこのターンの間、カード名に「電王」を含む自分のスピリットすべてはコスト6以下の相手のスピリットからブロックされない。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2『自分のエンドステップ』\n自分の白のスピリットすべてを回復させる。"
+ },
+ {
+  "cardId": "CB04-041",
+  "name": "仮面ライダー電王 ガンフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト3[白]】\n(この効果は手札から使用できる)\n相手のネクサス1つをデッキの下に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2\nフラッシュ『このスピリットのアタック/ブロック時』\nこのスピリットのコア2個か、[ソウルコア]1個を自分のトラッシュに置くことで、相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "CB04-042",
+  "name": "仮面ライダー電王 ソードフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[白][白]】\n(この効果は手札から使用できる)\nコスト6以下の相手のスピリット1体をデッキの下に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv1･Lv2『このスピリットのアタック時』\n相手のバースト1つを破棄できる。\nそうしたとき、相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "CB04-043",
+  "name": "仮面ライダーG電王",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n相手のスピリット1体を手札に戻し、ボイドからコア1個を自分のリザーブに置く。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『このスピリットの破壊時』\nこのスピリットをデッキの上に戻すことができる。"
+ },
+ {
+  "cardId": "CB04-044",
+  "name": "仮面ライダーゼロノス ゼロフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト6[白][白][白]】\n(この効果は手札から使用できる)\n相手のスピリット1体をデッキの上に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を手札に戻すことで、このターンの間、このスピリットはブロックされない。"
+ },
+ {
+  "cardId": "CB04-045",
+  "name": "仮面ライダー電王 アックスフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[白][白]】\n(この効果は手札から使用できる)\n相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv2･Lv3【重装甲：赤/緑/白】\nこのスピリットは、相手の赤/緑/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "CB04-046",
+  "name": "仮面ライダー電王 ライナーフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：白＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨/アタック時』\nターンに1回、相手のスピリット/アルティメット1体を手札に戻すことで、このスピリットは回復する。\n【合体中】Lv2\nこのスピリットは、相手のスピリット/アルティメットの効果を受けない。"
+ },
+ {
+  "cardId": "CB04-047",
+  "name": "仮面ライダーW ファングジョーカー",
+  "type": "spirit",
+  "colors": [
+   "white",
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト5[緑][緑]】\n(この効果は手札から使用できる)\n疲労状態の相手のスピリット1体をデッキの下に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv1『自分のアタックステップ』\nこのスピリットは可能なら必ずアタックする。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリットすべてを手札に戻す。"
+ },
+ {
+  "cardId": "CB04-048",
+  "name": "仮面ライダーW ルナトリガー",
+  "type": "spirit",
+  "colors": [
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト4[緑][緑]】\n(この効果は手札から使用できる)\n相手のスピリット1体を疲労させることで、ボイドからコア1個を自分のトラッシュに置く。\nまたは、相手のトラッシュにあるカード2枚をゲームから除外する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv1･Lv2『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。"
+ },
+ {
+  "cardId": "CB04-049",
+  "name": "仮面ライダービルド タンクタンクフォーム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "仮面",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\nこのターンの間、自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。\nさらに、カード名に「ハザード」を含むスピリットにしていたとき、最もコストの高い相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB04-050",
+  "name": "仮面ライダービルド 海賊レッシャーフォーム",
+  "type": "spirit",
+  "colors": [
+   "blue",
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "仮面",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト3[青][緑]】\n(この効果は手札から使用できる)\n相手のスピリット1体を疲労させる。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中のスピリットカード1枚のを、コストを支払わずにただちに使用できる。\n入れ替えるスピリットは手札に戻る。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "CB04-051",
+  "name": "仮面ライダークローズ",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコア2個までを系統：「仮面」を持つ自分のスピリットに好きなだけ置く。\nこの効果でこのスピリット以外のスピリットにコアを置いたとき、BP5000以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "CB04-052",
+  "name": "仮面ライダーグリス",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットのシンボルは赤/紫/緑/白/青としても扱う。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-6000する。\nこの効果でBP0になったスピリットを破壊する。\nLv3『このスピリットのアタック時』\nこのスピリットの効果で相手のスピリットを破壊したとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "CB04-053",
+  "name": "仮面ライダーディエンド",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分の手札にある系統：「仮面」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\n『自分のエンドステップ』にこの効果で召喚したスピリットを手札に戻す。\nLv2『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB04-054",
+  "name": "仮面ライダーディエンド コンプリートフォーム",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n自分の手札にある系統：「仮面」を持つコスト6以下のスピリットカードを、コストを支払わずに好きなだけ召喚できる。\nLv2･Lv3『このスピリットのアタック時』\nカード名に「ディエンド」/「ディケイド」を含む自分のスピリット1体につき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "CB04-055",
+  "name": "仮面ライダークローズチャージ",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "セットしているこのバーストは、カード名に「ビルド」/「クローズ」を含む自分のスピリットがアタックしたとき、バースト条件を無視してただちに発動できる。\n【バースト：自分のライフ減少後】\nコスト6以下の相手のスピリット3体を破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\n相手は、相手のリザーブのコア2個を相手のトラッシュに置かなければマジックカードを使用できない。"
+ },
+ {
+  "cardId": "CB04-056",
+  "name": "4コマ忍法刀",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "剣刃",
+   "忍風"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】\n自分ので入れ替えるとき、このブレイヴをコスト0にする。\n【合体時】『相手によるこのスピリットの破壊時』\n自分の手札にある系統：「仮面」を持つスピリットカード1枚を破棄することで、このスピリットは疲労状態でフィールドに残る。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "CB04-057",
+  "name": "ネガタロス",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "呪鬼",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\nこのスピリットを自分の手札/トラッシュにあるカード名：「仮面ライダーネガ電王 ネガフォーム」と同じ状態で入れ替えることができる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "CB04-058",
+  "name": "プリズムビッカー",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "手札にあるこのカードは、自分の緑のスピリットがしたとき、コストを支払わずに召喚できる。\n合体条件：コスト3以上\n【合体中】『このスピリットのアタック時』\n相手のバーストは発動できない。\nさらに、カード名に「エクストリーム」を含むスピリットとの合体中、このスピリットに緑のシンボル1つを追加する。\n【合体中】『このスピリットのブロック時』\nこのスピリットをBP+5000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上"
+ },
+ {
+  "cardId": "CB04-059",
+  "name": "キンタロス",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "呪鬼",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1\nスピリット状態のこのブレイヴは、カード名：「仮面ライダー電王 アックスフォーム」ので入れ替えられる。\n合体条件：コスト5以上\n【合体中】\n自分ので入れ替えるとき、このブレイヴをコスト0にする。\n【合体中】【重装甲：紫/黄】\nこのスピリットは、相手の紫/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト5以上"
+ },
+ {
+  "cardId": "CB04-060",
+  "name": "リュウタロス",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "呪鬼",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1\nスピリット状態のこのブレイヴは、カード名：「仮面ライダー電王 ガンフォーム」ので入れ替えられる。\n合体条件：コスト4以上\n【合体時】\n自分ので入れ替えるとき、このブレイヴをコスト0にする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "CB04-061",
+  "name": "ウラタロス",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "呪鬼",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1\nスピリット状態のこのブレイヴは、カード名：「仮面ライダー電王 ロッドフォーム」ので入れ替えられる。\n合体条件：コスト4以上\n【合体時】\n自分ので入れ替えるとき、このブレイヴをコスト0にする。\n【合体時】『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "CB04-062",
+  "name": "ジーク",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "呪鬼",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1\nスピリット状態のこのブレイヴは、カード名：「仮面ライダー電王 ウイングフォーム」ので入れ替えられる。\n合体条件：コスト4以上\n【合体時】\n自分ので入れ替えるとき、このブレイヴをコスト0にする。\n【合体時】『このスピリットのブロック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "CB04-063",
+  "name": "デネブ",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "呪鬼",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n相手のスピリット1体を手札に戻し、ボイドからコア1個を自分の白のスピリットに置く。\n合体条件：コスト4以上\n【合体中】\n自分ので入れ替えるとき、このブレイヴをコスト0にする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "CB04-064",
+  "name": "モモタロス",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "呪鬼",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1\nスピリット状態のこのブレイヴは、カード名：「仮面ライダー電王 ソードフォーム」ので入れ替えられる。\n合体条件：コスト4以上\n【合体中】\n自分ので入れ替えるとき、このブレイヴをコスト0にする。\n【合体中】『このスピリットのアタック/ブロック時』\nこのスピリットをBP+2000し、ボイドからコア1個をこのスピリットに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "CB04-065",
+  "name": "カイゾクハッシャー",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】\n自分ので入れ替えるとき、このブレイヴをコスト0にする。\n【合体時】『このスピリットのアタック時』\nカード名に「ビルド」を含むスピリットとの合体時、このスピリットと同じ色の相手のスピリット1体を破壊する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "CB04-066",
+  "name": "九郎ヶ岳遺跡",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nカード名に「クウガ」を含む自分のスピリットが相手の効果で破壊されたとき、自分の手札1枚を破棄することで、そのスピリットすべてを疲労状態でフィールドに残す。\nLv2『自分のドローステップ』\nドローの枚数を+1枚する。"
+ },
+ {
+  "cardId": "CB04-067",
+  "name": "園咲家",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\nコスト5以下の相手のスピリット/アルティメットが疲労したとき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\nカード名に「ドーパント」を含む自分のスピリットがアタックしている間、そのスピリットの色を無いものとして扱う。"
+ },
+ {
+  "cardId": "CB04-068",
+  "name": "地球の本棚",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から3枚オープンできる。\nその中のスピリットカードの「W」/「アクセル」1枚ずつを手札に加える。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\n自分が「W」をするとき、系統：「仮面」を持つ自分のスピリットすべてのコストを+3する。"
+ },
+ {
+  "cardId": "CB04-069",
+  "name": "風都タワー",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のコアステップ』\nボイドからコアを自分のリザーブに置かないことで、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2『このネクサスの破壊時』\n自分の手札にあるカード名に「W」を含むスピリットカード1枚のをコストを支払わずに使用できる。\nまたは、自分の手札にあるカード名に「W」を含むスピリットカード1枚を、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "CB04-070",
+  "name": "デンライナー",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から5枚オープンできる。\nその中の系統：「道化」を持つブレイヴカードを好きなだけ手元に置く。\n残ったカードは破棄する。\nLv2\n系統：「道化」を持つ自分のブレイヴが相手によってフィールドを離れるとき、手元に置ける。"
+ },
+ {
+  "cardId": "CB04-071",
+  "name": "時の分岐点",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のドローステップ』\nドローするかわりに、自分のデッキの上から2枚のカードの内容を見ることができる。\nその中のカード1枚を手札に加える。\n残ったカードはデッキの上か下に戻す。\nLv2『自分のメインステップ』\n自分が系統：「仮面」/「道化」を持つスピリットカード/ブレイヴカードを召喚するとき、このネクサスのシンボルを白のシンボル3つにする。"
+ },
+ {
+  "cardId": "CB04-072",
+  "name": "ライジングマイティキック",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "カード名に「クウガ」を含む自分のスピリットがアタックしている間、手札にあるこのマジックカードをコスト3として扱う。\nフラッシュ：\nBP合計10000まで相手のスピリットを好きなだけ破壊する。\nさらに、系統：「仮面」を持つ自分のスピリット/アルティメットがいるとき、この効果で破壊したスピリット1体につき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "CB04-073",
+  "name": "ネガワイルドショット",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "カード名に「ネガ」を含む自分のスピリットがアタックしている間、手札にあるこのマジックカードをコスト3として扱う。\nフラッシュ：\n疲労状態の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "CB04-074",
+  "name": "ジョーカーエクストリーム",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "カード名に「W」を含む自分のスピリットがアタックしている間、手札にあるこのマジックカードをコスト3として扱う。\nフラッシュ：\n相手のスピリット2体を疲労させる。\nその後、系統：「仮面」を持つ自分のスピリットがいるとき、疲労状態の相手のスピリット2体を手札に戻す。"
+ },
+ {
+  "cardId": "CB04-075",
+  "name": "デンライダーキック",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "カード名に「電王」を含む自分のスピリットがアタックしている間、手札にあるこのマジックカードをコスト2として扱う。\nフラッシュ：\n相手のスピリット1体を手札に戻す。\n系統：「仮面」を持つ自分のスピリットがいるとき、かわりに、相手のスピリット1体をデッキの下に戻す。"
+ },
+ {
+  "cardId": "CB04-X01",
+  "name": "仮面ライダービルド ラビットタンクハザードフォーム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト7[赤][赤][赤][赤]】\n(この効果は手札から使用できる)\nBP14000以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットのバトル終了時、相手のライフのコア1個をボイドに置く。"
+ },
+ {
+  "cardId": "CB04-X02",
+  "name": "仮面ライダークウガ ライジングマイティ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ：\n【チェンジ：コスト6[赤][赤]】\n(この効果は手札から使用できる)\nこのターンの間、自分のスピリットすべてのシンボルを赤のシンボル2つにする。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\nBP12000以下の相手のスピリット1体を破壊する。\n自分はデッキから、この効果で破壊したスピリットのLvと同じ枚数ドローする。"
+ },
+ {
+  "cardId": "CB04-X03",
+  "name": "仮面ライダーディケイド 激情態",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【バースト：相手の効果によって相手の手札が増えた後】\n相手のスピリット1体のコア3個を相手のリザーブに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nBP12000以下の相手のスピリット1体を破壊する。\nLv3\nフラッシュ『このスピリットのアタック/ブロック時』\n自分の手札にあるスピリットカード1枚のを、コストを支払わずに使用できる。\nそうしたとき、そのカードを入れ替えずに、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "CB04-X04",
+  "name": "ン・ダグバ・ゼバ",
+  "type": "ultimate",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "夜族",
+   "究極"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 18000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 24000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：自分の紫スピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n自分のデッキを上から5枚破棄することで、自分はデッキから3枚ドローする。\nLv4･Lv5\nフラッシュ『このアルティメットのアタック時』\n系統：「究極」を持たない相手のスピリット/アルティメット1体のコア1個を相手のリザーブに置くことで、自分のトラッシュにある紫のスピリットカード1枚を手札に戻す。",
+  "summonConditionText": "自分の紫スピリット1体以上"
+ },
+ {
+  "cardId": "CB04-X05",
+  "name": "仮面ライダーW サイクロンジョーカーゴールドエクストリーム",
+  "type": "spirit",
+  "colors": [
+   "green",
+   "purple"
+  ],
+  "cost": 9,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 7,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "green",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト7以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n疲労状態の相手のスピリットすべてを好きな順番でデッキの下に戻す。\nさらに、【煌臨中】のスピリットにしていたとき、ボイドからコア2個をこのスピリットに置き、自分はデッキから2枚ドローする。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\n3コスト支払うことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "CB04-X06",
+  "name": "仮面ライダー電王 クライマックスフォーム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "仮面"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：白＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分の手札/手元にあるブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、このスピリットは回復する。\nLv1･Lv2･Lv3\nこのスピリットは白のブレイヴ4つまでと合体できる。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体をデッキの下に戻す。"
+ },
+ {
+  "cardId": "CB04-XX01",
+  "name": "仮面ライダークウガ アルティメットフォーム",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "仮面",
+   "究極"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 18000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 25000
+   }
+  ],
+  "symbol": [
+   "red",
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト5以上》『自分のアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【召喚/煌臨条件：自分のライフ3以下】\nLv3･Lv4･Lv5『このアルティメットの召喚/煌臨時』\n系統：「究極」を持たないスピリット/アルティメットすべてを破壊する。\n【煌臨中】\nLv4･Lv5\nフラッシュ『このアルティメットのアタック時』\n系統：「究極」を持たないBP20000以下の相手のスピリット1体を破壊することで、このアルティメットは回復する。"
+ }
+]

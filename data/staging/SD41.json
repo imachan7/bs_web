@@ -1,0 +1,443 @@
+[
+ {
+  "cardId": "SD41-001",
+  "name": "デスリターナー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【不死：0/3】『お互いのアタックステップ』\nトラッシュにあるこのスピリットカードは、コスト0/3の自分のスピリットが破壊されたとき召喚できる。"
+ },
+ {
+  "cardId": "SD41-002",
+  "name": "魔界霧竜ミストヴルム",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "霊獣",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ『お互いのアタックステップ』\n〔ターンに1回：同名〕手札/トラッシュにあるこのカードは、自分の手札2枚を破棄することで、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "SD41-003",
+  "name": "スモッグハンド",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "霊獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n自分のトラッシュにある、コスト1以下の紫のスピリットカード1枚を、コストを支払わずに召喚する。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "SD41-004",
+  "name": "魔界兵カースソーズマン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv2『このスピリットのアタック時』\n相手のスピリットのコア1個を、相手が相手のリザーブに置くことで、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD41-005",
+  "name": "ジャッガス",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "霊獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n相手のスピリットのコア1個を相手のリザーブに置く。\nその後、1コスト支払うことで、相手のスピリット1体のコア2個を相手のリザーブに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD41-006",
+  "name": "魔界竜鬼ダークヴルム",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "星竜",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフのコア1個をトラッシュに置くことで、自分はデッキから2枚ドローする。\nこの効果で自分のバーストは発動できない。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/ネクサスのコア1個をリザーブに置く。"
+ },
+ {
+  "cardId": "SD41-007",
+  "name": "魔界皇龍ダークヴルム・レガリア",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "星竜",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：赤/紫＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカードをコスト3/4の自分のスピリットにするとき、[ソウルコア]をトラッシュに置かずにできる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nコア1個の相手のスピリット/アルティメットすべてを破壊し、破壊したスピリット/アルティメット1体につき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD41-008",
+  "name": "天冥銃アーミラリー・スフィア",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "神銃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\n相手のスピリット1体のコア2個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、自分はデッキから1枚ドローする。\nこの効果発揮後、このブレイヴカードをコストを支払わずに召喚する。\nLv1【装填】\nスピリット状態のこのブレイヴにはできる。\nこのブレイヴにしたとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト5以上"
+ },
+ {
+  "cardId": "SD41-RVX01",
+  "name": "滅神星龍ダークヴルム・ノヴァ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "星竜",
+   "夜族",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "ブレイヴがある間、このカードをコスト4にする。\nLv1･Lv2･Lv3\nこのスピリットと相手のスピリットすべては合体できない(合体していたら分離する)。\nさらに、相手はブレイヴをスピリット状態にできない。\nLv2･Lv3\nこのスピリットの色とシンボルを無色として扱う。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "SD41-X01",
+  "name": "魔界幻龍ジークフリード・ネクロ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "古竜",
+   "星竜",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 13000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 17000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【煌霊術】『このスピリットの煌臨時』\n自分のトラッシュにある、コスト0/1/3/6/9のスピリットカード1枚ずつを、コストを支払わずに召喚できる。\nLv2･Lv3『自分のアタックステップ』\n系統：「古竜」/「星竜」/「呪鬼」を持つ自分のスピリットがアタックしたとき、相手は、相手のスピリット1体を破壊しなければブロックできない。"
+ },
+ {
+  "cardId": "SD41-X02",
+  "name": "魔界元帥ブルグハーツ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 12,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\nカード名に「魔界」を含まないスピリットすべてのコア2個ずつを持ち主のリザーブに置く。\n『自分のターン』で、このバーストが発動していたら、この効果で消滅したスピリット1体につき、ボイドからコア1個を自分のリザーブに置く。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n自分のトラッシュにあるカード10枚につき、このスピリットに紫のシンボル1つを追加する。"
+ }
+]

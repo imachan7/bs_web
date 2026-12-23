@@ -1,0 +1,4645 @@
+[
+ {
+  "cardId": "BS42-001",
+  "name": "煌星竜スター・ブレイドラ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードが手元にある間、自分の「BP破壊効果」の上限を+1000する。\nフラッシュ：\n【アクセル：コスト1(1)】\n(この効果は手札から使用できる)\nこのターンの間、自分のスピリット1体をBP+3000する。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS42-002",
+  "name": "恐龍同盟ドロマエオー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。"
+ },
+ {
+  "cardId": "BS42-003",
+  "name": "煌星竜コンドライトドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットは相手の効果で破壊されず、相手によってコアを取り除かれない。\nLv1･Lv2\nお互い、『このスピリット/ブレイヴの召喚時』効果と、『このネクサスの配置時』効果を発揮するとき、ライフのコア1個をボイドに置かなければ、その効果を発揮できない。\nこの効果でバーストは発動できない。"
+ },
+ {
+  "cardId": "BS42-004",
+  "name": "煌星竜レッドスプライト",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このスピリットカードが手元にある間、お互い、系統：「異魔神」を持つブレイヴカードを召喚できず、合体できない。\nフラッシュ：\n【アクセル：コスト4(3)】\n(この効果は手札から使用できる)\n相手の異魔神ブレイヴすべてを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS42-005",
+  "name": "勇輝獣クライミング・マーゲイ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "輝属",
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが赤のカードのとき、手札に加える。\n残ったカードはデッキの上に戻す。\nLv2\n系統：「誕晶神」を持つ自分のスピリットがいる間、相手のライフが減ったとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS42-006",
+  "name": "恐龍同盟 針山のアンペローザ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n相手のネクサス1つを破壊できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv2\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。"
+ },
+ {
+  "cardId": "BS42-007",
+  "name": "煌星竜スピキュールドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト4(3)】\n(この効果は手札から使用できる)\n相手のネクサス1つを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚/破壊時』\n自分のトラッシュにある系統：「星竜」を持つスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "BS42-008",
+  "name": "電岩竜ダイナモドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードが手元にある間、自分の「BP破壊効果」の上限を+1000する。\nメイン【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\n自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3\n系統：「星竜」を持つ自分のスピリットの「BP破壊効果」の上限を+3000する。"
+ },
+ {
+  "cardId": "BS42-009",
+  "name": "煌星第十使徒デズデモーナ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：赤＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nお互い、『このスピリット/ブレイヴの召喚時』効果と、『このネクサスの配置時』効果を発揮するとき、ライフのコア4個をボイドに置かなければ、その効果を発揮できない。\n【煌臨中】\nLv1･Lv2･Lv3\nこのスピリットは相手の効果で破壊されず、相手によってコアを取り除かれない。"
+ },
+ {
+  "cardId": "BS42-010",
+  "name": "勇輝砲牛メルトバッファロー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "輝属",
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト5(赤3白1)】\n(この効果は手札から使用できる)\nBP5000以下の相手のスピリット2体を破壊する。\nまたは、BP10000以下の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック時』\n系統：「誕晶神」を持つ自分のスピリットがいるとき、バトル終了時、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS42-011",
+  "name": "恐龍同盟 刃雷のエレクトロサウルス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nBP10000以下の相手のスピリット1体と、相手のネクサス1つを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットにでカードを重ねるとき、自分の手札にある系統：「地竜」を持つスピリットカード1枚を、煌臨するスピリットの下に煌臨元カードとして追加できる。"
+ },
+ {
+  "cardId": "BS42-012",
+  "name": "煌星第八使徒プロテウス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：星竜＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\n自分の手元にある【アクセル】を持つ赤のスピリットカード1枚を手札に戻すことができる。\nLv2『自分のアタックステップ』\n自分の赤の【アクセル】の効果発揮後、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS42-013",
+  "name": "煌星第一使徒アスガルディア",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": true,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：赤＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカードは、手元からでもできる。\nフラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\nBP12000以下の相手のスピリット/アルティメットすべてを破壊し、破壊したスピリット/アルティメットの効果を発揮させない。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS42-014",
+  "name": "傀儡兵",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 1,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n自分のトラッシュにあるカード名に「魔界」を含むスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "BS42-015",
+  "name": "紫骸旅団ボーンヘッド・ドラコ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "死竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\nカード名に「紫骸」を含む自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2『相手によるこのスピリットの破壊時』\n自分はデッキから2枚ドローする。"
+ },
+ {
+  "cardId": "BS42-016",
+  "name": "紫骸旅団ゾンビドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "死竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\n疲労状態の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS42-017",
+  "name": "蛇戦士フェウラーガ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\n自分のトラッシュにあるソウルコア以外のコア1個を自分のライフに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS42-018",
+  "name": "智の伝承者ワイズスネーク",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「妖蛇」を持つ自分のスピリットの効果で相手のリザーブに置かれるコアすべては相手のトラッシュに置かれる。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のトラッシュに置く。"
+ },
+ {
+  "cardId": "BS42-019",
+  "name": "紫骸旅団デスリブドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "死竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードが手元にある間、相手の効果では、ターンに1個までしかボイドからコアを増やせない。\nメイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分の手札にある系統：「死竜」/「無魔」を持つスピリットカード1枚を破棄することで、自分はデッキから2枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS42-020",
+  "name": "妖の伝承者アラネイア",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nフラッシュ『自分のアタックステップ』\nターンに1回、自分のトラッシュにあるカード名：「妖の伝承者アラネイア」以外の系統：「妖蛇」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\n『自分のエンドステップ』にこの効果で召喚したスピリットを破壊する。\nLv2･Lv3\n系統：「妖蛇」を持つ自分のスピリットの効果で自分がデッキからドローする枚数を+1枚する。"
+ },
+ {
+  "cardId": "BS42-021",
+  "name": "エグゾナイトドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "死竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：死竜/無魔》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\n自分の手元/トラッシュにある系統：「死竜」/「無魔」を持つコスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。\n【煌臨中】\nLv2『このスピリットのアタック/ブロック時』\n相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS42-022",
+  "name": "魔界参謀ドロスムーバ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：紫＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\nこのスピリットの煌臨元カードを好きなだけ破棄する。\nこの効果で破棄したカード1枚につき、自分のトラッシュにあるカード名に「魔界七将」を含むスピリットカード1枚をコストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BS42-023",
+  "name": "紫骸旅団タンザナイト・ボーン・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "死竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚時』\n疲労状態の相手のスピリット1体を破壊し、自分はデッキから1枚ドローする。\nLv2『お互いのアタックステップ』\n自分の紫の【アクセル】の効果発揮後、1コスト支払うことで、そのスピリットカードを手元から、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BS42-024",
+  "name": "不思議竜ジャバウォッキー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": true,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト7(紫1黄3)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメットすべてのコア2個ずつを相手のリザーブに置く。\nさらに、このターンの間、自分のスピリットすべては、コアが1個の相手のスピリット/アルティメットからブロックされない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック時』\n自分の手元の【アクセル】を持つ紫/黄のスピリットカード1枚につき、相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS42-025",
+  "name": "虚神将テロスドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "神将",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n系統：「虚神」/「神将」を持つ自分のスピリット1体につき、相手のスピリットのコア1個を相手のリザーブに置く。\nLv2･Lv3\n系統：「神将」を持つ自分のスピリットは、相手によって破壊されたとき、手札にある系統：「虚神」を持つカード1枚を、条件を無視して、そのスピリット1体にで重ねられる。\nこの効果でしたスピリットは同じ状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS42-026",
+  "name": "紫骸旅団 白竜エニグマドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "死竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある紫の【アクセル】1枚を、コストを支払わずに発揮できる。\nただし、そのカードはトラッシュから移動しない。\nLv2『お互いのアタックステップ』\n自分が使用する紫の【アクセル】すべての色を無いものとして扱う。"
+ },
+ {
+  "cardId": "BS42-027",
+  "name": "王獣一族タケノコドコド",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2『相手のターン』\n相手の効果によって相手の手札が増えたとき、増えたカード1枚につき、ボイドからコア1個を自分のリザーブに置くことができる。"
+ },
+ {
+  "cardId": "BS42-028",
+  "name": "百刀衆 風来のベニカミ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\nさらに、ボイドからコア1個を、このスピリット以外の系統：「殻人」を持つ自分のスピリットに置く。\nLv2『このスピリットのアタック時』\nバトル終了時、このスピリットのコア3個を自分のトラッシュに置くことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS42-029",
+  "name": "山賊親分ヒゲコガ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置くことができる。\nそうしたとき、相手のスピリット1体を疲労させる。"
+ },
+ {
+  "cardId": "BS42-030",
+  "name": "ムスゾリラ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分がで系統：「剣獣」を持つカードを重ねるとき、ボイドからコア1個を自分のスピリットに置き、相手のスピリット1体を疲労させる。\n【合体時】Lv2【旋風：1】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)"
+ },
+ {
+  "cardId": "BS42-031",
+  "name": "不思議王国 三月ラビット",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "遊精",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト5(緑1黄3)】\n(この効果は手札から使用できる)\n相手のスピリット1体を疲労させる。\nまたは、疲労状態の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを系統：「四道」を持つ自分のスピリット2体に置く。"
+ },
+ {
+  "cardId": "BS42-032",
+  "name": "剣翼鳥ディスティカ・イーグル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト2以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\n相手はバーストを発動できない。"
+ },
+ {
+  "cardId": "BS42-033",
+  "name": "百刀衆 甲蛾のクルマックス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "green",
+   "green"
+  ],
+  "family": [
+   "忍風",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にあるブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「神銃」を持つブレイヴが召喚されたとき、ボイドからコア1個をこのスピリットに置く。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS42-034",
+  "name": "黒王獣コク・ガロウ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【バースト：相手の効果によって相手の手札が増えた後】\n【旋風：2】相手のスピリット/アルティメット2体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『自分のアタックステップ』\n系統：「剣獣」を持つ自分のスピリットがアタックしたとき、相手は、相手のスピリット1体を重疲労させなければブロックできない。"
+ },
+ {
+  "cardId": "BS42-035",
+  "name": "百刀衆 用心棒のサビガサ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n系統：「殻人」を持つ自分のスピリットがアタックしている間、相手はバーストを発動できない。\nLv2『このスピリットのアタック時』\n自分か相手の手元にあるカード1枚を破棄することで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS42-036",
+  "name": "百刀衆 煌刃のミヤマ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：緑＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリット3体を疲労させる。\nさらに、系統：「神銃」を持つスピリット状態のブレイヴにしていたとき、系統：「殻人」を持つ自分のスピリット3体を回復させる。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を手札に戻すことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS42-037",
+  "name": "槍機士フンディング",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 1,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2【重装甲：紫】\nこのスピリットは、相手の紫のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットは【重装甲：青】を得る。"
+ },
+ {
+  "cardId": "BS42-038",
+  "name": "秩序軍E-N09",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\n自分が系統：「武装」を持つスピリットカード/ブレイヴカードを召喚するとき、このスピリットのシンボルを白のシンボル3つにする。\nLv2\nこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。"
+ },
+ {
+  "cardId": "BS42-039",
+  "name": "ハンマー・コップ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nボイドからコア1個を系統：「機獣」を持つ自分のスピリットに置く。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットにでカードを重ねるとき、相手のバースト1つを破棄する。"
+ },
+ {
+  "cardId": "BS42-040",
+  "name": "秩序の銃皇姫ジークリンデ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [
+   "機人",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2【重装甲：紫/白】\nこのスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2『お互いのアタックステップ』\nこのスピリットをコスト6にする。\nLv2『このスピリットのアタック時』\n自分のデッキを上から3枚破棄する。\nさらに、相手のバースト1つを破棄できる。"
+ },
+ {
+  "cardId": "BS42-041",
+  "name": "警邏機士コンバトゥール",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\nLv2･Lv3『このスピリットのブロック時』\nボイドからコア1個をこのスピリットに置き、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS42-042",
+  "name": "秩序軍オール・リフレクシオン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：武装/神銃》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n相手のネクサス1つをデッキの下に戻す。\n【煌臨中】\nLv2･Lv3\n自分の合体スピリットすべてに“【重装甲：紫/白/黄】このスピリットは、相手の紫/白/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。"
+ },
+ {
+  "cardId": "BS42-043",
+  "name": "秩序軍参謀エタ・マジョール",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ開始時』\n自分の手札にある系統：「神銃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、煌臨中ではない相手のスピリット1体をデッキの下に戻す。\n【合体時】Lv2【重装甲：赤/黄/青】\nこのスピリットは、相手の赤/黄/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS42-044",
+  "name": "秩序軍大佐オフィシ・エーレン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：白＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nターンに1回、自分のデッキを上から3枚破棄することで、このスピリットは回復する。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BS42-045",
+  "name": "ブリザスター・イーグル",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト4以上》『相手のアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\n相手のスピリット1体を手札に戻す。\nこのスピリットが系統：「機獣」を持つスピリットにしていたとき、かわりに、相手のスピリットすべてを手札に戻す。\n【煌臨中】\nLv2『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS42-046",
+  "name": "秩序の戦乙女機グリムゲルデ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "機人",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n相手のスピリット1体を手札に戻す。\nこのバースト発動時に自分のライフが2以上減っていたとき、かわりに、相手のスピリット/アルティメット2体をデッキの下に戻す。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2【重装甲：紫/青】\nこのスピリットは、相手の紫/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS42-047",
+  "name": "不思議王国ホワイ？ラビット",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "遊精",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このスピリットカードが手元にある間、お互い、バースト効果以外のスピリットの効果でコストを支払わずにコスト6以下のスピリットカードを召喚できない。\nメイン【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンする。\nその中の系統：「四道」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS42-048",
+  "name": "不思議王国ダム＆ディー",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\n相手のスピリット1体を指定する。\nこのターンの間、そのスピリットはアタック/ブロックできない。\nこの効果発揮後、このカードはオープンして手元に置く。\nフラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリット1体をBP-7000する。\nこの効果でBP0になったスピリットを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS42-049",
+  "name": "不思議王国トランプの兵隊",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "歌鳥",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンする。\nそのカードを好きな順番でデッキの上か下だけに戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2『相手によるこのスピリットの破壊時』\nこのスピリットを手札に戻すことができる。"
+ },
+ {
+  "cardId": "BS42-050",
+  "name": "勇輝天使ジニエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "輝属",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンする。\nその中の系統：「天霊」/「誕晶神」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果で系統：「誕晶神」を持つスピリットカードを手札に加えたとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS42-051",
+  "name": "不思議王国アリス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分がするとき、このスピリットをコスト6にできる。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\n相手のスピリット/アルティメット1体を手札に戻し、このスピリットを手元に置く。\nLv2･Lv3\n系統：「四道」を持つ自分のスピリットを召喚/したとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS42-052",
+  "name": "不思議王国ヤマねえ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手のメインステップ』\n相手が効果でボイドからコアを増やすとき、そのコアを置く場所を、自分のライフにする。\nLv2･Lv3\n回復状態のこのスピリットは、相手のスピリット/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS42-053",
+  "name": "勇輝天使クレシェール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "輝属",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-4000する。\nこの効果でBP0になったスピリットを破壊する。\n系統：「誕晶神」を持つ自分のスピリットがいるとき、この効果でスピリットを破壊したら、自分はデッキから2枚ドローできる。"
+ },
+ {
+  "cardId": "BS42-054",
+  "name": "不思議王国ハートナイトジャック",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nさらに、自分の手元にコストが同じカードが2枚以上あるとき、この効果をもう1度だけ発揮できる。\nこれらの効果でBP0になったスピリットを破壊する。"
+ },
+ {
+  "cardId": "BS42-055",
+  "name": "不思議王国 白の女王",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "氷姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト4(黄2白1)】\n(この効果は手札から使用できる)\nこのターンの間、Lv1/Lv2の相手のスピリットすべてはアタックできない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにあるカード名：「不思議王国 白の女王」以外の系統：「四道」を持つスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "BS42-056",
+  "name": "不思議王国チェシャーキャット",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中の系統：「四道」を持つスピリットカードと、【アクセル】を持つスピリットカード1枚ずつを手札に加える。\n残ったカードは破棄する。\nLv2『このスピリットのアタック時』\n自分の手元に系統：「四道」を持つスピリットカードが2枚以上あるとき、このスピリットはブロックされない。"
+ },
+ {
+  "cardId": "BS42-057",
+  "name": "不思議王国トランプ・グリフォン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このスピリットカードが手元にある間、お互い、バースト効果以外のスピリットの効果でコストを支払わずにコスト6以下のスピリットカードを召喚できない。\nフラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\nこのターンの間、系統：「四道」を持つ自分のスピリットすべては、相手によって破壊されたとき、疲労状態でフィールドに残る。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS42-058",
+  "name": "不思議王国バンダースナッチ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリットすべてをBP-6000する。\nこの効果でBP0になったスピリットすべてを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS42-059",
+  "name": "不思議王国 赤の女王",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "歌鳥",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n自分のデッキを上から4枚オープンする。\nその中の【アクセル】すべてを、コストを支払わずに好きな順番で発揮し、手元に置かずに破棄する。\n残ったカードは破棄する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n自分の手元にある系統：「四道」を持つスピリットカード1枚につき、このターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったスピリットを破壊する。"
+ },
+ {
+  "cardId": "BS42-060",
+  "name": "天使ルミエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：天霊＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分のトラッシュにある系統：「天霊」を持つスピリットカード1枚を、このスピリットの下に煌臨元カードとして追加することで、このターンの間、このスピリットはブロックされない。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットの煌臨元カード1枚につき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS42-061",
+  "name": "不思議の神皇ハヌソレム",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "神皇",
+   "四道",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：四道/想獣＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分のデッキを上から1枚オープンする。\nそのカードが【アクセル】を持つカードのとき、その【アクセル】をコストを支払わずに使用できる。\n残ったカードは手札に加える。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\n自分の【アクセル】の効果発揮後、このスピリットは相手のスピリットからブロックされない。"
+ },
+ {
+  "cardId": "BS42-062",
+  "name": "三つ首海賊団ロッド・ワイラー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green",
+   "blue"
+  ],
+  "family": [
+   "異合",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手によってコアを取り除かれない。\nLv1･Lv2『自分のメインステップ』\nこのスピリットに緑のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS42-063",
+  "name": "龍皇海賊団 航海士のラブ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札にあるコスト4以下のネクサスカード1枚を、コストを支払わずに配置できる。"
+ },
+ {
+  "cardId": "BS42-064",
+  "name": "勇輝ヒーロー ブルーブレイズ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "輝属",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n『このスピリット/ブレイヴの召喚時』効果は発揮されない。\nLv2･Lv3『お互いのアタックステップ』\n系統：「闘神」/「誕晶神」を持つ自分のスピリットすべては、相手によってコアを取り除かれない。"
+ },
+ {
+  "cardId": "BS42-065",
+  "name": "龍皇海賊団 操舵のビッグマウス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分の青のネクサスすべては、相手の効果で破壊されず、フィールドから手札/デッキに戻らない。\nLv2『相手によるこのスピリットの破壊時』\nカード名に「海賊」を含む自分のネクサス1つを破壊することで、このスピリットは疲労状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS42-066",
+  "name": "三つ首海賊団イングレイ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分のスピリットにで系統：「異合」を持つスピリットカードを重ねるとき、そのスピリットを回復させる。\nLv2･Lv3『このスピリットのアタック時』\n最もコストの低い相手のスピリット1体を破壊する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：相手のスピリット1体を疲労させる。"
+ },
+ {
+  "cardId": "BS42-067",
+  "name": "勇輝ヒーロー ライトニング",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "輝属",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nこのスピリットカードをコストを支払わずに召喚する。\nその後、相手の手札が5枚以上のとき、自分は、相手の手札を3枚になるように内容を見ないで破棄する。\nLv2『このスピリットのアタック時』\n系統：「誕晶神」を持つ自分のスピリットがいるとき、相手のデッキを上から5枚破棄する。"
+ },
+ {
+  "cardId": "BS42-068",
+  "name": "三つ首海賊団ピットブル",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト5以下の相手のスピリット1体を破壊する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：相手のスピリット1体を疲労させる。\n【合体時】Lv2『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS42-069",
+  "name": "龍皇海賊団 副船長アオザック",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "手札にあるこのスピリットカードは、相手が系統：「神銃」を持たないブレイヴを召喚したとき、そのブレイヴを破壊し、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分の青のネクサス1つに置く。\nLv2『このスピリットのアタック時』\nコスト4以下の相手のスピリット1体を破壊する。\n自分のネクサス1つにつき、この効果で破壊するコストを+1する。"
+ },
+ {
+  "cardId": "BS42-070",
+  "name": "海賊連合 副総長ロングノーズ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：青＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nコスト8以下の相手の合体していないスピリット/アルティメット1体を破壊する。\n【煌臨中】\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\n自分のネクサス2つを疲労させることで、カード名に「海賊」を含む自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "BS42-071",
+  "name": "海賊の神皇グリードッグ・パイレート",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "神皇",
+   "異合",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 13000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：異合/剣獣＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手の手札すべてを見て、その中のマジックカードか【アクセル】を持つスピリットカード1枚を破棄する。\n自分は、そのマジックカードか【アクセル】のメイン/フラッシュ効果を、コストを支払わずにただちに発揮できる。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの『このスピリットの煌臨時』効果を発揮する。"
+ },
+ {
+  "cardId": "BS42-072",
+  "name": "甲殻銃クワガシマ",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "神銃",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのブレイヴカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1【装填】\nスピリット状態のこのブレイヴにはできる。\nこのブレイヴにしたとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BS42-073",
+  "name": "風王銃ベヒーエグゾースト",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "神銃",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1【装填】\nスピリット状態のこのブレイヴにはできる。\nこのブレイヴにしたとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\n疲労状態の相手のスピリット2体につき、このスピリットに緑のシンボル1つを追加する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BS42-074",
+  "name": "秩序銃レベリオン",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "神銃",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1【装填】\nスピリット状態のこのブレイヴにはできる。\nこのブレイヴにしたとき、この煌臨元カードは、そのスピリットに合体できる。\nLv1【重装甲：赤/紫】\nスピリット状態のこのブレイヴは、相手の赤/紫のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\n合体条件：コスト4以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BS42-075",
+  "name": "煌龍銃剣ガンズ・バルムンク-ガンモード-",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "神銃",
+   "動器"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n相手のバースト1つを破棄する。\nLv1【装填】\nスピリット状態のこのブレイヴにはできる。\nこのブレイヴにしたとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上\n【合体中】\nフラッシュ『このスピリットのアタック時』\nターンに1回、相手のスピリット1体をデッキの下に戻せる。\nそうしたとき、自分のデッキを上から3枚破棄する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "braveConditionText": "コスト5以上"
+ },
+ {
+  "cardId": "BS42-076",
+  "name": "三つ首銃グリード・ロック・ガン",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "神銃",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1【装填】\nスピリット状態のこのブレイヴにはできる。\nこのブレイヴにしたとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\n相手の手札が減ったとき、このスピリットは回復する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BS42-077",
+  "name": "海賊銛銃ゼーロイ・シューター",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "神銃",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1【装填】\nスピリット状態のこのブレイヴにはできる。\nこのブレイヴにしたとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n相手は、相手のリザーブのコア1個をトラッシュに置かなければマジックカード/【アクセル】を使用できない。\nこのスピリットが【煌臨中】のとき、この効果でトラッシュに置くコアを3個にする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "braveConditionText": "コスト5以上"
+ },
+ {
+  "cardId": "BS42-078",
+  "name": "煌星ラニアケア",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n紫/白/黄の『このスピリット/ブレイヴの召喚時』効果は発揮されない。\nLv2\nお互いのデッキは、「デッキ破棄効果」では、ターンに3枚までしか破棄されない。"
+ },
+ {
+  "cardId": "BS42-079",
+  "name": "角竜の山",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のドローステップ』\nドローの枚数を+1枚する。\nドロー後、自分は手札1枚を破棄する。\nLv2『自分のアタックステップ』\n自分のスピリットが相手のライフを減らしたとき、自分の手札にある系統：「地竜」を持つスピリットカード1枚を、を持つ自分のスピリットの下に煌臨元カードとして追加できる。"
+ },
+ {
+  "cardId": "BS42-080",
+  "name": "夜空漂う尖塔",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\n相手の異魔神ブレイヴ1つを破壊する。\nLv2『自分のアタックステップ』\n系統：「死竜」/「無魔」を持つ自分のスピリットがアタックしたとき、相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS42-081",
+  "name": "再び開いた虚空の穴",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n系統：「虚神」/「神将」を持つスピリットカードを召喚するとき、このネクサスのシンボルを赤/緑/白/黄/青としても扱う。\nLv2『自分のアタックステップ』\n系統：「虚神」を持つ自分のスピリットすべてに“『このスピリットのアタック時』疲労状態の相手のスピリット1体を破壊する”を与える。"
+ },
+ {
+  "cardId": "BS42-082",
+  "name": "翡翠に浮かぶ黒城",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n系統：「殻人」を持つ自分のスピリットが回復したとき、相手のスピリット1体を疲労させる。\nLv2『自分のアタックステップ』\n系統：「殻人」を持つ自分のスピリットがアタックしたとき、自分のデッキを上から1枚オープンできる。\nそのカードがブレイヴカードのとき、コストを支払わずに召喚する。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "BS42-083",
+  "name": "緑の聖遺物",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\nお互い、スピリットすべてのコアは0個にならない。\nLv2『相手のターン』\n相手のスピリットがアタックしたとき、相手は、相手のスピリット1体を疲労させる。"
+ },
+ {
+  "cardId": "BS42-084",
+  "name": "荒涼たる岩山",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分の紫/白のスピリットすべてをBP+3000する。\nLv2『自分のメインステップ』\nこのネクサスに紫のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS42-085",
+  "name": "秩序軍 総司令部",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このネクサスカードは、デッキから破棄されたとき、コストを支払わずに配置できる。\nLv1･Lv2『相手のアタックステップ』\n相手のスピリットがアタックしたとき、カード名に「秩序」を含む自分のスピリット1体を回復させる。\nLv2\n相手の「デッキ破棄効果」では、自分のデッキは破棄されない。"
+ },
+ {
+  "cardId": "BS42-086",
+  "name": "マッドティーパーティー",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n系統：「四道」を持つ自分のスピリットカードの【アクセル】の効果発揮後、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2『相手によるこのネクサスの破壊時』\n自分の手元のカード1枚を手札に戻すことで、このネクサスは回復状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS42-087",
+  "name": "ワンダーランド",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n系統：「四道」を持つ自分のスピリットが相手によって破壊されたとき、トラッシュではなく、手元に置くことができる。\nLv2『相手のアタックステップ』\n自分のライフは、ターンごとに、シンボル2つ以上を持つ相手のスピリット/アルティメット1体から1までしか減らされない。"
+ },
+ {
+  "cardId": "BS42-088",
+  "name": "龍皇海賊団の隠し港",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "トラッシュにあるこのネクサスカードは、カード名に「海賊」を含む自分のスピリットが召喚されたとき、手札に戻る。\nLv1『自分のエンドステップ』\nカード名に「海賊」を含む自分のスピリットがいるとき、自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札2枚を破棄する。\nこの効果は重複しない。"
+ },
+ {
+  "cardId": "BS42-089",
+  "name": "襲撃！ 海賊船グリードッグ号",
+  "type": "nexus",
+  "colors": [
+   "blue",
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue",
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n合体していない相手のスピリットがアタックするとき、相手は、相手のリザーブのコア1個を相手のトラッシュに置かなければアタックできない。\nLv2\nカード名に「海賊」を含む自分のスピリットがアタックしている間、相手はバーストを発動できない。"
+ },
+ {
+  "cardId": "BS42-090",
+  "name": "風刃結界",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nこのターンの間、自分のスピリット1体をBP+10000し、そのスピリットを回復させる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体を疲労させる。\nまたは、コスト4以下の相手のスピリット3体を疲労させる。"
+ },
+ {
+  "cardId": "BS42-091",
+  "name": "ワイルドストーム",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n疲労状態の相手のスピリット1体を手札に戻す。\n重疲労状態の相手のスピリットがいるとき、かわりに、疲労状態の相手のスピリット1体をデッキの下に戻す。"
+ },
+ {
+  "cardId": "BS42-092",
+  "name": "コープバリア",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n自分のスピリット1体を回復させる。\nこのターンの間、シンボルが2つのブレイヴと合体している相手のスピリットのアタックによって自分のライフが減るとき、自分のライフを減らすかわりに、相手のライフを減らす。\nこの効果は、『相手のアタックステップ』でしか使えない。"
+ },
+ {
+  "cardId": "BS42-093",
+  "name": "ドリームウェーブ",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このマジックカードは、デッキから破棄されたとき、相手のスピリット1体を手札に戻し、このマジックカードを手札に加えることができる。\nフラッシュ：\n相手のスピリット1体を相手の手札に戻す。"
+ },
+ {
+  "cardId": "BS42-094",
+  "name": "クイックドロウ",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n自分の手札にある系統：「神銃」を持つブレイヴカード1枚を、コストを支払わずに召喚する。\nその後、そのブレイヴのコスト以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS42-095",
+  "name": "トランプオブパイレーツ",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "メイン：\nこのターンの間、自分の手札にあるネクサスカードは、自分のリザーブのコア1個を自分のトラッシュに置くことで、コストを支払わずに配置できる。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。"
+ },
+ {
+  "cardId": "BS42-CP01",
+  "name": "輝石十二晶 一月原初神ディアヌス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "誕晶神",
+   "神皇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【煌封印】『自分のアタックステップ』\nこのスピリットにでカードを重ねるとき、自分の[ソウルコア]をトラッシュに置くかわりに、自分のライフに置ける。\nLv1･Lv2･Lv3\nこのスピリットは効果で破壊されず、煌臨元になるとき条件を無視できる。\nLv1･Lv2･Lv3【輝石奥義・地】『このスピリットのアタック時』\n自分のトラッシュが【赤シンボルのみ＆3つ以上】のとき、このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを+1個する。"
+ },
+ {
+  "cardId": "BS42-CP02",
+  "name": "輝石十二晶 十一月姫 万霊カグラ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "誕晶神",
+   "神皇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【煌封印】『自分のアタックステップ』\nこのスピリットにでカードを重ねるとき、自分の[ソウルコア]をトラッシュに置くかわりに、自分のライフに置ける。\nLv1･Lv2･Lv3\nこのスピリットは効果で破壊されず、煌臨元になるとき条件を無視できる。\nLv1･Lv2･Lv3【輝石奥義・天】『このスピリットのアタック時』\n自分のフィールドが【黄シンボルのみ＆3つ以上】のとき、このターンの間、自分のスピリットすべては、Lv1/Lv2の相手のスピリットからブロックされない。"
+ },
+ {
+  "cardId": "BS42-CP03",
+  "name": "輝石十二晶 十二月終神クロノデック",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "誕晶神",
+   "神皇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2【煌封印】『自分のアタックステップ』\nこのスピリットにでカードを重ねるとき、自分の[ソウルコア]をトラッシュに置くかわりに、自分のライフに置ける。\nLv1･Lv2\nこのスピリットは効果で破壊されず、煌臨元になるとき条件を無視できる。\nLv1･Lv2【輝石奥義・地】『このスピリットのアタック時』\n自分のトラッシュが【青シンボルのみ＆3つ以上】のとき、自分のネクサス1つを疲労させることで、自分のスピリット1体を回復し、このターンの間、そのスピリットを最高Lvとして扱う。"
+ },
+ {
+  "cardId": "BS42-CP04",
+  "name": "六煌士 恐龍のエドウィック",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。\nLv1･Lv2･Lv3【輝跡：赤】『自分のアタックステップ開始時』\nこのスピリットに[ソウルコア]が置かれているとき、自分の手札にある赤のカード1枚を、このスピリットにで重ねられる。\nLv2･Lv3『自分のアタックステップ』\n自分がでカードを重ねるとき、このスピリットをコスト6にできる。"
+ },
+ {
+  "cardId": "BS42-CP05",
+  "name": "六煌士 魔界伝承者ディール",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "呪鬼",
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3【輝跡：紫】『自分のアタックステップ開始時』\nこのスピリットに[ソウルコア]が置かれているとき、自分の手札にある紫のカード1枚を、このスピリットにで重ねられる。\nLv2･Lv3『自分のアタックステップ』\n自分がでカードを重ねるとき、このスピリットをコスト6にできる。"
+ },
+ {
+  "cardId": "BS42-CP06",
+  "name": "六煌士 耳の王獣プークスス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "遊精",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【輝跡：緑】『自分のアタックステップ開始時』\nこのスピリットに[ソウルコア]が置かれているとき、自分の手札にある緑のカード1枚を、このスピリットにで重ねられる。\nLv1･Lv2･Lv3【旋風：1】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2･Lv3『自分のアタックステップ』\n自分がでカードを重ねるとき、このスピリットをコスト6にできる。"
+ },
+ {
+  "cardId": "BS42-CP07",
+  "name": "六煌士 秩序軍曹WG-7",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "機人",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【輝跡：白】『自分のアタックステップ開始時』\nこのスピリットに[ソウルコア]が置かれているとき、自分の手札にある白のカード1枚を、このスピリットにで重ねられる。\nLv2･Lv3【重装甲：紫/白/黄】\nこのスピリットは、相手の紫/白/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2･Lv3『自分のアタックステップ』\n自分がでカードを重ねるとき、このスピリットをコスト6にできる。"
+ },
+ {
+  "cardId": "BS42-CP08",
+  "name": "六煌士 不思議天使メリエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "四道",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある黄のスピリットカード1枚をオープンして手元に置くことで、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3【輝跡：黄】『自分のアタックステップ開始時』\nこのスピリットに[ソウルコア]が置かれているとき、自分の手札にある黄のカード1枚を、このスピリットにで重ねられる。\nLv2･Lv3『自分のアタックステップ』\n自分がでカードを重ねるとき、このスピリットをコスト6にできる。"
+ },
+ {
+  "cardId": "BS42-CP09",
+  "name": "六煌士 海賊連合参謀長ケヴィン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nその後、自分は手札2枚を破棄する。\nLv1･Lv2･Lv3【輝跡：青】『自分のアタックステップ開始時』\nこのスピリットに[ソウルコア]が置かれているとき、自分の手札にある青のカード1枚を、このスピリットにで重ねられる。\nLv2･Lv3『自分のアタックステップ』\n自分がでカードを重ねるとき、このスピリットをコスト6にできる。"
+ },
+ {
+  "cardId": "BS42-RV001",
+  "name": "恐竜姫ジュラ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "道化",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n系統：「地竜」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。"
+ },
+ {
+  "cardId": "BS42-RV002",
+  "name": "龍星皇メテオヴルム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜",
+   "勇傑"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：星竜＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「星竜」を持つ自分のスピリットすべては、相手のスピリット1体を指定してアタックできる。\nバトル終了時、その自分のスピリットを、を持つ自分のスピリットの下に煌臨元カードとして追加できる。\n【煌臨中】\nLv2･Lv3『自分のアタックステップ』\nこのスピリットは相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS42-RV003",
+  "name": "魔界七将ベルドゴール",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、紫の自分のスピリットがしたとき、コストを支払わずに召喚できる。\nこの効果は重複しない。\nLv1･Lv2『このスピリットの召喚時』\nコスト4以下の相手のスピリット1体のコア1個を相手のリザーブに置く。\nその後、このスピリットを、を持つ自分の紫のスピリットの下に煌臨元カードとして追加できる。"
+ },
+ {
+  "cardId": "BS42-RV004",
+  "name": "斬首刀のシャドウスライサー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "神将",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分がで系統：「虚神」を持つスピリットカードを重ねるとき、条件を《コスト3以上＆Lv1以上》にできる。\nLv1･Lv2『このスピリットのアタック時』\n自分のトラッシュにある系統：「無魔」を持つスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "BS42-RV005",
+  "name": "女王アントレーヌ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "green",
+   "green"
+  ],
+  "family": [
+   "怪虫",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：殻人》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\nボイドからコア2個をこのスピリットに置く。\nさらに、カード名に「アントマン」を含むスピリットにしたとき、相手のスピリット2体を疲労させる。\nLv2\n系統：「殻人」を持つ自分のスピリットすべてをBP+5000する。"
+ },
+ {
+  "cardId": "BS42-RV006",
+  "name": "ブラックタウロス大王",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "殻虫",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のトラッシュに置く。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n系統：「神銃」を持つブレイヴとの合体時、相手のライフを減らしたら、このスピリットのコア2個を自分のリザーブに置くことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS42-RV007",
+  "name": "神機レーヴァテイン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\nこのスピリットが疲労したとき、コスト5以下の相手のスピリット1体を手札に戻す。\nLv2\n自分のカード名：「巨神機トール」/「鎧神機ヴァルハランス」が、BPを比べ相手のスピリットだけを破壊したとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS42-RV008",
+  "name": "鎧神機ヴァルハランス",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【重装甲：∞】\nこのスピリットは、相手のフィールドにあるシンボルの色の相手のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv3『このスピリットのアタック/ブロック時』\n自分のデッキを上から3枚破棄する。\nその中の系統：「武装」を持つスピリットカード1枚につき、このスピリットをBP+3000する。"
+ },
+ {
+  "cardId": "BS42-RV009",
+  "name": "天使オリフィア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nカード名に「大天使」を含む自分のスピリットが召喚されたとき、ボイドからコア1個を自分のライフに置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\nボイドからコア1個を自分のライフに置く。"
+ },
+ {
+  "cardId": "BS42-RV010",
+  "name": "大天使ララファエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「天霊」を持つ自分のスピリットがアタックしたとき、このターンの間、相手のスピリット1体をBP-6000する。\nこの効果でBP0になったときデッキの上に戻す。\nLv2･Lv3\n自分がカード名に「大天使」を含む自分のスピリットにするとき、相手のスピリット1体をデッキの上か下に戻す。"
+ },
+ {
+  "cardId": "BS42-RV011",
+  "name": "海賊ラッコルセア",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 2,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分のネクサスが配置されたとき、ボイドからコア1個をこのスピリットに置く。\nこの効果はターンに1回しか使えない。"
+ },
+ {
+  "cardId": "BS42-RV012",
+  "name": "炎蜥蜴クトゥグマ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ『相手のアタックステップ』\n手札にあるこのカードは、「ブロックされない」効果を持つ相手のスピリットがアタックしているとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは、「ブロックされない」効果を持つ相手のスピリットすべてをブロックできる。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n「ブロックされない」効果を持つ相手のスピリットがいるとき、このスピリットは回復状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS42-X01",
+  "name": "煌星龍王メビウスドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP15000以下の相手のスピリット/アルティメット1体を破壊し、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札/手元にある系統：「星竜」を持つカード1枚を、[ソウルコア]をトラッシュに置かずに、このスピリットにで重ねられる。\nこのスピリットにしたとき、この煌臨元カードを、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BS42-X02",
+  "name": "闇輝石六将 紫骸龍神ダイムザーク",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "誕晶神",
+   "死竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある【アクセル】を持つスピリットカードを好きなだけ手札に戻す。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n自分の手札にある紫の【アクセル】すべてを【コスト2(紫1)】として扱う。\nLv2･Lv3【闇奥義・天獄】『このスピリットのアタック時』\n自分のフィールドと手元が【紫のカードのみ＆10枚以上】のとき、相手のライフのコア2個をボイドに置き、ボイドからコア2個を自分のライフに置く。"
+ },
+ {
+  "cardId": "BS42-X03",
+  "name": "闇輝石六将 百刀武神ゴクマザン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "誕晶神",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n手札にあるこのカードは、系統：「神銃」を持つ自分のブレイヴが召喚されたとき、[ソウルコア]をトラッシュに置かずに、その合体スピリットかブレイヴにで重ねられる。\nLv2【闇奥義・地獄】『相手のターン』\n自分のフィールドとトラッシュが【緑のカードのみ＆5枚以上】のとき、相手のスピリットすべては回復できず、コアは0個にならない。"
+ },
+ {
+  "cardId": "BS42-X04",
+  "name": "秩序決戦兵器ラ=イリュジオン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "white",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：白＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分のトラッシュにある白のカードすべてを好きな順番でデッキの下に戻す。\n戻したカード3枚につき、自分は、相手の手札1枚を内容を見ないでデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「神銃」を持つブレイヴと合体している自分のスピリットすべてはブロックされない。"
+ },
+ {
+  "cardId": "BS42-X05",
+  "name": "不思議王ジークフリード・マッドハッター",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "古竜",
+   "四道"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト6以上》『自分のアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分の手札/フィールドの【アクセル】1つをコストを支払わずに発揮させることで、このスピリットは回復する。\n【煌臨中】\nLv2･Lv3\nフラッシュ【煌革命】『このスピリットのアタック時』\n自分の手札/手元にある系統：「古竜」/「四道」を持つコストが同じスピリットカード4枚を破棄することで、次の【煌革命】までの間、相手は『リフレッシュステップ』と『アタックステップ』を入れ替えて行う。"
+ },
+ {
+  "cardId": "BS42-X06",
+  "name": "海賊連合総長 フォージ・ロウ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ開始時』\n自分の[ソウルコア]をトラッシュに置くことで、このターンの間、カード名に「海賊」を含む自分のスピリットがアタックしたとき、自分の手札にある青のカード1枚を、[ソウルコア]をトラッシュに置いたものとして、そのスピリットにで重ねられる。\nLv2『このスピリットのアタック時』\n自分の手札にあるブレイヴカード/ネクサスカード1枚を、コストを支払わずに召喚/配置することで、このターンの間、相手は、相手の手札にあるマジックカード1枚を破棄しなければブロックできない。"
+ },
+ {
+  "cardId": "BS42-XX01",
+  "name": "道化神レディ・フランケリー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "道化神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": true,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "このカードの【アクセル】はトラッシュからでも使用できる。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメットのコア1個をリザーブに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2\n自分の手札にある【アクセル】の記述を持たない紫のスピリットカードすべてに、このスピリットの【アクセル】を与える。"
+ },
+ {
+  "cardId": "BS42-XX02",
+  "name": "道化神ポルック＆カスター",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "道化神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札すべて(最低1枚以上)を破棄することで、自分はデッキから相手の手札と同じ枚数ドローする。\nLv2･Lv3『自分のターン』\n〔重複不可〕自分の緑の効果でボイドからコアが増えたとき、その効果発揮後、同じ効果をもう1度だけ発揮できる。"
+ }
+]
