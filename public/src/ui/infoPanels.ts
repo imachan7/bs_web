@@ -235,7 +235,7 @@ export function renderInfo(
         }
         // 所在項目はソウルコア画像で示す（2026-10-06 ユーザー要望）
         if (cls === "soul-core") {
-            span.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> ソウルコア ${text}`
+            span.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> <span class="soul-word">ソウルコア </span>${text}`
         } else {
             if (isReserve || cls === "trash-cores") span.appendChild(coreIcon())
             span.append(text)
