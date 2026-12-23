@@ -5743,6 +5743,7 @@ async function buildInner(scene, size, cell, head) {
 }
 
 // ---- 画面 ----
+if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")
 const cells = {}
 const head = grid.insertRow()
