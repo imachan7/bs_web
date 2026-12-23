@@ -9,6 +9,7 @@
     import { selection, toggleSelection } from "../state/selection.svelte"
     import { detail, hoverCard, leaveCard, pressPoolCard, selectDetail } from "../state/detail.svelte"
     import { showTip, hideTip } from "../state/hoverTip.svelte"
+    import { eraMarkOf, ERA_MARK_LABELS } from "../state/buildEra.svelte"
     import AdjustButtons from "./AdjustButtons.svelte"
     import FavoriteButton from "./FavoriteButton.svelte"
 
@@ -17,6 +18,7 @@
     const count = $derived(deckCards.get(card.cardId) ?? 0)
     // プールだけグレーにする。デッキ欄は入っているカードなので常に通常表示
     const maxed = $derived(area === "pool" && addBlockReason(card) !== null)
+    const mark = $derived(eraMarkOf(card))
     const pinned = $derived(detail.pinned && detail.cardId === card.cardId)
     const open = $derived(selection.key === `${area}:${card.cardId}`)
 
@@ -50,6 +52,7 @@
 <div
     class="tile"
     class:maxed
+    class:era-banned={mark === "banned" || mark === "out"}
     class:pinned
     role="button"
     tabindex="0"
@@ -75,7 +78,7 @@
     <div class="name">{card.name}</div>
     <div class="sub">{sub}</div>
     {#if note}<span class="note {note.status}">{NOTE_LABELS[note.status]}</span>{/if}
-    {#if card.limited}<span class="limited">禁止</span>{/if}
+    {#if mark}<span class="era-mark {mark}">{ERA_MARK_LABELS[mark]}</span>{:else if card.limited}<span class="limited">禁止</span>{/if}
     {#if pinned}<span class="pinmark" title="詳細に固定中"><PinIcon /></span>{/if}
     {#if count > 0}<span class="count">×{count}</span>{/if}
     <!-- プールは − ＋ を常に出す（入れる操作が主なので。2026-11-24 ユーザー）。デッキ欄は小さく絵が隠れるので押したときだけ -->
@@ -142,6 +145,10 @@
         font-weight: bold;
     }
     .name { font-weight: bold; }
+    .era-mark { position: absolute; top: 30px; right: 3px; z-index: 1; padding: 2px 7px; border-radius: 4px; font-size: 12px; font-weight: 700; color: #fff; }
+    .era-mark.banned, .era-mark.out { background: #b03a30; }
+    .era-mark.limit1 { background: #a87a14; }
+    .tile.era-banned > :global(.card-art) { filter: grayscale(0.85) brightness(0.6); }
     .note, .limited {
         position: absolute;
         right: 3px;

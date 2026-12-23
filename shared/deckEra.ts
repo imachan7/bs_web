@@ -9,7 +9,7 @@ export interface EraDef {
 }
 
 // BS・SD・BSC は番号の範囲で編に分ける（出典：バトルスピリッツ wiki「カードリスト/時期別」の期割り当て）。
-// 新しい編が始まったらここに足す
+// 新しい編が始まったらここに足す（足し忘れは smoke の part1388 が落とす）
 export const ERAS: readonly EraDef[] = [
     { heading: "第一弾〜超星", bs: [1, 9], sd: [1, 2], bsc: [1, 4] },
     { heading: "星座編", bs: [10, 13], sd: [3, 5], bsc: [5, 8] },
@@ -17,11 +17,12 @@ export const ERAS: readonly EraDef[] = [
     { heading: "剣刃編", bs: [19, 23], sd: [10, 18], bsc: [12, 14] },
     { heading: "アルティメット編", bs: [24, 30], sd: [19, 28], bsc: [15, 19] },
     { heading: "烈火伝編", bs: [31, 34], sd: [29, 32], bsc: [20, 24] },
+    { heading: "十二神皇編", bs: [35, 39], sd: [33, 36], bsc: [25, 29] },
 ]
 
-// 烈火伝編より後の弾（BS35〜・SD33〜・BSC25〜・PB等）。「〜烈火伝編」の範囲には入らない
+// 上の表の最後の編より後の弾。「〜○○編」の範囲には入らない
 export const AFTER_ERA_INDEX = ERAS.length
-export const AFTER_ERA_LABEL = "烈火伝編より後"
+export const AFTER_ERA_LABEL = `${ERAS[ERAS.length - 1]!.heading}より後`
 
 // BS・SD が無いデッキの区分名
 export const OTHER_ERA_LABEL = "その他"
@@ -29,19 +30,21 @@ export const OTHER_ERA_LABEL = "その他"
 // 通常弾以外の割り当て（出典：バトルスピリッツ wiki「カードリスト/時期別」の期ごとの商品一覧と
 // プロモーションカードページのブロックアイコン、配布記録。#1277）
 // 年つき番号：13系は剣刃編（PX13 は初出が2012年11月ショップバトル優勝記念品）、
-// 14系はアルティメット編（ブロックアイコン<1>）、15系は烈火伝編（<2>）。
-// PB14-X01 だけは真・転醒編（烈火伝編より後）で、年の機械的な寄せをしない
+// 14系はアルティメット編（ブロックアイコン<1>）、15系は烈火伝編（<2>）、16系は十二神皇編。
+// PB14-X01 だけは真・転醒編（表の最後の編より後）で、年の機械的な寄せをしない
 const PROMO_ERA: Record<string, number> = {
     CP13: 3, EX13: 3, LM13: 3, P13: 3, PX13: 3, SJ13: 3, X13: 3, PB13: 3,
     SJ12: 2, KA12: 2, KF: 2, PB12: 2, GX12: 2,
     P14: 4, CP14: 4, PX14: 4, LM14: 4, SJ14: 4,
     P15: 5, PX15: 5, SJ15: 5, PB15: 5,
+    P16: 6, PX16: 6, SJ16: 6, PB16: 6, LM16: 6, GX16: 6,
     PB14: AFTER_ERA_INDEX,
 }
 
 // 接頭辞だけでは期が決まらず、時期別ページに単体で載っているカード
 const CARD_ERA: Record<string, number> = {
     "X13-09": 5, // 第7期プロモ欄（フィギュア初回特典）
+    "SJ15-20": 6, // 第8期プロモ欄
 }
 
 // 年なし連番（P・PX・X・EX・GX）は配布時期順なので番号帯で分ける。境の根拠：
@@ -78,7 +81,7 @@ export function eraIndexOfSeries(series: string): number | null {
         return n >= lo && n <= hi
     })
     if (idx >= 0) return idx
-    // 範囲の上限を超えた弾は烈火伝編より後（BS55・SD33・BSC25 等）
+    // 範囲の上限を超えた弾は最後の編より後（BS55 等）
     const last = ERAS[ERAS.length - 1]!
     const hi = m[1] === "BS" ? last.bs[1] : m[1] === "SD" ? last.sd[1] : last.bsc[1]
     return n > hi ? AFTER_ERA_INDEX : null
@@ -140,7 +143,7 @@ export function parseEraRange(value: string): EraRange {
     return { kind: m[1] as "upTo" | "only", eraIndex }
 }
 
-// 範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
+// 範囲セレクトの選択肢（値と表示名）。「その他」と「最後の編より後」は全区分にだけ含まれる
 export function eraRangeOptions(): { value: string; label: string }[] {
     const options = [{ value: "all", label: "全区分" }]
     ERAS.forEach((era, i) => options.push({ value: eraRangeValue({ kind: "upTo", eraIndex: i }), label: `〜${era.heading}` }))

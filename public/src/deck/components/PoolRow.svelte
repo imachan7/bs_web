@@ -6,6 +6,7 @@
     import { addBlockReason, deckCards } from "../state/deck.svelte"
     import { hoverCard, leaveCard, pressPoolCard } from "../state/detail.svelte"
     import { showTip, hideTip } from "../state/hoverTip.svelte"
+    import { eraMarkOf, ERA_MARK_LABELS } from "../state/buildEra.svelte"
     import AdjustButtons from "./AdjustButtons.svelte"
     import FavoriteButton from "./FavoriteButton.svelte"
 
@@ -14,6 +15,7 @@
     const note = $derived(cardStore.notes[card.cardId])
     const bp = $derived(maxBp(card))
     const count = $derived(deckCards.get(card.cardId) ?? 0)
+    const mark = $derived(eraMarkOf(card))
     const maxed = $derived(addBlockReason(card) !== null)
 </script>
 
@@ -40,6 +42,7 @@
 >
     <span class="cost">{card.cost}</span>
     <span class="name">{card.name}</span>
+    {#if mark}<span class="era-mark {mark}">{ERA_MARK_LABELS[mark]}</span>{/if}
     {#if note}<span class="note {note.status}">{NOTE_LABELS[note.status]}</span>{/if}
     <span class="type">{CARD_TYPE_LABELS[card.type]}</span>
     <span class="bp">{bp === null ? "" : `BP${bp}`}</span>
@@ -49,6 +52,9 @@
 </div>
 
 <style>
+    .era-mark { flex: none; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; }
+    .era-mark.banned, .era-mark.out { background: #b03a30; }
+    .era-mark.limit1 { background: #a87a14; }
     .row {
         display: flex;
         align-items: center;
