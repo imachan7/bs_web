@@ -1,0 +1,23 @@
+#!/bin/bash
+# 自分が足したカードの効果に、一度も発火していないものが残っていないかを手元で見る（CI の「発火の基準」と同じ記録を使う）。
+# 使い方: bash scripts/check-own-coverage.sh data/cards/<自分の JSON> <自分の part 番号>...
+# 残っていたら、その効果が動く場面を part に足す。自分の part で足りれば数秒、足りなければ全カードを発火させる part190・197 も回す（約2分）
+set -e
+json=$1; shift || true
+[ -f "$json" ] || { echo "使い方: bash scripts/check-own-coverage.sh data/cards/<JSON> <part番号>..."; exit 2; }
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+run() { COV_OUT="$d/$1.txt" npx tsx "scripts/smoke/part$1.ts" >/dev/null 2>&1 || { echo "part$1 が落ちた"; exit 1; }; }
+ids=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).map(c=>c.cardId).join("|"))' "$json")
+left() {
+    out=$(npx tsx scripts/coverage-effects.ts --from "$d" --all 2>&1) || { echo "$out" | tail -5; exit 1; }
+    rest=$(echo "$out" | grep -E "^ +($ids) " || true)
+}
+rest=未実行
+if [ $# -gt 0 ]; then for n in "$@"; do run "$n"; done; left; fi
+if [ -n "$rest" ]; then
+    run 190 & a=$!
+    run 197 & b=$!
+    wait $a; wait $b; left
+fi
+if [ -n "$rest" ]; then echo "一度も発火していない効果："; echo "$rest"; exit 1; fi
+echo "✅ 自分のカードの効果は全部発火した"

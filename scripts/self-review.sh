@@ -111,4 +111,12 @@ for l in sys.stdin.read().split("\n") + [" "]:
 ')
 [ -n "$h" ] && warn "複数行だったコードを1行に詰めている。元の改行に戻し、行数の上限を超える分は概念ごとに切り出す" "$h"
 
+# 17. 足したカードの効果に、一度も発火していないものがある（12-24 に BS41-053・BS41-031 が2回続けて CI の最後で落ちた）
+if [ -z "$1" ] || [ "$1" = "--local" ]; then
+  p=$(printf '%s\n' "$D" | sed -nE 's#^\+\+\+ b/scripts/smoke/part([0-9]+)\.ts$#\1#p' | sort -un)
+  for f in $(printf '%s\n' "$D" | sed -nE 's#^\+\+\+ b/(data/cards/[A-Z0-9]+-u[0-9]+\.json)$#\1#p' | sort -u); do
+    h=$(bash scripts/check-own-coverage.sh "$f" $p 2>&1) || warn "足したカードの効果で、発火していないものがある（${f}）。その効果が動く場面を part に足す" "$h"
+  done
+fi
+
 echo "検査 $n 件（${1:-作業場所}）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を報告に書く"
