@@ -5730,20 +5730,25 @@
               "target": "lastTargets"
             },
             {
-              "type": "timedEffect",
-              "content": [
-                {
-                  "type": "symbolAdd",
-                  "color": "red",
-                  "count": 1
+              "type": "if",
+              "cond": {
+                "lastTargetMatches": {
+                  "cost": {
+                    "min": 10
+                  }
                 }
-              ],
-              "duration": "turn",
-              "target": "lastTargets",
-              "whileTargetMatches": {
-                "cost": {
-                  "min": 10
-                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "red",
+                    "count": 1
+                  }
+                ],
+                "duration": "turn",
+                "target": "lastTargets"
               }
             }
           ]

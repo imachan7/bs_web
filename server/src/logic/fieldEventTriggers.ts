@@ -962,16 +962,15 @@ export function fireFieldEventTriggers(
             // 「召喚されたスピリットの色で装甲を判定する」誤りになる。BS04七龍帝の玉座／鋼葉の樹林）
             // 「そのスピリットを破壊する／疲労させる」は発生源の持ち主の効果（2026-09-30 ユーザー確認）。
             // イベント対象が相手側でも実行者は発生源の持ち主にする（装甲などの耐性と「相手の効果で〜」の判定に効く）。
-            // opponentSpiritDestroyed（破壊した側のフィールドで発火）では、アクション全般の実行者も
-            // 発生源の持ち主（pid）でなければならない。selfOverride.pid（破壊された側）のまま解決すると、
-            // 「相手のスピリットを破壊したときトラッシュから回収する」（BS19-079 星見の三連塔Lv2）が
-            // 破壊された側のトラッシュに対して実行されてしまう。
-            // opponentSpiritVanished（消滅させた側のフィールドで発火）も同じ形（BS29-X08：破棄させる相手が逆になっていた）
-            // cardPlacedUnderOpponent（置かれた先の相手のフィールドで発火）も同じ形（BS29-067：ドローする側が逆になっていた）
+            // 「相手の〜とき」（event 名が opponent で始まる）は発生源の持ち主の効果なので、アクション全般の実行者も発生源の持ち主。
+            // イベント対象の持ち主（相手）のまま解決すると、効果の「相手」「自分」が逆になる（BS19-079・BS29-X08・BS29-067 で1つずつ
+            // 例外を足し、「BP0になったとき」が漏れて BS28-044・BS33-CP02 が動かなかった。2026-12-23）。
+            // cardPlacedUnderOpponent（置かれた先の相手のフィールドで発火）も同じ。
             // 他のイベント（アタック誘発のコア除去など）は従来どおりイベント対象の持ち主が実行者
+            const opponentEvent = event.startsWith("opponent") || event === "cardPlacedUnderOpponent"
             const actsOnEventSubject = (effect.action.type === "destroy" && effect.action.target === "self") || (effect.action.type === "exhaust" && effect.action.target === "self")
             return {
-                actionPid: actsOnEventSubject || ((event === "opponentSpiritDestroyed" || event === "opponentSpiritVanished" || event === "cardPlacedUnderOpponent") && selfOverride.pid !== pid) ? pid : selfOverride.pid,
+                actionPid: actsOnEventSubject || (opponentEvent && selfOverride.pid !== pid) ? pid : selfOverride.pid,
                 actionSelf: selfOverride.inst,
                 actionTargetId,
                 srcColors: instColors(inst),
