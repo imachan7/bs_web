@@ -1,5 +1,5 @@
 // ドローと手札破棄アクションのハンドラ（noop を含む）
-import { handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
@@ -132,6 +132,16 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
 
 type DiscardAction = Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>
 
+// Q6425・Q6449・Q6450・Q6452：手札にある個別耐性カード（BS40-X04）は相手の効果で破棄されず、公開して手札に残る
+const isHandCardSelfImmune = (state: GameState, owner: PlayerId, targetPid: PlayerId, cardId: string): boolean =>
+    owner !== targetPid && handCardSelfImmune(state, targetPid, cardId)
+
+function revealSelfImmuneHandCards(state: GameState, targetPid: PlayerId, sourceName: string, cardIds: string[]): void {
+    if (cardIds.length === 0) return
+    const names = cardIds.map((id) => getCard(id).name).join("、")
+    log(state, `${sourceName}：${state.players[targetPid].name}は相手の効果を受けない手札「${names}」を公開した。`)
+}
+
 // from:"handAndTegamoto"＋downTo（BS24-112）：手札と手元を合わせた枚数が downTo になるまで破棄する。
 // 選ぶのは破棄される側（Q25282：手札/手元の配分はそのプレイヤーが自由）。手札が効果を受けない状態なら
 // 手元からだけ破棄する（Q25283）。1枚破棄するごとに同じアクションで再入し、残り枚数はその都度数え直す
@@ -145,7 +155,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): vo
         const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
         const cardName = chosenOption.slice(3)
         const pool = zone === "hand" ? (handUsable ? target.hand : []) : target.tegamoto
-        const idx = pool.findIndex((id) => getCard(id).name === cardName)
+        const idx = pool.findIndex((id) => getCard(id).name === cardName && (zone !== "hand" || !isHandCardSelfImmune(state, owner, targetPid, id)))
         if (idx >= 0) {
             const [cardId] = pool.splice(idx, 1)
             if (cardId !== undefined) {
@@ -159,6 +169,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): vo
             }
         }
     }
+    const discardableHand = handUsable ? target.hand.filter((id) => !isHandCardSelfImmune(state, owner, targetPid, id)) : []
     const total = (handUsable ? target.hand.length : 0) + target.tegamoto.length
     const remaining = total - downTo
     if (remaining <= 0) {
@@ -169,10 +180,13 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): vo
         return
     }
     const options = [
-        ...(handUsable ? target.hand.map((id) => `手札：${getCard(id).name}`) : []),
+        ...discardableHand.map((id) => `手札：${getCard(id).name}`),
         ...target.tegamoto.map((id) => `手元：${getCard(id).name}`),
     ]
     if (options.length === 0) {
+        if (handUsable) {
+            revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id)))
+        }
         recordMoved(state, [])
         log(state, `${sourceName}：${target.name}が破棄できるカードがなかった。`)
         return
@@ -193,10 +207,21 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): vo
     }
     // 非対話の自動選択は手札の末尾から、尽きたら手元の末尾から（決定的簡略化）
     let left = remaining
-    while (left > 0 && (handUsable ? target.hand.length > 0 || target.tegamoto.length > 0 : target.tegamoto.length > 0)) {
-        const fromHand = handUsable && target.hand.length > 0
-        const pool = fromHand ? target.hand : target.tegamoto
-        const cardId = pool.pop()!
+    while (left > 0) {
+        const handIdx = handUsable ? (() => {
+            for (let j = target.hand.length - 1; j >= 0; j--) {
+                if (!isHandCardSelfImmune(state, owner, targetPid, target.hand[j]!)) return j
+            }
+            return -1
+        })() : -1
+        if (handIdx < 0 && target.tegamoto.length === 0) {
+            if (handUsable) {
+                revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id)))
+            }
+            break
+        }
+        const fromHand = handIdx >= 0
+        const cardId = fromHand ? target.hand.splice(handIdx, 1)[0]! : target.tegamoto.pop()!
         target.trashCards.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${target.name}は${fromHand ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
@@ -215,21 +240,21 @@ function discardBothHands(ctx: ActionCtx, action: DiscardAction): void {
     const pids = bothSidesPids(state, srcType)
     for (const pid of [owner, opp]) {
         if (!pids.includes(pid)) continue
-        // 1人ぶんの処理は破棄する本人を owner にして入り直すので、手札耐性はここで見る（Q22265：手札は破棄しない）
         if (pid !== owner && handImmuneFor(state, pid, srcType)) {
             log(state, `${ctx.sourceName}の手札破棄：${state.players[pid].name}の手札は効果を受けなかった。`)
             continue
         }
         if (action.downToOrLess === undefined && (action.count === "all" ? state.players[pid].hand.length === 0 : (action.count ?? 1) <= 0)) continue
+        const side: "own" | "opponent" = pid === owner ? "own" : "opponent"
         const one: EffectAction =
             action.downToOrLess !== undefined
-                ? { type: "discard", from: "hand", side: "own", downToOrLess: action.downToOrLess }
-                : { type: "discard", from: "hand", side: "own", count: action.count ?? 1 }
+                ? { type: "discard", from: "hand", side, downToOrLess: action.downToOrLess }
+                : { type: "discard", from: "hand", side, count: action.count ?? 1 }
         if (state.pendingChoice) {
-            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: one, actorPid: pid }])
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: one, actorPid: owner }])
             return
         }
-        resolveAction(state, pid, self, one)
+        resolveAction(state, owner, self, one)
     }
 }
 
@@ -446,9 +471,14 @@ function discardHandDownToOrLess(
         log(state, `${sourceName}：${target.name}の手札がなかった。`)
         return
     }
+    const eligibleIndices = target.hand.map((_, i) => i).filter((i) => !isHandCardSelfImmune(state, owner, targetPid, target.hand[i]!))
+    if (eligibleIndices.length === 0) {
+        revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id)))
+        recordMoved(state, [])
+        return
+    }
     if (state.interactiveTargets) {
         const mustDiscard = target.hand.length > limit
-        const indices = target.hand.map((_, i) => i)
         const prompt = mustDiscard
             ? `${sourceName}：手札が${limit}枚以下になるように破棄するカードを選んでください（あと最低${target.hand.length - limit}枚）`
             : `${sourceName}：さらに手札を破棄しますか？（0〜${limit}枚を残せます）`
@@ -457,7 +487,7 @@ function discardHandDownToOrLess(
             owner,
             prompt,
             "hand",
-            indices,
+            eligibleIndices,
             !mustDiscard,
             {
                 type: "discard",
@@ -483,17 +513,29 @@ function discardHandDownToOrLess(
     const discarded: string[] = []
     const discardedIds: string[] = []
     for (let i = 0; i < mustCount; i++) {
-        const cardId = target.hand.pop()
+        const idx = (() => {
+            for (let j = target.hand.length - 1; j >= 0; j--) {
+                if (!isHandCardSelfImmune(state, owner, targetPid, target.hand[j]!)) return j
+            }
+            return -1
+        })()
+        if (idx === -1) break
+        const [cardId] = target.hand.splice(idx, 1)
         if (cardId === undefined) break
         target.trashCards.push(cardId)
         discardedIds.push(cardId)
         discarded.push(getCard(cardId).name)
         tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
     }
+    if (target.hand.length > limit) {
+        revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id)))
+    }
     recordMoved(state, discardedIds)
-    log(state, `${target.name}は手札「${discarded.join("、")}」を破棄した。`)
-    queueHandReduced(state, targetPid, discardedIds.length)
-    notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
+    if (discarded.length > 0) {
+        log(state, `${target.name}は手札「${discarded.join("、")}」を破棄した。`)
+        queueHandReduced(state, targetPid, discardedIds.length)
+        notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
+    }
 }
 
 function discardHand(ctx: ActionCtx, action: DiscardAction): void {
@@ -546,18 +588,22 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             return
         }
         if (action.count === "all") {
-            const ids = [...target.hand]
-            recordMoved(state, ids)
-            if (ids.length === 0) {
+            if (target.hand.length === 0) {
+                recordMoved(state, [])
                 log(state, `${sourceName}：手札がないため破棄しなかった。`)
                 return
             }
-            target.trashCards.push(...ids)
-            target.hand = []
-            log(state, `${target.name}は手札${ids.length}枚をすべて破棄した。`)
-            queueHandReduced(state, targetPid, ids.length)
-            notifyHandDiscardedByEffect(state, targetPid, ids.length)
-            for (const id of ids) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
+            const immuneIds = target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id))
+            const discardIds = target.hand.filter((id) => !isHandCardSelfImmune(state, owner, targetPid, id))
+            revealSelfImmuneHandCards(state, targetPid, sourceName, immuneIds)
+            recordMoved(state, discardIds)
+            if (discardIds.length === 0) return
+            target.trashCards.push(...discardIds)
+            target.hand = immuneIds
+            log(state, immuneIds.length === 0 ? `${target.name}は手札${discardIds.length}枚をすべて破棄した。` : `${target.name}は手札${discardIds.length}枚を破棄した。`)
+            queueHandReduced(state, targetPid, discardIds.length)
+            notifyHandDiscardedByEffect(state, targetPid, discardIds.length)
+            for (const id of discardIds) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
             return
         }
         // ownHandDiscardMod（BS28-071-2）：破棄される側が効果の持ち主のときだけ枚数を減らす。
@@ -641,25 +687,37 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             action.cardTypeFilter === undefined || cardIsType(state, targetPid, getCard(cardId), action.cardTypeFilter)
         // random 指定時は**誰も選ばない**。効果文「自分は、相手の手札1枚を内容を見ないで破棄する」は
         // 自分も相手も中身を見ないので、選択式にすると相手が不要牌を差し出せてしまう
-        // （髑髏騎士ズ・ガイン／巨猫ブリンクス。2026-08-17 ユーザー確認）
+        // （髑髏騎士ズ・ガイン／巨猫ブリンクス。2026-08-17 ユーザー確認）。
+        // Q6449：内容を見ないで選んだカードが相手の効果を受けないカードだった場合、公開して手札に残し代わりに他を破棄しない
         if (action.random) {
+            const candidates = target.hand.map((_, j) => j).filter((j) => matchesType(target.hand[j]!))
+            const picked: number[] = []
+            const pool = [...candidates]
+            for (let i = 0; i < count && pool.length > 0; i++) {
+                const k = Math.floor(Math.random() * pool.length)
+                picked.push(pool.splice(k, 1)[0]!)
+            }
             const discardedRandom: string[] = []
             const discardedIds: string[] = []
-            for (let i = 0; i < count; i++) {
-                const indices = target.hand.map((_, j) => j).filter((j) => matchesType(target.hand[j]!))
-                const pick = indices[Math.floor(Math.random() * indices.length)]
-                if (pick === undefined) break
-                const [cardId] = target.hand.splice(pick, 1)
-                if (cardId === undefined) break
+            const revealedImmune: string[] = []
+            for (const pick of picked.sort((a, b) => b - a)) {
+                const cardId = target.hand[pick]
+                if (cardId === undefined) continue
+                if (isHandCardSelfImmune(state, owner, targetPid, cardId)) {
+                    revealedImmune.push(cardId)
+                    continue
+                }
+                target.hand.splice(pick, 1)
                 target.trashCards.push(cardId)
                 discardedIds.push(cardId)
                 discardedRandom.push(getCard(cardId).name)
                 // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
                 tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             }
+            revealSelfImmuneHandCards(state, targetPid, sourceName, revealedImmune)
             recordMoved(state, discardedIds)
             if (discardedRandom.length === 0) {
-                log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
+                if (revealedImmune.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
                 return
             }
             log(state, `${target.name}は手札「${discardedRandom.join("、")}」をランダムに破棄した。`)
@@ -671,13 +729,15 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
         // 選ぶのは発生源の持ち主なので、相手の手札を公開ゾーンへ載せて自分に選ばせる
         // （相手は自分の手札を既に知っているため、公開しても情報は漏れない。2026-08-17 ユーザー確認）
         if (action.chooserIsSource) {
-            const eligible = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!))
+            const eligible = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!) && !isHandCardSelfImmune(state, owner, targetPid, target.hand[i]!))
             if (eligible.length === 0) {
-                log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
+                const immuneMatching = target.hand.filter((id) => matchesType(id) && isHandCardSelfImmune(state, owner, targetPid, id))
+                revealSelfImmuneHandCards(state, targetPid, sourceName, immuneMatching)
+                if (immuneMatching.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
                 return
             }
             if (state.interactiveTargets) {
-                // 効果文どおり**手札すべて**を見せる（選べるのは該当種別だけ＝cardIndices で絞る）。
+                // 効果文どおり**手札すべて**を見せる（選べるのは該当種別かつ耐性を持たないカードだけ＝cardIndices で絞る）。
                 // カードは手札から公開ゾーンへ**移す**（選択後に、選ばれた1枚以外を手札へ戻す）
                 state.revealedCards = { pid: targetPid, cardIds: [...target.hand] }
                 target.hand = []
@@ -696,7 +756,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             // 非対話：自分が選ぶので**自分に有利なカード**＝該当カードのうちコスト最大から count 枚落とす（決定的簡略化）
             const discardedIds: string[] = []
             for (let n = 0; n < count; n++) {
-                const rest = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!))
+                const rest = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!) && !isHandCardSelfImmune(state, owner, targetPid, target.hand[i]!))
                 if (rest.length === 0) break
                 let best = rest[0]!
                 for (const i of rest) {
@@ -717,9 +777,11 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             return
         }
         if (state.interactiveTargets) {
-            const indices = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!))
+            const indices = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!) && !isHandCardSelfImmune(state, owner, targetPid, target.hand[i]!))
             if (indices.length === 0) {
-                log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
+                const immuneMatching = target.hand.filter((id) => matchesType(id) && isHandCardSelfImmune(state, owner, targetPid, id))
+                revealSelfImmuneHandCards(state, targetPid, sourceName, immuneMatching)
+                if (immuneMatching.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
                 revealAllHandFallback()
                 return
             }
@@ -755,7 +817,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
         for (let i = 0; i < count; i++) {
             const idx = (() => {
                 for (let j = target.hand.length - 1; j >= 0; j--) {
-                    if (matchesType(target.hand[j]!)) return j
+                    if (matchesType(target.hand[j]!) && !isHandCardSelfImmune(state, owner, targetPid, target.hand[j]!)) return j
                 }
                 return -1
             })()
@@ -770,7 +832,9 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
         }
         recordMoved(state, discardedIds)
         if (discarded.length === 0) {
-            log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
+            const immuneMatching = target.hand.filter((id) => matchesType(id) && isHandCardSelfImmune(state, owner, targetPid, id))
+            revealSelfImmuneHandCards(state, targetPid, sourceName, immuneMatching)
+            if (immuneMatching.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
             revealAllHandFallback()
             return
         }
@@ -804,6 +868,10 @@ const randomOpponentHandMagicDiscardHandler: ActionHandler<"randomOpponentHandMa
     }
     const pick = Math.floor(Math.random() * target.hand.length)
     const cardId = target.hand[pick]!
+    if (handCardSelfImmune(state, opp, cardId)) {
+        revealSelfImmuneHandCards(state, opp, sourceName, [cardId])
+        return
+    }
     if (isMagicCard(getCard(cardId), "hand", state, opp)) {
         target.hand.splice(pick, 1)
         target.trashCards.push(cardId)
@@ -843,7 +911,8 @@ const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> =
     const ownerPlayer = state.players[owner]
     const oppPlayer = state.players[opp]
     const ownerCan = canDiscardHand(state, owner) && ownerPlayer.hand.length > 0
-    const oppCan = canDiscardHand(state, opp) && !handImmuneFor(state, opp, srcType) && oppPlayer.hand.length > 0
+    const oppEligible = oppPlayer.hand.map((_, i) => i).filter((i) => !handCardSelfImmune(state, opp, oppPlayer.hand[i]!))
+    const oppCan = canDiscardHand(state, opp) && !handImmuneFor(state, opp, srcType) && oppEligible.length > 0
 
     const finishSimultaneous = (ownerIdx: number | undefined, oppIdx: number | undefined): void => {
         const ownerCardId = ownerIdx !== undefined ? ownerPlayer.hand[ownerIdx] : undefined
@@ -894,13 +963,16 @@ const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> =
     }
 
     const askOpponentOrFinish = (ownerIdx: number | undefined): void => {
-        if (state.interactiveTargets && oppCan && oppPlayer.hand.length >= 2) {
+        if (canDiscardHand(state, opp) && !handImmuneFor(state, opp, srcType) && oppPlayer.hand.length > 0 && oppEligible.length === 0) {
+            revealSelfImmuneHandCards(state, opp, sourceName, oppPlayer.hand.filter((id) => handCardSelfImmune(state, opp, id)))
+        }
+        if (state.interactiveTargets && oppCan && oppEligible.length >= 2) {
             requestCardChoice(
                 state,
                 owner,
                 `${sourceName}：同時に破棄する手札を1枚選んでください`,
                 "hand",
-                oppPlayer.hand.map((_, i) => i),
+                oppEligible,
                 false,
                 { ...action, stage: "pickOpponent", ...(ownerIdx !== undefined ? { ownerCardIndex: ownerIdx } : {}) },
                 self,
@@ -910,7 +982,7 @@ const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> =
             )
             return
         }
-        const oppIdx = oppCan ? oppPlayer.hand.length - 1 : undefined
+        const oppIdx = oppCan ? oppEligible[oppEligible.length - 1] : undefined
         finishSimultaneous(ownerIdx, oppIdx)
     }
 

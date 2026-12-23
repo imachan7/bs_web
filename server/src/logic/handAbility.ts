@@ -2,6 +2,7 @@
 // マジックの使用ではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（Q999）。
 import { findAccelFreeGrant, handAbilityEffectiveCost } from "../../../shared/cost"
 import { noteCoverage } from "../../../shared/coverage"
+import { cardHasAccel } from "../../../shared/rules/targetFilter"
 import type { EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { validateUseHandAbility } from "./RuleValidator"
@@ -10,6 +11,7 @@ import { payCostWithSoul, resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
+import { recordAccelUsed } from "./record"
 
 export function doUseHandAbility(
     state: GameState,
@@ -51,6 +53,7 @@ export function doUseHandAbility(
         queueHandReduced(state, pid, 1)
         // 解決し終えるまでは使用中（手元へ行かなければ finishMagicUseOrDefer でトラッシュへ置く。Q998・Q1006）
         const magicUseId = beginMagicUse(state, pid, cardId)
+        if (cardHasAccel(card)) recordAccelUsed(state, pid)
         log(state, `${player.name}は手札の${card.name}の効果を使用した。（コスト${cost}）`)
         // 本文に「〜することで」がある場合は確認を出して断れるようにするため、markPayConfirmed は掛けない（Q1006）
         const boundAction = bindMagicUseId(effect.action, magicUseId, accelFree?.summonInsteadOfTegamoto ? true : undefined)

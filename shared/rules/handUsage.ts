@@ -39,6 +39,7 @@ import {
     cardHasAccel,
     flashHandSummonKind,
     flashSummonPayableInstanceIds,
+    handAccelUseDenial,
     handCardBanned,
     handSizeOf,
     isMagicCard,
@@ -457,6 +458,8 @@ export function handUsageOptions(
         ? undefined
         : m.effects.find((e) => e.kind === "handActivated")
     if (handAbility && handAbility.kind === "handActivated") {
+        const banDenial = handCardBanned(board, pid, cardId)
+        const accelDenial = handAccelUseDenial(board, pid, m)
         const phaseDenial =
             handAbility.phase !== undefined && board.phase !== handAbility.phase
                 ? "このステップでは使用できません"
@@ -466,10 +469,10 @@ export function handUsageOptions(
             (handAbility.turn === "opponent" && board.turnPlayer === pid)
                 ? "このターンでは使用できません"
                 : null
-        const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type)
+        const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
         const discardDenial =
             "discardSelf" in handAbility.cost && !canDiscardHand(board, pid) ? "手札を破棄できません" : null
-        const denial = pendingDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial
+        const denial = pendingDenial ?? banDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial
         const label = cardHasAccel(m) ? "アクセルを使う" : "効果を使う"
         if ("pay" in handAbility.cost) {
             const abilityCost = handAbilityEffectiveCost(

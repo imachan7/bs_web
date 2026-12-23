@@ -72,6 +72,7 @@ export interface Board {
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。両陣営に効く
     attacksThisTurn: number
     magicUsedThisTurn: Record<PlayerId, number>
+    accelUsedThisTurn: Record<PlayerId, number>
     lifeLostThisTurn?: Partial<Record<PlayerId, true>> // 手札からの召喚条件（flashSummonFromHand.condition）をクライアントも読む
     oppSpiritRemovedByEffectThisTurn?: Partial<Record<PlayerId, string[]>> // AuraCondition.ownEffectVanishedOpponentSpirit（公開情報。GameState と同じ）
     ownSpiritDestroyedByOwnEffectColors?: Partial<Record<PlayerId, Color[]>> // selfSummonCost.condition.ownEffectDestroyedOwnSpirit（破壊は公開情報）

@@ -6,7 +6,7 @@ import { flushBounces, markBounce, resistanceAgainst } from "../EffectModules"
 import { getCard, log, suspend } from "../GameState"
 import { markNexusBounce } from "../returnMoveOrder"
 import { redirectedTargetId, settleTargets } from "../designation"
-import { handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { isWaiting } from "../../../../shared/rules/waiting"
 import { battlers } from "../../../../shared/rules"
 
@@ -39,14 +39,18 @@ const returnFieldAndHandToDeckBottomHandler: ActionHandler<"returnFieldAndHandTo
     if (handImmune) {
         if (player.hand.length > 0) log(state, `${sourceName}：${player.name}の手札は効果を受けなかった。`)
     } else if (player.hand.length > 0) {
+        const immuneHandIds = targetPid !== owner ? player.hand.filter((id) => handCardSelfImmune(state, targetPid, id)) : []
+        if (immuneHandIds.length > 0) {
+            log(state, `${sourceName}：${player.name}は相手の効果を受けない手札「${immuneHandIds.map((id) => getCard(id).name).join("、")}」を公開した。`)
+        }
         // 手札の順番は1回で全部受ける（#1784。先に選んだカードが下寄り）
-        const picked = chosenOrder !== undefined ? chosenOrder.map(Number).filter((i) => i >= 0 && i < player.hand.length) : (action.pickedHandIndices ?? [])
-        const remaining = player.hand.map((_, i) => i).filter((i) => !picked.includes(i))
+        const picked = chosenOrder !== undefined ? chosenOrder.map(Number).filter((i) => i >= 0 && i < player.hand.length && !(targetPid !== owner && handCardSelfImmune(state, targetPid, player.hand[i]!))) : (action.pickedHandIndices ?? [])
+        const remaining = player.hand.map((_, i) => i).filter((i) => !picked.includes(i) && !(targetPid !== owner && handCardSelfImmune(state, targetPid, player.hand[i]!)))
         if (chosenOrder === undefined && state.interactiveTargets && remaining.length >= 2) {
             suspend(state, {
                 pid: targetPid,
                 kind: "card",
-                prompt: `${sourceName}：デッキの下に戻す手札の順番を選んでください（${player.hand.length}枚）`,
+                prompt: `${sourceName}：デッキの下に戻す手札の順番を選んでください（${picked.length + remaining.length}枚）`,
                 candidates: [],
                 cardZone: "hand",
                 cardOwner: targetPid,
@@ -60,10 +64,12 @@ const returnFieldAndHandToDeckBottomHandler: ActionHandler<"returnFieldAndHandTo
             return
         }
         const finalIndices = [...picked, ...remaining]
-        const movedIds = finalIndices.map((i) => player.hand[i]!)
-        for (const i of [...finalIndices].sort((a, b) => b - a)) player.hand.splice(i, 1)
-        for (const id of movedIds) player.deck.push(id)
-        log(state, `${player.name}は手札${movedIds.length}枚をデッキの下に戻した。`)
+        if (finalIndices.length > 0) {
+            const movedIds = finalIndices.map((i) => player.hand[i]!)
+            for (const i of [...finalIndices].sort((a, b) => b - a)) player.hand.splice(i, 1)
+            for (const id of movedIds) player.deck.push(id)
+            log(state, `${player.name}は手札${movedIds.length}枚をデッキの下に戻した。`)
+        }
     }
 
     // Step 2: フィールドのスピリット/アルティメット/ネクサスを戻す待機状態にする。
