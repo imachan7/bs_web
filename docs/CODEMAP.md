@@ -2157,6 +2157,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `settleLifeZero`（fn）：ライフが0以下になったときの勝敗の確定。勝敗はここでだけ決める（各経路に散らばっていて、書き忘れた経路で負けにならなかった。#437 R10）。
 - `settleAllLifeZero`（fn）：1つの操作の最後の網：ターンプレイヤーから順に見る
 
+## server/src/logic/lifeReducedTriggers.ts
+
+- `fireLifeReducedByEffect`（fn）
+
 ## server/src/logic/magic/cast.ts
 
 - `resolveMagic`（fn）

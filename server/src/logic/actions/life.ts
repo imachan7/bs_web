@@ -4,8 +4,7 @@ import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, t
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
-import { fireTrigger } from "../triggers"
-import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
 
 // BS15-X01刀の覇王ムサシード・アシュライガーLv3：相手のライフのコアをcount個、相手のリザーブへ置く
 // （相手のライフがcountに満たなければあるだけ移す。0枚なら不発）
@@ -39,13 +38,8 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
         log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)
     }
     if (settleLifeZero(state, opp) === "lost") return
-    fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: moved, lifeLossCause: { pid: ctx.owner, kind: "effect", sourceType: ctx.srcType } })
-    if (ctx.srcType === "spirit" && ctx.self) fireFieldEventTriggers(state, ctx.owner, "ownSpiritReducedLife", { pid: ctx.owner, inst: ctx.self })
-    // アルティメットの効果によるライフ減少も同じ出来事で流す。主体がアルティメットなので、
-    // subjectFilter.kinds に ultimate を書いたエントリだけが反応する（BS24-091）
-    if (ctx.srcType === "ultimate" && ctx.self) fireFieldEventTriggers(state, ctx.owner, "ownSpiritReducedLife", { pid: ctx.owner, inst: ctx.self })
-    // アルティメットの効果によるライフ減少も onLifeReduced を流す（BS28-X06。ownSpiritReducedLife は上で両方とも既に流している）
-    if ((ctx.srcType === "spirit" || ctx.srcType === "ultimate") && ctx.self && !state.winner) fireTrigger(state, ctx.owner, ctx.self, "onLifeReduced")
+    // ownLifeDamaged・opponentLifeDamaged・ownLifeLost・ownSpiritReducedLife・onLifeReduced（#1886 の同型）
+    fireLifeReducedByEffect(state, opp, ctx.owner, moved, ctx.srcType, ctx.self)
     finishHandLifeGuardThenPay(state, thenPay)
 }
 
