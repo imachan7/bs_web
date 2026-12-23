@@ -24,7 +24,7 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "levelCostUp"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "levelCostUp"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
 const symbolLabel = (s: SymbolMark): string => (s === "ultimate" ? "究極" : COLOR_LABELS[s])
 
@@ -126,10 +126,11 @@ function contentLabel(action: TimedEffect): string {
     const kindSwitch = action.content.some((c) => c.type === "kindSwitch") ? ["効果の対象をアルティメットに変更できる"] : []
     const untargetable = action.content.some((c) => c.type === "untargetableByOpponentMagic") ? ["相手のマジックの効果では指定されない"] : []
     const indestructible = action.content.some((c) => c.type === "indestructible") ? ["破壊されない"] : []
+    const effectIndestructible = action.content.flatMap((c) => (c.type === "effectIndestructible" ? [c.by === "any" ? "効果で破壊されない" : "相手の効果で破壊されない"] : []))
     const levelCostUp = action.content.flatMap((c) => (c.type === "levelCostUp" ? [`${c.nexus ? "ネクサスの" : ""}Lvコストが+${c.amount}される`] : []))
     const symbolAdd = action.content.flatMap((c) => (c.type === "symbolAdd" ? [`${c.color !== undefined ? `${symbolLabel(c.color)}の` : ""}シンボルを${c.count ?? 1}つ追加する`] : c.type === "symbolAddFromOwn" ? ["自分のスピリットすべてのシンボルを得る"] : []))
     const reversed = action.content.some((c) => c.type === "uTriggerHitReversed") ? ["ヒット効果の「相手」が「自分」になる"] : []
-    return [...bp, ...bpSet, ...reversed, ...untargetable, ...indestructible, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...blockableRested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...kindSwitch, ...symbolAdd, ...colorless].join("、")
+    return [...bp, ...bpSet, ...reversed, ...untargetable, ...indestructible, ...effectIndestructible, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...blockableRested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...kindSwitch, ...symbolAdd, ...colorless].join("、")
 }
 
 // 全体ルールの「1体につき」は共有層（countAuraCounter）で計算のたびに数えるので、そこで数えられるものだけ受ける
@@ -1271,13 +1272,14 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     if (redirectedTargetId(ctx, action) !== undefined) {
         const to = settled[0]
         if (to) {
-            recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: to.instanceId }, until: symUntil, ownerPid: owner })
+            recordFrom(ctx, { content: action.content, target: { kind: "instance", instanceId: to.instanceId }, until: symUntil, ownerPid: owner })
             log(state, `${getCard(to.cardId).name}は、${span}の間シンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
         }
         return
     }
+    // symbolSet と一緒に書かれたほかの内容（effectIndestructible 等）も同じ対象・同じ付け替えで記録する
     recordFrom(ctx, {
-        content: [content],
+        content: action.content,
         target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
         until: symUntil,
         ownerPid: owner,

@@ -43,6 +43,7 @@ export type TimedContent =
     | { type: "noBpCompareDestroy" } // BP比べでは破壊されない（期間は battle。バトルは成立し、相手側の破壊判定は通常どおり。26RBS03-036）
     | { type: "levelCostUp"; amount: number; nexus?: true } // 「このターンの間、相手のスピリットすべてのLvコストを+N」。nexus＝スピリットでなくネクサスすべてに掛ける（記録の当たり判定は constraints.ts timedRecordsOn）。levelCostMod（継続）の期間つき版。「すべて」の記録としてスピリットに当たり【装甲】で防げる（Q19854）。判定は continuous.ts applyTimedCopies と summonLevelCostBonus
     | { type: "indestructible" } // 破壊されない（期間は battle。BP比べ・効果のどちらの破壊も、自分の効果による破壊も防ぐ。Q19092：BS24-071のUトリガーが自身のバトル終了時の破壊を防ぐ）
+    | { type: "effectIndestructible"; by: "opponent" | "any" } // 効果で破壊されない（期間つき。by は必須で既定なし。BP比べ・コストの破壊は防がない。判定は destroyDenial の cause:"effect" の所だけ。BS41-067）
     | { type: "swapBattleBp" } // このバトルのBP比較で、バトルしている2体のBPを入れ替える（期間は battle のみ。使用者がバトルに参加していないと不発。compareBy があればそちらが優先）
     | { type: "invertBattleWinner" } // このバトルの解決で値が高い方が破壊される（期間は battle のみ。装甲では防げない）
     | { type: "symbolAdd"; color?: SymbolMark; count?: number; countCounter?: EffectCounter; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）。countCounter＝置く時点で countedAmount で数えて count に固定する一般の EffectCounter（"uTriggerHits" は uTrigger の withUTriggerHits が先に解決する。BS28-X03／"lastDestroyedSymbols"＝直前に破壊した個体のシンボル数 BS34-X06-2／{ownSpirits:{family}}＝系統の体数 BS39-RVX01）

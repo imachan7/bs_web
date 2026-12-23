@@ -8,7 +8,7 @@ import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, 
 import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, timedContentsOn, uTriggerDestroyBpBonusOn } from "./constraints"
+import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, timedContentsOn, uTriggerDestroyBpBonusOn } from "./constraints"
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
@@ -432,6 +432,7 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
         return guarded ? "BP比べでは破壊されない" : null
     }
     if (q.cause === "effect" && timedContentsOn(board, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
+    if (q.cause === "effect" && hasTimedEffectDestroyImmunity(board, q.ownerPid, q.target, q.actorPid)) return "破壊されない"
     if (hasIndestructibleConstraint(board, q.ownerPid, q.target)) return "破壊されない"
     if (q.cause === "effect" && q.actorPid !== undefined && hasDestroyImmunity(board, q.ownerPid, q.target, q.sourceType, q.actorPid)) {
         return "破壊耐性"
