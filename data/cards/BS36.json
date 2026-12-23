@@ -4150,6 +4150,7 @@
         ],
         "target": "self",
         "against": "destroy",
+        "by": "opponent",
         "condition": {
           "ownHandAtMost": 3
         }

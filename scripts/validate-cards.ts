@@ -782,10 +782,36 @@ function checkFilterAxes(
             const grant = obj["grant"] as Record<string, unknown> | undefined
             const bad =
                 !grant ||
-                !["nexus", "self", "restrictCard"].includes(String(grant["onto"])) ||
-                typeof grant["filter"] !== "object" || grant["filter"] === null ||
+                !["nexus", "self", "restrictCard", "ignoreCondition"].includes(String(grant["onto"])) ||
+                // ignoreCondition（F6）は filter を書かない。他は filter 必須
+                (grant["onto"] === "ignoreCondition"
+                    ? grant["filter"] !== undefined
+                    : typeof grant["filter"] !== "object" || grant["filter"] === null) ||
                 (grant["conditionIgnoreWhen"] !== undefined && grant["onto"] !== "self")
             if (bad) add(cardId, `${effectId} の kourinOntoGrant の grant の形が不正（KOURIN.md §4.2）`)
+        }
+        if (obj["kind"] === "kourinSoulToLife") {
+            // 【煌封印】（F5）は phaseTurn 必須（KOURIN.md §6）
+            const phaseTurn = obj["phaseTurn"] as Record<string, unknown> | undefined
+            const bad =
+                !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
+                !["own", "opponent", "both"].includes(String(phaseTurn["turn"]))
+            if (bad) add(cardId, `${effectId} の kourinSoulToLife の phaseTurn の形が不正（必須。KOURIN.md §6）`)
+        }
+        if (obj["kind"] === "immunityGrant") {
+            // 破壊耐性は by 必須（F17）。マジック・バウンスに by は書けない
+            const bad =
+                obj["against"] === "destroy"
+                    ? !["opponent", "any"].includes(String(obj["by"]))
+                    : obj["by"] !== undefined
+            if (bad) add(cardId, `${effectId} の immunityGrant の by の形が不正（against:"destroy" は by:"opponent"|"any" 必須、他は書かない。F17）`)
+        }
+        if (obj["type"] === "timedEffect" && obj["duration"] === "game") {
+            // 「ゲーム中」はプレイヤーへの記録だけ（F33。noFuuinForPid）
+            const content = obj["content"]
+            const bad = !Array.isArray(content) || content.length === 0 ||
+                !content.every((c) => c && typeof c === "object" && (c as Record<string, unknown>)["type"] === "playerRule")
+            if (bad) add(cardId, `${effectId} の timedEffect duration:"game" の content が playerRule だけではない（F33）`)
         }
         if (obj["kind"] === "kourinTargetCostAs") {
             const costAs = obj["costAs"] as Record<string, unknown> | undefined

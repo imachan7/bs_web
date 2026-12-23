@@ -294,7 +294,7 @@ function targetAllowed(
     ) {
         return false
     }
-    if (op === "destroy" && hasDestroyImmunity(view, targetPid, target, meta.sourceType)) return false
+    if (op === "destroy" && hasDestroyImmunity(view, targetPid, target, meta.sourceType, me)) return false
     if (op === "bounce" && hasBounceImmunity(view, targetPid, target, meta.sourceType, bounceTo)) return false
     if (op === "exhaust" && isExhaustImmuneOnBoard(view, targetPid, target, meta.sourceType)) return false
     return true

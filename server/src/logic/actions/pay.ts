@@ -39,6 +39,7 @@ import { kourinOriginPayable, kourinOriginPositioned } from "../../../../shared/
 import { summonDenial } from "../summonGate"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance, swapLifeSoulCoreWithSelfCoreAllowed } from "./soulCoreEffects"
+import { fuuinDenial } from "../keywords/fuuinGate"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
@@ -368,6 +369,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
         if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) return false
         if (!moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) return false
+        // 《封印》できない間はライフへ置くコストも払えない（F33。「することで」は両方解決できるときだけ）
+        if (action.to === "life" && fuuinDenial(state, owner) !== null) return false
         if (action.to !== "instance") return true
         // 行き先の個体が1体でもあること（ハンドラと同じ候補）
         return moveSoulCoreDestinationCandidates(state, owner, self, action).length > 0
@@ -397,6 +400,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const p = state.players[owner]
         // 「自分のバーストは破棄されない」間は上書きセットもできない（Q17994。P16-15）
         if (p.burstSet && ownBurstDiscardBlocked(state, owner)) return false
+        // 「バーストをセットできない」記録（F11。BS40-CP03）では効果によるセットもできない
+        if (timedPlayerRules(state, owner).some((r) => r.type === "noBurstSetForPid")) return false
         const cards = action.from === "tegamoto" ? p.tegamoto : action.from === "trash" ? p.trashCards : action.from === "handAndTegamoto" ? [...p.hand, ...p.tegamoto] : p.hand
         return cards.some((cardId) =>
             getCard(cardId).effects.some((e) => e.kind === "burst") &&

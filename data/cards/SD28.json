@@ -222,7 +222,8 @@
      2
     ],
     "target": "self",
-    "against": "destroy"
+    "against": "destroy",
+    "by": "opponent"
    },
    {
     "id": "SD28-004-e2",

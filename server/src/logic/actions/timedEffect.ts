@@ -748,7 +748,7 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
 // プレイヤーに掛かる制約を置く（ライフが減らない・手札を使えない など）。効くプレイヤーは side（既定は相手）
 function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    if (action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
+    if (action.duration !== "game" && action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間の制約は未対応のため発揮しなかった。`)
         return
     }
@@ -774,7 +774,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
     }
-    const period = action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentTurn" ? "次の相手のターンの間" : "このターンの間"
+    const period = action.duration === "game" ? "ゲーム中" : action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentTurn" ? "次の相手のターンの間" : "このターンの間"
     log(state, `${sourceName}：${period}、${pids.map((p) => state.players[p].name).join("と")}に効果が掛かった。`)
 }
 
@@ -1410,6 +1410,11 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
                 content: action.content.map((c) => (c.type === "bp" && c.amount < 0 && c.amountCounter === undefined ? { ...c, amount: c.amount - kyoka } : c)),
             }
         }
+    }
+    // 「ゲーム中」はプレイヤーへの記録（noFuuinForPid）だけ。個体への記録は書けない組み合わせ
+    if (action.duration === "game" && !action.content.every((c) => c.type === "playerRule")) {
+        log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
+        return
     }
     // cantRefresh は「このターンの間」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
     const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))

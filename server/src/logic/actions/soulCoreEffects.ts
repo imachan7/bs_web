@@ -17,6 +17,7 @@ import { fireSoulCorePlaced, moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkNexusDeplete, destroySpirit } from "../removal"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { applyFuuin, fuuinDenial } from "../keywords/fuuinGate"
 
 // [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
 export function moveSoulCoreSourceInstance(
@@ -117,10 +118,16 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
             checkNexusDeplete(state, owner, fromInst, owner)
         }
     }
-    if (action.to !== "instance") {
+    if (action.to === "life") {
+        // 《封印》の禁止（F33）は置くかどうかを聞く前に見る。禁止されていたら聞かずに置かない
+        const denial = fuuinDenial(state, owner)
+        if (denial !== null) {
+            log(state, `${sourceName}：${denial}。`)
+            return
+        }
         // 【封印】は「置くことができる」（Q988）。optional のときは置く前に確認し、断ったら動かさない。
         // 答えは選択の再入で chosenOption に載って戻る（新しい欄は作らない。#1503）
-        if (action.to === "life" && action.optional === true && state.interactiveTargets) {
+        if (action.optional === true && state.interactiveTargets) {
             if (chosenOption === "【封印】しない") {
                 log(state, `${sourceName}：[ソウルコア]をライフに置かなかった。`)
                 return
@@ -130,16 +137,19 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
                 return
             }
         }
+        // ライフへ移す→元の個体の消滅→「《封印》したとき」は共通関数（【煌封印】も同じ。§6）。
+        // 主体は移した元の個体、無ければ発生源の個体。どちらも無い書き方では起こさない
+        applyFuuin(state, owner, fromInst ?? self, sourceName, (a) => ctx.resolve(a), {
+            ...(ctx.srcType !== undefined ? { srcType: ctx.srcType } : {}),
+            ...(ctx.srcInstanceId !== undefined ? { srcInstanceId: ctx.srcInstanceId } : {}),
+        })
+        return
+    }
+    if (action.to !== "instance") {
         const moved = moveSoulCoreWithTrigger(state, owner, { zone: action.to }, cause)
         if (moved && action.to === "trash") ctx.notifySoulCoreTrashed?.(owner)
-        log(state, action.to === "removed" ? `${sourceName}：[ソウルコア]をゲームから除外した。` : `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : action.to === "life" ? "ライフ" : "リザーブ"}に置いた。`)
+        log(state, action.to === "removed" ? `${sourceName}：[ソウルコア]をゲームから除外した。` : `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`)
         afterLeave()
-        // 【封印】の出来事は、移す→元の個体の消滅→そのあと（ソウルドライブと同じ順。#1503）。
-        // 主体は移した元の個体、無ければ発生源の個体。どちらも無い書き方では起こさない
-        if (moved && action.to === "life") {
-            const subject = fromInst ?? self
-            if (subject) ctx.resolve({ type: "fuuinActivated", source: structuredClone(subject) })
-        }
         return
     }
     const candidates = moveSoulCoreDestinationCandidates(state, owner, self, action)

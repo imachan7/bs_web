@@ -67,7 +67,8 @@
         ],
         "whileKourin": true,
         "target": "self",
-        "against": "destroy"
+        "against": "destroy",
+        "by": "opponent"
       },
       {
         "id": "BS40-021-e3",

@@ -422,7 +422,7 @@ export type TimedRecord = {
         | { kind: "battle" } // このバトルの解決方法（比べるもの・勝敗の逆転）。until は "battle"（「このターンの間」なら "turn"＝以後のバトルすべて）
         | { kind: "braveHost"; braveInstanceId: string } // そのブレイヴがいま合体しているホスト。読むたびに引き直す（分離したら誰にも当たらない）
         | { kind: "nextAttack"; pid: PlayerId; filter: ResolvedTargetFilter } // 次にアタックする指定条件の1体に付与する予約（consumeNextAttackTimedEffects が消費する）
-    until: "turn" | "battle" | "attack" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "nextOwnStart" | "nextOpponentTurn" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect" // effect＝一番外側の効果の解決が終わる（選択待ちで止まっていない）ときに消える（resolveAction）。 firstAttackBattle＝このターンの最初のアタックのバトルの間だけ効き、バトル終了かターン終了で消える（BSC22-134-1）。 beforeBlock＝そのアタックのブロック宣言前のフラッシュの間だけ効く（ブロックが宣言されたら効かなくなり、バトル終了で消える）。 step＝いまのステップの終わりで消える（PhaseManager.endStepScoped）。attack＝対象の個体がアタックしたバトルの終了かターン終了の早い方で消える（「ターンに1回」）。nextRefresh＝ターン終了では消えず、対象のプレイヤー（個体なら持ち主）の次のリフレッシュステップで使って消える。nextOpponentRefreshEnd＝ターン終了では消えず、記録を置いた側（ownerPid）の相手の次のリフレッシュステップ終了時に消える（ステップ回復・効果回復の両方を止める。追加のリフレッシュも1回に数える）。nextOpponentAttackStep＝ターン終了では消えず、記録を置いた側（ownerPid）の相手のアタックステップ開始時に消える。nextOwnStart＝ターン終了では消えず、記録を置いた側（ownerPid）の次のスタートステップ開始時に消える（BS39-RVX02）。nextOpponentTurn＝記録を置いた側（ownerPid）の次の相手のターンの間だけ効き、その相手のターン終了時に消える（BSC28-032）
+    until: "game" | "turn" | "battle" | "attack" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "nextOwnStart" | "nextOpponentTurn" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect" // effect＝一番外側の効果の解決が終わる（選択待ちで止まっていない）ときに消える（resolveAction）。 firstAttackBattle＝このターンの最初のアタックのバトルの間だけ効き、バトル終了かターン終了で消える（BSC22-134-1）。 beforeBlock＝そのアタックのブロック宣言前のフラッシュの間だけ効く（ブロックが宣言されたら効かなくなり、バトル終了で消える）。 step＝いまのステップの終わりで消える（PhaseManager.endStepScoped）。attack＝対象の個体がアタックしたバトルの終了かターン終了の早い方で消える（「ターンに1回」）。nextRefresh＝ターン終了では消えず、対象のプレイヤー（個体なら持ち主）の次のリフレッシュステップで使って消える。nextOpponentRefreshEnd＝ターン終了では消えず、記録を置いた側（ownerPid）の相手の次のリフレッシュステップ終了時に消える（ステップ回復・効果回復の両方を止める。追加のリフレッシュも1回に数える）。nextOpponentAttackStep＝ターン終了では消えず、記録を置いた側（ownerPid）の相手のアタックステップ開始時に消える。nextOwnStart＝ターン終了では消えず、記録を置いた側（ownerPid）の次のスタートステップ開始時に消える（BS39-RVX02）。nextOpponentTurn＝記録を置いた側（ownerPid）の次の相手のターンの間だけ効き、その相手のターン終了時に消える（BSC28-032）
     ownerPid: PlayerId
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
@@ -468,6 +468,8 @@ export type PlayerRuleDef =
     | { type: "attackStepEndPrevented"; byEffectOf: "opponent"; attackerFilter?: ResolvedTargetFilter } // このターンの間、attackerFilter に合うスピリット/アルティメットがアタックしたとき、byEffectOf 側の効果によってアタックステップを終了できない（BS34-070-2）
     | { type: "cantUseAccelForPid"; fromHandOnly: boolean } // このプレイヤーは【アクセル】を使用できない（F15。BS40-064。fromHandOnly: true は手札からのみ）
     | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
+    | { type: "noBurstSetForPid" } // このプレイヤーはバーストを新たにセットできない（F11。BS40-CP03。セット済みのバーストはそのまま。Q6482。判定は shared/rules/setBurst.ts と setBurstFromHand ハンドラ）
+    | { type: "noFuuinForPid" } // このプレイヤーは《封印》できない（F33。BS40-XX02。期間はゲーム中＝timedEffect duration:"game"。今ライフにある[ソウルコア]はそのまま。Q6462。判定は logic/keywords/fuuinGate.ts の fuuinDenial 1か所）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

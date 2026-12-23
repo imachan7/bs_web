@@ -5,7 +5,10 @@
 // 手札から押す《煌臨》も効果による《煌臨》も、その回の重ね方（KourinMode）を
 // 引数で受け取る同じ手順（doKourinByMode → stackKourin）を通る（§4.5）
 import { noteCoverage } from "../../../../shared/coverage"
-import { kourinCheck, kourinCheckCard } from "../../../../shared/rules/kourin"
+import { kourinCheck, kourinCheckCard, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
+import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
+import { applyFuuin, fuuinDenial } from "./fuuinGate"
+import { resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, GameState, KourinMode, PlayerId } from "../../type"
 import type { ActionRegistry } from "../actions/types"
@@ -285,7 +288,9 @@ function stackKourin(
     targetInstanceId: string,
     mode: KourinMode,
     passFlash: (state: GameState, pid: PlayerId) => void,
-): "done" | "failed" {
+    // 【煌封印】の置き先を聞き終えた再開では聞き直さない
+    soulChoiceDone?: true,
+): "done" | "failed" | "pending" {
     const player = state.players[pid]
     const checked = kourinCardInZone(state, pid, kourinCardId, mode)
         ? kourinCheckCard(state, pid, kourinCardId, mode, targetInstanceId)
@@ -297,6 +302,39 @@ function stackKourin(
     }
     const target = checked.candidates.find((s) => s.instanceId === targetInstanceId)!
 
+    // 【煌封印】（F5。KOURIN.md §6）：印刷が「トラッシュに置くことで」で、重ねる先が
+    // 【煌封印】を持ち、ライフに置ける場所に[ソウルコア]があり、《封印》が禁止されて
+    // いないときだけ、置く直前に持ち主へ置き先を聞く。すでにライフにあるときは
+    // 聞かずに通常どおりトラッシュへ払う（Q6466）。非対話（AI・自動進行）はトラッシュ
+    if (
+        soulChoiceDone !== true &&
+        mode.soul === "asPrinted" &&
+        checked.effect.soul === "trash" &&
+        state.interactiveTargets
+    ) {
+        const soulEffect = kourinSoulToLifeEffect(state, pid, target)
+        const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
+        if (
+            soulEffect !== null &&
+            place !== undefined &&
+            judgeKourinSoul(place, "life").ok &&
+            fuuinDenial(state, pid) === null
+        ) {
+            noteCoverage(soulEffect, "kourinSoulToLife")
+            suspend(state, {
+                pid,
+                kind: "option",
+                prompt: `【煌封印】${getCard(target.cardId).name}：[ソウルコア]の置き先を選んでください`,
+                candidates: [],
+                optional: false,
+                action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode },
+                selfInstanceId: target.instanceId,
+                options: ["トラッシュに置く", "ライフに置く"],
+            })
+            return "pending"
+        }
+    }
+
     // 1. [ソウルコア]を置く（Q1067：条件確認のあと、重ねる前）。
     // 置き先は §4.1 の表の判定（checked.soulMoveTo）。置かずに／置いたものとしてでは動かさない
     const soulBefore = player.soulCore
@@ -305,7 +343,19 @@ function stackKourin(
         checked.soulMoveTo !== null && soulBefore?.zone === "instance"
             ? (findBattler(player, soulBefore.instanceId) ?? player.field.nexuses.find((n) => n.instanceId === soulBefore.instanceId))
             : undefined
-    if (checked.soulMoveTo !== null) {
+    if (checked.soulMoveTo === "life") {
+        // 【煌封印】でライフに置いたら《封印》として扱う（Q992。§6 の共通関数）。
+        // 主体は重ねる先。消滅判定は重ねた後のカードで見る（keepInstanceId）
+        applyFuuin(
+            state,
+            pid,
+            target,
+            `${getCard(target.cardId).name}【煌封印】`,
+            (a) => resolveAction(state, pid, target, a),
+            undefined,
+            target.instanceId,
+        )
+    } else if (checked.soulMoveTo !== null) {
         moveSoulCoreWithTrigger(state, pid, { zone: checked.soulMoveTo }, { by: "effect", effectPid: pid })
     }
     if (fromLife) {
@@ -660,6 +710,13 @@ const handlers = {
     },
     kourinStackInternal: (ctx, action) => {
         stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlashAfterKourin)
+    },
+    kourinSoulChoiceInternal: (ctx, action) => {
+        // 【煌封印】の置き先の答え。ライフならその回の重ね方の soul を "life" にして
+        // 同じ手順を続ける（§6）。トラッシュなら印刷どおり
+        const mode: KourinMode =
+            ctx.chosenOption === "ライフに置く" ? { ...action.mode, soul: "life" } : action.mode
+        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, mode, passFlashAfterKourin, true)
     },
     resolveKourinTriggers: (ctx, action) => {
         const player = ctx.state.players[ctx.owner]

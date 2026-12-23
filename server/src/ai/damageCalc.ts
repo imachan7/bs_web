@@ -736,7 +736,7 @@ function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBo
                     if (isTrashWaiting(t)) return false
                     if (op === "exhaust" && (x.type === "heavyExhaust" ? t.heavyRested : t.isRested)) return false
                     if (boardResistanceAgainst(view, opp, t, { op, scope, actorPid: me, sourceType: "magic", sourceColors: srcColors }) !== null) return false
-                    if (op === "destroy" && hasDestroyImmunity(view, opp, t, "magic")) return false
+                    if (op === "destroy" && hasDestroyImmunity(view, opp, t, "magic", me)) return false
                     if (op === "bounce" && hasBounceImmunity(view, opp, t, "magic", bounceTo)) return false
                     if (op === "exhaust" && isExhaustImmuneOnBoard(view, opp, t, "magic")) return false
                     if (x.budget && typeof x.budget.amount === "number" && x.budget.counter === undefined) {

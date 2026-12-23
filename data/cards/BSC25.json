@@ -1352,6 +1352,7 @@
         "whileCombined": true,
         "target": "self",
         "against": "destroy",
+        "by": "opponent",
         "condition": {
           "ownSpiritMatches": {
             "nameIs": "双璧武者サクマ・ガーディアン"
