@@ -72,6 +72,7 @@ export interface ResolveOpts {
     targetInstanceId?: string | undefined
     sourceColors?: Color[] | undefined
     sourceType?: CardType | undefined
+    sourceCardId?: string | undefined
     chosenOption?: string | undefined
     chosenCardIndex?: number | undefined
     chosenOrder?: string[] | undefined

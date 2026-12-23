@@ -35,7 +35,7 @@ import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { requestChoice } from "../targeting"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
-import { recordMoved } from "../record"
+import { currentRecordScope, recordMoved } from "../record"
 import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./kourinOriginEffect"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
@@ -251,6 +251,8 @@ function kourinCardInZone(state: GameState, pid: PlayerId, cardId: string, mode:
             return player.trashCards.includes(cardId)
         case "revealed":
             return state.revealedCards?.pid === pid && state.revealedCards.cardIds.includes(cardId)
+        case "burst":
+            return player.burst === cardId
         default: {
             const _exhaustive: never = mode.from
             throw new Error(`未知の《煌臨》の出どころ: ${JSON.stringify(_exhaustive)}`)
@@ -276,6 +278,12 @@ function takeKourinCardFromZone(state: GameState, pid: PlayerId, cardId: string,
             return take(player.trashCards)
         case "revealed":
             return state.revealedCards?.pid === pid ? take(state.revealedCards.cardIds) : false
+        case "burst": {
+            if (player.burst !== cardId) return false
+            player.burst = null
+            player.burstSet = false
+            return true
+        }
         default: {
             const _exhaustive: never = mode.from
             throw new Error(`未知の《煌臨》の出どころ: ${JSON.stringify(_exhaustive)}`)
@@ -377,10 +385,13 @@ function stackKourin(
 
     // 2. カードを差し替え（同じ instanceId を維持）
     takeKourinCardFromZone(state, pid, kourinCardId, mode)
+    const scope = currentRecordScope(state)
     const oldCardId = target.cardId
     target.kourinOrigins = [oldCardId, ...(target.kourinOrigins ?? [])]
     target.cardId = kourinCardId
     relocateKourinTarget(state, pid, target)
+    // 効果による《煌臨》の続き（「この効果で《煌臨》したとき」BS41-045）が if{last} で読めるよう記録する
+    recordMoved(state, [kourinCardId], scope)
     // ターンの記録は重ねた時点で積む（維持コア不足で消滅しても「《煌臨》した」ことは起きている。
     // BS40-069-1・077-2。消え方は summonsThisTurn と同じくターンの始め）
     const kourins = state.kourinsThisTurn ?? (state.kourinsThisTurn = {})
@@ -718,14 +729,16 @@ const handlers = {
         if (result.status === "failed") ctx.state.effectFizzled = true
     },
     kourinStackInternal: (ctx, action) => {
-        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlashAfterKourin)
+        const passFlash = action.mode.timing === "byEffect" ? () => {} : passFlashAfterKourin
+        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash)
     },
     kourinSoulChoiceInternal: (ctx, action) => {
         // 【煌封印】の置き先の答え。ライフならその回の重ね方の soul を "life" にして
         // 同じ手順を続ける（§6）。トラッシュなら印刷どおり
         const mode: KourinMode =
             ctx.chosenOption === "ライフに置く" ? { ...action.mode, soul: "life" } : action.mode
-        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, mode, passFlashAfterKourin, true)
+        const passFlash = mode.timing === "byEffect" ? () => {} : passFlashAfterKourin
+        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, mode, passFlash, true)
     },
     resolveKourinTriggers: (ctx, action) => {
         const player = ctx.state.players[ctx.owner]

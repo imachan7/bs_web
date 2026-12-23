@@ -8,6 +8,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
+import { currentRecordScope, recordSummoned } from "./record"
 import { settleRuleProcessing } from "./ruleProcessing"
 import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
@@ -877,7 +878,9 @@ export function summonFreeFromHandIndex(
     if (opts?.payCost) state.summoningPaid = true
     payConditionExhaust()
     payUltimateToll()
+    const summonScope = currentRecordScope(state)
     const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted, owner)
+    recordSummoned(state, [inst.instanceId], summonScope)
     if (soulToPlace) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
@@ -1215,8 +1218,8 @@ export function summonFromHandFreeCandidateMatches(
     if (action.familyFilter !== undefined && !cardHasFamily(state, owner, candidate, action.familyFilter)) return false
     // costFilter：数値指定時はコストが完全一致するもののみ（BS05シーサーズ：コスト2）。
     // {max,min}指定時は範囲一致（BS06リクラメーション：コスト4以下）
-    // 手札にある間のコスト置換（zoneCardCostAs）で候補判定を見る（トラッシュは既存経路のまま）
-    const candidateCost = zone === "hand" ? zoneCardCostAs(state, owner, candidate, "hand") ?? candidate.cost : candidate.cost
+    // 手札・トラッシュにある間のコスト置換（zoneCardCostAs）で候補判定を見る
+    const candidateCost = zone === "hand" || zone === "trash" ? zoneCardCostAs(state, owner, candidate, zone) ?? candidate.cost : candidate.cost
     if (action.costFilter !== undefined) {
         const costFilter = action.costFilter
         const ok = (cost: number): boolean => (typeof costFilter === "number" ? cost === costFilter : matchesCostFilter(cost, costFilter))
@@ -1237,7 +1240,7 @@ export function summonFromHandFreeCandidateMatches(
     // keywordFilter：このキーワードエントリを静的に持つカードのみ（summonFromTrashFreeと同型。BS08雷帝竜騎レイブリッツ＝転召持ち）
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
     // pick（F26）：候補を CardPick でさらに絞る。判定は moveCards と同じ matchesPick（チーム・【歌】の typeTag 等）
-    if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" ? candidateCost : undefined, self?.cardId, state, owner)) return false
+    if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" || zone === "trash" ? candidateCost : undefined, self?.cardId, state, owner)) return false
     // payCost：通常の召喚コストを支払う効果では、払えないカードは最初から候補にしない
     // （選ばせてから「払えなかった」で不発にすると、ターンに1回の権利だけ失う）。
     // **リザーブだけでなくフィールドのコアも支払いに使える**（通常の召喚と同じ。paySources）。
