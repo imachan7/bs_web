@@ -1079,8 +1079,9 @@ export function canPayResolveShared(
             if (action.count === "any") return true
             const achievable = removeCoresAchievableCountForPayShared(board, owner, self, action, srcColors, srcType, ctx)
             if (typeof action.count !== "number") {
+                const min = action.count === "all" && action.minCount !== undefined ? action.minCount : 1
                 const spirits = board.players[action.side === "own" ? owner : opponentOf(owner)].field.spirits.length
-                return achievable >= 1 && (action.targets === undefined || spirits >= action.targets)
+                return achievable >= min && (action.targets === undefined || spirits >= action.targets)
             }
             const need =
                 (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count) +

@@ -85,6 +85,8 @@ export const KEYWORD_REGISTRY = {
     hishou: { label: "飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" } },
     // 挙動は triggered（onAttack）の sequence（revealOpen→lifeCrush→moveCards dest:"hand"。Q6063）
     hogeki: { label: "砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "オープンした神皇/十冠の数だけライフ減少", color: "#E05232", style: "crush" } },
+    // BS40（SD37-X01）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない。Q16845）。挙動は triggered の revealOpen＋lifeCrush
+    hogekiZeroshiki: { label: "砲撃零式", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     hyoheki: { label: "氷壁", grant: "paired", vfx: { caption: "相手マジック無効", color: "#88C5E8", style: "shield" } },
     // 相手のスタートステップの step エントリ＋action:"ikkidachi"（keywords/ikkidachi.ts）
     ikkidachi: { label: "一騎打", grant: "labelOnly", labeled: true, vfx: { caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" } },
