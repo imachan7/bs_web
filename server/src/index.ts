@@ -17,7 +17,7 @@ import { accessLogMiddleware, logSocketJoin } from "./accessLog"
 import { registerAdmin } from "./admin"
 import { notePresence, onlineCount } from "./onlinePresence"
 import { MatchTickets } from "./matchTickets"
-import { IMMUTABLE_CACHE, contentVersion, isCurrentVersion, scanAssetVersions, versionHtml } from "./assetVersions"
+import { IMMUTABLE_CACHE, contentVersion, isCurrentVersion, isStaleWorkerRequest, scanAssetVersions, versionHtml } from "./assetVersions"
 import { registerDeckOgRoutes } from "./deckOgImage"
 import { ERA_REVISIONS, banlistForEra, parseRegulation } from "../../shared/rules/regulation"
 import type { BanHistory } from "../../shared/banTimeline"
@@ -98,6 +98,11 @@ const DECK_HTML = ASSET_VERSIONS.size > 0 ? versionHtml(fs.readFileSync(path.joi
 registerDeckOgRoutes(app, {
     publicDir: PUBLIC_DIR,
     deckHtml: () => DECK_HTML ?? fs.readFileSync(path.join(PUBLIC_DIR, "deck.html"), "utf-8"),
+})
+// デプロイ前に開いたページへは、新しい AI 戦のプログラムを渡さない（isStaleWorkerRequest）。express.static より前に登録する
+app.get("/dist/aiWorker.js", (req, res, next) => {
+    if (isStaleWorkerRequest(ASSET_VERSIONS, req.query.v)) return void res.status(410).set("Cache-Control", "no-store").type("text/plain").send("ページが古いため、AI 戦のプログラムを渡せません。再読み込みしてください")
+    next()
 })
 app.use(
     express.static(PUBLIC_DIR, {

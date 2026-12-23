@@ -1157,6 +1157,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `scanAssetVersions`（fn）：public/dist の JS と public/css の CSS を、URL → 版 の表にする
 - `versionHtml`（fn）：属性値がちょうどその URL のもの（src="/dist/main.js"・content="/api/cards" など）に版を付ける
 - `isCurrentVersion`（fn）：古い版を付けた要求（デプロイ前の HTML から来たもの）には長期キャッシュを許さない。許すと、古い URL に新しい中身が残り続ける
+- `isStaleWorkerRequest`（fn）：AI 戦のプログラムは、対戦を始める時点で読む。デプロイ前に開いたページから始めると、キャッシュにある古いカードデータと
 
 ## server/src/deckOgImage.ts
 

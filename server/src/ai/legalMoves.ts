@@ -16,6 +16,7 @@ import { instBaseCost } from "../../../shared/rules/level"
 import type { ActionCtx } from "../logic/actions/types"
 import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { autoPayPlan } from "../logic/EffectModules"
+import { sourceKeepOf } from "../logic/summonCores"
 import { normalReserveOf, soulCoreInReserve } from "../logic/soulCore"
 import { summonConditionIgnoreNeedsSoulCore } from "../logic/summonGate"
 import { getCard } from "../logic/GameState"
@@ -133,9 +134,14 @@ function counterWindowPayableOptions(state: GameState, pid: PlayerId, choice: No
 // （#1744 トゥルース・エデン）。判定はコア配置の待ちで kept を作る条件（autoPayPlan の
 // Lv1 維持・リザーブのソウルコア不使用）と揃える
 function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice: NonNullable<GameState["pendingChoice"]>, cardIndex: number): boolean {
-    if (!choice.optional) return true
     const act = choice.action as Record<string, unknown> | undefined
     if (!act) return true
+    // 候補選択自体は必須でも、コア配置の待ちを「召喚しない」で断れる形
+    // （declinable / upTo / cancelable / 支払い付き moveCards）では同じ回り方が起きる。
+    // 断れない形（強制召喚）は消滅させてでも払うのが正しいので絞らない（#1949）
+    const paymentDeclinable =
+        act.declinable === true || act.upTo === true || act.cancelable === true || act.optional === true || act.ask === true || act.pay === "cost" || act.pay === "fieldCoresOnly"
+    if (!choice.optional && !paymentDeclinable) return true
     const isSummonPick =
         act.type === "summon" ||
         act.type === "deployNexus" ||
@@ -163,7 +169,17 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     const cost = act.pay === "cost" || act.payCost === true ? effectiveCost(state, pid, card, false, [], false, choice.cardZone === "hand") : 0
     const need = summonMinCores(state, pid, card) + surcharge + toll + cost
     if (need <= 0) return true
-    const plan = autoPayPlan(state, pid, need, false, "lv1")
+    // 発生源の Lv を保つ召喚（sourceKeepLevel。BSC18-028）は、配置の待ちでも
+    // sourceKeep 付きで kept を作る。ここでも同じ制限で数えないと、
+    // 賄えるつもりで選んで待ちで断る形が残る（#1949）
+    const self =
+        choice.selfInstanceId === null
+            ? null
+            : ([...state.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...state.players.p1.field.nexuses, ...state.players.p2.field.spirits, ...state.players.p2.field.ultimates, ...state.players.p2.field.nexuses].find(
+                  (inst) => inst.instanceId === choice.selfInstanceId,
+              ) ?? null)
+    const sourceKeep = sourceKeepOf(self, typeof act.sourceKeepLevel === "number" ? act.sourceKeepLevel : undefined)
+    const plan = autoPayPlan(state, pid, need, false, "lv1", sourceKeep)
     return plan !== null && !plan.soulFromReserve
 }
 
@@ -214,8 +230,10 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
             moves.push({ action: { type: "resolveChoice", option }, reason: `選択：${option}`, ...(futile ? { futile: true as const } : {}) })
         }
     } else {
-        for (const cardIndex of choice.cardIndices ?? []) {
-            if (!summonCardPayableWithoutVanish(state, pid, choice, cardIndex)) continue
+        // 選ばずに済ませられない選択では、払えないカードしか無くても候補を残す（全部外すと、サーバーが断る「スキップ」しか残らず対戦が固まる）
+        const indices = choice.cardIndices ?? []
+        const payable = indices.filter((i) => summonCardPayableWithoutVanish(state, pid, choice, i))
+        for (const cardIndex of payable.length > 0 || choice.optional ? payable : indices) {
             moves.push({ action: { type: "resolveChoice", cardIndex }, reason: `カードを選択：${cardIndex}` })
         }
     }
