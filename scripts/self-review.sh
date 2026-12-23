@@ -119,4 +119,10 @@ if [ -z "$1" ] || [ "$1" = "--local" ]; then
   done
 fi
 
+# 18. ソースの書き方を見るテスト（トラッシュから直接抜いていないか等）。足した part だけ回すと気づけず CI で落ちる（12-24 の part906）。全部で数秒
+if [ -z "$1" ] || [ "$1" = "--local" ]; then
+  h=$(grep -lE "readdirSync|readFileSync" scripts/smoke/part*.ts | xargs grep -lE "server/src|shared" | xargs -P 6 -I{} sh -c 'npx tsx {} 2>&1 | grep -E "❌|Error:" | sed "s#^#{}：#"')
+  [ -n "$h" ] && warn "コードの書き方の決まりに反している（下のテストが落ちた）" "$h"
+fi
+
 echo "検査 $n 件（${1:-作業場所}）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を報告に書く"
