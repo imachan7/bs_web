@@ -284,6 +284,8 @@
         "id": "BS40-020-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "family": "妖蛇",
           "cost": {

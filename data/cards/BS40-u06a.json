@@ -45,6 +45,8 @@
         "id": "BS40-021-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 4
@@ -162,6 +164,8 @@
         "id": "BS40-038-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 3
@@ -258,6 +262,8 @@
         "id": "BS40-045-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 2
@@ -347,6 +353,8 @@
         "id": "BS40-054-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 5
@@ -457,6 +465,8 @@
         "id": "BS40-RV006-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 7
@@ -562,6 +572,8 @@
         "id": "SD37-009-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "family": "皇獣",
           "cost": {

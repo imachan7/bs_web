@@ -7,6 +7,7 @@ import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
 import type { EffectDefCost } from "./effectDefCost"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
+import type { KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./kourin"
 export type { EffectDefCost } from "./effectDefCost"
 export type { EffectDefContinuous } from "./effectDefContinuous"
 export type { EffectDefTrigger } from "./effectDefTrigger"
@@ -192,10 +193,24 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "kourin" // 《煌臨》：自分の[ソウルコア]をトラッシュに置き、手札にあるこのカードを条件に合う自分のスピリットに同じ状態で重ねる（BS39-XX01・XX02。KOURIN.md §2）
+          kind: "kourin" // 《煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
-          filter: TargetFilter
+          soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
+          onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
+          filter: TargetFilter // 条件（色・系統・コスト等）
           window: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "kourinOntoGrant" // 重ねる先の許可・制限（KOURIN.md §4.2。types/kourin.ts の KourinOntoGrant）。判定は shared/rules/kourin.ts の1関数が読む
+          levels: number[] | null
+          grant: KourinOntoGrant
+      }
+    | {
+          id: string
+          kind: "kourinTargetCostAs" // 自分が《煌臨》するとき、このスピリットをコストNにできる（F4。KOURIN.md §4.3。判定は shared/rules/kourin.ts が読む）
+          levels: number[] | null
+          costAs: KourinTargetCostAs
       }
     | {
           id: string
