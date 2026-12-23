@@ -215,6 +215,7 @@ export type EffectDef =
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ起動できる（BS40-X01。entryActive が判定）
           // 起動の対象は合体中のブレイヴ自身のinstanceIdだが、効果のselfにはホスト（合体スピリット）が渡る
           timing: "flashBattle" | "flash" | "main" | "attackInstead" // attackInstead＝自分のアタックステップでアタックを宣言するかわりに使う（shared/rules/onstage.ts の attackInsteadDenial。優先権は見ない）／flashBattle＝フラッシュ中のバトルのみ／flash＝フラッシュで使えるタイミング全般／
           // main＝自分のメインステップ中の任意のタイミング（バトル中は不可、フラッシュ優先権も見ない）。
