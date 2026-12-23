@@ -1,0 +1,427 @@
+[
+  {
+    "cardId": "BS40-056",
+    "name": "剣闘士巨人ジェイソン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nその後、自分の手札2枚を破棄する。\n【煌臨中】の自分のスピリットがいるとき、この効果で破棄する自分の手札の枚数を-1枚する。",
+    "effects": [
+      {
+        "id": "BS40-056-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "kourin": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 1
+              },
+              "else": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-071",
+    "name": "千年樹林",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のエンドステップ』\nこのターン、自分が《煌臨》していたとき、自分のトラッシュにある[ソウルコア]を自分のリザーブに置くことができる。\nそうしたとき、自分のスピリット1体を回復させる。\nLv2【煌臨中】の自分の緑のスピリットすべては、相手の効果でコアを取り除かれない。",
+    "effects": [
+      {
+        "id": "BS40-071-e1",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "ownKourinThisTurn": true
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "trash",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1
+          },
+          "costOnly": true
+        },
+        "optional": true
+      },
+      {
+        "id": "BS40-071-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "side": "own",
+          "by": "opponent",
+          "causes": [
+            "effect"
+          ],
+          "filter": {
+            "color": "green",
+            "kourin": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-085",
+    "name": "マンティスエッジ",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を疲労させる。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤][赤]：このターンの間、【煌臨中】の自分のスピリット1体に緑のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS40-085-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "keyword": "rensa",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "kourin": true
+                },
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "green",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-095",
+    "name": "タイタスボディプレス",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n最もコストの高い相手のスピリット/アルティメット1体を破壊する。\n【煌臨中】の自分の青のスピリットがいるとき、この効果で破壊したスピリット/アルティメットのコスト1につき、相手のデッキを上から1枚破棄する。\nこの効果は、メインステップで使えない。",
+    "effects": [
+      {
+        "id": "BS40-095-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "mainForbidden": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "highestCost": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "color": "blue",
+                    "kourin": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 1,
+                "countCounter": {
+                  "lastCost": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-012",
+    "name": "バードキック",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、自分のスピリット1体をBP+5000する。\n【煌臨中】の自分のスピリットがいるとき、さらに、自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "SD38-012-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "kourin": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-013",
+    "name": "ソニックウィンド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を疲労させる。\nその後、このターンの間、【煌臨中】の自分のスピリットすべては、アタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SD38-013-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onLifeDealt",
+                  "action": {
+                    "type": "lifeCrush",
+                    "dest": "reserve",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "kourin": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -9,6 +9,7 @@ import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { handSwapWithFieldInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
+import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import battleFlow from "./battleFlow"
 import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
@@ -149,6 +150,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
+    resolveCoreStepReplace: resolveCoreStepReplaceHandler,
 }
 
 export default ACTION_HANDLERS

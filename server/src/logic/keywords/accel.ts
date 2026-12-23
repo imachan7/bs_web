@@ -3,14 +3,18 @@
 // 手元に置いた直後にハンドラが accelActivated を積む（アクセル持ちのときだけ）。
 // ここでは「自分のアクセルの効果発揮後」（ownKeywordActivated、keyword:"accel"）を起こすだけ。
 // 主体の個体は無く、使ったカード自身も運ばない（読む節が無いため。ownMagicUsed と同じ主体なしの形）。
-import { zoneCardCostAs } from "../../../../shared/cost"
+import { isSelfInBattle, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
+import { cardHasAccel, effectSources } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
-import type { EffectAction, EffectDef } from "../../type"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { unknownCondition } from "../../../../shared/unknownCondition"
+import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import { emitEvent, requestCardChoice, requestChoice, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
-import { getCard, log } from "../GameState"
+import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
+import { MAGIC_REPEAT_OPTIONS } from "../magic/resolve"
 
 type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
 
@@ -259,8 +263,115 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
     finishPlacement([...placed, ...ids])
 }
 
+// 使用者 pid のフィールドにある、まだ使っていない kind:"accelRepeatGrant" の発生源（F31。BS40-RV010-2）
+function findAccelRepeatGrantSource(state: GameState, pid: PlayerId): CardInstance | null {
+    for (const source of effectSources(state, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "accelRepeatGrant") continue
+            if (!entryActive(state, pid, source, effect, level)) continue
+            if (effect.condition === "selfInBattle" && !isSelfInBattle(state, source.instanceId)) continue
+            if (!state.battle || (state.battle.oncePerBattleMagicFreeUsed ?? []).includes(source.instanceId)) continue
+            noteCoverage(effect, "accelRepeatGrant")
+            return source
+        }
+    }
+    return null
+}
+
+// 手札の【アクセル】を1枚使ったときの、付与の消費。「1枚を無償で使い、その効果をもう1度」は同じ1枚の話なので、
+// もう1度の権利も最初に使った1枚で使い切る（断っても、2枚目には付かない）。戻り値＝もう1度の発生源（解決の前に決めておく）
+export function takeAccelGrants(state: GameState, pid: PlayerId, card: CardData, accelFree: { sourceInstanceId: string } | null): CardInstance | null {
+    const repeatSource = cardHasAccel(card) ? findAccelRepeatGrantSource(state, pid) : null
+    if (!state.battle) return repeatSource
+    const used = (state.battle.oncePerBattleMagicFreeUsed ??= [])
+    const freeSource = accelFree === null ? undefined : findInstanceAnywhere(state, accelFree.sourceInstanceId)
+    const freeOnce =
+        freeSource !== undefined &&
+        getCard(freeSource.cardId).effects.some(
+            (e) => e.kind === "magicFreeGrant" && (e.scope === "allAccelHand" || e.scope === "allMagicAndAccelHand") && e.oncePerBattle === true,
+        )
+    for (const source of [freeOnce ? freeSource : undefined, repeatSource]) {
+        if (source && !used.includes(source.instanceId)) used.push(source.instanceId)
+    }
+    return repeatSource
+}
+
+// 【アクセル】の解決の直後に、もう1度発揮するかの確認へ進む（解決が選択待ちなら、そのあとに回す）
+export function repeatAccelAfter(state: GameState, pid: PlayerId, cardId: string, effectId: string, repeatSource: CardInstance | null): void {
+    if (repeatSource === null || state.winner) return
+    const action = { type: "accelRepeatAfter" as const, cardId, effectId, sourceInstanceId: repeatSource.instanceId }
+    if (state.pendingChoice) pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action }])
+    else resolveAction(state, pid, null, action)
+}
+
+// F31（BS40-RV010-2）：【アクセル】の効果発揮後、手元でもう1度だけ同じ効果を発揮する（Q6439）。
+// もう1度の前にカードが手札やデッキなど非公開の場所へ移っていれば発揮しない（Q6440）
+const accelRepeatAfterHandler: ActionHandler<"accelRepeatAfter"> = (ctx, action) => {
+    const { state, owner, chosenOption } = ctx
+    if (state.winner) return
+    const player = state.players[owner]
+    const card = getCard(action.cardId)
+    const effect = card.effects.find(
+        (e): e is HandActivatedDef => e.kind === "handActivated" && e.id === action.effectId,
+    )
+    if (!effect) return
+    // Q6440：手元に無い（デッキや手札に戻り非公開情報になった等）ならもう1度発揮しない
+    if (!player.tegamoto.includes(action.cardId)) {
+        log(state, `${card.name}は手元にないため、【アクセル】の効果をもう1度発揮できなかった。`)
+        return
+    }
+    const repeatSource = findInstanceAnywhere(state, action.sourceInstanceId)
+    if (action.confirmed !== true && state.interactiveTargets) {
+        const sourceLabel = repeatSource ? getCard(repeatSource.cardId).name : "効果"
+        requestChoice(
+            state,
+            owner,
+            `${sourceLabel}：${card.name}の【アクセル】の効果をもう1度発揮しますか？`,
+            [],
+            false,
+            { ...action, confirmed: true },
+            repeatSource ?? null,
+            "option",
+            MAGIC_REPEAT_OPTIONS,
+        )
+        return
+    }
+    if (action.confirmed === true) {
+        if (chosenOption === MAGIC_REPEAT_OPTIONS[1]) {
+            log(state, `${card.name}の【アクセル】の効果をもう1度は発揮しなかった。`)
+            return
+        }
+        if (chosenOption !== MAGIC_REPEAT_OPTIONS[0]) {
+            unknownCondition("accelRepeatAfter.chosenOption", chosenOption as never)
+            return
+        }
+    }
+    log(state, `${card.name}の【アクセル】の効果をもう1度発揮する（手元）。`)
+    // Q6439：手元で発揮するため、手元置き（redirectUsedMagic to:"tegamoto"）は二重移動しない accelActivated に差し替える
+    const body = stripTegamotoForOpenAccel(effect.action)
+    const srcType = effect.asSpiritEffect ? "spirit" : card.type
+    resolveAction(
+        state,
+        owner,
+        null,
+        body,
+        undefined,
+        card.colors,
+        srcType,
+        undefined,
+        undefined,
+        card.cardId,
+        undefined,
+        undefined,
+        undefined,
+        "accel",
+    )
+}
+
 const handlers = {
     accelActivated: accelActivatedHandler,
+    accelRepeatAfter: accelRepeatAfterHandler,
     openHandToTegamotoAndFireAccels: openHandToTegamotoAndFireAccelsHandler,
 } satisfies Partial<ActionRegistry>
 

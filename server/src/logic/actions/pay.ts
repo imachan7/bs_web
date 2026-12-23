@@ -307,6 +307,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     applyAttackLifeDamageGuardInternal: () => true,
     // accelActivated：アクセルの発揮を伝える内部専用（redirectUsedMagic ハンドラが手元置きの後ろに積む）
     accelActivated: () => true,
+    // accelRepeatAfter：アクセルのもう1度発揮の内部専用（handAbility.ts）
+    accelRepeatAfter: () => true,
+    // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
+    resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
     keywordActivatedInternal: () => true,
     // resolveSoulCoreTrashedAfterEffect：内部専用

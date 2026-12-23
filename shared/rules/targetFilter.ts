@@ -13,6 +13,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { instanceHasSoulCore } from "./soulCore"
+import { instIsKourin } from "./kourin"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { isImajinBrave } from "./imajin"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
@@ -237,6 +238,8 @@ export function matchesTarget(
     if (filter.maxCores !== undefined && inst.cores > filter.maxCores) return false
     // [ソウルコア]が置かれている/置かれていない（部品 B）。判定は soulCore.ts の1関数
     if (filter.hasSoulCore !== undefined && instanceHasSoulCore(board, inst) !== filter.hasSoulCore) return false
+    // 【煌臨中】/【煌臨中】ではない（F2。Q1041・Q1042）。判定は kourin.ts の instIsKourin のみ
+    if (filter.kourin !== undefined && instIsKourin(inst) !== filter.kourin) return false
     // 真界放状態（26系《真界放》のLv2に現在いるか。コアの内訳は問わない）
     if (filter.shinkaiho !== undefined && instInShinkaihoState(inst) !== filter.shinkaiho) return false
     // 召喚経路（26系「【Fチェンジ】で召喚されているか」等。CardInstance.summonedByと突合。未記録の個体はどの値とも一致しない）
