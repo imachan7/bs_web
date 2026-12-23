@@ -11,6 +11,7 @@
 //
 // 単体実行: npm run validate:cards
 // CI では smoke（part61）経由で自動実行される
+import { checkKourinText } from "./check-kourin-text"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
@@ -2230,6 +2231,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkInnerDiscriminators(c, add)
         checkKeywordLabels(c, add)
         checkKeywordHeadings(c, add)
+        checkKourinText(c, add)
         checkKeywordEntryAxes(c, add)
         checkReviveOnDestroyAxes(c, add)
 
