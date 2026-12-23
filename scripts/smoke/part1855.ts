@@ -214,6 +214,17 @@ console.log("=== 5. 手札・召喚（器そのもの）：dest hand / summonFre
     assert(!s.players.p1.field.spirits.some((x) => x.cardId === magic), "場には出ない")
 }
 
+{
+    // 召喚条件を満たさないカードは選択肢に出さない（残りが1枚なら聞かずにそれを召喚する）
+    const s = game("n1-5d", true)
+    const uFenrir = "BS24-069" // 【召喚条件：自分の白スピリット1体以上】
+    assert(getCard(uFenrir).name === "アルティメット・フェンリル", "BS24-069 はアルティメット・フェンリル")
+    const host = put(s, "p1", CP04, 3, [uFenrir, RED])
+    resolveAction(s, "p1", host, move("summonFree"))
+    assert(!(s.pendingChoice?.options ?? []).some((o) => o.includes("フェンリル")), "召喚できないカードは選ばせない")
+    assert(host.kourinOrigins?.includes(uFenrir) === true, "召喚できないカードは下に残る")
+}
+
 console.log("=== 6. 最後の1枚で【煌臨中】終了／位置・枚数の形 ===")
 {
     const s = game("n1-6")

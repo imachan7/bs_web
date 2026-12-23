@@ -13,6 +13,7 @@ import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { battlers } from "../../../../shared/rules/level"
 import type { CardType, MoveKourinOriginAction } from "../../type"
 import { summonFreeFromKourinOrigin } from "../summon"
+import { summonDenial } from "../summonGate"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { findBattler, getCard, log, pushResumeFrames, suspend } from "../GameState"
@@ -228,10 +229,13 @@ export interface MoveKourinOriginParams {
 }
 
 export function kourinOriginMoveCandidates(params: MoveKourinOriginParams): KourinOriginCandidate[] {
-    return kourinOriginPositioned(
+    const candidates = kourinOriginPositioned(
         params.state, params.owner, params.self, params.eventTargetId,
         params.action.source, params.action.dest, params.srcType, params.srcInstanceId,
     )
+    if (params.action.dest.to !== "summonFree") return candidates
+    // 召喚できないカードを選ばせると、選んだあとで不発になる
+    return candidates.filter((c) => summonDenial(params.state, { pid: params.owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null)
 }
 
 function candidateKey(c: KourinOriginCandidate): string {
