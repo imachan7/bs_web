@@ -72,7 +72,7 @@
                     code: parsed.code,
                     title: parsed.title,
                     eraIndex: deckEraIndex(r.cards),
-                    summary: summarizeDeck(r.cards, cardOf),
+                    summary: { ...summarizeDeck(r.cards, cardOf, r.cover), isManualCover: false },
                 }
             })
             .filter(({ code, title, summary }) => {
