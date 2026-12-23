@@ -62,6 +62,8 @@ export const KEYWORD_REGISTRY = {
     clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
     // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
     daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
+    // BS41-X06。挙動は triggered（onKourin）の moveKourinOrigin（field nexus→spread kourinOrigin）＋destroy
+    daikoukai: { label: "大煌海", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサスを煌臨元に追加し破壊", color: "#2F80C7", style: "awaken" } },
     // BS41-CP09。【強襲】とは別枠（KEYWORD_INCLUDES に入れない）。回数上限・使用回数も【強襲】と別に数える
     daikyoshu: { label: "大強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復・5枚破棄", color: "#D9662F", style: "assault" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）

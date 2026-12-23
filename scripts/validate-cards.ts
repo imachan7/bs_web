@@ -839,16 +839,45 @@ function checkFilterAxes(
         if (obj["type"] === "moveKourinOrigin") {
             const src = obj["source"] as Record<string, unknown> | undefined
             const dest = obj["dest"] as Record<string, unknown> | undefined
-            const count = src?.["count"] as Record<string, unknown> | undefined
-            const bad =
-                !src || src["from"] !== "kourinOrigin" ||
-                !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
-                typeof src["pick"] !== "object" || src["pick"] === null ||
-                !["choose", "top", "bottom"].includes(String(src["position"])) ||
-                !count || !["exact", "upTo", "all", "any"].includes(String(count["kind"])) ||
-                ((count["kind"] === "exact" || count["kind"] === "upTo") && (typeof count["count"] !== "number" || (count["count"] as number) < 1)) ||
-                !dest || !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
-                (dest["to"] === "kourinOrigin" && !["self", "eventTarget"].includes(String(dest["host"])))
+            const validCount = (c: Record<string, unknown> | undefined): boolean =>
+                !!c &&
+                ["exact", "upTo", "all", "any"].includes(String(c["kind"])) &&
+                !((c["kind"] === "exact" || c["kind"] === "upTo") && (typeof c["count"] !== "number" || (c["count"] as number) < 1))
+            const validHost = (h: unknown): boolean =>
+                h === "self" ||
+                h === "eventTarget" ||
+                (typeof h === "object" && h !== null && (
+                    (typeof (h as Record<string, unknown>)["choose"] === "object" && (h as Record<string, unknown>)["choose"] !== null) ||
+                    (typeof (h as Record<string, unknown>)["spread"] === "object" && (h as Record<string, unknown>)["spread"] !== null)
+                ))
+            let bad = true
+            if (src && dest) {
+                if (src["from"] === "kourinOrigin") {
+                    bad =
+                        !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
+                        typeof src["pick"] !== "object" || src["pick"] === null ||
+                        !["choose", "top", "bottom"].includes(String(src["position"])) ||
+                        !validCount(src["count"] as Record<string, unknown> | undefined) ||
+                        !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
+                } else if (src["from"] === "self") {
+                    bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
+                } else if (src["from"] === "field") {
+                    const kinds = src["kinds"]
+                    bad =
+                        !Array.isArray(kinds) || kinds.length === 0 || !kinds.every((k) => k === "spirit" || k === "nexus") ||
+                        typeof src["filter"] !== "object" || src["filter"] === null ||
+                        !validCount(src["count"] as Record<string, unknown> | undefined) ||
+                        dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
+                } else if (Array.isArray(src["from"])) {
+                    const zones = src["from"]
+                    bad =
+                        zones.length === 0 || !zones.every((z) => z === "hand" || z === "trash") ||
+                        typeof src["pick"] !== "object" || src["pick"] === null ||
+                        !validCount(src["count"] as Record<string, unknown> | undefined) ||
+                        dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
+                }
+            }
             if (bad) add(cardId, `${effectId} の moveKourinOrigin の source/dest の形が不正（N1 の判別共用体と違う値は無言で不発になる）`)
         }
         for (const [key, value] of Object.entries(obj)) {

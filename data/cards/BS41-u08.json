@@ -1,0 +1,1086 @@
+[
+  {
+    "cardId": "BS41-007",
+    "name": "恐龍同盟 鉄面のダスプレトン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のブレイヴ/ネクサス、どちらか1つを破壊できる。\nそうしたとき、このスピリットを、《煌臨》を持つ自分のスピリットの下に煌臨元カードとして追加できる。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊できる。\nそうしたとき、このスピリットを、《煌臨》を持つ自分のスピリットの下に煌臨元カードとして追加できる。",
+    "effects": [
+      {
+        "id": "BS41-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeOneOfAnyType",
+              "mode": "destroy",
+              "types": [
+                "brave",
+                "nexus"
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveKourinOrigin",
+                "optional": true,
+                "source": {
+                  "from": "self"
+                },
+                "dest": {
+                  "to": "kourinOrigin",
+                  "host": {
+                    "choose": {
+                      "keyword": "kourin"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-007-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": "selfBp"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveKourinOrigin",
+                "optional": true,
+                "source": {
+                  "from": "self"
+                },
+                "dest": {
+                  "to": "kourinOrigin",
+                  "host": {
+                    "choose": {
+                      "keyword": "kourin"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-023",
+    "name": "魔界元帥ヴァルヴロッソ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：紫＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分のトラッシュにあるカード名に「魔界」を含むスピリットカードを、このスピリットの下に煌臨元カードとして好きなだけ追加できる。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\nこのスピリットの煌臨元カード1枚を破棄することで、系統：「呪鬼」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS41-023-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "purple",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-023-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveKourinOrigin",
+          "source": {
+            "from": [
+              "trash"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "魔界"
+            },
+            "count": {
+              "kind": "any"
+            }
+          },
+          "dest": {
+            "to": "kourinOrigin",
+            "host": "self"
+          }
+        }
+      },
+      {
+        "id": "BS41-023-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "family": "呪鬼"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-026",
+    "name": "ヒナレンカク",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\nこのスピリットが合体していないとき、このスピリットは、自分のカード名：「オヤレンカク」の下に煌臨元カードとして追加できる。",
+    "effects": [
+      {
+        "id": "BS41-026-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS41-026-e2a",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "uncombined": true
+            }
+          },
+          "then": {
+            "type": "moveKourinOrigin",
+            "optional": true,
+            "source": {
+              "from": "self"
+            },
+            "dest": {
+              "to": "kourinOrigin",
+              "host": {
+                "choose": {
+                  "nameIs": "オヤレンカク"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS41-026-e2b",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "uncombined": true
+            }
+          },
+          "then": {
+            "type": "moveKourinOrigin",
+            "optional": true,
+            "source": {
+              "from": "self"
+            },
+            "dest": {
+              "to": "kourinOrigin",
+              "host": {
+                "choose": {
+                  "nameIs": "オヤレンカク"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-032",
+    "name": "オヤレンカク",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：爪鳥＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分の合体していないカード名：「ヒナレンカク」を、このスピリットの下に煌臨元カードとして好きなだけ追加できる。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nこのスピリットの煌臨元カード1枚を破棄することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS41-032-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "爪鳥",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-032-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveKourinOrigin",
+          "source": {
+            "from": "field",
+            "kinds": [
+              "spirit"
+            ],
+            "filter": {
+              "uncombined": true,
+              "nameIs": "ヒナレンカク"
+            },
+            "count": {
+              "kind": "any"
+            }
+          },
+          "dest": {
+            "to": "kourinOrigin",
+            "host": "self"
+          }
+        }
+      },
+      {
+        "id": "BS41-032-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-053",
+    "name": "パイロットペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック/破壊時』\nこのスピリットが合体していないとき、このスピリットを、カード名に「モビルペンタン」を含む自分のスピリットの下に煌臨元カードとして追加できる。\nLv2\nこのスピリットの効果でカード名：「モビルペンタン アンプルウィング」の下に追加されるとき、このターンの間、その煌臨元カードが追加されたスピリットは、ブロックされない。",
+    "effects": [
+      {
+        "id": "BS41-053-e1a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "uncombined": true
+            }
+          },
+          "then": {
+            "type": "moveKourinOrigin",
+            "optional": true,
+            "source": {
+              "from": "self"
+            },
+            "dest": {
+              "to": "kourinOrigin",
+              "host": {
+                "choose": {
+                  "nameContains": "モビルペンタン"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS41-053-e1b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "uncombined": true
+            }
+          },
+          "then": {
+            "type": "moveKourinOrigin",
+            "optional": true,
+            "source": {
+              "from": "self"
+            },
+            "dest": {
+              "to": "kourinOrigin",
+              "host": {
+                "choose": {
+                  "nameContains": "モビルペンタン"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS41-053-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "uncombined": true
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveKourinOrigin",
+                "optional": true,
+                "source": {
+                  "from": "self"
+                },
+                "dest": {
+                  "to": "kourinOrigin",
+                  "host": {
+                    "choose": {
+                      "nameContains": "モビルペンタン"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": "lastMoved",
+                      "atLeast": 1
+                    },
+                    {
+                      "lastTargetMatches": {
+                        "nameIs": "モビルペンタン アンプルウィング"
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "timedEffect",
+                  "duration": "turn",
+                  "target": "lastTargets",
+                  "content": [
+                    {
+                      "type": "unblockable",
+                      "opponentOnly": true
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS41-053-e2b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "uncombined": true
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveKourinOrigin",
+                "optional": true,
+                "source": {
+                  "from": "self"
+                },
+                "dest": {
+                  "to": "kourinOrigin",
+                  "host": {
+                    "choose": {
+                      "nameContains": "モビルペンタン"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": "lastMoved",
+                      "atLeast": 1
+                    },
+                    {
+                      "lastTargetMatches": {
+                        "nameIs": "モビルペンタン アンプルウィング"
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "timedEffect",
+                  "duration": "turn",
+                  "target": "lastTargets",
+                  "content": [
+                    {
+                      "type": "unblockable",
+                      "opponentOnly": true
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-084",
+    "name": "ジュラシックスピア",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのマジックカードは、一切の効果を受けない。\nフラッシュ：\nシンボル2つ以上の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したスピリット/アルティメットの効果は発揮されない。\nこの効果発揮後、自分の手札にある系統：「地竜」を持つスピリットカード2枚までを、《煌臨》と系統：「地竜」を持つ自分のスピリット1体の下に煌臨元カードとして追加できる。",
+    "effects": [
+      {
+        "id": "BS41-084-e1",
+        "kind": "trashImmunity"
+      },
+      {
+        "id": "BS41-084-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "minSymbols": 2,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "suppressOwnEffects": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "moveKourinOrigin",
+              "optional": true,
+              "source": {
+                "from": [
+                  "hand"
+                ],
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "地竜"
+                },
+                "count": {
+                  "kind": "upTo",
+                  "count": 2
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": {
+                  "choose": {
+                    "keyword": "kourin",
+                    "family": "地竜"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-X04",
+    "name": "秩序軍司令官ノブレス・オブリージュ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカードに【煌臨中】のカードが相手の効果でフィールドを離れるとき、この煌臨元カードを、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n煌臨中ではない相手のスピリットすべてを手札に戻す。\nLv2\nフラッシュ『お互いのアタックステップ』\nこのスピリットを、《煌臨》を持つ自分のスピリットの下に煌臨元カードとして追加できる。\nこの効果で追加するとき、そのスピリットの『このスピリットの煌臨時』効果を発揮させ、回復させる。",
+    "effects": [
+      {
+        "id": "BS41-X04-e1",
+        "kind": "summonKourinOriginsOnLeave",
+        "scope": "origin",
+        "levels": null,
+        "by": "opponentEffect",
+        "optional": true
+      },
+      {
+        "id": "BS41-X04-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "all": true,
+          "filter": {
+            "kourin": false
+          }
+        }
+      },
+      {
+        "id": "BS41-X04-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "self"
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": {
+                  "choose": {
+                    "keyword": "kourin"
+                  }
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "refresh",
+                    "count": 1,
+                    "filter": {
+                      "lastTarget": true
+                    }
+                  },
+                  {
+                    "type": "fireEffect",
+                    "trigger": "onKourin",
+                    "filter": {
+                      "lastTarget": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-X06",
+    "name": "海賊龍皇ジークフリード・アビス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "古竜",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト6以上》『自分のアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【大煌海】『このスピリットの煌臨時』\n自分のネクサスを、《煌臨》を持つ自分のスピリットの下に煌臨元カードとして好きなように追加できる。\nそうしたとき、そのネクサス1つにつき、相手のスピリット1体を破壊する。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\nブロックされなかったとき、このスピリットの煌臨元カード1枚につき、このスピリットに青のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS41-X06-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS41-X06-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "keyword": "daikoukai",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "field",
+                "kinds": [
+                  "nexus"
+                ],
+                "filter": {},
+                "count": {
+                  "kind": "any"
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": {
+                  "spread": {
+                    "keyword": "kourin"
+                  }
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "countCounter": "lastMoved"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-X06-e3",
+        "kind": "triggered",
+        "trigger": "onUnblocked",
+        "heading": "attack",
+        "whileKourin": true,
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "self",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "blue",
+              "countCounter": {
+                "selfKourinOrigins": {}
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
