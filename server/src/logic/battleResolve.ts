@@ -248,7 +248,7 @@ export const applyAttackLifeDamageInternalHandler: ActionHandler<"applyAttackLif
 
 // アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちからの再開専用
 export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAttackLifeDamageGuardInternal"> = (ctx, action) => {
-    const attacker = findBattler(ctx.state.players[action.attackerPid], action.attackerInstanceId) ?? ctx.self
+    const attacker = findBattler(ctx.state.players[action.attackerPid], action.attackerInstanceId)
     if (!attacker) {
         log(ctx.state, "アタッカーが場を離れたため、ライフダメージは発生しなかった。")
         clearBattle(ctx.state)

@@ -175,6 +175,11 @@ function buildOptions(candidates: GuardCandidate[]): string[] {
     return options
 }
 
+// 確認の文の頭に出す名前。減らす側でなく、守る効果を持つカードを出す（何の効果で聞かれているか分かるように。2026-12-23 報告）
+function guardNames(candidates: GuardCandidate[]): string {
+    return [...new Set(candidates.map((c) => c.name))].join("・")
+}
+
 function toEffectGuardResult(res: { kind: "none" } | { kind: "guarded" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay }): EffectLifeGuardResult {
     return res.kind === "none" ? { kind: "proceed" } : res
 }
@@ -207,7 +212,7 @@ export function tegamotoLifeDamageGuardDecision(
     requestChoice(
         state,
         actorPid,
-        `${sourceName}：カードを破棄して、効果によるライフの減少を防ぎますか？`,
+        `${guardNames(candidates)}：${sourceName}の効果によるライフの減少を防ぎますか？`,
         [],
         false,
         { ...action, tegamotoGuardDecided: true },
@@ -244,11 +249,11 @@ export function attackLifeDamageGuardDecision(
     requestChoice(
         state,
         attackerPid,
-        `${getCard(attacker.cardId).name}：デッキを破棄して、アタックによるライフの減少を防ぎますか？`,
+        `${guardNames(candidates)}：${getCard(attacker.cardId).name}のアタックによるライフの減少を防ぎますか？`,
         [],
         false,
         { type: "applyAttackLifeDamageGuardInternal", attackerPid, attackerInstanceId: attacker.instanceId },
-        attacker,
+        candidates.map((c) => ("source" in c ? c.source : null)).find((s) => s !== null) ?? null,
         "option",
         buildOptions(candidates),
         defenderPid,
