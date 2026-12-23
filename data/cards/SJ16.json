@@ -270,9 +270,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
-    "braveCondition": {
-      "minCost": 4
-    },
+    "braveSlots": { "left": { "minCost": 4 }, "right": { "minCost": 4 } },
     "effects": [
       {
         "id": "SJ16-03-e1",
@@ -1041,9 +1039,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
-    "braveCondition": {
-      "minCost": 5
-    },
+    "braveSlots": { "left": { "minCost": 5 }, "right": { "minCost": 5 } },
     "effects": [
       {
         "id": "SJ16-12-e1",

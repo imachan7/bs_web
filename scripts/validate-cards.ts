@@ -1901,6 +1901,20 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             } else {
                 checkCond("braveCondition", c.braveCondition)
             }
+            // 合体条件は取り込み元に欄が無く、手で書き写すので、効果文と照らす（2026-12-23：異魔神3枚が braveSlots でなく
+            // braveCondition になっていて、単体でアタックでき、2体目に合体できなかった。#1937）
+            const slotsOf = c.braveSlots as { left?: unknown; right?: unknown } | undefined
+            for (const m of String(c.effect ?? "").matchAll(/^(右|左)?合体条件[：:](.*)$/gm)) {
+                const label = `${m[1] ?? ""}合体条件`
+                const got = m[1] === undefined ? c.braveCondition : m[1] === "右" ? slotsOf?.right : slotsOf?.left
+                if (got === undefined) {
+                    add(id, `効果文に「${label}」があるのに ${m[1] === undefined ? "braveCondition" : "braveSlots"} が無い`)
+                    continue
+                }
+                const min = /^コスト(\d+)以上$/.exec(m[2]!.trim().normalize("NFKC"))?.[1]
+                if (min !== undefined && JSON.stringify([got].flat()) !== JSON.stringify([{ minCost: Number(min) }])) add(id, `「${label}：コスト${min}以上」とデータの合体条件が違う（${JSON.stringify(got)}）`)
+            }
+            if (slotsOf !== undefined && !/右合体条件/.test(String(c.effect ?? ""))) add(id, "braveSlots があるのに、効果文に左右の合体条件が無い")
         } else if (c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
             add(id, `type が ${String(c.type)} なのに braveLevels/braveCondition/braveSlots を持つ`)
         }
