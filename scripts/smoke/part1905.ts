@@ -30,6 +30,7 @@ const ARMOR_YELLOW = "BS35-040" // 白・スピリット・コスト4・Lv3(4)�
 const COST4_SPIRIT = "BS01-012" // トライソードン（赤・スピリット・コスト4・シンボル赤1）
 const TENREI = "BS41-048" // 天使フォレスティエル（黄・スピリット・コスト2・系統：天霊）
 const TRASH_FREEZE = "BS35-084" // 巨顔石の森（青・ネクサス・トラッシュ凍結）
+const KENJU = "BS21-020" // ハリモグリ（緑・スピリット・コスト2・系統：剣獣）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1・バニラ）
 const ROCK_GOLEM = "BS24-075" // アルティメット・ロックゴレム（青・アルティメット・コスト4・Lv4 Uトリガーでコスト1につき2枚破棄）
 const DARK_ZAGI = "BSC24-040" // 暗黒破壊神ダークザギ（青・スピリット・コスト7・召喚時 chooseActionMode で自分か相手のデッキ8枚破棄）
@@ -503,6 +504,22 @@ console.log("=== 8. BS41-031 封王獣レオポーン: 【煌臨中】Lv2でス�
     leopon.kourinOrigins = []
     refreshLevelAsOverrides(s)
     assert(costSpendableOn(s, "p1", myNormalSp) === 2, "031 動かない: 煌臨中でないときは通常コアは守られない")
+}
+
+console.log("=== 9. BS41-031-e1: 《煌臨：剣獣/異合》で「剣獣」に重ねられ、それ以外には重ねられない ===")
+{
+    for (const [baseId, ok] of [[KENJU, true], [VANILLA, false]] as const) {
+        const s = game(`031-kourin-${baseId}`)
+        const base = putSpirit(s, "p1", baseId, 1)
+        s.players.p1.hand = [C031]
+        s.players.p1.reserve = 1
+        s.players.p1.soulCore = { zone: "reserve" }
+        handleAction(s, "p1", { type: "nextPhase" })
+        handleAction(s, "p1", { type: "attack", instanceId: base.instanceId })
+        handleAction(s, "p2", { type: "pass" })
+        const err = handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: base.instanceId })
+        assert((err === null) === ok && (base.cardId === C031) === ok, `031-e1: ${getCard(baseId).name}に《煌臨》${ok ? "できる" : "できない"}（${String(err)}）`)
+    }
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1905）")
