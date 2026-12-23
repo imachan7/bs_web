@@ -1026,7 +1026,8 @@ function narrowCostByLastRecord(state: GameState, owner: PlayerId, self: CardIns
     const same = then.filter.sameCostAsLast === true
     if (!same && then.filter.maxCostAsLast !== true) return null
     const opp = opponentOf(owner)
-    const costs = state.players[opp].field.spirits
+    const oppTargets = then.filter.kinds?.includes("ultimate") ? [...state.players[opp].field.spirits, ...state.players[opp].field.ultimates] : state.players[opp].field.spirits
+    const costs = oppTargets
         .filter((s) => matchesTarget(state, opp, s, then.filter as unknown as ResolvedTargetFilter, self?.instanceId))
         .map((s) => instBaseCost(s))
     if (costs.length === 0) return "none"

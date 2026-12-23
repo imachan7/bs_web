@@ -264,13 +264,15 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
         ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : {}),
+        ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
         ...(action.remainRestedIfFilter ? { remainRestedIfFilter: action.remainRestedIfFilter } : {}),
         ...(action.ifBraveRemained ? { braveRemainedAction: { actorPid: owner, action: action.ifBraveRemained, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } } : {}),
     }
     const marked = Object.keys(marks).length > 0
-    const destroyContext = marked ? { ...ctx.destroyContext, ...marks } : ctx.destroyContext
+    const alreadyMarked = marked && (Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] !== undefined)
+    const destroyContext = marked && !alreadyMarked ? { ...ctx.destroyContext, ...marks } : ctx.destroyContext
     // all／anySide など ctx.destroyContext を直接読む経路にも印を届ける（印は true かオブジェクトなので、鍵の有無で再入済みを見る）
-    if (marked && !(Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] !== undefined)) return destroyHandler({ ...ctx, destroyContext }, action)
+    if (marked && !alreadyMarked) return destroyHandler({ ...ctx, destroyContext }, action)
     // kindSwitch（BS26-053-4）：「BP破壊効果」（BP数値・自BP以下。最高BPなどは除く：Q20385）ごとに、対象をアルティメットへ変えるかを持ち主に確認する
     if (action.kindSwitch === undefined && action.side === undefined && !action.anySide && !action.all && !action.eachFilter && action.nexus === undefined && action.filter?.kinds === undefined && action.filter?.maxBp !== undefined && grantedBpDestroySwitch(state, owner, self)) {
         requestChoice(state, owner, `${sourceName}：破壊する対象をスピリットからアルティメットに変更しますか？`, [], false, { ...action, kindSwitch: "asked" }, self, "option", [KIND_SWITCH_ULTIMATE, "変更しない"])
@@ -1761,12 +1763,14 @@ const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFr
 const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
     const scope = currentRecordScope(ctx.state)
     if (!action.recordAppend) recordLeftCombined(ctx.state, false, scope)
-    const ids = recordDestroysOf(ctx.destroyContext, () =>
+    const dCtx = action.summonBottomKourinOriginOnLeave ? { ...ctx.destroyContext, summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : ctx.destroyContext
+    const dActionCtx = dCtx === ctx.destroyContext ? ctx : { ...ctx, destroyContext: dCtx }
+    const ids = recordDestroysOf(dCtx, () =>
         action.keepOne
-            ? destroyKeepOneTargets(ctx, action)
+            ? destroyKeepOneTargets(dActionCtx, action)
             : action.count === "any"
-              ? destroyOwnSpiritsAny(ctx, action)
-              : destroyHandler(ctx, { ...action, count: action.count ?? 1 }),
+              ? destroyOwnSpiritsAny(dActionCtx, action)
+              : destroyHandler(dActionCtx, { ...action, count: action.count ?? 1 }),
     )
     recordMoved(ctx.state, action.recordAppend ? [...lastMovedOf(ctx.state, scope), ...ids] : ids, scope)
 }
