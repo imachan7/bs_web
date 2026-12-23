@@ -114,6 +114,7 @@ export const ACTIVATED_PAY_TYPES = [
     "bpMinus",
     "magicFreeUseFromHandOrTegamoto",
     "endBattle",
+    "extraTurnAfterThis",
     "negateOpponentEffectsOnOwnOne",
     "returnToBurst",
     "sequence",
@@ -1178,6 +1179,8 @@ export function canPayResolveShared(
             return moveCoresFromSpiritPayableShared(board, owner, self, action, srcColors, srcType, ctx)
         case "endBattle":
             return board.battle !== null
+        case "extraTurnAfterThis":
+            return true
         case "negateOpponentEffectsOnOwnOne":
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":

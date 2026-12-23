@@ -151,3 +151,4 @@ export type GlobalConstraintDef =
     | { type: "redirectToHandOnOpponentLeaveTrigger" } // 『相手によるこのスピリットの消滅/破壊時』効果（『相手による消滅時』『相手による破壊時』含む）を発揮した自分のスピリットすべては、自分のトラッシュではなく手札に戻す（バウンス耐性貫通・破壊後バースト不発。SD34-011 Lv2。Q24202〜Q24204）
     | { type: "noBurstMagicThenPay" } // お互い、マジックのバースト効果でメイン/フラッシュ効果を発揮できない（thenPay・burstMagicFreeEffect の両方を止める。バースト効果本体や通常のマジック使用は止めない。BS39-018）
     | { type: "effectUltimateSummonToll"; maxCost: number } // N7：お互い、効果でアルティメットカードを召喚するとき、コスト maxCost 以下の持ち主のアルティメット1体をデッキの下に戻さなければ召喚できない（BS39-045 持国天将シュトラ）
+    | { type: "destroyedByOwnEffectSuppressed" } // 発生源の持ち主の効果で破壊した相手のスピリット/アルティメットの効果は発揮されない（BS41-072-1。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）

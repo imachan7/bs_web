@@ -8954,7 +8954,8 @@
     "optional": false,
     "oncePerGameByName": true,
     "action": {
-     "type": "extraTurnAfterThis"
+     "type": "extraTurnAfterThis",
+     "sameTurn": "stack"
     }
    }
   ]
