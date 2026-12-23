@@ -32,7 +32,7 @@ import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, waitingEv
 // 外部から EffectModules 経由で import している箇所を壊さないため、再エクスポートで名前を残す
 import type { KeywordInfo } from "../../../shared/rules"
 import type { Keyword } from "../types/keyword"
-import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
+import { entryActive } from "../../../shared/rules/effectStop"
 import { instStaticKidoColors, kidoActionColors } from "../../../shared/rules/keywordState"
 import { grantReaches } from "../../../shared/rules/lend"
 import { isCombinedAttackEntry } from "../../../shared/rules/effectHeading"
@@ -638,9 +638,8 @@ export function fireCombinedAttackTrigger(
                     e.kind === "triggered" &&
                     firesAt(e, event, sideOf(event, "attacker"), rewrites) &&
                     e.whileCombined !== undefined &&
-                    combinedGateOk(state, owner, brave, e, host) &&
-                    (e.hostKinds === undefined || braveHostKindMatches(state, owner, brave, e.hostKinds)) &&
-                    effectActiveAtLevel(e.levels, currentLevel(brave).level),
+                    entryActive(state, owner, brave, e, currentLevel(brave).level, host) &&
+                    (e.hostKinds === undefined || braveHostKindMatches(state, owner, brave, e.hostKinds)),
             )
             .map((effect) => ({ effect: wrapWithRepeat(state, owner, host, brave, effect) as typeof effect, src: brave })),
     )

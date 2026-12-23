@@ -14,12 +14,14 @@ import {
     pickEnemyByBp,
     pickEnemyCandidates,
     askPayToNegateIfNeeded,
+    requestChoice,
     resistanceAgainst,
     tryInteractiveTargetChoice,
     recordBp,
     recordTimed,
 } from "../EffectModules"
 import { isBpBuffSuppressed, matchesTarget } from "../../../../shared/rules"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { kyokaBonus } from "../keywords/kyoka"
 import { redirectReentryId, settleList, settleOne } from "../designation"
@@ -49,14 +51,31 @@ const bpBuffAll: ActionHandler<"bpBuffAll"> = (ctx, action) => {
 // 26系「相手のスピリット1体を指定する。このターン中、それをBP-2000する」。
 // 非対話の自動選択は、この効果でBP0以下になる中で実効BP最大（続く「BP0なら破壊」を活かす）、いなければ実効BP最大
 const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
+    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenOption } = ctx
     delete state.lastBpBuffTargetId
+    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + kyokaBonus(state, owner, "bpMinus", srcType) * 1000
+    // F30（BS40-RV010-1）：1回目のBP-後に「もう1度だけ発揮できる」の確認待ちから再開
+    if (action.repeatStage === "confirm") {
+        const accumulated = action.newlyZeroSoFar ?? []
+        const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, newlyZeroSoFar: _nz, ...cleanRest } = action
+        if (chosenOption === "もう1度発揮する") {
+            ctx.resolve({ ...cleanRest, repeatStage: "second", newlyZeroSoFar: accumulated })
+            return
+        }
+        if (chosenOption === "発揮しない") {
+            recordTargets(state, accumulated)
+            log(state, `${sourceName}：BP-${amount}をもう1度は発揮しなかった。`)
+            return
+        }
+        unknownCondition("bpMinus.repeatConfirm", chosenOption as never)
+        recordTargets(state, accumulated)
+        return
+    }
     // 絞り込み（filter.lastTarget＝designate で指定した個体）を先に解いてから控えを空にする
     const filter = normalizeFilter(ctx, action)
-    // 複数体のとき「それらがBP0なら」が読む控え。count 回の再帰の初回で空に戻し、BP-できた個体を足していく
-    if (action.excludeIds === undefined) recordTargets(state, [])
+    // 複数体のとき「それらがBP0なら」が読む控え。count 回の再帰の初回（repeatStage なし）で空に戻し、BP-できた個体を足していく
+    if (action.excludeIds === undefined && action.repeatStage === undefined) recordTargets(state, [])
     if (filter === SELF_REQUIRED) return
-    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + kyokaBonus(state, owner, "bpMinus", srcType) * 1000
     if (action.all) {
         const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), filter), attemptOf(ctx, "other", "area"))
         if (settled === null) return
@@ -84,11 +103,35 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         log(state, `${sourceName}のBP-：対象が0体だった。`)
         return
     }
+    const baseRecorded = action.repeatStage === "second" ? (action.newlyZeroSoFar ?? []) : lastTargetsOf(state)
     const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
         const { chosenByPlayer: _c, picked: _p, countCounter: _cc, ...rest } = action
         if (totalCount > 1) ctx.resolve({ ...rest, count: totalCount - 1, excludeIds: [...excluded, t.instanceId] })
+    }
+    // F30：1回目完了後、repeatOptional なら2回目の確認または実行へ（1回目でBP0になった個体は引数 newlyZeroSoFar で渡す）
+    const finishRound = (recordedIds: string[]): void => {
+        recordTargets(state, recordedIds)
+        if (action.repeatOptional !== true || action.repeatStage !== undefined) return
+        const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+        if (nextCandidates.length === 0) return
+        const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, newlyZeroSoFar: _nz, ...cleanRest } = action
+        if (state.interactiveTargets) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：BP-${amount}をもう1度発揮しますか？`,
+                [],
+                false,
+                { ...cleanRest, repeatStage: "confirm", newlyZeroSoFar: recordedIds },
+                self,
+                "option",
+                ["もう1度発揮する", "発揮しない"],
+            )
+            return
+        }
+        ctx.resolve({ ...cleanRest, repeatStage: "second", newlyZeroSoFar: recordedIds })
     }
     // マジックは使用時に対象を指定してくる（castMagic の targetInstanceId）。誘発の targetInstanceId は出来事の個体なので使わない
     // 付け替えの答えで再入したら、選ばれていた元の1体（targetInstanceId は付け替え先の答え）
@@ -97,6 +140,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     let target = reentry !== undefined ? list.find((s) => s.instanceId === reentry) : preChosen ? list.find((s) => s.instanceId === targetInstanceId) : undefined
     if (target === undefined) {
         if (list.length === 0) {
+            if (action.repeatStage === "second") recordTargets(state, baseRecorded)
             log(state, `${sourceName}のBP-：対象がいなかった。`)
             return
         }
@@ -113,18 +157,22 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     const resisted = resistanceAgainst(state, opp, target, attempt)
     if (resisted) {
         log(state, `${getCard(target.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
-        next(target)
+        if (totalCount > 1) next(target)
+        else finishRound(baseRecorded)
         return
     }
     // onlyRecordNewlyZero（BS28-044）：この効果で BP0 になったときだけ lastBpBuffTargetId と recordTargets に残す
     const beforeBp = action.onlyRecordNewlyZero ? effectiveBp(state, opp, target) : 0
     recordBp(state, opp, target, -amount, action.scope === "battle" ? "battle" : "turn")
+    let nextRecorded = baseRecorded
     if (!action.onlyRecordNewlyZero || (beforeBp > 0 && effectiveBp(state, opp, target) <= 0)) {
         state.lastBpBuffTargetId = target.instanceId
-        recordTargets(state, [...lastTargetsOf(state), target.instanceId])
+        nextRecorded = nextRecorded.includes(target.instanceId) ? nextRecorded : [...nextRecorded, target.instanceId]
     }
+    recordTargets(state, nextRecorded)
     log(state, `${sourceName}：${getCard(target.cardId).name}はBP-${amount}（${action.scope === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
-    next(target)
+    if (totalCount > 1) next(target)
+    else finishRound(nextRecorded)
 }
 
 const handlers = {

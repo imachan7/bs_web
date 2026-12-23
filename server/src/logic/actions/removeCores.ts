@@ -568,7 +568,8 @@ const resolveSelfTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     const amount = amountFor(self, count, action.leaveAtLeast)
-    if (amount <= 0) {
+    const min = action.count === "all" && action.minCount !== undefined ? action.minCount : 1
+    if (amount < min) {
         log(state, `${sourceName}のコア除去：${getCard(self.cardId).name}のコアは取り除けなかった。`)
         return
     }
@@ -1232,7 +1233,7 @@ const resolveDownTo = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}：${state.players[pid].name}のコアはすでに${String(limit)}個以下だった。`)
         return
     }
-    const { downTo: _downTo, ...rest } = action
+    const { downTo: _downTo, minCount: _minCount, ...rest } = action
     const spreadAction: RemoveCoresAction = {
         ...rest,
         side: pid === owner ? "own" : "opponent",
@@ -1249,7 +1250,7 @@ const resolveDownTo = (ctx: ActionCtx, action: RemoveCoresAction): void => {
 // 好きなだけ：0〜取れる数（pay が渡す anyMax まで）から持ち主が選ぶ。非対話は上限まで（discardSelfChoose の any と同じ）
 const resolveAny = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const { state, owner, self, sourceName, srcColors, srcType, chosenOption } = ctx
-    const { anyMax, ...rest } = action
+    const { anyMax, minCount: _minCount, ...rest } = action
     const max = Math.min(removeCoresAchievableCountForPay(state, owner, self, action, srcColors, srcType), anyMax ?? Infinity)
     let n = max
     if (chosenOption !== undefined) {

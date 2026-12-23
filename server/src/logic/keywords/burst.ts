@@ -20,7 +20,7 @@ import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeF
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
-import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
@@ -552,7 +552,7 @@ function matchBurstForEvent(
                 e.kind === "globalConstraint" &&
                 e.constraint.type === "burstAltEventFromOpponentSummon" &&
                 (e.constraint.alsoOn ?? "ownLifeDamaged") === event &&
-                effectActiveAtLevel(e.levels, srcLevel),
+                entryActive(state, holderPid, src, e, srcLevel),
         )
     })
     if (altEventHere) {
