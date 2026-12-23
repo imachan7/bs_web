@@ -1,18 +1,19 @@
 // 禁止・制限の移り変わりの年表（2026-12-23 ユーザー案）。改定ごとの一覧の差を取り、弾の発売日と日付の順に並べる
 
 export interface BanHistory {
-    revisions: readonly { rev: number; from: string; to: string; banned: readonly string[]; limit1: readonly string[] }[]
+    revisions: readonly { rev: number; from: string; to: string; banned: readonly string[]; limit1: readonly string[]; limit20: readonly string[] }[]
     releases: readonly { code: string; date: string }[] // date は「2017-03」のように日が無いこともある
 }
 
-export type BanStatus = "none" | "banned" | "limit1"
+export type BanStatus = "none" | "banned" | "limit1" | "limit20"
 export interface BanChange { name: string; from: BanStatus; to: BanStatus }
 export type TimelineEntry =
     | { kind: "release"; date: string; codes: string[] } // 同じ日に出た弾をまとめる
     | { kind: "revision"; date: string; rev: number; changes: BanChange[] }
 
-function statusMap(list: { banned: readonly string[]; limit1: readonly string[] }): Map<string, BanStatus> {
+function statusMap(list: { banned: readonly string[]; limit1: readonly string[]; limit20: readonly string[] }): Map<string, BanStatus> {
     return new Map<string, BanStatus>([
+        ...list.limit20.map((n) => [n, "limit20"] as const),
         ...list.limit1.map((n) => [n, "limit1"] as const),
         ...list.banned.map((n) => [n, "banned"] as const),
     ])

@@ -24,11 +24,12 @@ export interface Banlist {
     to: string
     banned: string[]
     limit1: string[]
+    limit20: string[] // 何枚でも入れられるカードへの「20枚まで」（第18回から。BooBooマン）
 }
 
 // 時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定。
 // 編だけ先に足して改定の一覧がまだ無い時代では「禁止・制限あり」を選べない（eraHasBanlist）
-export const ERA_REVISIONS: readonly number[] = [3, 5, 9, 11, 12, 14, 16]
+export const ERA_REVISIONS: readonly number[] = [3, 5, 9, 11, 12, 14, 16, 19]
 
 export function eraHasBanlist(era: number): boolean {
     return ERA_REVISIONS[era] !== undefined
@@ -56,7 +57,7 @@ export function banlistsFromApi(data: unknown): Banlist[] {
             ? rows.flatMap((r) => (typeof (r as { name?: unknown })?.name === "string" ? [(r as { name: string }).name] : []))
             : []
     return eras.flatMap((e) => {
-        const row = e as { rev?: unknown; from?: unknown; to?: unknown; banned?: unknown; limit1?: unknown }
+        const row = e as { rev?: unknown; from?: unknown; to?: unknown; banned?: unknown; limit1?: unknown; limit20?: unknown }
         if (typeof row.rev !== "number") return []
         return [{
             rev: row.rev,
@@ -64,6 +65,7 @@ export function banlistsFromApi(data: unknown): Banlist[] {
             to: typeof row.to === "string" ? row.to : "",
             banned: names(row.banned),
             limit1: names(row.limit1),
+            limit20: names(row.limit20),
         }]
     })
 }
@@ -132,6 +134,7 @@ export function regulationProblems(cards: Record<string, number>, regulation: Re
     if (regulation.banlist && !banlist) return [`${toHeading}の禁止・制限データがありません`]
     const banned = new Set(banlist?.banned ?? [])
     const limit1 = new Set(banlist?.limit1 ?? [])
+    const limit20 = new Set(banlist?.limit20 ?? [])
     const problems: string[] = []
     const reportedBanned = new Set<string>()
     const byName = new Map<string, number>()
@@ -174,6 +177,9 @@ export function regulationProblems(cards: Record<string, number>, regulation: Re
     for (const [name, count] of byName) {
         if (limit1.has(name) && count > 1) {
             problems.push(`${name}は${toHeading}の制限カード＜1＞です（1枚まで、現在${count}枚）`)
+        }
+        if (limit20.has(name) && count > 20) {
+            problems.push(`${name}は${toHeading}の制限カード＜20＞です（20枚まで、現在${count}枚）`)
         }
     }
     return problems
