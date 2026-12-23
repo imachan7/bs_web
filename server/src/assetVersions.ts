@@ -34,3 +34,9 @@ export function versionHtml(html: string, versions: ReadonlyMap<string, string>)
 export function isCurrentVersion(versions: ReadonlyMap<string, string>, urlPath: string, v: unknown): boolean {
     return typeof v === "string" && versions.get(urlPath) === v
 }
+
+// AI 戦のプログラムは、対戦を始める時点で読む。デプロイ前に開いたページから始めると、キャッシュにある古いカードデータと
+// 新しいプログラムが混ざって途中で落ちた（#1949）。古い版の要求には渡さず、画面側の逃げ道（サーバーの AI と対戦）へ回す
+export function isStaleWorkerRequest(versions: ReadonlyMap<string, string>, v: unknown): boolean {
+    return v !== undefined && !isCurrentVersion(versions, "/dist/aiWorker.js", v)
+}
