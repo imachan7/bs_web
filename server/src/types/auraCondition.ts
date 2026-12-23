@@ -57,6 +57,7 @@ export type AuraCondition =
     | { ownNexusCountExactly: number } // 自分のネクサスがちょうどN個の間
     | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 指定系統（配列＝OR）のスピリットがcount体以上（triggered 側の同名軸と同じ判定）
     | { ownFamilyNameKindsAtLeast: { family: string; count: number } } // 指定系統の自分のスピリットの異なるカード名の種類数がcount以上（F14。BSC16-033-1）
+    | { ownDistinctTeamSpiritsAtLeast: number } // チーム名の異なる自分のスピリットがN体以上いる間（2チーム持ちは1体につき1チーム分の頭数。二部マッチングで最大化する ownDistinctTeamSpiritCount。BSC28-X03-3【詩姫連鎖】、Q12082・Q12083）
     | { ownNexusAtLeast: number } // 自分のネクサスがN個以上ある間（26RBS01-080「自分のネクサスがあるなら」）
     | { ownNexusColorAtLeast: { color: Color; count: number } }
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っている間（MagicCondition の同名軸と同じ判定。名前の完全一致。BS24-043）

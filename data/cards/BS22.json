@@ -3733,6 +3733,9 @@
      "costs": [
       6,
       7
+     ],
+     "kinds": [
+      "spirit"
      ]
     }
    },
@@ -6409,7 +6412,7 @@
      "pay": "free",
      "pick": {
       "cardType": "spirit",
-      "lowerCostThanEventTarget": true
+      "costVsEventTarget": "lower"
      },
      "count": 1,
      "skipOnSummon": true

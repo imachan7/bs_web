@@ -7,12 +7,15 @@
 import type { ActionRegistry, ActionHandler } from "./types"
 import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findBattler, findNexus, getCard, log } from "../GameState"
+import { recordTargets } from "../record"
 import { fieldCandidates, matchesTarget } from "../../../../shared/rules"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { fireSoulCorePlaced, moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkNexusDeplete, destroySpirit } from "../removal"
+import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 
 // [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
 export function moveSoulCoreSourceInstance(
@@ -86,9 +89,25 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
         return
     }
+    const fromLife = soul!.zone === "life"
+    if (fromLife && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) {
+        log(state, `${sourceName}：ライフから[ソウルコア]を移せなかった。`)
+        return
+    }
     const fromInst =
         soul!.zone === "instance" ? (findBattler(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
     const afterLeave = (): void => {
+        // ライフから移したときはライフ減少として扱う（Q6216：ライフ減少の誘発・バースト可）
+        if (fromLife) {
+            recordLifeLoss(state, owner, 1, self, "effect")
+            if (settleLifeZero(state, owner) !== "lost") {
+                fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, {
+                    lifeReduced: 1,
+                    lifeLossCause: { pid: owner, kind: "effect", sourceType: undefined },
+                })
+            }
+            return
+        }
         if (!fromInst) return
         checkExhaustOnCoreChange(state, owner, fromInst, { viaEffect: true, isRemoval: true })
         if (findBattler(player, fromInst.instanceId) && wouldDeplete(state, owner, fromInst)) {
@@ -150,6 +169,8 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         return
     }
     moveSoulCoreWithTrigger(state, owner, { zone: "instance", instanceId: chosen.instanceId }, cause)
+    // 置き先を直前の対象として記録する（「そうしたとき、[ソウルコア]が置かれたスピリットを〜」が filter.lastTarget で読む。SJ16-06）
+    recordTargets(state, [chosen.instanceId])
     log(state, `${sourceName}：${getCard(chosen.cardId).name}に[ソウルコア]を置いた。`)
     // [ソウルコア]もコアとして置かれたため、コア増加の誘発（夢魔の寝所）を通す
     recordCorePlaced(state, chosen, true)

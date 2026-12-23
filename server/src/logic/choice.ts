@@ -62,6 +62,7 @@ import { useMagicByEffect } from "./magic/effectUse"
 import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
+import { doPlayerSummonAction } from "./playerSummon"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
@@ -284,6 +285,11 @@ function resolveChoiceInner(
                 if (state.winner) return null
                 return finishChoiceResolution(state, pending.pid)
             }
+            if (info.resume.kind === "declare") {
+                declareBurst(state, info.resume.record)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
             state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
             return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
         }
@@ -297,6 +303,11 @@ function resolveChoiceInner(
         }
         if (info.resume.kind === "card") {
             activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+            if (state.winner) return null
+            return finishChoiceResolution(state, pending.pid)
+        }
+        if (info.resume.kind === "declare") {
+            declareBurst(state, info.resume.record)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
@@ -372,6 +383,18 @@ function resolveChoiceInner(
             }
         }
         state.battle.designatedBlockerIds = picked
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 召喚条件を疲労で無視する発生源の選択待ち（SD36-005）。action は解決せず、
+    // 答え（選んだ発生源）を操作に載せて、元の召喚操作と同じ経路でやり直す
+    if (pending.summonConditionExhaustPick) {
+        if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        const resume = pending.summonConditionExhaustPick.resume
+        state.pendingChoice = null
+        const error = doPlayerSummonAction(state, pending.pid, { ...resume, conditionExhaustSourceId: instanceId })
+        if (error) return error
+        if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
 
@@ -1116,6 +1139,7 @@ function resolveChoiceInner(
                   ...(info.placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve: info.placeSoulCoreFromReserve } : {}),
                   sokuFreeChoice: index === 0, // 0=コストを支払わずに召喚する
                   ...(info.mode !== undefined ? { mode: info.mode } : {}),
+                  ...(info.preludeTargets !== undefined ? { preludeTargets: info.preludeTargets } : {}),
               })
             : doSummon(
             state,
@@ -1141,6 +1165,9 @@ function resolveChoiceInner(
             undefined,
             undefined,
             info.mode,
+            undefined,
+            undefined,
+            info.preludeTargets,
         )
         if (error) return error
         if (state.winner) return null
@@ -1436,7 +1463,7 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         setWaitingEvent(state, undefined)
         if (frame.kind === "placeSummon") {
             // 【転召】の対象選択で中断していた召喚の続き。維持コアを置いて場に出し、召喚時効果へ進む
-            placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction, frame.soulCoreTrashed, frame.flashSummonEffectId, frame.paidOriginalCost)
+            placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction, frame.soulCoreTrashed, frame.flashSummonEffectId, frame.paidOriginalCost, frame.exhaust)
             continue
         }
         if (frame.kind === "kagemushaStep") {

@@ -436,6 +436,7 @@
      "content": [
       {
        "type": "symbolSet",
+       "scope": "all",
        "color": "yellow",
        "count": 2
       }

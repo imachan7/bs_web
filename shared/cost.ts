@@ -13,12 +13,12 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
-import { flashSummonCostAs, isFlashFreeSummon } from "./rules/flashSummon"
+import { flashSummonCostAs, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { matchesPick } from "./rules/cardPick"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
@@ -175,6 +175,7 @@ function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): A
             if (effect.kind !== "reductionAlsoColor" || effect.scope === "self" || !entryActive(board, pid, source, effect, level)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
             if (effect.cardTypes !== undefined && !effect.cardTypes.some((t) => cardIsType(board, pid, cardData, t))) continue
+            if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn === "own" && pid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
@@ -856,7 +857,7 @@ function zoneCardNameIs(board: Board, cardData: CardData, name: string): boolean
 // 場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
 // 場の形があればそれを使い、無ければ自身形を使う（#1138 承認）。同時の場合のターンプレイヤー
 // 選択（Q5280）は未対応で場の形を採る（既知の制限）
-export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "trash" | "deck"): number | undefined {
+export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto" | "trash" | "deck"): number | undefined {
     let selfResult: number | undefined
     let fieldResult: number | undefined
     const takeSelf = (v: number): void => {
@@ -968,10 +969,12 @@ export function costSetOverride(
     pid: PlayerId,
     cardData: CardData,
     fromHand = true,
-    origin?: "deck" | "trash", // デッキ（オープン中を含む）から出すときだけ "deck"（F2。BS30-005-1）、トラッシュから出すときだけ "trash"（F6）。origin が出どころの正で、fromHand より優先する
+    origin?: "deck" | "trash" | "tegamoto", // デッキ（オープン中を含む）から出すときだけ "deck"（F2。BS30-005-1）、トラッシュから出すときだけ "trash"（F6）、手元から出すときだけ "tegamoto"（BSC29-027-1）。origin が出どころの正で、fromHand より優先する
 ): number | undefined {
     let result: number | undefined
-    const zone = origin ?? (fromHand ? "hand" : "other")
+    // 手元のカードは手札と同様に使うので（CONFIRMED_RULES 188行）、「手札にある」と書かれた置換も今までどおり fromHand で見る。
+    // 「手元にある」と書かれた分（zones に "tegamoto"。BSC29-027-1）は最後に足す
+    const zone = origin === "deck" || origin === "trash" ? origin : fromHand ? "hand" : "other"
     // BS10-059：手札にあるこのスピリットカード自身の効果（scope:"self"）。effectSourcesでは拾えないため
     // cardData.effects を直接見る（hasTrashSymbolReductionと同じ形）
     for (const effect of cardData.effects) {
@@ -1044,8 +1047,11 @@ export function costSetOverride(
     }
     // 手札／トラッシュから出すときは、その場所にある間の置換も総コスト決定に合流する
     // （置換後の値からさらに軽減できる既存の順序のまま）
-    if (zone === "hand" || zone === "trash") {
-        const asZone = zoneCardCostAs(board, pid, cardData, zone)
+    const readZones: ("hand" | "trash" | "tegamoto")[] = []
+    if (zone === "hand" || zone === "trash") readZones.push(zone)
+    if (origin === "tegamoto") readZones.push("tegamoto")
+    for (const z of readZones) {
+        const asZone = zoneCardCostAs(board, pid, cardData, z)
         if (asZone !== undefined && (result === undefined || asZone < result)) result = asZone
     }
     return result
@@ -1133,16 +1139,29 @@ export function selfSetCost(board: Board, pid: PlayerId, cardData: CardData, via
     return selfSummonCostNotes(board, pid, cardData, "setCost", viaSoryo)[0]?.setTo
 }
 
-// 「手札にあるこのカードはコストNとして召喚できる」（任意コスト変更。BS36 五賢龍帝）で選べるコスト値の一覧
-export function optionalSummonCosts(board: Board, cardData: CardData): number[] {
+// 「手札にあるこのカードはコストNとして召喚できる」（任意コスト変更。BS36 五賢龍帝）で選べるコスト値の一覧。
+// kind:"grantedOptionalSummonCost"（BSC29-021）は、貸された仮想発生源から手札の「神速」名のスピリットカードへ与える
+export function optionalSummonCosts(board: Board, pid: PlayerId, cardData: CardData): number[] {
     if (zoneSpiritEffectsDisabled(board, cardData.cardId)) return []
     const seen = new Set<number>()
     const out: number[] = []
+    const add = (setTo: number): void => {
+        if (seen.has(setTo)) return
+        seen.add(setTo)
+        out.push(setTo)
+    }
     for (const e of cardData.effects) {
-        if (e.kind !== "optionalSummonCost") continue
-        if (seen.has(e.setTo)) continue
-        seen.add(e.setTo)
-        out.push(e.setTo)
+        if (e.kind === "optionalSummonCost") add(e.setTo)
+    }
+    if (cardData.type === "spirit" && hasShinsokuNamedEffect(cardData.cardId)) {
+        for (const source of effectSources(board, pid)) {
+            if (!isVirtualSource(source)) continue
+            for (const e of card(source.cardId).effects) {
+                if (e.kind !== "grantedOptionalSummonCost") continue
+                noteCoverage(e, "grantedOptionalSummonCost")
+                add(e.setTo)
+            }
+        }
     }
     return out
 }
@@ -1189,8 +1208,8 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): { color: Color | "summoned" | Color[]; n: number }[] {
-    const out: { color: Color | "summoned" | Color[]; n: number }[] = []
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] {
+    const out: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] = []
     if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return out
     // BS29-070【スピリットソウル】無効化（suppressSpiritSoul）：両陣営の発生源を見て、有効な上限の最大値を取る。
     // 上限以下のコストのスピリットの symbolWhenSummoning は「無いものとして扱う」（Q22651。自分の側にも効く）
@@ -1225,10 +1244,20 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             out.push({ color: effect.color, n: (effect.count ?? 1) * targets })
         }
     }
+    // 付与された【スピリットソウル】（keywordGrant keyword:"spiritSoul"。P16-13）：アルティメット召喚時だけ、
+    // 付与先スピリット1体につき色ごとにシンボル1つ。無効化（suppressSpiritSoul）は付与先のコストで見る
+    if (cardData.type === "ultimate") {
+        for (const inst of board.players[pid].field.spirits) {
+            if (suppressMax !== undefined && instBaseCost(inst) <= suppressMax) continue
+            for (const color of grantedSpiritSoulColors(board, pid, inst)) {
+                out.push({ color, n: 1 })
+            }
+        }
+    }
     return out
 }
 
-function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: Color, fromHand = true): number {
+function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: SymbolMark, fromHand = true): number {
     return activeSummoningSymbolEffects(board, pid, cardData, fromHand).reduce((n, e) => (e.color === color ? n + e.n : n), 0)
 }
 
@@ -1289,7 +1318,9 @@ export function effectiveCost(
     // コスト置換（BS05パントマイスター／ゴッドスピード等「コストを◯にする」）は①で総コストを決めるだけなので、
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
-    const setOrigin = origin === "deck" || origin === "trash" ? origin : undefined
+    // 手元から使うマジックは呼び出し元ごとに origin が揺れる（fromHand:false で origin 無しがある）ので、ここで1回だけ手元と見なす
+    const zoneOrigin = origin ?? (isMagicUse && !fromHand ? "tegamoto" : undefined)
+    const setOrigin = zoneOrigin
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
     // flashSummonFromHand payment:"free"（BS35-033）：召喚コストは0だが余分コスト（螺旋の塔等）は払う（確定規則133行）
     if (fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) {
@@ -1298,7 +1329,7 @@ export function effectiveCost(
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand && origin === undefined))
     // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
-    const zone = origin ?? (fromHand ? "hand" : "other")
+    const zone = zoneOrigin ?? (fromHand ? "hand" : "other")
     const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo, zone) : null
     const millAdjust = millSpec ? millDeckCount * millSpec.per : 0
     const totalCost = Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust)
@@ -1344,7 +1375,7 @@ export function effectiveCost(
         // noReductionBySummonCost（BS08超時空重力炉）：コストがmaxCost以下のスピリットカードを
         // 召喚するとき、軽減シンボルによる軽減が一切できなくなる（**カード静的なコスト**で判定）
         const reductionBlockedBySummonCost =
-            !isMagicUse && cardData.type === "spirit" && noReductionBySummonCost(board, cardData.cost, pid, cardData)
+            !isMagicUse && noReductionBySummonCost(board, cardData.cost, pid, cardData)
         let reduction = 0
         if (!reductionBlocked && !reductionBlockedBySummonCost) {
             // BS10-092／BS10-X05：フィールドのシンボルに加え、自分のトラッシュにあるカードのシンボルでも
@@ -1353,15 +1384,17 @@ export function effectiveCost(
             const fullReduction = forceFullReduction || selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0
             const alsoEntries = fromHand ? reductionAlsoColors(board, pid, cardData) : []
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
-            // 極の枠は極シンボルだけで埋まる（トラッシュ・《継召》・シンボルを足す効果は色のシンボルだけ）
+            // 極の枠は極シンボルと【スピリットソウル：究極】だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const fromHandExact = fromHand && origin === undefined
             const haveOf = (color: SymbolMark): number =>
-                color === "ultimate" ? countSymbols(board.players[pid], [color], true, true, cardData) :
-                countSymbols(board.players[pid], [color], true, true, cardData) +
-                (withTrash ? countTrashSymbols(board.players[pid], [color]) : 0) +
-                // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
-                exReductionSymbols.filter((c) => c === color).length +
-                summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
+                color === "ultimate"
+                    ? countSymbols(board.players[pid], [color], true, true, cardData) +
+                      summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
+                    : countSymbols(board.players[pid], [color], true, true, cardData) +
+                      (withTrash ? countTrashSymbols(board.players[pid], [color]) : 0) +
+                      // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
+                      exReductionSymbols.filter((c) => c === color).length +
+                      summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
@@ -1420,7 +1453,7 @@ export function isOriginalSummonCost(
     if (costOverride !== undefined || millDeckCount > 0) return false
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
     if (fromHand && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) return false
-    const setOrigin = origin === "deck" || origin === "trash" ? origin : undefined
+    const setOrigin = origin
     const flashCostAs = fromHand && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
     if (handCostDelta(board, pid, cardData, fromHand && origin === undefined) !== 0) return false

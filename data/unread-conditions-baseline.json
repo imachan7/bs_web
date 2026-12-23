@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "description": "smoke テスト全体を通してエンジンから読まれなかった条件欄のうち、エンジン側の参照実装を確認済みの既知一覧。ここに追加されていない形が増えたら audit:unread が終了コード1で知らせる。",
+  "entries": {
+    "globalConstraint[constraint] condition.soulCoreIn": {
+      "reason": "shared/rules/constraints.ts / continuous.ts が entryActive 経由で condition.soulCoreIn を読むが、該当カードの条件成立経路を通るテストが未追加（B相当）",
+      "count": 2,
+      "example": "BS35-031-e1"
+    },
+    "keywordGrant[keyword+target] filter.combined": {
+      "reason": "shared/rules/keywordState.ts が matchesTarget で filter.combined を読むが、該当カードの付与対象評価を通るテストが未追加（B相当）",
+      "count": 1,
+      "example": "BS22-X06-e4"
+    },
+    "keywordGrant[keyword+target] filter.cost": {
+      "reason": "shared/rules/keywordState.ts が matchesTarget で filter.cost を読むが、該当カードの付与対象評価を通るテストが未追加（B相当）",
+      "count": 1,
+      "example": "BS22-X06-e4"
+    },
+    "keywordGrant[keyword+target] filter.family": {
+      "reason": "shared/rules/keywordState.ts が matchesTarget で filter.family を読むが、該当カードの付与対象評価を通るテストが未追加（B相当）",
+      "count": 1,
+      "example": "BS22-X06-e4"
+    },
+    "moveCards[ask+dest+from+ignoreSummonCondition+noSummonEffects+pay] pick.cost": {
+      "reason": "server/src/logic/actions/revealAction.ts が matchesPick で pick.cost を読むが、family 一致まで到達するテストが未追加（B相当）",
+      "count": 1,
+      "example": "BS29-X02-e1"
+    },
+    "moveCards[dest+from+pay+summonedBy] pick.costIn": {
+      "reason": "server/src/logic/actions/revealAction.ts が matchesPick で pick.costIn を読むが、family 一致まで到達するテストが未追加（B相当）",
+      "count": 1,
+      "example": "BS38-035-e1"
+    },
+    "reviveOnDestroy[perDestroyed+phaseTurn+revived+scope+when+whileCombined] filter.family": {
+      "reason": "server/src/logic/revive.ts が matchesTarget で filter.family を読むが、合体中かつ破壊時の経路を通るテストが未追加（B相当）",
+      "count": 1,
+      "example": "BS26-X02-e3"
+    }
+  }
+}

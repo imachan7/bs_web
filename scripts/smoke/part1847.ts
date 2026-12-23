@@ -1,180 +1,145 @@
-// smoke パート1847（#1868：手札の「自分のライフが減ったとき召喚できる」は効果で減ったときも聞かれ、
-// 場の誘発と同じ列に並んでターンプレイヤーが順番を選べる。Q6216）
-import { act, answerCoreLevel, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart, takeLifeAndResolve } from "./helpers"
+// smoke パート1847（P16-03 春のお花見日和：効果による召喚・【神速】でも疲労状態で召喚するかを選べる。
+// 「そうしたとき」は召喚時効果より前に解決する。2026-12-23 ユーザー確認）
+import {
+    answerCoreLevel,
+    assert,
+    createGame,
+    createInstance,
+    getCard,
+    handleAction,
+    refreshLevelAsOverrides,
+    runTurnStart,
+} from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import { summonFreeFromHandIndex } from "../../server/src/logic/EffectModules"
 
-const ANNIE = "BS08-038" // 猫娘アニー（相手のアタックステップ・原因を問わない）
-const SUMIDORODO = "BS09-035" // 巨獣皇スミドロード（相手のスピリットによって・ライフ3以下）
-const JETRAY = "BS12-056" // ジェット・レイ（ブレイヴ・相手のスピリットによって・ライフ3以下）
-const ODDSEY = "BS04-036" // オッドセイ（場：自分のライフが減ったとき回復する）
-const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
-const ULTIMATE = "BS24-058" // アルティメット・ドラグサウルス（赤・コスト4）
-const PILLAR = "BS08-059" // 聖なる柱状彫刻（ネクサス・相手のアタックステップにライフが減らされたとき）
-const TENSHO = "X003A" // 極帝龍騎ジーク・クリムゾン（【転召】持ち・コスト6） // アルティメット・ドラグサウルス（赤・コスト4）
+const SPRING = "P16-03" // 春のお花見日和（緑・ネクサス）
+const EMERALD = "BS01-063" // エメラルドシーザー（緑・コスト4。召喚時：相手のスピリット1体を疲労）
+const SOKU_GREEN = "BS01-053" // リーヴォルフ（緑・コスト2・【神速】）
+const PURPLE_SP = "BS01-028" // スカルデビル（紫・コスト1）
+const RED_SP = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
+const YES = "疲労状態で召喚する"
+const NO = "疲労状態で召喚しない"
 
-assert(getCard(ANNIE).name === "猫娘アニー" && getCard(ANNIE).type === "spirit", "BS08-038は猫娘アニー")
-assert(getCard(SUMIDORODO).name === "巨獣皇スミドロード" && getCard(SUMIDORODO).type === "spirit", "BS09-035は巨獣皇スミドロード")
-assert(getCard(JETRAY).name === "ジェット・レイ" && getCard(JETRAY).type === "brave", "BS12-056はジェット・レイ")
-assert(getCard(ODDSEY).name === "オッドセイ", "BS04-036はオッドセイ")
-assert(getCard(ULTIMATE).name === "アルティメット・ドラグサウルス" && getCard(ULTIMATE).type === "ultimate", "BS24-058はアルティメット・ドラグサウルス")
-for (const [id, cause] of [[ANNIE, "any"], [SUMIDORODO, "opponentSpirit"], [JETRAY, "opponentSpirit"]] as const) {
-    const e = getCard(id).effects.find((x) => x.kind === "freeSummonFromHand")
-    assert(e?.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause === cause, `${id} は ownLifeLost・cause:${cause}`)
+console.log("=== 前提: カードの機械確認 ===")
+{
+    assert(getCard(SPRING).name === "春のお花見日和" && getCard(SPRING).type === "nexus", "SPRINGは春のお花見日和")
+    assert(getCard(EMERALD).name === "エメラルドシーザー" && getCard(EMERALD).colors.join() === "green" && getCard(EMERALD).cost === 4, "EMERALDは緑コスト4")
+    assert(getCard(SOKU_GREEN).name === "リーヴォルフ" && getCard(SOKU_GREEN).colors.join() === "green", "SOKU_GREENは緑")
+    assert(getCard(PURPLE_SP).colors.join() === "purple" && getCard(RED_SP).colors.join() === "red", "紫・赤")
 }
 
-function game(seed: string, interactive = true): GameState {
-    const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
+function game(seed: string, date: { month: number; day: number }, interactive = true): GameState {
+    const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "green", p2: "red" })
     s.interactiveTargets = interactive
     runTurnStart(s)
     s.turn = 3
+    s.matchDate = date
     s.players.p1.reserve = 10
     s.players.p2.reserve = 10
-    s.players.p1.life = 5
-    s.players.p2.life = 5
+    s.players.p1.deck = Array.from({ length: 40 }, () => RED_SP)
+    s.players.p2.deck = Array.from({ length: 40 }, () => RED_SP)
     s.players.p1.hand = []
     s.players.p2.hand = []
-    s.players.p1.deck = Array.from({ length: 40 }, () => VANILLA)
-    s.players.p2.deck = Array.from({ length: 40 }, () => VANILLA)
     return s
 }
 
-function put(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
+function put(s: GameState, pid: PlayerId, cardId: string, cores: number, kind: "spirits" | "nexuses" = "spirits"): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[kind].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
-console.log("=== 1. 効果でライフが減ったとき（相手のアタックステップ）も聞かれる ===")
+// 春のお花見日和・手札の緑スピリット・相手のスピリット2体（疲労対象が選択待ちになる）
+function setup(seed: string, date = { month: 4, day: 10 }, interactive = true, handCard = EMERALD) {
+    const s = game(seed, date, interactive)
+    const nexus = put(s, "p1", SPRING, 1, "nexuses")
+    s.players.p1.hand = [handCard]
+    const oppA = put(s, "p2", RED_SP, 1)
+    const oppB = put(s, "p2", RED_SP, 1)
+    return { s, nexus, oppA, oppB }
+}
+
+// 効果による召喚。置くコアの数の選択（対話あり）には既定で答える
+function freeSummon(s: GameState): void {
+    summonFreeFromHandIndex(s, "p1", "テスト", 0)
+    if (s.pendingChoice?.prompt.includes("置くコアの数") === true) answerCoreLevel(s, "p1")
+}
+
+const spiritOf = (s: GameState, cardId: string) => s.players.p1.field.spirits.find((x) => x.cardId === cardId)
+
+console.log("=== 1. 効果による召喚（コストを支払わずに召喚）：選んだら疲労状態。そうしたとき→召喚時効果の順 ===")
 {
-    const s = game("p1847-effect")
-    const src = put(s, "p2", VANILLA)
-    s.turnPlayer = "p2"
-    s.phase = "attack"
-    s.players.p1.hand = [ANNIE]
-    resolveAction(s, "p2", src, { type: "lifeCrush", dest: "reserve", count: 1 })
-    assert(s.players.p1.life === 4, "効果でライフが1減る")
-    assert(s.pendingChoice?.pid === "p1" && (s.pendingChoice.prompt ?? "").includes("猫娘アニー"), `召喚するか聞かれる（${s.pendingChoice?.prompt ?? "なし"}）`)
-    assert(act(s, "p1", { type: "resolveChoice", option: "召喚する" }) === null, "召喚する")
-    answerCoreLevel(s, "p1")
-    assert(s.players.p1.field.spirits.some((x) => x.cardId === ANNIE), "手札から場に出る")
+    const { s, nexus, oppA, oppB } = setup("p1847-effect-yes")
+    freeSummon(s)
+    assert(s.pendingChoice?.pid === "p1" && s.pendingChoice.options?.includes(YES) === true, "持ち主に「疲労状態で召喚しますか」が出る")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: YES }) === null, "疲労状態で召喚すると答える")
+    assert(spiritOf(s, EMERALD)?.isRested === true, "召喚されたスピリットは疲労状態")
+    const first = s.pendingChoice
+    assert(first !== null && first.selfInstanceId === nexus.instanceId, "最初の選択待ちは「そうしたとき」（春のお花見日和）の疲労")
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: oppA.instanceId })
+    assert(oppA.isRested === true && oppB.isRested === false, "そうしたときで選んだ1体が疲労する")
+    const second = s.pendingChoice
+    assert(second !== null && second.selfInstanceId === spiritOf(s, EMERALD)?.instanceId, "次の選択待ちは召喚時効果（エメラルドシーザー）")
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: oppB.instanceId })
+    assert(oppB.isRested === true && s.pendingChoice === null, "召喚時効果も解決して選択待ちは残らない")
 }
 
-console.log("=== 2. 自分の効果で自分のライフが減ったときも聞かれる（Q6216） ===")
+console.log("=== 2. 効果による召喚：選ばなければ回復状態・「そうしたとき」は起きない ===")
 {
-    const s = game("p1847-own-effect")
-    const src = put(s, "p1", VANILLA)
-    s.turnPlayer = "p2"
-    s.phase = "attack"
-    s.players.p1.hand = [ANNIE]
-    resolveAction(s, "p1", src, { type: "removeCores", from: ["life"], side: "own", to: "reserve", count: 1 })
-    assert(s.players.p1.life === 4, "自分の効果でライフが1減る")
-    assert(s.pendingChoice?.pid === "p1" && (s.pendingChoice.prompt ?? "").includes("猫娘アニー"), "召喚するか聞かれる")
-    assert(act(s, "p1", { type: "resolveChoice" }) === null, "断る")
-    assert(s.players.p1.hand.includes(ANNIE), "断れば手札に残る")
+    const { s, oppA, oppB } = setup("p1847-effect-no")
+    freeSummon(s)
+    handleAction(s, "p1", { type: "resolveChoice", option: NO })
+    assert(spiritOf(s, EMERALD)?.isRested === false, "回復状態で召喚される")
+    assert(oppA.isRested === false && oppB.isRested === false, "相手は疲労しない")
+    const pending = s.pendingChoice
+    assert(pending !== null && pending.selfInstanceId === spiritOf(s, EMERALD)?.instanceId, "召喚時効果の選択待ちへ進む")
 }
 
-console.log("=== 3. バトルで減ったときは今までどおり聞かれる ===")
+console.log("=== 3. 【神速】の召喚でも選べる ===")
 {
-    const s = game("p1847-battle")
-    const attacker = put(s, "p2", VANILLA)
-    s.turnPlayer = "p2"
-    s.phase = "attack"
-    s.players.p1.hand = [ANNIE]
-    assert(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "p2がアタック")
-    assert(takeLifeAndResolve(s, "p1") === null, "p1がライフで受ける")
-    assert(s.pendingChoice?.pid === "p1" && (s.pendingChoice.prompt ?? "").includes("猫娘アニー"), "召喚するか聞かれる")
+    const { s, oppA, oppB } = setup("p1847-soku", { month: 4, day: 10 }, true, SOKU_GREEN)
+    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "soku" } })
+    assert(err === null, `【神速】で召喚できる (${String(err)})`)
+    assert(s.pendingChoice?.options?.includes(YES) === true, "【神速】の召喚でも疲労状態にするかが出る")
+    handleAction(s, "p1", { type: "resolveChoice", option: YES })
+    assert(spiritOf(s, SOKU_GREEN)?.isRested === true, "疲労状態で召喚される")
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: oppA.instanceId })
+    assert(oppA.isRested === true && oppB.isRested === false, "そうしたときの疲労が起きる")
 }
 
-console.log("=== 4. 相手のスピリットの効果で減れば、ステップを問わず聞かれる（BS09-035） ===")
+console.log("=== 4. 聞かない場面：期間外・緑以外・相手のターン・対話なし ===")
 {
-    const s = game("p1847-opp-spirit-effect")
-    const src = put(s, "p2", VANILLA)
-    s.turnPlayer = "p2"
-    s.phase = "main"
-    s.players.p1.life = 4
-    s.players.p1.hand = [SUMIDORODO]
-    resolveAction(s, "p2", src, { type: "lifeCrush", dest: "reserve", count: 1 })
-    assert(s.players.p1.life === 3, "ライフが3になる")
-    assert(s.pendingChoice?.pid === "p1" && (s.pendingChoice.prompt ?? "").includes("巨獣皇スミドロード"), "召喚するか聞かれる")
+    const out = setup("p1847-out", { month: 6, day: 1 })
+    freeSummon(out.s)
+    assert(out.s.pendingChoice?.options?.includes(YES) !== true, "期間外は聞かない")
+    const purple = setup("p1847-purple", { month: 4, day: 10 }, true, PURPLE_SP)
+    freeSummon(purple.s)
+    assert(purple.s.pendingChoice === null && spiritOf(purple.s, PURPLE_SP)?.isRested === false, "緑以外は聞かない")
+    const opp = setup("p1847-oppturn")
+    opp.s.turnPlayer = "p2"
+    freeSummon(opp.s)
+    assert(opp.s.pendingChoice?.options?.includes(YES) !== true, "相手のターンは聞かない")
+    const auto = setup("p1847-auto", { month: 4, day: 10 }, false)
+    freeSummon(auto.s)
+    assert(spiritOf(auto.s, EMERALD)?.isRested === false, "対話なしは「いいえ」（回復状態）")
 }
 
-console.log("=== 5. アルティメットのアタックでは聞かれない（BS09-035・BS12-056） ===")
-for (const cardId of [SUMIDORODO, JETRAY]) {
-    const s = game(`p1847-ult-${cardId}`)
-    const attacker = createInstance(ULTIMATE, s.turn, 1)
-    s.players.p2.field.ultimates.push(attacker)
-    refreshLevelAsOverrides(s)
-    s.turnPlayer = "p2"
-    s.phase = "attack"
-    s.players.p1.life = 4
-    s.players.p1.hand = [cardId]
-    assert(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "アルティメットがアタック")
-    assert(takeLifeAndResolve(s, "p1") === null, "p1がライフで受ける")
-    assert(s.players.p1.life === 3, "ライフが3になる")
-    assert(s.pendingChoice === null, `${getCard(cardId).name}は聞かれない（${s.pendingChoice?.prompt ?? ""}）`)
-    assert(s.players.p1.hand.includes(cardId), "手札に残る")
-}
-
-console.log("=== 6. 相手のマジックの効果では聞かれない（BS09-035） ===")
+console.log("=== 5. ふつうの召喚は使い方の一覧で選び、2回聞かれない。「そうしたとき」は召喚時効果より前 ===")
 {
-    const s = game("p1847-magic")
-    s.turnPlayer = "p2"
-    s.phase = "main"
-    s.players.p1.life = 4
-    s.players.p1.hand = [SUMIDORODO]
-    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["red"], "magic")
-    assert(s.players.p1.life === 3, "ライフが3になる")
-    assert(s.pendingChoice === null, "聞かれない")
-    assert(s.players.p1.hand.includes(SUMIDORODO), "手札に残る")
+    const { s, nexus, oppA, oppB } = setup("p1847-normal-yes")
+    assert(handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "normal", exhausted: true } }) === null, "疲労状態で召喚する")
+    assert(spiritOf(s, EMERALD)?.isRested === true, "疲労状態")
+    const first = s.pendingChoice
+    assert(first !== null && first.options?.includes(YES) !== true && first.selfInstanceId === nexus.instanceId, "聞き直されず、最初の選択待ちは「そうしたとき」")
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: oppA.instanceId })
+    const second = s.pendingChoice
+    assert(second !== null && second.selfInstanceId === spiritOf(s, EMERALD)?.instanceId, "次が召喚時効果")
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: oppB.instanceId })
+    const n = setup("p1847-normal-no")
+    assert(handleAction(n.s, "p1", { type: "summon", handIndex: 0 }) === null, "通常の召喚")
+    assert(n.s.pendingChoice?.options?.includes(YES) !== true, "通常の召喚を選んだときは聞かれない")
+    assert(spiritOf(n.s, EMERALD)?.isRested === false && n.oppA.isRested === false, "回復状態で、相手は疲労しない")
 }
-
-console.log("=== 7. 場の誘発と同じ列に並び、ターンプレイヤーが順番を選べる ===")
-for (const handFirst of [true, false]) {
-    const s = game(`p1847-order-${handFirst}`)
-    const oddsey = put(s, "p1", ODDSEY)
-    oddsey.isRested = true
-    const attacker = put(s, "p2", VANILLA)
-    s.turnPlayer = "p2"
-    s.phase = "attack"
-    s.players.p1.hand = [ANNIE]
-    assert(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "p2がアタック")
-    assert(takeLifeAndResolve(s, "p1") === null, "p1がライフで受ける")
-    const pc = s.pendingChoice
-    assert(pc?.pid === "p2" && (pc.prompt ?? "").includes("同時に発揮する効果"), `順番はターンプレイヤーが選ぶ（${pc?.pid} ${pc?.prompt ?? "なし"}）`)
-    const options = pc?.options ?? []
-    const handOption = options.find((o) => o.includes("手札の効果"))
-    const fieldOption = options.find((o) => o.includes("オッドセイ"))
-    assert(handOption !== undefined && fieldOption !== undefined && !options.some((o) => o.includes("猫娘アニー")), `両方が候補に出て、手札のカード名は伏せられる（${options.join(" / ")}）`)
-    assert(act(s, "p2", { type: "resolveChoice", option: (handFirst ? handOption : fieldOption)! }) === null, handFirst ? "手札を先に選ぶ" : "場を先に選ぶ")
-    if (handFirst) {
-        assert(s.pendingChoice?.pid === "p1" && (s.pendingChoice.prompt ?? "").includes("猫娘アニー"), "先に手札の確認が出る")
-        assert(oddsey.isRested, "場の回復はまだ")
-        assert(act(s, "p1", { type: "resolveChoice", option: "召喚する" }) === null, "召喚する")
-        answerCoreLevel(s, "p1")
-        assert(s.players.p1.field.spirits.some((x) => x.cardId === ANNIE), "召喚される")
-        assert(!oddsey.isRested, "その後で場の回復も解決する")
-    } else {
-        assert(!oddsey.isRested, "先に場の回復が解決する")
-        assert(s.pendingChoice?.pid === "p1" && (s.pendingChoice.prompt ?? "").includes("猫娘アニー"), "その後で手札の確認が出る")
-        assert(act(s, "p1", { type: "resolveChoice" }) === null, "断る")
-        assert(s.players.p1.hand.includes(ANNIE), "断れば手札に残る")
-    }
-}
-
-console.log("=== 8. 同型：BS08-059も自分の効果で減ったとき働く（相手のアタックステップ） ===")
-{
-    const s = game("p1847-pillar", false)
-    const pillar = createInstance(PILLAR, s.turn, 2)
-    s.players.p1.field.nexuses.push(pillar)
-    const src = put(s, "p1", VANILLA)
-    refreshLevelAsOverrides(s)
-    s.turnPlayer = "p2"
-    s.phase = "attack"
-    s.players.p1.hand = [TENSHO]
-    resolveAction(s, "p1", src, { type: "removeCores", from: ["life"], side: "own", to: "reserve", count: 1 })
-    assert(s.players.p1.life === 4, "自分の効果でライフが1減る")
-    assert(s.players.p1.field.spirits.some((x) => x.cardId === TENSHO), "手札の【転召】持ちを召喚できる")
-}
-
 console.log("すべてのチェックに合格しました 🎉（part1847）")

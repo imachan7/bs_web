@@ -219,7 +219,7 @@ function boardResistanceAgainstOne(
 }
 
 // 「対象にならない」は**対象指定の効果だけ**を防ぐ（範囲効果はすり抜ける）。防ぐ効果ではないので貫通されない
-function untargetableAgainst(board: Board, targetOwnerPid: PlayerId, target: CardInstance, attempt: EffectAttempt): Resistance | null {
+export function untargetableAgainst(board: Board, targetOwnerPid: PlayerId, target: CardInstance, attempt: EffectAttempt): Resistance | null {
     if (attempt.actorPid === targetOwnerPid) return null
     if (
         attempt.scope === "targeted" &&

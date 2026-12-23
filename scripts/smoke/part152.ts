@@ -2,13 +2,18 @@
 //
 //   kind"jugekiOnBlockReplace"（【呪撃】の発揮タイミングを『ブロック時』へ**差し替える**。
 //     funsaiOnBlock 等の「にも発揮される」＝追加とは違い、アタック時には発揮されなくなる）／
-//   kind"freeSummonFromHand" event:"ownLifeLost"（**手札にあるカード自身**が持つ効果。
+//   kind"freeSummonFromHand"（event "ownLifeLost"）（**手札にあるカード自身**が持つ効果。
 //     ライフが減ったときコストを支払わず召喚できる。実対戦では確認を出す）
 import { act, assert, createGame, createInstance, declareBlock, refreshLevelAsOverrides, runTurnStart, takeLifeAndResolve, answerCoreLevel } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { loadAllCards } from "../../data/loadCards"
 import { resolveAction } from "./helpers"
-import { ownLifeLostHandItems } from "../../server/src/logic/EffectModules"
+import { fireFieldEventTriggers } from "../../server/src/logic/fieldEventTriggers"
+
+// 自分のライフが相手のスピリットによって減ったあとの誘発（手札の「ライフが減ったとき召喚できる」を含む）
+function tryHandFreeSummonOnLifeDamaged(s: GameState, pid: PlayerId): void {
+    fireFieldEventTriggers(s, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: pid === "p1" ? "p2" : "p1", kind: "attack", sourceType: "spirit" } })
+}
 
 interface CardRow {
     cardId: string
@@ -186,14 +191,17 @@ console.log("--- 『相手のアタックステップ』以外では候補にな
 
     s.turnPlayer = "p1" // 持ち主がターンプレイヤー＝『相手のアタックステップ』ではない
     s.phase = "attack"
-    assert(ownLifeLostHandItems(s, "p1", { lifeLossCause: { pid: "p2", kind: "attack" }, causeType: "spirit" }).length === 0, "自分のターンでは候補にならない")
+    tryHandFreeSummonOnLifeDamaged(s, "p1")
+    assert(s.pendingChoice === null, "自分のターンでは確認が出ない")
 
     s.turnPlayer = "p2"
     s.phase = "main" // ステップが違う
-    assert(ownLifeLostHandItems(s, "p1", { lifeLossCause: { pid: "p2", kind: "attack" }, causeType: "spirit" }).length === 0, "メインステップでは候補にならない")
+    tryHandFreeSummonOnLifeDamaged(s, "p1")
+    assert(s.pendingChoice === null, "メインステップでは確認が出ない")
 
     s.phase = "attack" // 相手のアタックステップ
-    assert(ownLifeLostHandItems(s, "p1", { lifeLossCause: { pid: "p2", kind: "attack" }, causeType: "spirit" }).length === 1, "『相手のアタックステップ』でだけ候補になる")
+    tryHandFreeSummonOnLifeDamaged(s, "p1")
+    assert(s.pendingChoice !== null, "『相手のアタックステップ』でだけ確認が出る")
 }
 
 console.log("--- リザーブが足りなければ確認自体を出さない ---")
@@ -205,5 +213,6 @@ console.log("--- リザーブが足りなければ確認自体を出さない --
     s.turnPlayer = "p2"
     s.phase = "attack"
     s.players.p1.reserve = 0 // 維持コアを置けない
-    assert(ownLifeLostHandItems(s, "p1", { lifeLossCause: { pid: "p2", kind: "attack" }, causeType: "spirit" }).length === 0, "維持コアを置けないなら候補にならない")
+    tryHandFreeSummonOnLifeDamaged(s, "p1")
+    assert(s.pendingChoice === null, "維持コアを置けないなら確認を出さない")
 }

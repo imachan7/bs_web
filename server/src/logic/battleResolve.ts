@@ -2,7 +2,7 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
-import { needsLifeSoulChoice, opponentLifeDamageToVoid, takeLifeCores } from "./lifeCores"
+import { lifeCoresRedirectToVoid, needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { attackLifeDamageGuardDecision, resolveAttackLifeDamageGuardChoice } from "./tegamotoLifeGuard"
 import { requestChoice } from "./targeting"
 import type { ActionHandler } from "./actions/types"
@@ -17,7 +17,8 @@ import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { battlers, blockPaymentRequired, cantBlockReason, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { recordTimed } from "./state/continuous"
 import { unblockableReason } from "../../../shared/block"
 import {
     activeConstraints,
@@ -159,7 +160,7 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     const damage = Math.min(instanceSymbolCount(attacker) + bonus, max)
     const want = Math.min(damage, defender.life)
     const timedTo = timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
-    const toVoid = activeConstraints(state, attackerPid, attacker).some((c) => c.type === "lifeDamageToVoid") || timedTo === "void" || opponentLifeDamageToVoid(state, defenderPid)
+    const toVoid = lifeCoresRedirectToVoid(state, defenderPid, { pid: attackerPid, inst: attacker }) || timedTo === "void"
     const toTrash = !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
     const dest: "reserve" | "trash" | "redirectedVoid" = toVoid ? "redirectedVoid" : toTrash ? "trash" : "reserve"
     if (needsLifeSoulChoice(state, defenderPid, want, dest)) {
@@ -376,12 +377,10 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
     if (step === 0) {
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。
         // targetInstanceIdにアタッカーを渡す（BS08竜騎集う円卓：BP5000以下のアタックによって減らされたとき、そのスピリットを破壊する）
-        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack" } }, undefined, undefined, undefined, true)
-        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost", undefined, undefined, undefined, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack" } })
+        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack", sourceType: getCard(attacker.cardId).type } }, undefined, undefined, undefined, true)
+        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack", sourceType: getCard(attacker.cardId).type } })
     } else if (step === 1) {
         if (f.lifeTriggers) fireFieldEventTriggers(state, attackerPid, "opponentLifeDamaged")
-    } else if (step === 2) {
-        // 手札の「ライフが減ったとき無償召喚できる」は step 0 の ownLifeLost の列に並ぶ（#1868）
     } else if (step === 3) {
         // トリガー誘発「このスピリットのアタックによって相手のライフを減らしたとき」（老賢樹トレントン）。
         // アタッカー側で発火。勝敗が決まっていても発火して問題ない（コア獲得のみのため）
@@ -1325,3 +1324,54 @@ export function endBattleNow(state: GameState): void {
         ...(battle.renjin ? { renjin: true as const } : {}),
     })
 }
+
+// 指定アタック宣言時に、指定先に応じたバトル中 BP+ を付与する（BS39-004・BSC26-015）
+export function applyDirectAttackTargetBonus(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    targetSpiritInstanceId: string,
+): void {
+    const oppPid = opponentOf(pid)
+    const oppPlayer = state.players[oppPid]
+    const target = findBattler(oppPlayer, targetSpiritInstanceId)
+    if (!target) return
+    const card = getCard(inst.cardId)
+    const daFilter = directAttackFilter(state, pid, inst)
+    // F2（BS39-004）：この効果でアルティメットを指定したとき、バトル中 BP+数値（通常のアルティメットによるブロックでは発動しない）
+    const bonus = getCard(target.cardId).type === "ultimate" ? daFilter?.bpBonusOnUltimateTarget : undefined
+    if (bonus !== undefined && bonus > 0) {
+        recordTimed(state, {
+            content: [{ type: "bp", amount: bonus }],
+            target: { kind: "instance", instanceId: inst.instanceId },
+            until: "battle",
+            ownerPid: pid,
+            sourceInstanceId: inst.instanceId,
+            sourceCardId: inst.cardId,
+            sourceType: card.type,
+        })
+        log(state, `${card.name}はアルティメットを指定してアタックしたため、このバトルの間、BP+${String(bonus)}！`)
+    }
+    // F1（BSC26-015）：この効果で最もBPの高い相手のスピリット（同値複数可）を指定したとき、バトル中 BP+数値
+    const highestBonus = daFilter?.bpBonusOnHighestBpTarget
+    if (
+        highestBonus !== undefined &&
+        highestBonus > 0 &&
+        oppPlayer.field.spirits.some((s) => s.instanceId === target.instanceId)
+    ) {
+        const maxBp = Math.max(...oppPlayer.field.spirits.map((s) => effectiveBp(state, oppPid, s)))
+        if (effectiveBp(state, oppPid, target) >= maxBp) {
+            recordTimed(state, {
+                content: [{ type: "bp", amount: highestBonus }],
+                target: { kind: "instance", instanceId: inst.instanceId },
+                until: "battle",
+                ownerPid: pid,
+                sourceInstanceId: inst.instanceId,
+                sourceCardId: inst.cardId,
+                sourceType: card.type,
+            })
+            log(state, `${card.name}は最もBPの高い相手のスピリットを指定してアタックしたため、このバトルの間、BP+${String(highestBonus)}！`)
+        }
+    }
+}
+

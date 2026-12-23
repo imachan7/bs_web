@@ -1317,6 +1317,9 @@
     "id": "SD28-X02-e1",
     "kind": "freeSummonFromHandOnOwnSummoned",
     "when": "ultimateSummoned",
+    "zones": [
+     "hand"
+    ],
     "levels": null
    },
    {

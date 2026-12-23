@@ -198,6 +198,5 @@ export function resolveBlockDeclared(
 export function presentAtDeclare(state: GameState): string[] {
     return (["p1", "p2"] as PlayerId[]).flatMap((pid) => [
         ...fieldInstanceIdsOf(state, pid),
-        ...state.players[pid].field.magics.map((x) => x.instanceId),
     ])
 }

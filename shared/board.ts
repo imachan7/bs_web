@@ -17,7 +17,9 @@ import type {
     Phase,
     PlayerId,
     TimedRecord,
+    SummonThisTurnRecord,
 } from "../server/src/type"
+import type { MonthDay } from "./rules/dateRange"
 
 export interface BoardPlayer {
     id: PlayerId
@@ -48,15 +50,18 @@ export interface BoardPlayer {
     // バーストをセットしているか（docs/design/BURST.md）。**公開情報**（伏せてあるか否かは両者に見える）。
     // カードの中身（PlayerState.burst / PlayerView.burst）は隠匿情報のためここには置かない
     burstSet: boolean
+    burstSetThisTurn?: boolean
     onceByNameUsed?: Record<string, number>
     onceByNameUsedCount?: Record<string, { turn: number; count: number }>
     payAssistUsedThisTurn?: string[] // payAssistByExhaust の oncePerTurn の消費記録（発生源の instanceId）
+    lifeGuardTurnTotalUsed?: Record<string, number> // lifeGuard per:"turnTotal" の消費記録（効果の id）
     tempHandKeywordGrants?: { cardId: string; keyword: Keyword }[]
     // ソウルコアの居場所（26系。公開情報。コア数値には含まれない。docs/design/SOULCORE.md）
     soulCore?: SoulCoreLocation | null
 }
 
 export interface Board {
+    matchDate: MonthDay // 期間つきの効果（dateRange）が読む。サーバーの GameState と画面の GameView が同じ値を持つ
     turn: number
     turnPlayer: PlayerId
     phase: Phase
@@ -72,6 +77,7 @@ export interface Board {
     ownSpiritDestroyedByOwnEffectColors?: Partial<Record<PlayerId, Color[]>> // selfSummonCost.condition.ownEffectDestroyedOwnSpirit（破壊は公開情報）
     selfSummonCostUsedNames?: Partial<Record<PlayerId, string[]>> // selfSummonCost.oncePerTurnName：このターンに注記のコストで召喚したカード名
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // selfSummonCost.condition.ownMagicUsedThisTurn をクライアントの軽減計算も読む（使用済みマジックは公開情報）
+    summonsThisTurn?: Partial<Record<PlayerId, SummonThisTurnRecord[]>> // このターンに召喚したカードの記録（#1812。ターンに1枚しか召喚できない制限を画面とサーバーで同じに数える）
     oncePerStepMagicFreeUsed?: string[] // magicFreeGrant.oncePerStep：このステップに無償化を使い切った発生源の instanceId（ステップ終了でリセット）
     keishoExcludedCardIds?: string[] // 直近の召喚・マジック使用の《継召》で除外したカード（除外は公開の出来事。ownKeishoExcludedTeamAtLeast の判定材料。#1529）
     // pay 成立判定（shared/rules/payResolve.ts）が読む公開情報（#1529 PR2）。
@@ -84,6 +90,7 @@ export interface Board {
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（使用済みは公開情報）
     coreGainCountThisTurn?: Record<PlayerId, number> // coreGainCap の累計（置いたコア数は公開の出来事から数えられる）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // symbolWhenSummoning.opponentSpiritVanishedThisTurn をクライアントの軽減計算も読む
+    handUseDenials?: Record<string, string> // 手札・手元の使い方ごとの、コア支払い以外の使用不可理由（viewFor が本人にだけ載せる）
     players: Record<PlayerId, BoardPlayer>
 }
 

@@ -7,11 +7,11 @@ import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../sha
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
-import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
-import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword, isMagicCard } from "../../../../shared/rules"
+import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { handGainDenial } from "../handGate"
 import { recordDrawn, recordMoved } from "../record"
@@ -152,7 +152,10 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): vo
                 target.trashCards.push(cardId)
                 recordMoved(state, [cardId])
                 log(state, `${target.name}は${zone === "hand" ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
-                if (zone === "hand") tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+                if (zone === "hand") {
+                    notifyHandDiscardedByEffect(state, targetPid, 1)
+                    tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+                }
             }
         }
     }
@@ -197,7 +200,10 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): vo
         target.trashCards.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${target.name}は${fromHand ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
-        if (fromHand) tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+        if (fromHand) {
+            notifyHandDiscardedByEffect(state, targetPid, 1)
+            tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+        }
         left--
     }
 }
@@ -259,11 +265,7 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
         return
     }
     // F28（CP14-X22-3）：発生源の持ち主のバーストは破棄されない（自分の効果でも相手の効果でも）
-    if (hasGlobalConstraint(state, "noOwnBurstDiscard", (effect, sourcePid) =>
-        sourcePid === pid &&
-        (effect.phase === undefined || state.phase === effect.phase) &&
-        (effect.turn === undefined || effect.turn === "both" || (effect.turn === "own") === (sourcePid === state.turnPlayer)),
-    )) {
+    if (ownBurstDiscardBlocked(state, pid)) {
         recordMoved(state, [])
         log(state, `${sourceName}：${player.name}のバーストは破棄されなかった。`)
         return
@@ -413,6 +415,7 @@ function discardHandDownToOrLess(
         recordMoved(state, [cardId])
         log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
         queueHandReduced(state, targetPid, 1)
+        notifyHandDiscardedByEffect(state, targetPid, 1)
         tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
         if (target.hand.length > 0) {
             const next: Extract<DiscardAction, { downToOrLess: number }> = {
@@ -490,6 +493,7 @@ function discardHandDownToOrLess(
     recordMoved(state, discardedIds)
     log(state, `${target.name}は手札「${discarded.join("、")}」を破棄した。`)
     queueHandReduced(state, targetPid, discardedIds.length)
+    notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
 }
 
 function discardHand(ctx: ActionCtx, action: DiscardAction): void {
@@ -552,6 +556,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             target.hand = []
             log(state, `${target.name}は手札${ids.length}枚をすべて破棄した。`)
             queueHandReduced(state, targetPid, ids.length)
+            notifyHandDiscardedByEffect(state, targetPid, ids.length)
             for (const id of ids) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
             return
         }
@@ -579,6 +584,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, targetPid, 1)
+            notifyHandDiscardedByEffect(state, targetPid, 1)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             // count が2以上（BS32-053-2「カード2枚を破棄する」）は、残りを手札へ戻した上で
             // もう一度見て選ぶ。手札が count 未満ならある分だけになる。
@@ -614,6 +620,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, targetPid, 1)
+            notifyHandDiscardedByEffect(state, targetPid, 1)
             // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             return
@@ -657,6 +664,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             }
             log(state, `${target.name}は手札「${discardedRandom.join("、")}」をランダムに破棄した。`)
             queueHandReduced(state, targetPid, discardedIds.length)
+            notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
             return
         }
         // chooserIsSource：効果文が「自分は相手の**手札すべてを見て**、その中の◯◯カード1枚を破棄する」。
@@ -702,7 +710,10 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
                 tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             }
             recordMoved(state, discardedIds)
-            if (discardedIds.length > 0) queueHandReduced(state, targetPid, discardedIds.length)
+            if (discardedIds.length > 0) {
+                queueHandReduced(state, targetPid, discardedIds.length)
+                notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
+            }
             return
         }
         if (state.interactiveTargets) {
@@ -768,6 +779,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             `${target.name}は手札「${discarded.join("、")}」を破棄した。`,
         )
         queueHandReduced(state, targetPid, discardedIds.length)
+        notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
         return
 }
 
@@ -797,6 +809,7 @@ const randomOpponentHandMagicDiscardHandler: ActionHandler<"randomOpponentHandMa
         target.trashCards.push(cardId)
         log(state, `${sourceName}：${target.name}の手札から内容を見ないで選んだ「${getCard(cardId).name}」はマジックカードだったため破棄した。`)
         queueHandReduced(state, opp, 1)
+        notifyHandDiscardedByEffect(state, opp, 1)
         // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
         tryFreeSummonOnHandDiscard(state, opp, cardId, srcType, owner)
     } else {
@@ -839,12 +852,14 @@ const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> =
             ownerPlayer.hand.splice(ownerIdx, 1)
             ownerPlayer.trashCards.push(ownerCardId)
             queueHandReduced(state, owner, 1)
+            notifyHandDiscardedByEffect(state, owner, 1)
             log(state, `${ownerPlayer.name}は手札「${getCard(ownerCardId).name}」を破棄した。`)
         }
         if (oppIdx !== undefined && oppCardId !== undefined) {
             oppPlayer.hand.splice(oppIdx, 1)
             oppPlayer.trashCards.push(oppCardId)
             queueHandReduced(state, opp, 1)
+            notifyHandDiscardedByEffect(state, opp, 1)
             log(state, `${oppPlayer.name}は手札「${getCard(oppCardId).name}」を破棄した。`)
         }
         if (ownerCardId === undefined && oppCardId === undefined) {

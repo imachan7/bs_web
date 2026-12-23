@@ -4334,7 +4334,11 @@
     ],
     "constraint": {
      "type": "attackOncePerTurnBySymbolCount",
-     "symbolCount": 2
+     "symbolCount": 2,
+     "compare": "exact",
+     "kinds": [
+      "spirit"
+     ]
     }
    },
    {
@@ -4810,6 +4814,9 @@
       0,
       1,
       4
+     ],
+     "kinds": [
+      "spirit"
      ]
     }
    },

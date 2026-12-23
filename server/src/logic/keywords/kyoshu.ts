@@ -1,5 +1,5 @@
 // 【蹴撃】の判定
-import { entryActive } from "../../../../shared/rules/effectStop"
+import { combinedGateOk, entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard } from "../GameState"
@@ -35,6 +35,8 @@ export function kyoshuLimitOf(state: GameState, owner: PlayerId, self: CardInsta
                 e.kind === "keyword" &&
                 e.keyword === "kyoshu" &&
                 effectActiveAtLevel(e.levels, srcLevel) &&
+                // 右合体時・左合体時は、その側に合体しているホストだけ（SJ16-12）
+                (src === self || combinedGateOk(state, owner, src, e, self)) &&
                 // ブレイヴ側の hostKinds は合体先の種別が合うときだけ数える（spiritHasKeyword の合流と同じ読み。Q20486）
                 (src === self || e.hostKinds === undefined || e.hostKinds.includes(hostKindOf(state, owner, self))),
         )

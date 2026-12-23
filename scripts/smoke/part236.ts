@@ -10,12 +10,18 @@
 //   onMilledFromDeck 2件 デッキから破棄されたとき自分をコストなしで使う3枚のうち2枚が未検証
 //   targetRedirect（includes:"bothSides"） 1件  BS06-086 開かれし魔導書（BS02-087 封印された魔導書だけが通っていた）
 //   freeSummonFromHandOnDiscardedByOpponent 1件  BS09-025 忍者サルトベ
-//   freeSummonFromHand（ownLifeLost） 1件          BS09-035 巨獣皇スミドロード（条件つきの成立側が未検証）
+//   freeSummonFromHandOnLifeDamaged 1件          BS09-035 巨獣皇スミドロード（条件つきの成立側が未検証）
 //   bofuChooserSelf 1件   BS09-060 緑翼の大樹Lv2
 //   magicNegateTurnOverrideGrant 1件  BS09-077 アイスバーグ
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { millDeck, resolveMagic, tryFreeSummonOnHandDiscard, fireFieldEventTriggers } from "../../server/src/logic/EffectModules"
+import { millDeck, resolveMagic, tryFreeSummonOnHandDiscard } from "../../server/src/logic/EffectModules"
+import { fireFieldEventTriggers } from "../../server/src/logic/fieldEventTriggers"
+
+// 自分のライフが相手のスピリットによって減ったあとの誘発（手札の「ライフが減ったとき召喚できる」を含む）
+function tryHandFreeSummonOnLifeDamaged(s: GameState, pid: PlayerId): void {
+    fireFieldEventTriggers(s, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: pid === "p1" ? "p2" : "p1", kind: "attack", sourceType: "spirit" } })
+}
 import { findBothSidesRedirectSource } from "../../server/src/logic/triggers"
 
 function base(seed: string, colors: { p1: string; p2: string } = { p1: "white", p2: "red" }): GameState {
@@ -166,7 +172,7 @@ console.log("=== BS09-035 巨獣皇スミドロード：ライフが3以下で�
     s.phase = "attack"
     s.players.p1.life = 3 // 条件：自分のライフが3以下
     s.players.p1.hand = [cardId]
-    fireFieldEventTriggers(s, "p1", "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, causeType: "spirit", lifeLossCause: { pid: "p2", kind: "attack" } })
+    tryHandFreeSummonOnLifeDamaged(s, "p1")
     assert(
         s.players.p1.field.spirits.some((x) => x.cardId === cardId),
         "ライフ3以下なら手札からコストを支払わずに召喚される",
@@ -179,7 +185,7 @@ console.log("=== BS09-035 巨獣皇スミドロード：ライフが3以下で�
     high.phase = "attack"
     high.players.p1.life = 4
     high.players.p1.hand = [cardId]
-    fireFieldEventTriggers(high, "p1", "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, causeType: "spirit", lifeLossCause: { pid: "p2", kind: "attack" } })
+    tryHandFreeSummonOnLifeDamaged(high, "p1")
     assert(high.players.p1.hand.includes(cardId), "ライフ4では召喚されない（condition.ownLifeAtMost）")
 }
 

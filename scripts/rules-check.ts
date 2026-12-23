@@ -18,7 +18,7 @@ const OK = path.join(__dirname, "../docs/design/rules-check-ok.json")
 const TYPE: Record<string, string> = { スピリット: "spirit", マジック: "magic", アルティメット: "ultimate", ブレイヴ: "brave", ネクサス: "nexus" }
 // 処理順の表の行頭の節ID。001-1（裸）・X01-1・CP01-1・XX01-1（弾の頭つき）・SD31-001-1（カード番号まで書いた形）を受ける。
 // unit-packet.ts と同じものを使う（片方だけ直ると、表にある行を片方の道具が落とす食い違いになるため）
-export const PLAN_ROW_ID = /^\| *((?:[A-Z]*\d+-)?[0-9X]+-\d+|[A-Z]+\d+-\d+) *\|/
+export const PLAN_ROW_ID = /^\| *((?:[A-Z]*\d+-)?[0-9X]+-\d+|[A-Z]+\d+-\d+[A-Z]?-\d+|[A-Z]+\d+-\d+) *\|/
 
 function loadRules(file: string = RULES): { rules: Rule[]; untagged: number[] } {
     const rules: Rule[] = []

@@ -1,7 +1,8 @@
 // smoke パート1543（時代ごとの禁止・制限の仕組み。#1468・設計は docs/design/BANLIST_ERA.md）
 // 判定（checkRegulation）・デッキ検証・レシピ指定・待ち行列の分離・おまかせ抽選の絞り込みを見る
 import { assert, getCard, validateDeckCards } from "./helpers"
-import { ALL_CARDS } from "../../server/src/logic/GameState"
+import { ALL_CARDS, CARD_DB } from "../../server/src/logic/GameState"
+import { setCardLookup } from "../../shared/cardDb"
 import { resolveDeckSpec } from "../../server/src/matchSetup"
 import { MatchQueue } from "../../server/src/roomManager"
 import { MatchTickets } from "../../server/src/matchTickets"
@@ -21,7 +22,9 @@ const CLOAK = "BS01-141" // インビジブルクローク（剣刃編＝第11�
 const KERURU = "BS02-063" // 冥犬ケルル・ベロス（制限なしだけの禁止。改定の一覧には無い）
 const LATER = "BS31-001" // ムシャトカゲ（烈火伝編）
 const AFTER = "PB14-X01" // シーズグローリー（十二神皇編より後）
-const OTHER = "LM15-01" // ジンライイクサトカゲ（時代区分に入らない）
+const OTHER = "ZZ99-01" // 編の決まっていない番号の仮のカード（収録済みのカードは全部どれかの編に入る。part1388）
+setCardLookup(getCard) // 先に走ったパートが画面側の引き当てに差し替えていても、仮のカードを引けるようにする
+CARD_DB.set(OTHER, { ...getCard("BS01-001"), cardId: OTHER })
 const TOKEN = "BS22-T001" // 分身スピリット（トークン）
 const KENJIN: Regulation = { from: null, to: 3, banlist: true } // 剣刃編まで・禁止制限あり
 const NONE: Regulation = { from: null, to: null, banlist: false }

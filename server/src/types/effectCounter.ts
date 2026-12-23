@@ -47,6 +47,7 @@ export type EffectCounter =
     | "lastTargetCount" // 直前に記録した個体（recordTargets）の数。exhaustOwnNexuses が実際に疲労させたネクサスの数（26RBS02-073）
     | "lastDestroyedCount" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた体数。0体なら0（logic/record.ts。復活して残った個体は数えない）
     | "lastDestroyedSymbols" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた個体のシンボル数合計（合体ブレイヴ・究極シンボル込み。BS34-X06-2）
+    | "lastDestroyedLevel" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた個体の破壊直前のLv合計（BS38-069-1）
     | "lastMoved" // 直前に動いたカードの枚数（logic/record.ts）
     | "lastNexusCost" // 直前に破壊した自分のネクサスの印刷コスト（26RSD06-013「破壊したネクサスのコスト1につき」。lastCost は続く破壊で lastMoved が書き換わるので別に持つ）
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）
@@ -81,6 +82,7 @@ export type EffectCounter =
     | "battlingOpponentCombinedSymbols" // 器YC：selfが参加している現在のバトルの相手側（state.battle.attacker/blockerInstanceId）が**合体スピリットのときだけ**そのシンボル数（instanceSymbolCount）、合体していない相手や非バトル中は0（BS12-036星犬ポメラン：「バトルしている相手の合体スピリットのシンボル1つにつき」）
     | "battlingOpponentSymbols" // battlingOpponentCombinedSymbolsの合体限定を外した版：selfが参加している現在のバトルの相手側のシンボル数（instanceSymbolCount）。合体していなくても数える。非バトル中は0（BS13-056ホーク・ブレイカー【合体時】：「バトルしている相手のスピリットのシンボル1つにつき」）
     | "blockerCost" // 現在のバトルのブロッカーのコスト。ブロッカーがフィールドにいなければ0（PX13）
+    | "attackerCost" // 現在のバトルのアタッカーのコスト。アタッカーがフィールドにいなければ0（BS38-047-1。F18）
     | { lastVanished: TargetFilter & { hadSoulCore?: boolean } } // 直前の removeCores で消滅待機になった個体のうち絞り込みに合う数（「この効果で消滅したアルティメット1体につき」。今の状態で絞る。hadSoulCore は消滅時点の待機控え waiting.soulCoreAtLeave で判定。BSC20-X02-1）
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手のスピリットの数
     | { ownTrashCards: CardPick } // 自分のトラッシュで pick に合うカードの枚数（26系「自分のトラッシュに系統：「瞳剣」を持つマジックカードが2枚以上あるなら」）
@@ -90,6 +92,7 @@ export type EffectCounter =
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数
     | { ownSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの数（declare の then の中なら declared を書ける）
     | { distinctNameSpirits: TargetFilter } // 両方の場のスピリットのうち、絞り込みに合うもののカード名の種類数（同名は場をまたいでも1種類）。持ち主の書かれていない範囲は両陣営（CONFIRMED_RULES 88行）
+    | { ownDistinctNameSpirits: TargetFilter } // 自分の場のスピリットのうち、絞り込みに合うもののカード名の種類数（同名は1種類。BS38-012-2）
     | { ownFamily: string | string[] } // 配列＝いずれかの系統でOR（BS10-X02双魚賊神ピスケガレオン：「光導」/「星魂」）
     | { ownNameIncludes: string }
     | { anyNameIncludes: string } // 両陣営のフィールドでカード名にこの文字列を含むスピリット数（ownNameIncludesの両陣営版。BS06アルカナナイト・ヘクス：修飾なしの「スピリット」）
@@ -118,8 +121,9 @@ export type EffectCounter =
     | "uTriggerHits" // 【Uトリガー】の中でヒットした札の枚数（uTriggerStart が action.count に書き換えて運ぶ）
     | "eventSubjectCost" // 出来事の主体（破壊されたスピリット）の場を離れる直前のコスト。適用の直前に eventInfo.costs[0] で discard の count へ書き換える（withEventSubjectCost。P14-06）
     | "openedCostTotal" // その【フレンド】【増食】の解決でオープンしたカードの印刷コスト合計（Q5919：3と4なら7）。適用の直前に eventInfo.openedCostTotal で count／filter の maxCostAsOpenedTotal へ書き換える（withOpenedCostTotal。#1567）
-    | "lifeReducedThisEvent" // そのライフ減少の出来事で減ったライフの数。適用の直前に eventInfo.lifeReduced で draw の count へ書き換える（withLifeReducedCount。BS24-090）
+    | "lifeReducedThisEvent" // そのライフ減少の出来事で減ったライフの数。適用の直前に eventInfo.lifeReduced で count へ書き換える（withLifeReducedCount。draw＝BS24-090・placeCores＝LM16-05-2）
     | "coresGainedThisEvent" // そのボイドからのコア増加の出来事で増えたコアの数。適用の直前に増えた数で count へ書き換える（withCoresGainedCount。BS33-020）
     | "uTriggerHitCardCost" // 【Uトリガー】の中でヒットした札の印刷コストの合計（uTriggerHitEffects が action.count に書き換えて運ぶ。「コスト1につき」BS24-058）
+    | "uTriggerAttackerCost" // 【トリガーカウンター】の中でUトリガーを発揮したアルティメットのコスト（withCounterHitCost が action.count に書き換えて運ぶ。「コスト1につき」BS39-RV020）
     | { kidoBurstRemovedOpponentSpirits: true | string } // 起導で発動したバースト効果で消滅/破壊が確定した相手スピリット数（true は起導の入口で trackId 文字列へ束縛して運ぶ。BSC21-X01-2）
     | "destroyedThisBattle" // このバトル中に自分の効果または自分のBP比べで破壊され実際にトラッシュへ置かれたスピリット/アルティメットの総数（BattleState.destroyedBattlersBy。BS39-X01【炎走破】）

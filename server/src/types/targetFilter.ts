@@ -36,6 +36,7 @@ export interface TargetFilter {
     level?: number[] // currentLevel がこれに含まれる
     minLevel?: number // currentLevel がこれ以上（levelの完全一致とは別軸。BS13-023マウンテン・セイカイLv1-3：「Lv2以上の自分のスピリットすべて」）
     keyword?: Keyword | Keyword[] // 配列はOR。 指定キーワード持ち（一時付与・継続付与も考慮）
+    keywordNameContains?: string // 効果名（キーワード名）にこの文字列を含む効果を持つ（BS38 F10：Q6154・Q6171・Q6173。《神速封印》等の派生名も含め、通常《封印》とは区別する）
     vanilla?: boolean // true＝効果の記述を持たない／false＝持つ
     minSymbols?: number // シンボル数がこれ以上
     symbolCount?: number // シンボル数が**これと完全一致**（minSymbols＝以上とは別軸。「シンボル1つを持つ相手のスピリット」「シンボル2つを持つ相手の合体スピリット」。instanceSymbolCountで判定＝合体しているブレイヴのシンボルも数える。BS12初出）
@@ -48,6 +49,7 @@ export interface TargetFilter {
     cores?: number // 実際に置かれているコア数がこれと一致する（BS05ドラグノ爆弾兵：コア1個）
     minCores?: number // 実際に置かれているコア数がこれ以上
     originallyNexus?: true // カードデータの種別がネクサスの個体だけ（いまスピリットとして扱われているネクサス。26RBS02-X18「本来はネクサスの自分のスピリット」）
+    imajinOnly?: true // 異魔神ブレイヴだけ（braveSlots の有無＝isImajinBrave で判定。系統を書き換えられても維持される。Q29235・BS38-RVX06）
     maxCores?: number // 実際に置かれているコア数がこれ以下（cores＝完全一致とは別軸。BS03水龍王リヴァイア：コアが3個以下）
     uncombined?: true // **合体していない**スピリットだけ（instIsCombined が false。BS11-X04 宝瓶神機アクア・エリシオン＝リフレッシュステップで1体しか回復できない対象）
     notHeavyRested?: true // 重疲労状態ではない
@@ -96,6 +98,7 @@ export interface TargetFilter {
     sameCostAsAnyLast?: true // 直前に動いたカード群（logic/record.ts）のどれかと同じコスト（normalizeFilter が cost.in に畳む。BSC24-040-1）。記録が空なら対象なし
     maxCostAsLast?: true // 直前に動いたカードの先頭のコスト以下（sameCostAsLast の以下版）。記録が空なら対象なし
     maxCostAsOpenedTotal?: true // その【フレンド】【増食】の解決でオープンしたカードのコスト合計以下（BS36-047。Q5919）。ownKeywordResolved の発火時に bindEventAction が cost.max へ束縛する。束縛されずに normalizeFilter へ来たら対象なし（#1567）
+    maxCostAsBurstEvent?: true // 発動したバーストのカードのコスト以下（BS38-044-2。F17）。ownBurstActivated の発火時に bindEventAction が eventInfo.burstCost を cost.max へ束縛する。束縛されずに normalizeFilter へ来たら対象なし
     maxCostAsPaid?: true // 払ったスピリットの合計コスト以下（pay が払う個体の値へ置き換えてから読む。bindPaidValues）。CardPick 側も同名で読む（activateBurstIgnoringCondition の filter）
     sameColorAsPaid?: true // 払ったスピリットの色（合体中はブレイヴ込み）を1色でも共有する（pay が置き換える。CardPick 側も同名で読む）
     maxCostAsEventTarget?: true // イベント対象のコスト以下（sameCostAsEventTarget の以下版）
@@ -144,4 +147,5 @@ export interface TargetFilter {
     highestBp?: true // 候補の中で実効BPが最も高いものだけ（同値が複数なら対象選択で使い側が選ぶ。destroy の相手側プールで解決）
     highestLevel?: true // 候補の中で現在Lvが最も高いものだけ（同Lvが複数なら対象選択で使い側が選ぶ。exhaust の相手側プールで解決）
     highestCost?: true // 候補の中でコスト（合体・増減込み）が最も高いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F26・BS35-X06-3）
+    lowestCost?: true // 候補の中でコスト（合体・増減込み）が最も低いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F19・BS38-059-1）
 }

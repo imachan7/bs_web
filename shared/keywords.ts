@@ -91,6 +91,8 @@ export const KEYWORD_REGISTRY = {
     // 挙動は step（step:"each", beforeStepAction:true）の removeCores（Q5937〜Q5939）
     jubaku: { label: "呪縛", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" } },
     jugeki: { label: "呪撃", grant: "engine", vfx: { caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" } },
+    // 挙動は step（step:"each", beforeStepAction:true）の return（Q12084）
+    juka: { label: "呪歌", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時に相手をデッキ下へ", color: "#B57AE0", style: "curse" } },
     // 実挙動は revive.ts が保持判定で合成（#1274）
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
@@ -130,6 +132,8 @@ export const KEYWORD_REGISTRY = {
     // 【連鎖】とは別枠（Q16785・Q28126・Q5642）
     rokutenRensha: { label: "六天連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" } },
     seimei: { label: "聖命", grant: "paired", vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
+    // BSC28-X03。挙動は constraintGrant の condition ownDistinctTeamSpiritsAtLeast
+    shikiRensa: { label: "詩姫連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "異なるチームで連鎖", color: "#E0679A", style: "chain" } },
     // 挙動は fieldEvent（anySpiritAttacked）の timedEffect blockCost lifeCoreToVoid（Q6284）
     shingeki: { label: "神撃", grant: "labelOnly", labeled: true, vfx: { caption: "ライフ1個ボイドでブロック", color: "#8A4FBF", style: "clash" } },
     // 本体は mustBlockGrant／opponentMustBlock（付与分も含め spiritHasLabeledKeyword で判定）
@@ -154,6 +158,8 @@ export const KEYWORD_REGISTRY = {
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
     soulSoku: { label: "ソウル神速", grant: "labelOnly", vfx: { caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" } },
+    // 印刷の【スピリットソウル】は kind:"symbolWhenSummoning" で表す（ここは付与分だけ。P16-13。読むのは cost.ts の activeSummoningSymbolEffects）
+    spiritSoul: { label: "スピリットソウル", grant: "engine", vfx: { caption: "アルティメット召喚時にシンボル追加", color: "#E6A635", style: "soul" } },
     // 26系。起動効果（activated）の keyword ラベル
     suiryu: { label: "水流", grant: "labelOnly", labeled: true, vfx: { caption: "蒼海効果発動", color: "#3286CC", style: "crush" } },
     // BS25。【装甲】とは別枠（KEYWORD_INCLUDES に入れない）。アルティメット効果も防ぎ、ブレイヴ効果は防がない（2026-12-04 ユーザー確認）

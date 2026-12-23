@@ -59,7 +59,7 @@ import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
 import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
-import { currentRecordScope, lastMovedOf, recordDestroyedCount, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
+import { currentRecordScope, lastDestroyedLevelOf, lastMovedOf, recordDestroyedCount, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
 
 // このファイルの候補集めはすべて「破壊する対象」。破壊待機状態のスピリットはそこからさらに破壊されない（TIMING_CHART §1.5）ので外す
 const pickEnemyCandidates: typeof pickEnemyCandidatesIncludingPending = (state, targetPid, maxBp, extraPredicate = () => true, ...rest) =>
@@ -95,7 +95,7 @@ function applyDestroyFilterBonuses(
     const filter: ResolvedTargetFilter = { ...raw }
     const numericMaxBp = typeof raw.maxBp === "number"
     const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
-    if (filter.maxBp !== undefined) {
+    if (filter.maxBp !== undefined && numericMaxBp) {
         filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
         if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
             filter.maxBp += uTriggerDestroyBpBonusOn(state, srcInst)
@@ -108,6 +108,61 @@ function applyDestroyFilterBonuses(
         if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
     }
     return { filter, ignoreSuperArmor }
+}
+
+export function enemyDestroyCandidatesForPay(
+    state: GameState,
+    owner: PlayerId,
+    selfInstanceId: string | undefined,
+    action: Extract<EffectAction, { type: "destroy" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+): CardInstance[] {
+    const opp = opponentOf(owner)
+    const srcInst = selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined
+    const srcCardId = srcInst?.cardId
+    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+    // 使用可否の判定でも解決時と同じく maxCostPer を cost.max に足す（足さないと対象なし扱いになる。BS18-083）
+    if (action.filter?.maxCostPer && filter.cost?.max !== undefined) {
+        filter.cost = { ...filter.cost, max: filter.cost.max + action.filter.maxCostPer.amount * countEffectCounter(state, owner, null, action.filter.maxCostPer.counter, srcType) }
+    }
+    if (action.filter?.sameLevelAsSource) {
+        const src = selfInstanceId ? [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId) : undefined
+        if (!src) return []
+        filter.level = [currentLevel(src).level]
+    }
+    // ソウルコアの置き先の実効BP以下（BS32-062-2）。normalizeFilter を通らないのでここで解決する。
+    // 束縛前の軸が残っていたら置き先が決まっていないので候補なし
+    if (action.filter?.maxBpOfPaidDestination || action.filter?.maxCostOfPaidSource || action.filter?.paidDestination) return []
+    if (action.filter?.maxBpOfInstance !== undefined) {
+        let bp: number | undefined
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const f = state.players[pid].field
+            const inst = [...f.spirits, ...f.ultimates, ...f.nexuses].find((x) => x.instanceId === action.filter!.maxBpOfInstance)
+            if (inst) bp = effectiveBp(state, pid, inst)
+        }
+        if (bp === undefined) return []
+        filter.maxBp = filter.maxBp === undefined ? bp : Math.min(filter.maxBp, bp)
+        delete filter.maxBpOfInstance
+    }
+    if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter)
+    // ハンドラと同じ「BP◯以下」「コスト◯以下」の閾値加算（destroyBpThresholdBonus）
+    const numericMaxBp = typeof action.filter?.maxBp === "number"
+    if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
+    const numericMaxCost = typeof action.filter?.cost?.max === "number"
+    if (filter.cost?.max !== undefined) {
+        const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
+        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
+    }
+    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
+    if (filter.maxBp !== undefined && (srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
+        filter.maxBp += uTriggerDestroyBpBonusOn(state, selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined)
+    }
+    // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
+    if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
+    const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
+    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "other", filter, ignoreSuperArmor)
+    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter, ignoreSuperArmor)
 }
 
 export function destroyCandidateCountForPay(
@@ -133,48 +188,7 @@ export function destroyCandidateCountForPay(
         }
         return ids.size
     }
-    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
-    // 使用可否の判定でも解決時と同じく maxCostPer を cost.max に足す（足さないと対象なし扱いになる。BS18-083）
-    if (action.filter?.maxCostPer && filter.cost?.max !== undefined) {
-        filter.cost = { ...filter.cost, max: filter.cost.max + action.filter.maxCostPer.amount * countEffectCounter(state, owner, null, action.filter.maxCostPer.counter, srcType) }
-    }
-    if (action.filter?.sameLevelAsSource) {
-        const src = selfInstanceId ? [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId) : undefined
-        if (!src) return 0
-        filter.level = [currentLevel(src).level]
-    }
-    // ソウルコアの置き先の実効BP以下（BS32-062-2）。normalizeFilter を通らないのでここで解決する。
-    // 束縛前の軸が残っていたら置き先が決まっていないので候補なし
-    if (action.filter?.maxBpOfPaidDestination || action.filter?.maxCostOfPaidSource || action.filter?.paidDestination) return 0
-    if (action.filter?.maxBpOfInstance !== undefined) {
-        let bp: number | undefined
-        for (const pid of ["p1", "p2"] as PlayerId[]) {
-            const f = state.players[pid].field
-            const inst = [...f.spirits, ...f.ultimates, ...f.nexuses].find((x) => x.instanceId === action.filter!.maxBpOfInstance)
-            if (inst) bp = effectiveBp(state, pid, inst)
-        }
-        if (bp === undefined) return 0
-        filter.maxBp = filter.maxBp === undefined ? bp : Math.min(filter.maxBp, bp)
-        delete filter.maxBpOfInstance
-    }
-    if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter).length
-    // ハンドラと同じ「BP◯以下」「コスト◯以下」の閾値加算（destroyBpThresholdBonus）
-    const numericMaxBp = typeof action.filter?.maxBp === "number"
-    if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
-    const numericMaxCost = typeof action.filter?.cost?.max === "number"
-    if (filter.cost?.max !== undefined) {
-        const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
-        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
-    }
-    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
-    if (filter.maxBp !== undefined && (srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
-        filter.maxBp += uTriggerDestroyBpBonusOn(state, selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined)
-    }
-    // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
-    if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
-    const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
-    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "other", filter, ignoreSuperArmor).length
-    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter, ignoreSuperArmor).length
+    return enemyDestroyCandidatesForPay(state, owner, selfInstanceId, action, srcColors, srcType).length
 }
 
 // コストの破壊（asCost）では、破壊されないネクサスは候補にならない。効果の破壊では候補に残す（Q1711）
@@ -217,15 +231,22 @@ function distinctOpponentTrashMagicColors(state: GameState, opp: PlayerId): numb
 // 「残り N 体」を再開フレームに積むときは体数を固定する（countCounter を再開のたびに数え直さない）。
 // append を付けたものは分割再開の継続（lastMoved に追記する。この効果で破壊した分が選択の中断で消えないように）
 function fixedCount(a: DestroyAction, count: number, append = false): DestroyAction {
+    if (a.keepOne) throw new Error("fixedCount: keepOne は非対応")
     const { countCounter: _counted, ...rest } = a
     return { ...rest, count, countPerOpponentTrashMagicColors: false, ...(append ? { recordAppend: true } : {}) }
 }
 
-// addBpSymbolsToSelf（SJ15-09-1）：破壊する個体の破壊した時点の実効BPとシンボルの内訳を、
+// addToSelf（SJ15-09-1・BS39-014-2）：破壊する個体の破壊した時点の実効BP・シンボルの内訳を、
 // 破壊バッチの after 引数へ載せて運ぶ。実際に破壊できたときだけ removal の後処理が self へ追加する
-function addBpSymbolsAfter(ctx: ActionCtx, action: DestroyAction, targetPid: PlayerId, target: CardInstance) {
-    if (!action.addBpSymbolsToSelf || !ctx.self) return {}
-    return { addBpSymbols: { bp: effectiveBp(ctx.state, targetPid, target), symbols: instanceSymbolMarks(target), selfInstanceId: ctx.self.instanceId } }
+function addToSelfAfter(ctx: ActionCtx, action: DestroyAction, targetPid: PlayerId, target: CardInstance) {
+    if (!ctx.self || !action.addToSelf) return {}
+    return {
+        addToSelf: {
+            ...(action.addToSelf === "bpAndSymbols" ? { bp: effectiveBp(ctx.state, targetPid, target) } : {}),
+            symbols: instanceSymbolMarks(target),
+            selfInstanceId: ctx.self.instanceId,
+        },
+    }
 }
 
 const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void => {
@@ -243,6 +264,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
         ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : {}),
+        ...(action.remainRestedIfFilter ? { remainRestedIfFilter: action.remainRestedIfFilter } : {}),
         ...(action.ifBraveRemained ? { braveRemainedAction: { actorPid: owner, action: action.ifBraveRemained, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } } : {}),
     }
     const marked = Object.keys(marks).length > 0
@@ -335,7 +357,12 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 return
             }
             const redirectedTo = action.picked?.redirectedTo
-            destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })), destroyContext, self ? { selfInstanceId: self.instanceId } : undefined)
+            destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })), destroyContext, {
+                ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
+                ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
+                ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
+                ...(self ? { selfInstanceId: self.instanceId } : {}),
+            })
             return
         }
         // 絞り込みは共通の TargetFilter に一本化（maxBp/keyword/cost と、self相対BP＝
@@ -373,14 +400,15 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 filter.minBp = highest
             }
         }
-        // highestCost（F26。BS35-X06-3「最もコストの高い相手のスピリット1体を破壊する」）：候補の扱われている
-        // コスト（合体ブレイヴ・増減・alsoCost 込み）の最大値を cost:{ min, max } へ解決する。
-        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る
-        if (filter !== SELF_REQUIRED && action.filter?.highestCost) {
+        // highestCost／lowestCost（「最もコストの高い／低い相手のスピリット1体を破壊する」。BS35-X06-3・BS38-059-1）：
+        // 候補の扱われているコスト（合体ブレイヴ・増減・alsoCost 込み）の最大値・最小値を cost:{ min, max } へ解決する。
+        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る（Q19465）
+        if (filter !== SELF_REQUIRED && (action.filter?.highestCost || action.filter?.lowestCost)) {
             const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             if (pool.length > 0) {
-                const highest = pool.reduce((m, s) => Math.max(m, ...instAllCosts(s)), -1)
-                filter.cost = { ...(filter.cost ?? {}), min: highest, max: highest }
+                const costs = pool.flatMap(instAllCosts)
+                const edge = action.filter.highestCost ? Math.max(...costs) : Math.min(...costs)
+                filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
             }
         }
         if (filter === SELF_REQUIRED) {
@@ -438,7 +466,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             }
             // drawPerDestroyed（BS11-006）は「実際に破壊できた数」を数える必要があるので、
             // 数え方と中断の扱いを持っている destroyTargetsBatch を通す
-            if (action.drawPerDestroyed || action.millPerDestroyed || action.thenDrawFixed || action.addBpSymbolsToSelf) {
+            if (action.drawPerDestroyed || action.millPerDestroyed || action.thenDrawFixed || action.addToSelf) {
                 destroyTargetsBatch(
                     state,
                     owner,
@@ -448,7 +476,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                         ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                         ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
                         ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
-                        ...addBpSymbolsAfter(ctx, action, found.pid, found.inst),
+                        ...addToSelfAfter(ctx, action, found.pid, found.inst),
                         ...(self ? { selfInstanceId: self.instanceId } : {}),
                     },
                 )
@@ -563,7 +591,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                 ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
                 ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
-                ...(passed.length === 1 ? addBpSymbolsAfter(ctx, action, findSpiritAny(state, passed[0]!)!.pid, findSpiritAny(state, passed[0]!)!.inst) : {}),
+                ...(passed.length === 1 ? addToSelfAfter(ctx, action, findSpiritAny(state, passed[0]!)!.pid, findSpiritAny(state, passed[0]!)!.inst) : {}),
                 ...(self ? { selfInstanceId: self.instanceId } : {}),
             },
         )
@@ -639,6 +667,59 @@ function destroyAllTargets(
         destroyTargetList(ctx, settled, action)
 }
 
+// 「1体を残し、それ以外すべてを破壊する」（F23。BS39-XX03・Q19482）。
+// 効果を受ける候補（破壊待機中は除外）から効果の使用者が残す1体を選び、残りの候補すべてを同時に破壊する。
+// 効果を受けない個体はそもそも候補に入らないため「残す1体」に指定できない
+function destroyKeepOneTargets(
+    ctx: ActionCtx,
+    action: Extract<EffectAction, { type: "destroy" }>,
+): void {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const list = destroyAllTargetList(ctx, action)
+    if (list === SELF_REQUIRED) {
+        log(state, `${sourceName}：BP参照元がいなかった。`)
+        return
+    }
+    const candidates = list
+        .map((t) => findSpiritAny(state, t.instanceId)?.inst)
+        .filter((inst): inst is CardInstance => inst !== undefined && !isTrashWaiting(inst))
+    if (candidates.length <= 1) {
+        log(state, `${sourceName}：残す1体以外の破壊対象がいなかった。`)
+        destroyTargetList(ctx, [], action)
+        return
+    }
+    let keptId: string | undefined =
+        action.choosing && targetInstanceId !== undefined && candidates.some((c) => c.instanceId === targetInstanceId)
+            ? targetInstanceId
+            : undefined
+    if (keptId === undefined) {
+        if (
+            tryInteractiveTargetChoice(
+                state,
+                owner,
+                self,
+                `${sourceName}：残す対象を1体選んでください`,
+                candidates,
+                { ...action, choosing: true },
+                null,
+            )
+        ) {
+            return
+        }
+        // 非対話（テスト・自動解決）は destroyDuplicateNames と同じく先頭側を残す
+        keptId = candidates[0]!.instanceId
+    }
+    const candidateIds = new Set(candidates.map((c) => c.instanceId))
+    const doomed = list.filter((t) => t.instanceId !== keptId && candidateIds.has(t.instanceId))
+    const extraAttempt =
+        typeof action.filter?.maxBp === "number" && destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, true, ctx.self?.cardId)
+            ? { ignoreSuperArmor: true as const }
+            : undefined
+    const settled = settleList(ctx, action, doomed, attemptOf(ctx, "destroy", "area", extraAttempt))
+    if (settled === null) return
+    destroyTargetList(ctx, settled, action)
+}
+
 // まとめた破壊。1体ごとに「復活しますか」で中断できる（中断したら destroyBatch フレームを積んで抜ける）
 export function destroyTargetList(
     ctx: ActionCtx,
@@ -649,6 +730,7 @@ export function destroyTargetList(
         if (batchTargets.length === 0) {
             recordDestroyedCount(state, 0)
             recordDestroyedSymbols(state, 0)
+            recordDestroyedLevel(state, 0)
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
@@ -733,6 +815,18 @@ const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"
 
 
 
+// ネクサスを1つ破壊し、壊れたら破壊する直前の Lv を「直前の破壊の Lv」に足す（カウンタ lastDestroyedLevel。BSC26-031-2）
+function destroyNexusRecorded(...args: Parameters<typeof destroyNexus>): boolean {
+    const [state, pid, instanceId] = args
+    const scope = currentRecordScope(state)
+    const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === instanceId)
+    const level = nexus === undefined ? 0 : currentLevel(nexus).level
+    const before = lastDestroyedLevelOf(state)
+    const ok = destroyNexus(...args)
+    if (ok) recordDestroyedLevel(state, before + level, scope)
+    return ok
+}
+
 const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>): void => {
     // suppressOnDestroy／suppressOwnEffects の印は、スピリット側（destroyHandler）と同じく、この破壊だけの context のコピーへ載せる。
     // ここを通らないと、ネクサス破壊では印が context へ届かない（F13③）
@@ -747,6 +841,8 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         return destroyNexusHandler({ ...ctx, destroyContext }, action)
     }
     const { state, owner, opp, self, sourceName, srcType, chosenOption, targetInstanceId } = ctx
+    // 選択からの再入（対象あり・持ち回りあり）では、それまでに壊した分を残す
+    if (targetInstanceId === undefined && action.nexusProgress === undefined && action.awaiting !== true) recordDestroyedLevel(state, 0)
         // side指定時は破壊対象の陣営を切り替える（省略時はopponent＝従来どおり。BS01バスターファランクス＝both。
         // "own"は自分側のネクサスだけが対象＝pay { cost: destroyNexus{side:"own"} } の器）
         const sides: PlayerId[] = action.side === "both" ? bothSidesPids(state, srcType) : action.side === "own" ? [owner] : [opp]
@@ -808,7 +904,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                 action.drawPerDestroyed && victim.pid === opp
                     ? { actorPid: owner, action: { type: "draw" as const, count: action.drawPerDestroyed } }
                     : undefined
-            if (destroyNexus(state, victim.pid, victim.n.instanceId, ctx.destroyContext, drawAfter)) {
+            if (destroyNexusRecorded(state, victim.pid, victim.n.instanceId, ctx.destroyContext, drawAfter)) {
                 recordMoved(state, [victim.n.cardId], scope)
             }
             return
@@ -819,7 +915,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             const pid = opp
             if (targetInstanceId !== undefined) {
                 const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === targetInstanceId)
-                if (nexus) destroyNexus(state, pid, nexus.instanceId, ctx.destroyContext)
+                if (nexus) destroyNexusRecorded(state, pid, nexus.instanceId, ctx.destroyContext)
                 else log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
                 return
             }
@@ -844,7 +940,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                 log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
                 return
             }
-            destroyNexus(state, pid, nexus.instanceId, ctx.destroyContext)
+            destroyNexusRecorded(state, pid, nexus.instanceId, ctx.destroyContext)
             return
         }
         // side:"own" の1つ破壊は持ち主が選ぶ。非対話は旧サクリファイスと同じくコア最少（同数は先頭）
@@ -875,7 +971,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                     return
                 }
                 const scope = currentRecordScope(state)
-                if (destroyNexus(state, owner, picked.instanceId, ctx.destroyContext)) {
+                if (destroyNexusRecorded(state, owner, picked.instanceId, ctx.destroyContext)) {
                     recordMoved(state, [picked.cardId], scope)
                     recordNexusCost(state, getCard(picked.cardId).cost, scope)
                 }
@@ -896,7 +992,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             // 破壊したネクサスを lastMoved に書く（「破壊したネクサスのコストと同じ枚数」＝カウンタlastCostが読む。060）
             const scope = currentRecordScope(state)
             const leftCost = instBaseCost(victim)
-            if (destroyNexus(state, owner, victim.instanceId, ctx.destroyContext)) {
+            if (destroyNexusRecorded(state, owner, victim.instanceId, ctx.destroyContext)) {
                 recordMoved(state, [victim.cardId], scope)
                 recordLeftCost(state, victim.cardId, leftCost, scope)
             }
@@ -929,7 +1025,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                     return
                 }
                 // 残り回数は破壊できたときだけ減らす。不発だった個体は候補から外して聞き直す（#858）
-                const ok = destroyNexus(state, pid, nexus.instanceId, ctx.destroyContext)
+                const ok = destroyNexusRecorded(state, pid, nexus.instanceId, ctx.destroyContext)
                 const remaining = ok ? action.count - 1 : action.count
                 const nextFailedIds = ok ? failedIds : [...failedIds, nexus.instanceId]
                 if (remaining > 0) {
@@ -1009,7 +1105,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                     nexus = cands.find((n) => !nexusDenied(pid, n)) ?? cands[0]!
                 }
                 const cardId = nexus.cardId
-                const ok = destroyNexus(state, pid, nexus.instanceId, destroyOpts)
+                const ok = destroyNexusRecorded(state, pid, nexus.instanceId, destroyOpts)
                 if (!ok) {
                     // 破壊耐性で不発：その個体は候補から外し、残りの回数を続ける（#858）
                     failedIds = [...failedIds, nexus.instanceId]
@@ -1637,7 +1733,7 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 
 // 同じ列の手札の「〜が破壊されたときコストを支払わずに召喚できる」1枚分。手札からカードIDで引き直す
 const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
-    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.cost, action.then, action.thenTargetInstanceId)
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.cost, action.then, action.thenTargetInstanceId, action.zone)
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {
@@ -1648,11 +1744,14 @@ const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFr
 // recordAppend（「残りN体」の分割再開）のときは上書きでなく追記：対象選びのたびに再入しても
 // 「この効果で破壊したスピリット1体につき」が全数を見られる（nexusProgress の gone と同じ枠の渡し方）
 const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
-    const { count } = action
     const scope = currentRecordScope(ctx.state)
     if (!action.recordAppend) recordLeftCombined(ctx.state, false, scope)
     const ids = recordDestroysOf(ctx.destroyContext, () =>
-        count === "any" ? destroyOwnSpiritsAny(ctx, action) : destroyHandler(ctx, { ...action, count: count ?? 1 }),
+        action.keepOne
+            ? destroyKeepOneTargets(ctx, action)
+            : action.count === "any"
+              ? destroyOwnSpiritsAny(ctx, action)
+              : destroyHandler(ctx, { ...action, count: action.count ?? 1 }),
     )
     recordMoved(ctx.state, action.recordAppend ? [...lastMovedOf(ctx.state, scope), ...ids] : ids, scope)
 }
@@ -1670,6 +1769,7 @@ const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
         return
     }
     if (action.nexus === "only") {
+        if (action.keepOne) throw new Error('destroy: nexus:"only" と keepOne は非対応')
         const { count } = action
         if (count === "any") destroyOwnNexusesAny(ctx, action)
         else destroyNexusHandler(ctx, { ...action, count: count ?? 1 })

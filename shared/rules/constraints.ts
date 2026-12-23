@@ -1,44 +1,25 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
-import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
+import { noteCoverage } from "../coverage"
 import { isOpponentSpiritSuppressedDuringSummon } from "./summonSuppression"
 
-import type {
-    ConstraintDef,
-    EffectDef,
-    PlayerRuleDef,
-    GlobalConstraintDef,
-    CardData,
-    CardInstance,
-    CardType,
-    ImmuneSource,
-    Color,
-    BurstEvent,
-    FieldEvent,
-    Keyword,
-    PlayerId,
-    SymbolMark,
-    TimedContent,
-    TimedRecord,
-    TriggerEvent,
-    ResolvedTargetFilter,
-} from "../../server/src/type"
+import type { ConstraintDef, EffectDef, PlayerRuleDef, GlobalConstraintDef, CardData, CardInstance, CardType, Color, BurstEvent, Keyword, PlayerId, SymbolMark, TimedContent, TimedRecord, TriggerEvent, ResolvedTargetFilter } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined, isImajinBrave } from "./imajin"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, keywordGrantTargetMatches } from "./keywordState"
-import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
 import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
 import { isWaiting } from "./waiting"
-import { handSizeOf, instanceSymbolCount } from "./symbols"
+import { handSizeOf } from "./symbols"
 import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
@@ -77,29 +58,28 @@ export function activeConstraintsWithSource(
     inst: CardInstance,
     fromOpponent = true,
 ): ConstraintWithSource[] {
-    // 「持つ効果すべては発揮されない」を受けている個体は制約を1つも出さない
-    // （自前の kind:"constraint" だけでなく、他の発生源からの継続付与 constraintGrant も含めて打ち切る。
-    //  BS07ルナースラッシュ＝ブロックしてきた相手を無力化する用途なので、広く止める側に倒している）
-    if (instEffectsSuppressed(inst)) return inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
+    // 「持つ効果すべては発揮されない」個体は自前制約と原則の継続付与を止めるが、変身・アタック許可系（asSpiritCantCombine/allowImajinAttack/noExhaustOnAttack）は残す（BS38-RVX06）
+    const selfSuppressed = instEffectsSuppressed(inst)
+    // 「この効果は無効にされない」（unnegatable）は効果無効化に対してだけ残る。変身（asSpiritThisTurn）は無効化ではないので残さない
+    const negatedOnly = selfSuppressed && inst.asSpiritThisTurn === undefined
     const level = currentLevel(inst).level
     // 合体しているブレイヴの constraint も、ホストが出す制約としてここに合流させる
     // （合体スピリットは1体として振る舞う。BS10バズーカ・アームズ：canBlockUnblockable）
-    const own = [inst, ...bravesOf(board.players[pid], inst)]
+    const own = (selfSuppressed ? [inst] : [inst, ...bravesOf(board.players[pid], inst)])
         .flatMap((src) =>
             card(src.cardId)
                 .effects.filter(
                     (e) =>
                         e.kind === "constraint" &&
+                        (!selfSuppressed || (negatedOnly && e.unnegatable === true)) &&
                         effectActiveOnBoard(board, pid, src, e, src === inst ? level : currentLevel(src).level, inst) &&
                         (e.whileSpirit !== true || src === inst) &&
                         // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                         (e.whileOwnBurstSet !== true || board.players[pid].burstSet) &&
                         // BS15共通器：condition／phaseTurn（aura.condition／aura.phaseTurnと同じ判定式。BS15-060バンディット・アームズ）
                         (e.condition === undefined || (e.keyword === "rensa" && rensaIgnoresCondition(board, pid, inst)) || checkAuraCondition(board, pid, e.condition, inst)) &&
-                        (e.phaseTurn === undefined ||
-                            (board.phase === e.phaseTurn.phase &&
-                                (e.phaseTurn.turn === "both" ||
-                                    (e.phaseTurn.turn === "own") === (pid === board.turnPlayer)))),
+                        (e.phaseTurn === undefined || (board.phase === e.phaseTurn.phase && (e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer)))) &&
+                        (e.turn === undefined || e.turn === "both" || (e.turn === "own") === (pid === board.turnPlayer)),
                 )
                 .map((e) => { noteCoverage(e, "constraint"); return (e as { constraint: ConstraintDef }).constraint }),
         )
@@ -163,6 +143,7 @@ export function activeConstraintsWithSource(
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant") continue
+            if (selfSuppressed && effect.constraint.type !== "allowImajinAttack" && effect.constraint.type !== "noExhaustOnAttack") continue
             if (effect.target === "opponentAll") continue
             if (effect.target === "ownAllNexuses" ? !isNexus : isNexus) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
@@ -189,7 +170,7 @@ export function activeConstraintsWithSource(
     // target:"opponentAll"（N9）：発生源の持ち主から見て相手の側（pid）に効く制約。
     // phaseTurn・turn は効果文どおり発生源の持ち主（oppPid）基準で判定する
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-    for (const source of fromOpponent ? effectSources(board, oppPid) : []) {
+    for (const source of fromOpponent && !selfSuppressed ? effectSources(board, oppPid) : []) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
@@ -218,7 +199,7 @@ export function activeConstraintsWithSource(
     // 他の発生源（ネクサス等）が「対象スピリットの絞り込み」つきでこの制約を**own（kind:"constraint"）として**
     // 宣言している場合、そのスピリットの【転召】置換として合流させる。疲労するのは対象スピリットではなく
     // **宣言した発生源自身**（EffectModules.tenshoAfterTargetTriggerがsourceInstanceIdを見て判定する）
-    for (const source of sources) {
+    for (const source of selfSuppressed ? [] : sources) {
         if (source.instanceId === inst.instanceId) continue
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -364,6 +345,16 @@ export function hasGlobalConstraint(
     return false
 }
 
+// globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
+// 破棄アクション（discardBurstOf）だけでなく、自分で上書きセットする経路も同じ判定で止める（Q17994）
+export function ownBurstDiscardBlocked(board: Board, pid: PlayerId): boolean {
+    return hasGlobalConstraint(board, "noOwnBurstDiscard", (effect, sourcePid) =>
+        sourcePid === pid &&
+        (effect.phase === undefined || board.phase === effect.phase) &&
+        (effect.turn === undefined || effect.turn === "both" || (effect.turn === "own") === (sourcePid === board.turnPlayer)),
+    )
+}
+
 // globalConstraint "singleCoreCantAct"：コアがちょうど1個のスピリット／アルティメットはアタック・ブロックできない。
 // 発生源の色・種別に対する装甲／耐性（continuousEffectReaches）を見る（BSC22-105-1）。
 // coresAfter：アタック通行料を支払った後のコア数で見る場合（Q23614）に渡す
@@ -503,84 +494,6 @@ export function braveBpBonusZeroFor(board: Board, hostPid: PlayerId): boolean {
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
                 noteCoverage(effect, "globalConstraint")
                 return true
-            }
-        }
-    }
-    return false
-}
-
-// 器AQ：globalConstraint "attackOncePerTurnBySymbolCount"（BS13-068遥かなる衛星砲）。
-// instのシンボル数と一致する制約が両陣営どちらかのfieldにあり、かつinstが既にこのターンアタック済みなら true
-// （RuleValidator.validateAttackが2回目以降のアタック宣言を拒否する）
-export function attackOncePerTurnLimitApplies(board: Board, inst: CardInstance): boolean {
-    if (!inst.attackedThisTurn) return false
-    const count = instanceSymbolCount(inst)
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnBySymbolCount") continue
-                if (!entryActive(board, pid, source, effect, level)) continue
-                if (effect.constraint.symbolCount === count) return true
-            }
-        }
-    }
-    return false
-}
-
-// attackOncePerTurnLimitAppliesのコスト版（BS14-088青玉の巨大迷宮）。
-// instのコストがmaxCost以下の制約が両陣営どちらかのfieldにあり、かつinstが既にこのターンアタック済みならtrue
-export function attackOncePerTurnByCostLimitApplies(board: Board, inst: CardInstance): boolean {
-    if (!inst.attackedThisTurn) return false
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint") continue
-                const constraint = effect.constraint
-                if (constraint.type !== "attackOncePerTurnByCost") continue
-                if (!entryActive(board, pid, source, effect, level)) continue
-                if (instAllCosts(inst).some((cost) => cost <= constraint.maxCost)) return true
-            }
-        }
-    }
-    return false
-}
-
-// attackOncePerTurnByCostLimitApplies の「合計」版（26RBS02-085）。attackerPid のコストがmaxCost以下のスピリットが
-// すでにこのターンにアタックしていれば、同じ区分のスピリットはもうアタックできない。
-// 制約の発生源は両陣営どちらでもよく、条件（自分のネクサスすべてが系統〜）は発生源の持ち主で判定する
-export function attackTotalOncePerTurnLimitApplies(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
-    const used = board.players[attackerPid].minAttackCostThisTurn
-    if (used === undefined) return false
-    const costs = instAllCosts(inst)
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnTotalByCost") continue
-                const maxCost = effect.constraint.maxCost
-                if (!entryActive(board, pid, source, effect, level)) continue
-                if (used <= maxCost && costs.some((c) => c <= maxCost)) return true
-            }
-        }
-    }
-    return false
-}
-
-// attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、同じ区分のスピリットはもうアタックできない
-export function attackTotalBySymbolLimitApplies(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
-    const used = board.players[attackerPid].maxAttackSymbolsThisTurn
-    if (used === undefined) return false
-    const count = instanceSymbolCount(inst)
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnTotalBySymbolCount") continue
-                const min = effect.constraint.minSymbols
-                if (!entryActive(board, pid, source, effect, level)) continue
-                if (used >= min && count >= min) return true
             }
         }
     }
@@ -810,7 +723,10 @@ export function instCantAttackByCost(board: Board, inst: CardInstance): boolean 
                     (effect.turn === "own") !== (board.turnPlayer === pid)
                 )
                     continue
-                if (costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
+                const instType = card(inst.cardId).type
+                if (instType !== "spirit" && instType !== "ultimate") continue
+                if (!constraint.kinds.includes(instType)) continue
+                if (costBlocksAttack(inst, constraint.costs, constraint.minCost, instType === "ultimate")) {
                     noteCoverage(effect, "globalConstraint")
                     return true
                 }
@@ -1200,6 +1116,7 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
     // 『このスピリットの召喚時』効果は発揮されない」（お互い＝両陣営。BS13_PLAN.md §1 #21と同じ書き分け）
     if (!nexusDeploy && isEndStepLocked(board, "summonTrigger")) return true
     const isUltimate = card(inst.cardId).type === "ultimate"
+    const isBrave = card(inst.cardId).type === "brave"
     const costs = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
@@ -1207,8 +1124,9 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "noSummonTriggerByCost") continue
-                if (nexusDeploy && effect.constraint.includeNexusDeploy !== true) continue
+                if (nexusDeploy && effect.constraint.includeNexusDeploy !== true && effect.constraint.nexusMaxCost === undefined) continue
                 if (!nexusDeploy && effect.constraint.excludeUltimate === true && isUltimate) continue
+                if (!nexusDeploy && effect.constraint.excludeBrave === true && isBrave) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 // side:"opponent"指定時は、発生源の持ち主から見た相手（instOwnerPid）のスピリット/ブレイヴだけを止める
                 // （BS14-088青玉の巨大迷宮Lv2。instOwnerPidが分からなければ安全側＝止めない）
@@ -1218,9 +1136,14 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && pid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                if (nexusDeploy) {
+                    const { nexusMaxCost } = effect.constraint
+                    if (nexusMaxCost === undefined || costs.some((cost) => cost <= nexusMaxCost)) return true
+                    continue
+                }
                 const { maxCost } = effect.constraint
                 // maxCost 省略時はコストを問わずすべて止める
-                if (maxCost === undefined || nexusDeploy || costs.some((cost) => cost <= maxCost)) return true
+                if (maxCost === undefined || costs.some((cost) => cost <= maxCost)) return true
             }
         }
     }
@@ -1239,6 +1162,7 @@ export function noReductionBySummonCost(board: Board, staticCost: number, summon
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "noReductionBySummonCost") continue
+                if (cardData !== undefined && !effect.constraint.cardTypes.includes(cardData.type)) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (effect.constraint.side === "opponent" && summonerPid === pid) continue
                 if (staticCost <= effect.constraint.maxCost) return true
@@ -1467,7 +1391,7 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false): TimedRecord[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.filter((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
     )
 }
 

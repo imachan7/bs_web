@@ -5,7 +5,8 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
 import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
-import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
+import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
+import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
@@ -37,9 +38,10 @@ export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
     return braveStacks.get(card) ?? []
 }
 export interface CardStateEntry {
-    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten"
+    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten" | "kourin"
     label: string
     desc: string
+    kourinOriginsOf?: string // 押すと煌臨元カードの一覧を開くスピリットの instanceId
 }
 const cardStates = new WeakMap<HTMLElement, CardStateEntry[]>()
 export function cardStatesOf(card: HTMLElement): CardStateEntry[] {
@@ -54,6 +56,10 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
         const badge = document.createElement("div")
         badge.className = `state-badge state-${s.kind}`
         badge.textContent = s.label
+        if (s.kourinOriginsOf !== undefined) {
+            badge.dataset.kourinOrigins = s.kourinOriginsOf
+            badge.dataset.short = s.label.replace("臨元", "")
+        }
         wrap.appendChild(badge)
     }
     if (states.length >= 3) {
@@ -813,6 +819,11 @@ export function fieldCardEl(
         el.classList.add("unexhaustable")
         states.push({ kind: "unexhaustable", label: "疲労不可", desc: "アタックステップ中、疲労できない" })
     }
+    // 煌臨元カードは公開情報で、相手のものも見られる（Q1068）。3つ以上で畳まれても残るよう先頭に置く
+    const kourinOrigins = inst.kourinOrigins ?? []
+    if (kourinOrigins.length > 0) {
+        states.unshift({ kind: "kourin", label: `煌臨元${kourinOrigins.length}`, desc: `${kourinOrigins.map((id) => master(id).name).join("・")}（押すと一覧）`, kourinOriginsOf: inst.instanceId })
+    }
     if (states.length > 0) {
         cardStates.set(el, states)
         el.appendChild(stateBadgesEl(states))
@@ -1145,6 +1156,20 @@ export function fieldCardEl(
             if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
+            if (ui.paying.step === "cost") {
+                const ownPreludes = payingPreludeSpecs(view, ui.paying).filter((s) => s.side === "own")
+                if (ownPreludes.some((s) => s.candidateIds.includes(inst.instanceId))) {
+                    el.classList.add("targetable", "clickable")
+                }
+                if (ownPreludes.some((s) => preludeTargetOf(s, ui.paying!.preludeTargets).includes(inst.instanceId))) {
+                    el.classList.add("choice-selected")
+                    const badge = document.createElement("div")
+                    badge.className = "choice-selected-badge"
+                    badge.textContent = "✓"
+                    badge.setAttribute("aria-label", "選択中")
+                    el.appendChild(badge)
+                }
+            }
             const soulPayHere = split.soul > 0
             // §8.4：ソウルコアは通常のコアとは別の札として出し、この段で支払い元として選べるときだけ表示する
             const stage = ui.paying.step
@@ -1225,6 +1250,10 @@ export function fieldCardEl(
         if (ui.combineBrave !== null && ui.combineBrave.candidateIds.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
         }
+        // 《煌臨》の相手選択中：煌臨元に選べるスピリットを .targetable で強調する
+        if (ui.kourinSelect !== null && ui.kourinSelect.candidateIds.includes(inst.instanceId)) {
+            el.classList.add("targetable", "clickable")
+        }
         // 起動能力（フラッシュ中のバトル／自分のメインステップで任意発動）：バッジのクリックで発動。
         // 出す条件は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。
         // 複数発動可能なら（合体ブレイヴのぶん＋ホスト自身のぶん）、押してから選ばせる（#772）
@@ -1283,6 +1312,24 @@ export function fieldCardEl(
             }), (b) => el.appendChild(b))
         }
     } else {
+        // 支払いモード中：summonPrelude（相手スピリットの疲労など）の対象を強調・選択表示する
+        if (ui.paying !== null) {
+            if (ui.paying.step === "cost") {
+                const oppPreludes = payingPreludeSpecs(view, ui.paying).filter((s) => s.side === "opponent")
+                if (oppPreludes.some((s) => s.candidateIds.includes(inst.instanceId))) {
+                    el.classList.add("targetable", "clickable")
+                }
+                if (oppPreludes.some((s) => preludeTargetOf(s, ui.paying!.preludeTargets).includes(inst.instanceId))) {
+                    el.classList.add("choice-selected")
+                    const badge = document.createElement("div")
+                    badge.className = "choice-selected-badge"
+                    badge.textContent = "✓"
+                    badge.setAttribute("aria-label", "選択中")
+                    el.appendChild(badge)
+                }
+            }
+            return el
+        }
         // 指定アタックの対象選択モード中：フィルタに合う相手スピリットのみ選択可能
         if (ui.directedAttack !== null) {
             const attackerInst = battlers(view.players[view.you]).find(

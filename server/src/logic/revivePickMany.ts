@@ -1,9 +1,10 @@
 // 復活（reviveOnDestroy.pickMany）の複数選択：同時破壊グループの先頭で、戻す体と破棄する手札を持ち主に選ばせる。
 // 選んだ結果は state.destroyGroup.pickMany に控え、各体の復活判定（revive.ts の tryReviveOnDestroy）が読む。
-import { cardIsType, canDiscardHand } from "../../../shared/rules"
+import { cardHasColor, cardIsType, canDiscardHand } from "../../../shared/rules"
 import type { CardInstance, DestroyContext, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, getCard, log, suspend, findBattler } from "./GameState"
 import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount } from "./revive"
+import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 
 type Target = { pid: PlayerId; instanceId: string; context?: DestroyContext }
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -22,7 +23,13 @@ const keyOf = (sourceInstanceId: string, effectId: string): string => `${sourceI
 function handIndices(state: GameState, pid: PlayerId, effect: ReviveEffect): number[] {
     if (!canDiscardHand(state, pid)) return []
     const cardType = effect.cost?.handDiscardCardType
-    return state.players[pid].hand.flatMap((id, i) => (cardType === undefined || cardIsType(state, pid, getCard(id), cardType) ? [i] : []))
+    const cardColor = effect.cost?.handDiscardColor
+    return state.players[pid].hand.flatMap((id, i) => {
+        const c = getCard(id)
+        if (cardType !== undefined && !cardIsType(state, pid, c, cardType)) return []
+        if (cardColor !== undefined && !cardHasColor(c, cardColor)) return []
+        return [i]
+    })
 }
 
 // 候補が2体以上ある発生源（1体だけなら従来の確認に任せる）のうち、まだ選んでいない最初の1つ。
@@ -78,6 +85,7 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
 function discardHand(state: GameState, pid: PlayerId, indices: number[]): void {
     const player = state.players[pid]
     for (const i of [...indices].sort((a, b) => b - a)) player.trashCards.push(player.hand.splice(i, 1)[0]!)
+    if (indices.length > 0) notifyHandDiscardedByEffect(state, pid, indices.length)
 }
 
 function record(state: GameState, offer: { pid: PlayerId; source: CardInstance; effect: ReviveEffect }, bodies: string[], withLog = true): void {

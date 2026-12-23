@@ -4367,6 +4367,7 @@
     ],
     "constraint": {
      "type": "noReductionBySummonCost",
+     "cardTypes": ["spirit"],
      "maxCost": 3
     }
    },

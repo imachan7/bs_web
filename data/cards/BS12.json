@@ -5034,7 +5034,13 @@
         "turn": "opponent",
         "constraint": {
           "type": "summonLimitByEffectForOpponent",
-          "limit": 1
+          "limit": 1,
+          "from": [
+            "hand"
+          ],
+          "kinds": [
+            "spirit"
+          ]
         }
       }
     ]

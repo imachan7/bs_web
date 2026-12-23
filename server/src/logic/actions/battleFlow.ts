@@ -9,8 +9,8 @@ import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeSoulInclusionDecision, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
-import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -308,34 +308,49 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
+        if (action.soulCoreOnly && player.soulCore?.zone !== "life") {
+            log(state, `${sourceName}：${player.name}のライフに[ソウルコア]が無いため発揮しなかった。`)
+            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            return
+        }
         // neverZero（BS16-X04魁の覇王ミブロック・ブレイヴァー）は、この効果自身によっては0にしない
-        const allowed = lifeLossAllowed(state, { pid: opp, amount: Math.min(count, player.life), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
+        const targetAmount = action.soulCoreOnly ? Math.min(count, 1) : Math.min(count, player.life)
+        const allowed = lifeLossAllowed(state, { pid: opp, amount: targetAmount, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
         if (allowed === 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
         const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, action, self, sourceName, chosenOption)
-        if (guard === "asked") return
-        if (guard === "guarded") {
+        if (guard.kind === "asked") return
+        if (guard.kind === "guarded") {
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
+        const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap
+        const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
+        const effectiveAllowed = cap !== undefined ? Math.min(allowed, cap) : allowed
+        const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
         const dest =
             action.dest === "trash"
                 ? "trash"
                 : action.dest === "void"
                   ? "void"
                   : action.dest === "reserve"
-                    ? opponentLifeDamageToVoid(state, opp)
+                    ? lifeCoresRedirectToVoid(state, opp, spiritLifeSource(owner, ctx.srcType, self))
                         ? "redirectedVoid"
                         : "reserve"
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()
-        const soulDecision = lifeSoulInclusionDecision(state, owner, opp, allowed, dest, action, self, sourceName, chosenOption)
-        if (soulDecision === "asked") return
-        const { taken: dealt, soulTaken } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
+        const soulDecision = action.soulCoreOnly
+            ? true
+            : lifeSoulInclusionDecision(state, owner, opp, effectiveAllowed, dest, nextAction, self, sourceName, chosenOption)
+        if (soulDecision === "asked") {
+            finishHandLifeGuardThenPay(state, thenPay)
+            return
+        }
+        const { taken: dealt, soulTaken } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
         if (dealt <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
@@ -370,13 +385,14 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             // 相手（opp）から見て「相手（owner）によって自分のライフが減らされたとき」に該当（命の果実）
             // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
             // バーストは ownLifeLost 側の1回だけ（skipBurst。#887 指摘）
-            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect" } }, undefined, undefined, undefined, true)
+            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } }, undefined, undefined, undefined, true)
             fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
-            fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect" } })
+            fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } })
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
             if ((srcType === "spirit" || srcType === "ultimate") && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
         }
+        finishHandLifeGuardThenPay(state, thenPay)
         return
 }
 
@@ -1375,7 +1391,7 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
     // triggerOnly：召喚時と「召喚されたとき」の列が止まったあと、召喚時だけを再開する
     if (action.tail) finishSummonSequence(state, owner, self, action.tail)
     else if (action.triggerOnly) fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true)
-    else fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true)
+    else fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust)
 }
 
 const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {

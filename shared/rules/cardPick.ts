@@ -9,6 +9,7 @@ import { entryActive } from "./effectStop"
 import { cardHasTeam, hasKeyword, isVanillaCard } from "./level"
 import { cardFamilies, cardHasFamily } from "./keywordState"
 import { isMagicCard } from "./magicAs"
+import { isImajinBrave } from "./imajin"
 import { cardHasAccel } from "./targetFilter"
 
 export function grantedZoneNames(board: Board, pid: PlayerId, cardId: string): string[] {
@@ -50,7 +51,7 @@ export function isSpiritCardInHand(board: Board, pid: PlayerId, cardId: string, 
     return isSpiritCard(cardId, duringShorai)
 }
 
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, board?: Board, pid?: PlayerId): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, board?: Board, pid?: PlayerId): boolean {
     if (!pick) return true
     const c = card(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && c.name === card(selfCardId).name) return false
@@ -80,10 +81,11 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.noBurst === true && c.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !c.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.symbolless === true && c.symbol.length !== 0) return false
+    if (pick.imajinOnly === true && !isImajinBrave(id)) return false
     if (pick.hasTrigger !== undefined && !c.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
-    if (pick.keywordExclude !== undefined && c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
+    if (pick.keywordExclude !== undefined && c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && e.kind !== "keywordRevealCostMod" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
     if (pick.hasEx === true && c.symbolEx !== true) return false
     if (pick.nameIncludes !== undefined) {
         const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
@@ -92,16 +94,15 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.typeTag !== undefined && !(c.typeTags ?? []).includes(pick.typeTag)) return false
+    const costs = costOverride === undefined ? [c.cost] : Array.isArray(costOverride) ? costOverride : [costOverride]
     if (pick.cost !== undefined) {
-        const cost = costOverride ?? c.cost
-        if (typeof pick.cost === "number") {
-            if (cost !== pick.cost) return false
-        } else {
-            if (pick.cost.min !== undefined && cost < pick.cost.min) return false
-            if (pick.cost.max !== undefined && cost > pick.cost.max) return false
-        }
+        const wanted = pick.cost
+        const hit = typeof wanted === "number"
+            ? costs.includes(wanted)
+            : costs.some((cost) => (wanted.min === undefined || cost >= wanted.min) && (wanted.max === undefined || cost <= wanted.max))
+        if (!hit) return false
     }
-    if (pick.costIn !== undefined && !pick.costIn.includes(costOverride ?? c.cost)) return false
+    if (pick.costIn !== undefined && !costs.some((cost) => pick.costIn!.includes(cost))) return false
     if (pick.vanilla === true && !isVanillaCard(c)) return false
     if (pick.keisho === true && !c.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !c.effects.some((e) => e.kind === "burst")) return false

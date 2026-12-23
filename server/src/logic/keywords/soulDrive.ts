@@ -75,12 +75,17 @@ function eligibleSoulDrives(
     owner: PlayerId,
     excludeNames?: string[],
     usedColors: Color[] = [],
+    excludeInstanceId?: string,
+    ignoreColors = false,
+    nameIs?: string,
 ): SoulDriveCandidate[] {
     const out: SoulDriveCandidate[] = []
     for (const inst of state.players[owner].field.ultimates) {
+        if (nameIs !== undefined && !cardNameIs(inst, nameIs)) continue
         if (excludeNames?.some((name) => cardNameIs(inst, name))) continue
+        if (excludeInstanceId !== undefined && inst.instanceId === excludeInstanceId) continue
         const colors = instColors(inst).filter((c) => SIX_COLORS.includes(c))
-        if (colors.length === 0 || colors.some((c) => usedColors.includes(c))) continue
+        if (!ignoreColors && (colors.length === 0 || colors.some((c) => usedColors.includes(c)))) continue
         const level = currentLevel(inst).level
         for (const e of getCard(inst.cardId).effects) {
             if (e.kind !== "triggered" || e.keyword !== "soulDrive") continue
@@ -99,15 +104,25 @@ export function fireSoulDrivesHasCandidate(
     state: GameState,
     owner: PlayerId,
     action: Extract<EffectAction, { type: "fireSoulDrives" }>,
+    self?: CardInstance | null,
 ): boolean {
+    if (action.mode === "pick") {
+        return eligibleSoulDrives(state, owner, undefined, [], action.includeSelf ? undefined : self?.instanceId, true, action.nameIs).length > 0
+    }
     return eligibleSoulDrives(state, owner, action.excludeNames, action.usedColors).length > 0
 }
 
 const fireSoulDrivesHandler: ActionHandler<"fireSoulDrives"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcColors, srcType } = ctx
-    const usedColors = action.usedColors ?? []
-    const candidates = eligibleSoulDrives(state, owner, action.excludeNames, usedColors)
-    if (candidates.length === 0) return
+    const usedColors = action.mode === "eachColor" ? action.usedColors ?? [] : []
+    const candidates = action.mode === "pick"
+        ? eligibleSoulDrives(state, owner, undefined, [], action.includeSelf ? undefined : self?.instanceId, true, action.nameIs)
+        : eligibleSoulDrives(state, owner, action.excludeNames, usedColors)
+    if (candidates.length === 0) {
+        // 選んで発揮させる形で候補が無ければ、その効果は発揮しなかったものとして回数消費を戻せるようにする
+        if (action.mode === "pick" && (action.firedCount ?? 0) === 0) state.effectFizzled = true
+        return
+    }
 
     let chosen: SoulDriveCandidate | undefined
     if (action.awaitingPick) {
@@ -140,11 +155,22 @@ const fireSoulDrivesHandler: ActionHandler<"fireSoulDrives"> = (ctx, action) => 
         chosen.body.bindSourceAtActivation === true
             ? bindActivationLevel(chosen.body.then, currentLevel(targetInst).level)
             : chosen.body.then
-    const nextAction: EffectAction = {
-        type: "fireSoulDrives",
-        ...(action.excludeNames ? { excludeNames: action.excludeNames } : {}),
-        usedColors: [...new Set([...usedColors, ...chosen.colors])],
-    }
+    const nextAction: EffectAction = action.mode === "pick"
+        ? {
+              type: "fireSoulDrives",
+              mode: "pick",
+              count: action.count,
+              ...(action.includeSelf ? { includeSelf: true as const } : {}),
+              ...(action.nameIs !== undefined ? { nameIs: action.nameIs } : {}),
+              firedCount: (action.firedCount ?? 0) + 1,
+          }
+        : {
+              type: "fireSoulDrives",
+              mode: "eachColor",
+              ...(action.excludeNames ? { excludeNames: action.excludeNames } : {}),
+              usedColors: [...new Set([...usedColors, ...chosen.colors])],
+          }
+    const hasNext = action.mode === "eachColor" || (action.firedCount ?? 0) + 1 < action.count
     const activatedAction: EffectAction = {
         type: "soulDriveActivated",
         source: structuredClone(targetInst),
@@ -152,7 +178,7 @@ const fireSoulDrivesHandler: ActionHandler<"fireSoulDrives"> = (ctx, action) => 
     const settleAction: EffectAction = { type: "settleDerived" }
     const scope = newRecordScope()
     log(state, `${sourceName}：${targetName}の【ソウルドライブ】を発揮させる。`)
-    resolveInOrder(state, [bodyAction, settleAction, activatedAction, nextAction], {
+    resolveInOrder(state, hasNext ? [bodyAction, settleAction, activatedAction, nextAction] : [bodyAction, settleAction, activatedAction], {
         resolve: (a) => {
             state.recordScope = scope
             if (a === nextAction) {

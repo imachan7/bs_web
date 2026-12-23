@@ -66,6 +66,9 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     combineToEach?: { filter: TargetFilter }
     combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>
     combineSkipped?: Runtime<string[]>
+    revealCostDeltas?: Runtime<Record<number, number>> // 内部用。keywordRevealCostMod（BSC28-051-3）で確定した公開インデックスごとのコスト増減値
+    revealCostModAsking?: Runtime<true> // 内部用。keywordRevealCostMod の選択待ちからの再開を示す
+    revealCostModDone?: Runtime<true> // 内部用。keywordRevealCostMod の割り込みを終えたことを示す
 } & (
     // 召喚の枝では pay を必須にする（省略による無償召喚への既定フォールバックを型で塞ぐ）。
     // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は

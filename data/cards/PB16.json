@@ -1,0 +1,597 @@
+[
+  {
+    "cardId": "PB16-D01",
+    "name": "［クリスマスパーティ］レイ・オーバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X,PB",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある、ブレイヴカード1枚と、系統：「衣装」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nLv3『自分のアタックステップ』\nカード名に「クリスマスパーティ」を含む自分のスピリットすべては、相手のスピリットからブロックされない。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "PB16-D01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "pick": {
+                "cardType": "brave"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "衣装"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB16-D01-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "クリスマスパーティ"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB16-D02",
+    "name": "［クリスマスパーティ］フォンニーナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット2体を疲労させる。\nさらに、自分の効果で召喚していたとき、ボイドからコア2個をこのスピリットに置く。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "PB16-D02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfSummonedByOwnEffect": true
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "exhaust",
+                "count": 2
+              },
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 2
+              }
+            ]
+          },
+          "else": {
+            "type": "exhaust",
+            "count": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB16-D03",
+    "name": "［クリスマスパーティ］ディアナ・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック/シャイニーハーツ】\n手札にあるこのスピリットカードは、自分の「ノア・フルール」が【オンステージ】で召喚されたとき、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n【トワイライトゴシック】か【シャイニーハーツ】を持つ自分のスピリット2体につき、相手のスピリット/アルティメット1体を手札に戻す。",
+    "team": [
+      "トワイライトゴシック",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "PB16-D03-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSummoned",
+        "subjectFilter": {
+          "nameContains": "ノア・フルール"
+        },
+        "summonedBy": "onstage",
+        "zones": [
+          "hand"
+        ]
+      },
+      {
+        "id": "PB16-D03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "countCounter": {
+            "div": [
+              {
+                "ownSpirits": {
+                  "anyOf": [
+                    {
+                      "team": "トワイライトゴシック"
+                    },
+                    {
+                      "team": "シャイニーハーツ"
+                    }
+                  ]
+                }
+              },
+              2
+            ]
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB16-D04",
+    "name": "［クリスマスパーティ］ジャンヌ・ドラニエス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『自分のアタックステップ』\nカード名に「クリスマスパーティ」と入っている自分のスピリットすべてのシンボルを黄のシンボル2つにする。\nLv2･Lv3『自分のアタックステップ』\n自分のフィールドに、このスピリットと「レイ・オーバ」1体以外のスピリット/アルティメットがいない間、「レイ・オーバ」1体のシンボルを黄のシンボル3つにする。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "PB16-D04-e1",
+        "kind": "symbolFix",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameContains": "クリスマスパーティ",
+        "color": "yellow",
+        "count": 2,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "PB16-D04-e2",
+        "kind": "symbolFix",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameContains": "レイ・オーバ",
+        "color": "yellow",
+        "count": 3,
+        "condition": {
+          "ownFieldOnlySelfAndNamed": {
+            "nameContains": "レイ・オーバ"
+          }
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB16-D05",
+    "name": "［クリスマスパーティ］ブラックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札/手元にあるカード名に「クリスマスパーティ」と入っているスピリットカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。",
+    "team": [
+      "レジェンドール"
+    ],
+    "effects": [
+      {
+        "id": "PB16-D05-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "hand",
+              "alsoFrom": "tegamoto",
+              "count": 1,
+              "nameIncludes": "クリスマスパーティ",
+              "pick": {
+                "cardType": "spirit"
+              },
+              "declinable": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit"
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB16-DD01",
+    "name": "光魔神",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 12,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "異魔神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 12000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができず、1コスト以上支払わなければ召喚できない。\nLv1『このブレイヴの召喚時』\n自分のデッキすべてを破棄する。\nその後、自分のトラッシュにある系統：「神皇」を持つスピリットカード12枚までを、コストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\n左右合体条件：コスト5以上\n【左合体時/右合体時】『このスピリットのアタック時』\n【ダブルドライブ】このブレイヴの左右に系統：「神皇」を持つスピリットが合体しているとき、このスピリットは、左右に合体しているスピリットのBPを合計し、系統：「神皇」を持つ自分のスピリットすべてのシンボルを得る。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveSlots": {
+      "left": {
+        "minCost": 5
+      },
+      "right": {
+        "minCost": 5
+      }
+    },
+    "effects": [
+      {
+        "id": "PB16-DD01-e1",
+        "kind": "summonNeedsCost",
+        "levels": null
+      },
+      {
+        "id": "PB16-DD01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 0,
+              "downTo": 0
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "pay": "free",
+              "count": 12,
+              "upTo": true,
+              "skipOnSummon": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "神皇"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB16-DD01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "doubleDrive",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "braveBothSlots": {
+            "family": "神皇"
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "target": "self",
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 1,
+                  "amountCounter": "imajinPartnerBp"
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "target": "self",
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "symbolAddFromOwn",
+                  "filter": {
+                    "family": "神皇"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

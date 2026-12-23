@@ -2,6 +2,7 @@
 
 import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
+import type { GameAction } from "./gameAction"
 import type { FieldEvent } from "./fieldEvent"
 
 // バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
@@ -72,7 +73,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[] } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
+    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
@@ -89,7 +90,7 @@ export type BurstOrigin = "set" | "uHand" | "hand" | "trash" | "revealed" // uHa
 // burstFinish フレームの経路。宣言の適用（uHand・trash はスロットに触れない）と直接発動（エリア経由で後始末する）と
 // 手札のバースト効果の発揮（発動ではない）で後始末が違うので、経路ごとに出どころを持つ
 export type BurstFinishOrigin =
-    | { route: "declared"; origin: "set" | "uHand" | "trash" }
+    | { route: "declared"; origin: "set" | "uHand" | "hand" | "trash" }
     | { route: "direct"; origin: BurstOrigin }
     | { route: "handUse" }
 
@@ -99,7 +100,8 @@ export type DeclaredBurst = {
     pid: PlayerId
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
-    origin: "set" | "uHand" | "trash" // uHand＝【Uハンド】で手札から、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。どちらも適用・後始末はスロットを見ない
+    origin: "set" | "uHand" | "hand" | "trash" // uHand＝【Uハンド】で手札から、hand＝条件無視の遅延発動で手札から（BS38-X06）、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。いずれも適用・後始末はスロットを見ない
+    ignoreCondition?: true // 条件無視で宣言したバースト（BS38-X06。適用時に出来事の情報を読まない）
     cardOwnerPid?: PlayerId // 発動者（pid）とカードの持ち主が異なる場合の持ち主（BS34-054-3）。省略時は pid
     stayInTrash?: true // 発動したカードをトラッシュから移動させない（自己移動・thenPay・手札戻しを抑止。Q5714・Q5716・Q5717）
     targetInstanceId?: string
@@ -113,6 +115,8 @@ export type DeclaredBurst = {
     eventCount?: number // opponentHandAdded：増えた枚数。適用の直前に placeCores.countCounter:"burstEventCount" の count へ置き換える
     destroyedBp?: number // 破壊後バーストの出来事で破壊されたスピリットの BP（同時破壊は最大値）。destroyedMinBp を適用時に見るため値で運ぶ
     summonSourceType?: CardType // opponentSummonEffectResolved：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。適用の直前に if 条件へ解決する。F6）
+    summonedInstanceIds?: string[] // opponentEffectSummoned：その効果で召喚されたスピリット/ブレイヴの個体ID（BS39-009。適用の直前に filter.eventTargets へ束縛する）
+    summonedByEffectId?: string // opponentEffectSummoned：同じ効果の解決で複数体召喚された分だけを summonedInstanceIds へ合流させるための effectId（派生召喚は別 effectId なので混ざらない。Q6224）
     alsoOnSource?: {
         addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked"
         recheckOnApply?: true
@@ -396,6 +400,14 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
     }
+    summonConditionExhaustPick?: {
+        // 召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるかの選択待ち
+        // （SD36-005。2026-12-20 ユーザー確認）。**action は解決しない**。
+        // resume はクライアントから届いた召喚操作そのもの。答え（選んだ発生源）を
+        // conditionExhaustSourceId に載せて同じ操作をやり直す。引数を写して並べ直す形に
+        // しない（召喚に欄が増えたとき足し忘れても型検査で気づけず黙って抜けるため）
+        resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
+    }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
         // **action は解決しない**。答えを soulAnswers に足して finishBlockDeclaration をやり直す
@@ -611,6 +623,7 @@ export interface PendingChoice {
         exReductionTrashIndices?: number[]
         paySoulCoreFromReserve?: boolean
         placeSoulCoreFromReserve?: true
+        preludeTargets?: import("./gameAction").SummonPreludeTarget[]
         braveFree?: true // kind:"braveFreeSummonByCoreTrash" の確認（0=コアをトラッシュに置いて無償で召喚／1=通常どおり）。他のフィールドは sokuFreeChoice と同じ意味
     }
     // バーストの発動（宣言）の確認待ち。承認されたら declareBurst が記録を積む（BURST.md §1.4）。
@@ -623,7 +636,7 @@ export interface PendingChoice {
         burstPid: PlayerId
         cardId: string
         magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string } | { kind: "declare"; record: DeclaredBurst }
     }
     burstNegateChecked?: true
     burstThenPay?: {
@@ -765,6 +778,7 @@ export type ResumeFrame =
           bySokuAction?: true // 【神速】の追加 action を発揮する召喚（F8）
           flashSummonEffectId?: string // flashSummonFromHand の then を発揮する召喚（【神速封印】等）
           paidOriginalCost?: true // 軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01。Q6084）
+          exhaust?: import("../../../shared/rules/summonMode").SummonExhaustAnswer // 疲労状態で召喚するかの答え（ふつうの召喚で選んだもの）
       }
     | {
           kind: "endTurn" // ターン終了の途中で誘発が選択待ちになったときの続き（PhaseManager.endTurn を from の区切りから再開する）
@@ -812,7 +826,7 @@ export type ResumeFrame =
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先
               thenDrawFixed?: number // destroy.thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」。BS14-010）
-              addBpSymbols?: { bp: number; symbols: SymbolMark[]; selfInstanceId: string } // destroy.addBpSymbolsToSelf：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
+              addToSelf?: { bp?: number; symbols: SymbolMark[]; selfInstanceId: string } // destroy.addToSelf（bp は "bpAndSymbols" のときだけ）：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
           }
       }
     | {

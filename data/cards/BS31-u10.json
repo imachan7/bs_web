@@ -528,6 +528,7 @@
           2
         ],
         "scope": "anyField",
+        "match": "soku",
         "phase": "attack",
         "turn": "own",
         "condition": {

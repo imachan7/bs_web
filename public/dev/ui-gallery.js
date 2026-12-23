@@ -5204,6 +5204,138 @@ const SCENES = [
       }
     },
   },
+  {
+    id: "summonPrelude040",
+    name: "34 召喚前効果の支払い（BS39-040 火龍果ピタージャ・場の漂精3体）",
+    board: () => ({
+      me: base({
+        reserve: 2,
+        hand: ["BS39-040", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-035", cores: 1 },
+            { cardId: "BS39-035", cores: 1 },
+            { cardId: "BS39-035", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "BS39-040", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const sheet = c.A.querySelector("#choice-options .pay-sheet")
+      if (!sheet) throw new Error("支払いシートが開かない")
+      if (!(sheet.textContent || "").includes("火龍果ピタージャ：破壊する自分のスピリットを選んでください（5体まで）")) {
+        throw new Error(`案内文が想定と違う: ${(sheet.textContent || "").slice(0, 120)}`)
+      }
+      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
+      if (targetables < 3) throw new Error(`場の漂精3体が .targetable になっていない（${targetables}体）`)
+      const preludeBtns = [...sheet.querySelectorAll('[data-ps="prelude"]')]
+      if (preludeBtns.length !== 3) throw new Error(`破壊候補ボタンが3つ無い（${preludeBtns.length}）`)
+      preludeBtns[0].click()
+      await sleep(200)
+      const selected = c.A.querySelectorAll("#my-spirits .card.choice-selected").length
+      if (selected !== 1) throw new Error(`選んだ漂精に .choice-selected が付いていない（${selected}体）`)
+      c.notes.push(`火龍果ピタージャ支払いシート OK（候補${preludeBtns.length}体・選択${selected}体）`)
+    },
+  },
+  {
+    id: "kourinSelect",
+    name: "35a 煌臨の相手を選ぶ場面",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS39-XX01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-RV003", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card")
+      await waitSel(c.A, '#hand .card[data-card-id="BS39-XX01"].usable')
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+        await press(c.A, "煌臨")
+      } else {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      await find(c.A, "煌臨をやめる")
+    },
+  },
+  {
+    id: "kourinAfter",
+    name: "35b 煌臨したあとの場面",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS39-XX01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-RV003", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card")
+      await waitSel(c.A, '#hand .card[data-card-id="BS39-XX01"].usable')
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+        await press(c.A, "煌臨")
+      } else {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-XX01"] [data-kourin-origins]')
+    },
+  },
+  {
+    id: "noTargetMagicHand",
+    name: "35f 対象がいないマジックが手札にある場面",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS01-114", "SD06-001"],
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#hand .card[data-card-id="BS01-114"]')
+      const magicEl = c.A.querySelector('#hand .card[data-card-id="BS01-114"]')
+      if (magicEl?.classList.contains("usable")) {
+        throw new Error("対象がいないマジックに usable が付いている")
+      }
+      await clickSel(c.A, '#hand .card[data-card-id="BS01-114"]', 250)
+      if (![...c.A.querySelectorAll("body *")].some((el) => vis(el) && el.children.length === 0 && el.textContent.includes("効果の対象がいないため"))) throw new Error("使えない理由が画面に出ていない")
+      c.notes.push("対象なしマジックは光らず、押すと使えない理由が出る")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

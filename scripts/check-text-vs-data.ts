@@ -102,6 +102,13 @@ function filterHasUltimate(filter: unknown): boolean {
 
 const SYMBOL_WORDS = new Set(["赤", "紫", "緑", "白", "黄", "青", "究極", "ソウルコア", "神"])
 // 無償召喚の文言（コストを支払わずに／ノーコスト）
+// 1つの節に「召喚できる」と「この効果で◯を召喚するとき、コストを支払わずに」の両方がある（BSC25-019）。
+// 有償と無償の召喚が両方書いてあれば、文ごとの照合はしない
+function hasBothSummonPays(e: unknown): boolean {
+    const pays = collectNodes(e as Parameters<typeof collectNodes>[0], (n) => n.type === "moveCards" && n.dest === "summon").map((n) => n.pay)
+    return pays.includes("free") && pays.includes("cost")
+}
+
 const FREE_SUMMON_RE = /コストを支払わず(?:に)?|ノーコスト/
 // 効果による召喚ではなく、通常召喚の手順・キーワード説明に過ぎない文言
 const NON_EFFECT_SUMMON_RE = /【神速】|手札からフラッシュ|召喚条件|召喚コストの支払い/
@@ -158,6 +165,7 @@ const RULES: RuleDef[] = [
             if (FREE_SUMMON_RE.test(sentence) || NON_EFFECT_SUMMON_RE.test(sentence)) return null
             for (const e of entries) {
                 if (e.kind === "burst") continue
+                if (hasBothSummonPays(e)) continue
                 const summons = collectNodes(e, (n) =>
                     (n.type === "moveCards" && (n.dest === "summon" || n.dest === "summonOrPlace")) ||
                     (n.type === "summon" && n.from === "hand")
@@ -180,6 +188,7 @@ const RULES: RuleDef[] = [
         pattern: /コストを支払わず(?:に)?[^。]*召喚/,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
+                if (hasBothSummonPays(e)) continue
                 const summons = collectNodes(e, (n) =>
                     (n.type === "moveCards" && (n.dest === "summon" || n.dest === "summonOrPlace") && n.pay === "cost") ||
                     (n.type === "summon" && n.payCost === true)

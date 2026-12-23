@@ -23,15 +23,20 @@ export function withBurstEventCount(a: EffectAction, n: number | undefined): Eff
     return a
 }
 
-// 「減ったライフ1つにつき、1枚ドロー」。減った数は eventInfo に載せて運び、適用の直前に draw の count へ書き換える。
-// ドローは1回でN枚（draw() を N 回呼ぶと opponentDrewByEffect・ownDrew がN回発揮される。Q22566。BS24-090）
+// 「減ったライフ1つにつき〜」。減った数は eventInfo に載せて運び、適用の直前に count へ掛け合わせて書き換える。
+// countCounter:"lifeReducedThisEvent" を持つ action 一般が対象（draw＝BS24-090、placeCores＝LM16-05-2）。
+// ドローは1回でN枚（draw() を N 回呼ぶと opponentDrewByEffect・ownDrew がN回発揮される。Q22566）
 export function withLifeReducedCount(a: EffectAction, n: number | undefined): EffectAction {
     if (n === undefined) return a
-    if (a.type === "draw" && a.countCounter === "lifeReducedThisEvent") {
+    if ("countCounter" in a && a.countCounter === "lifeReducedThisEvent") {
         const { countCounter: _c, ...rest } = a
-        return { ...rest, count: n }
+        const unit = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: unit * n } as EffectAction
     }
-    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withLifeReducedCount(a.then, n), ...(a.else ? { else: withLifeReducedCount(a.else, n) } : {}) }
+    if (a.type === "pay") return { ...a, then: withLifeReducedCount(a.then, n) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withLifeReducedCount(x, n)) })) }
     return a
 }
 
@@ -112,6 +117,25 @@ export function withBurstActivatedVia(a: EffectAction, via: "kido" | undefined):
     return a
 }
 
+// 「このバーストが手札から発動していたら」（BS38-076・RV021・RV041。F21）。
+// 発動元のゾーンは宣言・直接発動の origin から運び、適用の直前に if の条件を真偽へ解決する（state の一時欄に置かない）。
+// 降りる範囲は withBurstActivatedVia と同じ（sequence／simultaneous／if／chooseActionMode）。範囲外は validate-cards が落とす
+export function withBurstActivatedFromHand(a: EffectAction, fromHand: boolean): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstActivatedFromHand(x, fromHand)) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("burstActivatedFromHand" in cond) return fromHand ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstActivatedFromHand(a.then, fromHand), ...(a.else ? { else: withBurstActivatedFromHand(a.else, fromHand) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstActivatedFromHand(x, fromHand)) })) }
+    return a
+}
+
 // 【起導】で発動したバースト効果の action 群に kidoBurst の印を付ける（BS38-005。Q6103・Q6104）。
 // バースト効果本体だけに刻印し、thenPay で後から解決するマジックのフラッシュ/メイン効果には付けない
 export function stampKidoBurst(a: EffectAction): EffectAction {
@@ -175,6 +199,27 @@ export function withOpenedCostTotal(a: EffectAction, n: number | undefined): Eff
             delete out.countCounter
             const unit = typeof out.count === "number" ? out.count : 1
             out.count = unit * n
+        }
+        return out
+    }
+    return bind(a) as EffectAction
+}
+
+// 発動したバーストのカードのコスト以下（BS38-044-2。F17）。コストは eventInfo.burstCost に載せて運び、
+// 適用の直前に filter.maxCostAsBurstEvent を cost.max へ書き換える。出来事の外で書かれた分は束縛されず対象なしになる
+export function withBurstCost(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        const f = out.filter as Record<string, unknown> | undefined
+        if (f && f.maxCostAsBurstEvent === true) {
+            const { maxCostAsBurstEvent: _m, ...rest } = f
+            const cost = (rest.cost as Record<string, unknown> | undefined) ?? {}
+            out.filter = { ...rest, cost: { ...cost, max: typeof cost.max === "number" ? Math.min(cost.max, n) : n } }
         }
         return out
     }
