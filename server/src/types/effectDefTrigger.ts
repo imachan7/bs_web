@@ -376,6 +376,80 @@ export type EffectDefTrigger =
           reviveDestroyedIfName?: never
       }
     | {
+          // 「トラッシュ/手札にあるこのスピリットカードは、自分の◯◯が《煌臨》したとき、コストを支払わずに召喚できる」（BS41-060。Q6593）。
+          // 《煌臨》した自分のスピリットを、重ねた後の姿で見る。subjectFilter・zones は必須
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownKourinStacked"
+          subjectFilter: ResolvedTargetFilter
+          zones: ("hand" | "trash")[]
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          byOpponentEffectOnly?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「手札にあるこのスピリットカードは、相手がブレイヴを召喚したとき、コストを支払わずに召喚できる」（BS41-XX01。Q6643〜Q6647）。
+          // 召喚されたブレイヴの『召喚時』と同じ列に並び、ターンプレイヤーが解決順を決める
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentBraveSummoned"
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          byOpponentEffectOnly?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「バースト効果以外で相手がコストを支払わずにスピリットを召喚したとき、手札にあるこのスピリットカードは、コストを支払わずにただちに召喚できる」（BS41-069。Q6600）。
+          // 召喚された側の『召喚時』の列より前に確認して解決する。exceptBurst: true は必須
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentSpiritFreeSummoned"
+          exceptBurst: true
+          then?: EffectAction
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          byOpponentEffectOnly?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
           id: string
           kind: "battleWon"
           role: "attacker" | "blocker" | "any" // ネクサスのバトル結果誘発。any＝どちらの役割でも

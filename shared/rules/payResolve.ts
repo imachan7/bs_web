@@ -950,8 +950,22 @@ export function canPayResolveShared(
             if (action.side === "own") {
                 return self !== null && bravesOf(board.players[owner], self).some((b) => b.cardId === action.cardId)
             }
-            const oppPlayer = board.players[opponentOf(owner)]
-            return battlers(oppPlayer).some((sp) => bravesOf(oppPlayer, sp).length > 0)
+            const braveFilter = action.filter as ResolvedTargetFilter | undefined
+            const kinds = action.hostKinds
+            const hasHost = (pid: PlayerId): boolean => {
+                const p = board.players[pid]
+                const hosts = kinds
+                    ? [
+                          ...(kinds.includes("spirit") ? p.field.spirits : []),
+                          ...(kinds.includes("ultimate") ? p.field.ultimates : []),
+                      ]
+                    : battlers(p)
+                return hosts.some((sp) =>
+                    bravesOf(p, sp).some((b) => braveFilter === undefined || matchesTarget(board, pid, b, braveFilter, self?.instanceId)),
+                )
+            }
+            const opp = opponentOf(owner)
+            return hasHost(opp) || (action.side === "both" && hasHost(owner))
         }
         case "sequence": {
             const open = action.actions.findIndex((a) => a.type === "revealOpen")

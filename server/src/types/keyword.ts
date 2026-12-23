@@ -59,6 +59,7 @@ export const KEYWORD_ENTRY_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     // count＝指定数（省略時は読み手が1として扱う）
     bofu: { axes: ["count"] },
     kyoshu: { axes: ["count"] },
+    daikyoshu: { axes: ["count"] },
     bunsan: { axes: ["count"] },
     // 転召：dest 必須、対象の絞り込みは minCost か familyFilter のどちらか一方（tensho.ts）
     tensho: { axes: ["minCost", "familyFilter", "dest"], required: ["dest"], exactlyOneOf: [["minCost", "familyFilter"]] },
@@ -96,6 +97,7 @@ export const KEYWORD_GRANT_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     kyoka: { axes: ["kyoka", "exceptUltimate"], required: ["kyoka"], requires: { exceptUltimate: "kyoka" } },
     bofu: { axes: ["count"] },
     kyoshu: { axes: ["count"] },
+    daikyoshu: { axes: ["count"] },
     bunsan: { axes: ["count"] },
     kido: { axes: ["colors"], required: ["colors"] },
     spiritSoul: { axes: ["colors"], required: ["colors"] },
@@ -110,5 +112,6 @@ export const TIMED_KEYWORD_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     superArmor: { axes: ["colors"], required: ["colors"] },
     superHeavyArmor: { axes: ["colors"], required: ["colors"] },
     kyoshu: { axes: ["count"] },
+    daikyoshu: { axes: ["count"] },
     bunsan: { axes: ["count"] },
 }

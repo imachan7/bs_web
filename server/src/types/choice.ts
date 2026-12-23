@@ -130,7 +130,7 @@ export type DeclaredBurst = {
 // 相手視点では effectCostPay ごとマスクする（view.ts）
 export type CostPayDecline = {
     revertOnce?: { instanceId: string; effectId: string } // 「ターンに1回」の消費（pay の onceRevert）
-    kyoshu?: { instanceId: string; used: number } // 【強襲】の使用回数を支払い待ち前の値へ戻す
+    kyoshu?: { instanceId: string; used: number; keyword?: "kyoshu" | "daikyoshu" } // 【強襲】/【大強襲】の使用回数を支払い待ち前の値へ戻す
     assistNexusInstanceId?: string // 肩代わりで疲労させたネクサスを回復状態へ戻す
     restoreSummonEffectInstanceId?: string // markSummonEffectResolved で付けた resolved を外す発生源
     magicReturn?: {

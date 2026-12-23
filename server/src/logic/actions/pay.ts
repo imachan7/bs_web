@@ -20,7 +20,8 @@ import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
 import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
-import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
+import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
+import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, hasNexusEffectImmunity, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
@@ -327,14 +328,18 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     keywordRepeatAfter: () => true,
     keywordRepeatFire: () => true,
     // destroyBrave：side:"own" は発生源（self＝ホスト）に cardId のブレイヴが合体していれば支払える。
-    // 相手側（省略形）はブレイヴを壊せる相手の合体スピリットがいるか
-    destroyBrave: (state, owner, self, action) => {
+    // 相手側（省略形）は hostKinds・filter・耐性を満たす破壊可能な合体ブレイヴがあるか
+    destroyBrave: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroyBrave") return false
         if (action.side === "own") {
             return self !== null && bravesOf(state.players[owner], self).some((b) => b.cardId === action.cardId)
         }
-        const oppPlayer = state.players[opponentOf(owner)]
-        return battlers(oppPlayer).some((sp) => bravesOf(oppPlayer, sp).length > 0)
+        const scope = action.allHosts ? "area" : "targeted"
+        const braveFilter = action.filter as ResolvedTargetFilter | undefined
+        const opp = opponentOf(owner)
+        const probeCtx = { state, owner, opp, self, srcColors, srcType }
+        if (destroyBraveHostCandidates(probeCtx, scope, braveFilter, opp, action.hostKinds).length > 0) return true
+        return action.side === "both" && destroyBraveHostCandidates(probeCtx, scope, braveFilter, owner, action.hostKinds).length > 0
     },
     // sequence：中身のアクションすべてが成立するときだけ成立（一般則どおり「書いてある数どおり」全部）
     sequence: (state, owner, self, action, srcColors, srcType, eventTarget) => {
@@ -859,9 +864,9 @@ function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveCards" }
 
 export const unpayableLine = (sourceName: string, reason: string): string => `${sourceName}：${reason}ため発動しなかった。`
 
-// 【強襲】のネクサス疲労のコストか（代替支払い kyoshuAlternativePayGrant が効くのはこの形だけ）
+// 【強襲】/【大強襲】のネクサス疲労のコストか（代替支払い kyoshuAlternativePayGrant が効くのはこの形だけ。Q7115）
 function isKyoshuNexusPay(action: Extract<EffectAction, { type: "pay" }>): boolean {
-    return action.limitByKeyword === "kyoshu" && action.cost.type === "exhaust" && action.cost.nexusOnly === true
+    return (action.limitByKeyword === "kyoshu" || action.limitByKeyword === "daikyoshu") && action.cost.type === "exhaust" && action.cost.nexusOnly === true
 }
 
 // 代替支払いのうち今払えるもの（発生源を self として cost の成立を見る。
@@ -1368,13 +1373,15 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             revertDestroyGroupUsage(state, action.onceRevert.instanceId, action.onceRevert.effectId)
         }
     }
-    // 【強襲】：回数切れは確認も出さず何も起きない。払えない場合は一般則（下の judge）で確認の前に不発にする
+    // 【強襲】/【大強襲】：回数切れは確認も出さず何も起きない。払えない場合は一般則（下の judge）で確認の前に不発にする
     let kyoshuUsed = 0
-    if (action.limitByKeyword === "kyoshu") {
-        const limit = self ? kyoshuLimitOf(state, owner, self) : 0
-        kyoshuUsed = self ? kyoshuUsedOf(state, self) : 0
+    const kyoshuKw = action.limitByKeyword === "kyoshu" || action.limitByKeyword === "daikyoshu" ? action.limitByKeyword : undefined
+    const kyoshuLabel = kyoshuKw === "daikyoshu" ? "大強襲" : "強襲"
+    if (kyoshuKw !== undefined) {
+        const limit = self ? kyoshuLimitOf(state, owner, self, kyoshuKw) : 0
+        kyoshuUsed = self ? kyoshuUsedOf(state, self, kyoshuKw) : 0
         if (!self || kyoshuUsed >= limit) {
-            log(state, `${sourceName}：【強襲】を発動できる状態でないため何もしなかった。`)
+            log(state, `${sourceName}：【${kyoshuLabel}】を発動できる状態でないため何もしなかった。`)
             return
         }
     }
@@ -1464,7 +1471,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         return
     }
     cost = verdict.cost
-    if (action.limitByKeyword === "kyoshu" && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
+    if (kyoshuKw !== undefined && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, cost)
     let tollCovered = soulPaidAsIf
     if (soulPaidAsIf) log(state, `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮した。`)
@@ -1479,7 +1486,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             // 文言は付与の種類ごとに1つにまとめる（BS32-051 が2体いても1つ。#1207 差し戻し1）
             const labels = [...new Set([...(nexusPayable ? ["ネクサスを疲労させる"] : []), ...alternatives.map(({ effect }) => effect.payLabel)])]
             if (labels.length > 1 && state.interactiveTargets) {
-                requestChoice(state, owner, `${sourceName}：【強襲】のコストの支払い方を選んでください`, [], false, { ...action, confirmed: true }, self, "option", labels)
+                requestChoice(state, owner, `${sourceName}：【${kyoshuLabel}】のコストの支払い方を選んでください`, [], false, { ...action, confirmed: true }, self, "option", labels)
                 return
             }
             const first = alternatives[0]
@@ -1542,8 +1549,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             else cost = { ...cost, count: left }
         }
     }
-    if (action.limitByKeyword === "kyoshu" && self) noteHeldKeyword(state, owner, self, "kyoshu")
-    if (action.limitByKeyword === "kyoshu" && self) self.kyoshuUsed = { turn: state.turn, count: kyoshuUsed + 1 }
+    if (kyoshuKw !== undefined && self) noteHeldKeyword(state, owner, self, kyoshuKw)
+    if (kyoshuKw !== undefined && self) setKyoshuUsed(state, self, kyoshuKw, kyoshuUsed + 1)
     // 「Nコスト支払う」はフィールドのコアからも払える（リザーブだけでは足りないとき・対話で選べるとき）
     if (!tollCovered && isReserveToll(cost) && cost.count > 0) {
         const need = cost.count
@@ -1570,7 +1577,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                     ...(eventTargetId !== undefined ? { targetInstanceId: eventTargetId } : {}),
                     decline: {
                         ...(action.onceRevert ? { revertOnce: action.onceRevert } : {}),
-                        ...(action.limitByKeyword === "kyoshu" && self ? { kyoshu: { instanceId: self.instanceId, used: kyoshuUsed } } : {}),
+                        ...(kyoshuKw !== undefined && self ? { kyoshu: { instanceId: self.instanceId, used: kyoshuUsed, ...(kyoshuKw !== "kyoshu" ? { keyword: kyoshuKw } : {}) } } : {}),
                         ...(assistExhaustedId !== undefined ? { assistNexusInstanceId: assistExhaustedId } : {}),
                         ...(action.confirmed && self && !summonWasResolved ? { restoreSummonEffectInstanceId: self.instanceId } : {}),
                     },
