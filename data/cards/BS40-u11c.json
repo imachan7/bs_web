@@ -247,6 +247,8 @@
         "id": "BS40-X02-1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "color": "purple",
           "cost": {
