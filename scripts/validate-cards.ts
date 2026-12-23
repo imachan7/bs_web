@@ -921,8 +921,8 @@ function checkFilterAxes(
             }
         }
         for (const [key, value] of Object.entries(obj)) {
-            // moveKourinOrigin の source は煌臨元カードの移動の器（TargetFilter ではない）なので照らさない
-            if (obj["type"] === "moveKourinOrigin" && key === "source") {
+            // moveKourinOrigin・coresToOpponentReserveGoToTrash の source は TargetFilter ではないので照らさない
+            if ((obj["type"] === "moveKourinOrigin" || obj["type"] === "coresToOpponentReserveGoToTrash") && key === "source") {
                 walk(value, effectId)
                 continue
             }

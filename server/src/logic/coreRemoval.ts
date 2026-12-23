@@ -136,7 +136,15 @@ export function removeCores(
     const removed = take.total
     inst.cores -= take.normal
     // coresToOpponentReserveGoToTrash：本来リザーブへ置かれるはずのコアを、発生源の持ち主から見た相手（＝ownerPid）のトラッシュへ振り替える
-    const redirectToTrash = removed > 0 && coresToOpponentReserveGoToTrash(state, ownerPid, srcType)
+    const coreRedirectSource =
+        cause.kind === "effect"
+            ? {
+                  pid: cause.actorPid,
+                  ...(cause.sourceInstanceId !== undefined ? { inst: findBattler(state.players[cause.actorPid], cause.sourceInstanceId) ?? null } : {}),
+                  ...(cause.sourceCardId !== undefined ? { cardId: cause.sourceCardId } : {}),
+              }
+            : undefined
+    const redirectToTrash = removed > 0 && coresToOpponentReserveGoToTrash(state, ownerPid, srcType, coreRedirectSource)
     if (includeSoulUnit && moveSoulCore(player, { zone: redirectToTrash ? "trash" : "reserve" })) {
         onSoulCoreTrashed?.(ownerPid)
     }

@@ -43,7 +43,7 @@ import { checkNexusDeplete, destroySpirit, destroyNexus, tryFreeSummonOnHandDisc
 import { returnSpiritToHand } from "./bounce"
 import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
-import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
+import { cardNameContains, fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
 import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
 import { unpayableLine } from "./actions/pay"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
@@ -1224,7 +1224,8 @@ function tryReviveOnDestroy(
         // 破壊する1つは持ち主が選ぶ（対話モードかつ候補2つ以上。2026-11-05 ユーザー確認）。非対話は先頭。
         // 破壊は destroyNexus の通常処理で行う（破壊待機を経てコミットされる。相手の破壊耐性があれば支払い不可＝不発）
         if (effect.cost?.destroyOwnNexusOne) {
-            const candidates = player.field.nexuses.filter((n) => !isTrashWaiting(n))
+            const spec = effect.cost.destroyOwnNexusOne
+            const candidates = player.field.nexuses.filter((n) => !isTrashWaiting(n) && (spec === true || cardNameContains(n, spec.nameContains)))
             if (candidates.length === 0) return false
             const picked = pickCostTarget(
                 effect, source, candidates,
@@ -1233,7 +1234,7 @@ function tryReviveOnDestroy(
             )
             if (picked === "pending") return "pending"
             if (picked === undefined) return false
-            return destroyNexus(state, ownerPid, picked.instanceId)
+            return destroyNexus(state, ownerPid, picked.instanceId, { sourcePid: ownerPid })
         }
         if (effect.cost?.opponentHandDiscardRandomOne) {
             // BS30-035：相手の手札1枚を内容を見ないで選んで破棄することがコスト（ランダム。SEMANTICS_AUDIT.md §3.14）
@@ -1513,7 +1514,11 @@ function tryReviveOnDestroy(
             return has ? null : "疲労させられる相手のスピリットがいない"
         }
         if (cost.returnOpponentOne) return returnOppCandidates(effect, source).length > 0 ? null : "手札に戻せる相手のスピリット/アルティメットがいない"
-        if (cost.destroyOwnNexusOne) return player.field.nexuses.length === 0 ? "破壊できる自分のネクサスがない" : null
+        if (cost.destroyOwnNexusOne) {
+            const spec = cost.destroyOwnNexusOne
+            const has = player.field.nexuses.some((n) => !isTrashWaiting(n) && (spec === true || cardNameContains(n, spec.nameContains)))
+            return has ? null : "破壊できる自分のネクサスがない"
+        }
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
