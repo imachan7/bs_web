@@ -32,10 +32,12 @@ import type { LineUpAction } from "./myUnitAction"
 import type { InternalAction } from "./internalAction"
 import type { StandardOnlyAction } from "./standardAction"
 import type { CardPick } from "./cardPick"
+import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { PresentedHandCard } from "./choice"
 import type { IfCond } from "./ifCond"
 import type { AccelAction } from "./effectActionAccel"
 export type { CardPick } from "./cardPick"
+export type { KourinOriginCount, KourinOriginDest, KourinOriginHost, KourinOriginSource, MoveKourinOriginAction } from "./kourinOrigin"
 export type { IfCond } from "./ifCond"
 
 // removeCores.emptiedSoFar＝1体ずつ選ぶ再入までに0個にした体数（入口で記録をこの値から数え直す。以前は入口で0に戻して過少に数えた。#437 R8-4）
@@ -166,7 +168,7 @@ export type EffectAction =
  | { type: "placeUnder"; count: number; countBonusKeyword?: "dokuba"; placedEventFired?: Runtime<true>} // 相手のデッキの上から1枚ずつ、置く側が選んだ相手のスピリット/アルティメットの下へ裏向きで置くのを count 回（【毒刃】。BS27）。選ぶたびに残り枚数を action に載せて再入する。countBonusKeyword＝発生源に合体中のブレイヴの keywordCountBonus を最初の1回だけ足す。placedEventFired は内部用（cardPlacedUnderOpponent の出来事は1回の解決で1回だけ出すための印。再入側で立てる）
  | { type: "moveUnder" } // 直前の指定（designate。recordTargets の先頭）の個体の下のカードすべてを、それ以外の相手のスピリット/アルティメット1体の下へ裏向きのまま移す（BS27-078。Q25334：指定した個体が破壊されなくても移す）。移し先が居なければ何もしない（下のカードは指定した個体が場を離れるとき破棄される）
  | { type: "discardUnder"; count: number } // 発生源のスピリットの下のカードcount枚を持ち主のトラッシュへ破棄（BS19-X02）。pay の cost に書ける
- | { type: "discardKourinOrigin"; count: number } // 発生源のスピリットの煌臨元カードcount枚を持ち主のトラッシュへ破棄（BS39-XX01・XX02）。2枚以上あれば持ち主が選ぶ。pay の cost に書ける
+ | MoveKourinOriginAction // 煌臨元カードを動かす器（N1。types/kourinOrigin.ts）。pay の cost・reviveOnDestroy.cost にも書ける
  // 対象スピリットのコアを持ち主のリザーブへ。drawIfEmptied＝**この効果で**対象のコアが0個になったときだけ自分がドロー。leaveAtLeast＝この数を下回らないところまでしか取り除かない。dest:"void"はボイド（消滅）、"trash"は持ち主のトラッシュ。anySide の自動選択は実効BP最大（同値は相手側優先）。all＝countを無視
  | { type: "exhaustAndForceBlock"; picked?: Runtime<PickedTargets>; filter?: TargetFilter } // アタックしていない相手（アタッカー側）のスピリット1体を疲労させ、ブロック前のフラッシュ後のブロック宣言をそのスピリットで行う。2026-10-23 ユーザー裁定。使う側＝防御側
  | LineUpAction

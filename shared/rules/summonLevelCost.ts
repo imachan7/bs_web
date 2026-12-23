@@ -7,7 +7,7 @@ import { card } from "../cardDb"
 import { adjustedLevels, currentLevel, effectSources } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { entryActive } from "./effectStop"
-import { minLevelCores } from "./activation"
+import { minLevelCores, minLevelCoresOf } from "./activation"
 import { continuousEffectReaches } from "./resistance"
 
 function provisionalInstance(cardData: CardData): CardInstance {
@@ -47,7 +47,7 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
                 const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
-                if (hitsPid) sum += effect.amount ?? 0
+                if (hitsPid && effect.amount !== undefined && effect.targetLevels === "all") sum += effect.amount
             }
         }
     }
@@ -62,6 +62,34 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
         }
     }
     return sum
+}
+
+// 特定Lvだけの Lvコスト増減（F21。BS40-068-2）が、これから出すカードに効くときの増減と下限
+function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData): { bonus: Record<number, number>; min: Record<number, number> } {
+    const bonus: Record<number, number> = {}
+    const min: Record<number, number> = {}
+    const nexus = cardData.type === "nexus"
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && !nexus) return { bonus, min }
+    for (const owner of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, owner)) {
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "levelCostMod" || effect.amount === undefined || !Array.isArray(effect.targetLevels)) continue
+                if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
+                if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
+                if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
+                if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
+                const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
+                if (!hitsPid) continue
+                for (const lv of effect.targetLevels) {
+                    bonus[lv] = (bonus[lv] ?? 0) + effect.amount
+                    if (effect.minCost !== undefined) {
+                        min[lv] = min[lv] === undefined ? effect.minCost : Math.max(min[lv]!, effect.minCost)
+                    }
+                }
+            }
+        }
+    }
+    return { bonus, min }
 }
 
 // 「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
@@ -92,7 +120,8 @@ export function summonLv1Lock(board: Board, pid: PlayerId, cardData: CardData): 
 export function summonMinCores(board: Board, pid: PlayerId, cardData: CardData): number {
     const lock = summonLv1Lock(board, pid, cardData)
     if (lock !== undefined) return lock
-    return minLevelCores(cardData) + summonLevelCostBonus(board, pid, cardData)
+    if (cardData.levels.length === 0) return minLevelCores(cardData) + summonLevelCostBonus(board, pid, cardData)
+    return minLevelCoresOf(summonLevels(board, pid, cardData))
 }
 
 // 「Lv◯コストを◯にする」（P16-06-2）が、これから出すカードに効くときの値
@@ -117,5 +146,12 @@ function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { leve
 
 // これから出すカードのレベル表（Lvコストの増減を反映したもの）。置く数から Lv を求めるときに使う
 export function summonLevels(board: Board, pid: PlayerId, cardData: CardData): LevelDef[] {
-    return adjustedLevels(cardData.levels, { bonus: summonLevelCostBonus(board, pid, cardData), lv1Lock: summonLv1Lock(board, pid, cardData), set: summonLevelSet(board, pid, cardData) })
+    const byLevel = summonLevelCostByLevel(board, pid, cardData)
+    return adjustedLevels(cardData.levels, {
+        bonus: summonLevelCostBonus(board, pid, cardData),
+        lv1Lock: summonLv1Lock(board, pid, cardData),
+        set: summonLevelSet(board, pid, cardData),
+        bonusByLevel: byLevel.bonus,
+        minByLevel: byLevel.min,
+    })
 }
