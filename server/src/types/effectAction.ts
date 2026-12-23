@@ -257,7 +257,7 @@ export type EffectAction =
  | { type: "negateContinuousMagicByName"; nameIncludes: string } // 相手側が発揮中のendStepLockのうち、発生源カード名にこの文字列を含むものだけを解除する。トラッシュ・手札のカードには何もしない
  | { type: "lifeCoresBySymbolDiff"; selfBonusCounter?: EffectCounter; dest: "reserve" | "trash" | "void" } // onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決。シンボル数の差が正のとき、その数ぶん相手のライフのコアを相手のリザーブへ（dest 指定時は相手のトラッシュ／ボイドへ。lifeCrush.dest へそのまま渡す。BS39-RVX01。内部でlifeCrushへ委譲）。selfBonusCounter＝「この効果でシンボルの数を比べるとき」だけ自分に足すシンボル数（常時のシンボル追加にしない。軽減に効いてしまったため。2026-11-12）
  | { type: "battleLoserCoresToVoid" } // 直前のバトルで破壊された相手のスピリット上のコアすべてを、リザーブでなく**ボイド**へ送る。破壊待機中（コアが乗ったまま）に呼ぶ前提
- | { type: "extraTurnAfterThis" } // このターン終了後に、発生源の持ち主の追加ターンをもう1回行う（PlayerState.pendingExtraTurns に積み、PhaseManager.endTurn が消費）
+ | { type: "extraTurnAfterThis"; sameTurn: "once" | "stack" } // このターン終了後に、発生源の持ち主の追加ターンをもう1回行う（PlayerState.pendingExtraTurns に積み、PhaseManager.endTurn が消費）。sameTurn:"stack"＝同じターンに複数回積める（BS24-X01）／"once"＝同じターンに2回目以降は増えない（BS41-X01【連覇】・Q6626・Q6627）
  | { type: "extraTurnSteps" } // このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う（GameState.extraTurnStepsPending）。自分のターンでなければ不発
  | { type: "extraAttackStep" } // アタックステップとエンドステップを順番にもう1回ずつ行う（GameState.extraAttackStepPending を立てる）。既に立っていれば何もしない
  | { type: "endAttackStep"; onlyOpponentTurn?: boolean; taxNegateCheckedIds?: Runtime<string[]>} // 今行っているアタックステップの終了フラグを立てる（onlyOpponentTurn=true時は自分のターンなら発動しない）。taxNegateCheckedIds は actionTaxNegate の確認済み発生源（内部用）

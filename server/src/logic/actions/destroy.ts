@@ -1735,7 +1735,7 @@ const applyNexusReviveOnDestroyHandler: ActionHandler<"applyNexusReviveOnDestroy
     const { state } = ctx
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const inst = state.players[pid].field.nexuses.find((n) => n.instanceId === action.instanceId)
-        if (inst && isTrashWaiting(inst)) tryNexusReviveOnDestroy(state, pid, inst)
+        if (inst && isTrashWaiting(inst)) tryNexusReviveOnDestroy(state, pid, inst, action.byOpponentEffect)
     }
 }
 

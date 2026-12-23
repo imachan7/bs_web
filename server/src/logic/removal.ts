@@ -74,6 +74,7 @@ import {
     handSizeOf,
     hasFullEffectImmunity,
     hasGlobalConstraint,
+    globalConstraintWindowOpen,
     hasMagicImmunity,
     hasBounceImmunity,
     hasKeyword,
@@ -280,6 +281,21 @@ function enterDestroyWaiting(
         }
     }
 
+    const originalContext = context
+    if (
+        cause === "destroy" &&
+        context?.sourceType !== undefined &&
+        context.battle === undefined &&
+        context.bpCompare !== true &&
+        context.sourcePid !== undefined &&
+        context.sourcePid !== ownerPid &&
+        hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid) =>
+            sourcePid === context!.sourcePid && globalConstraintWindowOpen(state, effect, sourcePid),
+        )
+    ) {
+        context = { ...context, suppressOnDestroy: true as const, suppressOwnEffects: true as const }
+    }
+
     // 相手のスピリット/ブレイヴ/マジックの効果でコアが0個になったときは、維持コア割れ（deplete＝消滅・onDestroy不発火）ではなく
     // 最高Lvとして破壊される（onDestroy誘発あり）。誰の効果の解決中かは currentEffectSource で読む（EFFECT_SOURCE_CONTEXT.md）
     if (cause === "deplete" && inst.cores === 0) {
@@ -319,7 +335,7 @@ function enterDestroyWaiting(
     // （2026-09-08 ユーザー確認。TIMING_CHART.md「『フィールドに残る／戻る』と『破壊時』」）。
     // 中断・再開の経路もすべて commitPendingDestruction を通るので、そこ1か所で拾える
     if (cause === "destroy" && !options?.skipRevive) {
-        if (destroyRecorder !== null && context !== undefined && destroyRecorder.context === context) {
+        if (destroyRecorder !== null && originalContext !== undefined && destroyRecorder.context === originalContext) {
             destroyRecorder.cardIds.push(inst.cardId)
             recordLeftCost(state, inst.cardId, instBaseCost(inst))
             if (instIsCombined(inst)) recordLeftCombined(state, true)
@@ -1610,13 +1626,13 @@ export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerI
     // 破壊した/された側を問わず両陣営のフィールドから。バウンスはここを通らない
     fireFieldEventTriggers(state, ownerPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
     fireFieldEventTriggers(state, opponentOf(ownerPid), "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
-    const revive = suppressOwnEffects ? null : nexusReviveSource(state, ownerPid, inst)
+    const revive = suppressOwnEffects ? null : nexusReviveSource(state, ownerPid, inst, byOpponentEffect)
     const extraItems: FieldEventExtraItem[] = revive
         ? [
               {
                   key: `nexusRevive:${revive.source.instanceId}`,
                   label: `${getCard(revive.source.cardId).name}（フィールドに残す）`,
-                  action: { type: "applyNexusReviveOnDestroy", instanceId: inst.instanceId },
+                  action: { type: "applyNexusReviveOnDestroy", instanceId: inst.instanceId, byOpponentEffect },
                   selfInstanceId: inst.instanceId,
                   actorPid: ownerPid,
                   requiresPendingDestructionOf: inst.instanceId,
