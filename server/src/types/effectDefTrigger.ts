@@ -296,7 +296,7 @@ export type EffectDefTrigger =
           id: string
           kind: "freeSummonFromHand"
           levels: null
-          event: "ownLifeReduced"
+          event: "ownLifeLost"
           cause: "any" | "opponentSpirit"
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
           condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ

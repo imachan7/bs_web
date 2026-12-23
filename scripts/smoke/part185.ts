@@ -4,7 +4,7 @@
 //   refreshOne.count / returnToDeckTop.filter / refreshAllOwn.exemptKeyword /
 //   noLifeDamageByCost.maxBp / protectBlockerCoresThisBattle /
 //   step条件 ownSpiritMinCost / ownNexusIndestructible.colors /
-//   freeSummonFromHandOnLifeDamaged.condition /
+//   freeSummonFromHand（ownLifeLost）.condition /
 //   magicNegatePayByNexusGrant（ノルンの泉）/ magicNegateTurnOverrideGrant（アイスバーグ）
 import {
     assert,

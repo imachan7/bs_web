@@ -286,8 +286,8 @@ const S3_VERIFIED: Record<string, string> = {
     "BS11-X02": "能力の付与（対象指定してアタック）なので不要のため（2026-09-16 確認）",
     // グランド・ドラグキャッスル: 能力の付与（対象指定してアタック）なので不要のため
     "BS12-008": "能力の付与（対象指定してアタック）なので不要のため（2026-09-16 確認）",
-    // ジェット・レイ: freeSummonFromHand（ownLifeReduced）が確認待ちを出すため
-    "BS12-056": "freeSummonFromHand（ownLifeReduced）が確認待ちを出すため（2026-09-16 確認）",
+    // ジェット・レイ: freeSummonFromHand（ownLifeLost）が確認待ちを出すため
+    "BS12-056": "freeSummonFromHand（ownLifeLost）が確認待ちを出すため（2026-09-16 確認）",
     // マジックランプ: revealAndPlaceNexusFreeが候補1枚でも選択（スキップ可）を出すため
     "BS12-083": "revealAndPlaceNexusFreeが候補1枚でも選択（スキップ可）を出すため（2026-09-16 確認）",
     // 虹竜アウローリア: 能力の付与（ブロックできる）なので不要のため

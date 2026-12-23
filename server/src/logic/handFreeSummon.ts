@@ -300,8 +300,8 @@ export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: Lif
     const byOpponentSpirit = cause !== undefined && cause.pid !== pid && cause.kind !== "cost" && cause.sourceType === "spirit"
     for (const cardId of player.hand) {
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownLifeReduced")
-        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownLifeReduced") continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownLifeLost")
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownLifeLost") continue
         if (effect.cause === "opponentSpirit" && !byOpponentSpirit) continue
         if (effect.phaseTurn) {
             if (state.phase !== effect.phaseTurn.phase) continue
@@ -310,7 +310,7 @@ export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: Lif
         }
         // 減った後のライフで判定する（呼ばれるのはライフが減ったあと）
         if (effect.condition && player.life > effect.condition.ownLifeAtMost) continue
-        // 維持コアを置けないなら召喚できないので、確認自体を出さない
+        // 維持コアを置けないなら召喚できないので、列にも並べない
         if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
         noteCoverage(effect, "freeSummonFromHand")
         items.push({

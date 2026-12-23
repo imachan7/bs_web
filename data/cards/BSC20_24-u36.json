@@ -129,7 +129,7 @@
    {
     "id": "BSC24-003-e1",
     "kind": "freeSummonFromHand",
-    "event": "ownLifeReduced",
+    "event": "ownLifeLost",
     "cause": "any",
     "levels": null,
     "phaseTurn": {

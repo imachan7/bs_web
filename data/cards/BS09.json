@@ -2405,13 +2405,9 @@
       {
         "id": "BS09-035-e1",
         "kind": "freeSummonFromHand",
-        "event": "ownLifeReduced",
+        "event": "ownLifeLost",
         "cause": "opponentSpirit",
         "levels": null,
-        "phaseTurn": {
-          "phase": "attack",
-          "turn": "opponent"
-        },
         "condition": {
           "ownLifeAtMost": 3
         }

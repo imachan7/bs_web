@@ -3944,7 +3944,7 @@
       {
         "id": "BS12-056-e1",
         "kind": "freeSummonFromHand",
-        "event": "ownLifeReduced",
+        "event": "ownLifeLost",
         "cause": "opponentSpirit",
         "levels": null,
         "condition": {

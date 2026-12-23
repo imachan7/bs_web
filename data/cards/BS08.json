@@ -2574,7 +2574,7 @@
    {
     "id": "BS08-038-e1",
     "kind": "freeSummonFromHand",
-    "event": "ownLifeReduced",
+    "event": "ownLifeLost",
     "cause": "any",
     "levels": null,
     "phaseTurn": {
@@ -4166,7 +4166,9 @@
    {
     "id": "BS08-059-e2",
     "kind": "fieldEvent",
-    "event": "ownLifeDamaged",
+    "event": "ownLifeLost",
+    "phase": "attack",
+    "turn": "opponent",
     "levels": [
      2
     ],
