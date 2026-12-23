@@ -7,7 +7,7 @@
         filterSeries, filterKeywords, filterFamilies, filterNotes,
     } from "../state/filters.svelte"
     import { seriesByEra, seriesGroupOf } from "../logic/series"
-    import { FAMILY_GROUPS, familyColors } from "../logic/families"
+    import { colorGroupsOf, FAMILY_GROUPS } from "../logic/families"
     import { keywordFilterLabel, ownedKeywordsOf } from "../logic/keywords"
     import { effectBadgeKind, type EffectBadgeKind } from "../../effectText"
     import { hasActiveFilter } from "../logic/filterState"
@@ -117,12 +117,17 @@
             const era = ERAS.findIndex((e) => e.heading === g.heading)
             return { ...g, ...(era >= 1 && era <= ERA_LOGO_MAX ? { logo: `/imgs/era/${era}.webp` } : {}) }
         })
-        // カードの文と同じ札で出す。札の種類ごとにまとめ、中は五十音順
+        // カードの文と同じ札で出し、系統と同じく色の見出しで分ける（2026-12-23 ユーザー）。中は札の種類ごとにまとめ、五十音順
         const keywordItems = Array.from(keywords)
             .map((kw) => ({ value: kw, text: keywordFilterLabel(kw), badge: effectBadgeKind(keywordFilterLabel(kw)) }))
             .sort((a, b) => BADGE_ORDER.indexOf(a.badge) - BADGE_ORDER.indexOf(b.badge) || a.text.localeCompare(b.text, "ja"))
-        const keywordGroups: PickerGroup[] = [{ heading: null, items: keywordItems }]
-        const color = familyColors(cardStore.cards, families)
+        const keywordColor = colorGroupsOf(cardStore.cards, keywords, ownedKeywordsOf)
+        const keywordGroups: PickerGroup[] = FAMILY_GROUPS.map(([key, label]) => ({
+            heading: label,
+            color: key,
+            items: keywordItems.filter((it) => keywordColor.get(it.value) === key),
+        }))
+        const color = colorGroupsOf(cardStore.cards, families, (c) => c.family)
         const familyGroups: PickerGroup[] = FAMILY_GROUPS.map(([key, label]) => ({
             heading: label,
             color: key,
