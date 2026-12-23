@@ -171,11 +171,12 @@ export function recordLifeLost(state: GameState, pid: PlayerId, amount: number):
 }
 
 // deferMilledTriggers（SD39-X01 Q16872）：破棄されたカード自身の効果を後続アクションまで後回しにする記録
-export function recordDeferredMilled(state: GameState, entry: { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] }, scope: string = currentRecordScope(state)): void {
-    state.deferredMilled = { ...(state.deferredMilled ?? {}), [scope]: entry }
+export function recordDeferredMilled(state: GameState, entry: { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] }): void {
+    state.deferredMilled = { ...(state.deferredMilled ?? {}), [currentRecordScope(state)]: entry }
 }
 
-export function takeDeferredMilled(state: GameState, scope: string = currentRecordScope(state)): { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] } | undefined {
+export function takeDeferredMilled(state: GameState): { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] } | undefined {
+    const scope = currentRecordScope(state)
     const entry = state.deferredMilled?.[scope]
     if (entry !== undefined && state.deferredMilled) delete state.deferredMilled[scope]
     return entry
