@@ -505,4 +505,13 @@ console.log("=== 自分自身を足す効果（BS41-053）は、足す先が1体
     assert(!mobile.kourinOrigins?.length && s.battle?.attackerInstanceId === pilot.instanceId, "追加されず、アタックを続ける")
 }
 
+console.log("=== トラッシュで効果を受けないカード（BS39-007）は、煌臨元カードとして足せない ===")
+{
+    const s = game("trash-immune-origin", false)
+    const host = putSpirit(s, "p1", JAZZ, 1)
+    s.players.p1.trashCards = ["BS39-007", VANILLA] // 獄炎伯デフェール（トラッシュにある間、効果を受けない）
+    resolveAction(s, "p1", host, { type: "moveKourinOrigin", source: { from: ["trash"], pick: { cardType: "spirit" }, count: { kind: "any" } }, dest: { to: "kourinOrigin", host: "self" } })
+    assert(host.kourinOrigins?.join() === VANILLA && s.players.p1.trashCards.join() === "BS39-007", `効果を受けないカードはトラッシュに残る（${host.kourinOrigins?.join()}）`)
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1907）")

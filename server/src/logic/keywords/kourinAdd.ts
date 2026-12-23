@@ -16,6 +16,7 @@ import { soulCoreLeavesField } from "../soulCore"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { targetableNexuses, targetableSpirits } from "../targeting"
 import { takeKourinOrigins } from "./kourin"
+import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 
 type FieldCand = { inst: CardInstance; cardKind: "spirit" | "nexus" }
 type ZoneCand = { zone: "hand" | "trash"; index: number; cardId: string }
@@ -178,6 +179,7 @@ function zoneSourceCandidates(
     for (const zone of source.from) {
         const arr = zone === "hand" ? player.hand : player.trashCards
         arr.forEach((cardId, index) => {
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) return
             if (matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
                 out.push({ zone, index, cardId })
             }
@@ -213,7 +215,7 @@ function milledSourceCandidates(
     const eligible = millEventIndices(trash, remainingMilledIds)
     const out: IndexCand[] = []
     trash.forEach((cardId, index) => {
-        if (eligible.has(index) && matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
+        if (eligible.has(index) && trashTakeableByEffect(state, cardId, owner) && matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
             out.push({ index, cardId })
         }
     })
@@ -578,8 +580,8 @@ function stepAdd(step: AddStepState): void {
         log(state, `${sourceName}：${state.players[owner].name}はオープンした${getCard(addedCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)
     } else if (picked.kind === "milled") {
         const player = state.players[owner]
-        const removed = player.trashCards.splice(picked.index, 1)[0]
-        if (removed === undefined) {
+        const removed = takeFromTrash(state, owner, picked.index, "effect")
+        if (removed === null) {
             finishAdd(state, movedCardIds, destHostIds, doneCount === 0)
             return
         }
@@ -596,9 +598,8 @@ function stepAdd(step: AddStepState): void {
         log(state, `${sourceName}：${player.name}は破棄した${getCard(addedCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)
     } else {
         const player = state.players[owner]
-        const arr = picked.zone === "hand" ? player.hand : player.trashCards
-        const removed = arr.splice(picked.index, 1)[0]
-        if (removed === undefined) {
+        const removed = picked.zone === "trash" ? takeFromTrash(state, owner, picked.index, "effect") : (player.hand.splice(picked.index, 1)[0] ?? null)
+        if (removed === null) {
             finishAdd(state, movedCardIds, destHostIds, doneCount === 0)
             return
         }
