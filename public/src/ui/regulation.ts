@@ -1,5 +1,6 @@
 // ロビーの「対戦の条件」選択（から・まで・禁止・制限）と一覧モーダル（#1292・#1483。設計は docs/design/BANLIST_ERA.md）
 import { ERAS } from "../../../shared/deckEra"
+import { renderBanTimeline, type BanHistoryView } from "./banTimeline"
 import { banlistsFromApi, eraHasBanlist, NO_REGULATION, parseRegulation, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
 
@@ -22,6 +23,8 @@ export interface BanlistEraData {
 }
 
 let banlistEras: BanlistEraData[] = []
+let banHistory: BanHistoryView | null = null
+let timelineOpen = false
 let selectedRegulation: Regulation = NO_REGULATION
 let activePreviewCardId: string | null = null
 
@@ -79,6 +82,7 @@ function parseRows(rows: unknown): BanlistCardEntry[] {
 
 // GET /api/banlist の応答を受け取り、一覧表示用データと shared の判定データの両方を更新する
 export function setBanlistApiData(data: unknown): void {
+    banHistory = (data as { history?: BanHistoryView } | null)?.history ?? null
     setBanlists(banlistsFromApi(data))
     const eras = (data as { eras?: unknown })?.eras
     if (!Array.isArray(eras)) {
@@ -368,7 +372,11 @@ export function openBanlistModal(): void {
     const body = document.createElement("div")
     body.className = "bl-body"
 
-    if (reg.to === null) {
+    const tabs = banHistory === null ? null : createTabs()
+    if (timelineOpen && banHistory !== null) {
+        title.textContent = "禁止・制限の年表"
+        meta.textContent = "発売日と、改定で入ったカード・外れたカード"
+    } else if (reg.to === null) {
         title.textContent = "制限なし"
         meta.textContent = "現行の通常ルール"
         const note = document.createElement("p")
@@ -398,6 +406,7 @@ export function openBanlistModal(): void {
 
     titleWrap.append(title)
     if (meta.textContent) titleWrap.append(meta)
+    if (tabs) titleWrap.append(tabs)
     head.append(titleWrap, closeTop)
 
     // スマホでは片手で届く画面下側に閉じるボタンを置く（CLAUDE.md「UI の原則」）
@@ -413,6 +422,25 @@ export function openBanlistModal(): void {
 
     modal.replaceChildren(head, body, foot)
     backdrop.classList.remove("hidden")
+    // 開いてから描く（選んでいる時代の見出しまで送るのに、場所が決まっている必要がある）
+    if (timelineOpen && banHistory !== null) renderBanTimeline(body, banHistory, reg.to, createCardButton)
+}
+
+function createTabs(): HTMLElement {
+    const wrap = document.createElement("div")
+    wrap.className = "bl-tabs"
+    for (const [text, timeline] of [["この時代の一覧", false], ["年表", true]] as const) {
+        const b = document.createElement("button")
+        b.type = "button"
+        b.textContent = text
+        b.setAttribute("aria-pressed", String(timelineOpen === timeline))
+        b.addEventListener("click", () => {
+            timelineOpen = timeline
+            openBanlistModal()
+        })
+        wrap.append(b)
+    }
+    return wrap
 }
 
 export function closeBanlistModal(): void {

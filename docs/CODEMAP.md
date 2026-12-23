@@ -2,6 +2,14 @@
 
 export されている関数・定数・型の置き場。名前で引いて、ファイルが分かったら `grep -n` で行に届く。
 
+## shared/banTimeline.ts
+
+- `BanHistory`（型）
+- `BanStatus`（型）
+- `BanChange`（型）
+- `TimelineEntry`（型）
+- `buildBanTimeline`（fn）
+
 ## shared/block.ts
 
 - `blockRequiredCount`（fn）：このアタッカーをブロックするのに必要なブロッカーの体数（blockRequiresCount）。
@@ -3069,6 +3077,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `classifyAiStepMs`（fn）：前の状態との差分から、この状態を画面に残す最低表示時間を決める
 - `AiPacer`（型）
 - `createAiPacer`（fn）
+
+## public/src/ui/banTimeline.ts
+
+- `BanHistoryView`（型）
+- `renderBanTimeline`（fn）：openEra の編の見出しまで送った状態で開く（null なら先頭から）
 
 ## public/src/ui/cardDock.ts
 
