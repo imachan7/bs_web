@@ -442,6 +442,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelCostBonusFromOpponentContinuous
             delete inst.levelCostLv1LockContinuous
             delete inst.levelCostSetContinuous
+            delete inst.levelCostBonusByLevelContinuous
+            delete inst.levelCostMinByLevelContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
             delete inst.colorOnlyAsContinuous
@@ -799,14 +801,33 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             instanceId: source.instanceId,
                             cardId: source.cardId,
                         })
+                    const applyAmount = (target: typeof source, fromOpponent: boolean): void => {
+                        if (effect.amount === undefined) return
+                        if (effect.targetLevels === "all") {
+                            target.levelCostBonusContinuous = (target.levelCostBonusContinuous ?? 0) + effect.amount
+                            if (fromOpponent && effect.amount > 0) target.levelCostBonusFromOpponentContinuous = true
+                            return
+                        }
+                        if (!Array.isArray(effect.targetLevels) || effect.targetLevels.length === 0) {
+                            throw new Error(`levelCostMod(${effect.id}): targetLevels が不正です`)
+                        }
+                        const byLv = (target.levelCostBonusByLevelContinuous ??= {})
+                        for (const lv of effect.targetLevels) {
+                            byLv[lv] = (byLv[lv] ?? 0) + effect.amount
+                            if (effect.minCost !== undefined) {
+                                const minMap = (target.levelCostMinByLevelContinuous ??= {})
+                                minMap[lv] = minMap[lv] === undefined ? effect.minCost : Math.max(minMap[lv]!, effect.minCost)
+                            }
+                        }
+                        if (fromOpponent && effect.amount > 0) target.levelCostBonusFromOpponentContinuous = true
+                    }
                     if (effect.target === "opponentNexusesAll") {
                         // BS15-015吸血令嬢エサルフリーダ：相手のネクサスすべての「Lvコスト」を+amount
                         for (const nexus of state.players[opponentOf(pid)].field.nexuses) {
                             if (!levelCostModCostIn(effect.costIn, instAllCosts(nexus))) continue
                             if (!reaches(opponentOf(pid), nexus)) continue
                             noteCoverage(effect, "levelCostMod")
-                            nexus.levelCostBonusContinuous = (nexus.levelCostBonusContinuous ?? 0) + (effect.amount ?? 0)
-                            if ((effect.amount ?? 0) > 0) nexus.levelCostBonusFromOpponentContinuous = true
+                            applyAmount(nexus, true)
                         }
                         continue
                     }
@@ -821,10 +842,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (!levelCostModCostIn(effect.costIn, instAllCosts(spirit))) continue
                         if (!reaches(targetPid, spirit)) continue
                         noteCoverage(effect, "levelCostMod")
-                        if (effect.amount !== undefined) {
-                            spirit.levelCostBonusContinuous =
-                                (spirit.levelCostBonusContinuous ?? 0) + effect.amount
-                        }
+                        applyAmount(spirit, effect.target === "opponentAll")
                         if (effect.setLevel) spirit.levelCostSetContinuous = effect.setLevel
                         // setLv1（F7）：最低Lvのコスト固定。複数重なったら小さい方（決定的に）
                         if (effect.setLv1) {
