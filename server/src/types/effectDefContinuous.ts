@@ -434,6 +434,7 @@ export type EffectDefContinuous =
           kind: "keywordGrant" // 持ち主のfamilyFilter一致スピリットすべてに付与
           levels: number[] | null
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（entryActive が判定。BS42-042-3）
           onlyWhileSpiritState?: true // whileCombinedの逆。combinedBravesは合体中もeffectSourcesに含まれ続けるため、付けない継続付与は既定では合体後も効き続ける
           keyword: GrantableKeyword // 参照専用キーワードは付与しても発揮しないので型で書けなくする（#1274。分類は KEYWORD_GRANT_FORMS）
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // keyword:"kyoka" のとき、与える【強化】の種類（kyokaBonus が付与分を数える）
