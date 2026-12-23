@@ -87,7 +87,7 @@ for (const cfg of CFGS) {
         assert(confirm(s) === null, "確定")
         const pc2 = s.pendingChoice
         assert(pc2?.kind === "card" && pc2.pid === "p1", "続けて破棄する手札のトグル選択")
-        assert(JSON.stringify(pc2?.counter) === JSON.stringify({ label: "捨てる", current: 0, max: 2 }), "counter は 捨てる 0/2")
+        assert(JSON.stringify(pc2?.counter) === JSON.stringify({ label: "破棄する", current: 0, max: 2 }), "counter は 破棄する 0/2")
         assert(JSON.stringify([...(pc2?.cardIndices ?? [])].sort()) === JSON.stringify([1, 2, 3]), "候補は該当種別の3枚だけ（種別違いは出ない）")
         assert(pickCard(s, 1) === null && pickCard(s, 3) === null, "3枚から2枚を選ぶ")
         assert(confirm(s) === null && s.pendingChoice === null, "ちょうど2枚で確定すると選択待ちが消える")
@@ -105,7 +105,7 @@ for (const cfg of CFGS) {
         assert(s.pendingChoice?.counter?.current === 1, "counter は 1/2")
         confirm(s)
         assert(s.pendingChoice?.kind === "card" && s.pendingChoice.counter?.max === 1, "破棄は1枚ぶん")
-        assert(JSON.stringify(s.pendingChoice?.counter) === JSON.stringify({ label: "捨てる", current: 0, max: 1 }), "counter は 捨てる 0/1")
+        assert(JSON.stringify(s.pendingChoice?.counter) === JSON.stringify({ label: "破棄する", current: 0, max: 1 }), "counter は 破棄する 0/1")
         pickCard(s, 0)
         confirm(s)
         assert(s.pendingChoice === null, "選択待ちが消える")
