@@ -8,7 +8,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
 import { removeCores } from "./coreRemoval"
-import { combinedGateOk, entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
+import { entryActive } from "../../../shared/rules/effectStop"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { noteCoverage, noteGrantedFrom } from "../../../shared/coverage"
@@ -1726,8 +1726,7 @@ function tryReviveOnDestroy(
     for (const effect of getCard(inst.cardId).effects) {
         if (effect.kind !== "reviveOnDestroy") continue
         if (effect.scope !== "self") continue
-        // スピリットの【合体時】：合体していなければ働かない（ブレイヴ側の合体時は下のホスト経由の走査が持つ）
-        if (effect.whileCombined && getCard(inst.cardId).type !== "brave" && !state.players[ownerPid].field.combinedBraves.some((b) => hostsOf(state.players[ownerPid], b).some((h) => h.instanceId === inst.instanceId)) && !hasCombinedEffectsUsable(state, ownerPid, inst)) continue
+        if (!entryActive(state, ownerPid, inst, effect, level)) continue
         if (tryEffect(effect, getCard(inst.cardId).name)) return true
     }
 
@@ -1770,8 +1769,7 @@ function tryReviveOnDestroy(
         for (const effect of getCard(brave.cardId).effects) {
             if (effect.kind !== "reviveOnDestroy") continue
             if (effect.scope !== "self" || effect.whileCombined === undefined) continue
-            if (!combinedGateOk(state, ownerPid, brave, effect, inst)) continue
-            if (!effectActiveAtLevel(effect.levels, braveLevel)) continue
+            if (!entryActive(state, ownerPid, brave, effect, braveLevel, inst)) continue
             if (tryEffect({ ...effect, levels: null }, getCard(brave.cardId).name, brave)) return true
         }
     }

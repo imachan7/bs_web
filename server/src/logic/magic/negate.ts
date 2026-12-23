@@ -1,4 +1,5 @@
 // マジックの無効化（magicNegate）
+import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -279,6 +280,7 @@ export function executeHandAccelMagicNegate(
     const accelFree = findAccelFreeGrant(state, pid, card)
     noteCoverage(effect, "handActivated")
     if (cost > 0) payAutoPlan(state, pid, cost, 0, plan)
+    const repeatSource = takeAccelGrants(state, pid, card, accelFree)
     player.hand.splice(handIndex, 1)
     queueHandReduced(state, pid, 1)
     const magicUseId = beginMagicUse(state, pid, cardId)
@@ -287,6 +289,7 @@ export function executeHandAccelMagicNegate(
     const srcType = effect.asSpiritEffect ? "spirit" : card.type
     resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
     finishMagicUseOrDefer(state, magicUseId)
+    repeatAccelAfter(state, pid, cardId, effect.id, repeatSource)
 }
 
 // pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
