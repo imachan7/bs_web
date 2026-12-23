@@ -17,7 +17,8 @@ import { checkHandFlashTimingError } from "../magicTiming"
 import { handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
-import { battlers, cardHasColor, currentLevel } from "./level"
+import { matchesPick } from "./cardPick"
+import { battlers, cardHasColor, currentLevel, effectSources } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
@@ -110,11 +111,10 @@ function matchesKourinCondition(
     target: CardInstance,
     filter: TargetFilter,
     // 重ねる先の種類は onto が正で filter.kinds は書かない（§4.5）。
-    // matchesTarget の既定はスピリットだけなので、onto の種類を補ってから照らす
-    // （onto:"ultimate" の BS40-XX02 が最初の例）
-    onto: "spirit" | "ultimate",
+    // 許可で広がった先（ネクサス・ブレイヴ）では実際の重ね先の種類で補う（§7.3）
+    targetKind: "spirit" | "ultimate",
 ): boolean {
-    const withKinds: TargetFilter = filter.kinds === undefined ? { ...filter, kinds: [onto] } : filter
+    const withKinds: TargetFilter = filter.kinds === undefined ? { ...filter, kinds: [targetKind] } : filter
     if (matchesTarget(board, pid, target, withKinds as unknown as ResolvedTargetFilter)) return true
     if (filter.cost === undefined) return false
     const options = kourinTargetCostOptions(board, pid, kourinCardId, target)
@@ -227,8 +227,25 @@ export function canKourinOnto(
         for (const g of ignoreGrants) noteCoverage(g, "kourinOntoGrant")
         return true
     }
+    const targetKind = targetType === "ultimate" ? "ultimate" : "spirit"
     const filter = mode.condition === "asPrinted" ? effect.filter : mode.condition.replace
-    return matchesKourinCondition(board, pid, kourinCardId, target, filter, effect.onto)
+    if (matchesKourinCondition(board, pid, kourinCardId, target, filter, targetKind)) return true
+    // 場の継続効果による《煌臨》条件の書き換え（F-W5。BS41-RV007-1 等）。
+    // 「できる」なので、もとの条件か書き換えた条件のどちらかに合えば重ねられる。
+    // 重ねる先の種類・[ソウルコア]・重ねるカードの制限は上で判定済みで、そのまま残る
+    for (const source of effectSources(board, pid)) {
+        const srcLevel = currentLevel(source).level
+        for (const e of card(source.cardId).effects) {
+            if (e.kind !== "kourinConditionReplace") continue
+            if (!entryActive(board, pid, source, e, srcLevel)) continue
+            if (!matchesPick(kourinCardId, e.cardPick, undefined, source.cardId, board, pid)) continue
+            if (matchesKourinCondition(board, pid, kourinCardId, target, e.condition, targetKind)) {
+                noteCoverage(e, "kourinConditionReplace")
+                return true
+            }
+        }
+    }
+    return false
 }
 
 // 重ねる先の候補の母集団。印刷された種類に加え、許可で重ねられるネクサス・

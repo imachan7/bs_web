@@ -285,6 +285,12 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "soulCoreIn" in condition) return soulCoreInZone(board, sourcePid, condition.soulCoreIn)
     if (typeof condition === "object" && "braveBothSlots" in condition) return braveBothSlotsMet(board, sourcePid, sourceInst, condition.braveBothSlots)
     if (typeof condition === "object" && "combinedWithSymbollessBrave" in condition) return sourceInst !== undefined && isCombinedWithSymbollessBrave(board, sourcePid, sourceInst)
+    if (typeof condition === "object" && "selfMatches" in condition) {
+        if (sourceInst === undefined) return false
+        const hosts = hostsOf(player, sourceInst)
+        const targets = hosts.length > 0 ? hosts : [sourceInst]
+        return targets.some((t) => matchesTarget(board, sourcePid, t, condition.selfMatches))
+    }
     if (typeof condition === "object" && "firstBattleOfTurn" in condition) return board.attacksThisTurn === 1
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {

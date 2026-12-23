@@ -37,6 +37,7 @@ import { requestChoice } from "../targeting"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
 import { currentRecordScope, recordMoved } from "../record"
 import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./kourinOriginEffect"
+import { resolvePostStackOriginEffects } from "./souten"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
 export function takeKourinOrigins(inst: CardInstance): string[] {
@@ -140,7 +141,41 @@ function hasOnKourinTrigger(state: GameState, pid: PlayerId, target: CardInstanc
     )
 }
 
-function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean): void {
+function finishKourinTriggers(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean): void {
+    if (state.winner) return
+    const player = state.players[pid]
+    const target = findBattler(player, targetInstanceId) ?? findNexus(player, targetInstanceId)
+    if (target) {
+        refreshLevelAsOverrides(state)
+        // 『煌臨時』と「自分が《煌臨》したとき」は同じ列で、複数あればターンプレイヤーが
+        // 順番を決める（Q1115・Q1067）。『煌臨時』は列の1項目として混ぜる（破壊の列と同じ形）。
+        // 重ね先は主体（selfOverride）として渡すが効果の対象（targetInstanceId）にはしない
+        // （渡すと placeCores 等が重ね先を指定対象として読み、条件に合わないとき無言で
+        // 不発になる。BS40-061-2。「重ねるとき」も同じ）
+        const extraItems = [
+            ...(hasOnKourinTrigger(state, pid, target)
+                ? [{
+                      key: `kourin:${target.instanceId}`,
+                      label: `${player.name}の${getCard(target.cardId).name}`,
+                      action: { type: "resolveKourinTriggers" as const, instanceId: target.instanceId },
+                      selfInstanceId: target.instanceId,
+                      actorPid: pid,
+                      first: true as const,
+                  }]
+                : []),
+            ...ownKourinStackedHandItems(state, pid, target),
+        ]
+        fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, extraItems)
+    }
+    if (!fromLife || state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "action", actorPid: pid, action: { type: "kourinLifeLostInternal" }, selfInstanceId: null }])
+    } else {
+        fireKourinLifeLost(state, pid)
+    }
+}
+
+function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean, originCardId?: string): void {
     if (state.winner) return
     const player = state.players[pid]
     const target = findBattler(player, targetInstanceId) ?? findNexus(player, targetInstanceId)
@@ -155,25 +190,11 @@ function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstan
         } else if (depleted) {
             checkNexusDeplete(state, pid, target, pid)
         } else {
-            // 『煌臨時』と「自分が《煌臨》したとき」は同じ列で、複数あればターンプレイヤーが
-            // 順番を決める（Q1115・Q1067）。『煌臨時』は列の1項目として混ぜる（破壊の列と同じ形）。
-            // 重ね先は主体（selfOverride）として渡すが効果の対象（targetInstanceId）にはしない
-            // （渡すと placeCores 等が重ね先を指定対象として読み、条件に合わないとき無言で
-            // 不発になる。BS40-061-2。「重ねるとき」も同じ）
-            const extraItems = [
-                ...(hasOnKourinTrigger(state, pid, target)
-                    ? [{
-                          key: `kourin:${target.instanceId}`,
-                          label: `${player.name}の${getCard(target.cardId).name}`,
-                          action: { type: "resolveKourinTriggers" as const, instanceId: target.instanceId },
-                          selfInstanceId: target.instanceId,
-                          actorPid: pid,
-                          first: true as const,
-                      }]
-                    : []),
-                ...ownKourinStackedHandItems(state, pid, target),
-            ]
-            fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, extraItems)
+            // 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果（【装填】等。Q1115・KOURIN.md §7.3）
+            resolvePostStackOriginEffects(state, pid, target, originCardId, fromLife, () => {
+                finishKourinTriggers(state, pid, targetInstanceId, fromLife)
+            })
+            return
         }
     }
     if (!fromLife || state.winner) return
@@ -406,13 +427,13 @@ function stackKourin(
     separateBravesLostCondition(state)
     separateBravesOverLimit(state)
 
-    // 4. 維持コア確認 → 消滅でなければ onKourin → ライフ減少後（Q1048）
+    // 4. 維持コア確認 → 消滅でなければ煌臨元の直後効果（【装填】等）→ onKourin → ライフ減少後（Q1048）
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", actorPid: pid, action: { type: "kourinAfterSeparateInternal", targetInstanceId: target.instanceId, fromLife }, selfInstanceId: null },
+            { kind: "action", actorPid: pid, action: { type: "kourinAfterSeparateInternal", targetInstanceId: target.instanceId, fromLife, originCardId: oldCardId }, selfInstanceId: null },
         ])
     } else {
-        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife)
+        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId)
     }
 
     passFlash(state, pid)
@@ -746,7 +767,10 @@ const handlers = {
         if (target) fireTrigger(ctx.state, ctx.owner, target, "onKourin")
     },
     kourinAfterSeparateInternal: (ctx, action) => {
-        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife)
+        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId)
+    },
+    kourinAfterPostStackInternal: (ctx, action) => {
+        finishKourinTriggers(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife)
     },
     kourinLifeLostInternal: (ctx) => {
         fireKourinLifeLost(ctx.state, ctx.owner)
