@@ -1006,7 +1006,8 @@
      3
     ],
     "target": "opponentNexusesAll",
-    "amount": 1
+    "amount": 1,
+    "targetLevels": "all"
    },
    {
     "id": "BS15-015-e2",
@@ -5978,7 +5979,8 @@
      3
     ],
     "target": "opponentAll",
-    "amount": 1
+    "amount": 1,
+    "targetLevels": "all"
    },
    {
     "id": "BS15-X02-e4",
