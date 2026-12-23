@@ -43,7 +43,7 @@ import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritLifeSource, takeLifeCores } from "../lifeCores"
-import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
+import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
@@ -1354,6 +1354,12 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             state.effectFizzled = true
             return
         }
+        const guard = tegamotoLifeDamageGuardDecision(state, owner, owner, continueWith(ctx, action), self, sourceName, ctx.chosenOption, n)
+        if (guard.kind === "asked" || guard.kind === "guarded") return
+        if (guard.kind === "usedMagic") {
+            resolveLife({ ...ctx, chosenOption: undefined }, withoutGuardDecided(action))
+            return
+        }
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
         const rawDest = action.to ?? "trash"
         const dest = rawDest === "reserve" && lifeCoresRedirectToVoid(state, owner, null) ? "redirectedVoid" : rawDest
@@ -1429,8 +1435,12 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
         return
     }
-    const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, continueWith(ctx, action), self, sourceName, ctx.chosenOption)
+    const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, continueWith(ctx, action), self, sourceName, ctx.chosenOption, n)
     if (guard.kind === "asked" || guard.kind === "guarded") return
+    if (guard.kind === "usedMagic") {
+        resolveOpponentLifeDownTo({ ...ctx, chosenOption: undefined }, withoutGuardDecided(action))
+        return
+    }
     const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap
     const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
     const effectiveN = cap !== undefined ? Math.min(n, cap) : n

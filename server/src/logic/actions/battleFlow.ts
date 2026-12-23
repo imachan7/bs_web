@@ -12,7 +12,7 @@ import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, takeLifeCores } from "../lifeCores"
-import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
+import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -327,17 +327,25 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             return
         }
         // neverZero（BS16-X04魁の覇王ミブロック・ブレイヴァー）は、この効果自身によっては0にしない
+        const rawTargetAmount = action.soulCoreOnly ? Math.min(count, 1) : count
         const targetAmount = action.soulCoreOnly ? Math.min(count, 1) : Math.min(count, player.life)
-        const allowed = lifeLossAllowed(state, { pid: opp, amount: targetAmount, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
+        const calcAllowed = (amount: number): number =>
+            lifeLossAllowed(state, { pid: opp, amount, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
+        const allowed = calcAllowed(targetAmount)
         if (allowed === 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             finishNoCrush()
             return
         }
-        const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, action, self, sourceName, chosenOption)
+        const plannedLoss = calcAllowed(rawTargetAmount)
+        const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, action, self, sourceName, chosenOption, plannedLoss)
         if (guard.kind === "asked") return
         if (guard.kind === "guarded") {
             finishNoCrush()
+            return
+        }
+        if (guard.kind === "usedMagic") {
+            lifeCrushHandler({ ...ctx, chosenOption: undefined }, withoutGuardDecided(action))
             return
         }
         const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap

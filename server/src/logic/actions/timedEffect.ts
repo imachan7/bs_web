@@ -12,7 +12,7 @@ import { bothSidesPids } from "../magic/redirect"
 import { redirectedTargetId, redirectReentryId, settleList, settleOne, settleTargets } from "../designation"
 import { pickTargets } from "../pickTargets"
 import { COLOR_LABELS } from "../../../../data/constants"
-import { lastMovedOf, lastTargetsOf } from "../record"
+import { lastMovedOf, lastTargetsOf, recordTargets } from "../record"
 import { kyokaBonus } from "../keywords/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 
@@ -453,10 +453,11 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
 function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, opp, self, sourceName, srcType, srcColors } = ctx
     const skipOnly = action.duration === "nextRefresh" && action.content.every((c) => c.type === "cantRefresh")
+    const nextOwnStartImmune = action.duration === "nextOwnStart" && action.content.every((c) => c.type === "immune")
     // バトル期間のルールとして置けるのは Lv の置き換えと効果の無効化と BP（ほかの content は期間切れの扱いを確かめていない）。
     // BP は clearBattle が until:"battle" の記録を消し、timedRuleBp がルールを読み、continuous.ts の写しは
     // rule 記録を拾わないので、バトル終了で切れる（BS30-050-4。part1308 で期限切れを確かめる）
-    if (action.duration !== "turn" && !skipOnly && !action.content.some((c) => c.type === "level" || c.type === "effectsDisabled" || c.type === "bp")) {
+    if (action.duration !== "turn" && !skipOnly && !nextOwnStartImmune && !action.content.some((c) => c.type === "level" || c.type === "effectsDisabled" || c.type === "bp")) {
         log(state, `${sourceName}：「このバトルの間、〜すべて」は未対応のため発揮しなかった。`)
         return
     }
@@ -534,7 +535,8 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         log(state, `${sourceName}：${who}スピリットすべては、次のリフレッシュステップで回復できない。`)
         return
     }
-    log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、条件に合う${who}スピリットすべては${contentLabel(action)}。`)
+    const period = action.duration === "battle" ? "このバトルの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : "このターンの間"
+    log(state, `${sourceName}：${period}、条件に合う${who}スピリットすべては${contentLabel(action)}。`)
 }
 
 // 1体にキーワードを与える。対象の決め方は旧 grantKeyword と同じ（指定が無ければバトル中の自分のスピリット優先）
@@ -946,7 +948,7 @@ function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
     }
     // 相手のスピリット1体を「このバトル中、疲労状態でもブロックできる」にする（26RBS01-109/X01）。相手側は耐性を通す
     const enemy = action.side === undefined && action.content.every((c) => c.type === "canBlockWhileRested" || c.type === "mustBlock")
-    const okDuration = action.duration === "turn" || (action.duration === "battle" && (enemy || action.content.some((c) => c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune" || (c.type === "blockCost" && action.side === "own"))))
+    const okDuration = action.duration === "turn" || (action.duration === "battle" && (enemy || action.content.some((c) => c.type === "canBlockWhileRested" || c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune" || (c.type === "blockCost" && action.side === "own"))))
     if (!okDuration || (action.side !== "own" && !enemy)) {
         log(state, `${sourceName}：この期間・陣営の指定は未対応のため発揮しなかった。`)
         return
@@ -975,6 +977,7 @@ function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
         candidates.reduce((best, s) => (effectiveBp(state, owner, s) > effectiveBp(state, owner, best) ? s : best))
     const name = getCard(target.cardId).name
     pushInstanceRecord(state, owner, target, action.content.filter(isRecorded), action.duration)
+    recordTargets(state, [target.instanceId])
     for (const c of action.content) {
         if (c.type === "canBlockWhileRested") log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${name}は疲労状態でもブロックできる。`)
         else if (c.type === "blockCost") log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${name}のアタックに対しブロックするには支払いが要る。`)

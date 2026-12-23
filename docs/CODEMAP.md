@@ -470,7 +470,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handGate.ts
 
-- `HandGainFrom`（型）
 - `handGainDenial`（fn）
 - `ownHandDiscardModFor`（fn）
 
@@ -1936,7 +1935,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handGate.ts
 
-- `HandGainFrom`（型）
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
 
 ## server/src/logic/handSwap.ts
@@ -2297,7 +2295,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `beginMagicUse`（fn）
 - `finishMagicUseOrDefer`（fn）：解決が選択待ちで止まっていれば、トラッシュへ置くのを再開スタックに積む（使用は解決の外側の層なので、
 - `inUseOf`（fn）：このマジックが使用中で、まだ行き先が決まっていないか
-- `redirectMagicInUse`（fn）：使用中のこのマジックの行き先を変える（「このマジックカードは手札に戻る」・場に残るマジック）。使用中でなければ false
+- `redirectMagicInUse`（fn）：使用中のこのマジックの行き先を変える（「このマジックカードは手札/デッキの下に戻る」・場に残るマジック）。使用中でなければ false
 - `findMagicInUseById`（fn）：F16（BS32-039-1・X05-2）：一意IDで指定された使用中マジックを取得する。
 - `finishMagicUseHandler`（const）
 
@@ -2512,6 +2510,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `askNextPickMany`（fn）：選択待ちを立てたら true（呼び出し元は destroyBatch フレームを積んで止まる）。
 - `resolveRevivePickMany`（fn）：選択待ちへの応答。選択中はエラーなら選択待ちを残し、確定したら次の発生源へ進む（無ければ破壊バッチの再開に任せる）
+
+## server/src/logic/reviveReturnOpponent.ts
+
+- `returnOpponentCostCandidates`（fn）
 
 ## server/src/logic/ruleProcessing.ts
 
@@ -2731,7 +2733,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `HandLifeGuardThenPay`（型）
 - `EffectLifeGuardResult`（型）
-- `tegamotoLifeDamageGuardDecision`（fn）：相手の効果で targetPid のライフが減る直前に呼ぶ。
+- `withoutGuardDecided`（fn）：守り方の判定済みの印を外す。手札のマジックを使った後（usedMagic）に、呼び出し側が同じ効果を最初からやり直すときに使う
+- `tegamotoLifeDamageGuardDecision`（fn）：効果で targetPid のライフが減る直前に呼ぶ。
 - `tryTegamotoLifeDamageGuard`（fn）：非対話の一括ループ用（voidGainedCores）
 - `attackLifeDamageGuardDecision`（fn）：相手のアタックで defenderPid のライフが減る直前に呼ぶ（battleResolve.ts）。
 - `resolveAttackLifeDamageGuardChoice`（fn）：アタックによるライフ減少の置換ガード選択からの再開用（battleResolve.ts）
@@ -3045,6 +3048,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/globalConstraint.ts
 
+- `HandGainFrom`（型）
 - `GlobalConstraintDef`（型）：kind: "constraint" は発生源自身への制約だが、こちらは発生源の持ち主に関係なく両陣営のスピリット／ネクサスすべてに効く
 
 ## server/src/types/ifCond.ts

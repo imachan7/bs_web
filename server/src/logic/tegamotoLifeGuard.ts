@@ -6,16 +6,21 @@ import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from 
 import type { ActionHandler } from "./actions/types"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectiveCost } from "../../../shared/cost"
-import { battlers, effectSources, handCardBanned, timedAllFlashLocked } from "../../../shared/rules"
+import { battlers, effectSources, handCardBanned, timedAllFlashLocked, timedFlashLocked } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { returnSpiritToDeckBottom } from "./bounce"
 import { bounceDenial } from "./bounceGate"
 import { currentLevel, getCard, log, pushResumeFrames } from "./GameState"
+import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
 import { requestChoice } from "./targeting"
 import { millAllowed, millDeck } from "./zones/mill"
 
-const DECLINE_OPTION = "破棄しない（ライフを減らす）"
+const DECLINE_DISCARD = "破棄しない（ライフを減らす）"
+const DECLINE_USE = "使わない（ライフを減らす）"
+const isDeclineOption = (opt: string | undefined): boolean => opt === undefined || opt === DECLINE_DISCARD || opt === DECLINE_USE
+const declineOptionFor = (candidates: GuardCandidate[]): string =>
+    candidates.every((c) => c.kind === "freeMagic") ? DECLINE_USE : DECLINE_DISCARD
 
 export type HandLifeGuardThenPay = { pid: PlayerId; cardId: string; timing: "flash" | "main" }
 
@@ -23,6 +28,7 @@ export type EffectLifeGuardResult =
     | { kind: "guarded" }
     | { kind: "proceed" }
     | { kind: "asked" }
+    | { kind: "usedMagic" }
     | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay }
 
 type GuardCandidate =
@@ -32,6 +38,14 @@ type GuardCandidate =
           index: number
           cardId: string
           effect: Extract<EffectDef, { kind: "beforeOwnLifeDamagedFromHand" }>
+          name: string
+          label: string
+      }
+    | {
+          kind: "freeMagic"
+          index: number
+          cardId: string
+          effect: Extract<EffectDef, { kind: "freeMagicOnLifeLoss" }>
           name: string
           label: string
       }
@@ -51,9 +65,29 @@ type GuardCandidate =
       }
 
 // blocked には、守る効果はあるのにデッキを破棄できず使えない理由を入れる（何も出ないと不具合に見える。2026-12-23 報告）
-function guardCandidates(state: GameState, targetPid: PlayerId, cause: "effect" | "attack", blocked: string[]): GuardCandidate[] {
+function guardCandidates(
+    state: GameState,
+    targetPid: PlayerId,
+    cause: "effect" | "attack",
+    plannedLoss: number,
+    byOpponent: boolean,
+    blocked: string[],
+): GuardCandidate[] {
     const player = state.players[targetPid]
     const list: GuardCandidate[] = []
+    // BS41-091（freeMagicOnLifeLoss）：自分の効果で自分のライフが3以上減るときも使える（Q29691）
+    for (let i = 0; i < player.hand.length; i++) {
+        const cardId = player.hand[i]!
+        if (handCardBanned(state, targetPid, cardId) !== null) continue
+        const data = getCard(cardId)
+        const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "freeMagicOnLifeLoss" }> => e.kind === "freeMagicOnLifeLoss")
+        if (!effect || plannedLoss < effect.minLoss) continue
+        if (timedFlashLocked(state, targetPid, true, cardId)) continue
+        if (effectMagicUseDenial(state, targetPid, data, "flash", undefined, true) !== null) continue
+        if (!data.effects.some((e) => e.kind === "magic" && e.timing === "flash")) continue
+        list.push({ kind: "freeMagic", index: i, cardId, effect, name: data.name, label: `手札の${data.name}をコストを支払わずに使用する` })
+    }
+    if (!byOpponent) return list
     if (cause === "effect") {
         for (let i = 0; i < player.tegamoto.length; i++) {
             const cardId = player.tegamoto[i]!
@@ -120,15 +154,28 @@ function guardCandidates(state: GameState, targetPid: PlayerId, cause: "effect" 
 }
 
 // ライフが減る直前に使える守り方。1つも無く、デッキを破棄できないのが理由なら、ログに出す
-function usableGuards(state: GameState, targetPid: PlayerId, cause: "effect" | "attack"): GuardCandidate[] {
+function usableGuards(state: GameState, targetPid: PlayerId, cause: "effect" | "attack", plannedLoss: number, byOpponent: boolean): GuardCandidate[] {
     const blocked: string[] = []
-    const list = guardCandidates(state, targetPid, cause, blocked)
+    const list = guardCandidates(state, targetPid, cause, plannedLoss, byOpponent, blocked)
     if (list.length === 0) for (const reason of new Set(blocked)) log(state, reason)
     return list
 }
 
-function applyGuardCandidate(state: GameState, targetPid: PlayerId, c: GuardCandidate): { kind: "none" } | { kind: "guarded" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
+function applyGuardCandidate(
+    state: GameState,
+    targetPid: PlayerId,
+    c: GuardCandidate,
+): { kind: "none" } | { kind: "guarded" } | { kind: "usedMagic" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
     const player = state.players[targetPid]
+    if (c.kind === "freeMagic") {
+        const cardId = player.hand[c.index]
+        if (cardId === undefined) return { kind: "none" }
+        noteCoverage(c.effect, "freeMagicOnLifeLoss")
+        player.hand.splice(c.index, 1)
+        log(state, `${player.name}は手札の${c.name}をコストを支払わずに使用した。`)
+        useMagicByEffect(state, targetPid, cardId, "flash", false, undefined, false, undefined, undefined, true)
+        return { kind: "usedMagic" }
+    }
     if (c.kind === "tegamoto") {
         const cardId = player.tegamoto[c.index]
         if (cardId === undefined) return { kind: "none" }
@@ -186,7 +233,7 @@ function buildOptions(candidates: GuardCandidate[]): string[] {
         seen.add(c.label)
         options.push(c.label)
     }
-    options.push(DECLINE_OPTION)
+    options.push(declineOptionFor(candidates))
     return options
 }
 
@@ -195,12 +242,31 @@ function guardNames(candidates: GuardCandidate[]): string {
     return [...new Set(candidates.map((c) => c.name))].join("・")
 }
 
-function toEffectGuardResult(res: { kind: "none" } | { kind: "guarded" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay }): EffectLifeGuardResult {
-    return res.kind === "none" ? { kind: "proceed" } : res
+// 守り方の判定済みの印を外す。手札のマジックを使った後（usedMagic）に、呼び出し側が同じ効果を最初からやり直すときに使う
+export function withoutGuardDecided<A extends { tegamotoGuardDecided?: true }>(action: A): A {
+    const copy = { ...action }
+    delete copy.tegamotoGuardDecided
+    return copy
 }
 
-// 相手の効果で targetPid のライフが減る直前に呼ぶ。
-// 戻り値: guarded=減少を無効にした / capped=減少上限を抑えた / proceed=そのまま減らす / asked=持ち主に聞いて中断した
+function toEffectGuardResult(
+    state: GameState,
+    actorPid: PlayerId,
+    action: Extract<EffectAction, { tegamotoGuardDecided?: true }>,
+    self: CardInstance | null,
+    res: { kind: "none" } | { kind: "guarded" } | { kind: "usedMagic" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay },
+): EffectLifeGuardResult {
+    if (res.kind === "none") return { kind: "proceed" }
+    if (res.kind === "usedMagic" && state.pendingChoice !== null) {
+        // マジックの解決が済んだら、減る数と残りの守り方を求め直す（判定済みの印を外して同じ効果をやり直す）
+        pushResumeFrames(state, [{ kind: "action", actorPid, selfInstanceId: self ? self.instanceId : null, action: withoutGuardDecided(action) }])
+        return { kind: "asked" }
+    }
+    return res
+}
+
+// 効果で targetPid のライフが減る直前に呼ぶ。
+// 戻り値: guarded=減少を無効にした / capped=減少上限を抑えた / usedMagic=マジックを解決したので、呼び出し側が最初からやり直す / proceed=そのまま減らす / asked=持ち主に聞いて中断した
 export function tegamotoLifeDamageGuardDecision(
     state: GameState,
     actorPid: PlayerId,
@@ -209,20 +275,20 @@ export function tegamotoLifeDamageGuardDecision(
     self: CardInstance | null,
     sourceName: string,
     chosenOption: string | undefined,
+    plannedLoss: number,
 ): EffectLifeGuardResult {
-    if (actorPid === targetPid) return { kind: "proceed" }
     // 後段の[ソウルコア]選択からの再入時は、ガード判定はすでに通過済み
     if ("soulChoiceTarget" in action && action.soulChoiceTarget === "life") return { kind: "proceed" }
-    const candidates = usableGuards(state, targetPid, "effect")
+    const candidates = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid)
     if (candidates.length === 0) return { kind: "proceed" }
     if (action.tegamotoGuardDecided === true) {
-        if (chosenOption === undefined || chosenOption === DECLINE_OPTION) return { kind: "proceed" }
+        if (isDeclineOption(chosenOption)) return { kind: "proceed" }
         const hit = candidates.find((c) => chosenOption === c.label)
         if (!hit) return { kind: "proceed" }
-        return toEffectGuardResult(applyGuardCandidate(state, targetPid, hit))
+        return toEffectGuardResult(state, actorPid, action, self, applyGuardCandidate(state, targetPid, hit))
     }
     if (!state.interactiveTargets) {
-        return toEffectGuardResult(applyGuardCandidate(state, targetPid, candidates[0]!))
+        return toEffectGuardResult(state, actorPid, action, self, applyGuardCandidate(state, targetPid, candidates[0]!))
     }
     requestChoice(
         state,
@@ -240,26 +306,34 @@ export function tegamotoLifeDamageGuardDecision(
 }
 
 // 非対話の一括ループ用（voidGainedCores）
-export function tryTegamotoLifeDamageGuard(state: GameState, actorPid: PlayerId, targetPid: PlayerId): { kind: "guarded" } | { kind: "proceed" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
-    if (actorPid === targetPid) return { kind: "proceed" }
-    const candidates = usableGuards(state, targetPid, "effect")
+export function tryTegamotoLifeDamageGuard(
+    state: GameState,
+    actorPid: PlayerId,
+    targetPid: PlayerId,
+    plannedLoss: number,
+): { kind: "guarded" } | { kind: "usedMagic" } | { kind: "proceed" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
+    const candidates = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid)
     if (candidates.length === 0) return { kind: "proceed" }
     const res = applyGuardCandidate(state, targetPid, candidates[0]!)
     return res.kind === "none" ? { kind: "proceed" } : res
 }
 
 // 相手のアタックで defenderPid のライフが減る直前に呼ぶ（battleResolve.ts）。
-// 戻り値: "guarded"=デッキ破棄で減少を無効にした / "proceed"=そのまま減らす / "asked"=持ち主に聞いて中断した
+// 戻り値: "guarded"=減少を無効にした / "usedMagic"=マジックを解決したので、呼び出し側が聞き直す / "proceed"=そのまま減らす / "asked"=持ち主に聞いて中断した
 export function attackLifeDamageGuardDecision(
     state: GameState,
     attackerPid: PlayerId,
     defenderPid: PlayerId,
     attacker: CardInstance,
-): "guarded" | "proceed" | "asked" {
-    const candidates = usableGuards(state, defenderPid, "attack")
+    plannedLoss: number,
+): "guarded" | "usedMagic" | "proceed" | "asked" {
+    const candidates = usableGuards(state, defenderPid, "attack", plannedLoss, true)
     if (candidates.length === 0) return "proceed"
     if (!state.interactiveTargets) {
-        return applyGuardCandidate(state, defenderPid, candidates[0]!).kind === "guarded" ? "guarded" : "proceed"
+        const res = applyGuardCandidate(state, defenderPid, candidates[0]!)
+        if (res.kind === "guarded") return "guarded"
+        if (res.kind === "usedMagic") return "usedMagic"
+        return "proceed"
     }
     requestChoice(
         state,
@@ -281,12 +355,16 @@ export function resolveAttackLifeDamageGuardChoice(
     state: GameState,
     defenderPid: PlayerId,
     chosenOption: string | undefined,
-): boolean {
-    if (chosenOption === undefined || chosenOption === DECLINE_OPTION) return false
-    const candidates = guardCandidates(state, defenderPid, "attack", [])
+    plannedLoss: number,
+): "guarded" | "usedMagic" | "proceed" {
+    if (isDeclineOption(chosenOption)) return "proceed"
+    const candidates = guardCandidates(state, defenderPid, "attack", plannedLoss, true, [])
     const hit = candidates.find((c) => chosenOption === c.label)
-    if (!hit) return false
-    return applyGuardCandidate(state, defenderPid, hit).kind === "guarded"
+    if (!hit) return "proceed"
+    const res = applyGuardCandidate(state, defenderPid, hit)
+    if (res.kind === "guarded") return "guarded"
+    if (res.kind === "usedMagic") return "usedMagic"
+    return "proceed"
 }
 
 function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay, chosenOption: string | undefined): void {

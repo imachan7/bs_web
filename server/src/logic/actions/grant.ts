@@ -600,24 +600,30 @@ const nexusAsSpiritThisStepHandler: ActionHandler<"nexusAsSpiritThisStep"> = (ct
     log(state, `${sourceName}：${card.name}は、${action.until === "battle" ? "このバトル中" : "このステップ中"}スピリットとして扱われる。`)
 }
 
-// 使ったマジックを効果発揮後に手札へ戻す（旧【光芒】と同じ戻し方。ただしバトル終了時ではなく、使用した直後）
+// 使ったマジックを効果発揮後に手札またはデッキの下へ戻す（旧【光芒】と同じ戻し方。ただしバトル終了時ではなく、使用した直後）
 const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
     const used = action.explicitCardId !== undefined ? { pid: owner, cardId: action.explicitCardId } : state.lastMagicUsed
     const player = state.players[owner]
+    const dest = action.dest
     // 保留：トラッシュからの戻しを止める禁止は付けていない（使うカードがプールに無い。EFFECT_GATE.md 5a）
-    if (handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {
+    if (dest === "hand" && handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {
         log(state, `${sourceName}：効果によって手札が増やせないため、マジックはトラッシュに残った。`)
         return
     }
-    // 解決中（使用中）なら、解決し終えたときの行き先を手札にする（magic/inUse.ts）
-    if (used?.pid === owner && redirectMagicInUse(state, owner, used.cardId, "hand")) return
+    // 解決中（使用中）なら、解決し終えたときの行き先を変える（magic/inUse.ts）
+    if (used?.pid === owner && redirectMagicInUse(state, owner, used.cardId, dest)) return
     const idx = used?.pid === owner ? player.trashCards.lastIndexOf(used.cardId) : -1
     if (!used || idx === -1) {
-        log(state, `${sourceName}：手札に戻せるマジックがトラッシュになかった。`)
+        log(state, `${sourceName}：戻せるマジックがトラッシュになかった。`)
         return
     }
     if (takeFromTrash(state, owner, idx, "effect") === null) return
+    if (dest === "deckBottom") {
+        player.deck.push(used.cardId)
+        log(state, `${sourceName}：${getCard(used.cardId).name}をトラッシュからデッキの下に戻した。`)
+        return
+    }
     player.hand.push(used.cardId)
     notifyHandGained(state, owner, 1)
     log(state, `${sourceName}：${getCard(used.cardId).name}をトラッシュから手札に戻した。`)

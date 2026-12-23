@@ -1,7 +1,7 @@
 // ライフを減らすアクション（ライフを増やすのは placeCores の to:"life"）
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, takeLifeCores } from "../lifeCores"
-import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
+import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
 import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
@@ -11,13 +11,20 @@ import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
 const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ctx, action) => {
     const { state, opp, sourceName } = ctx
     const target = state.players[opp]
-    const allowed = lifeLossAllowed(state, { pid: opp, amount: Math.min(action.count, target.life), cause: "effect", actorPid: ctx.owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
+    const calcAllowed = (amount: number): number =>
+        lifeLossAllowed(state, { pid: opp, amount, cause: "effect", actorPid: ctx.owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
+    const allowed = calcAllowed(Math.min(action.count, target.life))
     if (allowed <= 0) {
         log(state, `${sourceName}：${target.name}のライフが無いため発動しなかった。`)
         return
     }
-    const guard = tegamotoLifeDamageGuardDecision(state, ctx.owner, opp, action, ctx.self, sourceName, ctx.chosenOption)
+    const plannedLoss = calcAllowed(action.count)
+    const guard = tegamotoLifeDamageGuardDecision(state, ctx.owner, opp, action, ctx.self, sourceName, ctx.chosenOption, plannedLoss)
     if (guard.kind === "asked" || guard.kind === "guarded") return
+    if (guard.kind === "usedMagic") {
+        opponentLifeToReserveHandler({ ...ctx, chosenOption: undefined }, withoutGuardDecided(action))
+        return
+    }
     const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap
     const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
     const effectiveAllowed = cap !== undefined ? Math.min(allowed, cap) : allowed
