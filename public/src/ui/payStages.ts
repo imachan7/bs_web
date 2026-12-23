@@ -272,10 +272,12 @@ export function fillReserve(v: GameView, pay: PayingState): void {
     pay.assigned = {}
     pay.costReserve = r1
     pay.placeReserve = Math.min(placeT, pool - r1)
-    // リザーブだけでは足りず場のコアが要るときは、スマホでは最初から細い帯（たたんだ形）で開いて場を押せるようにする
+    // 足りない分を場のコアで払えるときだけ、スマホでは最初から細い帯（たたんだ形）で開いて場を押せるようにする。
+    // 場で足りないとき（場が空で[ソウルコア]を使うしかない等）は、押すものが欄の中にあるので広げて開く（2026-12-23 ユーザー指摘）
     if (pay.folded === undefined) {
-        const short = payingStageFilled(pay, "cost") < needs.cost || payingStageFilled(pay, "place") < needs.place || !payingBlockFieldSatisfied(pay)
-        if (short) pay.folded = true
+        const short = Math.max(0, needs.cost - payingStageFilled(pay, "cost")) + Math.max(0, needs.place - payingStageFilled(pay, "place"))
+        const fieldCores = fieldInsts(v).reduce((sum, inst) => sum + usableOn(v, pay, inst), 0)
+        if (!payingBlockFieldSatisfied(pay) || (short > 0 && fieldCores >= short)) pay.folded = true
     }
 }
 

@@ -5173,6 +5173,36 @@ const SCENES = [
   },
   // ソウルコア払いの増減表示（スマホで「→0」の後ろにソウルコア絵が出て枠内に収まることを検査）
   {
+    id: "payFoldSoulOnly",
+    name: "22m 場が空で、ソウルコアを使えば足りる召喚（広げて開く）",
+    board: () => ({
+      me: base({ reserve: 5, soulCore: "reserve", hand: ["BS01-012", GRIP], field: { spirits: [], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "BS01-012", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (!isMobile(c)) return
+      const folded = c.A.querySelector("#choice-options .pay-sheet.pay-folded") !== null
+      if (folded !== false) throw new Error("場から取れないのに、支払いの欄がたたまれて開いた")
+    },
+  },
+  {
+    id: "payFoldField",
+    name: "22n 場のコアで足りる召喚（たたんで開く）",
+    board: () => ({
+      me: base({ reserve: 5, soulCore: "reserve", hand: ["BS01-012", GRIP], field: { spirits: [{ cardId: FILL[2], cores: 3 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "BS01-012", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (!isMobile(c)) return
+      const folded = c.A.querySelector("#choice-options .pay-sheet.pay-folded") !== null
+      if (folded !== true) throw new Error("場から取れるのに、支払いの欄が場を隠して開いた")
+    },
+  },
+  {
     id: "soulCorePayDelta", name: "22l ソウルコア払いの増減表示（→0＋ソウルコア絵）",
     board: () => ({
       me: base({ reserve: 4, soulCore: "reserve", hand: ["SD06-005"], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
