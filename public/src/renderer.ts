@@ -1098,7 +1098,9 @@ export function render(view: GameView, ui: UiState): void {
         appendInlineSkip()
         show("choice-options", true)
     } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "trash" || myPendingChoice.cardZone === "tegamoto")) {
-        const zoneCards = myPendingChoice.cardZone === "tegamoto" ? view.players[view.you].tegamoto : view.players[view.you].trashCards
+        // 相手のトラッシュから選ぶ効果もあるので、選ぶ人でなくゾーンの持ち主のカードを並べる
+        const owner = view.players[myPendingChoice.cardOwner ?? view.you]
+        const zoneCards = myPendingChoice.cardZone === "tegamoto" ? owner.tegamoto : owner.trashCards
         for (const idx of myPendingChoice.cardIndices ?? []) {
             const cardId = zoneCards[idx]
             if (cardId === undefined) continue
