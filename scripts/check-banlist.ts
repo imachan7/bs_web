@@ -17,7 +17,7 @@ function main(): void {
     const errors: string[] = []
     const cardNames = new Set(loadAllCards().map((c) => c.name))
     const files = fs.readdirSync(BANLIST_DIR).filter((f) => f.endsWith(".json")).sort()
-    const expected = ERA_REVISIONS.map((rev) => `rev${String(rev).padStart(2, "0")}.json`)
+    const expected = ERA_REVISIONS.filter((rev) => rev !== null).map((rev) => `rev${String(rev).padStart(2, "0")}.json`)
     for (const file of expected) {
         if (!files.includes(file)) errors.push(`${file} がありません（時代→改定の対応にある改定）`)
     }

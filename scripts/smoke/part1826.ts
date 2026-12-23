@@ -14,7 +14,7 @@ console.log("=== データ ===")
     const missing = history.revisions.flatMap((r) => [...r.banned, ...r.limit1]).filter((n) => !names.has(n))
     assert(missing.length === 0, `年表のカード名がすべてカードにある: ${missing.join("・")}`)
     // 対戦の判定に使う一覧（data/banlist）と食い違わない
-    for (const rev of ERA_REVISIONS) {
+    for (const rev of ERA_REVISIONS.filter((r) => r !== null)) {
         const used = JSON.parse(readFileSync(join(__dirname, `../../data/banlist/rev${String(rev).padStart(2, "0")}.json`), "utf-8")) as { banned: string[]; limit1: string[] }
         const mine = history.revisions.find((r) => r.rev === rev)
         const same = (a: readonly string[], b: readonly string[]): boolean => [...a].sort().join() === [...b].sort().join()

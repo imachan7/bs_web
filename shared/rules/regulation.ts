@@ -27,11 +27,12 @@ export interface Banlist {
 }
 
 // 時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定。
-// 編だけ先に足して改定の一覧がまだ無い時代では「禁止・制限あり」を選べない（eraHasBanlist）
-export const ERA_REVISIONS: readonly number[] = [3, 5, 9, 11, 12, 14, 16]
+// 編だけ先に足して改定の一覧がまだ無い時代は null と書き、「禁止・制限あり」を選べない（eraHasBanlist）。
+// 煌臨編は第17回の一覧が手元に無いため null（docs/design/BANLIST_ERA.md）
+export const ERA_REVISIONS: readonly (number | null)[] = [3, 5, 9, 11, 12, 14, 16, null]
 
 export function eraHasBanlist(era: number): boolean {
-    return ERA_REVISIONS[era] !== undefined
+    return ERA_REVISIONS[era] !== undefined && ERA_REVISIONS[era] !== null
 }
 
 // 改定データの注入。サーバー・スクリプトは data/loadBanlists.ts（fs）から、
@@ -44,7 +45,7 @@ export function setBanlists(list: readonly Banlist[]): void {
 
 export function banlistForEra(era: number): Banlist | undefined {
     const rev = ERA_REVISIONS[era]
-    return rev === undefined ? undefined : banlists.get(rev)
+    return rev === undefined || rev === null ? undefined : banlists.get(rev)
 }
 
 // GET /api/banlist の応答（区分ごとにカード名と当たる cardId）から、判定に要る名前の列だけ取り出す
