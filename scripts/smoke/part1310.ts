@@ -44,7 +44,7 @@ const uTrigUlt = (id: string, name: string, count: number): string => {
         levels: [{ level: 3, cores: 1, bp: 6000 }],
         effect: "（テスト用）アタック時、Uトリガーを行う。",
         effects: [{ id: `${id}-e1`, kind: "triggered", trigger: "onAttack", levels: [3], optional: false, action: { type: "uTrigger", count, hit: [] } }],
-    })
+    } as never)
     return id
 }
 const UTRIG = uTrigUlt("TEST-1310-UTRIG", "UトリガーのU", 1)

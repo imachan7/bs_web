@@ -26,7 +26,7 @@ function makeCard(cardId: string, over: Partial<CardData> = {}): CardData {
         effect: "（テスト用）",
         effects: [],
         ...over,
-    }
+    } as CardData
     CARD_DB.set(cardId, c)
     return c
 }

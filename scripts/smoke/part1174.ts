@@ -19,8 +19,8 @@ const GAIA = "TEST-GAIA" // カード名に「ガイ・アスラ」を含むア�
 const OTHER_ULT = "TEST-OTHER" // 名前に「ガイ・アスラ」を含まない・新生でないアルティメット（偽）
 
 const lv = (bp: number) => [{ level: 1, cores: 1, bp }, { level: 2, cores: 2, bp: bp + 1000 }, { level: 3, cores: 3, bp: bp + 2000 }, { level: 4, cores: 4, bp: bp + 3000 }, { level: 5, cores: 5, bp: bp + 4000 }, { level: 6, cores: 6, bp: bp + 5000 }]
-CARD_DB.set(GAIA, { ...getCard(VANILLA), cardId: GAIA, name: "アルティメット・ガイ・アスラ", type: "ultimate", cost: 8, levels: lv(45000) })
-CARD_DB.set(OTHER_ULT, { ...getCard(VANILLA), cardId: OTHER_ULT, name: "アルティメット・モドキ", type: "ultimate", cost: 5, family: ["古竜"], levels: lv(1000) })
+CARD_DB.set(GAIA, { ...getCard(VANILLA), cardId: GAIA, name: "アルティメット・ガイ・アスラ", type: "ultimate", cost: 8, levels: lv(45000) } as never)
+CARD_DB.set(OTHER_ULT, { ...getCard(VANILLA), cardId: OTHER_ULT, name: "アルティメット・モドキ", type: "ultimate", cost: 5, family: ["古竜"], levels: lv(1000) } as never)
 
 console.log("=== 前提: カードの機械確認 ===")
 {

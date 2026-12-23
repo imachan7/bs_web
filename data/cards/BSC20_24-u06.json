@@ -36,6 +36,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -102,6 +103,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -192,6 +194,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -256,6 +259,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -332,6 +336,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -446,6 +451,7 @@
       }
     ],
     "braveConditionText": "コスト4以上のスピリット/アルティメット",
+    "braveKind": "normal",
     "braveCondition": {
       "kind": [
         "spirit",

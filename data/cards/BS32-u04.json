@@ -312,6 +312,7 @@
       }
     ],
     "braveConditionText": "紫/白/黄のシンボルを持つコスト3以上",
+    "braveKind": "normal",
     "braveCondition": [
       {
         "symbolColor": "purple",

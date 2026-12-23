@@ -1,4 +1,5 @@
 // ターン進行・フェーズ遷移の制御
+import { clearAttacker } from "./battler"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, Color, EffectDefTrigger, GameState, PlayerId, TimedRecord } from "../type"
@@ -49,7 +50,7 @@ export function applyAttackStepNexusAsSpirit(state: GameState): void {
             detachBravesOnLeave(state, pid, inst)
             // Q28703：アタック中に戻ったらアタック中スピリット無しの状態でバトル継続し、同一バトル中に再変換されてもアタッカーには戻らない
             if (state.battle?.attackerInstanceId === inst.instanceId) {
-                state.battle.attackerInstanceId = ""
+                clearAttacker(state.battle)
             }
             log(state, `${player.name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
         }

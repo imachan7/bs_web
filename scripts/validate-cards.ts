@@ -1886,6 +1886,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     }
                 }
             }
+            // 種類は効果文の決まり文句と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる。#1937）
+            const imajinText = /アタックとブロックができ(ない|ず)/.test(String(c.effect ?? "")) || /右合体条件/.test(String(c.effect ?? ""))
+            if ((c.braveKind === "imajin") !== imajinText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${imajinText ? "異魔神" : "普通"}のブレイヴ`)
             if (c.braveCondition !== undefined && c.braveSlots !== undefined) {
                 add(id, "braveCondition と braveSlots は併用できない")
             } else if (c.braveSlots !== undefined) {
@@ -1914,9 +1917,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 const min = /^コスト(\d+)以上$/.exec(m[2]!.trim().normalize("NFKC"))?.[1]
                 if (min !== undefined && JSON.stringify([got].flat()) !== JSON.stringify([{ minCost: Number(min) }])) add(id, `「${label}：コスト${min}以上」とデータの合体条件が違う（${JSON.stringify(got)}）`)
             }
-            if (slotsOf !== undefined && !/右合体条件/.test(String(c.effect ?? ""))) add(id, "braveSlots があるのに、効果文に左右の合体条件が無い")
-        } else if (c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
-            add(id, `type が ${String(c.type)} なのに braveLevels/braveCondition/braveSlots を持つ`)
+        } else if (c.braveKind !== undefined || c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
+            add(id, "ブレイヴでないのに braveKind/braveLevels/braveCondition/braveSlots を持つ")
         }
 
         // --- 効果 ---

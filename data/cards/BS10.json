@@ -33,6 +33,7 @@
         "bp": 2000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "vanilla": true
     },
@@ -91,6 +92,7 @@
         "bp": 3000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 3
     },
@@ -185,6 +187,7 @@
         "bp": 4000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -242,6 +245,7 @@
         "bp": 2000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "vanilla": true
     },
@@ -314,6 +318,7 @@
         "bp": 3000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -369,6 +374,7 @@
         "bp": 4000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 3
     },
@@ -450,6 +456,7 @@
         "bp": 2000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "vanilla": true
     },
@@ -519,6 +526,7 @@
         "bp": 2000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -576,6 +584,7 @@
         "bp": 5000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -640,6 +649,7 @@
         "bp": 2000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "vanilla": true
     },
@@ -713,6 +723,7 @@
         "bp": 3000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -767,6 +778,7 @@
         "bp": 3000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -842,6 +854,7 @@
         "bp": 2000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "vanilla": true
     },
@@ -929,6 +942,7 @@
         "bp": 4000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -1006,6 +1020,7 @@
         "bp": 3000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -1068,6 +1083,7 @@
         "bp": 2000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "vanilla": true
     },
@@ -1150,6 +1166,7 @@
         "bp": 3000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -1204,6 +1221,7 @@
         "bp": 4000
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },

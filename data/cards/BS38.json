@@ -6939,6 +6939,7 @@
         "bp": 5000
       }
     ],
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4
@@ -7035,6 +7036,7 @@
         "bp": 5000
       }
     ],
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4
@@ -7160,6 +7162,7 @@
         }
       }
     ],
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4
@@ -7612,6 +7615,7 @@
         }
       }
     ],
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4
@@ -9626,6 +9630,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 3
@@ -9729,6 +9734,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4
@@ -9834,6 +9840,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "imajin",
     "braveSlots": { "left": { "minCost": 4 }, "right": { "minCost": 4 } },
     "effects": [
       {
@@ -9966,6 +9973,7 @@
         "when": {}
       }
     ],
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "maxCost": 3

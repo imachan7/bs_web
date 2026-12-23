@@ -33,7 +33,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(MARIKA).name === "歌姫マリカ" && getCard(KOKETORIS).name === "コケトリス", "黄のカード名")
     assert(getCard(BEETLE).colors[0] === "green" && getCard(BEETLE).cost === 0, "BEETLEは緑コスト0")
     assert(getCard(ROKUKEIRA).levels[0]!.bp === 1000, "ROKUKEIRAはLv1 BP1000")
-    CARD_DB.set(ULT, { ...getCard(ROKUKEIRA), cardId: ULT, name: "テスト歌鳥アルティメット", type: "ultimate", colors: ["yellow"], family: ["歌鳥"], levels: [{ level: 3, cores: 1, bp: 6000 }] })
+    CARD_DB.set(ULT, { ...getCard(ROKUKEIRA), cardId: ULT, name: "テスト歌鳥アルティメット", type: "ultimate", colors: ["yellow"], family: ["歌鳥"], levels: [{ level: 3, cores: 1, bp: 6000 }] } as never)
     CARD_DB.set(BIG, { ...getCard(ROKUKEIRA), cardId: BIG, name: "テスト大型", levels: [{ level: 1, cores: 1, bp: 6000 }] })
 }
 

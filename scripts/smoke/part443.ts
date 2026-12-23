@@ -40,7 +40,7 @@ function registerCard(c: Partial<CardData> & { cardId: string; type: CardData["t
         effect: "",
         effects: c.effects ?? [],
         ...(c.braveLevels ? { braveLevels: c.braveLevels } : {}),
-    }
+    } as unknown as CardData
     CARD_DB.set(c.cardId, base)
 }
 
