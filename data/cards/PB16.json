@@ -161,7 +161,7 @@
         "action": {
           "type": "if",
           "cond": {
-            "selfSummonedByOwnEffect": true
+            "selfSummonedByEffect": "own"
           },
           "then": {
             "type": "sequence",

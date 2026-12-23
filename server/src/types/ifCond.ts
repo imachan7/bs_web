@@ -57,7 +57,7 @@ export type IfCond =
     | { firstBattleOfTurn: true }
     | { firstBlockOfTurn: true }
     | { selfSummonedBy: string }
-    | { selfSummonedByOwnEffect: true } // 自分の効果で召喚されている（相手の効果や通常の召喚では偽。PB16-D02-1）
+    | { selfSummonedByEffect: "own" | "any" } // 効果で召喚されている（"own"＝自分の効果限定 PB16-D02-1、"any"＝自分・相手の効果を問わない BS41-017-1。通常の召喚では偽）
     | { selfSummonedFrom: SummonedFrom }
     | { lastBuffed: TargetFilter }
     | { lastTargetMatches: TargetFilter }

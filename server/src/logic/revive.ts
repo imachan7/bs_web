@@ -127,13 +127,15 @@ function suspendReviveCostPick(
     instanceIds: string[] | undefined,
     cardIndices: number[] | undefined,
     prompt: string,
+    cardZone: "hand" | "trash" = "hand",
+    pickedCardIndices?: number[],
 ): "pending" {
     suspend(state, {
         pid: ownerPid,
         kind: instanceIds !== undefined ? "target" : "card",
         prompt,
         candidates: instanceIds ?? [],
-        ...(cardIndices !== undefined ? { cardZone: "hand" as const, cardOwner: ownerPid, cardIndices } : {}),
+        ...(cardIndices !== undefined ? { cardZone, cardOwner: ownerPid, cardIndices } : {}),
         // pickMany の効果は、1体だけのときも破棄の選択を複数体のときと同じトグル＋確定にそろえる
         ...(cardIndices !== undefined && effect.pickMany
             ? { selectedCardIndices: [], counter: { label: "破棄する", current: 0, max: 1 }, skipLabel: "これで破棄する", optional: true }
@@ -144,6 +146,7 @@ function suspendReviveCostPick(
             effectId: effect.id,
             sourceInstanceId: source?.instanceId ?? inst.instanceId,
             ...(context ? { context } : {}),
+            ...(pickedCardIndices ? { pickedCardIndices } : {}),
         },
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
@@ -545,6 +548,7 @@ export function applyReviveCostPick(
         !tryReviveOnDestroy(state, entry.pid, inst, entry.context, { effectId: entry.effectId, skipConfirm: true }, undefined, undefined, undefined, {
             ...(instanceId !== undefined ? { instanceId } : {}),
             ...(cardIndex !== undefined ? { cardIndex } : {}),
+            ...(entry.pickedCardIndices ? { pickedCardIndices: entry.pickedCardIndices } : {}),
             ...source,
         })
     ) {
@@ -690,7 +694,7 @@ function tryReviveOnDestroy(
     collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true }[],
     // reviveCostPick の選択で持ち主が選んだ対象（スピリット/ネクサスのinstanceId、手札のcardIndex）。
     // 指定時は applyCost がその候補を使う（候補外・既に使えなければ不発）
-    chosen?: { instanceId?: string; cardIndex?: number; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string },
+    chosen?: { instanceId?: string; cardIndex?: number; pickedCardIndices?: number[]; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string },
 ): boolean {
     const player = state.players[ownerPid]
     // 消滅待機は直前のLvで解決する（PENDING_STATE §1。コアが0個だと currentLevel が最低Lvに落ちる）
@@ -1345,15 +1349,55 @@ function tryReviveOnDestroy(
             }
             return result.status === "done"
         }
-        if (effect.cost?.trashCardsToHandAll) {
-            // PX14-05：自分のトラッシュにある pick に合うカードすべてを手札に戻すことがコスト（最低 min 枚）
-            const { pick, min } = effect.cost.trashCardsToHandAll
-            const matched = player.trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid))
-            if (matched.length < min) return false
-            player.trashCards = player.trashCards.filter((id) => !matchesPick(id, pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid))
-            player.hand.push(...matched)
-            log(state, `${player.name}はトラッシュのカード${matched.length}枚を手札に戻した。`)
-            notifyHandGained(state, ownerPid, matched.length)
+        if (effect.cost?.trashCardsToHand) {
+            // 自分のトラッシュにある pick に合うカードを手札に戻すことがコスト（count:"all" は PX14-05、数値は BS41-018）
+            const spec = effect.cost.trashCardsToHand
+            if (handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" })) return false
+            const indices = player.trashCards.flatMap((id, i) =>
+                matchesPick(id, spec.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid) ? [i] : [],
+            )
+            if (spec.count === "all") {
+                if (indices.length < spec.min) return false
+                const indexSet = new Set(indices)
+                const matched = indices.map((i) => player.trashCards[i]!)
+                player.trashCards = player.trashCards.filter((_, i) => !indexSet.has(i))
+                player.hand.push(...matched)
+                log(state, `${player.name}はトラッシュのカード${matched.length}枚を手札に戻した。`)
+                notifyHandGained(state, ownerPid, matched.length)
+                return true
+            }
+            const need = spec.count
+            if (indices.length < need) return false
+            const nextPicked = [...(chosen?.pickedCardIndices ?? [])]
+            if (chosen?.cardIndex !== undefined) {
+                if (!indices.includes(chosen.cardIndex) || nextPicked.includes(chosen.cardIndex)) return false
+                nextPicked.push(chosen.cardIndex)
+            }
+            let toReturn: number[]
+            if (nextPicked.length >= need) {
+                toReturn = nextPicked.slice(0, need)
+            } else {
+                const remaining = indices.filter((i) => !nextPicked.includes(i))
+                const restNeed = need - nextPicked.length
+                if (remaining.length < restNeed) return false
+                if (remaining.length === restNeed || !state.interactiveTargets) {
+                    toReturn = [...nextPicked, ...remaining.slice(0, restNeed)]
+                } else {
+                    return suspendReviveCostPick(
+                        state, ownerPid, inst, effect, source, context,
+                        undefined, remaining,
+                        `${getCard((source ?? inst).cardId).name}：手札に戻すトラッシュのカードを選んでください`,
+                        "trash",
+                        nextPicked.length > 0 ? nextPicked : undefined,
+                    )
+                }
+            }
+            const returnSet = new Set(toReturn)
+            const moved = toReturn.map((i) => player.trashCards[i]!)
+            player.trashCards = player.trashCards.filter((_, i) => !returnSet.has(i))
+            player.hand.push(...moved)
+            log(state, `${player.name}はトラッシュの${moved.map((id) => getCard(id).name).join("・")}を手札に戻した。`)
+            notifyHandGained(state, ownerPid, moved.length)
             return true
         }
         // 発生源自身を破壊することがコスト（BS25-047）。破壊待機中の個体は破壊し直せないので支払えない。
@@ -1549,7 +1593,13 @@ function tryReviveOnDestroy(
                 ? null
                 : "煌臨元カードがない"
         }
-        if (cost.trashCardsToHandAll) return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) || player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHandAll!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid)).length < cost.trashCardsToHandAll.min ? "トラッシュに戻せるカードがない" : null
+        if (cost.trashCardsToHand) {
+            const need = cost.trashCardsToHand.count === "all" ? cost.trashCardsToHand.min : cost.trashCardsToHand.count
+            return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) ||
+                player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHand!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid)).length < need
+                ? "トラッシュに戻せるカードがない"
+                : null
+        }
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
             if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "spirit" }) !== null) return "破壊できない"

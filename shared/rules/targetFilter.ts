@@ -268,6 +268,7 @@ export function matchesTarget(
     if (filter.nameExcludes !== undefined && filter.nameExcludes.some((n) => cardNameIs(inst, n))) return false
     // 「アタックしている」（BS07桜の妖精オウカ）：現在のバトルのアタッカーだけ。バトル外では対象なし
     if (filter.attackingOnly && board.battle?.attackerInstanceId !== inst.instanceId) return false
+    if (filter.heavyRested && !inst.heavyRested) return false
     if (filter.notHeavyRested && inst.heavyRested) return false
     if (filter.notAttacking && board.battle?.attackerInstanceId === inst.instanceId) return false
     if (filter.notBlocking && battleBlockerIds(board.battle).includes(inst.instanceId)) return false
