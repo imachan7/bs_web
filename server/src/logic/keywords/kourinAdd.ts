@@ -11,13 +11,16 @@ import { clearAttacker, clearBlockers } from "../battler"
 import { detachBravesOnLeave } from "../brave"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { recordMoved, recordTargets } from "../record"
+import { millEventIndices } from "../actions/moveCards"
 import { soulCoreLeavesField } from "../soulCore"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { targetableNexuses, targetableSpirits } from "../targeting"
 import { takeKourinOrigins } from "./kourin"
+import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 
 type FieldCand = { inst: CardInstance; cardKind: "spirit" | "nexus" }
 type ZoneCand = { zone: "hand" | "trash"; index: number; cardId: string }
+type IndexCand = { index: number; cardId: string }
 
 interface AddStepState {
     ctx: ActionCtx
@@ -27,7 +30,13 @@ interface AddStepState {
     doneCount: number
     movedCardIds: string[]
     destHostIds: string[]
-    pickedSource?: { kind: "field"; instanceId: string; cardKind: "spirit" | "nexus" } | { kind: "zone"; zone: "hand" | "trash"; index: number } | undefined
+    remainingMilledIds?: string[] | undefined
+    pickedSource?:
+        | { kind: "field"; instanceId: string; cardKind: "spirit" | "nexus" }
+        | { kind: "zone"; zone: "hand" | "trash"; index: number }
+        | { kind: "revealed"; index: number }
+        | { kind: "milled"; index: number }
+        | undefined
     pickedSpreadHostId?: string | undefined
 }
 
@@ -170,11 +179,46 @@ function zoneSourceCandidates(
     for (const zone of source.from) {
         const arr = zone === "hand" ? player.hand : player.trashCards
         arr.forEach((cardId, index) => {
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) return
             if (matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
                 out.push({ zone, index, cardId })
             }
         })
     }
+    return out
+}
+
+function revealedSourceCandidates(
+    ctx: ActionCtx,
+    source: Extract<MoveKourinOriginAddAction["source"], { from: "revealed" }>,
+): IndexCand[] {
+    const { state, owner, self } = ctx
+    const zone = state.revealedCards
+    if (!zone || zone.pid !== owner) return []
+    const out: IndexCand[] = []
+    zone.cardIds.forEach((cardId, index) => {
+        if (matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
+            out.push({ index, cardId })
+        }
+    })
+    return out
+}
+
+function milledSourceCandidates(
+    ctx: ActionCtx,
+    source: Extract<MoveKourinOriginAddAction["source"], { from: "milled" }>,
+    remainingMilledIds: string[],
+): IndexCand[] {
+    const { state, owner, self } = ctx
+    if (remainingMilledIds.length === 0) return []
+    const trash = state.players[owner].trashCards
+    const eligible = millEventIndices(trash, remainingMilledIds)
+    const out: IndexCand[] = []
+    trash.forEach((cardId, index) => {
+        if (eligible.has(index) && trashTakeableByEffect(state, cardId, owner) && matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
+            out.push({ index, cardId })
+        }
+    })
     return out
 }
 
@@ -222,11 +266,19 @@ function requiredCount(source: MoveKourinOriginAddAction["source"]): { kind: "ex
     return { kind: "any", max: Number.POSITIVE_INFINITY, min: 0 }
 }
 
-function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddAction): boolean {
+function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddAction, remainingMilledIds: string[] | undefined): boolean {
     const { source, dest } = action
     if (source.from === "self") return findSelfOnField(ctx.state, ctx.owner, ctx.self) !== null
     if (source.from === "field") {
         const cands = fieldSourceCandidates(ctx, source, dest, undefined)
+        return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
+    }
+    if (source.from === "revealed") {
+        const cands = revealedSourceCandidates(ctx, source)
+        return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
+    }
+    if (source.from === "milled") {
+        const cands = milledSourceCandidates(ctx, source, remainingMilledIds ?? [])
         return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
     }
     const cands = zoneSourceCandidates(ctx, source)
@@ -235,6 +287,7 @@ function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddActio
 
 function stepAdd(step: AddStepState): void {
     const { ctx, action, eventTargetId, doneCount, movedCardIds, destHostIds } = step
+    let remainingMilledIds = step.remainingMilledIds
     const { state, owner, self, sourceName, srcType, srcInstanceId } = ctx
     const req = requiredCount(action.source)
     const need = req.max - doneCount
@@ -248,7 +301,7 @@ function stepAdd(step: AddStepState): void {
 
     // 1. choose ホストの決定（1回だけ先に選ぶ）
     if (typeof action.dest.host === "object" && "choose" in action.dest.host && hostInstanceId === undefined) {
-        if (!hasAnySourceBeforeHost(ctx, action)) {
+        if (!hasAnySourceBeforeHost(ctx, action, remainingMilledIds)) {
             finishAdd(state, movedCardIds, destHostIds, req.kind === "exact" || action.asCost === true)
             return
         }
@@ -258,8 +311,9 @@ function stepAdd(step: AddStepState): void {
             finishAdd(state, movedCardIds, destHostIds, req.kind === "exact" || action.asCost === true)
             return
         }
-        const canSkip = action.source.from === "self" && action.optional === true
-        if (state.interactiveTargets && (hosts.length >= 2 || canSkip)) {
+        const canSkip = action.optional === true
+        // 自分自身を足すときは、この選択が「追加しない」を選べる唯一の場所なので、1体でも聞く
+        if (state.interactiveTargets && (hosts.length >= 2 || (canSkip && action.source.from === "self"))) {
             suspend(state, {
                 pid: owner,
                 kind: "target",
@@ -272,6 +326,7 @@ function stepAdd(step: AddStepState): void {
                     action,
                     stage: "chooseHost",
                     ...(eventTargetId !== undefined ? { eventTargetId } : {}),
+                    ...(remainingMilledIds !== undefined ? { remainingMilledIds } : {}),
                     doneCount,
                     movedCardIds,
                     destHostIds,
@@ -336,6 +391,48 @@ function stepAdd(step: AddStepState): void {
             }
             const first = cands[0]!
             picked = { kind: "field", instanceId: first.inst.instanceId, cardKind: first.cardKind }
+        } else if (action.source.from === "revealed" || action.source.from === "milled") {
+            const isRevealed = action.source.from === "revealed"
+            const cands =
+                action.source.from === "revealed"
+                    ? revealedSourceCandidates(ctx, action.source)
+                    : milledSourceCandidates(ctx, action.source, remainingMilledIds ?? [])
+            if (cands.length === 0) {
+                finishAdd(state, movedCardIds, destHostIds, doneCount < req.min || (action.asCost === true && doneCount === 0))
+                return
+            }
+            if (req.kind === "exact" && doneCount === 0 && cands.length < req.min) {
+                finishAdd(state, movedCardIds, destHostIds, true)
+                return
+            }
+            const canStop = req.kind === "any" || req.kind === "upTo" || action.optional === true
+            if (state.interactiveTargets && (canStop || cands.length > need)) {
+                suspend(state, {
+                    pid: owner,
+                    kind: "card",
+                    prompt: `${sourceName}：煌臨元カードとして追加するカードを選んでください`,
+                    candidates: [],
+                    cardZone: isRevealed ? "reveal" : "trash",
+                    cardIndices: cands.map((c) => c.index),
+                    optional: canStop,
+                    ...(canStop ? { resolveOnSkip: true as const, skipLabel: doneCount > 0 ? "これで決める" : "追加しない" } : {}),
+                    action: {
+                        type: "moveKourinOriginAddInternal",
+                        action,
+                        stage: "pickSource",
+                        ...(eventTargetId !== undefined ? { eventTargetId } : {}),
+                        ...(hostInstanceId !== undefined ? { hostInstanceId } : {}),
+                        ...(remainingMilledIds !== undefined ? { remainingMilledIds } : {}),
+                        doneCount,
+                        movedCardIds,
+                        destHostIds,
+                    },
+                    selfInstanceId: self ? self.instanceId : null,
+                })
+                return
+            }
+            const first = cands[0]!
+            picked = isRevealed ? { kind: "revealed", index: first.index } : { kind: "milled", index: first.index }
         } else {
             const cands = zoneSourceCandidates(ctx, action.source)
             if (cands.length === 0) {
@@ -422,7 +519,11 @@ function stepAdd(step: AddStepState): void {
                               : state.players[owner].field.nexuses.find((n) => n.instanceId === picked!.instanceId)
                           )?.cardId ?? "",
                       ).name
-                    : getCard((picked.zone === "hand" ? state.players[owner].hand : state.players[owner].trashCards)[picked.index] ?? "").name
+                    : picked.kind === "revealed"
+                      ? getCard(state.revealedCards?.cardIds[picked.index] ?? "").name
+                      : picked.kind === "milled"
+                        ? getCard(state.players[owner].trashCards[picked.index] ?? "").name
+                        : getCard((picked.zone === "hand" ? state.players[owner].hand : state.players[owner].trashCards)[picked.index] ?? "").name
             suspend(state, {
                 pid: owner,
                 kind: "target",
@@ -434,6 +535,7 @@ function stepAdd(step: AddStepState): void {
                     action,
                     stage: "pickSpreadHost",
                     ...(eventTargetId !== undefined ? { eventTargetId } : {}),
+                    ...(remainingMilledIds !== undefined ? { remainingMilledIds } : {}),
                     pendingSource: picked,
                     doneCount,
                     movedCardIds,
@@ -465,11 +567,39 @@ function stepAdd(step: AddStepState): void {
             return
         }
         addedCardId = addFieldCardAsKourinOrigin(state, owner, card, picked.cardKind, destHost, sourceName)
+    } else if (picked.kind === "revealed") {
+        const zone = state.revealedCards
+        const removed = zone && zone.pid === owner ? zone.cardIds.splice(picked.index, 1)[0] : undefined
+        if (removed === undefined) {
+            finishAdd(state, movedCardIds, destHostIds, doneCount === 0)
+            return
+        }
+        addedCardId = removed
+        destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), addedCardId]
+        refreshLevelAsOverrides(state)
+        log(state, `${sourceName}：${state.players[owner].name}はオープンした${getCard(addedCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)
+    } else if (picked.kind === "milled") {
+        const player = state.players[owner]
+        const removed = takeFromTrash(state, owner, picked.index, "effect")
+        if (removed === null) {
+            finishAdd(state, movedCardIds, destHostIds, doneCount === 0)
+            return
+        }
+        addedCardId = removed
+        if (remainingMilledIds !== undefined) {
+            const mIdx = remainingMilledIds.indexOf(addedCardId)
+            if (mIdx !== -1) {
+                remainingMilledIds = [...remainingMilledIds]
+                remainingMilledIds.splice(mIdx, 1)
+            }
+        }
+        destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), addedCardId]
+        refreshLevelAsOverrides(state)
+        log(state, `${sourceName}：${player.name}は破棄した${getCard(addedCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)
     } else {
         const player = state.players[owner]
-        const arr = picked.zone === "hand" ? player.hand : player.trashCards
-        const removed = arr.splice(picked.index, 1)[0]
-        if (removed === undefined) {
+        const removed = picked.zone === "trash" ? takeFromTrash(state, owner, picked.index, "effect") : (player.hand.splice(picked.index, 1)[0] ?? null)
+        if (removed === null) {
             finishAdd(state, movedCardIds, destHostIds, doneCount === 0)
             return
         }
@@ -494,6 +624,7 @@ function stepAdd(step: AddStepState): void {
                     stage: "continue",
                     ...(eventTargetId !== undefined ? { eventTargetId } : {}),
                     ...(hostInstanceId !== undefined ? { hostInstanceId } : {}),
+                    ...(remainingMilledIds !== undefined ? { remainingMilledIds } : {}),
                     doneCount: doneCount + 1,
                     movedCardIds: nextMoved,
                     destHostIds: nextHosts,
@@ -510,6 +641,7 @@ function stepAdd(step: AddStepState): void {
         doneCount: doneCount + 1,
         movedCardIds: nextMoved,
         destHostIds: nextHosts,
+        remainingMilledIds,
     })
 }
 
@@ -518,6 +650,12 @@ export function isMoveKourinOriginAdd(action: MoveKourinOriginAction): action is
 }
 
 export function runMoveKourinOriginAdd(ctx: ActionCtx, action: MoveKourinOriginAddAction): void {
+    const remainingMilledIds =
+        action.source.from === "milled"
+            ? ctx.state.lastDeckMill?.pid === ctx.owner
+                ? [...ctx.state.lastDeckMill.cardIds]
+                : []
+            : undefined
     stepAdd({
         ctx,
         action,
@@ -526,6 +664,7 @@ export function runMoveKourinOriginAdd(ctx: ActionCtx, action: MoveKourinOriginA
         doneCount: 0,
         movedCardIds: [],
         destHostIds: [],
+        remainingMilledIds,
     })
 }
 
@@ -539,6 +678,7 @@ const handlers = {
             doneCount: action.doneCount,
             movedCardIds: action.movedCardIds,
             destHostIds: action.destHostIds,
+            remainingMilledIds: action.remainingMilledIds,
         }
         if (action.stage === "chooseHost") {
             if (ctx.targetInstanceId === undefined) {
@@ -562,6 +702,20 @@ const handlers = {
                     return
                 }
                 stepAdd({ ...base, pickedSource: { kind: "field", instanceId: ctx.targetInstanceId, cardKind: isSpirit ? "spirit" : "nexus" } })
+                return
+            }
+            if (action.action.source.from === "revealed" || action.action.source.from === "milled") {
+                if (ctx.chosenCardIndex === undefined) {
+                    finishAdd(ctx.state, action.movedCardIds, action.destHostIds, action.action.asCost === true && action.doneCount === 0)
+                    return
+                }
+                stepAdd({
+                    ...base,
+                    pickedSource:
+                        action.action.source.from === "revealed"
+                            ? { kind: "revealed", index: ctx.chosenCardIndex }
+                            : { kind: "milled", index: ctx.chosenCardIndex },
+                })
                 return
             }
             if (Array.isArray(action.action.source.from)) {

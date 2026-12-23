@@ -11,6 +11,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { returnSpiritToDeckBottom } from "./bounce"
 import { bounceDenial } from "./bounceGate"
 import { currentLevel, getCard, log, pushResumeFrames } from "./GameState"
+import { applyMoveKourinOrigin } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
 import { requestChoice } from "./targeting"
@@ -60,6 +61,13 @@ type GuardCandidate =
           kind: "selfToDeckBottom"
           source: CardInstance
           effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "lifeDamageDeckMillGuard"; cost: "selfToDeckBottom" }>
+          name: string
+          label: string
+      }
+    | {
+          kind: "discardSelfKourinOrigin"
+          source: CardInstance
+          effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "lifeDamageDeckMillGuard"; cost: "discardSelfKourinOrigin" }>
           name: string
           label: string
       }
@@ -129,6 +137,17 @@ function guardCandidates(
                     effect,
                     name: data.name,
                     label: `${data.name}：このスピリットをデッキの下に戻してライフを守る`,
+                })
+                continue
+            }
+            if (effect.cost === "discardSelfKourinOrigin") {
+                if ((source.kourinOrigins?.length ?? 0) < 1) continue
+                list.push({
+                    kind: "discardSelfKourinOrigin",
+                    source,
+                    effect,
+                    name: data.name,
+                    label: `${data.name}：このスピリットの煌臨元カード1枚を破棄してライフを守る`,
                 })
                 continue
             }
@@ -212,6 +231,29 @@ function applyGuardCandidate(
         noteCoverage(c.effect, "lifeDamageDeckMillGuard")
         returnSpiritToDeckBottom(state, targetPid, c.source, c.name)
         log(state, `${player.name}は${c.name}をデッキの下に戻し、ライフの減少を防いだ。`)
+        return { kind: "guarded" }
+    }
+    if (c.kind === "discardSelfKourinOrigin") {
+        if ((c.source.kourinOrigins?.length ?? 0) < 1) return { kind: "none" }
+        noteCoverage(c.effect, "lifeDamageDeckMillGuard")
+        const res = applyMoveKourinOrigin({
+            state,
+            owner: targetPid,
+            self: c.source,
+            eventTargetId: undefined,
+            action: {
+                type: "moveKourinOrigin",
+                source: { from: "kourinOrigin", host: "self", pick: {}, count: { kind: "exact", count: 1 }, position: "choose" },
+                dest: { to: "trash" },
+                asCost: true,
+            },
+            sourceName: c.name,
+            srcType: getCard(c.source.cardId).type,
+            srcInstanceId: c.source.instanceId,
+            asCost: true,
+        })
+        if (res.status === "failed") return { kind: "none" }
+        log(state, `${player.name}は${c.name}の煌臨元カード1枚を破棄し、ライフの減少を防いだ。`)
         return { kind: "guarded" }
     }
     noteCoverage(c.effect, "lifeDamageDeckMillGuard")
