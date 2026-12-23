@@ -50,7 +50,8 @@ type GuardCandidate =
           label: string
       }
 
-function guardCandidates(state: GameState, targetPid: PlayerId, cause: "effect" | "attack"): GuardCandidate[] {
+// blocked には、守る効果はあるのにデッキを破棄できず使えない理由を入れる（何も出ないと不具合に見える。2026-12-23 報告）
+function guardCandidates(state: GameState, targetPid: PlayerId, cause: "effect" | "attack", blocked: string[]): GuardCandidate[] {
     const player = state.players[targetPid]
     const list: GuardCandidate[] = []
     if (cause === "effect") {
@@ -98,8 +99,14 @@ function guardCandidates(state: GameState, targetPid: PlayerId, cause: "effect" 
                 continue
             }
             // 「〜することで」のコスト支払いなので、指定枚数を破棄できなければ選べない（COST_MODEL）
-            if (player.deck.length < effect.millCount) continue
-            if (millAllowed(state, { pid: targetPid, count: effect.millCount, actorPid: targetPid, sourceType: data.type }) < effect.millCount) continue
+            if (player.deck.length < effect.millCount) {
+                blocked.push(`${data.name}：デッキが${effect.millCount}枚未満のため、ライフを守れない。`)
+                continue
+            }
+            if (millAllowed(state, { pid: targetPid, count: effect.millCount, actorPid: targetPid, sourceType: data.type }) < effect.millCount) {
+                blocked.push(`${data.name}：効果によりデッキを${effect.millCount}枚破棄できないため、ライフを守れない。`)
+                continue
+            }
             list.push({
                 kind: "deckMill",
                 source,
@@ -109,6 +116,14 @@ function guardCandidates(state: GameState, targetPid: PlayerId, cause: "effect" 
             })
         }
     }
+    return list
+}
+
+// ライフが減る直前に使える守り方。1つも無く、デッキを破棄できないのが理由なら、ログに出す
+function usableGuards(state: GameState, targetPid: PlayerId, cause: "effect" | "attack"): GuardCandidate[] {
+    const blocked: string[] = []
+    const list = guardCandidates(state, targetPid, cause, blocked)
+    if (list.length === 0) for (const reason of new Set(blocked)) log(state, reason)
     return list
 }
 
@@ -198,7 +213,7 @@ export function tegamotoLifeDamageGuardDecision(
     if (actorPid === targetPid) return { kind: "proceed" }
     // 後段の[ソウルコア]選択からの再入時は、ガード判定はすでに通過済み
     if ("soulChoiceTarget" in action && action.soulChoiceTarget === "life") return { kind: "proceed" }
-    const candidates = guardCandidates(state, targetPid, "effect")
+    const candidates = usableGuards(state, targetPid, "effect")
     if (candidates.length === 0) return { kind: "proceed" }
     if (action.tegamotoGuardDecided === true) {
         if (chosenOption === undefined || chosenOption === DECLINE_OPTION) return { kind: "proceed" }
@@ -227,7 +242,7 @@ export function tegamotoLifeDamageGuardDecision(
 // 非対話の一括ループ用（voidGainedCores）
 export function tryTegamotoLifeDamageGuard(state: GameState, actorPid: PlayerId, targetPid: PlayerId): { kind: "guarded" } | { kind: "proceed" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
     if (actorPid === targetPid) return { kind: "proceed" }
-    const candidates = guardCandidates(state, targetPid, "effect")
+    const candidates = usableGuards(state, targetPid, "effect")
     if (candidates.length === 0) return { kind: "proceed" }
     const res = applyGuardCandidate(state, targetPid, candidates[0]!)
     return res.kind === "none" ? { kind: "proceed" } : res
@@ -241,7 +256,7 @@ export function attackLifeDamageGuardDecision(
     defenderPid: PlayerId,
     attacker: CardInstance,
 ): "guarded" | "proceed" | "asked" {
-    const candidates = guardCandidates(state, defenderPid, "attack")
+    const candidates = usableGuards(state, defenderPid, "attack")
     if (candidates.length === 0) return "proceed"
     if (!state.interactiveTargets) {
         return applyGuardCandidate(state, defenderPid, candidates[0]!).kind === "guarded" ? "guarded" : "proceed"
@@ -268,7 +283,7 @@ export function resolveAttackLifeDamageGuardChoice(
     chosenOption: string | undefined,
 ): boolean {
     if (chosenOption === undefined || chosenOption === DECLINE_OPTION) return false
-    const candidates = guardCandidates(state, defenderPid, "attack")
+    const candidates = guardCandidates(state, defenderPid, "attack", [])
     const hit = candidates.find((c) => chosenOption === c.label)
     if (!hit) return false
     return applyGuardCandidate(state, defenderPid, hit).kind === "guarded"
