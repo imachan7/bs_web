@@ -8,8 +8,8 @@
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 089-1 | 「Lv1･Lv2『相手のアタックステップ』合体していない相手のスピリットがアタックするとき、相手は、相手のリザーブのコア1個を相手のトラッシュに置かなければアタックできない。」：全Lv、相手のアタックステップ中の常時制約。合体していない相手のスピリットがアタック宣言するとき、相手は相手のリザーブのコア1個を相手のトラッシュに置かなければアタックできない | 効果文 | 既存 `globalConstraint`（`type: "attackRequiresCoreToll"`・`count: 1`・`side: "opponent"`・`filter: { combined: false }`・`phaseTurn: { phase: "attack", turn: "opponent" }`・`levels: [1, 2]`）。足りない部品なし | —（既存） |
-| 089-2 | 「Lv2カード名に「海賊」を含む自分のスピリットがアタックしている間、相手はバーストを発動できない。」：Lv2の常時制約。カード名に「海賊」を含む自分のスピリットがアタックしている間、相手はバーストを発動できない | 効果文 | 既存 `globalConstraint`（`type: "noBurst"`・`side: "opponent"`・`whileOwnAttacking: { nameContains: "海賊" }`・`levels: [2]`）。足りない部品なし | —（既存） |
+| 089-1 | 「Lv1･Lv2『相手のアタックステップ』合体していない相手のスピリットがアタックするとき、相手は、相手のリザーブのコア1個を相手のトラッシュに置かなければアタックできない。」：全Lv、相手のアタックステップ中の常時制約。合体していない相手のスピリットがアタック宣言するとき、相手は相手のリザーブのコア1個を相手のトラッシュに置かなければアタックできない | 効果文 | 既存 `globalConstraint`（`levels: [1, 2]`・`phase: "attack"`・`turn: "opponent"`・`constraint: { type: "attackRequiresCoreToll", side: "opponent", filter: { combined: false } }`）（手本：`BS36-071-e1`）。足りない部品なし | —（既存） |
+| 089-2 | 「Lv2カード名に「海賊」を含む自分のスピリットがアタックしている間、相手はバーストを発動できない。」：Lv2の常時制約。カード名に「海賊」を含む自分のスピリットがアタックしている間、相手はバーストを発動できない | 効果文 | 既存 `globalConstraint`（`levels: [2]`・`constraint: { type: "battleLockWhileBattling", lock: "burst", role: "attacker", ownBattler: { nameContains: "海賊" } }`）（手本：`BS40-063-e4`・`BS41-u07.json` `battleLockWhileBattling`）。足りない部品なし | —（既存） |
 
 ## 足りない部品の候補
 

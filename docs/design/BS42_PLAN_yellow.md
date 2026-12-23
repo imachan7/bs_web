@@ -10,27 +10,27 @@
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
 | 047-1 | 「このスピリットカードが手元にある間、お互い、バースト効果以外のスピリットの効果でコストを支払わずにコスト6以下のスピリットカードを召喚できない。」：手元にある間だけ働く常時制約。お互い、バースト効果以外のスピリットの効果でコストを支払わずにコスト6以下のスピリットカードを召喚できない（コストを支払って召喚する【トリガーカウンター】等は可） | Q6734「はい、使用できます。スピリットの【トリガーカウンター】は、コストを支払ってスピリットカードを召喚する効果です。」 | 既存 `noFreeSummonByEffect` に `whileInTegamoto`・`sourceTypes: ["spirit"]`・`maxCost: 6` の軸が無い。足りない部品：**F-Y1** | 動く：手元にある間、お互いスピリット効果でコスト6以下のスピリットを無償召喚できない／動かない：バースト効果・コスト7以上・コストを支払う召喚は止めない |
-| 047-2 | 「メイン【アクセル：コスト2(1)】(この効果は手札から使用できる)自分のデッキを上から3枚オープンする。その中の系統：「四道」を持つスピリットカード1枚を手札に加える。残ったカードは破棄する。この効果発揮後、このカードはオープンして手元に置く。」：メイン【アクセル】コスト2（黄1軽減）。3枚オープンして系統「四道」スピリットカード1枚を相手に見せて手札に加え、残りを破棄し、このカードはオープンして手元に置く | Q6733「はい、相手にもカードを見せてください。」 | 既存 `handActivated`（`keyword: "accel"`・`timing: "main"`・`cost: 2`・`reduction: ["yellow"]`）＋`revealOpen`（`count: 3`・`pick: { cardType: "spirit", family: "四道" }`・`pickCount: 1`・`dest: "hand"`・`rest: "trash"`）。足りない部品なし | —（既存） |
+| 047-2 | 「メイン【アクセル：コスト2(1)】(この効果は手札から使用できる)自分のデッキを上から3枚オープンする。その中の系統：「四道」を持つスピリットカード1枚を手札に加える。残ったカードは破棄する。この効果発揮後、このカードはオープンして手元に置く。」：メイン【アクセル】コスト2（黄1軽減）。3枚オープンして系統「四道」スピリットカード1枚を相手に見せて手札に加え、残りを破棄し、このカードはオープンして手元に置く | Q6733「はい、相手にもカードを見せてください。」 | 既存 `handActivated`（`timing: "main"`・`cost: { pay: 2, reduction: ["yellow"] }`・`asSpiritEffect: true`）＋`sequence`［`revealOpen`（`count: 3`）、`moveCards`（`from: "revealed"`・`dest: "hand"`・`count: 1`・`pick: { cardType: "spirit", family: "四道" }`）、`moveCards`（`from: "revealed"`・`dest: "trash"`・`count: "all"`）、`settleDerived`、`redirectUsedMagic`（`to: "tegamoto"`）］（手本：`BS40-046-e1`）。足りない部品なし | —（既存） |
 
 ## BS42-048 不思議王国ダム＆ディー（スピリット／黄／コスト2）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 048-1 | 「フラッシュ：【アクセル：コスト5(3)】(この効果は手札から使用できる)相手のスピリット1体を指定する。このターンの間、そのスピリットはアタック/ブロックできない。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト5（黄3軽減）。使用時に048-1と048-2のどちらか1つを選んでコストを支払い、選んだ方だけを発揮する（1枚で両方同時には発揮できない） | Q6736「いいえ、違います。【アクセル】を使用するとき、どちらの効果を発揮するか選んでから、コストを支払ってください。」・Q6738「いいえ、1つの効果しか発揮できません。」 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 5`・`reduction: ["yellow", "yellow", "yellow"]`）＋`timedEffect`（`cantAttack`＋`cantBlock`）。足りない部品なし | —（既存） |
-| 048-2 | 「フラッシュ：【アクセル：コスト5(3)】(この効果は手札から使用できる)このターンの間、相手のスピリット1体をBP-7000する。この効果でBP0になったスピリットを破壊する。この効果発揮後、このカードはオープンして手元に置く。」：048-1との択一フラッシュ【アクセル】。相手のスピリット1体をこのターンBP-7000し、BP0になれば破壊し、オープンして手元に置く | Q6736・Q6737「はい、両方とも発揮できます。」 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 5`・`reduction: ["yellow", "yellow", "yellow"]`）＋`timedEffect`（`bp: -7000`・`destroyIfBpZero: true`）。足りない部品なし | —（既存） |
+| 048-1 | 「フラッシュ：【アクセル：コスト5(3)】(この効果は手札から使用できる)相手のスピリット1体を指定する。このターンの間、そのスピリットはアタック/ブロックできない。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト5（黄3軽減）。使用時に048-1と048-2のどちらか1つを選んでコストを支払い、選んだ方だけを発揮する（1枚で両方同時には発揮できない） | Q6736「いいえ、違います。【アクセル】を使用するとき、どちらの効果を発揮するか選んでから、コストを支払ってください。」・Q6738「いいえ、1つの効果しか発揮できません。」 | 既存 `handActivated`（`timing: "flash"`・`cost: { pay: 5, reduction: ["yellow", "yellow", "yellow"] }`・`asSpiritEffect: true`）＋`sequence`［`timedEffect`（`duration: "turn"`・`side: "opponent"`・`count: 1`・`content: [{ type: "cantAttack" }, { type: "cantBlock" }]`）、`settleDerived`、`redirectUsedMagic`（`to: "tegamoto"`）］（手本：`BS40-046-e1`）。足りない部品なし | —（既存） |
+| 048-2 | 「フラッシュ：【アクセル：コスト5(3)】(この効果は手札から使用できる)このターンの間、相手のスピリット1体をBP-7000する。この効果でBP0になったスピリットを破壊する。この効果発揮後、このカードはオープンして手元に置く。」：048-1との択一フラッシュ【アクセル】。相手のスピリット1体をこのターンBP-7000し、BP0になれば破壊し、オープンして手元に置く | Q6736・Q6737「はい、両方とも発揮できます。」 | 既存 `handActivated`（`timing: "flash"`・`cost: { pay: 5, reduction: ["yellow", "yellow", "yellow"] }`・`asSpiritEffect: true`）＋`sequence`［`bpMinus`（`amount: 7000`・`count: 1`・`onlyRecordNewlyZero: true`）、`destroy`（`all: true`・`filter: { lastTarget: true }`）、`settleDerived`、`redirectUsedMagic`（`to: "tegamoto"`）］（手本：`BS40-046-e1`・`BS40-046-e2`）。足りない部品なし | —（既存） |
 
 ## BS42-049 不思議王国トランプの兵隊（スピリット／黄／コスト2）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 049-1 | 「フラッシュ：【アクセル：コスト2(1)】(この効果は手札から使用できる)自分のデッキを上から3枚オープンする。そのカードを好きな順番でデッキの上か下だけに戻す。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト2（黄1軽減）。3枚オープンして相手に見せ、すべてを好きな順番でデッキの上か下だけに戻し、このカードはオープンして手元に置く | Q6739「いいえ、カード名に「ペンタン」と入っているスピリットとして扱いません。」・Q6741「はい、相手にもカードを見せてください。」 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 2`・`reduction: ["yellow"]`）＋`revealOpen`（`count: 3`・`rest: "deckTopOrBottom"`）。足りない部品なし | —（既存） |
-| 049-2 | 「Lv2『相手によるこのスピリットの破壊時』このスピリットを手札に戻すことができる。」：Lv2。相手によって破壊されたとき、任意でこのスピリットを手札に戻す | 効果文 | 既存 `triggered`（`trigger: "onDestroyedByOpponent"`・`levels: [2]`・`optional: true`）＋`return`（`target: "self"`・`to: "hand"`）。足りない部品なし | —（既存） |
+| 049-1 | 「フラッシュ：【アクセル：コスト2(1)】(この効果は手札から使用できる)自分のデッキを上から3枚オープンする。そのカードを好きな順番でデッキの上か下だけに戻す。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト2（黄1軽減）。3枚オープンして相手に見せ、すべてを好きな順番でデッキの上か下だけに戻し、このカードはオープンして手元に置く | Q6739「いいえ、カード名に「ペンタン」と入っているスピリットとして扱いません。」・Q6741「はい、相手にもカードを見せてください。」 | 既存 `handActivated`（`timing: "flash"`・`cost: { pay: 2, reduction: ["yellow"] }`・`asSpiritEffect: true`）＋`sequence`［`revealOpen`（`count: 3`）、`moveCards`（`from: "revealed"`・`dest: "deckTopOrBottom"`・`count: "all"`・`order: "choose"`）、`settleDerived`、`redirectUsedMagic`（`to: "tegamoto"`）］（手本：`BS40-046-e1`）。足りない部品なし | —（既存） |
+| 049-2 | 「Lv2『相手によるこのスピリットの破壊時』このスピリットを手札に戻すことができる。」：Lv2。相手によって破壊されたとき、任意でこのスピリットを手札に戻す | 効果文 | 既存 `triggered`（`trigger: "onDestroy"`・`condition: { selfDestroyedByOpponent: true }`・`levels: [2]`・`optional: true`）＋`return`（`target: "self"`・`to: "hand"`）（手本：`BS40-016-e1`）。足りない部品なし | —（既存） |
 
 ## BS42-050 勇輝天使ジニエル（スピリット／黄／コスト3）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 050-1 | 「Lv1･Lv2『このスピリットの召喚時』自分のデッキを上から3枚オープンする。その中の系統：「天霊」/「誕晶神」を持つスピリットカード1枚を手札に加える。残ったカードは破棄する。この効果で系統：「誕晶神」を持つスピリットカードを手札に加えたとき、自分はデッキから1枚ドローする。」：全Lv。召喚時に3枚オープンして系統「天霊」/「誕晶神」スピリットカード1枚を相手に見せて手札に加え、残りを破棄する。手札に加えたカードが系統「誕晶神」を持っていれば1枚ドローする | Q6742「はい、相手にもカードを見せてください。」 | 既存 `triggered`（`trigger: "onSummon"`・`levels: [1, 2]`）＋`revealOpen`（`count: 3`・`pick: { cardType: "spirit", family: ["天霊", "誕晶神"] }`・`pickCount: 1`・`dest: "hand"`・`rest: "trash"`・`thenIfPicked: { family: "誕晶神", action: { type: "draw", count: 1 } }`）。足りない部品なし | —（既存） |
+| 050-1 | 「Lv1･Lv2『このスピリットの召喚時』自分のデッキを上から3枚オープンする。その中の系統：「天霊」/「誕晶神」を持つスピリットカード1枚を手札に加える。残ったカードは破棄する。この効果で系統：「誕晶神」を持つスピリットカードを手札に加えたとき、自分はデッキから1枚ドローする。」：全Lv。召喚時に3枚オープンして系統「天霊」/「誕晶神」スピリットカード1枚を相手に見せて手札に加え、残りを破棄する。手札に加えたカードが系統「誕晶神」を持っていれば1枚ドローする | Q6742「はい、相手にもカードを見せてください。」 | 既存 `triggered`（`trigger: "onSummon"`・`levels: [1, 2]`）＋`sequence`［`revealOpen`（`count: 3`）、`moveCards`（`from: "revealed"`・`dest: "hand"`・`count: 1`・`pick: { cardType: "spirit", family: ["天霊", "誕晶神"] }`）、`if`（`cond: { last: { family: "誕晶神" } }`・`then: { type: "draw", count: 1 }`）、`moveCards`（`from: "revealed"`・`dest: "trash"`・`count: "all"`）］（手本：`BS36-CP01-e1`）。足りない部品なし | —（既存） |
 
 ## BS42-051 不思議王国アリス（スピリット／黄／コスト3）
 
@@ -45,13 +45,13 @@
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
 | 052-1 | 「Lv1･Lv2･Lv3『相手のメインステップ』相手が効果でボイドからコアを増やすとき、そのコアを置く場所を、自分のライフにする。」：全Lv、相手のメインステップ中の常時置換。相手が効果でボイドからコアを増やすとき（相手スピリット上・リザーブ・ライフ等への配置すべて）、そのコアを自分のライフに置く（相手の【重装甲】では防げない） | Q6746「はい、その通りです。」・Q6747「はい、その通りです。」・Q6748「いいえ、置けません。相手のライフにボイドからコア1個が置かれます。この効果は【重装甲】では防げません。」・Q6749「はい、その通りです。」 | 既存 `voidCoreRedirect` は置き先がこのスピリット固定かつフェイズ指定が無い。置き先 `to: "ownLife"` と `phaseTurn: { phase: "main", turn: "opponent" }` を足す必要がある。足りない部品：**F-Y3** | 動く：相手のメインステップに相手が効果でボイドからコアを増やすと自分のライフに置かれる（相手の【重装甲】も貫通）／動かない：コアステップの増加や相手のアタックステップの増加には効かない |
-| 052-2 | 「Lv2･Lv3回復状態のこのスピリットは、相手のスピリット/マジックの効果を受けない。」：Lv2以上の常時効果。回復状態の間、相手のスピリット/マジックの効果を受けない | 効果文 | 既存 `constraint`（`levels: [2, 3]`・`condition: { selfRefreshed: true }`・`constraint: { type: "immuneToEffects", from: "opponent", against: ["spirit", "magic"] }`）。足りない部品なし | —（既存） |
+| 052-2 | 「Lv2･Lv3回復状態のこのスピリットは、相手のスピリット/マジックの効果を受けない。」：Lv2以上の常時効果。回復状態の間、相手のスピリット/マジックの効果を受けない | 効果文 | 既存 `constraint`（`levels: [2, 3]`・`condition: { selfRested: false }`・`constraint: { type: "immuneToEffects", from: "opponent", against: ["spirit", "magic"] }`）（手本：`BS40-049-e1`）。足りない部品なし | —（既存） |
 
 ## BS42-053 勇輝天使クレシェール（スピリット／黄／コスト4）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 053-1 | 「Lv1･Lv2･Lv3『このスピリットのアタック時』このターンの間、相手のスピリット1体をBP-4000する。この効果でBP0になったスピリットを破壊する。系統：「誕晶神」を持つ自分のスピリットがいるとき、この効果でスピリットを破壊したら、自分はデッキから2枚ドローできる。」：全Lv。アタック時に相手のスピリット1体をこのターンBP-4000し、BP0になれば破壊する。系統「誕晶神」の自分のスピリットがいて、この効果で破壊したなら任意で2枚ドローする | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [1, 2, 3]`）＋`timedEffect`（`bp: -4000`・`destroyIfBpZero: true`・`onDestroy: { type: "if", cond: { ownSpiritExists: { family: "誕晶神" } }, then: { type: "draw", count: 2, optional: true } }`）。足りない部品なし | —（既存） |
+| 053-1 | 「Lv1･Lv2･Lv3『このスピリットのアタック時』このターンの間、相手のスピリット1体をBP-4000する。この効果でBP0になったスピリットを破壊する。系統：「誕晶神」を持つ自分のスピリットがいるとき、この効果でスピリットを破壊したら、自分はデッキから2枚ドローできる。」：全Lv。アタック時に相手のスピリット1体をこのターンBP-4000し、BP0になれば破壊する。系統「誕晶神」の自分のスピリットがいて、この効果で破壊したなら任意で2枚ドローする | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [1, 2, 3]`）＋`sequence`［`bpMinus`（`amount: 4000`・`count: 1`・`onlyRecordNewlyZero: true`）、`destroy`（`all: true`・`filter: { lastTarget: true }`）、`if`（`cond: { all: [{ count: "lastDestroyedCount", atLeast: 1 }, { count: { ownSpirits: { family: "誕晶神" } }, atLeast: 1 }] }`・`then: { type: "draw", count: 2, optional: true }`）］（手本：`BS41-058-e2`）。足りない部品なし | —（既存） |
 
 ## BS42-054 不思議王国ハートナイトジャック（スピリット／黄／コスト4）
 
@@ -63,42 +63,42 @@
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 055-1 | 「フラッシュ：【アクセル：コスト4(黄2白1)】(この効果は手札から使用できる)このターンの間、Lv1/Lv2の相手のスピリットすべてはアタックできない。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト4（黄2白1軽減）。このターンの間、Lv1/Lv2の相手のスピリットすべてをアタック不可にし、オープンして手元に置く | 効果文 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 4`・`reduction: ["yellow", "yellow", "white"]`）＋`timedEffect`（`target: "opponentAll"`・`filter: { levels: [1, 2] }`・`cantAttack: true`）。足りない部品なし | —（既存） |
-| 055-2 | 「Lv1･Lv2･Lv3『このスピリットの召喚時』自分のトラッシュにあるカード名：「不思議王国 白の女王」以外の系統：「四道」を持つスピリットカード1枚を手札に戻す。」：全Lv。召喚時に強制で自分のトラッシュから「不思議王国 白の女王」以外の系統「四道」スピリットカード1枚を手札に戻す | 効果文 | 既存 `triggered`（`trigger: "onSummon"`・`levels: [1, 2, 3]`）＋`moveCards`（`from: "trash"`・`dest: "hand"`・`count: 1`・`pick: { cardType: "spirit", family: "四道", excludeName: "不思議王国 白の女王" }`）。足りない部品なし | —（既存） |
+| 055-1 | 「フラッシュ：【アクセル：コスト4(黄2白1)】(この効果は手札から使用できる)このターンの間、Lv1/Lv2の相手のスピリットすべてはアタックできない。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト4（黄2白1軽減）。このターンの間、Lv1/Lv2の相手のスピリットすべてをアタック不可にし、オープンして手元に置く | 効果文 | 既存 `handActivated`（`timing: "flash"`・`cost: { pay: 4, reduction: ["yellow", "yellow", "white"] }`・`asSpiritEffect: true`）＋`sequence`［`timedEffect`（`duration: "turn"`・`side: "opponent"`・`all: true`・`filter: { levels: [1, 2] }`・`content: [{ type: "cantAttack" }]`）、`settleDerived`、`redirectUsedMagic`（`to: "tegamoto"`）］（手本：`BS40-046-e1`）。足りない部品なし | —（既存） |
+| 055-2 | 「Lv1･Lv2･Lv3『このスピリットの召喚時』自分のトラッシュにあるカード名：「不思議王国 白の女王」以外の系統：「四道」を持つスピリットカード1枚を手札に戻す。」：全Lv。召喚時に強制で自分のトラッシュから「不思議王国 白の女王」以外の系統「四道」スピリットカード1枚を手札に戻す | 効果文 | 既存 `triggered`（`trigger: "onSummon"`・`levels: [1, 2, 3]`）＋`moveCards`（`from: "trash"`・`dest: "hand"`・`count: 1`・`pick: { cardType: "spirit", family: "四道", nameExcludes: "不思議王国 白の女王" }`）。足りない部品なし | —（既存） |
 
 ## BS42-056 不思議王国チェシャーキャット（スピリット／黄／コスト5）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 056-1 | 「Lv1･Lv2『このスピリットの召喚時』自分のデッキを上から5枚オープンできる。その中の系統：「四道」を持つスピリットカードと、【アクセル】を持つスピリットカード1枚ずつを手札に加える。残ったカードは破棄する。」：全Lv。召喚時に任意で5枚オープンし、系統「四道」スピリットカード1枚と【アクセル】持ちスピリットカード1枚を相手に見せて手札に加え、残りを破棄する | Q6751「はい、相手にもカードを見せてください。」 | 既存 `triggered`（`trigger: "onSummon"`・`levels: [1, 2]`・`optional: true`）＋`revealOpen`（`count: 5`・`slots: [{ cardType: "spirit", family: "四道" }, { cardType: "spirit", keyword: "accel" }]`・`dest: "hand"`・`rest: "trash"`）。足りない部品なし | —（既存） |
-| 056-2 | 「Lv2『このスピリットのアタック時』自分の手元に系統：「四道」を持つスピリットカードが2枚以上あるとき、このスピリットはブロックされない。」：Lv2。アタック時に自分の手元に系統「四道」スピリットカードが2枚以上あるとき、このバトル中（このアタック中）ブロックされない | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [2]`）＋`if`（`cond: { tegamotoCountAtLeast: { count: 2, pick: { cardType: "spirit", family: "四道" } } }`・`then: { type: "timedEffect", target: "self", until: "battleEnd", content: { type: "unblockable" } }`）。足りない部品なし | —（既存） |
+| 056-1 | 「Lv1･Lv2『このスピリットの召喚時』自分のデッキを上から5枚オープンできる。その中の系統：「四道」を持つスピリットカードと、【アクセル】を持つスピリットカード1枚ずつを手札に加える。残ったカードは破棄する。」：全Lv。召喚時に任意で5枚オープンし、系統「四道」スピリットカード1枚と【アクセル】持ちスピリットカード1枚を相手に見せて手札に加え、残りを破棄する | Q6751「はい、相手にもカードを見せてください。」 | 既存 `triggered`（`trigger: "onSummon"`・`levels: [1, 2]`・`optional: true`）＋`sequence`［`revealOpen`（`count: 5`）、`moveCards`（`from: "revealed"`・`dest: "hand"`・`count: 1`・`picks: [{ cardType: "spirit", family: "四道" }, { cardType: "spirit", keyword: "accel" }]`）、`moveCards`（`from: "revealed"`・`dest: "trash"`・`count: "all"`）］（手本：`BS36-CP01-e1`）。足りない部品なし | —（既存） |
+| 056-2 | 「Lv2『このスピリットのアタック時』自分の手元に系統：「四道」を持つスピリットカードが2枚以上あるとき、このスピリットはブロックされない。」：Lv2。アタック時に自分の手元に系統「四道」スピリットカードが2枚以上あるとき、このバトル中（このアタック中）ブロックされない | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [2]`）＋`if`（`cond: { count: { ownTegamotoCards: { cardType: "spirit", family: "四道" } }, atLeast: 2 }`・`then: { type: "timedEffect", target: "self", duration: "battle", content: [{ type: "unblockable" }] }`）。足りない部品なし | —（既存） |
 
 ## BS42-057 不思議王国トランプ・グリフォン（スピリット／黄／コスト5）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
 | 057-1 | 「このスピリットカードが手元にある間、お互い、バースト効果以外のスピリットの効果でコストを支払わずにコスト6以下のスピリットカードを召喚できない。」：047-1と完全同一 | Q6753「はい、使用できます。スピリットの【トリガーカウンター】は、コストを支払ってスピリットカードを召喚する効果です。」 | 047-1と同じ。足りない部品：**F-Y1** | 047-1と同じ |
-| 057-2 | 「フラッシュ：【アクセル：コスト5(3)】(この効果は手札から使用できる)このターンの間、系統：「四道」を持つ自分のスピリットすべては、相手によって破壊されたとき、疲労状態でフィールドに残る。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト5（黄3軽減）。このターンの間、系統「四道」の自分のスピリットすべてに相手による破壊時の疲労残存を与え、オープンして手元に置く | 効果文 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 5`・`reduction: ["yellow", "yellow", "yellow"]`）＋`lendSelfThisTurn`（`reviveOnDestroy`・`scope: "ownAll"`・`filter: { family: "四道" }`・`when: { byOpponent: true }`・`rested: true`）。足りない部品なし | —（既存） |
+| 057-2 | 「フラッシュ：【アクセル：コスト5(3)】(この効果は手札から使用できる)このターンの間、系統：「四道」を持つ自分のスピリットすべては、相手によって破壊されたとき、疲労状態でフィールドに残る。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト5（黄3軽減）。このターンの間、系統「四道」の自分のスピリットすべてに相手による破壊時の疲労残存を与え、オープンして手元に置く | 効果文 | 既存 `handActivated`（`timing: "flash"`・`cost: { pay: 5, reduction: ["yellow", "yellow", "yellow"] }`・`asSpiritEffect: true`）＋`sequence`［`lendSelfThisTurn`、`settleDerived`、`redirectUsedMagic`（`to: "tegamoto"`）］＋`reviveOnDestroy`（`lentOnly: true`・`scope: "ownAll"`・`filter: { family: "四道" }`・`when: { byOpponent: true }`・`rested: true`）（手本：`BS40-046-e1`）。足りない部品なし | —（既存） |
 
 ## BS42-058 不思議王国バンダースナッチ（スピリット／黄／コスト6）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 058-1 | 「フラッシュ：【アクセル：コスト6(3)】(この効果は手札から使用できる)このターンの間、相手のスピリットすべてをBP-6000する。この効果でBP0になったスピリットすべてを破壊する。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト6（黄3軽減）。このターンの間、相手のスピリットすべてをBP-6000してBP0になったすべてを破壊し、オープンして手元に置く | 効果文 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 6`・`reduction: ["yellow", "yellow", "yellow"]`）＋`timedEffect`（`target: "opponentAll"`・`bp: -6000`・`destroyIfBpZero: true`）。足りない部品なし | —（既存） |
+| 058-1 | 「フラッシュ：【アクセル：コスト6(3)】(この効果は手札から使用できる)このターンの間、相手のスピリットすべてをBP-6000する。この効果でBP0になったスピリットすべてを破壊する。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュ【アクセル】コスト6（黄3軽減）。このターンの間、相手のスピリットすべてをBP-6000してBP0になったすべてを破壊し、オープンして手元に置く | 効果文 | 既存 `handActivated`（`timing: "flash"`・`cost: { pay: 6, reduction: ["yellow", "yellow", "yellow"] }`・`asSpiritEffect: true`）＋`sequence`［`bpMinus`（`amount: 6000`・`all: true`・`onlyRecordNewlyZero: true`）、`destroy`（`all: true`・`filter: { lastTarget: true }`）、`settleDerived`、`redirectUsedMagic`（`to: "tegamoto"`）］（手本：`BS40-046-e1`・`BS40-046-e2`）。足りない部品なし | —（既存） |
 
 ## BS42-059 不思議王国 赤の女王（スピリット／黄／コスト6）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
 | 059-1 | 「【バースト：自分のライフ減少後】自分のデッキを上から4枚オープンする。その中の【アクセル】すべてを、コストを支払わずに好きな順番で発揮し、手元に置かずに破棄する。残ったカードは破棄する。この効果発揮後、このスピリットカードをコストを支払わずに召喚する。」：ライフ減少後バースト。4枚オープンして相手に見せ、その中の【アクセル】すべてを好きな順番で無償発揮して手元に置かず破棄し（【アクセル】を2つ持つカードは1つ目発揮で破棄されるため2つ目は発揮不可）、残りも破棄したあと、このスピリットカードを無償召喚する | Q6756「はい、相手にもカードを見せてください。」・Q6757「いいえ、最初に選んだ効果を発揮した時点でそのカードが破棄されるので、2つ目の効果は発揮できません。」 | オープンした複数枚の【アクセル】すべてを好きな順番で無償発揮し、手元に置かず即座に破棄するアクションが無い。足りない部品：**F-Y5** | 動く：オープンした4枚の中の複数枚の【アクセル】を好きな順番で無償発揮し、手元に置かず破棄してから召喚する／動かない：1枚に2つ【アクセル】があるカードでも1つ目発揮で破棄されるため2つ目は発揮できない |
-| 059-2 | 「Lv2･Lv3『このスピリットのアタック時』自分の手元にある系統：「四道」を持つスピリットカード1枚につき、このターンの間、相手のスピリット1体をBP-3000する。この効果でBP0になったスピリットを破壊する。」：Lv2以上。アタック時に相手のスピリット1体を選び、自分の手元の系統「四道」スピリットカード1枚につきBP-3000し（複数のスピリットへの振り分けは不可）、BP0になれば破壊する | Q27525「いいえ、できません。この効果は相手のスピリット1体のBPを、手元にある系統：「四道」を持つスピリットカード1枚につきBP-3000する効果で、複数のスピリットを対象にはできません。」 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [2, 3]`）＋`timedEffect`（`target: "opponentOne"`・`bpPer: -3000`・`countCounter: { tegamotoMatch: { cardType: "spirit", family: "四道" } }`・`destroyIfBpZero: true`）。足りない部品なし | —（既存） |
+| 059-2 | 「Lv2･Lv3『このスピリットのアタック時』自分の手元にある系統：「四道」を持つスピリットカード1枚につき、このターンの間、相手のスピリット1体をBP-3000する。この効果でBP0になったスピリットを破壊する。」：Lv2以上。アタック時に相手のスピリット1体を選び、自分の手元の系統「四道」スピリットカード1枚につきBP-3000し（複数のスピリットへの振り分けは不可）、BP0になれば破壊する | Q27525「いいえ、できません。この効果は相手のスピリット1体のBPを、手元にある系統：「四道」を持つスピリットカード1枚につきBP-3000する効果で、複数のスピリットを対象にはできません。」 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [2, 3]`）＋`sequence`［`bpMinus`（`amount: 0`・`per: { counter: { ownTegamotoCards: { cardType: "spirit", family: "四道" } }, amount: 3000 }`・`count: 1`・`onlyRecordNewlyZero: true`）、`destroy`（`all: true`・`filter: { lastTarget: true }`）］（手本：`BS40-046-e2`）。足りない部品なし | —（既存） |
 
 ## BS42-060 天使ルミエル（スピリット／黄／コスト7）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
 | 060-1 | 「フラッシュ《煌臨：天霊＆コスト4以上》『お互いのアタックステップ』自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。」：系統「天霊」かつコスト4以上の自分のスピリットが対象 | 効果文。KOURIN.md §1・§2 | 既存 `kind: "kourin"`（`soul: "trash"`・`onto: "spirit"`・`filter: { family: "天霊", cost: { min: 4 } }`・`window: { phase: "attack", turn: "both" }`）。足りない部品なし | —（既存） |
-| 060-2 | 「Lv1･Lv2･Lv3『このスピリットの煌臨/アタック時』自分のトラッシュにある系統：「天霊」を持つスピリットカード1枚を、このスピリットの下に煌臨元カードとして追加することで、このターンの間、このスピリットはブロックされない。」：全Lv。煌臨時またはアタック時に任意で自分のトラッシュの系統「天霊」スピリットカード1枚をこのスピリットの下に煌臨元カードとして追加することで、このターンの間このスピリットはブロックされない | 効果文 | 既存 `triggered`（`trigger: "onKourin"`・`"onAttack"`・`levels: [1, 2, 3]`）＋`pay`（`cost: { type: "moveKourinOrigin", source: { from: ["trash"], pick: { cardType: "spirit", family: "天霊" }, count: { kind: "exact", count: 1 } }, dest: { to: "kourinOrigin", host: "self" } }`・`then: { type: "timedEffect", target: "self", content: { type: "unblockable" } }`）。足りない部品なし | —（既存） |
+| 060-2 | 「Lv1･Lv2･Lv3『このスピリットの煌臨/アタック時』自分のトラッシュにある系統：「天霊」を持つスピリットカード1枚を、このスピリットの下に煌臨元カードとして追加することで、このターンの間、このスピリットはブロックされない。」：全Lv。煌臨時またはアタック時に任意で自分のトラッシュの系統「天霊」スピリットカード1枚をこのスピリットの下に煌臨元カードとして追加することで、このターンの間このスピリットはブロックされない | 効果文 | 既存 `triggered`（`trigger: "onKourin"` と `trigger: "onAttack"` の2エントリ・`levels: [1, 2, 3]`）＋`pay`（`cost: { type: "moveKourinOrigin", source: { from: ["trash"], pick: { cardType: "spirit", family: "天霊" }, count: { kind: "exact", count: 1 } }, dest: { to: "kourinOrigin", host: "self" } }`・`then: { type: "timedEffect", duration: "turn", target: "self", content: [{ type: "unblockable" }] }`）。足りない部品なし | —（既存） |
 | 060-3 | 「【煌臨中】Lv2･Lv3『このスピリットのアタック時』このスピリットの煌臨元カード1枚につき、自分はデッキから1枚ドローする。」：【煌臨中】かつLv2以上。アタック時に強制でこのスピリットの煌臨元カード1枚につき1枚ドローする | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`whileKourin: true`・`levels: [2, 3]`）＋`draw`（`countCounter: "selfKourinOrigins"`）。足りない部品なし | —（既存） |
 
 ## BS42-061 不思議の神皇ハヌソレム（スピリット／黄／コスト7）
@@ -107,7 +107,7 @@
 |:--|:--|:--|:--|:--|
 | 061-1 | 「フラッシュ《煌臨：四道/想獣＆コスト4以上》『お互いのアタックステップ』自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。」：系統「四道」または「想獣」で、かつコスト4以上の自分のスピリットが対象 | Q6760「いいえ、違います。このカードの煌臨条件は、系統は「四道」か「想獣」で、かつコスト4以上です。」 | 既存 `kind: "kourin"`（`soul: "trash"`・`onto: "spirit"`・`filter: { family: ["四道", "想獣"], cost: { min: 4 } }`・`window: { phase: "attack", turn: "both" }`）。足りない部品なし | —（既存） |
 | 061-2 | 「Lv1･Lv2･Lv3『このスピリットの煌臨/アタック時』自分のデッキを上から1枚オープンする。そのカードが【アクセル】を持つカードのとき、その【アクセル】をコストを支払わずに使用できる。残ったカードは手札に加える。」：全Lv。煌臨時またはアタック時に1枚オープンして相手に見せ、【アクセル】を持つカードなら任意でその【アクセル】をコストを支払わずに使用して手元に置き（通常どおり「使用」扱い）、使用しなかったカードや【アクセル】を持たないカードは手札に加える | Q6761「はい、相手にもカードを見せてください。」・Q6762「はい、使用できます。」 | オープンしたカードの【アクセル】をコストを支払わずに「使用」し手元に置く（使用しなければ手札へ加える）`revealOpen` の選択先が無い。足りない部品：**F-Y6** | 動く：オープンした1枚が【アクセル】持ちなら無償使用して手元へ置け、使わなければ手札へ加わる／動かない：【アクセル】を持たないカードはそのまま手札へ加わる |
-| 061-3 | 「【煌臨中】Lv2･Lv3『このスピリットのアタック時』自分の【アクセル】の効果発揮後、このスピリットは相手のスピリットからブロックされない。」：【煌臨中】かつLv2以上、このスピリットのアタック中。自分の【アクセル】の効果発揮後、このアタック中このスピリットは相手のスピリットからブロックされない（アルティメットからはブロックされうる） | 効果文 | 既存 `fieldEvent`（`event: "ownKeywordActivated"`・`keywordActivatedFilter: "accel"`・`whileKourin: true`・`whileAttacking: true`・`levels: [2, 3]`）＋`timedEffect`（`target: "self"`・`until: "battleEnd"`・`content: { type: "unblockable", by: ["spirit"] }`）。足りない部品なし | —（既存） |
+| 061-3 | 「【煌臨中】Lv2･Lv3『このスピリットのアタック時』自分の【アクセル】の効果発揮後、このスピリットは相手のスピリットからブロックされない。」：【煌臨中】かつLv2以上、このスピリットのアタック中。自分の【アクセル】の効果発揮後、このアタック中このスピリットは相手のスピリットからブロックされない（アルティメットからはブロックされうる） | 効果文 | 既存 `fieldEvent`（`event: "ownKeywordActivated"`・`keywordActivatedFilter: "accel"`・`whileKourin: true`・`whileAttacking: true`・`levels: [2, 3]`）＋`timedEffect`（`target: "self"`・`duration: "battle"`・`content: [{ type: "unblockable", from: { kinds: ["spirit"] } }]`）。足りない部品なし | —（既存） |
 
 ## BS42-086 マッドティーパーティー（ネクサス／黄／コスト3）
 
@@ -129,7 +129,7 @@
 |:--|:--|:--|:--|:--|
 | CP02-1 | 「Lv1･Lv2･Lv3【煌封印】『自分のアタックステップ』このスピリットに《煌臨》でカードを重ねるとき、自分の[ソウルコア]をトラッシュに置くかわりに、自分のライフに置ける。」：赤の表 `CP01-1` と同じ | Q6845「このスピリットに《煌臨》でカードを重ねるとき、フィールドとリザーブからソウルコアをトラッシュに置くかわりに、自分のライフに《封印》できる効果です。」・Q6846「いいえ、すでにライフにあるソウルコアをライフに置くことはできないので、《煌臨》できません。」 | 既存 `kind: "kourinSoulToLife"`（`keyword: "koufuuin"`・`levels: [1, 2, 3]`・`phaseTurn: { phase: "attack", turn: "own" }`）。足りない部品なし | —（既存） |
 | CP02-2 | 「Lv1･Lv2･Lv3このスピリットは効果で破壊されず、煌臨元になるとき条件を無視できる。」：赤の表 `CP01-2` と同じ | Q6847「はい、《煌臨》できます。」 | 既存 `immunityGrant`（`target: "self"`・`against: "destroy"`・`by: "any"`・`levels: [1, 2, 3]`）＋`kourinOntoGrant`（`levels: [1, 2, 3]`・`grant: { onto: "ignoreCondition", filter: {} }`）。足りない部品なし | —（既存） |
-| CP02-3 | 「Lv1･Lv2･Lv3【輝石奥義・天】『このスピリットのアタック時』自分のフィールドが【黄シンボルのみ＆3つ以上】のとき、このターンの間、自分のスピリットすべては、Lv1/Lv2の相手のスピリットからブロックされない。」：全Lv。アタック時に自分のフィールドに黄シンボルが3つ以上あり他色・究極シンボルが無いとき、このターンの間、自分のスピリットすべてはLv1/Lv2の相手スピリットからブロックされない | Q6848「条件に書かれたシンボルが自分のフィールドに指定された数以上あるとき、それ以外の色のシンボルや究極シンボルが自分のフィールドになければ発揮できる効果です。」・Q6849「発揮できません。」 | 既存 `triggered`（`trigger: "onAttack"`・`keyword: "kisekiOugiTen"`・`levels: [1, 2, 3]`）＋`if`（`ownFieldOnlySymbolColor: "yellow"`＋`ownFieldColorSymbolsAtLeast: { color: "yellow", count: 3 }`）＋`timedEffect`（`target: "ownAll"`・`content: { type: "unblockable", byFilter: { levels: [1, 2] } }`）。足りない部品なし | —（既存） |
+| CP02-3 | 「Lv1･Lv2･Lv3【輝石奥義・天】『このスピリットのアタック時』自分のフィールドが【黄シンボルのみ＆3つ以上】のとき、このターンの間、自分のスピリットすべては、Lv1/Lv2の相手のスピリットからブロックされない。」：全Lv。アタック時に自分のフィールドに黄シンボルが3つ以上あり他色・究極シンボルが無いとき、このターンの間、自分のスピリットすべてはLv1/Lv2の相手スピリットからブロックされない | Q6848「条件に書かれたシンボルが自分のフィールドに指定された数以上あるとき、それ以外の色のシンボルや究極シンボルが自分のフィールドになければ発揮できる効果です。」・Q6849「発揮できません。」 | 既存 `triggered`（`trigger: "onAttack"`・`keyword: "kisekiOugiTen"`・`levels: [1, 2, 3]`・`condition: { ownFieldOnlySymbolColor: "yellow", ownColorSymbolsAtLeast: { color: "yellow", count: 3 } }`）＋`timedEffect`（`duration: "turn"`・`side: "own"`・`all: true`・`content: [{ type: "unblockable", from: { levels: [1, 2] } }]`）（手本：`BS40-CP01-e4`）。足りない部品なし | —（既存） |
 
 ## BS42-CP08 六煌士 不思議天使メリエル（スピリット／黄／コスト4）
 
@@ -143,15 +143,15 @@
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| RV009-1 | 「Lv1･Lv2･Lv3カード名に「大天使」を含む自分のスピリットが召喚されたとき、ボイドからコア1個を自分のライフに置く。この効果はターンに1回しか使えない。」：全Lv。カード名に「大天使」を含む自分のスピリットが召喚されたとき、ターン1回、強制でボイドからコア1個を自分のライフに置く | 効果文 | 既存 `fieldEvent`（`event: "ownSpiritSummoned"`・`subjectFilter: { nameContains: "大天使" }`・`oncePerTurn: true`・`levels: [1, 2, 3]`）＋`placeCores`（`from: "void"`・`to: "life"`・`count: 1`）。足りない部品なし | —（既存） |
-| RV009-2 | 「Lv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』ボイドからコア1個を自分のライフに置く。」：全Lv。相手による消滅/破壊時に強制でボイドからコア1個を自分のライフに置く | 効果文 | 既存 `triggered`（`trigger: "onDestroyedOrVanishedByOpponent"`・`levels: [1, 2, 3]`）＋`placeCores`（`from: "void"`・`to: "life"`・`count: 1`）。足りない部品なし | —（既存） |
+| RV009-1 | 「Lv1･Lv2･Lv3カード名に「大天使」を含む自分のスピリットが召喚されたとき、ボイドからコア1個を自分のライフに置く。この効果はターンに1回しか使えない。」：全Lv。カード名に「大天使」を含む自分のスピリットが召喚されたとき、ターン1回、強制でボイドからコア1個を自分のライフに置く | 効果文 | 既存 `fieldEvent`（`event: "ownSpiritSummoned"`・`subjectFilter: { nameIncludes: "大天使" }`・`oncePerTurn: true`・`levels: [1, 2, 3]`）＋`placeCores`（`from: "void"`・`to: "life"`・`count: 1`）。足りない部品なし | —（既存） |
+| RV009-2 | 「Lv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』ボイドからコア1個を自分のライフに置く。」：全Lv。相手による消滅/破壊時に強制でボイドからコア1個を自分のライフに置く | 効果文 | 既存 `triggered`（`trigger: "onDestroy"`＋`condition: { selfDestroyedByOpponent: true }` と `trigger: "onVanish"`＋`condition: { selfVanishedByOpponent: true }` の2エントリ・`levels: [1, 2, 3]`）＋`placeCores`（`from: "void"`・`to: "life"`・`count: 1`）（手本：`BS41-026-e2a`・`e2b`）。足りない部品なし | —（既存） |
 
 ## BS42-RV010 大天使ララファエル（スピリット／黄／コスト6）
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| RV010-1 | 「Lv1･Lv2･Lv3『自分のアタックステップ』系統：「天霊」を持つ自分のスピリットがアタックしたとき、このターンの間、相手のスピリット1体をBP-6000する。この効果でBP0になったときデッキの上に戻す。」：全Lv、自分のアタックステップ中。系統「天霊」の自分のスピリット（このスピリット自身も含む）がアタックしたとき、相手のスピリット1体をこのターンBP-6000し、BP0になればデッキの上に戻す | Q6788「はい、BP-6000します。」 | 既存 `fieldEvent`（`event: "anySpiritAttacked"`・`subjectSide: "own"`・`subjectFilter: { family: "天霊" }`・`phase: "attack"`・`turn: "own"`・`levels: [1, 2, 3]`）＋`timedEffect`（`target: "opponentOne"`・`bp: -6000`・`onBpZero: "deckTop"`）。足りない部品なし | —（既存） |
-| RV010-2 | 「Lv2･Lv3自分がカード名に「大天使」を含む自分のスピリットに《煌臨》するとき、相手のスピリット1体をデッキの上か下に戻す。」：Lv2以上。自分がカード名に「大天使」を含む自分のスピリットに《煌臨》で重ねるとき、強制で相手のスピリット1体をデッキの上か下に戻す | 効果文。KOURIN.md §4 | 既存 `fieldEvent`（`event: "ownKourinStacking"`・`subjectFilter: { nameContains: "大天使" }`・`levels: [2, 3]`）＋`return`（`to: "deckTopOrBottom"`・`count: 1`）。足りない部品なし | —（既存） |
+| RV010-1 | 「Lv1･Lv2･Lv3『自分のアタックステップ』系統：「天霊」を持つ自分のスピリットがアタックしたとき、このターンの間、相手のスピリット1体をBP-6000する。この効果でBP0になったときデッキの上に戻す。」：全Lv、自分のアタックステップ中。系統「天霊」の自分のスピリット（このスピリット自身も含む）がアタックしたとき、相手のスピリット1体をこのターンBP-6000し、BP0になればデッキの上に戻す | Q6788「はい、BP-6000します。」 | 既存 `fieldEvent`（`event: "anySpiritAttacked"`・`subjectSide: "own"`・`subjectFilter: { family: "天霊" }`・`phase: "attack"`・`turn: "own"`・`levels: [1, 2, 3]`）＋`sequence`［`bpMinus`（`amount: 6000`・`count: 1`・`onlyRecordNewlyZero: true`）、`return`（`to: "deckTop"`・`all: true`・`filter: { lastTarget: true }`）］（手本：`BS41-058-e2`）。足りない部品なし | —（既存） |
+| RV010-2 | 「Lv2･Lv3自分がカード名に「大天使」を含む自分のスピリットに《煌臨》するとき、相手のスピリット1体をデッキの上か下に戻す。」：Lv2以上。自分がカード名に「大天使」を含む自分のスピリットに《煌臨》で重ねるとき、強制で相手のスピリット1体をデッキの上か下に戻す | 効果文。KOURIN.md §4 | 既存 `fieldEvent`（`event: "ownKourinStacking"`・`subjectFilter: { nameIncludes: "大天使" }`・`levels: [2, 3]`）＋`return`（`to: "deckTopOrBottom"`・`count: 1`）。足りない部品なし | —（既存） |
 
 ## BS42-X05 不思議王ジークフリード・マッドハッター（スピリット／黄／コスト9）
 

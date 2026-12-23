@@ -45,7 +45,7 @@
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 006-1 | 「Lv1･Lv2『このスピリットの召喚/破壊時』相手のネクサス1つを破壊できる。そうしたとき、自分はデッキから1枚ドローする」：全Lv。召喚時・破壊時に任意で相手のネクサス1つを破壊でき、実際に破壊できたときだけ1枚ドローする | 効果文。CONFIRMED_RULES §4（「Aできる。そうしたとき、B」） | 既存 `triggered`（`trigger: "onSummonOrDestroy"`・`levels: [1, 2]`・`optional: true`）＋`destroy`（`nexus: "only"`・`count: 1`・`then: { type: "draw", count: 1 }`）。足りない部品なし | —（既存） |
+| 006-1 | 「Lv1･Lv2『このスピリットの召喚/破壊時』相手のネクサス1つを破壊できる。そうしたとき、自分はデッキから1枚ドローする」：全Lv。召喚時・破壊時に任意で相手のネクサス1つを破壊でき、実際に破壊できたときだけ1枚ドローする | 効果文。CONFIRMED_RULES §4（「Aできる。そうしたとき、B」） | 既存 `triggered` 2件（`trigger: "onSummon"` と `trigger: "onDestroy"`、`levels: [1, 2]`・`optional: true`）＋`sequence`［`destroy`（`nexus: "only"`・`count: 1`）、`if`（`cond: { count: "lastDestroyedCount", atLeast: 1 }`・`then: { type: "draw", count: 1 }`）］（手本：`BS25-047-e1`）。足りない部品なし | —（既存） |
 | 006-2 | 「Lv2 疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない」：002-2と同じ | 効果文 | 002-2と同じ既存の形。足りない部品なし | —（既存） |
 
 ## BS42-007 煌星竜スピキュールドラゴン（スピリット／赤／コスト4）
@@ -53,7 +53,7 @@
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
 | 007-1 | 「フラッシュ：【アクセル：コスト4(3)】(この効果は手札から使用できる)相手のネクサス1つを破壊する。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュタイミングで手札から使用し、相手のネクサス1つを破壊して手元に置く | 効果文 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 4`・`reduction: ["red", "red", "red"]`）＋`destroy`（`nexus: "only"`・`count: 1`）。足りない部品なし | —（既存） |
-| 007-2 | 「Lv1･Lv2『このスピリットの召喚/破壊時』自分のトラッシュにある系統：「星竜」を持つスピリットカード1枚を手札に戻す」：全Lv。召喚時・破壊時に強制でトラッシュの系統「星竜」スピリットカード1枚を手札に戻す | 効果文 | 既存 `triggered`（`trigger: "onSummonOrDestroy"`・`levels: [1, 2]`）＋`moveCards`（`from: "trash"`・`dest: "hand"`・`count: 1`・`pick: { cardType: "spirit", family: "星竜" }`）。足りない部品なし | —（既存） |
+| 007-2 | 「Lv1･Lv2『このスピリットの召喚/破壊時』自分のトラッシュにある系統：「星竜」を持つスピリットカード1枚を手札に戻す」：全Lv。召喚時・破壊時に強制でトラッシュの系統「星竜」スピリットカード1枚を手札に戻す | 効果文 | 既存 `triggered` 2件（`trigger: "onSummon"` と `trigger: "onDestroy"`、`levels: [1, 2]`）＋`moveCards`（`from: "trash"`・`dest: "hand"`・`count: 1`・`pick: { cardType: "spirit", family: "星竜" }`）（手本：`BS40-016-e1`）。足りない部品なし | —（既存） |
 
 ## BS42-008 電岩竜ダイナモドラゴン（スピリット／赤／コスト4）
 
@@ -75,7 +75,7 @@
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:--|:--|:--|:--|:--|
-| 010-1 | 「フラッシュ：【アクセル：コスト5(赤3白1)】(この効果は手札から使用できる)BP5000以下の相手のスピリット2体を破壊する。または、BP10000以下の相手のスピリット1体を手札に戻す。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュタイミングで手札から使用し、2択のどちらかを選んで解決し手元に置く | 効果文 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 5`・`reduction: ["red", "red", "red", "white"]`）＋`chooseAction`［`destroy`（`count: 2`・`filter: { maxBp: 5000 }`）、`return`（`to: "hand"`・`count: 1`・`filter: { maxBp: 10000 }`）］。足りない部品なし | —（既存） |
+| 010-1 | 「フラッシュ：【アクセル：コスト5(赤3白1)】(この効果は手札から使用できる)BP5000以下の相手のスピリット2体を破壊する。または、BP10000以下の相手のスピリット1体を手札に戻す。この効果発揮後、このカードはオープンして手元に置く。」：フラッシュタイミングで手札から使用し、2択のどちらかを選んで解決し手元に置く | 効果文 | 既存 `handActivated`（`keyword: "accel"`・`timing: "flash"`・`cost: 5`・`reduction: ["red", "red", "red", "white"]`）＋`chooseActionMode`（`modes: [{ actions: [{ type: "destroy", count: 2, filter: { maxBp: 5000 } }] }, { actions: [{ type: "return", to: "hand", count: 1, filter: { maxBp: 10000 } }] }]`）（手本：`BS41-085-e1`）。足りない部品なし | —（既存） |
 | 010-2 | 「Lv2･Lv3『このスピリットのアタック時』系統：「誕晶神」を持つ自分のスピリットがいるとき、バトル終了時、相手のライフのコア1個を相手のリザーブに置く」：Lv2以上。アタック時に系統「誕晶神」の自分のスピリットがいれば、このバトルの終了時に相手のライフのコア1個を相手のリザーブに置く予約を立てる | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [2, 3]`・`condition: { ownFamilyCountAtLeast: { family: "誕晶神", count: 1 } }`）＋`atBattleEnd`（`action: { type: "lifeCrush", count: 1 }`）。足りない部品なし | —（既存） |
 
 ## BS42-011 恐龍同盟 刃雷のエレクトロサウルス（スピリット／赤／コスト6）
