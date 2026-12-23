@@ -124,6 +124,9 @@ function symbolsOf(inst: CardInstance, forSummon = false, summonedCard?: CardDat
         const idx = symbols.indexOf(c as SymbolMark)
         if (idx >= 0) symbols.splice(idx, 1)
     }
+    if (inst.symbolsZeroContinuous) {
+        return { symbols: applyUltimateFix([]), fixed: true }
+    }
     if (ov !== undefined) {
         const base = ultimateFix === undefined ? symbols : symbols.filter((s) => s !== "ultimate")
         return { symbols: applyUltimateFix(base.map(() => ov[0]!)), fixed: false }
@@ -219,7 +222,7 @@ export function combinedSpiritSymbolColors(board: Board, ownerPid: PlayerId, ins
         board.players[ownerPid].field.combinedBraves.filter((b) => b.instanceId === r.instanceId),
     )
     if (braves.length === 0 || effectiveColorOverride(inst) !== undefined) return colors
-    const braveSymbols = onlyColors(braves.flatMap((b) => card(b.cardId).symbol))
+    const braveSymbols = onlyColors(braves.filter((b) => !b.symbolsZeroContinuous).flatMap((b) => card(b.cardId).symbol))
     return braveSymbols.every((c) => colors.includes(c)) ? colors : [...colors, ...braveSymbols]
 }
 

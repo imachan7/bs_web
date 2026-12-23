@@ -723,7 +723,7 @@ function autoPaySources(state: GameState, pid: PlayerId, need: number): PaySourc
             if (short <= 0) break
             const already = sources.find((src) => src.instanceId === inst.instanceId)?.count ?? 0
             const floor = surplusOnly ? instMinLevelCores(inst) : 0
-            const usable = Math.max(Math.min(inst.cores - floor, coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid })) - already, 0)
+            const usable = Math.max(Math.min(inst.cores - floor, coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid, soulMode: "normalOnly" })) - already, 0)
             if (usable === 0) continue
             const take = Math.min(usable, short)
             if (already > 0) sources.find((src) => src.instanceId === inst.instanceId)!.count += take

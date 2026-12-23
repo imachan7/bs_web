@@ -131,6 +131,8 @@ export type InternalAction =
  | { type: "tosshinNextTarget"; blockerInstanceId: string; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets> } // 内部専用。【突進】でブロックしたスピリットが破壊されたとき破壊待機の列で解決し、次にブロックさせる最低コストの相手スピリット1体を指定する（keywords/tosshin.ts。Q5954・Q5964）
  | { type: "godatsuResume"; stage: "pick" | "cast"; allowAccel?: true; cardId?: string } // 内部専用。【強奪】（keywords/godatsu.ts）の選択待ちからの再開。stage:"pick"＝公開した相手手札から破棄する1枚を選ぶ／stage:"cast"＝破棄したカードの効果を発揮するか（メイン/フラッシュの選択を含む）を選ぶ。allowAccel は発動時の godatsuAllowAccel 有無を引数で運ぶ（Q22783）
  | { type: "handLifeGuardThenPay"; pid: PlayerId; cardId: string; timing: "flash" | "main" } // 内部専用。beforeOwnLifeDamagedFromHand（BS38-073）で手札から破棄した直後にコストを支払ってフラッシュ/メイン効果を発揮する
+ | { type: "millInterruptUse"; cardIds: string[] } // 内部専用。magicBeforeOpponentMill（BS41-092）で相手のデッキ破棄効果発揮前に手札から使用する選択の実行
+ | { type: "resumeFunsaiAfterInterrupt"; spiritInstanceId: string } // 内部専用。magicBeforeOpponentMill の割り込み後に【粉砕】を再開する（再確認しない）
  | {
      type: "summonPreludeResumeInternal"
      summonerPid: PlayerId

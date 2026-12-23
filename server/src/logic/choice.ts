@@ -1428,13 +1428,16 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         undefined,
         undefined,
         frame.sourceInstanceId,
-        undefined,
+        frame.usedVia,
         frame.paidWithSoulCore,
         frame.soulCoreAtLeave,
         undefined,
         frame.treatOwnLifeAs,
         undefined,
         frame.burstTrackId,
+        undefined,
+        undefined,
+        frame.millInterruptChecked,
     )
     if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
         delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]
