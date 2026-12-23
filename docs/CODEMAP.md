@@ -2895,6 +2895,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SeriesEra`（型）
 - `seriesByEra`（fn）：弾の絞り込みの並び：編 → 通常弾・デッキ・BSC・プロモ（2026-12-23 ユーザー）。空の編は出さない
 
+## public/src/deck/state/buildEra.svelte.ts
+
+- `buildEra`（const）
+- `setBuildEra`（fn）
+- `EraMark`（型）
+- `eraMarkOf`（fn）
+- `ERA_MARK_LABELS`（const）
+- `buildEraProblems`（fn）：いまのデッキのうち、選んだ時代では使えないもの
+
 ## public/src/deck/state/cards.svelte.ts
 
 - `NoteStatus`（型）
