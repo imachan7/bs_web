@@ -386,6 +386,19 @@ console.log("=== 7. BS41-053 パイロットペンタン：Lv2でモビルペン
     handleAction(s3, "p2", { type: "pass" })
     handleAction(s3, "p1", { type: "pass" })
     assert(validateBlock(s3, "p2", oppBlocker3.instanceId) !== null, "053-2b: 破壊時追加でもブロック不可が付く")
+
+    // 7d: Lv1 破壊時 → 追加されるが、ブロック不可は付かない
+    const s4 = game("p1903-053-destroy-lv1", false)
+    const pilot4 = putSpirit(s4, "p1", C053, 1) // Lv1
+    const mobile4 = putSpirit(s4, "p1", AMPLE_WING, 1)
+    const oppBlocker4 = putSpirit(s4, "p2", VANILLA, 1)
+    destroySpirit(s4, "p1", pilot4.instanceId, "destroy", { sourcePid: "p2" })
+    assert(mobile4.kourinOrigins?.includes(C053) === true, "053-1b: Lv1でも破壊時に追加される")
+    handleAction(s4, "p1", { type: "nextPhase" })
+    handleAction(s4, "p1", { type: "attack", instanceId: mobile4.instanceId })
+    handleAction(s4, "p2", { type: "pass" })
+    handleAction(s4, "p1", { type: "pass" })
+    assert(validateBlock(s4, "p2", oppBlocker4.instanceId) === null, "053-1b: Lv1なのでブロックできる")
 }
 
 console.log("=== 8. BS41-084 ジュラシックスピア：シンボル2以上破壊(破壊時無効)→手札の地竜2枚まで追加／空振りでも追加／トラッシュ耐性 ===")
