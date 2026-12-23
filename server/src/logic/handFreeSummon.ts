@@ -647,6 +647,8 @@ export function ownSummonedHandItems(
 // fieldEvent ownKourinStacked の extraItems として『煌臨時』と同じ列に混ぜる
 export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stacked: CardInstance): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
+    // uniqueByName（「この効果は重複しない」。BS42-RV003）：同名を既に列へ入れたら2枚目以降は聞かない
+    const queuedUniqueNames = new Set<string>()
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
         const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
         for (const cardId of cards) {
@@ -657,6 +659,11 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownKourinStacked") continue
             if (!effect.zones.includes(zone)) continue
             if (!matchesTarget(state, pid, stacked, effect.subjectFilter)) continue
+            if (effect.uniqueByName) {
+                const name = getCard(cardId).name
+                if (queuedUniqueNames.has(name)) continue
+                queuedUniqueNames.add(name)
+            }
             noteCoverage(effect, "freeSummonFromHand")
             items.push({
                 key: `handFreeSummonOnKourin:${zone}:${pid}:${cardId}`,

@@ -90,4 +90,6 @@ export type IfCond =
     | { uTriggerHitCard: CardPick }
     | { burstSummonSourceType: CardType }
     | { burstActivatedVia: "kido" }
+    | { lifeReducedAtLeast: number } // ライフ減少の出来事で減ったライフがN以上（withLifeReducedCount が適用の直前に真偽へ解決。BS42-046-1）
+    | { ownTegamotoSameCostAtLeast: number } // 自分の手元にコストが同じカードがN枚以上ある（BS42-054-1）
     | { burstColor: Color } // burstColor＝発動したバーストのカードがその色を含む（BS33-025-2。ownBurstActivated／opponentBurstActivated の発火時に eventInfo.burstColors で渡し、bindEventAction が真偽に解決する。解決前の誤用は偽）。このスピリット（合体スピリットならブレイヴ込み）がその色のシンボルを持つとき。uTriggerHitCost＝ヒットした札のコストの条件（【クリティカルヒット】。uTrigger の withUTriggerHits が置く時点で allOf:[]／anyOf:[] の真偽に解決する）。uTriggerHitCard＝ヒットした札の絞り込み（BS28-082。withCounterHitCost が置く時点で allOf:[]／anyOf:[] の真偽に解決する。ヒットした札が分からない再入は偽）

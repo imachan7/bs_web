@@ -42,6 +42,8 @@ function hasOwnNexusIndestructible(
                 if (!target) continue
                 if (target.instanceId !== inst.instanceId) continue
             }
+            // 相手の効果による破壊だけを防ぐ（自分の効果・コストによる破壊は防がない）
+            if (context?.sourcePid === ownerPid) continue
             // sourceColors / sourceTypes（SD01-032 機械神の加護＝「相手の赤のスピリット/マジックの効果では」）：
             // 破壊しようとしている効果の発生源で絞る。発生源が分からないときは守らない側に倒す
             if (effect.constraint.sourceColors !== undefined || effect.constraint.sourceTypes !== undefined) {
@@ -76,6 +78,7 @@ export function hasOwnNexusBounceProtection(
     ownerPid: PlayerId,
     target: CardInstance,
     context?: DestroyContext,
+    dest: "hand" | "deck" = "hand",
 ): boolean {
     const player = state.players[ownerPid]
     const instances = [...battlers(player), ...player.field.nexuses]
@@ -84,7 +87,7 @@ export function hasOwnNexusBounceProtection(
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "ownNexusIndestructible") continue
-            if (effect.constraint.alsoBounce !== true) continue
+            if (dest === "hand" ? effect.constraint.alsoBounce !== true : effect.constraint.alsoDeckReturn !== true) continue
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
             if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
             if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
