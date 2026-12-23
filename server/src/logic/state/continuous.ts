@@ -122,6 +122,15 @@ function applyTimedCopies(state: GameState): void {
         // 合体中のブレイヴにも写す。スピリット状態で与えた色は合体しても残る（#507。2026-11-14 ユーザー確認）
         all.push(...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves)
     }
+    // 合体スピリットのコストと色はブレイヴの分も含むので、照合の前に載せておく（「コスト4以上のスピリットすべて」など。2026-12-23）。
+    // この後の組み直しで上書きされる。ブレイヴのコストを変える【合体時】（SD26-X02）はここでは見えない
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const host of battlers(player)) {
+            const braves = bravesOf(player, host)
+            if (braves.length > 0) host.braveComposite = braveCompositeOf(state, pid, braves, host)
+        }
+    }
     // 照合は写しを空にした状態で全員ぶん先に済ませる（写しを書きながら照合すると処理順で結果が変わるため）
     const hits = all.map((inst) => [inst, timedContentsOn(state, inst)] as const)
     for (const [inst, contents] of hits) {
