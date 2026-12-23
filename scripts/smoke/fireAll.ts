@@ -1119,11 +1119,12 @@ function readGlobalConstraintEffects(s: GameState, card: CardData, selfInst: Ret
         if (e.constraint.role === "blocker") setBattle(s, opp?.instanceId ?? battler.instanceId, battler.instanceId)
         else setBattle(s, battler.instanceId, opp?.instanceId ?? null)
         const lock = e.constraint.lock
+        const fromHand = e.constraint.fromHandOnly === true
         try {
             if (hasSelfSoulCoreCond(e.condition)) {
-                withSoulCoreOn(s, battler, () => battleLockedByConstraint(s, "p2", lock))
+                withSoulCoreOn(s, battler, () => battleLockedByConstraint(s, "p2", lock, undefined, fromHand))
             } else {
-                battleLockedByConstraint(s, "p2", lock)
+                battleLockedByConstraint(s, "p2", lock, undefined, fromHand)
             }
         } finally {
             s.turnPlayer = savedTurn

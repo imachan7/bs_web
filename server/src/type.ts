@@ -437,6 +437,7 @@ export type PlayerRuleDef =
     | { type: "attackBlockSelfCoreToVoidToll"; count?: number; kinds?: ("spirit" | "ultimate")[] } // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けず宣言不可（Q25451）
     | { type: "treatSoulCorePaidToTrashForPid"; nameContains: string } // このターンの間、カード名に nameContains を含む自分のスピリットすべての効果の pay（moveSoulCore to:"trash"）を、実際にソウルコアを動かさずにトラッシュに置いたものとして発揮できる（後から場に出た個体にも効く。Q22713）
     | { type: "attackStepEndPrevented"; byEffectOf: "opponent"; attackerFilter?: ResolvedTargetFilter } // このターンの間、attackerFilter に合うスピリット/アルティメットがアタックしたとき、byEffectOf 側の効果によってアタックステップを終了できない（BS34-070-2）
+    | { type: "cantUseAccelForPid"; fromHandOnly: boolean } // このプレイヤーは【アクセル】を使用できない（F15。BS40-064。fromHandOnly: true は手札からのみ）
     | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
 
 
@@ -517,6 +518,7 @@ export interface GameView {
     ownSpiritDestroyedByOwnEffectColors?: Partial<Record<PlayerId, Color[]>> // GameState と同じ（公開情報。手札のコスト注記の計算に使う）
     selfSummonCostUsedNames?: Partial<Record<PlayerId, string[]>> // GameState と同じ
     magicUsedThisTurn: Record<PlayerId, number> // このターンの各プレイヤーのマジック使用回数（隠匿情報なし。クライアントのmagicRestriction判定に必要＝作戦参謀フォクシン）
+    accelUsedThisTurn: Record<PlayerId, number> // このターンの各プレイヤーの手札【アクセル】使用回数（隠匿情報なし。クライアントの handAccelUseDenial 判定に必要＝F15 BS40-064）
     pendingChoice: PendingChoice | null // 相手視点では candidates を空配列・prompt をマスクして配信（viewFor）
     events: GameEvent[] // クライアント演出用の一時イベント列（隠匿情報なし。viewForがそのまま渡す）
     trashSummonable?: number[] // 自分のトラッシュのうち、いま召喚できるカードのインデックス（kind:"trashSummonGrant"。F8。本人にだけ返す）

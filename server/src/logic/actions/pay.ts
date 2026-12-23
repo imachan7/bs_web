@@ -56,7 +56,7 @@ import { moveSoulCore as moveSoulCorePrimitive, moveSoulCoreAllowed, soulCoreOnI
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
-import { handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import {
     canPayResolveShared,
@@ -81,11 +81,23 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         // 相手の手札が効果を受けない状態なら手札は破棄できないので「ことで」が成立しない（BS30-083-1。#968）。
         // 自分の手札（pid === owner）は自分の効果では防がない。手元は耐性の対象外なので handAndTegamoto は手元だけで判定する
         const handImmune = pid !== owner && handImmuneFor(state, pid, srcType)
-        if (action.from === "handAndTegamoto") return (handImmune ? 0 : p.hand.length) + p.tegamoto.length >= 1
+        if (action.from === "handAndTegamoto") {
+            const handCount = handImmune ? 0 : p.hand.filter((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))).length
+            return handCount + p.tegamoto.length >= 1
+        }
         if (handImmune) return false
-        if (action.downToOrLess !== undefined) return p.hand.length >= 1 && canDiscardHand(state, pid)
-        if (action.count === "all") return p.hand.length >= 1 && canDiscardHand(state, pid)
-        const n = action.cardTypeFilter ? p.hand.filter((id) => cardIsType(state, pid, getCard(id), action.cardTypeFilter!)).length : p.hand.length
+        if (action.downToOrLess !== undefined) {
+            return p.hand.some((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))) && canDiscardHand(state, pid)
+        }
+        if (action.count === "all") {
+            // Q6451：「手札すべてを破棄することで」は手札に相手の効果を受けないカードがあればすべて破棄できないため不成立
+            if (pid !== owner && p.hand.some((id) => handCardSelfImmune(state, pid, id))) return false
+            return p.hand.length >= 1 && canDiscardHand(state, pid)
+        }
+        const n = p.hand.filter((id) =>
+            (action.cardTypeFilter === undefined || cardIsType(state, pid, getCard(id), action.cardTypeFilter)) &&
+            !(pid !== owner && !action.random && handCardSelfImmune(state, pid, id)),
+        ).length
         const need = action.count ?? 1
         // ownHandDiscardMod（BS28-071-2）：破棄される側が効果の持ち主のときだけ count − 減算。0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない
         if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {

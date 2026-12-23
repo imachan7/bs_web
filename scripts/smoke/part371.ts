@@ -11,6 +11,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     millCap: "p1",
     cantRefresh: "p2",
     cantUseHandCardsForPid: "p2",
+    cantUseAccelForPid: "p2",
     nexusEffectsDisabledForPid: "p2",
     freeFushiSummonForPid: "p1",
     bounceToDeckTopForPid: "p1",

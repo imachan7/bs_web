@@ -73,7 +73,7 @@ export function kourinCheck(
     ) {
         return "このターンでは煌臨できません"
     }
-    const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true)
+    const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
     if (flashErr) return flashErr
 
     // [ソウルコア]は自分のフィールド・リザーブ・ライフのどこにあっても使える。トラッシュ・除外は不可（Q1031・Q1069）
