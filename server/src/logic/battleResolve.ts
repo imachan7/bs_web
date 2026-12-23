@@ -474,14 +474,19 @@ function destroyMarkedAtBattleEnd(state: GameState): void {
 // driveLifeDamageResolution の step5以降を流用する（『バトル終了時』誘発→atBattleEnd の予約→印の破壊と【光芒】→片付け。
 // 選択待ちが入っても続きが動くようにフレームで回す）
 function finishUnblockedBattle(state: GameState, attackerPid: PlayerId, attacker: CardInstance): void {
-    driveLifeDamageResolution(state, {
+    const frame: LifeDamageResolveFrame = {
         kind: "lifeDamageResolve",
         step: 5,
         attackerPid,
         attackerSnapshot: { ...attacker },
         dealt: 0,
         lifeTriggers: false,
-    })
+    }
+    if (state.pendingChoice !== null) {
+        pushResumeFrames(state, [frame])
+        return
+    }
+    driveLifeDamageResolution(state, frame)
 }
 
 // 指定アタック（canDirectAttack）で指定された相手スピリットを、正規のブロック宣言として

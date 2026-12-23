@@ -40,6 +40,8 @@ export type KourinOriginAddSource =
     | { from: "self" } // 場にいる発生源自身（破壊・消滅の待機中でもよい）
     | { from: "field"; kinds: ("spirit" | "nexus")[]; filter: ResolvedTargetFilter; count: KourinOriginCount }
     | { from: ("hand" | "trash")[]; pick: CardPick; count: KourinOriginCount }
+    | { from: "revealed"; pick: CardPick; count: KourinOriginCount } // オープンしたカードから（BS41-033）
+    | { from: "milled"; pick: CardPick; count: KourinOriginCount } // 直前にデッキから破棄したカードから（SD39-008-2）
 
 export type KourinOriginDest =
     | { to: "trash" } // トラッシュへ破棄

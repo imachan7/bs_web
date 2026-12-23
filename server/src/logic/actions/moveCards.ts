@@ -88,7 +88,7 @@ function carry(ctx: ActionCtx): ResolveOpts {
     return { targetInstanceId: ctx.targetInstanceId, sourceColors: ctx.srcColors, sourceType: ctx.srcType, chosenOption: ctx.chosenOption, chosenCardIndex: ctx.chosenCardIndex }
 }
 
-function millEventIndices(zone: string[], ids: string[]): Set<number> {
+export function millEventIndices(zone: string[], ids: string[]): Set<number> {
     const left = new Map<string, number>()
     for (const id of ids) left.set(id, (left.get(id) ?? 0) + 1)
     const out = new Set<number>()
@@ -168,7 +168,7 @@ function effectiveFrom(action: MoveCards): MoveCards["from"] {
 function zoneCardCost(state: GameState, action: MoveCards, zonePid: PlayerId, id: string): number {
     const card = getCard(id)
     const from = effectiveFrom(action)
-    return from === "hand" || from === "trash" || from === "deck" ? zoneCardCostAs(state, zonePid, card, from) ?? card.cost : card.cost
+    return from === "hand" || from === "trash" || from === "deck" || from === "tegamoto" ? zoneCardCostAs(state, zonePid, card, from) ?? card.cost : card.cost
 }
 
 // カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。

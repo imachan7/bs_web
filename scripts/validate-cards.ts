@@ -799,6 +799,12 @@ function checkFilterAxes(
                 !["own", "opponent", "both"].includes(String(phaseTurn["turn"]))
             if (bad) add(cardId, `${effectId} の kourinSoulToLife の phaseTurn の形が不正（必須。KOURIN.md §6）`)
         }
+        if (obj["kind"] === "kourinConditionReplace") {
+            const bad =
+                typeof obj["cardPick"] !== "object" || obj["cardPick"] === null ||
+                typeof obj["condition"] !== "object" || obj["condition"] === null
+            if (bad) add(cardId, `${effectId} の kourinConditionReplace の cardPick/condition の形が不正（必須）`)
+        }
         if (obj["kind"] === "immunityGrant") {
             // 破壊耐性は by 必須（F17）。マジック・バウンスに by は書けない
             const bad =
@@ -877,14 +883,58 @@ function checkFilterAxes(
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
                         dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
+                } else if (src["from"] === "revealed" || src["from"] === "milled") {
+                    bad =
+                        typeof src["pick"] !== "object" || src["pick"] === null ||
+                        !validCount(src["count"] as Record<string, unknown> | undefined) ||
+                        dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
                 }
             }
             if (bad) add(cardId, `${effectId} の moveKourinOrigin の source/dest の形が不正（N1 の判別共用体と違う値は無言で不発になる）`)
+        }
+        if (obj["type"] === "kourinByEffect") {
+            const cardSpec = obj["card"]
+            const targetSpec = obj["target"]
+            const soulSpec = obj["soul"]
+            const condSpec = obj["condition"]
+            const validCard =
+                cardSpec === "thisCard" ||
+                (typeof cardSpec === "object" && cardSpec !== null &&
+                    Array.isArray((cardSpec as Record<string, unknown>)["from"]) &&
+                    ((cardSpec as Record<string, unknown>)["from"] as unknown[]).length > 0 &&
+                    ((cardSpec as Record<string, unknown>)["from"] as unknown[]).every((z) => z === "hand" || z === "trash") &&
+                    typeof (cardSpec as Record<string, unknown>)["pick"] === "object" &&
+                    (cardSpec as Record<string, unknown>)["pick"] !== null)
+            const validTarget =
+                targetSpec === "self" || targetSpec === "eventTarget" || targetSpec === "lastSummoned" ||
+                (typeof targetSpec === "object" && targetSpec !== null &&
+                    typeof (targetSpec as Record<string, unknown>)["choose"] === "object" &&
+                    (targetSpec as Record<string, unknown>)["choose"] !== null)
+            const validSoul = soulSpec === "asPrinted" || soulSpec === "life" || soulSpec === "keep" || soulSpec === "treatAsPlaced"
+            const validCond =
+                condSpec === "asPrinted" || condSpec === "ignore" ||
+                (typeof condSpec === "object" && condSpec !== null &&
+                    typeof (condSpec as Record<string, unknown>)["replace"] === "object" &&
+                    (condSpec as Record<string, unknown>)["replace"] !== null)
+            if (!validCard || !validTarget || !validSoul || !validCond) {
+                add(cardId, `${effectId} の kourinByEffect の形が不正（KOURIN.md §7.2）`)
+            }
         }
         for (const [key, value] of Object.entries(obj)) {
             // moveKourinOrigin の source は煌臨元カードの移動の器（TargetFilter ではない）なので照らさない
             if (obj["type"] === "moveKourinOrigin" && key === "source") {
                 walk(value, effectId)
+                continue
+            }
+            // kourinByEffect の target は "self" | "eventTarget" | "lastSummoned" | { choose: ResolvedTargetFilter }。
+            // { choose } の中身だけを TargetFilter として照らす
+            if (obj["type"] === "kourinByEffect" && key === "target") {
+                if (value && typeof value === "object" && !Array.isArray(value)) {
+                    const choose = (value as Record<string, unknown>)["choose"]
+                    if (choose && typeof choose === "object" && !Array.isArray(choose)) {
+                        checkFilterObject(cardId, effectId, "target.choose", choose as Record<string, unknown>, add)
+                    }
+                }
                 continue
             }
             // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
