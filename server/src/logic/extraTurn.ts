@@ -4,10 +4,19 @@ import type { ActionHandler, ActionRegistry } from "./actions/types"
 import type { GameState } from "../type"
 import { log } from "./GameState"
 
-const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx) => {
+const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, action) => {
     const { state, owner } = ctx
     if (state.winner) return
     const player = state.players[owner]
+    if (action.sameTurn === "once") {
+        if (player.extraTurnOnceUsedTurn === state.turn) {
+            log(state, `${player.name}は、このターンすでに追加ターンを得ているため、追加ターンは増えなかった。`)
+            return
+        }
+        player.extraTurnOnceUsedTurn = state.turn
+    } else if (action.sameTurn !== "stack") {
+        throw new Error(`extraTurnAfterThis: 想定外の sameTurn=${String(action.sameTurn)}`)
+    }
     player.pendingExtraTurns = (player.pendingExtraTurns ?? 0) + 1
     log(state, `${player.name}は、このターン終了後にもう1回自分のターンを行う。`)
 }

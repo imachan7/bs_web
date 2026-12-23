@@ -139,6 +139,8 @@ export const KEYWORD_REGISTRY = {
     reawaken: { label: "Re覚醒", grant: "labelOnly", vfx: { caption: "再覚醒", color: "#D95638", style: "awaken" } },
     // BS31-X01。挙動は triggered の pay→action:"renjin"
     renjin: { label: "連刃", grant: "labelOnly", vfx: { caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" } },
+    // BS41-X01。挙動は activated（flash・whileAttacking）の pay(moveKourinOrigin)→extraTurnAfterThis（sameTurn:"once"。Q6624〜Q6627）
+    renpa: { label: "連覇", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元破棄で追加ターン", color: "#D9432F", style: "awaken" } },
     // Q774・Q775：シンボルの有無を問わずその Lv で持つ
     rensa: { label: "連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "混色シンボル連動", color: "#D4A64A", style: "chain" } },
     // BS16-X03。【神速】とは別枠
