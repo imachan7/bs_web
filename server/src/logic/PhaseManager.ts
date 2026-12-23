@@ -12,7 +12,8 @@ import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
 import { applyDeclaredBursts } from "./keywords/burst"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
-import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
+import { activeConstraints, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
+import { runCoreStepGainOrReplace, tryRepeatCoreStep } from "./coreStepControl"
 
 import { validateEndTurn } from "./RuleValidator"
 
@@ -216,8 +217,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (stepSkippedByRule(state, pid, "core")) return
             fireStepTriggers(state, "core", undefined, "enter", "before")
         },
-        // コアステップ②：コア置き本体（coreStepBonus持ち＝ベル・ダンディア等で+amount）と、
-        // コアを置いた後に発火する効果
+        // コアステップ②：コア置き本体（coreStepReplace があれば置き換え確認／実行、無ければ coreStepBonus 込みで増加）
         () => {
             if (state.turn === 1) {
                 log(state, `先攻1ターン目のためコアステップなし。`)
@@ -230,24 +230,16 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (state.coreStepSkipped) {
                 log(state, `${player.name}は効果のコストとしてリザーブにコアを置かなかった。`)
             } else {
-                const coreStepBonus = coreStepBonusFor(state, pid)
-                // 「リザーブに置くかわりにライフに置く」（kind:"coreStepBonus".toLife。BS19-092）。
-                // 置き換えるのは通常の1個ぶん。coreStepBonus の追加コアはリザーブのまま
-                if (coreStepToLifeActive(state, pid)) {
-                    player.life += 1
-                    player.reserve += coreStepBonus
-                    log(state, `${player.name}はボイドからコアを1個ライフに置いた（コアステップ）。`)
-                } else {
-                    player.reserve += 1 + coreStepBonus
-                    if (coreStepBonus > 0) {
-                        log(state, `${player.name}はリザーブにコアを${1 + coreStepBonus}個置いた（コアステップ+${coreStepBonus}）。`)
-                    } else {
-                        log(state, `${player.name}はリザーブにコアを1個置いた。`)
-                    }
-                }
+                runCoreStepGainOrReplace(state, pid)
             }
+        },
+        // コアステップ③：コアを置いた後（または置き換えた後）に発火する効果
+        () => {
+            if (state.turn === 1 || stepSkippedByRule(state, pid, "core")) return
             fireStepTriggers(state, "core", undefined, "enter", "after")
         },
+        // コアステップ④：2回目のコアステップの判定点（driveTurnStart が CORE_REPEAT_SEGMENT で処理）
+        () => {},
         // ドローステップ①：ドローより前に発火する効果（「ドローしないことで〜する」）。
         // ここで選択待ちになると、再開は**次の区間＝ドロー**からになるので、
         // 「発動を確認してからドローする／しない」が成立する（区間を分けているのはこのため）
@@ -345,14 +337,22 @@ export type AfterExtraStep = { mode: "attack" } | { mode: "continueExtraStep"; e
 export function driveTurnStart(state: GameState, fromIndex: number, until?: number, afterExtraStep?: AfterExtraStep): void {
     const canEndTurnNow = (): boolean =>
         state.endTurnPending === true && !state.winner && !state.pendingChoice && state.resumeStack.length === 0 && (state.declaredBursts?.length ?? 0) === 0
-    // Q6081：ドローステップの通常ドロー（区間4）の直前で予約されたときは通常ドローを行ってから終了する
-    if (fromIndex !== 4 && canEndTurnNow()) {
+    // Q6081：ドローステップの通常ドロー（DRAW_GAIN_SEGMENT）の直前で予約されたときは通常ドローを行ってから終了する
+    if (fromIndex !== DRAW_GAIN_SEGMENT && canEndTurnNow()) {
         endTurnSkippingEndStep(state)
         return
     }
     const segments = turnStartSegments(state)
     const last = until ?? segments.length - 1
     for (let i = fromIndex; i <= last; i++) {
+        if (
+            i === CORE_REPEAT_SEGMENT &&
+            !stepSkippedByRule(state, state.turnPlayer, "core") &&
+            tryRepeatCoreStep(state, state.turnPlayer)
+        ) {
+            i = CORE_BEFORE_SEGMENT - 1
+            continue
+        }
         segments[i]!()
         while (!state.winner && !state.pendingChoice && applyDeclaredBursts(state) > 0) {}
         if (state.winner) return
@@ -367,7 +367,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
             ])
             return
         }
-        if (i !== 3 && canEndTurnNow()) {
+        if (i !== DRAW_BEFORE_SEGMENT && canEndTurnNow()) {
             endTurnSkippingEndStep(state)
             return
         }
@@ -389,9 +389,15 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
     if (until !== undefined && until !== MAIN_SEGMENT) endTurn(state)
 }
 
-// turnStartSegments の区間番号（BS15-X04 の追加ステップで使う）
-const EXTRA_STEP_SEGMENTS = { ドローステップ: [3, 4], リフレッシュステップ: [5, 7], メインステップ: [8, 8] } as const
-const MAIN_SEGMENT = 8
+// turnStartSegments の区間番号（BS15-X04 の追加ステップ・BS40-042 の2回目コアステップで使う）
+const CORE_BEFORE_SEGMENT = 1
+const CORE_REPEAT_SEGMENT = 4
+const DRAW_BEFORE_SEGMENT = 5
+const DRAW_GAIN_SEGMENT = 6
+const REFRESH_BEFORE_SEGMENT = 7
+const REFRESH_END_SEGMENT = 9
+const MAIN_SEGMENT = 10
+const EXTRA_STEP_SEGMENTS = { ドローステップ: [DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT], リフレッシュステップ: [REFRESH_BEFORE_SEGMENT, REFRESH_END_SEGMENT], メインステップ: [MAIN_SEGMENT, MAIN_SEGMENT] } as const
 export const EXTRA_STEP_OPTIONS = Object.keys(EXTRA_STEP_SEGMENTS) as (keyof typeof EXTRA_STEP_SEGMENTS)[]
 
 // BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）

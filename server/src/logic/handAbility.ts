@@ -8,6 +8,7 @@ import { validateUseHandAbility } from "./RuleValidator"
 import { markPayConfirmed } from "./actions/pay"
 import { payCostWithSoul, resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
+import { repeatAccelAfter, takeAccelGrants } from "./keywords/accel"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
 
@@ -47,6 +48,7 @@ export function doUseHandAbility(
         const accelFree = findAccelFreeGrant(state, pid, card)
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
         payCostWithSoul(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
+        const repeatSource = takeAccelGrants(state, pid, card, accelFree)
         player.hand.splice(handIndex, 1)
         queueHandReduced(state, pid, 1)
         // 解決し終えるまでは使用中（手元へ行かなければ finishMagicUseOrDefer でトラッシュへ置く。Q998・Q1006）
@@ -57,6 +59,7 @@ export function doUseHandAbility(
         const srcType = effect.asSpiritEffect ? "spirit" : card.type
         resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
         finishMagicUseOrDefer(state, magicUseId)
+        repeatAccelAfter(state, pid, cardId, effectId, repeatSource)
         if (effect.timing === "flash") passFlash(state, pid)
         return null
     }
