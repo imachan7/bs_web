@@ -1432,6 +1432,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/moveCards.ts
 
+- `millEventIndices`（fn）
 - `moveCardCandidates`（fn）：候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
 - `moveCardsPayable`（fn）：pay の then に置けるか（「書いてある数どおり」動かせるか）。upTo は0枚でも成り立つので扱わない
 - `fieldCoresSpendable`（fn）：フィールドから取り出せるコア（維持コアぶんは残す。案B-inside：[ソウルコア]は動かさない）

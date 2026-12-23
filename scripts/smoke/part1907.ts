@@ -493,4 +493,16 @@ console.log("=== 7. SD39-008-e4：相手のアタックステップに煌臨元1
     assert(sheepNo.kourinOrigins?.length === 1, "煌臨元は減っていない")
 }
 
-console.log("=== 全チェック通過 (part1907) ===")
+console.log("=== 自分自身を足す効果（BS41-053）は、足す先が1体だけでも「追加しない」を選べる ===")
+{
+    const s = game("053-decline-one-host", true)
+    const pilot = putSpirit(s, "p1", "BS41-053", 1) // パイロットペンタン
+    const mobile = putSpirit(s, "p1", "BS41-059", 1) // モビルペンタン アンプルウィング
+    handleAction(s, "p1", { type: "nextPhase" })
+    handleAction(s, "p1", { type: "attack", instanceId: pilot.instanceId })
+    assert(s.pendingChoice?.kind === "target" && s.pendingChoice.optional === true, "足す先が1体でも聞かれ、断れる")
+    assert(handleAction(s, "p1", { type: "resolveChoice" }) === null, "追加しないを選べる")
+    assert(!mobile.kourinOrigins?.length && s.battle?.attackerInstanceId === pilot.instanceId, "追加されず、アタックを続ける")
+}
+
+console.log("すべてのチェックに合格しました 🎉（part1907）")
