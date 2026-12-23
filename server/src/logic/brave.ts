@@ -30,6 +30,7 @@ import {
     imajinDualSwapHosts,
     imajinSwapTargetSlot,
     instColors,
+    instCantAttack,
     isImajinBrave,
     matchingImajinSlots,
 } from "../../../shared/rules"
@@ -623,10 +624,16 @@ function keepBrave(
     }
     // アタック中なら、ブレイヴがそのままバトルを引き継ぐ（§6.2 の5）。
     // **アタック宣言はやり直さない**＝アタック時効果は再発揮しない（2026-08-25 ユーザー確認。§12 の7）
-    if (state.battle && entry.wasAttacker) state.battle.attackerInstanceId = entry.brave.instanceId
-    else if (state.battle && entry.wasBlocker) state.battle.blockerInstanceId = entry.brave.instanceId
-    else if (state.battle && entry.wasCoBlocker) state.battle.coBlockerInstanceId = entry.brave.instanceId
     refreshLevelAsOverrides(state)
+    // 異魔神ブレイヴはスピリット状態でアタックもブロックもできないので、バトルしているスピリットにはならない（Q575）。
+    // スピリット状態でもアタックできる効果（BS38-RVX06）を受けていれば、アタックだけは引き継ぐ
+    const imajin = isImajinBrave(entry.brave.cardId)
+    if (state.battle && entry.wasAttacker) {
+        if (!imajin || !instCantAttack(state, entry.pid, entry.brave)) state.battle.attackerInstanceId = entry.brave.instanceId
+    } else if (state.battle && !imajin) {
+        if (entry.wasBlocker) state.battle.blockerInstanceId = entry.brave.instanceId
+        else if (entry.wasCoBlocker) state.battle.coBlockerInstanceId = entry.brave.instanceId
+    }
     // 破壊した側の「ブレイヴをフィールドに残したとき」（destroy の ifBraveRemained。BS25-074）。
     // 発生源の種別・カードIDも渡す（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
     if (entry.remainedAction) resolveAction(state, entry.remainedAction.actorPid, null, entry.remainedAction.action, undefined, undefined, entry.remainedAction.sourceType, undefined, undefined, entry.remainedAction.sourceCardId)
