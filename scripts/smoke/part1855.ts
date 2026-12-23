@@ -264,4 +264,48 @@ console.log("=== 7. SD38-010 Lv3 フラッシュ：煌臨元を破棄して疲�
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === opp2.instanceId), "回復状態の相手は残る")
 }
 
+console.log("=== 8. 8枚それぞれの《煌臨》の条件：合うスピリットには重なり、合わないスピリットには重ならない ===")
+{
+    const C3_PURPLE = "BS01-030" // グリプ・ハンズ（紫・コスト3）
+    const C4_RED = "BS01-012" // トライソードン（赤・コスト4）
+    const C5_RED = "BS01-016" // スケルトン・ジョウ（赤・コスト5・翼竜）
+    const C3_CLAW = "BS01-059" // シダフクロウ（緑・コスト3・爪鳥）
+    const C5_CLAW = "BS01-069" // 征空の翼アクィリーズ（緑・コスト5・爪鳥）
+    assert(getCard(C3_PURPLE).cost === 3 && getCard(C4_RED).cost === 4 && getCard(C5_RED).cost === 5 && getCard(C3_CLAW).family.includes("爪鳥") && getCard(C5_CLAW).family.includes("爪鳥"), "前提：重ね先のコストと系統")
+    const rows: [string, string, string][] = [
+        // [煌臨するカード, 合うスピリット, 合わないスピリット]
+        [JAZZ, C3_PURPLE, C4_RED],
+        [ANIMA, C3_CLAW, C5_RED],
+        [CP04, C5_RED, C4_RED],
+        ["BS40-CP05", C5_RED, C4_RED],
+        ["BS40-CP06", C5_RED, C4_RED],
+        ["BS40-CP09", C5_RED, C4_RED],
+        [SD006, C3_CLAW, C5_RED],
+        [SD010, C5_CLAW, C3_CLAW],
+    ]
+    for (const [cardId, ok, ng] of rows) {
+        for (const [hostId, expected] of [[ok, true], [ng, false]] as const) {
+            const s = game(`n1-8-${cardId}-${hostId}`)
+            const host = put(s, "p1", hostId, 3)
+            const attacker = put(s, "p2", RED, 1)
+            s.players.p1.hand = [cardId]
+            s.turnPlayer = "p2"
+            assert(handleAction(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "p2 がアタックする")
+            const err = handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId })
+            assert((err === null) === expected, `${cardId} を ${hostId} に重ねる：${expected ? "できる" : "できない"}（${String(err)}）`)
+            assert(host.cardId === (expected ? cardId : hostId), `${cardId}：場のカードは${expected ? "重ねたカード" : "元のまま"}`)
+        }
+    }
+}
+
+console.log("=== 9. CP05・CP06・CP09 も煌臨元1枚を破棄して残る ===")
+for (const cardId of ["BS40-CP05", "BS40-CP06", "BS40-CP09"]) {
+    const s = game(`n1-9-${cardId}`)
+    const sp = put(s, "p1", cardId, 4, [RED])
+    sp.isRested = true
+    resolveAction(s, "p2", null, { type: "destroy", count: 1 })
+    assert(s.players.p1.field.spirits.some((x) => x.instanceId === sp.instanceId) && !sp.isRested, `${cardId} は回復状態で残る`)
+    assert(s.players.p1.trashCards.includes(RED) && sp.kourinOrigins === undefined, `${cardId} の煌臨元は破棄される`)
+}
+
 console.log("✅ part1855 全項目通過")
