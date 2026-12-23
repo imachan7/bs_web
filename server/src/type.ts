@@ -244,6 +244,7 @@ export interface DestroyContext {
     braveRemainedAction?: { actorPid: PlayerId; action: EffectAction; sourceType?: CardType; sourceCardId?: string } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）。sourceType／sourceCardId＝発生源（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
     destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } // この破壊に結び付いた確定時の行き先変更（F60：coresToVoidByLevel＝破壊された個体のLv分だけ通常コアをボイドへ、toDeckBottom＝最終行き先をデッキ下へ変更し破壊後バースト記録なし）
+    summonBottomKourinOriginOnLeave?: { cardType: CardType; skipOnSummon: boolean } // この効果で破壊された【煌臨中】スピリットが場を離れるとき、一番下の煌臨元カードが cardType なら無償召喚する（BS40-093。KOURIN.md §5）
     remainRestedIfFilter?: ResolvedTargetFilter // 破壊解決時（確定前）に条件一致の破壊待機個体を疲労状態でフィールドに残す（BS39-068-1）
     sourceColors?: Color[] // 破壊を引き起こした効果の発生源の色（「相手の**赤の**スピリット/マジックの効果では破壊されない」の判定用。SD01-032 機械神の加護）
     sourceCardId?: string // 破壊を引き起こした効果の発生源のカードID（マジックは self が無いので cardId で系統を引く。26RBS01-105）

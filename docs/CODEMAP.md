@@ -2079,6 +2079,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kourinOriginMoveCandidates`（fn）
 - `applyMoveKourinOrigin`（fn）
 
+## server/src/logic/keywords/kourinLeaveSummon.ts
+
+- `KourinLeaveItem`（型）
+- `runKourinLeaveSummon`（fn）：場を離れることが確定した個体一覧について、カードを動かす直前の煌臨元カード召喚を1体ずつ処理する。
+
 ## server/src/logic/keywords/kyoshu.ts
 
 - `hasKyoshuOnBlock`（fn）：持ち主のフィールドに kyoshuOnBlock（BS07蹴撃の戦場跡Lv2）が有効な発生源があるか。

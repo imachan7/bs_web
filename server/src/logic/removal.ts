@@ -45,6 +45,7 @@ import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/buns
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
+import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
@@ -579,7 +580,7 @@ export function destroySpirit(
 
     commitOrDefer(state, ownerPid, inst)
     // 同時破壊グループの外（単体の直接呼び出し）なら、破壊後バーストはここで確定させてよい
-    if (!state.destroyGroup) fireQueuedDestroyBursts(state)
+    if (!state.destroyGroup && !state.pendingChoice) fireQueuedDestroyBursts(state)
     return true
 }
 
@@ -959,6 +960,23 @@ export function commitPendingDestruction(
     if (inst.waiting?.kind === "destroy" && commitContext?.remainRestedIfFilter && matchesTarget(state, ownerPid, inst, commitContext.remainRestedIfFilter)) {
         stayOnFieldRevived(state, ownerPid, inst, true)
         log(state, `${getCard(inst.cardId).name}は疲労状態でフィールドに残った。`)
+        return
+    }
+    // 場を離れることが確定した直前（単体破壊・消滅の経路）の煌臨元カード召喚（KOURIN.md §5）
+    const leaveItem = kourinLeaveItemForTrashWaiting(state, ownerPid, inst)
+    if (leaveItem && runKourinLeaveSummon(state, [leaveItem])) {
+        pushResumeFrames(state, [
+            {
+                kind: "destroyCommit",
+                pid: ownerPid,
+                instanceId: inst.instanceId,
+                step: 2,
+                byBattle: false,
+                wasAttacker: false,
+                bySpiritEffect: false,
+                byOpponentEffect: false,
+            },
+        ])
         return
     }
     const burstTrackId = inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish" ? inst.waiting.burstTrackId : undefined
@@ -1374,6 +1392,21 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
             return 0
         }
     }
+    // 同時破壊・消滅の確定直前：離れることが決まった全員ぶんの煌臨元カード召喚を1体ずつ処理してから、まとめてトラッシュへ移す（KOURIN.md §5）
+    if (!state.winner) {
+        const leaveItems: KourinLeaveItem[] = []
+        for (const d of state.destroyGroup?.deferred ?? []) {
+            const inst = findBattler(state.players[d.pid], d.instanceId)
+            if (!inst) continue
+            const item = kourinLeaveItemForTrashWaiting(state, d.pid, inst)
+            if (item) leaveItems.push(item)
+        }
+        if (leaveItems.length > 0 && runKourinLeaveSummon(state, leaveItems)) {
+            const { oppBursts: _done, ...rest } = frame
+            pushResumeFrames(state, [rest])
+            return 0
+        }
+    }
     const { count: destroyed, symbols, level, ids: destroyedIds } = finishDestroyGroup(state, frame.context, frame.settle === true)
     // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
     // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
@@ -1535,6 +1568,27 @@ export function destroyNexus(
     }
     driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, context?.suppressOwnEffects === true)
     return true
+}
+
+// 破壊・消滅待機から離れることが決まった個体が、§5（煌臨元カード召喚）の対象かを組み立てる
+function kourinLeaveItemForTrashWaiting(state: GameState, ownerPid: PlayerId, inst: CardInstance): KourinLeaveItem | undefined {
+    if (state.winner || !isTrashWaiting(inst)) return undefined
+    const w = inst.waiting
+    if (!w || (w.kind !== "destroy" && w.kind !== "vanish") || w.kourinLeaveDone === true) return undefined
+    if ((inst.kourinOrigins?.length ?? 0) === 0) return undefined
+    const dctx = destroyContextOf(inst)
+    if (w.kind === "destroy" && dctx?.remainRestedIfFilter && matchesTarget(state, ownerPid, inst, dctx.remainRestedIfFilter)) return undefined
+    const byOpponentEffect =
+        w.kind === "destroy"
+            ? dctx?.battle === undefined && dctx?.bpCompare !== true && byOpponentEffectOf(dctx, ownerPid)
+            : w.byOpponent === true || (w.coreRemoval !== undefined && w.coreRemoval.actorPid !== ownerPid)
+    const bottomSummon = w.kind === "destroy" ? dctx?.summonBottomKourinOriginOnLeave : undefined
+    return {
+        pid: ownerPid,
+        instanceId: inst.instanceId,
+        byOpponentEffect,
+        ...(bottomSummon !== undefined ? { bottomSummon } : {}),
+    }
 }
 
 // 「相手の効果で破壊されたとき」限定のエントリの判定材料。効果による破壊か（sourceType あり）＋発生源が持ち主自身でないか

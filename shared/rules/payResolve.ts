@@ -1393,7 +1393,8 @@ function narrowCostByLastRecordShared(
     const same = then.filter.sameCostAsLast === true
     if (!same && then.filter.maxCostAsLast !== true) return null
     const opp = opponentOf(owner)
-    const costs = board.players[opp].field.spirits
+    const oppTargets = then.filter.kinds?.includes("ultimate") ? [...board.players[opp].field.spirits, ...board.players[opp].field.ultimates] : board.players[opp].field.spirits
+    const costs = oppTargets
         .filter((s) => matchesTarget(board, opp, s, then.filter as unknown as ResolvedTargetFilter, self?.instanceId))
         .map((s) => instBaseCost(s))
     if (costs.length === 0) return "none"
