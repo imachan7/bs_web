@@ -318,6 +318,19 @@ console.log("=== 4. F4：コスト5/6にできる（探索者・PO-KE8） ===")
     }
 }
 
+{
+    // 探索者6枚の e2（コスト5）・e3（コスト6）を全部発火させる
+    for (const explorerId of [E004, E015, E026, E036, E047, E057]) {
+        const s = game(`f4-all-${explorerId}`)
+        const explorer = put(s, "p1", explorerId, 6) // Lv3
+        s.turnPlayer = explorerId === E036 ? "p2" : "p1"
+        const cp04 = getCard(CP04).effects.find((e): e is Extract<EffectDef, { kind: "kourin" }> => e.kind === "kourin")!
+        assert(canKourinOnto(s, "p1", CP04, cp04, AS_PRINTED, explorer), `${explorerId} Lv3はコスト5として条件を満たす`)
+        const cost6 = { ...cp04, filter: { cost: { min: 6 } } }
+        assert(canKourinOnto(s, "p1", CP04, cost6, AS_PRINTED, explorer), `${explorerId} Lv3はコスト6として条件を満たす`)
+    }
+}
+
 console.log("=== 5. 探索者：召喚時に3枚オープンし《煌臨》持ちすべてを手札へ ===")
 for (const explorerId of [E004, E015, E026, E036, E047, E057]) {
     const s = game(`explorer-${explorerId}`)
