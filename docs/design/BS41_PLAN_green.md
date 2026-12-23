@@ -132,7 +132,7 @@
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 |:-- |:-- |:-- |:-- |:-- |
 | CP06-1 | 「Lv1･Lv2【旋風：2】『このスピリットのアタック時』相手のスピリット/アルティメット2体を重疲労させる」：全Lv。アタック宣言時に強制で相手のスピリット/アルティメット2体を重疲労させる | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`keyword: "senpu"`・`levels: [1, 2]`・`optional: false`）＋`heavyExhaust`（`count: 2`・`filter: { kinds: ["spirit", "ultimate"] }`）。足りない部品なし | —（既存） |
-| CP06-2 | 「Lv2『このスピリットのアタック時』相手の手札が5枚以上のとき、重疲労状態の相手のスピリット/アルティメット1体につき、自分は、相手の手札1枚を内容を見ないで破棄する」：Lv2。アタック宣言時に相手の手札が5枚以上なら、重疲労状態の相手のスピリット/アルティメットの体数だけ相手の手札をランダムに破棄する | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [2]`・`optional: false`）＋`if`（`cond: { opponentHandAtLeast: 5 }`・`then: discard from: "hand", side: "opponent", random: true, count: 0, countCounter: { opponentSpirits: { heavyRested: true, kinds: ["spirit", "ultimate"] } }`）。足りない部品なし | —（既存） |
+| CP06-2 | 「Lv2『このスピリットのアタック時』相手の手札が5枚以上のとき、重疲労状態の相手のスピリット/アルティメット1体につき、自分は、相手の手札1枚を内容を見ないで破棄する」：Lv2。アタック宣言時に相手の手札が5枚以上なら、重疲労状態の相手のスピリット/アルティメットの体数だけ相手の手札をランダムに破棄する | 効果文 | 既存 `triggered`（`trigger: "onAttack"`・`levels: [2]`・`optional: false`）＋`if`（`cond: { count: "opponentHand", atLeast: 5 }`・`then: discard from: "hand", side: "opponent", random: true, count: 0, countCounter: { opponentSpirits: { heavyRested: true, kinds: ["spirit", "ultimate"] } }`）。足りない部品なし | —（既存） |
 
 ## BS41-RV005 用心棒アントマン（スピリット／緑／コスト4）
 
