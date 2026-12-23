@@ -28,7 +28,7 @@ function capCoversType(types: CardType[] | undefined, sourceType: CardType | und
     return types === undefined || sourceType === undefined || effectSourceTypeMatches(types, sourceType, extraSourceTypes)
 }
 
-export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardType, extraSourceTypes?: CardType[]): number {
+export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardType, extraSourceTypes?: CardType[], incomingCount?: number): number {
     let cap = Infinity
     const sources = effectSources(state, pid)
     for (const source of sources) {
@@ -40,6 +40,7 @@ export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardTyp
             if (effect.constraint.type !== "millCap") continue
             if (!entryActive(state, pid, source, effect, level)) continue
             if (!capCoversType(effect.constraint.sourceTypes, sourceType, extraSourceTypes)) continue
+            if (effect.constraint.whenAtLeast !== undefined && (incomingCount === undefined || incomingCount < effect.constraint.whenAtLeast)) continue
             noteCoverage(effect, "globalConstraint")
             cap = Math.min(cap, effect.constraint.maxCount)
         }
@@ -54,6 +55,7 @@ export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardTyp
             if (effect.constraint.type !== "millCap" || effect.constraint.bothSides !== true) continue
             if (!entryActive(state, opponentOf(pid), source, effect, level)) continue
             if (!capCoversType(effect.constraint.sourceTypes, sourceType, extraSourceTypes)) continue
+            if (effect.constraint.whenAtLeast !== undefined && (incomingCount === undefined || incomingCount < effect.constraint.whenAtLeast)) continue
             cap = Math.min(cap, effect.constraint.maxCount)
         }
     }
@@ -129,7 +131,7 @@ export function millAllowed(state: GameState, a: { pid: PlayerId; count: number;
     const byOpponent = a.actorPid !== undefined && a.actorPid !== a.pid
     if (millBlockReason(state, a.pid, byOpponent)) return 0
     let n = a.count
-    if (byOpponent) n = Math.min(n, millCapFor(state, a.pid, a.sourceType, a.extraSourceTypes), millCapPerTurnRemaining(state, a.pid, a.sourceType, a.extraSourceTypes), ...recordedMillCaps(state, a.pid, a.sourceType, a.extraSourceTypes).map((r) => r.maxCount - (r.used ?? 0)))
+    if (byOpponent) n = Math.min(n, millCapFor(state, a.pid, a.sourceType, a.extraSourceTypes, a.count), millCapPerTurnRemaining(state, a.pid, a.sourceType, a.extraSourceTypes), ...recordedMillCaps(state, a.pid, a.sourceType, a.extraSourceTypes).map((r) => r.maxCount - (r.used ?? 0)))
     return Math.max(0, Math.min(n, mutualMillCapRemainingFor(state, a.pid)))
 }
 

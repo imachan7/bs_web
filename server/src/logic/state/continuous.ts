@@ -82,7 +82,8 @@ export function consumeNextAttackTimedEffects(state: GameState, pid: PlayerId, i
 // 「すべて」の記録の照合は、期間つきの写しを含まない状態で行う（期間つきで青にした個体は、別の「青のスピリットすべて」の記録の照合では青に数えない）。
 // そう読むべきか割れるカードが出たら、ユーザーと相談して決める（2026-09-25 時点で該当カードなし）
 // against省略時は従来どおり全面免疫のboolean。against指定時は種別限定の側だけに積む（対象選択可否は崩さない）
-function grantImmune(inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]> }): void {
+function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]>; whileAttacking?: true }): void {
+    if (c.whileAttacking === true && state.battle?.attackerInstanceId !== inst.instanceId) return
     if (c.against === undefined) inst.immuneToOpponentThisTurn = true
     else inst.immuneAgainstThisTurn = [...(inst.immuneAgainstThisTurn ?? []), ...c.against]
 }
@@ -96,6 +97,7 @@ function applyTimedCopies(state: GameState): void {
             inst.tempBpBuff = 0
             delete inst.battleBpBuff
             delete inst.battleBpAs
+            delete inst.timedBpSet
             delete inst.colorless
             inst.immuneToOpponentThisTurn = false
             delete inst.immuneAgainstThisTurn
@@ -160,13 +162,22 @@ function applyTimedCopies(state: GameState): void {
         if (!inst) continue
         if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === state.turn)) continue // N10
         for (const c of r.content) {
+            if (c.type === "bpSet") {
+                inst.tempBpBuff = 0
+                delete inst.battleBpBuff
+                inst.timedBpSet = {
+                    amount: c.amount,
+                    priorAuras: c.priorAuras ?? [],
+                    priorBraveIds: c.priorBraveIds ?? [],
+                }
+            }
             // whileEntry の記録は写さず effectiveBp が読む（発生源のエントリが有効かを読むたびに見るため）
             if (c.type === "bp" && c.amountCounter === undefined && r.whileEntry === undefined) {
                 if (r.until === "battle") inst.battleBpBuff = (inst.battleBpBuff ?? 0) + c.amount
                 else inst.tempBpBuff += c.amount
             }
             // 記録を出した側（ownerPid）が意味を持つ内容はここで写す（timedContentsOn では誰が出したかが消えるため）
-            if (c.type === "immune") grantImmune(inst, c)
+            if (c.type === "immune") grantImmune(state, inst, c)
             if (c.type === "untargetableByOpponentMagic") inst.untargetableByOpponentMagicTimed = true
             if (c.type === "countAs") inst.countAsThisTurn = { pid: r.ownerPid, count: c.count, ...(c.sourceTypes ? { sourceTypes: c.sourceTypes } : {}) }
             if (c.type === "noLifeDamage") {
@@ -188,7 +199,7 @@ function applyTimedCopies(state: GameState): void {
                 if (t.pid !== undefined && t.pid !== pid) continue
                 for (const inst of battlers(state.players[pid])) {
                     if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === state.turn)) continue // N10
-                    if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(inst, c)
+                    if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(state, inst, c)
                 }
             }
         }
