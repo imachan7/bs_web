@@ -26,8 +26,13 @@ export interface Banlist {
     limit1: string[]
 }
 
-// 時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定
-export const ERA_REVISIONS: readonly number[] = [3, 5, 9, 11, 12, 14]
+// 時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定。
+// 編だけ先に足して改定の一覧がまだ無い時代では「禁止・制限あり」を選べない（eraHasBanlist）
+export const ERA_REVISIONS: readonly number[] = [3, 5, 9, 11, 12, 14, 16]
+
+export function eraHasBanlist(era: number): boolean {
+    return ERA_REVISIONS[era] !== undefined
+}
 
 // 改定データの注入。サーバー・スクリプトは data/loadBanlists.ts（fs）から、
 // クライアントと AI戦 Worker は GET /api/banlist から受け取る（shared は fs を使えない）

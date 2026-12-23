@@ -3993,6 +3993,26 @@ body:has(#notice-banner:not(.hidden)) {
 .bl-card-btn:hover { border-color: var(--accent); color: var(--accent-hover); }
 .bl-note, .bl-empty { margin: 0; font-size: 13.5px; color: var(--text-muted); line-height: 1.6; }
 .bl-foot { display: none; }
+.bl-tabs { display: flex; gap: 6px; margin-top: 10px; }
+.bl-tabs button { padding: 6px 14px; border: 1px solid #3a3d44; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 13px; cursor: pointer; }
+.bl-tabs button[aria-pressed="true"] { border-color: var(--t-gold, #ffd968); color: var(--t-gold, #ffd968); font-weight: 700; }
+/* 年表：左に日付、縦線、右に中身。弾は控えめに1行、改定は枠で目立たせる */
+.bl-body:has(.bt-row) { gap: 0; }
+.bt-era { position: sticky; top: -16px; z-index: 1; margin: 0; padding: 14px 0 6px; background: var(--t-desk, var(--bg-card)); color: var(--t-gold, #ffd968); font-size: 15px; font-weight: 700; }
+.bt-row { display: grid; grid-template-columns: 108px minmax(0, 1fr); }
+.bt-date { padding: 5px 12px 5px 0; text-align: right; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
+.bt-main { position: relative; padding: 4px 0 4px 18px; border-left: 2px solid #3a3d44; min-width: 0; }
+.bt-main::before { content: ""; position: absolute; left: -5px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: #5a6078; }
+.bt-row.revision .bt-main::before { background: var(--t-gold, #ffd968); }
+.bt-pack { font-size: 13px; line-height: 1.6; color: var(--text-muted); }
+.bt-rev { margin: 2px 0 6px; font-size: 14px; font-weight: 700; }
+.bt-change { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.bt-change .bl-card-btn { padding: 4px 10px; min-height: 0; }
+.bt-status { flex: none; width: 48px; padding: 2px 0; border-radius: 4px; text-align: center; font-size: 12px; font-weight: 700; color: #fff; }
+.bt-status.banned { background: #b03a30; }
+.bt-status.limit1 { background: #a87a14; }
+.bt-status.none { background: #2f7d4a; }
+.bt-from { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 
 /* スマホ用（幅768px以下）：下寄せシート・片手で届く下側の閉じるボタン（高さ44px以上） */
 @media (max-width: 768px) {
@@ -4016,6 +4036,13 @@ body:has(#notice-banner:not(.hidden)) {
     .bl-title { font-size: 15.5px; }
     .bl-meta { font-size: 12px; }
     .bl-close-top { display: none; }
+    .bl-tabs button { min-height: 44px; }
+    .bt-era { top: -12px; }
+    .bt-row { grid-template-columns: 64px minmax(0, 1fr); }
+    .bt-date { padding-right: 8px; font-size: 12px; }
+    .bt-year { display: block; }
+    .bt-main { padding-left: 14px; }
+    .bt-change .bl-card-btn { min-height: 40px; }
     .bl-body { padding: 12px 14px; gap: 14px; }
     .bl-card-list {
         grid-template-columns: repeat(2, minmax(0, 1fr));

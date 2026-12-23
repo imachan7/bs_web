@@ -1,16 +1,18 @@
 import assert from "node:assert/strict"
 import { loadAllCards } from "../../data/loadCards"
-import { seriesByEra, seriesLabel, seriesOf } from "../../public/src/deck/logic/series"
+import { seriesLabel, seriesOf } from "../../public/src/deck/logic/series"
+import { AFTER_ERA_INDEX, eraIndexOfSeries, ERAS } from "../../shared/deckEra"
+import { ERA_REVISIONS } from "../../shared/rules/regulation"
 
-// 弾を足したのにビルダーの弾の名前・編に足し忘れると、絞り込みの「プロモ・その他」に落ちる（2026-12-13 BS31 で発生）。
-// 配布カードだけの番号（BS55-XX01 など）は対象にしないよう、10枚以上ある弾だけを見る
+// 弾を足したのに編の表（shared/deckEra.ts の ERAS）や弾の名前に足し忘れると、絞り込みの「〜より後」「その他」に落ちる
+// （2026-12-13 BS31、2026-12-23 十二神皇編がまるごと「烈火伝編より後」で発生）。10枚以上ある弾を見る
 const counts = new Map<string, number>()
 for (const c of loadAllCards()) counts.set(seriesOf(c.cardId), (counts.get(seriesOf(c.cardId)) ?? 0) + 1)
-const boosters = [...counts].filter(([s, n]) => /^BS\d+$/.test(s) && n >= 10).map(([s]) => s)
-assert.ok(boosters.includes("BS31"), "BS31 が収録されている")
-const others = seriesByEra(boosters).find((e) => e.heading === "プロモ・その他")!.series
-assert.deepEqual(others, [], "編に入っていない弾がある（series.ts の ERAS に足す）")
-assert.deepEqual(boosters.filter((s) => seriesLabel(s) === ""), [], "名前の無い弾がある（series.ts の SERIES_LABELS に足す）")
-console.log("✅ 収録済みのブースターには、ビルダーの絞り込みの名前と編がある")
+const sets = [...counts].filter(([s, n]) => /^(BS|SD|BSC)\d+$/.test(s) && n >= 10).map(([s]) => s)
+assert.ok(sets.includes("BS31") && sets.includes("BSC20"), "BS31・BSC20 が収録されている")
+assert.deepEqual(sets.filter((s) => (eraIndexOfSeries(s) ?? AFTER_ERA_INDEX) >= AFTER_ERA_INDEX), [], "編の表に入っていない弾がある（shared/deckEra.ts の ERAS に編を足す）")
+assert.deepEqual(sets.filter((s) => seriesLabel(s) === ""), [], "名前の無い弾がある（series.ts の SERIES_LABELS に足す）")
+assert.equal(ERA_REVISIONS.length, ERAS.length, "編を足したら、終わりの改定（data/banlist）も足す")
+console.log("✅ 収録済みの弾には、ビルダーの絞り込みの名前と編がある")
 
 console.log("すべてのチェックに合格しました 🎉（part1388）")

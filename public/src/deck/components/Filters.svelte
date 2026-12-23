@@ -6,11 +6,14 @@
         COST_CHIP_MAX, filters, filterColors, filterTypes, filterCosts, filterFlags,
         filterSeries, filterKeywords, filterFamilies, filterNotes,
     } from "../state/filters.svelte"
-    import { MERGED_SERIES_LABELS, seriesByEra, seriesGroupOf, seriesLabel } from "../logic/series"
+    import { seriesByEra, seriesGroupOf } from "../logic/series"
     import { FAMILY_GROUPS, familyColors } from "../logic/families"
     import { keywordFilterLabel, ownedKeywordsOf } from "../logic/keywords"
+    import { effectBadgeKind, type EffectBadgeKind } from "../../effectText"
     import { hasActiveFilter } from "../logic/filterState"
     import { createFavoriteList, deleteFavoriteList, favoriteCardCount, favoriteLists, renameFavoriteList } from "../state/favorites.svelte"
+    import { ERAS } from "../../../../shared/deckEra"
+    import { buildEra, setBuildEra } from "../state/buildEra.svelte"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
 
     let {
@@ -76,6 +79,8 @@
         draftMention = false
     }
 
+    const ERA_LOGO_MAX = 6 // public/imgs/era/<編の番号>.webp がある最後の編
+    const BADGE_ORDER: readonly EffectBadgeKind[] = ["burst", "sburst", "utrigger", "accel", "seal", "brave", "condition", "keyword"]
     const COLORS = [["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"]] as const
     const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
     const COSTS = Array.from({ length: COST_CHIP_MAX + 1 }, (_, i) => i)
@@ -107,15 +112,20 @@
         }
         for (const set of cardStore.mentionedKeywords.values()) for (const kw of set) keywords.add(kw)
         for (const set of cardStore.mentionedFamilies.values()) for (const f of set) families.add(f)
-        const sItem = (v: string) => ({ value: v, text: MERGED_SERIES_LABELS[v] ?? (seriesLabel(v) === "" ? v : `${v} ${seriesLabel(v)}`) })
-        const all = Array.from(series).sort()
-        const seriesGroups: PickerGroup[] = seriesByEra(all).map((g) => ({ heading: g.heading, items: g.series.map((v, i) => ({ ...sItem(v), newLine: v.startsWith("SD") && g.series[i - 1]?.startsWith("BS") === true })) }))
-        const keywordGroups: PickerGroup[] = [
-            { heading: null, items: Array.from(keywords).sort().map((kw) => ({ value: kw, text: keywordFilterLabel(kw) })) },
-        ]
+        // 編のロゴ（パックの絵から切り抜いたもの）。最初の時代にはロゴが無い
+        const seriesGroups: PickerGroup[] = seriesByEra(Array.from(series)).map((g) => {
+            const era = ERAS.findIndex((e) => e.heading === g.heading)
+            return { ...g, ...(era >= 1 && era <= ERA_LOGO_MAX ? { logo: `/imgs/era/${era}.webp` } : {}) }
+        })
+        // カードの文と同じ札で出す。札の種類ごとにまとめ、中は五十音順
+        const keywordItems = Array.from(keywords)
+            .map((kw) => ({ value: kw, text: keywordFilterLabel(kw), badge: effectBadgeKind(keywordFilterLabel(kw)) }))
+            .sort((a, b) => BADGE_ORDER.indexOf(a.badge) - BADGE_ORDER.indexOf(b.badge) || a.text.localeCompare(b.text, "ja"))
+        const keywordGroups: PickerGroup[] = [{ heading: null, items: keywordItems }]
         const color = familyColors(cardStore.cards, families)
         const familyGroups: PickerGroup[] = FAMILY_GROUPS.map(([key, label]) => ({
             heading: label,
+            color: key,
             items: Array.from(families)
                 .filter((f) => color.get(f) === key)
                 .sort((a, b) => a.localeCompare(b, "ja"))
@@ -213,6 +223,13 @@
     {/if}
     <div class="sheet-body">
         <div class="row">
+            <label class="item fold eraitem">
+                <span class="label">時代</span>
+                <select value={buildEra.era === null ? "" : String(buildEra.era)} title="選んだ時代より後のカードを外し、その時代の禁止・制限に札を付けます" onchange={(e) => setBuildEra(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
+                    <option value="">指定なし（全部のカード）</option>
+                    {#each ERAS as era, i (era.heading)}<option value={String(i)}>{era.heading}まで</option>{/each}
+                </select>
+            </label>
             <div class="item fold">
                 <span class="label">色</span>
                 <div class="chips">
@@ -366,6 +383,8 @@
     .rows { display: flex; flex-direction: column; gap: 6px; }
     .row { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
     .item { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; min-width: 0; }
+    .eraitem { flex-basis: 100%; }
+    .eraitem select { height: var(--db-btn-h); }
     .label { flex: none; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
     /* ボタン類の行（並び順＋お気に入り＋切替／追加先＋管理／詳しい絞り込み＋クリア） */

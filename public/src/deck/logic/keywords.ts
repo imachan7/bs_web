@@ -3,10 +3,14 @@ import type { CardData, Keyword } from "../../../../server/src/type"
 import { KEYWORDS, LABELED_KEYWORDS } from "../../../../shared/rules"
 
 export const BURST_KEYWORD = "burst" as const
-export type FilterKeyword = Keyword | typeof BURST_KEYWORD
+// 【Uトリガー】（WU・XU を含む）はキーワード能力の表に無いが、カードを探すときの手がかりなので並べる
+export const UTRIGGER_KEYWORD = "uTrigger" as const
+const UTRIGGER_TEXT = /【[WX]?Uトリガー】/
+export type FilterKeyword = Keyword | typeof BURST_KEYWORD | typeof UTRIGGER_KEYWORD
 
 export function keywordFilterLabel(kw: string): string {
     if (kw === BURST_KEYWORD) return "バースト"
+    if (kw === UTRIGGER_KEYWORD) return "Uトリガー"
     return KEYWORDS[kw as Keyword]?.label ?? kw
 }
 
@@ -32,6 +36,7 @@ const NON_OWNED_KEYWORD_KINDS: ReadonlySet<string> = new Set([
 // カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kind:"burst"。付与・参照 kind は除く）
 export function ownedKeywordsOf(card: CardData): Set<FilterKeyword> {
     const set = new Set<FilterKeyword>()
+    if (UTRIGGER_TEXT.test(card.effect ?? "")) set.add(UTRIGGER_KEYWORD)
     for (const e of card.effects) {
         if (e.kind === "burst") {
             set.add(BURST_KEYWORD)
