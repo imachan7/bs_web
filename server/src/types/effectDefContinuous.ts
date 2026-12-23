@@ -816,6 +816,7 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
           ignoreSuperArmor?: true // 対象の「BP破壊効果」は【超装甲】では防げない（BS34-002-2・Q5627・Q5628）
           sourceColor?: Color // 発生源（効果を発揮するスピリット）がこの色を持つときだけ（P16-10-1「自分の赤のスピリットの」）。省略時は色を問わない（既存のエントリの意味は変えない）
+          whileInTegamoto?: true // 手元にある間だけ効き、場では効かない（entryActive が inTegamoto と排他に判定。BS42-001・008）
           condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } // entryActive が読む
       }
     | {
@@ -990,6 +991,14 @@ export type EffectDefContinuous =
           phaseTurn: { phase: Phase; turn: "own" }
           sourceTypes?: CardType[] // ドローする効果の発生源の種別（省略＝スピリット/マジック。BS24-094「自分のマジックの効果で」）
           cost?: { exhaustSelf: true } // ドロー倍化にこのネクサスの疲労が要る（任意。答えは draw アクションの drawDoublePaid に溜める。BS24-094）
+      }
+    | {
+          id: string
+          kind: "drawEffectBonus" // 指定系統の自分のスピリットの効果による1回のドロー枚数を+amountする（ドローステップは対象外。BS42-020-2。Q6709）
+          levels: number[] | null
+          amount: number
+          sourceType: "spirit"
+          sourceFamily: string
       }
     | {
           id: string

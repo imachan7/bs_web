@@ -9,7 +9,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
-import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
+import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, drawEffectBonusFor, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
@@ -116,14 +116,23 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         const burstForbiddenFor = ctx.suppressOpponentBurst === true ? opp : undefined
         const extraTypes = state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined
         const fromBottom = action.from === "bottom"
+        const drawBonusFor = (pid: PlayerId): number =>
+            action.nth === undefined && count > 0
+                ? drawEffectBonusFor(state, pid, {
+                      ...(srcType !== undefined ? { srcType } : {}),
+                      srcPid: owner,
+                      srcInst: self,
+                      ...(ctx.sourceCardId !== undefined ? { srcCardId: ctx.sourceCardId } : {}),
+                  })
+                : 0
         if (action.side === "both") {
             const pids = bothSidesPids(state, srcType, true)
             for (const pid of [owner, opp]) {
                 if (!pids.includes(pid)) continue
-                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
+                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}) + drawBonusFor(pid), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
             }
         } else {
-            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
+            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }) + drawBonusFor(drawer), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
         }
         // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ。相手が引いた分は0）
         recordDrawn(state, drawer === owner ? state.players[owner].hand.length - handBefore : 0)

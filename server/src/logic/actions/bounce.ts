@@ -540,10 +540,11 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
                 log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果を受けなかった（効果を受けない状態）。`)
                 return
             }
-            // ownNexusIndestructible の alsoBounce（BS28-068）：相手の効果では手札に戻らない。
-            // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める（デッキの上・下へは防がない）
-            if (!toDeck && hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) })) {
-                log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
+            // ownNexusIndestructible の alsoBounce（手札）／alsoDeckReturn（デッキ。BS42-065-1）：
+            // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める
+            const bounceDest = toDeck ? "deck" : "hand"
+            if (hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest)) {
+                log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で${toDeck ? "デッキ" : "手札"}に戻らなかった。`)
                 return
             }
             recordMoved(state, [...lastMovedOf(state), nexus.cardId])

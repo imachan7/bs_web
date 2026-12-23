@@ -665,12 +665,14 @@ export function removeCoresKyokaBonusShared(
     owner: PlayerId,
     action: RemoveCoresActionShared,
     srcType: CardType | undefined,
+    sourceInst?: CardInstance | null,
 ): number {
     if (action.kyokaSettled === true) return 0
     const from = action.from
     if ((action.to ?? "reserve") !== "reserve") return 0
     const takesOpponentsCore = action.side !== "own" && action.side !== "any"
-    if (takesOpponentsCore && coresToOpponentReserveGoToTrash(board, opponentOf(owner), srcType)) return 0
+    const redirectSource = { pid: owner, ...(sourceInst !== undefined ? { inst: sourceInst } : {}), ...(sourceInst ? { cardId: sourceInst.cardId } : {}) }
+    if (takesOpponentsCore && coresToOpponentReserveGoToTrash(board, opponentOf(owner), srcType, redirectSource)) return 0
     if (action.target === "all") return 0
     if (action.side === "own") return 0
     if (!takesSpiritsShared(from) || from.includes("life")) return 0
@@ -1100,7 +1102,7 @@ export function canPayResolveShared(
             }
             const need =
                 (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count) +
-                removeCoresKyokaBonusShared(board, owner, action, srcType)
+                removeCoresKyokaBonusShared(board, owner, action, srcType, self)
             return achievable >= need
         }
         case "exhaust": {
