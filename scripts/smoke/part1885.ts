@@ -31,17 +31,10 @@ function game(): GameState {
     return s
 }
 
-console.log("=== 1. 同じ選択が繰り返し提示されても有限手数で止まる ===")
-{
-    const s = game()
-    const action = { type: "summon", from: "hand", declinable: true } as const
-    // 断るたびに同じ選択へ戻る形の再現として、同じ召喚アクションの再開フレームを積む
-    s.resumeStack = Array.from({ length: 60 }, () => ({
-        kind: "action" as const,
-        selfInstanceId: null,
-        actorPid: "p1" as const,
-        action,
-    }))
+// 同じ選択を n 回続けて提示する
+function repeated(s: GameState, n: number, optional: boolean): void {
+    const action = { type: "summon", from: "hand", ...(optional ? { declinable: true as const } : {}) } as const
+    s.resumeStack = Array.from({ length: n }, () => ({ kind: "action" as const, selfInstanceId: null, actorPid: "p1" as const, action }))
     s.pendingChoice = {
         pid: "p1",
         kind: "card",
@@ -50,13 +43,20 @@ console.log("=== 1. 同じ選択が繰り返し提示されても有限手数で
         cardZone: "hand",
         cardOwner: "p1",
         cardIndices: [0],
-        optional: true,
-        resolveOnSkip: true,
+        optional,
+        ...(optional ? { resolveOnSkip: true as const } : {}),
         action,
         selfInstanceId: null,
     }
-    const acted = pumpAiSync(s, "p1", 50)
-    assert(acted < 50, `50手以内に止まる（${acted}手）`)
+}
+
+console.log("=== 1. 断ると同じ選択に戻る形でも、答え終わるまで進む（途中で黙って止まらない） ===")
+{
+    const s = game()
+    repeated(s, 12, true)
+    const acted = pumpAiSync(s, "p1", 60)
+    assert(acted < 60, `有限の手数で終わる（${acted}手）`)
+    assert(s.pendingChoice === null, "AI が答える番の選択を残したまま止まらない")
     assert(s.players.p1.hand.length === 1, "賄えないアカオナイトは召喚されない")
 }
 
@@ -69,3 +69,13 @@ console.log("=== 2. 通常の手は繰り返し回避に掛からない ===")
     assert(acted < 50, `50手以内に止まる（${acted}手）`)
     assert(s.phase !== "main" || s.pendingChoice !== null, "メインステップを進められる")
 }
+console.log("=== 3. 必須の選択で、払えないカードしか無くても答える ===")
+{
+    const s = game()
+    repeated(s, 1, true)
+    s.pendingChoice!.optional = false
+    delete s.pendingChoice!.resolveOnSkip
+    pumpAiSync(s, "p1", 60)
+    assert(s.pendingChoice === null, "必須の選択を残したまま止まらない")
+}
+console.log("すべてのチェックに合格しました 🎉（part1885）")

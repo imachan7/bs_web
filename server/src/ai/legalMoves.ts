@@ -230,8 +230,10 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
             moves.push({ action: { type: "resolveChoice", option }, reason: `選択：${option}`, ...(futile ? { futile: true as const } : {}) })
         }
     } else {
-        for (const cardIndex of choice.cardIndices ?? []) {
-            if (!summonCardPayableWithoutVanish(state, pid, choice, cardIndex)) continue
+        // 選ばずに済ませられない選択では、払えないカードしか無くても候補を残す（全部外すと、サーバーが断る「スキップ」しか残らず対戦が固まる）
+        const indices = choice.cardIndices ?? []
+        const payable = indices.filter((i) => summonCardPayableWithoutVanish(state, pid, choice, i))
+        for (const cardIndex of payable.length > 0 || choice.optional ? payable : indices) {
             moves.push({ action: { type: "resolveChoice", cardIndex }, reason: `カードを選択：${cardIndex}` })
         }
     }

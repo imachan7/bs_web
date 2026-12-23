@@ -5,7 +5,7 @@
 //
 // 無限ループへの備えを3つ持つ:
 //   1. サーバーに弾かれた手は覚えて避ける（同じ手を選び続けて止まるのを防ぐ）
-//   2. 同じ盤面で同じ手を2回打たない（#1949。断ると元の選択に戻る形など、
+//   2. 同じ盤面で同じ手を打ちすぎない（#1949。断ると元の選択に戻る形など、
 //      弾かれはしないが盤面が進まない手を選び続けるのを防ぐ）
 //   3. 1回の起動で打てる手数に上限を置く（超えたら AI を降参させて対戦を終わらせる）
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../type"
@@ -41,16 +41,19 @@ export interface AiPumpOptions {
 // 「効果コストの支払いを断ると盤面が変わらず元の選択に戻る」ような形では、
 // AI が同じカードを選び直して同じ所を回り続け、1手番で400手を超えて降参した。
 // 弾かれた手の記録（rejected）は1手通ると消えるので、それとは別に、
-// 手を打つ前の盤面と打った手の組をこの起動の間だけ覚え、同じ盤面で同じ手を
-// 2回目に選ぶときは避けて次の候補にする。
+// 手を打つ前の盤面と打った手の組をこの起動の間だけ数え、同じ盤面で同じ手を
+// MAX_SAME_MOVE 回打ったら避けて次の候補にする。
 //
 // 盤面の写しに入れるのは、両者の手札・場・コア・デッキ枚数・ステップ・選択待ち内容。
 // ログ・通し番号（eventSeq・soulCorePlacedSeq 等）・ターン中の記録（召喚回数等）は
 // 入れない。回るたびに増える欄を入れると、同じ所に戻っても別盤面に見えて検出できない。
 // 再開スタックも入れない（残りの繰り返し回数だけが違う再提示でも、同じ手を
-// 選び直す形は回っているとみなす。別の候補が無ければ手が無くなって止まる）。
+// 選び直す形は回っているとみなす）。
 
-type PlayedMoves = Map<string, Set<string>>
+type PlayedMoves = Map<string, Map<string, number>>
+
+// 同じ盤面で同じ手をこの回数まで打つ。同じ形の選択が続けて出るだけの正当な場面もあるので、1回では避けない
+const MAX_SAME_MOVE = 3
 
 // 選択待ち内容の安定した文字列化。キー順に依らず、通し番号らしい欄は落とす
 function stableChoiceKey(value: unknown): string {
@@ -115,18 +118,21 @@ function boardKey(state: GameState): string {
     ].join("#")
 }
 
-// この盤面で既に打った手と、弾かれた手を合わせた除外集合
-function excludeFor(state: GameState, rejected: ReadonlySet<string>, played: PlayedMoves): { key: string; exclude: Set<string> } {
+// 同じ盤面で打ちすぎた手を避けて次の手を選び、打った手として数える。
+// 避けた結果どの手も残らないときは、避けずに選ぶ：手が無い（null）と返すと人間の入力待ちとして止まり、
+// AI が答える番の選択が残ったまま対戦が固まる。それでも進まないときは手数の上限が終わらせる
+function nextMove(state: GameState, pid: PlayerId, rejected: ReadonlySet<string>, played: PlayedMoves, policy?: AiPolicy): AiMove | null {
     const key = boardKey(state)
-    const exclude = new Set(rejected)
-    for (const k of played.get(key) ?? []) exclude.add(k)
-    return { key, exclude }
-}
-
-function recordPlayed(played: PlayedMoves, key: string, move: AiMove): void {
-    const set = played.get(key) ?? new Set<string>()
-    set.add(moveKey(move))
-    played.set(key, set)
+    const counts = played.get(key) ?? new Map<string, number>()
+    const tired = [...counts].filter(([, n]) => n >= MAX_SAME_MOVE).map(([k]) => k)
+    const move =
+        (tired.length > 0 ? decideAiAction(state, pid, new Set([...rejected, ...tired]), policy) : null) ??
+        decideAiAction(state, pid, rejected, policy)
+    if (move) {
+        counts.set(moveKey(move), (counts.get(moveKey(move)) ?? 0) + 1)
+        played.set(key, counts)
+    }
+    return move
 }
 
 // 同じ対戦で AI ループが二重に走らないようにする。
@@ -152,8 +158,7 @@ export function pumpAi(state: GameState, aiPid: PlayerId, opts: AiPumpOptions): 
             finish()
             return
         }
-        const { key, exclude } = excludeFor(state, rejected, played)
-        const move = decideAiAction(state, aiPid, exclude)
+        const move = nextMove(state, aiPid, rejected, played)
         if (!move) {
             // AI の手番ではない＝人間の入力待ち。次に人間が打ったらまた呼ばれる
             finish()
@@ -167,7 +172,6 @@ export function pumpAi(state: GameState, aiPid: PlayerId, opts: AiPumpOptions): 
             return
         }
 
-        recordPlayed(played, key, move)
         const error = handleAction(state, aiPid, move.action)
         acted++
         if (error) {
@@ -207,10 +211,8 @@ export function pumpAiSync(
     const rejected = new Set<string>()
     const played: PlayedMoves = new Map()
     while (acted < maxActions && !state.winner) {
-        const { key, exclude } = excludeFor(state, rejected, played)
-        const move = decideAiAction(state, aiPid, exclude, policies?.[aiPid])
+        const move = nextMove(state, aiPid, rejected, played, policies?.[aiPid])
         if (!move) break
-        recordPlayed(played, key, move)
         const after = onMove?.(move, state)
         const error = handleAction(state, aiPid, move.action)
         if (after) after(error)
