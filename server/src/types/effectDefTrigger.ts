@@ -814,6 +814,23 @@ export type EffectDefTrigger =
           // 発動開始時点のトラッシュは burstFinish フレームの trashBefore で運び、fireOwnBurstActivated が走査する
           levels: null
       }
+    | {
+          id: string
+          kind: "summonKourinOriginsOnLeave" // 場を離れるとき（待機中の誘発と「残る」が全部終わり、カードを動かす直前）に煌臨元カードを無償召喚する（BS40-X02。KOURIN.md §5）
+          scope: "host"
+          levels: number[]
+          whileKourin: true
+          by: "opponentEffect" | "any"
+          optional: boolean
+      }
+    | {
+          id: string
+          kind: "summonKourinOriginsOnLeave" // 煌臨元カード自身の効果：このカードに【煌臨中】のカードが場を離れるとき、このカードを無償召喚する（BS40-040。KOURIN.md §5）
+          scope: "origin"
+          levels: null
+          by: "opponentEffect" | "any"
+          optional: boolean
+      }
 
 // ── reviveOnDestroy の scope×軸 許可表（#1268 項目10）──────────────────
 // 読み手（logic/revive.ts）は scope ごとに経路が分かれ、読む軸集合が違う。
