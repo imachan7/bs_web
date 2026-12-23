@@ -429,7 +429,7 @@ export function summonFromHandFreeCandidateMatches(
         if (!cardHasFamily(board, owner, candidate, selfFamily)) return false
     }
     if (action.familyFilter !== undefined && !cardHasFamily(board, owner, candidate, action.familyFilter)) return false
-    const candidateCost = zone === "hand" ? zoneCardCostAs(board, owner, candidate, "hand") ?? candidate.cost : candidate.cost
+    const candidateCost = zone === "hand" || zone === "trash" ? zoneCardCostAs(board, owner, candidate, zone) ?? candidate.cost : candidate.cost
     if (action.costFilter !== undefined) {
         const costFilter = action.costFilter
         const ok = (cost: number): boolean => (typeof costFilter === "number" ? cost === costFilter : matchesCostFilter(cost, costFilter))

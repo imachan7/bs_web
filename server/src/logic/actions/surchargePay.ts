@@ -76,8 +76,22 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
 
 const trashSummonPaidInternalHandler: ActionHandler<"trashSummonPaidInternal"> = (ctx, action) => {
     const info = { pid: ctx.owner, cardId: action.cardId, trashIndex: action.trashIndex }
-    if (action.via === "mill") applySpiritMillFreeSummon(ctx.state, info, true, action.placeCores, action.placeSoulCore)
-    else applyFushiSummon(ctx.state, { ...info, ...(action.freeNexusInstanceId !== undefined ? { freeNexusInstanceId: action.freeNexusInstanceId } : {}) }, action.via === "fushiFree" ? true : undefined, true, action.placeCores, action.placeSoulCore)
+    if (action.via === "mill") {
+        const braveChoice =
+            action.braveChoice === "asked"
+                ? resolveAskedBraveCombineChoice(ctx.state, ctx.owner, action.cardId, ctx.targetInstanceId)
+                : action.braveChoice
+        applySpiritMillFreeSummon(
+            ctx.state,
+            info,
+            action.braveChoice === "asked" ? undefined : true,
+            action.placeCores,
+            action.placeSoulCore,
+            braveChoice,
+        )
+    } else {
+        applyFushiSummon(ctx.state, { ...info, ...(action.freeNexusInstanceId !== undefined ? { freeNexusInstanceId: action.freeNexusInstanceId } : {}) }, action.via === "fushiFree" ? true : undefined, true, action.placeCores, action.placeSoulCore)
+    }
 }
 
 const summonMillChooseInternalHandler: ActionHandler<"summonMillChooseInternal"> = (ctx, action) => {

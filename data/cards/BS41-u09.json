@@ -1,0 +1,702 @@
+[
+  {
+    "cardId": "BS41-021",
+    "name": "虚神将ドグマ・グラード",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "神将",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札/トラッシュにある系統：「虚神」を持つカード1枚を、条件を無視して、[ソウルコア]をトラッシュに置かずに、自分のスピリットに《煌臨》で重ねられる。\nLv2･Lv3\n系統：「虚神」を持つ自分のスピリット1体につき、このスピリットに紫のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS41-021-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS41-021-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand",
+              "trash"
+            ],
+            "pick": {
+              "family": "虚神"
+            }
+          },
+          "target": {
+            "choose": {}
+          },
+          "soul": "keep",
+          "condition": "ignore"
+        }
+      },
+      {
+        "id": "BS41-021-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "color": "purple",
+        "counter": {
+          "ownSpirits": {
+            "family": "虚神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-045",
+    "name": "氷河の神皇アバランシュ・バイソンType-0",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "神皇",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：機獣＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【バースト：相手のスピリット/アルティメットのアタック後】\nこのスピリットカードをコストを支払わずに召喚する。\nまたは、《煌臨》で重ねる。\n《煌臨》したとき、相手のスピリット/アルティメット3体を好きな順番でデッキの下に戻す。\n【煌臨中】\nLv2･Lv3【煌要塞】\n回復状態の【煌臨中】の自分のスピリットすべては相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS41-045-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "機獣",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-045-e2",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "召喚する",
+              "actions": [
+                {
+                  "type": "summon",
+                  "from": "burst"
+                }
+              ]
+            },
+            {
+              "label": "《煌臨》で重ねる",
+              "actions": [
+                {
+                  "type": "sequence",
+                  "actions": [
+                    {
+                      "type": "kourinByEffect",
+                      "card": "thisCard",
+                      "target": {
+                        "choose": {}
+                      },
+                      "soul": "asPrinted",
+                      "condition": "asPrinted"
+                    },
+                    {
+                      "type": "if",
+                      "cond": {
+                        "last": {}
+                      },
+                      "then": {
+                        "type": "return",
+                        "to": "deckBottom",
+                        "count": 3,
+                        "filter": {
+                          "kinds": [
+                            "spirit",
+                            "ultimate"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-045-e3",
+        "kind": "constraintGrant",
+        "keyword": "kouyousai",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "target": "ownAll",
+        "filter": {
+          "kourin": true,
+          "refreshed": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-057",
+    "name": "幻の果物人ポポ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「果物」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【増食】でオープンされたこのスピリットカードは、[ソウルコア]をトラッシュに置かずに、自分のスピリットに《煌臨》で重ねられる。\nLv2『このスピリットのアタック時』\nこのスピリットの煌臨元カード1枚を破棄することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS41-057-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "果物"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-057-e2",
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "zoushoku",
+        "timing": "immediate",
+        "action": {
+          "type": "kourinByEffect",
+          "card": "thisCard",
+          "target": {
+            "choose": {}
+          },
+          "soul": "keep",
+          "condition": "asPrinted",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS41-057-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-CP04",
+    "name": "雷皇龍ジークヴルム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカードのコストを、自分のライフと同じ数にする。\nLv1･Lv2･Lv3【煌激突】『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\nブロックされたとき、自分の手札にあるカード1枚を、[ソウルコア]をトラッシュに置かずに、このスピリットに《煌臨》できる。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットに系統：「星竜」を持つスピリットカードを《煌臨》するとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS41-CP04-e1",
+        "kind": "selfCostAs",
+        "levels": null,
+        "counter": "ownLife"
+      },
+      {
+        "id": "BS41-CP04-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kouGekitotsu",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-CP04-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "keyword": "kouGekitotsu",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {}
+          },
+          "target": "self",
+          "soul": "keep",
+          "condition": "asPrinted"
+        }
+      },
+      {
+        "id": "BS41-CP04-e4",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfOnly": true,
+        "stackedPick": {
+          "cardType": "spirit",
+          "family": "星竜"
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-CP08",
+    "name": "天使長ソフィア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある、カード名：「天使長ソフィア」以外の系統：「天霊」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nこの効果発揮後、自分の手札にあるカード1枚を、[ソウルコア]をトラッシュに置かずに、この効果で召喚したスピリットに《煌臨》で重ねられる。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、自分のトラッシュにある黄のマジックカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS41-CP08-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "hand",
+              "familyFilter": "天霊",
+              "nameExcludes": "天使長ソフィア",
+              "declinable": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "kourinByEffect",
+              "card": {
+                "from": [
+                  "hand"
+                ],
+                "pick": {}
+              },
+              "target": "lastSummoned",
+              "soul": "keep",
+              "condition": "asPrinted",
+              "optional": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-CP08-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "action": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "pick": {
+              "cardType": "magic",
+              "color": "yellow"
+            },
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-X05",
+    "name": "風の熾天使エアリフェル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分の手札にある系統：「天霊」を持つカード1枚を、[ソウルコア]をトラッシュに置かずに、自分のスピリットに《煌臨》で重ねられる。\nLv2･Lv3『自分のアタックステップ』\n自分はフラッシュタイミングを先に行う。\nLv3『このスピリットのアタック時』\n【煌臨中】の自分のスピリットがいるとき、このスピリットはブロックされず、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS41-X05-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "family": "天霊"
+            }
+          },
+          "target": {
+            "choose": {}
+          },
+          "soul": "keep",
+          "condition": "asPrinted"
+        }
+      },
+      {
+        "id": "BS41-X05-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "ownFlashFirst"
+        }
+      },
+      {
+        "id": "BS41-X05-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kourin": true
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "battle",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              },
+              {
+                "type": "if",
+                "oncePerTurn": "BS41-X05-e3",
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

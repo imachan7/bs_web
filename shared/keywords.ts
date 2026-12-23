@@ -110,6 +110,8 @@ export const KEYWORD_REGISTRY = {
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
     // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）
     koufuuin: { label: "煌封印", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨のソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
+    // BS41-CP04。【激突】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は opponentMustBlock＋onBlocked の kourinByEffect
+    kouGekitotsu: { label: "煌激突", grant: "labelOnly", labeled: true, vfx: { caption: "ブロック強制＆ブロック時に煌臨", color: "#E8563A", style: "clash" } },
     // BS40（SD37）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は triggered の revealOpen＋lifeCrush
     kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     // BS40（BS40-X01）。【覚醒】とは別枠（Q6443。KEYWORD_INCLUDES に入れない）。挙動は activated の pay(moveSoulCore)
@@ -118,6 +120,8 @@ export const KEYWORD_REGISTRY = {
     kourin: { label: "煌臨", grant: "labelOnly" },
     // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
     kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
+    // BS41-045。挙動は constraintGrant（whileKourin・回復状態の【煌臨中】スピリットすべてに相手の効果耐性）
+    kouyousai: { label: "煌要塞", grant: "labelOnly", labeled: true, vfx: { caption: "回復中の煌臨スピリットに完全耐性", color: "#6A9EC7", style: "shield" } },
     // 数値の加算は keywords/kyoka.ts
     kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
     // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き
@@ -182,6 +186,8 @@ export const KEYWORD_REGISTRY = {
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
     soulSoku: { label: "ソウル神速", grant: "labelOnly", vfx: { caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" } },
+    // SD39-011 ほか。挙動は kourinOntoGrant（onto:"self"）＋soutenCombine（keywords/souten.ts。Q1111〜Q1118。KOURIN.md §7.3）
+    souten: { label: "装填", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元から合体", color: "#5FA8D3", style: "awaken" } },
     // 印刷の【スピリットソウル】は kind:"symbolWhenSummoning" で表す（ここは付与分だけ。P16-13。読むのは cost.ts の activeSummoningSymbolEffects）
     spiritSoul: { label: "スピリットソウル", grant: "engine", vfx: { caption: "アルティメット召喚時にシンボル追加", color: "#E6A635", style: "soul" } },
     // 26系。起動効果（activated）の keyword ラベル

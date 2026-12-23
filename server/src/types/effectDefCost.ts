@@ -357,6 +357,12 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "selfCostAs" // 手札・場・トラッシュ・デッキ/オープン・手元・バーストの全ゾーンで、このカード自身のコストを counter の値として扱う（BS41-CP04-1）。合体時のブレイヴのコスト加算は通常どおり
+          levels: null
+          counter: "ownLife"
+      }
+    | {
+          id: string
           kind: "costDelta" // 発生源が場にありレベル有効の間、対象スピリットのコストをamountだけ増減する（継続）。
           // ⚠️ 増減は置き換えであって追加ではない（tempCostDeltaと同じ。「コスト+3」したスピリットは「コスト3以下を破壊」にもう当たらない）。BS11-017 Lv2-3＝『自分のアタックステップ』コスト+3
           levels: number[] | null

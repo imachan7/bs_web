@@ -222,6 +222,19 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "soutenCombine" // 【装填】：スピリット状態のこのブレイヴに《煌臨》したとき、煌臨元カードになったこのブレイヴを、重ねたスピリットに合体できる（任意・合体条件要。Q1111〜Q1118。KOURIN.md §7.3）。スピリット状態のこのブレイヴに重ねる許可は kourinOntoGrant（onto:"self"）で別に書く
+          keyword?: Keyword // 【装填】のラベル
+          levels: number[] | null
+      }
+    | {
+          id: string
+          kind: "kourinConditionReplace" // 自分が《煌臨》で cardPick に合うカードを重ねるとき、条件（filter）を condition に書き換えられる（F-W5。BS41-RV007-1 等。KOURIN.md §4.3）。「できる」なので、もとの条件か書き換えた条件のどちらかに合えば重ねられる。重ねる先の種類・[ソウルコア]・重ねるカードの制限はそのまま
+          levels: number[] | null
+          cardPick: CardPick // 重ねるカードへの絞り込み（例：系統「虚神」のスピリットカード）
+          condition: TargetFilter // 書き換え後の《煌臨》条件
+      }
+    | {
+          id: string
           kind: "awakenFromReserve" // 発生源が場にありレベル有効の間、持ち主のスピリットすべての【覚醒】は「自分のスピリット上」に加え自分のリザーブからもコアを置けるようになる
           levels: number[] | null
           target: "ownAll"

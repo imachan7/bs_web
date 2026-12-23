@@ -166,6 +166,15 @@ export function lastTargetsOf(state: GameState, scope: string = currentRecordSco
     return state.lastTargets?.[scope] ?? []
 }
 
+// 直前に効果で召喚した個体（instanceId。kourinByEffect target:"lastSummoned" 用。BS41-CP08）
+export function recordSummoned(state: GameState, instanceIds: string[], scope: string = currentRecordScope(state)): void {
+    state.lastSummoned = { ...(state.lastSummoned ?? {}), [scope]: instanceIds }
+}
+
+export function lastSummonedOf(state: GameState): string[] {
+    return state.lastSummoned?.[currentRecordScope(state)] ?? []
+}
+
 export function recordLifeLost(state: GameState, pid: PlayerId, amount: number): void {
     if (amount > 0) state.lifeLostThisTurn = { ...(state.lifeLostThisTurn ?? {}), [pid]: true }
 }

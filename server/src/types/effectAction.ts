@@ -32,7 +32,9 @@ import type { LineUpAction } from "./myUnitAction"
 import type { InternalAction } from "./internalAction"
 import type { StandardOnlyAction } from "./standardAction"
 import type { CardPick } from "./cardPick"
+import type { KourinByEffectAction } from "./kourin"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
+export type { KourinByEffectAction, KourinByEffectCardSource, KourinByEffectTarget } from "./kourin"
 import type { PresentedHandCard } from "./choice"
 import type { IfCond } from "./ifCond"
 import type { AccelAction } from "./effectActionAccel"
@@ -177,6 +179,7 @@ export type EffectAction =
  | { type: "moveUnder" } // 直前の指定（designate。recordTargets の先頭）の個体の下のカードすべてを、それ以外の相手のスピリット/アルティメット1体の下へ裏向きのまま移す（BS27-078。Q25334：指定した個体が破壊されなくても移す）。移し先が居なければ何もしない（下のカードは指定した個体が場を離れるとき破棄される）
  | { type: "discardUnder"; count: number } // 発生源のスピリットの下のカードcount枚を持ち主のトラッシュへ破棄（BS19-X02）。pay の cost に書ける
  | MoveKourinOriginAction // 煌臨元カードを動かす器（N1。types/kourinOrigin.ts）。pay の cost・reviveOnDestroy.cost にも書ける
+ | KourinByEffectAction // 効果で《煌臨》させる器（KOURIN.md §7.2。types/kourin.ts）
  // 対象スピリットのコアを持ち主のリザーブへ。drawIfEmptied＝**この効果で**対象のコアが0個になったときだけ自分がドロー。leaveAtLeast＝この数を下回らないところまでしか取り除かない。dest:"void"はボイド（消滅）、"trash"は持ち主のトラッシュ。anySide の自動選択は実効BP最大（同値は相手側優先）。all＝countを無視
  | { type: "exhaustAndForceBlock"; picked?: Runtime<PickedTargets>; filter?: TargetFilter } // アタックしていない相手（アタッカー側）のスピリット1体を疲労させ、ブロック前のフラッシュ後のブロック宣言をそのスピリットで行う。2026-10-23 ユーザー裁定。使う側＝防御側
  | LineUpAction

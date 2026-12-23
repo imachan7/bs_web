@@ -60,6 +60,7 @@ import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
+import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import {
     canPayResolveShared,
     effectCostDiscountNexusShared,
@@ -700,6 +701,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // magicFreeUseFromHandOrTegamoto：手札/手元にコストを支払わずに使用できるマジックカードが1枚以上（F14。tegamoto.ts の候補抽出と共用）
     magicFreeUseFromHandOrTegamoto: (state, owner, _self, action) =>
         action.type === "magicFreeUseFromHandOrTegamoto" && magicFreeUseCandidates(state, owner, action).all.length > 0,
+    // kourinByEffect：1通り以上《煌臨》できるカードと重ね先の組がある（BS41 u09）
+    kourinByEffect: (state, owner, self, action, _srcColors, _srcType, eventTarget) =>
+        action.type === "kourinByEffect" && kourinByEffectViable(state, owner, self, action, eventTarget),
 }
 
 // cost が「好きなだけ」のとき払える最大数（それ以外は undefined）
@@ -801,6 +805,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     revealOpen: "デッキにオープンできるカードがない",
     openBothSummon: "お互いのデッキにオープンできるカードがない",
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
+    kourinByEffect: "《煌臨》できるカード・対象がいない",
 }
 
 // 成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
@@ -1265,6 +1270,11 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
     if (isSummonOne(action)) {
         const srcType = self ? getCard(self.cardId).type : undefined
         if (canPayResolve(state, owner, self, action, undefined, srcType)) return false
+        log(state, unpayableLine(sourceName, costReasonOf(action)))
+        state.effectFizzled = true
+        return true
+    }
+    if (action.type === "kourinByEffect" && !kourinByEffectViable(state, owner, self, action)) {
         log(state, unpayableLine(sourceName, costReasonOf(action)))
         state.effectFizzled = true
         return true
