@@ -3782,6 +3782,7 @@
        "id": "BS09-055-e1",
        "kind": "step",
        "step": "draw",
+       "beforeStepAction": true,
        "turn": "own",
        "levels": [
         1,
@@ -4573,6 +4574,7 @@
        "id": "BS09-066-e2",
        "kind": "step",
        "step": "draw",
+       "beforeStepAction": true,
        "turn": "own",
        "levels": [
         2

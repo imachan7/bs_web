@@ -8,7 +8,7 @@ const ATTACKER = "BS01-002" // ロクケラトプス
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(ROULETTE).effects.some((e) => e.kind === "fieldEvent" && e.event === "ownLifeDamaged" && e.optional === true), "運命のルーレットはライフ減少時の任意の誘発")
+    assert(getCard(ROULETTE).effects.some((e) => e.kind === "fieldEvent" && e.event === "ownLifeLost" && e.optional === true), "運命のルーレットはライフ減少時の任意の誘発")
     assert(getCard(SHIELD).effects.some((e) => e.kind === "burst" && e.event === "ownLifeDamaged"), "絶甲氷盾はライフ減少後のバースト")
 }
 
