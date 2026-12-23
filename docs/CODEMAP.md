@@ -1254,7 +1254,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveBattleEndActions`（fn）：atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
 - `resolveBattleResolveActions`（fn）：atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
 - `clearBattle`（fn）：バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
-- `drawDenial`（fn）：ドローそのものを止める制約の理由（止まらなければ null）。draw の入口と「ドローすることで」のコストの判定が同じものを通す
 - `draw`（fn）：デッキからドローする。引けない場合は相手の勝利（デッキアウト）
 - `rawLevel`（fn）：コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。
 - `coresForLevel`（fn）：召喚／配置でそのレベルにするために置くコア数。存在しないレベルを指定された場合は null を返す
@@ -1607,7 +1606,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/bounceGate.ts
 
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
-- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、
+- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（PX13-01〜05）：相手の効果で手札・デッキに戻るとき、
 
 ## server/src/logic/bounceRedirectChoice.ts
 
@@ -1619,6 +1618,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BounceRedirectOrderInfo`（型）
 - `suspendBounceRedirectOrder`（fn）
 - `applyBounceRedirectOrderChoice`（fn）：順番選択への答え。選び終えたら「戻ったとき」系の誘発と移動（flushBounces の後半）へ進む
+
+## server/src/logic/bounceStayChoice.ts
+
+- `suspendBounceStayChoiceIfNeeded`（fn）
+- `applyBounceStayChoice`（fn）
 
 ## server/src/logic/brave.ts
 
@@ -2460,9 +2464,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/revive.ts
 
 - `wouldAskReviveConfirm`（fn）：この個体を今このコンテキストで破壊しようとしたとき、
-- `nexusReviveSource`（fn）：ネクサス版の reviveOnDestroy（scope:"self"／scope:"ownNexus"）で、破壊待機中のネクサスを場に残せる発生源
+- `nexusReviveSource`（fn）：ネクサス版の reviveOnDestroy（scope:"ownNexus"）で、破壊待機中のネクサスを場に残せる発生源（別の自分のネクサス）。
 - `tryNexusReviveOnDestroy`（fn）：破壊の列の1項目（removal.ts の driveNexusDestruction が積む）。実対戦では確認を出し、断れば破壊はそのまま確定する
-- `applyNexusReviveConfirm`（fn）：確認で「残す」が選ばれたときの後処理（choice.ts から呼ぶ）。コストを払って復活を確定させる
+- `applyNexusReviveConfirm`（fn）：確認で「残す」が選ばれたときの後処理（choice.ts から呼ぶ）。コストを払って復活を確定させる。
 - `collectReviveEntries`（fn）：この破壊で成立しうる「フィールドに残る／戻る」のエントリを集める。
 - `applyReviveEntry`（fn）：集めておいた「フィールドに残る／戻る」エントリを1つだけ適用する（列から選ばれたときに呼ぶ）。
 - `destroyedCostsOf`（fn）：この破壊で【不死】の確認が出るトラッシュのカード位置を列挙する（**副作用なし**）。
@@ -2479,13 +2483,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）
 
-## server/src/logic/reviveDrawCost.ts
+## server/src/logic/reviveCostHelpers.ts
 
-- `canPayDrawOwnCost`（fn）
-- `payDrawOwnCost`（fn）
-- `canPayNexusReviveCost`（fn）
-- `findSelfNexusRevive`（fn）
-- `nexusRevivePrompt`（fn）
+- `canPayDiscardUnderOne`（fn）：cost.discardUnderOne の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
+- `payDiscardUnderOne`（fn）
+- `canPayVoidOneToSelf`（fn）：cost.voidOneToSelf の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
+- `payVoidOneToSelf`（fn）
+- `canPayHandDiscardMany`（fn）：cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い
+- `applyHandDiscardMany`（fn）：cost.handDiscardMany の実行。対話で選択が要るときは remaining と nextPicked を返し、呼び出し元が suspend する
 
 ## server/src/logic/revivePickMany.ts
 

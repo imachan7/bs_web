@@ -11,7 +11,7 @@ import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
 import { removeCores } from "./coreRemoval"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
+import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { noteCoverage, noteGrantedFrom } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
@@ -54,7 +54,8 @@ import { handGainDenial } from "./handGate"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
-import { canExhaustNexus, exhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex } from "./EffectModules"
+import { canExhaustNexus, exhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToSelf } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -1040,6 +1041,14 @@ function tryReviveOnDestroy(
             queueHandReduced(state, ownerPid, 1)
             return true
         }
+        if (effect.cost?.handDiscardMany !== undefined) {
+            const res = applyHandDiscardMany(state, ownerPid, effect.cost.handDiscardMany, inst, source, chosen)
+            if (res.status === "pick") {
+                const prompt = `${getCard((source ?? inst).cardId).name}：破棄する手札を選んでください（${res.nextPicked.length + 1}/${res.need}枚目）`
+                return suspendReviveCostPick(state, ownerPid, inst, effect, source, context, undefined, res.remaining, prompt, "hand", res.nextPicked.length > 0 ? res.nextPicked : undefined)
+            }
+            return res.status === "done"
+        }
         if (effect.cost?.millOneMatching) {
             // デッキを上から1枚破棄し、そのカードが指定の色・種別だったときだけ成立する（BS07冥勇士デスカラビア・P16-06）
             const spec = effect.cost.millOneMatching
@@ -1285,11 +1294,7 @@ function tryReviveOnDestroy(
             tryFreeSummonOnHandDiscard(state, oppPid, cardId, costSourceType(source), ownerPid)
             return true
         }
-        if (effect.cost?.discardUnderOne) {
-            // BS19-X02：下のカード1枚の破棄がコスト。場を離れずに残るので下のカードはそのまま
-            if (trashUnderCards(state, ownerPid, inst, 1) < 1) return false
-            return true
-        }
+        if (effect.cost?.discardUnderOne) return payDiscardUnderOne(state, ownerPid, inst)
         if (effect.cost?.moveKourinOrigin) {
             // N1：煌臨元カードを動かすことがコスト（BS40-CP04等）。選ぶのは持ち主で、候補が
             // 複数あれば reviveCostPick の選択肢で聞く（カード名を出す。Q1068）
@@ -1395,23 +1400,10 @@ function tryReviveOnDestroy(
         // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置く。
         // 「ボイドからコアを増やせない」制限（coreGainCap）で置けなければ支払い不可
         if (effect.cost?.voidOneToSelf) {
-            if (hasVoidCoreFromLife(state)) {
-                if (availableReplacedLifeCores(state, ownerPid, source ?? inst, costSourceType(source), 1) < 1) return false
-                if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, ownerPid, 1, "instance")) {
-                    return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "instance")
-                }
-                const taken = takeReplacedVoidCores(state, ownerPid, source ?? inst, costSourceType(source), 1, "instance", inst.instanceId, chosen?.soulFromLife)
-                if (taken < 1) return false
-                inst.cores += 1
-                log(state, `${getCard(inst.cardId).name}：ライフからコア1個を置いた。`)
-                finishReplacedLifeLoss(state, ownerPid, 1)
-                return true
+            if (hasVoidCoreFromLife(state) && availableReplacedLifeCores(state, ownerPid, source ?? inst, costSourceType(source), 1) >= 1 && chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, ownerPid, 1, "instance")) {
+                return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "instance")
             }
-            if (coreGainBlocked(state, "void", "field", instColors(source ?? inst))) return false
-            if (takeCoreGainAllowance(state, ownerPid, costSourceType(source), "void", "field", 1) < 1) return false
-            inst.cores += 1
-            log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を置いた。`)
-            return true
+            return payVoidOneToSelf(state, ownerPid, inst, source, chosen?.soulFromLife)
         }
         if (effect.cost?.revealHandCard) {
             const pick = effect.cost.revealHandCard
@@ -1552,6 +1544,7 @@ function tryReviveOnDestroy(
             })
             return has ? null : "手札に破棄できるカードがない"
         }
+        if (cost.handDiscardMany !== undefined) return canPayHandDiscardMany(state, ownerPid, cost.handDiscardMany, inst, source)
         if (cost.millOneMatching) {
             const deckPid = cost.millOneMatching.deck === "own" ? ownerPid : opponentOf(ownerPid)
             if (state.players[deckPid].deck.length === 0) return deckPid === ownerPid ? "デッキがない" : "相手のデッキがない"
@@ -1573,7 +1566,7 @@ function tryReviveOnDestroy(
             const oppPid = opponentOf(ownerPid)
             return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
         }
-        if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
+        if (cost.discardUnderOne) return canPayDiscardUnderOne(inst)
         if (cost.moveKourinOrigin) {
             return kourinOriginPayable(state, ownerPid, source ?? inst, inst.instanceId, cost.moveKourinOrigin.source, cost.moveKourinOrigin.dest, costSourceType(source), (source ?? inst).instanceId)
                 ? null
@@ -1592,10 +1585,7 @@ function tryReviveOnDestroy(
             return null
         }
         if (cost.exhaustOwnNexusOne) return !canExhaustNexus(state, ownerPid) || player.field.nexuses.every((n) => n.isRested) ? "疲労させられる自分のネクサスがない" : null
-        if (cost.voidOneToSelf) {
-            if (hasVoidCoreFromLife(state)) return availableReplacedLifeCores(state, ownerPid, source ?? inst, costSourceType(source), 1) < 1 ? "ライフからコアを置けない" : null
-            return coreGainBlocked(state, "void", "field", instColors(source ?? inst)) || coreGainAllowance(state, ownerPid, costSourceType(source), "void", "field") < 1 ? "ボイドからコアを置けない" : null
-        }
+        if (cost.voidOneToSelf) return canPayVoidOneToSelf(state, ownerPid, inst, source)
         if (cost.revealHandCard) {
             const pick = cost.revealHandCard
             const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid))
@@ -1728,6 +1718,10 @@ function tryReviveOnDestroy(
         if ("opponentFieldSymbolColorsAtMost" in condition) {
             const oppColors = ownFieldSymbolColors(state, opponentOf(ownerPid))
             return oppColors.size <= condition.opponentFieldSymbolColorsAtMost
+        }
+        if ("count" in condition) {
+            const n = countEffectCounter(state, ownerPid, source, condition.count, costSourceType(source))
+            return (condition.atLeast === undefined || n >= condition.atLeast) && (condition.atMost === undefined || n <= condition.atMost)
         }
         const _exhaustive: never = condition
         return unknownCondition("reviveOnDestroy", _exhaustive)
