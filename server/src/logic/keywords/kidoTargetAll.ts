@@ -115,10 +115,11 @@ function rewriteAction(action: EffectAction): EffectAction {
                     : action.mode === "toDeckBottom"
                       ? { type: "return", to: "deckBottom", count: 1, all: true, ...(action.maxBpFromSelf ? { filter: { maxBp: "selfBp" } } : {}) }
                       : { type: "return", to: "hand", count: 1, all: true, ...(action.maxBpFromSelf ? { maxBpFromSelf: true } : {}) }
-            const restTypes = types.filter((t): t is "brave" | "nexus" => t !== "spirit")
+            const restTypes = types.filter((t): t is "brave" | "combinedBrave" | "nexus" => t !== "spirit")
             if (restTypes.length === 0) return spiritAll
             const otherOne: EffectAction = { ...action, types: restTypes }
-            const otherLabel = restTypes.includes("nexus") && restTypes.includes("brave") ? "相手のブレイヴ/ネクサス1つ" : restTypes.includes("nexus") ? "相手のネクサス1つ" : "相手のブレイヴ1つ"
+            const hasBrave = restTypes.includes("brave") || restTypes.includes("combinedBrave")
+            const otherLabel = restTypes.includes("nexus") && hasBrave ? "相手のブレイヴ/ネクサス1つ" : restTypes.includes("nexus") ? "相手のネクサス1つ" : "相手のブレイヴ1つ"
             return {
                 type: "chooseActionMode",
                 viableOnly: true,

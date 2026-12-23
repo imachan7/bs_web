@@ -480,11 +480,13 @@ function matchingOpponentTargets(
             ]
             if (kinds.length > 0) out.push(...pickFrom(fieldCandidates(theirs, { kinds }), "destroy", () => true))
             if (types.includes("nexus")) out.push(...pickFrom(theirs.field.nexuses, "destroy", () => true))
-            if (types.includes("brave")) {
+            if (types.includes("brave") || types.includes("combinedBrave")) {
                 for (const h of battlers(theirs)) {
                     if (bravesOf(theirs, h).length > 0 && targetAllowed(view, me, opp, h, "destroy", scope, meta)) out.push(h)
                 }
-                out.push(...pickFrom(theirs.field.spirits, "destroy", (s) => getCard(s.cardId).type === "brave"))
+                if (types.includes("brave")) {
+                    out.push(...pickFrom(theirs.field.spirits, "destroy", (s) => getCard(s.cardId).type === "brave"))
+                }
             }
             return out
         }

@@ -31,7 +31,7 @@ import { braveCombineCandidates } from "../../../../shared/summon"
 import { attemptOf } from "./filter"
 import { redirectReentryId, settleOne, settleTargets } from "../designation"
 import { countedAmount } from "../counted"
-import { currentRecordScope, lastTargetsOf, recordMoved } from "../record"
+import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, recordDestroyedCount, recordMoved } from "../record"
 import { withDesignatedInstanceIds } from "./braveActions"
 import { endBattleNow } from "../battleResolve"
 import { zoneCardCostAs } from "../../../../shared/cost"
@@ -1612,17 +1612,22 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
     const oppPlayer = state.players[opp]
     const types = action.types ?? ["spirit", "brave", "nexus"]
     const op = action.mode === "destroy" ? "destroy" : "bounce"
+    const resistanceTargetOf = (c: CardInstance, braves: CardInstance[]): CardInstance =>
+        braves.some((b) => b.instanceId === c.instanceId)
+            ? (battlers(oppPlayer).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === c.instanceId)) ?? c)
+            : c
     const collect = (): { candidates: CardInstance[]; spirits: CardInstance[]; braves: CardInstance[] } => {
         // types:["brave"]のみ（"spirit"を含まない）指定時は、field.spiritsのうち**ブレイヴカードだけ**
         // （スピリット状態のブレイヴ）を候補に含める。"spirit"も指定されていれば従来どおり全スピリットが
         // 候補になる（ブレイヴ型も自然に含まれるので二重管理にはならない。BS13-X06巨人勇者ペルセウス：
-        // 「相手のスピリット状態のブレイヴ1体か、相手の合体スピリットのブレイヴ1つを破壊する」＝types:["brave"]のみ）
+        // 「相手のスピリット状態のブレイヴ1体か、相手の合体スピリットのブレイヴ1つを破壊する」＝types:["brave"]のみ）。
+        // "combinedBrave"は合体中のブレイヴだけを候補にする（BS41-015）
         const spirits = types.includes("spirit")
             ? targetableSpirits(state, opp)
             : types.includes("brave")
               ? targetableSpirits(state, opp, (sp) => getCard(sp.cardId).type === "brave")
               : []
-        const braves = types.includes("brave") ? oppPlayer.field.combinedBraves : []
+        const braves = types.includes("brave") || types.includes("combinedBrave") ? oppPlayer.field.combinedBraves : []
         const nexuses = types.includes("nexus") ? targetableNexuses(state, opp) : []
         let candidates: CardInstance[] = [...spirits, ...braves, ...nexuses]
         // maxBpFromSelf（BS12-003鎧竜人ガストン）：selfの実効BP以下のみ（ネクサスはBPが無いので対象外になる）
@@ -1633,21 +1638,24 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
                 (c) => !nexusIds.has(c.instanceId) && effectiveBp(state, opp, c) <= selfBp,
             )
         }
-        // 【装甲】・「相手の効果を受けない」などで届かないものは候補にしない（2026-11-11 監査で発見。候補列挙では支払いを伴う耐性を聞かない）
-        candidates = candidates.filter((c) => resistanceAgainst(state, opp, c, { ...attemptOf(ctx, op, "targeted"), probing: true }) === null)
+        // 【装甲】・「相手の効果を受けない」などで届かないものは候補にしない（2026-11-11 監査で発見。候補列挙では支払いを伴う耐性を聞かない）。
+        // 合体中のブレイヴへの効果はホストの耐性を見る（CONFIRMED_RULES 233行目）
+        candidates = candidates.filter((c) => resistanceAgainst(state, opp, resistanceTargetOf(c, braves), { ...attemptOf(ctx, op, "targeted"), probing: true }) === null)
         // 破壊待機状態のカードは、そこからさらに破壊されない（TIMING_CHART §1.5）
         if (op === "destroy") candidates = candidates.filter((c) => !isTrashWaiting(c))
         return { candidates, spirits, braves }
     }
     const removeOne = (chosen: CardInstance, spirits: CardInstance[], braves: CardInstance[]): void => {
-        const resisted = resistanceAgainst(state, opp, chosen, attemptOf(ctx, op, "targeted"))
+        const resisted = resistanceAgainst(state, opp, resistanceTargetOf(chosen, braves), attemptOf(ctx, op, "targeted"))
         if (resisted) {
             log(state, `${sourceName}：${getCard(chosen.cardId).name}は${resisted.label}により効果を受けない。`)
             return
         }
         if (spirits.some((s) => s.instanceId === chosen.instanceId)) {
-            if (action.mode === "destroy") destroySpirit(state, opp, chosen.instanceId, "destroy", action.picked?.redirectedTo === chosen.instanceId ? { ...destroyContext, byKagemushaEffect: true } : destroyContext)
-            else if (action.mode === "toDeckBottom") returnSpiritToDeckBottom(state, opp, chosen, sourceName)
+            if (action.mode === "destroy") {
+                const ok = destroySpirit(state, opp, chosen.instanceId, "destroy", action.picked?.redirectedTo === chosen.instanceId ? { ...destroyContext, byKagemushaEffect: true } : destroyContext)
+                if (ok) recordDestroyedCount(state, lastDestroyedCountOf(state) + 1)
+            } else if (action.mode === "toDeckBottom") returnSpiritToDeckBottom(state, opp, chosen, sourceName)
             else returnSpiritToHand(state, opp, chosen, sourceName)
             return
         }
@@ -1661,8 +1669,10 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
             else returnCombinedBraveToHand(state, opp, host, chosen)
             return
         }
-        if (action.mode === "destroy") destroyNexus(state, opp, chosen.instanceId, destroyContext)
-        else if (action.mode === "toDeckBottom") returnNexusToDeckBottom(state, opp, chosen.instanceId)
+        if (action.mode === "destroy") {
+            const ok = destroyNexus(state, opp, chosen.instanceId, destroyContext)
+            if (ok) recordDestroyedCount(state, lastDestroyedCountOf(state) + 1)
+        } else if (action.mode === "toDeckBottom") returnNexusToDeckBottom(state, opp, chosen.instanceId)
         else returnNexusToHand(state, opp, chosen.instanceId)
     }
     // count/countCounter（器：BS13-X06巨人勇者ペルセウス「自分のネクサス1つにつき」）：
