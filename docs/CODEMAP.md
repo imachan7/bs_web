@@ -2,6 +2,14 @@
 
 export されている関数・定数・型の置き場。名前で引いて、ファイルが分かったら `grep -n` で行に届く。
 
+## shared/banTimeline.ts
+
+- `BanHistory`（型）
+- `BanStatus`（型）
+- `BanChange`（型）
+- `TimelineEntry`（型）
+- `buildBanTimeline`（fn）
+
 ## shared/block.ts
 
 - `blockRequiredCount`（fn）：このアタッカーをブロックするのに必要なブロッカーの体数（blockRequiresCount）。
@@ -92,7 +100,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EraDef`（型）
 - `ERAS`（const）：BS・SD・BSC は番号の範囲で編に分ける（出典：バトルスピリッツ wiki「カードリスト/時期別」の期割り当て）。
-- `AFTER_ERA_INDEX`（const）：烈火伝編より後の弾（BS35〜・SD33〜・BSC25〜・PB等）。「〜烈火伝編」の範囲には入らない
+- `AFTER_ERA_INDEX`（const）：上の表の最後の編より後の弾。「〜○○編」の範囲には入らない
 - `AFTER_ERA_LABEL`（const）
 - `OTHER_ERA_LABEL`（const）：BS・SD が無いデッキの区分名
 - `eraIndexOfSeries`（fn）：弾コード（BS12・SD03・BSC15 等）が属する編の番号。判定できないものは null（その他）
@@ -103,7 +111,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EraRange`（型）：ランダム選択の範囲。「全区分」「〜○○編（それ以前全部）」「○○編のみ」
 - `eraRangeValue`（fn）
 - `parseEraRange`（fn）
-- `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
+- `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「最後の編より後」は全区分にだけ含まれる
 - `eraInRange`（fn）
 - `decksInEraRange`（fn）：範囲内の候補だけに絞る（「ランダム対戦する」の抽選で使う。#1281）
 - `RandomScopeSettings`（型）：ランダム対戦の抽選範囲の指定（#1285）。
@@ -641,7 +649,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `NO_REGULATION`（const）
 - `isNoRegulation`（fn）：制限なし（範囲の指定も banlist も無い）か。「制限なし」の判定は全部これに寄せる
 - `Banlist`（型）：改定データ1回分（data/banlist/rev<NN>.json の形。指定はカード名で、同名の別番号もまとめて効く）
-- `ERA_REVISIONS`（const）：時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定
+- `ERA_REVISIONS`（const）：時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定。
+- `eraHasBanlist`（fn）
 - `setBanlists`（fn）
 - `banlistForEra`（fn）
 - `banlistsFromApi`（fn）：GET /api/banlist の応答（区分ごとにカード名と当たる cardId）から、判定に要る名前の列だけ取り出す
@@ -2860,6 +2869,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/keywords.ts
 
 - `BURST_KEYWORD`（const）
+- `UTRIGGER_KEYWORD`（const）：【Uトリガー】（WU・XU を含む）はキーワード能力の表に無いが、カードを探すときの手がかりなので並べる
 - `FilterKeyword`（型）
 - `keywordFilterLabel`（fn）
 - `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kin…
@@ -2879,10 +2889,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/series.ts
 
 - `seriesOf`（fn）：プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
-- `seriesGroupOf`（fn）：弾の絞り込み用の枠。BS・SD・BSC 以外（P13・PB12・EX13 など）は年代の数字で割らず、頭の英字ごとに1つにまとめる（seriesOf と画像の置き場は変えない）
-- `MERGED_SERIES_LABELS`（const）
+- `seriesGroupOf`（fn）：弾の絞り込みの値。BS・SD・BSC は弾そのもの、それ以外（P13・PX・SJ16 など）は「頭の英字@編の番号」（編ごとに分けて並べるため）
 - `seriesLabel`（fn）
-- `seriesByEra`（fn）：弾の絞り込みの見出し。編の定義は deckEra.ts と共用する（BSC とプロモは最後の枠）
+- `SERIES_ROWS`（const）
+- `SeriesRow`（型）
+- `SeriesEra`（型）
+- `seriesByEra`（fn）：弾の絞り込みの並び：編 → 通常弾・デッキ・BSC・プロモ（2026-12-23 ユーザー）。空の編は出さない
+
+## public/src/deck/state/buildEra.svelte.ts
+
+- `buildEra`（const）
+- `setBuildEra`（fn）
+- `EraMark`（型）
+- `eraMarkOf`（fn）
+- `ERA_MARK_LABELS`（const）
+- `buildEraProblems`（fn）：いまのデッキのうち、選んだ時代では使えないもの
 
 ## public/src/deck/state/cards.svelte.ts
 
@@ -3067,6 +3088,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AiPacer`（型）
 - `createAiPacer`（fn）
 
+## public/src/ui/banTimeline.ts
+
+- `BanHistoryView`（型）
+- `renderBanTimeline`（fn）：openEra の編の見出しまで送った状態で開く（null なら先頭から）
+
 ## public/src/ui/cardDock.ts
 
 - `renderCardDock`（fn）：盤面を描き直すたびに呼ぶ。描き直しでカードもボタンも作り直されるので、欄の中身も作り直す。
@@ -3237,6 +3263,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openBravePay`（fn）：ブレイヴを残す（BRAVE.md §6.3）・分離（§6.4）の置くコアも、召喚と同じ支払いの画面で払う（コストが無いので②だけ）。
 - `fillFromReserve`（fn）：自動でリザーブだけで払えるときに、最小の置き方までリザーブで埋めて②から始める（play.tryPlay から）
 - `onPaySoulCoreToggle`（fn）
+- `syncPayDelta`（fn）：支払い元のコア増減表示（スマホ: .spread-core-delta「→N」＋ソウルコア絵 / PC: 場は .pay-badge、リザーブは .pay-take-badge）を
 - `updatePayUi`（fn）
 - `togglePayReserveSoulCore`（fn）：2段支払いシート中：リザーブのソウルコアを現在の段で使う／使わない切り替え（mat.ts・シート共通）
 - `togglePayFieldSoulCore`（fn）：2段支払いシート中：盤面カードのソウルコアを現在の段で使う／使わない切り替え
@@ -3245,6 +3272,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onPayStageClick`（fn）
 - `payStageHeading`（fn）
 - `renderPayStageSheet`（fn）
+- `renderHandPickBar`（fn）：BS08ビクティム（handDiscard）：支払いの欄を開く前に破棄する手札を選ぶ帯（0枚可。PC・スマホ共通）
 
 ## public/src/ui/paying.ts
 

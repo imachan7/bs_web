@@ -606,7 +606,7 @@ function resolveChoiceInner(
                 if (!(pending.cardIndices ?? []).includes(cardIndex)) return "選択できない対象です"
                 if (!chosen.includes(cardIndex) && chosen.length >= 1) return "これ以上選べません（1枚）"
                 const next = chosen.includes(cardIndex) ? [] : [cardIndex]
-                state.pendingChoice = { ...pending, selectedCardIndices: next, counter: { label: "捨てる", current: next.length, max: 1 } }
+                state.pendingChoice = { ...pending, selectedCardIndices: next, counter: { label: "破棄する", current: next.length, max: 1 } }
                 return null
             }
             if (chosen.length !== 1) return "破棄する手札を1枚選んでください"

@@ -4,6 +4,8 @@
     import { computeDeckStats, type DeckEntry } from "../logic/deckStats"
     import { CARD_TYPE_ORDER } from "../logic/poolGroup"
     import { cardOf, deck, deckCards, deckTotal, validateDeck } from "../state/deck.svelte"
+    import { ERAS } from "../../../../shared/deckEra"
+    import { buildEra, buildEraProblems } from "../state/buildEra.svelte"
     import DeckCategory from "./DeckCategory.svelte"
     import DeckStats from "./DeckStats.svelte"
     import DeckRegulation from "./DeckRegulation.svelte"
@@ -20,6 +22,7 @@
         }
         return list
     })
+    const eraProblems = $derived(buildEraProblems())
     const stats = $derived(computeDeckStats(entries))
     const total = $derived(deckTotal())
     const allErrors = $derived(validateDeck())
@@ -50,6 +53,12 @@
             {#each shownErrors as e}<li>{e}</li>{/each}
         </ul>
     {/if}
+    {#if buildEra.era !== null && total > 0}
+        <div class="era-check" class:ng={eraProblems.length > 0}>
+            <b>{ERAS[buildEra.era]?.heading}まで：{eraProblems.length === 0 ? "全部使えます" : `使えないもの ${eraProblems.length}件`}</b>
+            {#if eraProblems.length > 0}<ul>{#each eraProblems as e}<li>{e}</li>{/each}</ul>{/if}
+        </div>
+    {/if}
     <DeckStats {stats}>
         {#each groups as g (g.type)}
             <DeckCategory type={g.type} cards={g.cards} total={g.total} />
@@ -61,6 +70,9 @@
 </div>
 
 <style>
+    .era-check { margin: 8px 0; padding: 8px 12px; border-left: 3px solid #2f7d4a; background: #2f7d4a22; font-size: 13px; }
+    .era-check.ng { border-left-color: #d9a23a; background: #d9a23a1f; }
+    .era-check ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
     .deckpane { height: 100%; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 10px; }
     .head { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
     .head input { flex: 1; min-width: 0; height: var(--db-btn-h); }

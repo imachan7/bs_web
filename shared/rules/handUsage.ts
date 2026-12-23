@@ -5,6 +5,8 @@ import { deckCountOf } from "../board"
 import { card } from "../cardDb"
 import {
     canCastMagicBySoulCoreOnly,
+    canPayNexusCostByMill,
+    canPaySummonCostByHandDiscard,
     cantSummonByCostDenial,
     currentSummonCost,
     effectiveCost,
@@ -36,6 +38,7 @@ import {
     flashHandSummonKind,
     flashSummonPayableInstanceIds,
     handCardBanned,
+    handSizeOf,
     isMagicCard,
     magicColorBanned,
     magicEffectsOf,
@@ -43,6 +46,7 @@ import {
     minLevelCores,
     onlyUsableDenial,
     ownHandKeyword,
+    payAssistCandidates,
     timedFlashLocked,
     timedMagicLocked,
     zoneSpiritEffectsDisabled,
@@ -197,6 +201,19 @@ function buildSummonOption(
         timingDenial
 
     const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    const handDiscardMax =
+        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
+            ? Math.min(minCostWithMill, Math.max(0, handSizeOf(player) - (isHand ? 1 : 0)))
+            : 0
+    const nexusMillMax =
+        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
+            ? minCostWithMill
+            : 0
+    const assistMax =
+        reserveOnlyLabel === undefined && !isSoulSoku
+            ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
+            : 0
+    const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + nexusMillMax + assistMax)
     // リザーブ固定（#1756）は通常コアだけで足りるときだけ使える（[ソウルコア]は通常召喚側で選ぶ）
     const usable =
         denial === null &&
@@ -206,14 +223,14 @@ function buildSummonOption(
               extras.altReady ||
               (isSoulSoku
                   ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
-                  : reserve >= minNeedWithMill - soulReserveDiscount - oppPayMax))
+                  : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
     const usableField =
         reserveOnlyLabel === undefined &&
         denial === null &&
         !usable &&
         (isSoulSoku
             ? soulSokuReady && reserve - 1 >= minLvCores && reserve - 1 + fieldCores >= soulSokuSurcharge + minLvCores
-            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - oppPayMax)
+            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
 
     return {
         kind: "summon",

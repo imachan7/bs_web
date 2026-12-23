@@ -20,6 +20,7 @@ import { MatchTickets } from "./matchTickets"
 import { IMMUTABLE_CACHE, contentVersion, isCurrentVersion, scanAssetVersions, versionHtml } from "./assetVersions"
 import { registerDeckOgRoutes } from "./deckOgImage"
 import { ERA_REVISIONS, banlistForEra, parseRegulation } from "../../shared/rules/regulation"
+import type { BanHistory } from "../../shared/banTimeline"
 import { ERAS } from "../../shared/deckEra"
 
 const PORT = Number(process.env.PORT ?? 3000)
@@ -50,7 +51,15 @@ app.use("/imgs/cards", express.static(path.resolve(__dirname, "../../public/imgs
 const PUBLIC_DIR = path.resolve(__dirname, "../../public")
 const CARDS_JSON = JSON.stringify(ALL_CARDS)
 // 時代ごとの禁止・制限の一覧（#1292）。画面表示と、クライアント／AI戦 Worker の判定データ配布を兼ねる
+// 改定の移り変わりと弾の発売日（年表用）。発売日の出典は公式サイトの商品一覧（2026-12-23）
+const BAN_HISTORY = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../data/banHistory.json"), "utf-8")) as BanHistory
 const BANLIST_JSON = JSON.stringify({
+    history: {
+        ...BAN_HISTORY,
+        cardIds: Object.fromEntries(
+            [...new Set(BAN_HISTORY.revisions.flatMap((r) => [...r.banned, ...r.limit1]))].map((name) => [name, ALL_CARDS.find((c) => c.name === name)?.cardId]),
+        ),
+    },
     eras: ERAS.map((era, i) => {
         const banlist = banlistForEra(i)
         const rows = (names: string[] | undefined) =>
