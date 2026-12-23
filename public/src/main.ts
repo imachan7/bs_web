@@ -1210,6 +1210,12 @@ async function init(): Promise<void> {
             rerender()
             return
         }
+        // 左右合体の異魔神ブリッジは data-instance-id を持たない。選択候補のときだけブレイヴ個体として渡す
+        const bridge = closestData(e, "data-brave-instance-id")
+        if (bridge && view?.pendingChoice?.candidates.includes(String(bridge.dataset.braveInstanceId))) {
+            onMySpiritClick(String(bridge.dataset.braveInstanceId))
+            return
+        }
         const el = closestData(e, "data-instance-id")
         if (el) onMySpiritClick(String(el.dataset.instanceId))
     })

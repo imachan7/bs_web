@@ -2152,7 +2152,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
             // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {
-                const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown }[] }
+                const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown; by?: unknown }[] }
                 // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
                 if (te.target === "braveHost" && (te.content ?? []).some((x) => x.type !== "unblockable")) {
                     add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
@@ -2163,6 +2163,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     }
                     if ((x.type === "level" || x.type === "levelCostUp") && x.nexus === true && te.all !== true) {
                         add(id, `timedEffect の ${String(x.type)} で nexus:true を使うときは all:true が必須`)
+                    }
+                    if (x.type === "effectIndestructible" && x.by !== "opponent" && x.by !== "any") {
+                        add(id, `timedEffect の effectIndestructible は by: "opponent" | "any" が必須（既定値なし）`)
                     }
                     if (x.type === "level" && x.nexus === true && (x.up !== undefined || x.upCounter !== undefined)) {
                         add(id, `timedEffect の level（nexus:true）では up／upCounter は使えない`)

@@ -4,11 +4,12 @@ import { matchesPick } from "./revealAction"
 import type { CardType, EffectAction, EffectCounter, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf } from "../GameState"
 import { millCapBonusFor, millDeck, requestCardChoice } from "../EffectModules"
+import { resolveMilledFromDeck } from "../zones/mill"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { canDiscardHand, hasGlobalConstraint, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
-import { currentRecordScope, recordMoved } from "../record"
+import { currentRecordScope, recordMoved, takeDeferredMilled } from "../record"
 import { chimeiBonus } from "../keywords/chimei"
 import { opponentDeckMillBonus } from "../deckMillBonus"
 import { hasDeckMillTax, withDeckMillTax } from "../effectTax"
@@ -54,7 +55,7 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         const beforeLen = state.players[targetPid].trashCards.length
         const until = action.until
         const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count, srcType)
-        const actual = millDeck(state, targetPid, millCount, owner, { ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}), ...(action.fromUTriggerHit === true ? { uTriggerHit: true } : {}), ...(action.fromOnAttack === true ? { onAttackEffect: true as const } : {}) }, until ? { until: (id) => matchesPick(id, until) } : undefined)
+        const actual = millDeck(state, targetPid, millCount, owner, { ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}), ...(action.fromUTriggerHit === true ? { uTriggerHit: true } : {}), ...(action.fromOnAttack === true ? { onAttackEffect: true as const } : {}) }, { ...(until ? { until: (id: string) => matchesPick(id, until) } : {}), ...(action.deferMilledTriggers === true ? { deferMilledTriggers: true as const } : {}) })
         recordMoved(state, state.players[targetPid].trashCards.slice(beforeLen, beforeLen + actual), scope)
         if (chimei && actual > 0 && self) fireFieldEventTriggers(state, owner, "ownChimeiMilled", { pid: owner, inst: self }, undefined, undefined, actual)
         return
@@ -136,8 +137,19 @@ const millUntilMagicCastFreeHandler: ActionHandler<"millUntilMagicCastFree"> = (
     runMillUntilMagicCastFree(state, owner, sourceName, action, ctx.srcType)
 }
 
+// deferMilledTriggers で後回しにした『デッキから破棄されたとき』を解決する（SD39-X01 Q16872）
+const resolveDeferredMilledHandler: ActionHandler<"resolveDeferredMilled"> = (ctx) => {
+    const entry = takeDeferredMilled(ctx.state)
+    if (!entry || entry.cardIds.length === 0) return
+    resolveMilledFromDeck(ctx.state, entry.pid, entry.cardIds, {
+        ...(entry.sourceType !== undefined ? { sourceType: entry.sourceType } : {}),
+        ...(entry.extraSourceTypes !== undefined ? { extraSourceTypes: entry.extraSourceTypes } : {}),
+    }, undefined, entry.byOpponent)
+}
+
 const handlers = {
     millUntilMagicCastFree: millUntilMagicCastFreeHandler,
+    resolveDeferredMilled: resolveDeferredMilledHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

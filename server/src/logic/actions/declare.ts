@@ -2,7 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
-import { requestChoice } from "../EffectModules"
+import { getAllFamilies, requestChoice } from "../EffectModules"
 import { cardNameIs, instBaseCost, instColors } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { matchesPick } from "./revealAction"
@@ -98,6 +98,8 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
             return order.filter((v) => seen.includes(v))
         }
         if (action.what === "cardType") return ALL_CARD_TYPES
+        // 系統を自由に1つ指定する形（SD39-X01【煌転装】。from/options なし）は全系統が候補
+        if (action.what === "family") return getAllFamilies()
         return action.what === "color" ? ALL_COLORS : []
     }
 

@@ -47,7 +47,7 @@ import {
     voidCoreToOwnTrash,
     placeCoresOnSpirit,
 } from "../EffectModules"
-import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instAllCosts, instBaseCost, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
+import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -1209,11 +1209,12 @@ function budgetToggleDestroy(
     return true
 }
 
-// budget の重み（BP／合体ブレイヴのBP+を除いたBP／コスト）。想定外の値は止める
+// budget の重み（BP／合体ブレイヴのBP+を除いたBP／コスト／合体ブレイヴのコストを除いたコスト）。想定外の値は止める
 function budgetWeightOf(state: GameState, ownerPid: PlayerId, sp: CardInstance, by: NonNullable<DestroyAction["budget"]>["by"]): number {
     if (by === "bp") return effectiveBp(state, ownerPid, sp)
     if (by === "bpIgnoringBraves") return effectiveBp(state, ownerPid, sp, { ignoreBraveBp: true })
     if (by === "cost") return instBaseCost(sp)
+    if (by === "costIgnoringBraves") return instCostWithoutBraves(sp)
     const msg = `想定外の destroy.budget.by: ${String(by)}`
     if (process.env.NODE_ENV === "production") {
         log(state, msg)
@@ -1247,7 +1248,7 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
     const threshold =
         byBp && b.counter === undefined && b.amount !== undefined
             ? destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
-            : b.by === "cost" && b.counter === undefined && b.amount !== undefined
+            : (b.by === "cost" || b.by === "costIgnoringBraves") && b.counter === undefined && b.amount !== undefined
               ? destroyCostThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
               : 0
     return (b.counter !== undefined ? countedAmount(state, owner, self, b.amount ?? 1, b.counter, srcType) : (b.amount ?? 0)) + kyoka + threshold
