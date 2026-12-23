@@ -5,7 +5,7 @@ import { seriesLabel } from "../deck/logic/series"
 
 export type BanHistoryView = BanHistory & { cardIds: Record<string, string | undefined> }
 
-const STATUS_TEXT: Record<BanStatus, string> = { none: "解除", banned: "禁止", limit1: "制限1" }
+const STATUS_TEXT: Record<BanStatus, string> = { none: "解除", banned: "禁止", limit1: "制限1", limit20: "制限20" }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
     const e = document.createElement(tag)
