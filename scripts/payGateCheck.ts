@@ -19,6 +19,7 @@ const GATE_KINDS = new Set([
     "magicNegate",
     "deckMillNegate",
     "targetNegateByHandDiscard",
+    "targetNegateByExhaust",
     "exhaustPreventByPay",
     "coreFloorByPay",
     "vanishSaveByPay",
@@ -35,7 +36,11 @@ const GATE_KINDS = new Set([
     "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
+    "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
+    "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
+    "kourin",
+    "summonPrelude", // 召喚前の選択は支払いシートで対象を選んだ時点が確認（0個も選べる。BSC26-018） // 《煌臨》はプレイヤーが手札のカードと煌臨元を選んで実行する操作そのものが支払い確認になる
 ])
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
@@ -88,8 +93,12 @@ function countGates(node: unknown): number {
         if (GATE_KINDS_WITH_COST.has(obj["kind"]) && obj["cost"] !== undefined) n++
         // summonConditionIgnore の requiresSoulCorePayment（BS34 側近衆6種）は召喚支払い時の soulCorePaymentError を必ず通る
         if (obj["kind"] === "summonConditionIgnore" && obj["requiresSoulCorePayment"] === true) n++
+        // summonConditionIgnore の exhaustSelf（SD36-005）は、条件を満たさない召喚を選んだ時点で発生源の疲労が決まる（候補が複数なら先頭を使う簡略化）
+        if (obj["kind"] === "summonConditionIgnore" && obj["exhaustSelf"] === true) n++
         // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）は確認待ちで断れる
         if (obj["kind"] === "freeSummonFromHand" && obj["returnAttackerAsCost"] === true) n++
+        // trashReturnAtStep の then（BS39-073-1）は stepTriggers.ts が pay（手札に戻すのをコスト、then を効果）で解決する
+        if (obj["kind"] === "trashReturnAtStep" && obj["then"] !== undefined) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++

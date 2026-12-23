@@ -36,7 +36,7 @@ const PROMO_ERA: Record<string, number> = {
     CP13: 3, EX13: 3, LM13: 3, P13: 3, PX13: 3, SJ13: 3, X13: 3, PB13: 3,
     SJ12: 2, KA12: 2, KF: 2, PB12: 2, GX12: 2,
     P14: 4, CP14: 4, PX14: 4, LM14: 4, SJ14: 4,
-    P15: 5, PX15: 5, SJ15: 5, PB15: 5,
+    P15: 5, PX15: 5, SJ15: 5, PB15: 5, LM15: 5,
     P16: 6, PX16: 6, SJ16: 6, PB16: 6, LM16: 6, GX16: 6,
     PB14: AFTER_ERA_INDEX,
 }

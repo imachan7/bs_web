@@ -26,6 +26,7 @@ import { summonMinCores } from "./summonLevelCost"
 import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
+import { destroyBonusSourceColorOk } from "./targetCandidates"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
@@ -47,11 +48,27 @@ import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActi
 // kind:"sokuPaySourceGrant" が有効な発生源があるぶんだけ、フィールドからの支払いが許可される
 // （BS04旋風渦巻く渓谷Lv2＝自分のフィールドすべて／BS04甲殻戦士ロングホーンLv2-3＝ロングホーン上のみ）。
 // サーバー validateSummon とクライアントの支払いUIが共用する
-export function sokuPayableInstanceIds(board: Board, pid: PlayerId): Set<string> {
+export function sokuPayableInstanceIds(
+    board: Board,
+    pid: PlayerId,
+    mode: "soku" | "shinsokuName",
+): Set<string> {
     const allowed = new Set<string>()
     for (const source of effectSources(board, pid)) {
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "sokuPaySourceGrant") continue
+            const match = effect.match
+            switch (match) {
+                case "soku":
+                    if (mode !== "soku") continue
+                    break
+                case "shinsokuName":
+                    break
+                default: {
+                    const exhaustive: never = match
+                    throw new Error(`sokuPayableInstanceIds: 想定外の match: ${String(exhaustive)}`)
+                }
+            }
             if (!entryActive(board, pid, source, effect, currentLevel(source).level)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn === "own" && pid !== board.turnPlayer) continue
@@ -446,6 +463,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
+                if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
                 if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) && numeric : e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") {
                     filter.maxBp += e.amount
                     if (e.ignoreSuperArmor === true) ignoreSuperArmor = true
@@ -465,6 +483,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
+                if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
                 if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) : e.forUltimate ? srcKind === "ultimate" : srcKind === "spirit") {
                     costBonus += e.amount
                 }
@@ -476,7 +495,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     const src = card(source.cardId)
     const attempt: EffectAttempt = { op: "destroy", scope: "targeted", actorPid: pid, sourceType: src.type, sourceColors: src.colors, probing: true, ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}) }
     const n = board.players[opp].field.spirits.filter((s) => matchesTarget(board, opp, s, filter, source.instanceId) && boardResistanceAgainst(board, opp, s, attempt) === null).length
-    return n >= (action.upTo || action.count === "any" ? 1 : action.count)
+    return n >= (action.keepOne ? 2 : action.upTo || action.count === "any" ? 1 : action.count)
 }
 
 // スピリットに置く timedEffect の対象がいるか。「すべて」も1体以上要る（COST_MODEL §1）。相手側は耐性・バウンス待機を除く
@@ -509,8 +528,8 @@ function activatableAbilityOf(
     const level = currentLevel(host).level
     for (const e of card(source.cardId).effects) {
         if (e.kind !== "activated") continue
-        // 【合体時】の起動能力は合体しているブレイヴからのみ、それ以外はホスト自身からのみ拾う
-        if ((e.whileCombined !== undefined) !== whileCombinedOnly) continue
+        // 合体中ブレイヴは【合体時】の起動能力のみ。ホスト自身は両方拾う（whileCombined の合体判定は下の entryActive が見る）
+        if (whileCombinedOnly && e.whileCombined === undefined) continue
         if (!entryActive(board, pid, source, e, level, host)) continue
         // 発動可能タイミング（validateActivateAbility と同じ切り分け）
         if (e.timing === "flashBattle" && !inBattleFlash) continue
@@ -662,6 +681,8 @@ export interface DirectAttackFilter {
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
     includeUltimate?: true // 指定時は相手のアルティメットも指定できる（省略時はスピリットだけ）
     ultimateOnly?: true // 指定時は相手のアルティメットしか指定できない（BS27-X06。includeUltimate も立つ）
+    bpBonusOnUltimateTarget?: number // この効果でアルティメットを指定したとき、バトル中 BP+数値（BS39-004）
+    bpBonusOnHighestBpTarget?: number // この効果で最もBPの高い相手のスピリットを指定したとき、バトル中 BP+数値（BSC26-015）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
     noExhaust?: true
 }
@@ -684,6 +705,8 @@ export function directAttackFilterOf(
     if (constraint.mandatory) filter.mandatory = true
     if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
     if (constraint.ultimateOnly) filter.ultimateOnly = true
+    if (constraint.bpBonusOnUltimateTarget !== undefined) filter.bpBonusOnUltimateTarget = constraint.bpBonusOnUltimateTarget
+    if (constraint.bpBonusOnHighestBpTarget !== undefined) filter.bpBonusOnHighestBpTarget = constraint.bpBonusOnHighestBpTarget
     if (constraint.noExhaust) filter.noExhaust = true
     return filter
 }

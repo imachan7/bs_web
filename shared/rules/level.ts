@@ -22,7 +22,7 @@ import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
-import { LABELED_KEYWORDS, cardFamilies, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
@@ -79,7 +79,7 @@ export function hasKeyword(cardId: string, keyword: Keyword | Keyword[]): boolea
         // openedBy / keywordRevealCostAs の keyword 欄は「どのキーワードでオープンされたか」で、
         // そのキーワードを持つというラベルではない（#1563）。keywordRevealCount／Rest／SummonRefreshed の
         // keyword も対象のキーワードで、保持ラベルではない（§4.2）
-        if (e.kind === "openedBy" || e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCount" || e.kind === "keywordRevealRest" || e.kind === "keywordSummonRefreshed") return false
+        if (e.kind === "openedBy" || e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCostMod" || e.kind === "keywordRevealCount" || e.kind === "keywordRevealRest" || e.kind === "keywordSummonRefreshed") return false
         const label = (e as { keyword?: Keyword }).keyword
         return label !== undefined && LABELED_KEYWORDS.has(label) && wanted.includes(label)
     })
@@ -120,6 +120,12 @@ export function instIsCombined(inst: CardInstance): boolean {
     return (inst.braveRefs?.length ?? 0) > 0 || inst.braveCombined === true
 }
 
+// 手元の異魔神ブレイヴから借りた側（left／right）で効く効果か。【左合体時/右合体時】（true）はどちらを選んでも含む。
+// 【合体中】の効果も得られる（BS39-X04。Q29461）
+export function lentSideMatches(wc: WhileCombined | undefined, side: "left" | "right"): boolean {
+    return wc === true || wc === side
+}
+
 // 合体中のブレイヴのエントリは【合体時】のものだけが働く（docs/design/BRAVE.md §12 の表の #8。
 // 2026-11-02 ユーザー確認）。Lv の書かれた効果・キーワードはスピリット状態のときだけ。
 // 例外は『このブレイヴの召喚時』（kind:"triggered"＋trigger:"onSummon"）：ダイレクトブレイヴで
@@ -128,6 +134,7 @@ export function combinedBraveEntryOk(
     inst: CardInstance,
     effect: { whileCombined?: WhileCombined; kind?: string; trigger?: string },
 ): boolean {
+    if (inst.lentImajinSide !== undefined) return lentSideMatches(effect.whileCombined, inst.lentImajinSide)
     if (inst.braveCombined !== true) return true
     if (effect.whileCombined !== undefined) return true
     if (effect.kind === "triggerCounterSummon") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
@@ -512,6 +519,7 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.vanilla && !isVanillaCard(c)) return false
     if (pick.costIn !== undefined && !pick.costIn.includes(c.cost)) return false
+    if (pick.keywordNameContains !== undefined && !cardHasKeywordNameContaining(board, pid, c, pick.keywordNameContains)) return false
     return true
 }
 
@@ -526,6 +534,7 @@ export function instHasColor(inst: CardInstance, color: Color): boolean {
     if (cardHasColor(card(inst.cardId), color)) return true
     if (inst.timedColors.includes(color)) return true
     if (grantedColorsOf(inst).includes(color)) return true
+    if ((inst.colorOnlyAsContinuous ?? []).includes(color)) return true
     // 合体スピリットは合体しているブレイヴの色も持つ（BRAVE §12.2。色の絞り込みはすべて合成後の色。instColors と同じ）
     return (inst.braveComposite?.colors ?? []).includes(color)
 }
@@ -539,6 +548,7 @@ export function instColors(inst: CardInstance): Color[] {
     if (ov !== undefined) return [...ov]
     const colors = new Set<Color>(card(inst.cardId).colors)
     for (const c of grantedColorsOf(inst)) colors.add(c)
+    for (const c of inst.colorOnlyAsContinuous ?? []) colors.add(c)
     // 合体しているブレイヴの色が加わり、合体スピリットは**混色扱い**になる
     // （BRAVE.md §12.2。2026-08-25 ユーザー確認）。装甲・軽減・「相手の〈色〉のスピリット」の
     // 絞り込みはすべてこの合成後の色で行う。
@@ -560,12 +570,14 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             if (effect.kind !== "colorlessGrant") continue
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
+            if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
+            const candidates = effect.subjectFilter?.kinds ? battlers(player) : player.field.spirits
             const hit =
                 effect.target === "self"
                     ? src.instanceId === inst.instanceId || hostsOf(player, src).some((h) => h.instanceId === inst.instanceId)
-                    : player.field.spirits.some((s) => s.instanceId === inst.instanceId) && matchesTarget(board, pid, inst, effect.subjectFilter, src.instanceId)
+                    : candidates.some((s) => s.instanceId === inst.instanceId) && matchesTarget(board, pid, inst, effect.subjectFilter, src.instanceId)
             if (!hit) continue
             noteCoverage(effect, "colorlessGrant")
             return true
@@ -604,6 +616,16 @@ export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spi
         const colors = instColors(inst)
         return colors.length === 1 && colors[0] === color
     })
+}
+
+// 自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけか
+// 「このスピリットと「◯◯」1体以外のスピリット/アルティメットがいない」（PB16-D04-2・LM16-D04-2）。
+// 発生源の名前が合っていても、発生源は「このスピリット」側に数える（もう1体の◯◯が要る）
+export function ownFieldOnlySelfAndNamed(board: Board, pid: PlayerId, source: CardInstance, nameContains: string): boolean {
+    const own = board.players[pid]
+    const others = [...own.field.spirits, ...own.field.ultimates].filter((i) => i.instanceId !== source.instanceId)
+    const [only] = others
+    return only !== undefined && others.length === 1 && cardNameContains(only, nameContains)
 }
 
 // 個体が所属するチーム（CardData.team の静的な所属＋grantTeams で付与されたもの）。
@@ -838,6 +860,9 @@ export function bravesOf(player: BoardPlayer, host: CardInstance): CardInstance[
 
 // ブレイヴが合体しているホスト。**異魔神ブレイヴは2体returnsする**（実体1つ・参照2本）
 export function hostsOf(player: BoardPlayer, brave: CardInstance): CardInstance[] {
+    if (brave.lentImajinHostId !== undefined) {
+        return battlers(player).filter((s) => s.instanceId === brave.lentImajinHostId)
+    }
     return battlers(player).filter((s) =>
         (s.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId),
     )
@@ -988,17 +1013,24 @@ export function instLevels(inst: CardInstance): LevelDef[] {
         inst.braveCombined === true
             ? (card(inst.cardId).braveLevels ?? card(inst.cardId).levels)
             : (inst.braveStatsAsContinuous?.braveLevels ?? inst.asSpiritThisTurn?.levels ?? card(inst.cardId).levels)
-    // 「Lvコストを+Nする」の継続効果（BS09-017蛇凰神バァラル）。**Lv1のコストも上がる**ので、
-    // 維持コア（instMinLevelCores）もここを通って自然に引き上がる
-    const bonus = inst.levelCostBonusContinuous ?? 0
-    // 「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）：
-    // 最低Lvのコストは固定値のまま bonus では変えず、上のLvだけ bonus を足す
-    const lock = inst.levelCostLv1LockContinuous
-    if (bonus === 0 && lock === undefined) return levels
+    return adjustedLevels(levels, { bonus: inst.levelCostBonusContinuous ?? 0, lv1Lock: inst.levelCostLv1LockContinuous, set: inst.levelCostSetContinuous })
+}
+
+// Lvコストの増減をレベル表に反映する。場の個体（instLevels）と、これから出すカード（summonLevels）が共用する。
+// - bonus＝「Lvコストを+Nする」（BS09-017蛇凰神バァラル）。**Lv1のコストも上がる**ので、維持コアも自然に引き上がる
+// - lv1Lock＝「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）：最低Lvは固定値のまま、上のLvだけ bonus を足す
+// - set＝「Lv2コストを2にする」（P16-06-2）：bonus では変わらない。ただし Lv1コストより小さくても、
+//   Lv1コストを満たさなければ消滅するので、Lv1コストまで上げる（Q24386：Lv1コスト3なら、コア2個で消滅、3個でLv2）
+export function adjustedLevels(levels: LevelDef[], mod: { bonus: number; lv1Lock: number | undefined; set: { level: number; value: number } | undefined }): LevelDef[] {
+    const { bonus, lv1Lock, set } = mod
+    if (bonus === 0 && lv1Lock === undefined && set === undefined) return levels
     const minCores = Math.min(...levels.map((lv) => lv.cores))
-    return levels.map((lv) =>
-        lock !== undefined && lv.cores === minCores ? { ...lv, cores: lock } : { ...lv, cores: lv.cores + bonus },
-    )
+    const lv1Cost = lv1Lock ?? minCores + bonus
+    return levels.map((lv) => {
+        if (lv1Lock !== undefined && lv.cores === minCores) return { ...lv, cores: lv1Lock }
+        if (set !== undefined && lv.level === set.level) return { ...lv, cores: Math.max(set.value, lv1Cost) }
+        return { ...lv, cores: lv.cores + bonus }
+    })
 }
 
 // インスタンス単位の維持コア数（最小レベルに必要なコア数）。

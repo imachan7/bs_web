@@ -16,7 +16,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { CardInstance, EffectAction, EffectDef, GameState, MoveCardsSummonAction, PlayerId, TargetFilter } from "../../type"
 import { placeCoresPoolCandidates, type PlaceCoresAction } from "./placeCores"
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
-import { fireRensaActivated, markRensa } from "../keywords/rensa"
+import { applyRensaSymbolSnapshot, fireRensaActivated, markRensa } from "../keywords/rensa"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { keywordActivatedHandItems } from "../handFreeSummon"
 import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
@@ -45,8 +45,9 @@ import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeepi
 import { askSummonCores } from "../summonCores"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
-import { stayOnFieldRevived } from "../revive"
-import { effectiveBp, iceWallColorsOf, matchesTarget, spiritHasKeyword } from "../../../../shared/rules"
+import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
+import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
+import { effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, newRecordScope, recordMoved, recordTargets } from "../record"
@@ -84,7 +85,18 @@ function modeHasDestroyTarget(ctx: ActionCtx, first: EffectAction | undefined): 
 
 const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcColors, srcType, chosenOption } = ctx
-        if (action.modes.length === 0) return
+    // 枝ごとの条件（F8。BSC28-CP02-2）：満たさない枝は選択肢に出さない。
+    // 選ばれた枝の再入では、提示時点に満たしていた条件を解決時点で数え直さない
+    if (chosenOption === undefined) {
+        const eligible = action.modes.filter((m) => m.cond === undefined || ifCondMet(ctx, m.cond))
+        if (eligible.length === 0) {
+            log(state, `${sourceName}：選べる効果がなかった。`)
+            state.effectFizzled = true
+            return
+        }
+        if (eligible.length !== action.modes.length) action = { ...action, modes: eligible }
+    }
+    if (action.modes.length === 0) return
         const runMode = (index: number): void => {
             const mode = action.modes[index]
             if (!mode) return
@@ -169,12 +181,29 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
 // 全部解決する（BS14-100ストームアタック）
 const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType } = ctx
-        const actions = action.bindCount !== undefined
+        const bound = action.bindCount !== undefined
             ? (() => {
                 const n = countEffectCounter(state, owner, self ?? null, action.bindCount, srcType)
                 return action.actions.map((a) => withBoundCount(a, n))
             })()
             : action.actions
+        const firstRensaIndex = bound.findIndex((a) => a.type === "if" && a.rensa === true)
+        const rensaCount = bound.filter((a) => a.type === "if" && a.rensa === true).length
+        // Q6267：2段以上の【連鎖】は最初の連鎖の節に入る直前の自分のシンボル数を控え、後ろの連鎖の節すべてに渡す。
+        // 前の効果（連鎖の上の文）で増えたシンボルは数え、連鎖の中で増減したシンボルは数えない
+        const actions: EffectAction[] = rensaCount < 2
+            ? bound
+            : firstRensaIndex > 0
+            ? [
+                ...bound.slice(0, firstRensaIndex),
+                {
+                    type: "sequence",
+                    keepScope: true,
+                    ...(action.passEventTarget ? { passEventTarget: true } : {}),
+                    actions: bound.slice(firstRensaIndex),
+                },
+            ]
+            : applyRensaSymbolSnapshot(state, owner, bound)
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
         resolveInOrder(state, actions, {
@@ -1097,8 +1126,8 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType, sourceName } = ctx
     const cond = action.cond
     // cond を省いた if は then を必ず解決する（oncePerTurn の枠だけを付けたいとき。BS22-X04）
-    const met = ifCondMet(ctx, cond)
-    if (met && action.oncePerTurn !== undefined && self !== null && !claimOnce(state, owner, self, { id: action.oncePerTurn }, "triggeredUsedTurn")) {
+    const met = ifCondMet(ctx, cond, action.rensaSymbolSnapshot)
+    if (met && action.oncePerTurn !== undefined && self !== null && !claimOnce(state, owner, self, { id: action.oncePerTurn, ...(action.onceScope ? { onceScope: action.onceScope } : {}) }, "triggeredUsedTurn")) {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }
@@ -1250,12 +1279,31 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     if (action.combineChoice === "asked") {
         action = { ...action, combineChoice: resolveAskedBraveCombineChoice(state, owner, cardId, ctx.targetInstanceId) }
     }
+    if (action.ultimateTollChoice?.askingIndex !== undefined) {
+        const resolved = resolveAskedEffectUltimateSummonTollChoice(state, owner, card, action.ultimateTollChoice, ctx.targetInstanceId)
+        action = resolved !== undefined ? { ...action, ultimateTollChoice: resolved } : action
+    }
     if (action.combineChoice === undefined) {
         // 合体先選択の共通ゲート（#1476）。スピリット状態の維持コアが払えないときは、
         // 合体が唯一の召喚の形なので選ばないを出さない
         const canSpiritState =
             action.payCost === true || canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
         const asked = askBraveCombineChoice(state, owner, cardId, { ...action, combineChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { canSpiritState })
+        if (asked) {
+            if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
+            return
+        }
+    }
+    // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
+    if (action.placeCores === undefined) {
+        const asked = askEffectUltimateSummonTollChoice(
+            state,
+            owner,
+            card,
+            (ultimateTollChoice) => ({ ...action, ultimateTollChoice }),
+            ctx.self ? ctx.self.instanceId : null,
+            action.ultimateTollChoice,
+        )
         if (asked) {
             if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
             return
@@ -1314,6 +1362,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
+    payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
     const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
     // immediate 節の召喚はキーワードの召喚ではないので arrived だけ書く（発生源から除く分。Q5952）
     action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
@@ -1374,6 +1423,11 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
 const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx
     const player = state.players[owner]
+    // 「自分のバーストは破棄されない」間は上書きセットもできない（Q17994。P16-15）
+    if (player.burstSet && ownBurstDiscardBlocked(state, owner)) {
+        log(state, `${sourceName}：${player.name}のバーストは破棄されないため、新たにセットできなかった。`)
+        return
+    }
     const from = action.from ?? "hand"
     const runThen = (): void => {
         if (action.then === undefined || state.winner) return
@@ -1581,7 +1635,7 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
             state,
             `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
         )
-        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true }
+        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手札を破棄して効果を受けなかった" }
         const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
         if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
     } else {
@@ -1592,6 +1646,39 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
     // 発生源の種別・色も渡し直す（落とすと耐性判定が発生源種別を見られず、払ったのに効果を受ける）
     ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
     return
+}
+
+// kind:"targetNegateByExhaust"（BS39-RV019）の確認応答。
+// 「疲労させる」なら自身を疲労させて payNegateDecision に paid:true を置き、「効果を受ける」なら paid:false にして resume を解決し直す
+const exhaustNegateDecideHandler: ActionHandler<"exhaustNegateDecide"> = (ctx, action) => {
+    const { state, chosenOption } = ctx
+    const found = findSpiritAny(state, action.targetInstanceId)
+    if (!found) {
+        ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
+        return
+    }
+    const defender = state.players[found.pid]
+    const exhaustSrc = findSpiritAny(state, action.exhaustSourceInstanceId)
+    if (
+        chosenOption === "疲労させる" &&
+        exhaustSrc !== null &&
+        exhaustSrc.pid === found.pid &&
+        exhaustSpirit(state, exhaustSrc.pid, exhaustSrc.inst, {
+            kind: "cost",
+            actorPid: exhaustSrc.pid,
+            sourceType: getCard(exhaustSrc.inst.cardId).type,
+            sourceInstanceId: exhaustSrc.inst.instanceId,
+        })
+    ) {
+        log(
+            state,
+            `${action.sourceName}：${defender.name}は${getCard(exhaustSrc.inst.cardId).name}を疲労させ、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
+        )
+        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "疲労して効果を受けなかった" }
+    } else {
+        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
+    }
+    ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
 }
 
 // burstMagicFreeEffect（BS16-070）の選択肢の解決（keywords/burst.tsのtryBurstMagicFreeOrThenPayが積む）。
@@ -1665,11 +1752,19 @@ const handlers = {
         }, leftField ? [inst] : undefined, keywordActivatedHandItems(ctx.state, ctx.owner, action.keyword))
     },
     remainOnFieldSelf: remainOnFieldSelfHandler,
+    reviveFinishInternal: (ctx, action) => finishReviveAfterSummon(ctx.state, ctx.owner, action),
+    reviveDestroyedByHandSummonInternal: (ctx, action) => {
+        const inst = findInstanceAnywhere(ctx.state, action.targetInstanceId)
+        if (!inst || !isTrashWaiting(inst)) return
+        stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested)
+        log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+    },
     suppressOpponentBurst: suppressOpponentBurstHandler,
     forceEndMainStep: forceEndMainStepHandler,
     markUnblockableByIceWallColorThisTurn: markUnblockableByIceWallColorThisTurnHandler,
     setBurstFromHand: setBurstFromHandHandler,
     payNegateDecide: payNegateDecideHandler,
+    exhaustNegateDecide: exhaustNegateDecideHandler,
     burstMagicFreeOrThenPay: burstMagicFreeOrThenPayHandler,
 } satisfies Partial<ActionRegistry>
 

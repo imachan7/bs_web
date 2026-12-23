@@ -34,6 +34,7 @@ import {
     instIsVanilla,
     isVanillaCard,
     isVirtualSource,
+    isImajinBrave,
     cardNameContains,
     cardNameIs,
     isCombinedWithSymbollessBrave,
@@ -51,6 +52,7 @@ import {
     opponentFieldColorCount,
     ownAllSpiritsHaveFamily,
     ownAllUltimatesHaveFamily,
+    ownFieldOnlySelfAndNamed,
     ownSymbolColorCount,
     ownTeamAtLeast,
     spiritHasLabeledKeyword,
@@ -109,6 +111,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedCostSetTo
             inst.tempAlsoCosts = []
             delete inst.timedSymbolsOverride
+            delete inst.timedUltimateSymbolCount
             delete inst.timedSymbolLoss
             delete inst.timedEffectsDisabled
             delete inst.timedEffectsDisabledExceptContinuous
@@ -158,8 +161,9 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "untargetableByOpponentMagic") inst.untargetableByOpponentMagicTimed = true
             if (c.type === "countAs") inst.countAsThisTurn = { pid: r.ownerPid, count: c.count, ...(c.sourceTypes ? { sourceTypes: c.sourceTypes } : {}) }
             if (c.type === "noLifeDamage") {
-                inst.lifeDamageNegatedFor = r.ownerPid
-                if (c.includeEffects) inst.lifeDamageEffectsNegatedFor = r.ownerPid
+                const protectedPid = c.forOpponent ? opponentOf(r.ownerPid) : r.ownerPid
+                inst.lifeDamageNegatedFor = protectedPid
+                if (c.includeEffects) inst.lifeDamageEffectsNegatedFor = protectedPid
             }
             if (c.type === "lifeCap") inst.lifeCapThisTurn = Math.min(inst.lifeCapThisTurn ?? Number.POSITIVE_INFINITY, c.max)
         }
@@ -347,6 +351,8 @@ function symbolFixConditionMet(
         return soulCoreInZone(state, pid, cond.soulCoreIn)
     } else if ("ownSymbolColorsAtLeast" in cond) {
         return ownSymbolColorCount(player) >= cond.ownSymbolColorsAtLeast
+    } else if ("ownFieldOnlySelfAndNamed" in cond) {
+        return ownFieldOnlySelfAndNamed(state, pid, source, cond.ownFieldOnlySelfAndNamed.nameContains)
     }
     const _exhaustive: never = cond
     return unknownCondition("symbolFix", _exhaustive)
@@ -435,8 +441,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelCostBonusContinuous
             delete inst.levelCostBonusFromOpponentContinuous
             delete inst.levelCostLv1LockContinuous
+            delete inst.levelCostSetContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
+            delete inst.colorOnlyAsContinuous
             delete inst.colorOverrideContinuous
             delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
@@ -508,7 +516,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (braves.some((b) => !isVanillaCard(getCard(b.cardId)))) {
                 host.hasCombinedBraveEffects = true
             }
-            for (const brave of braves) {
+            const armorBraves = [
+                ...braves,
+                ...player.battleVirtualInstances.filter((b) => b.lentImajinHostId === host.instanceId),
+            ]
+            for (const brave of armorBraves) {
                 // ブレイヴが持つ静的【装甲】もホストへ反映する（hasArmorAgainstはstateを受け取らない
                 // 純粋述語で、ホストのカード自身しか見ないため。BS10フェンリルキャノンType-B）
                 const braveLevel = currentLevel(brave).level
@@ -593,6 +605,26 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (!target.teamsAsContinuous) target.teamsAsContinuous = []
                     for (const t of effect.teams) {
                         if (!target.teamsAsContinuous.includes(t)) target.teamsAsContinuous.push(t)
+                    }
+                }
+            }
+        }
+    }
+    // colorFromTegamotoBraves（N4・BS39-X04）は同周回の【超装甲：可変】（colorsFrom:"selfColors"）が
+    // instColors で参照するため、本ループより前に先に積む（シンボル色は変えない＝colorOnlyAsContinuous）
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const source of effectSources(state, pid)) {
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "colorFromTegamotoBraves") continue
+                if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                noteCoverage(effect, "colorFromTegamotoBraves")
+                for (const cid of player.tegamoto) {
+                    const data = getCard(cid)
+                    if (data.type !== "brave") continue
+                    if (!source.colorOnlyAsContinuous) source.colorOnlyAsContinuous = []
+                    for (const c of data.colors) {
+                        if (!source.colorOnlyAsContinuous.includes(c)) source.colorOnlyAsContinuous.push(c)
                     }
                 }
             }
@@ -784,6 +816,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
                         if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
+                        if (effect.color !== undefined && !instHasColor(spirit, effect.color)) continue
                         // costIn（BS32-X02-2）：場の個体は「コストとしても扱う」・合体ブレイヴ分を含む instAllCosts で見る
                         if (!levelCostModCostIn(effect.costIn, instAllCosts(spirit))) continue
                         if (!reaches(targetPid, spirit)) continue
@@ -792,6 +825,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             spirit.levelCostBonusContinuous =
                                 (spirit.levelCostBonusContinuous ?? 0) + effect.amount
                         }
+                        if (effect.setLevel) spirit.levelCostSetContinuous = effect.setLevel
                         // setLv1（F7）：最低Lvのコスト固定。複数重なったら小さい方（決定的に）
                         if (effect.setLv1) {
                             spirit.levelCostLv1LockContinuous =
@@ -1065,6 +1099,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     for (const spirit of player.field.spirits) {
                         if (getCard(spirit.cardId).type !== "brave") continue
+                        if (effect.filter?.imajinOnly && !isImajinBrave(spirit.cardId)) continue
+                        if (effect.filter?.minCores !== undefined && spirit.cores < effect.filter.minCores) continue
                         noteCoverage(effect, "braveStatsAs")
                         spirit.braveStatsAsContinuous = {
                             cost: effect.cost,
@@ -1077,7 +1113,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // テキストが定めているのは「コスト◯/系統◯/シンボル1個/Lv1 BP◯」という1つの型で、
                         // シンボルの色も発生源が定める（ブレイヴごとに変わるなら一律に書けない）。
                         // そのため**元々シンボルを持たないブレイヴにも1個与えられる**。
-                        // 別の色のシンボルを定める効果が出てきたら、そのときに色の軸をEffectDefへ足す
+                        // 別の色のシンボルを定める効果が出てきたら、そのときに色の軸をEffectDefへ足す。
+                        // symbolCount 省略時はシンボルを上書きしない（BS38-RVX06＝シンボルを与えない）
+                        if (effect.symbolCount === undefined) continue
                         const baseColor = onlyColors(getCard(source.cardId).symbol)[0]
                         if (!baseColor) continue
                         spirit.symbolsOverrideContinuous = new Array(effect.symbolCount).fill(baseColor)
@@ -1207,7 +1245,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         if ((prev ?? -Infinity) < activation) levelCopyWritten.set(source.instanceId, activation)
                     }
-                    for (const spirit of player.field.spirits) {
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                    for (const spirit of subjects) {
+                        if (effect.combinedOnly && !instIsCombined(spirit)) continue
                         if (effect.treatAs === "source" && spirit.instanceId === source.instanceId) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         // costMinFilter（BS11-047 海王神獣トライ・ポセイドス＝コスト7以上）
@@ -1501,7 +1542,13 @@ function applyTimedSymbolSets(state: GameState): void {
                         continuousEffectReaches(state, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })
             if (!matched) continue
             for (const c of sets) {
-                inst.timedSymbolsOverride = c.count === 0 ? [] : new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
+                if (c.scope === "ultimate") {
+                    // 究極シンボルだけ固定し他の色は残す（SJ16-13）。全体固定より後に掛かれば究極分だけ上書きする
+                    inst.timedUltimateSymbolCount = c.count
+                } else {
+                    inst.timedSymbolsOverride = c.count === 0 ? [] : new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
+                    delete inst.timedUltimateSymbolCount
+                }
             }
         }
     }

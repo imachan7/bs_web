@@ -40,6 +40,22 @@ const exhaustPayDecideHandler: ActionHandler<"exhaustPayDecide"> = (ctx, action)
         if (!preventExhaustByPay(state, found.pid, found.inst, cause, false)) exhaustSpirit(state, found.pid, found.inst, exhaustCause)
         return
     }
+    if (action.resume !== undefined) {
+        let prevented = false
+        if (ctx.chosenOption === EXHAUST_PAY_LABEL) {
+            const p = findExhaustPrevention(state, found.pid, found.inst, cause)
+            if (p !== null) {
+                payExhaustPreventCost(state, found.pid, p.source, p.effect, found.inst)
+                prevented = true
+            }
+        }
+        const next =
+            action.resume.type === "summonPreludeResumeInternal" && action.resume.step.kind === "exhaustPrevent"
+                ? { ...action.resume, step: { ...action.resume.step, prevented } }
+                : action.resume
+        ctx.resolve(next)
+        return
+    }
     if (ctx.chosenOption === EXHAUST_PAY_LABEL) {
         const p = findExhaustPrevention(state, found.pid, found.inst, cause)
         if (p !== null) {

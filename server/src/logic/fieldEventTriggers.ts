@@ -5,15 +5,15 @@ import { levelStillMet } from "./levelRecheck"
 import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
-import { ownNexusDeployedHandItems } from "./handFreeSummon"
+import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
-import { withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
+import { withBurstCost, withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
-import { effectiveBp, receivesBpPlus, effectSources, instColors, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -29,17 +29,26 @@ export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEve
 
 // カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
 // sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
-// pick の lowerCostThanEventTarget を「イベント対象のコスト未満」（cost.max）に置き換えた action を返す。含まなければ undefined。
+// pick の costVsEventTarget を「イベント対象のコスト未満／より高い」（cost.max / cost.min）に置き換えた action を返す。含まなければ undefined。
 // sequence の直下の moveCards にも効く（BS26-067。先に revealOpen してから比べる形）。
-function bindLowerCostPick(action: EffectAction, maxCost: number): EffectAction | undefined {
-    if (action.type === "moveCards" && action.pick?.lowerCostThanEventTarget) {
-        const { lowerCostThanEventTarget: _l, ...pickRest } = action.pick
-        return { ...action, pick: { ...pickRest, cost: { max: maxCost } } }
+function bindEventTargetCostPick(action: EffectAction, eventCost: number): EffectAction | undefined {
+    if (action.type === "moveCards" && action.pick?.costVsEventTarget !== undefined) {
+        const { costVsEventTarget, ...pickRest } = action.pick
+        let boundCost: { min?: number; max?: number }
+        if (costVsEventTarget === "lower") {
+            boundCost = { max: eventCost - 1 }
+        } else if (costVsEventTarget === "higher") {
+            boundCost = { min: eventCost + 1 }
+        } else {
+            const _exhaustive: never = costVsEventTarget
+            throw new Error(`想定外の costVsEventTarget: ${String(_exhaustive)}`)
+        }
+        return { ...action, pick: { ...pickRest, cost: boundCost } }
     }
     if (action.type === "sequence") {
         let changed = false
         const actions = action.actions.map((a) => {
-            const bound = bindLowerCostPick(a, maxCost)
+            const bound = bindEventTargetCostPick(a, eventCost)
             if (bound === undefined) return a
             changed = true
             return bound
@@ -59,6 +68,25 @@ function bindEventSubjectTeamPick(action: EffectAction, teams: string[]): Effect
         let changed = false
         const actions = action.actions.map((a) => {
             const bound = bindEventSubjectTeamPick(a, teams)
+            if (bound === undefined) return a
+            changed = true
+            return bound
+        })
+        return changed ? { ...action, actions } : undefined
+    }
+    return undefined
+}
+
+// pick の sameFamilyAsEventSubject をイベント主体の系統集合（family 配列）に置き換えた action を返す（BS38-RVX05-2）
+function bindEventSubjectFamilyPick(action: EffectAction, families: string[]): EffectAction | undefined {
+    if (action.type === "moveCards" && action.pick?.sameFamilyAsEventSubject) {
+        const { sameFamilyAsEventSubject: _s, ...pickRest } = action.pick
+        return { ...action, pick: { ...pickRest, family: families } }
+    }
+    if (action.type === "sequence") {
+        let changed = false
+        const actions = action.actions.map((a) => {
+            const bound = bindEventSubjectFamilyPick(a, families)
             if (bound === undefined) return a
             changed = true
             return bound
@@ -98,6 +126,12 @@ function cardHasEndAttackStep(cardId: string, timing: string | undefined): boole
 // destroySpirit 自身への再入となる。現対象カードの action は draw / coreGain のみで
 // destroySpirit を呼ばないため安全だが、将来 destroy 系アクションを組み合わせる場合は
 // 無限ループ（破壊→誘発→破壊→…）が起きないよう設計時に確認すること。
+// ライフ減少の原因：pid＝減らした側（コスト・自分の効果では持ち主）、sourceType＝減らしたカードの種別（相手のスピリットによるものかの判定に使う）。コストと、自分のライフを自分の効果で減らすもの（種別を使わない）は持たない
+export type LifeLossCause =
+    | { pid: PlayerId; kind: "attack"; sourceType: CardType }
+    | { pid: PlayerId; kind: "effect"; sourceType: CardType | undefined }
+    | { pid: PlayerId; kind: "cost" }
+
 // 上の extraItems の1件分。fieldEvent の誘発と同じ列に並ぶ
 export interface FieldEventExtraItem {
     key: string // 「同じ効果か」の判定用（askOrder.key と同じ役目）
@@ -265,6 +299,8 @@ export function fireFieldEventTriggers(
         summonedFrom?: SummonedFrom | undefined
         // event: "ownMagicUsed" 限定：そのマジックが「コストを支払って」使用されたか（paidCostOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ Lv2-3）
         paidCost?: boolean
+        // event: "anyBraveSummoned" 限定：効果によって召喚されたか（byEffectOnly の判定に使う。F7・BS39-RV002）
+        byEffect?: true | undefined
         // 召喚／マジック使用のコスト支払いに[ソウルコア]を使った（部品 C。誘発の解決へ引数で渡し IfCond が読む）
         paidWithSoulCore?: boolean | undefined
         // 同上：使用したマジックの cardId（magicPick の判定に使う）
@@ -320,7 +356,7 @@ export function fireFieldEventTriggers(
         // その減少をきっかけにしたバーストの発動確認は、ライフが減った本人に対しては出さない
         lifeLossByNoOwnBurst?: boolean
         // event: "ownLifeLost"／"ownLifeDamaged" 限定：ライフ減少の原因の持ち主と種別（byOpponentEffectOnly が読む）
-        lifeLossCause?: { pid: PlayerId; kind: "attack" | "effect" | "cost" }
+        lifeLossCause?: LifeLossCause
         // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
         // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
         soulCoreOwnerPid?: PlayerId
@@ -413,6 +449,7 @@ export function fireFieldEventTriggers(
             // 個体ごとの枠は集める時点で取る。名前スコープ・主体ごとの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える／2体同時誘発で片方を断っても戻せる）
             const onceKey = effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
             if ((effect.oncePerTurn === true || effect.oncePerTurnPerSubject === true) && isOnceUsed(state, pid, inst, { id: onceKey, ...(effect.onceScope ? { onceScope: effect.onceScope } : {}) }, "triggeredUsedTurn")) continue
+            if (effect.oncePerGameByName === true && (state.players[pid].usedOncePerGameNames ?? []).includes(getCard(inst.cardId).name)) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
             // 【合体時】の色条件（X008）
             if (!combinedBraveColorsOk(state.players[pid], inst, effect.combinedBraveColors)) continue
@@ -591,7 +628,7 @@ export function fireFieldEventTriggers(
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
                 if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
                 const killer = findInstanceAnywhere(state, eventInfo.killerInstanceId)
-                if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter)) continue
+                if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
             }
             if (effect.killerIsSelf) {
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
@@ -792,6 +829,7 @@ export function fireFieldEventTriggers(
             // 「コストを支払って」使用されたときのみ（BS11-X05 魔導双神ジェミナイズLv2-3）。
             // このカード自身の無償使用（paidCost:false）からは連鎖しない
             if (effect.paidCostOnly && eventInfo?.paidCost !== true) continue
+            if (effect.byEffectOnly && eventInfo?.byEffect !== true) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
             if (effect.placedPick && !eventInfo?.uTriggerPlacedCardIds?.some((id) => matchesPick(id, effect.placedPick!))) continue
             if (effect.magicPick && !(eventInfo?.magicCardId && matchesPick(eventInfo.magicCardId, effect.magicPick))) continue
@@ -811,18 +849,27 @@ export function fireFieldEventTriggers(
                     whileCombined: effect.whileCombined,
                 })
             ) continue
-            // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
+            // repeatPerN（F18。BS39-044「破棄されたカード3枚につき」）：商（切り捨て）回ぶん繰り返す。0回なら発火しない
+            // repeatPerCount（バラン・バラン「置かれるたび」）：実カウント数ぶんアクションを繰り返す。
             // countMode:"cores"（希望の大灯台Lv1）指定時は、影響を受けたスピリット数(eventCount)ではなく
             // 取り除かれたコア数(eventInfo.coresRemoved)を繰り返し回数にする（省略時は従来どおりeventCount）
-            const repeatTimes = effect.repeatPerCount
-                ? effect.countMode === "cores" && eventInfo?.coresRemoved !== undefined
-                    ? eventInfo.coresRemoved
-                    : effect.countMode === "funsaiSpirits"
-                      ? (state.lastFunsai?.spirits ?? 0)
-                      : eventCount
-                        ? eventCount
-                        : 1
-                : 1
+            let repeatTimes = 1
+            if (effect.repeatPerN !== undefined) {
+                if (!Number.isInteger(effect.repeatPerN) || effect.repeatPerN <= 0) {
+                    throw new Error(`fieldEvent repeatPerN は正の整数である必要があります: ${effect.id} (${effect.repeatPerN})`)
+                }
+                repeatTimes = Math.floor((eventCount ?? 0) / effect.repeatPerN)
+                if (repeatTimes <= 0) continue
+            } else if (effect.repeatPerCount) {
+                repeatTimes =
+                    effect.countMode === "cores" && eventInfo?.coresRemoved !== undefined
+                        ? eventInfo.coresRemoved
+                        : effect.countMode === "funsaiSpirits"
+                          ? (state.lastFunsai?.spirits ?? 0)
+                          : eventCount
+                            ? eventCount
+                            : 1
+            }
             // 同時破壊グループ：2体以上が同時に破壊されても、他カードの「破壊されたとき」は
             // グループにつき1回だけ（perDestroyed 指定は対象外。公式Q&A Q22359。fix/destroyed-trigger-once）。
             // 当てはまる破壊誘発元ごとに項目を作り、解決する時点で消費する（使用済みなら空振り）。先頭の破壊誘発元が
@@ -852,11 +899,14 @@ export function fireFieldEventTriggers(
             if (effect.oncePerTurn && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true) markOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")
             if (effect.maxPerTurn !== undefined) markUsedOnceThisTurn(state, inst, effect.id)
             noteCoverage(effect, "fieldEvent")
-            const lowerBound = bindLowerCostPick(effect.action, (eventInfo?.costs?.[0] ?? 0) - 1)
-            const actionAfterLower = lowerBound ?? effect.action
+            const costBound = bindEventTargetCostPick(effect.action, eventInfo?.costs?.[0] ?? 0)
+            const actionAfterCost = costBound ?? effect.action
             const subjectTeams = selfOverride !== undefined ? instTeams(state, selfOverride.pid, selfOverride.inst) : []
-            const teamBound = bindEventSubjectTeamPick(actionAfterLower, subjectTeams)
-            const boundEffect = teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: teamBound ?? actionAfterLower } : effect
+            const teamBound = bindEventSubjectTeamPick(actionAfterCost, subjectTeams)
+            const actionAfterTeam = teamBound ?? actionAfterCost
+            const subjectFamilies = eventInfo?.families ?? (selfOverride !== undefined ? instFamilies(selfOverride.inst) : [])
+            const familyBound = bindEventSubjectFamilyPick(actionAfterTeam, subjectFamilies)
+            const boundEffect = familyBound !== undefined || teamBound !== undefined || costBound !== undefined ? { ...effect, action: familyBound ?? actionAfterTeam } : effect
             firing.push({ inst, effect: bindEntry(boundEffect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }
@@ -929,12 +979,24 @@ export function fireFieldEventTriggers(
     type PoolItem =
         | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string }
         | { extra: FieldEventExtraItem }
-    const extras = extraItems ?? []
+    // 手札の「自分のライフが減ったとき召喚できる」は、ownLifeLost の列に同じ項目として並ぶ（2026-12-23 ユーザー確認）
+    const extras = event === "ownLifeLost" ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause)] : (extraItems ?? [])
+    // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
+    // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
+    // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が
+    // フレームを作る時点で記録するのと同じ扱い。SD36-X02）
     const pool: PoolItem[] = [
         ...extras.filter((e) => e.first === true).map((extra) => ({ extra })),
         ...queue,
         ...extras.filter((e) => e.first !== true).map((extra) => ({ extra })),
-    ]
+    ].filter((e: PoolItem) => {
+        if (e.extra !== undefined || e.effect.oncePerGameByName !== true) return true
+        const name = getCard(e.inst.cardId).name
+        const names = state.players[pid].usedOncePerGameNames ?? []
+        if (names.includes(name)) return false
+        state.players[pid].usedOncePerGameNames = [...names, name]
+        return true
+    })
 
     // 「〜が破壊されたとき」は、同じ列の「フィールドに残る」が先に解決して破壊が無かったことになれば発揮しない
     // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）。消滅待機から始まる発火は vanishEvent 側で見る
@@ -1220,6 +1282,13 @@ export function notifyHandGained(
     }
 }
 
+// お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
+// 破棄の経路（drawDiscard／moveCards の dest:"trash"／起動コスト／強奪 等）から呼ぶ。手札の使用・召喚・配置等は含まない
+export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, count = 1): void {
+    if (count < 1 || state.winner) return
+    fireFieldEventTriggers(state, pid, "ownHandDiscardedByEffect", undefined, undefined, undefined, count)
+}
+
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。
 // 各所からは直接呼ばず queueHandReduced で積み、fireQueuedHandReduced からここへ渡す
 function notifyHandReduced(state: GameState, pid: PlayerId, count = 1): void {
@@ -1326,10 +1395,10 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; openedCostTotal?: number; keywordTrashedCardIds?: string[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[] } | undefined,
     handGainerPid?: PlayerId,
 ): EffectAction {
-    const bound = withHandGainerPid(withBurstColor(withEffectOwnerPid(
+    const bound = withBurstCost(withHandGainerPid(withBurstColor(withEffectOwnerPid(
         withDestroyedGroupIds(
             withDiscardedCard(
                 withEventSubjectCost(
@@ -1341,7 +1410,7 @@ function bindEventAction(
             eventInfo?.destroyedGroupIds,
         ),
         eventInfo?.effectOwnerPid,
-    ), eventInfo?.burstColors), handGainerPid)
+    ), eventInfo?.burstColors), handGainerPid), eventInfo?.burstCost)
     const action = withOpenedCostTotal(bound, eventInfo?.openedCostTotal)
     const placed = eventInfo?.uTriggerPlacedCardIds
     if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))

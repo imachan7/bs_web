@@ -149,8 +149,9 @@ console.log("=== BS08夢想法師サンゾール：globalConstraint summonLimitB
     const cheapIndex = s.players.p1.hand.length - 1
     assert(validateSummon(s, "p1", cheapIndex) === null, `${limit}体目までは召喚できる`)
 
-    // 上限ぶんこのターンに召喚済みの状態を作る（CardInstance.summonedTurn で数える）
+    // 上限ぶんこのターンに召喚済みの状態を作る（召喚の記録 summonsThisTurn で数える。#1812）
     for (let i = 0; i < limit; i++) put(s, "p1", cheap.cardId, coresFor(cheap, 1))
+    s.summonsThisTurn = { p1: Array.from({ length: limit }, () => ({ cardId: cheap.cardId, from: "hand" as const })) }
     assert(validateSummon(s, "p1", cheapIndex) !== null, "上限に達したらコスト条件内の召喚は拒否される")
 
     s.players.p1.hand.push(heavy.cardId)

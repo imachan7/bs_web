@@ -2,7 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
-import { activateBurstCard, declareDiscardedBurst } from "../keywords/burst"
+import { activateBurstCard, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst } from "../keywords/burst"
 import { withBurstColor } from "../fieldEventTriggers"
 import { sourceAtLevels } from "../levelRecheck"
 import { matchesPick } from "./revealAction"
@@ -165,6 +165,48 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         const isMatch = (cardId: string): boolean => getCard(cardId).effects.some((e) => e.kind === "burst") && matchesPick(cardId, { ...action.filter, hasBurst: true }, zoneCardCostAs(state, owner, getCard(cardId), "hand"))
         const indices: number[] = []
         for (let i = 0; i < player.hand.length; i++) if (isMatch(player.hand[i]!)) indices.push(i)
+        // count:"any"（BS38-X06【ソウルドライブ】・Q19472〜Q19474）：
+        // 手札のバーストを好きなだけ1枚ずつ宣言し、即解決せず declaredBursts へ積む。
+        // 他のアタック時効果等がすべて終わった後に applyDeclaredBursts が宣言順で1枚ずつ解決する
+        if (action.count === "any") {
+            const isDeclarable = (cardId: string): boolean => isMatch(cardId) && canDeclareHandIgnoredBurst(state, owner, cardId)
+            if (chosenCardIndex !== undefined) {
+                const cardId = player.hand[chosenCardIndex]
+                if (cardId !== undefined && isDeclarable(cardId)) {
+                    declareHandIgnoredBurst(state, owner, cardId)
+                    const nextAction = { ...action, confirmed: true as const }
+                    const restIndices: number[] = []
+                    for (let i = 0; i < player.hand.length; i++) if (isDeclarable(player.hand[i]!)) restIndices.push(i)
+                    if (restIndices.length === 0) return
+                    if (state.pendingChoice) {
+                        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: nextAction, actorPid: owner }])
+                        return
+                    }
+                    requestCardChoice(state, owner, `${sourceName}：発動するバーストを持つカードを選んでください（選ばずに終了できます）`, "hand", restIndices, true, nextAction, self, true)
+                }
+                return
+            }
+            const declarableIndices = indices.filter((i) => canDeclareHandIgnoredBurst(state, owner, player.hand[i]!))
+            if (declarableIndices.length === 0) {
+                if (!action.confirmed) log(state, `${sourceName}：手札に発動できるバーストがなかった。`)
+                return
+            }
+            if (state.interactiveTargets) {
+                requestCardChoice(state, owner, `${sourceName}：発動するバーストを持つカードを選んでください（選ばずに終了できます）`, "hand", declarableIndices, true, { ...action, confirmed: true }, self, true)
+                return
+            }
+            // 非対話：手札の先頭から順に発動できるバーストをすべて宣言する
+            const cardIds = declarableIndices.map((i) => player.hand[i]!)
+            for (const cardId of cardIds) {
+                if (!player.hand.includes(cardId)) continue
+                declareHandIgnoredBurst(state, owner, cardId)
+                if (state.pendingChoice) {
+                    pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: { ...action, confirmed: true }, actorPid: owner }])
+                    return
+                }
+            }
+            return
+        }
         if (indices.length === 0) {
             log(state, `${sourceName}：手札に発動できるバーストがなかった。`)
             return

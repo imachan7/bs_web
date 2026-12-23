@@ -1973,6 +1973,7 @@
      3
     ],
     "scope": "self",
+    "match": "soku",
     "phase": "attack",
     "turn": "own"
    }
@@ -4714,6 +4715,7 @@
      2
     ],
     "scope": "anyField",
+    "match": "soku",
     "phase": "attack",
     "turn": "own"
    }

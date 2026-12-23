@@ -16,7 +16,7 @@ import type {
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
-import { effectiveBp } from "./bp"
+import { countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
@@ -190,8 +190,8 @@ export function spiritHasLabeledKeyword(
     for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
-            // openedBy / keywordRevealCostAs の keyword 欄は保持ラベルではない（#1563）
-            if (effect.kind === "openedBy" || effect.kind === "keywordRevealCostAs") continue
+            // openedBy / keywordRevealCostAs / keywordRevealCostMod の keyword 欄は保持ラベルではない（#1563）
+            if (effect.kind === "openedBy" || effect.kind === "keywordRevealCostAs" || effect.kind === "keywordRevealCostMod") continue
             // kind:"keyword" の宣言レコードも levels 付きで拾う（Lv2書きの宣言はLv1では「持たない」）
             // keywordRevealCount／Rest／SummonRefreshed の keyword は対象のキーワードで、保持ラベルではない（§4.2）
             if (effect.kind === "keywordRevealCount" || effect.kind === "keywordRevealRest" || effect.kind === "keywordSummonRefreshed") continue
@@ -215,6 +215,71 @@ export function spiritHasKeywordOrLabel(board: Board, ownerPid: PlayerId, inst: 
     // 「【X】を持つ」は効果で得たキーワードを含める（2026-09-25 ユーザー決定）。ラベル付きも継続の付与を見る
     if (!LABELED_KEYWORDS.has(keyword)) return spiritHasKeyword(board, ownerPid, inst, keyword)
     return spiritHasLabeledKeyword(board, ownerPid, inst, keyword) || (!instEffectsSuppressed(inst) && continuousKeywordGrantCount(board, ownerPid, inst, keyword) > 0)
+}
+
+// KEYWORD_REGISTRY 上のラベルとは別の派生効果名を持つエントリの表示名（《神速封印》等は keyword:"fuuin" だが効果名に「神速」を含む。Q6154・Q6171・Q6173）
+function derivedKeywordLabel(effect: EffectDef): string | undefined {
+    if (effect.kind === "flashSummonFromHand" && effect.keyword === "fuuin") return "神速封印"
+    if (effect.kind === "triggered" && effect.trigger === "onDeploy" && effect.keyword === "fuuin") return "星座封印"
+    return undefined
+}
+
+// 効果名（キーワード名）に query を含む効果を持つか（BS38 F10：Q6154・Q6171・Q6173）。
+// KEYWORD_REGISTRY の表示名一致（【神速】【ソウル神速】【烈神速】【雷神速】等、付与込み）と、
+// fuuin 派生（《神速封印》等。通常《封印》とは区別）の両方を見る
+export function spiritHasKeywordNameContaining(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    query: string,
+): boolean {
+    if (instEffectsSuppressed(inst) || query.length === 0) return false
+    for (const k of Object.keys(KEYWORD_REGISTRY) as Keyword[]) {
+        if (KEYWORD_REGISTRY[k].label.includes(query) && spiritHasKeywordOrLabel(board, ownerPid, inst, k)) return true
+    }
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+        const level = currentLevel(src).level
+        for (const effect of card(src.cardId).effects) {
+            const label = derivedKeywordLabel(effect)
+            if (label === undefined || !label.includes(query)) continue
+            if (!effectActiveAtLevel((effect as { levels?: number[] | null }).levels ?? null, level)) continue
+            if (!combinedGateOk(board, ownerPid, src, effect as { whileCombined?: WhileCombined }, inst)) continue
+            if (!combinedBraveEntryOk(src, effect)) continue
+            if (effect.kind === "flashSummonFromHand" && effect.condition?.soulCoreIn !== undefined && !soulCoreInZone(board, ownerPid, effect.condition.soulCoreIn)) continue
+            return true
+        }
+    }
+    return false
+}
+
+// カード（手札・手元など場に出る前）が効果名に query を含む効果を持つか（Q6239：「神速」→【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》等。BS39-023-1）
+export function cardHasKeywordNameContaining(
+    board: Board | undefined,
+    pid: PlayerId | undefined,
+    c: CardData,
+    query: string,
+): boolean {
+    if (query.length === 0) return false
+    for (const k of Object.keys(KEYWORD_REGISTRY) as Keyword[]) {
+        if (!KEYWORD_REGISTRY[k].label.includes(query)) continue
+        const staticHit = c.effects.some((e) => {
+            if ((e as { keyword?: Keyword }).keyword !== k) return false
+            if (e.kind === "flashSummonFromHand" && e.condition?.soulCoreIn !== undefined && board !== undefined && pid !== undefined && !soulCoreInZone(board, pid, e.condition.soulCoreIn)) return false
+            return true
+        })
+        if (staticHit) return true
+        if (board !== undefined && pid !== undefined) {
+            if (hasHandKeywordGrant(board, pid, c, k)) return true
+            if ((board.players[pid].tempHandKeywordGrants ?? []).some((g) => g.cardId === c.cardId && g.keyword === k)) return true
+        }
+    }
+    for (const effect of c.effects) {
+        const label = derivedKeywordLabel(effect)
+        if (label === undefined || !label.includes(query)) continue
+        if (effect.kind === "flashSummonFromHand" && effect.condition?.soulCoreIn !== undefined && board !== undefined && pid !== undefined && !soulCoreInZone(board, pid, effect.condition.soulCoreIn)) continue
+        return true
+    }
+    return false
 }
 
 // 場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
@@ -286,6 +351,29 @@ export function kidoColorsOf(board: Board, ownerPid: PlayerId, inst: CardInstanc
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "keywordGrant" || effect.keyword !== "kido") continue
+            if (effect.lentOnly && !isVirtualSource(source)) continue
+            if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue
+            if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
+            if (effect.phase && board.phase !== effect.phase) continue
+            if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+            if (!keywordGrantTargetMatches(board, ownerPid, source, effect, inst)) continue
+            noteCoverage(effect, "keywordGrant")
+            for (const c of effect.colors ?? []) colors.add(c)
+        }
+    }
+    return [...colors]
+}
+
+// 継続付与（keywordGrant keyword:"spiritSoul"）で得た【スピリットソウル】の色（P16-13）。
+// 印刷分は kind:"symbolWhenSummoning" が別に数えるので、ここは付与分だけ。同色の重複付与は1つに数える
+export function grantedSpiritSoulColors(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
+    if (instEffectsSuppressed(inst)) return []
+    const colors = new Set<Color>()
+    for (const source of effectSources(board, ownerPid)) {
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "keywordGrant" || effect.keyword !== "spiritSoul") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue
             if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
@@ -447,6 +535,30 @@ export function familiesSuppressed(board: Board, inst: CardInstance): boolean {
     return false
 }
 
+// flashSummonFromHand.condition.count を Board 上で数える（F12・BSC28-X05-1）
+function countFlashSummonCounter(
+    board: Board,
+    pid: PlayerId,
+    counter: NonNullable<Extract<EffectDef, { kind: "flashSummonFromHand" }>["condition"]>["count"] & {},
+): number | null {
+    switch (counter.side) {
+        case "own":
+        case "any": {
+            const filter = counter.spirits
+            const owners: PlayerId[] = counter.side === "own" ? [pid] : [pid, pid === "p1" ? "p2" : "p1"]
+            return owners.reduce(
+                (n, owner) => n + countSpiritsWeighted(board, pid, owner, (s) => matchesTarget(board, owner, s, filter), undefined, filter),
+                0,
+            )
+        }
+        default: {
+            const _exhaustive: never = counter.side
+            unknownCondition("flashSummonFromHand.condition.count", _exhaustive)
+            return null
+        }
+    }
+}
+
 // kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
 export function flashSummonFromHandConditionMet(
     board: Board,
@@ -465,6 +577,10 @@ export function flashSummonFromHandConditionMet(
     if (family !== undefined && !me.trashCards.some((id) => cardHasFamily(board, pid, card(id), family))) return false
     if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
     if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
+    if (c.count !== undefined) {
+        const n = countFlashSummonCounter(board, pid, c.count)
+        if (n === null || n < c.atLeast) return false
+    }
     return true
 }
 

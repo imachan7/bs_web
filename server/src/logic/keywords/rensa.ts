@@ -1,6 +1,25 @@
-// 【連鎖】の節の印（markRensa）と、節を発揮したことの誘発（ownKeywordActivated）
-import type { CardInstance, Color, EffectAction, GameState, PlayerId } from "../../type"
+// 【連鎖】の節の印（markRensa）、連鎖開始時のシンボル数スナップショット（applyRensaSymbolSnapshot）、節を発揮したことの誘発（ownKeywordActivated）
+import type { CardInstance, Color, EffectAction, GameState, PlayerId, SymbolMark } from "../../type"
+import { countSymbols } from "../../../../shared/rules/symbols"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+
+const RENSA_SYMBOLS: readonly SymbolMark[] = ["red", "purple", "green", "white", "yellow", "blue", "ultimate"]
+
+// Q6267：2段以上の【連鎖】の開始時点の自分の各色・究極シンボル数を控え、配下の if（rensa:true）へ引数で運ぶ。
+// 1段目の解決中に増減したシンボルを2段目以降の条件判定に含めない
+export function applyRensaSymbolSnapshot(state: GameState, owner: PlayerId, actions: EffectAction[]): EffectAction[] {
+    const snapshot: Partial<Record<SymbolMark, number>> = {}
+    for (const mark of RENSA_SYMBOLS) {
+        snapshot[mark] = countSymbols(state.players[owner], [mark])
+    }
+    const attach = (action: EffectAction): EffectAction => {
+        if (action.type === "if" && action.rensa === true && action.rensaSymbolSnapshot === undefined) {
+            return { ...action, rensaSymbolSnapshot: snapshot }
+        }
+        return action
+    }
+    return actions.map(attach)
+}
 
 // 【連鎖】の節の中のアクションすべてに rensa を付ける。選択待ちで中断しても、再開用の action（{...action}）が印を運ぶ。
 // 古の魔王城（Q23568）が、解決中の対象選択を【連鎖】の部分と見分けるのに読む

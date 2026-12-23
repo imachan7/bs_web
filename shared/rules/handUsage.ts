@@ -5,6 +5,8 @@ import { deckCountOf } from "../board"
 import { card } from "../cardDb"
 import {
     canCastMagicBySoulCoreOnly,
+    canPayNexusCostByMill,
+    canPaySummonCostByHandDiscard,
     cantSummonByCostDenial,
     currentSummonCost,
     effectiveCost,
@@ -20,7 +22,9 @@ import {
 import { handBurstEffectDenial } from "../handBurstEffect"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
+import { kourinCheck } from "./kourin"
 import { oppReservePayAllowance } from "./oppReservePay"
+import { minCostWithSummonPrelude, summonPreludeSpecs } from "./summonPrelude"
 import {
     checkHandFlashTimingError,
     checkMainTimingError,
@@ -36,6 +40,7 @@ import {
     flashHandSummonKind,
     flashSummonPayableInstanceIds,
     handCardBanned,
+    handSizeOf,
     isMagicCard,
     magicColorBanned,
     magicEffectsOf,
@@ -43,11 +48,14 @@ import {
     minLevelCores,
     onlyUsableDenial,
     ownHandKeyword,
+    sokuPayableInstanceIds,
+    payAssistCandidates,
     timedFlashLocked,
     timedMagicLocked,
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
+import { flashSummonCostAs, isFlashFreeSummon } from "./flashSummon"
 
 export type HandUsageOption =
     | {
@@ -111,17 +119,58 @@ export type HandUsageOption =
           minNeed: number
           action: Extract<GameAction, { type: "handSwapWithField" }>
       }
+    | {
+          kind: "kourin"
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost: number
+          need: number
+          minNeed: number
+          candidateIds: string[]
+          action: Extract<GameAction, { type: "kourin" }>
+      }
 
 export interface HandUsageContext {
     fieldCores?: number
-    summonConditionUnmet?: boolean
     pendingChoice?: boolean
+}
+
+export type HandUseDenialOp =
+    | { kind: "summon"; mode: SummonMode; optionalCost?: number }
+    | { kind: "magic"; timing: "main" | "flash" }
+
+// viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions が共用するキー
+export function handUseDenialKey(zone: "hand" | "tegamoto", index: number, op: HandUseDenialOp): string {
+    if (op.kind === "magic") return `${zone}:${index}:magic:${op.timing}`
+    const modePart = op.mode.kind === "flashSummon" ? `flashSummon:${op.mode.effectId}` : op.mode.kind
+    return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}`
+}
+
+// 「コストNとして召喚できる」を一緒に選べる召喚の方式。コストを払う方式だけで、通常の召喚はこの外で扱う
+// （BSC29-021。Q26205：《神速封印》も含む。【ソウル神速】【烈神速】は召喚コストを払わない方式なので、選んでも変わらない）。
+// 方式そのものがコストを決めているとき（【雷神速】のコスト4）は重ねない
+export function modeTakesOptionalCost(board: Board, pid: PlayerId, cardData: CardData, mode: SummonMode): boolean {
+    return mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonCostAs(board, pid, cardData) === undefined && !isFlashFreeSummon(board, pid, cardData.cardId))
+}
+
+// どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
+export function handUseDenialReason(board: Board, zone: "hand" | "tegamoto", index: number): string | null {
+    const prefix = `${zone}:${index}:`
+    return Object.entries(board.handUseDenials ?? {}).find(([key]) => key.startsWith(prefix))?.[1] ?? null
 }
 
 function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto"): number {
     const player = board.players[pid]
     const flashKind = flashHandSummonKind(board, pid, cardData.cardId, zone)
-    if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData) === 0) return 0
+    if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData) === 0) {
+        const aliasIds = sokuPayableInstanceIds(board, pid, "shinsokuName")
+        if (aliasIds.size === 0) return 0
+        return [...battlers(player), ...player.field.nexuses]
+            .filter((i) => aliasIds.has(i.instanceId))
+            .reduce((sum, i) => sum + i.cores, 0)
+    }
     const allowed = flashSummonPayableInstanceIds(board, pid, cardData.cardId, zone)
     return [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
@@ -166,7 +215,14 @@ function buildSummonOption(
     const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
     const isSoulSoku = mode.kind === "soulSoku"
     const soulSokuSurcharge = isSoulSoku ? summonSurcharge(board, pid, m) : 0
-    const soulSokuReady = isSoulSoku && soulInReserve
+    const shinsokuAliasIds = isSoulSoku ? sokuPayableInstanceIds(board, pid, "shinsokuName") : null
+    const soulOnAlias = isSoulSoku && player.soulCore?.zone === "instance" && shinsokuAliasIds!.has(player.soulCore.instanceId)
+    const soulSokuAliasCores = isSoulSoku
+        ? [...battlers(player), ...player.field.nexuses]
+              .filter((i) => shinsokuAliasIds!.has(i.instanceId))
+              .reduce((sum, i) => sum + i.cores, 0)
+        : 0
+    const soulSokuReady = isSoulSoku && (soulInReserve || soulOnAlias)
     const flashSummonable = mode.kind !== "normal"
 
     const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
@@ -174,10 +230,12 @@ function buildSummonOption(
     const need = cost + minLvCores
     const millSpec = reserveOnlyLabel === undefined && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
-    const minCostWithMill =
-        maxMill > 0
-            ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
-            : cost
+    const hasPrelude = !isSoulSoku && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
+    const minCostWithMill = hasPrelude
+        ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
+        : maxMill > 0
+          ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
+          : cost
     const soulReserveDiscount = !isSoulSoku && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
     const soulAnyDiscount =
         !isSoulSoku && (soulInReserve || player.soulCore?.zone === "instance")
@@ -189,14 +247,28 @@ function buildSummonOption(
         myMainFree || (inFlash && !flashLocked && (flashSummonable || extras.swapReady))
             ? null
             : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
+    const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "summon", mode, ...(optionalCost !== undefined ? { optionalCost } : {}) })] ?? null
     const denial =
         pendingDenial ??
-        (ctx?.summonConditionUnmet ? "召喚条件を満たしていません" : null) ??
         onlyUsableDenial(board, pid, cardId) ??
         cantSummonByCostDenial(board, pid, m, "hand", optionalCost !== undefined ? currentSummonCost(board, pid, m, "hand", optionalCost) : undefined) ??
-        timingDenial
+        timingDenial ??
+        serverDenial
 
     const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    const handDiscardMax =
+        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
+            ? Math.min(minCostWithMill, Math.max(0, handSizeOf(player) - (isHand ? 1 : 0)))
+            : 0
+    const nexusMillMax =
+        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
+            ? minCostWithMill
+            : 0
+    const assistMax =
+        reserveOnlyLabel === undefined && !isSoulSoku
+            ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
+            : 0
+    const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + nexusMillMax + assistMax)
     // リザーブ固定（#1756）は通常コアだけで足りるときだけ使える（[ソウルコア]は通常召喚側で選ぶ）
     const usable =
         denial === null &&
@@ -205,19 +277,21 @@ function buildSummonOption(
             : mode.kind === "resshinsoku" ||
               extras.altReady ||
               (isSoulSoku
-                  ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
-                  : reserve >= minNeedWithMill - soulReserveDiscount - oppPayMax))
+                  ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
+                  : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
     const usableField =
         reserveOnlyLabel === undefined &&
         denial === null &&
         !usable &&
         (isSoulSoku
-            ? soulSokuReady && reserve - 1 >= minLvCores && reserve - 1 + fieldCores >= soulSokuSurcharge + minLvCores
-            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - oppPayMax)
+            ? soulSokuReady &&
+              reserve + soulSokuAliasCores - 1 >= minLvCores &&
+              reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
+            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
 
     return {
         kind: "summon",
-        label: optionalCost !== undefined ? `コスト${optionalCost}として召喚する` : m.type === "nexus" ? "配置する" : (modeDef?.label ?? "召喚する"),
+        label: optionalCost !== undefined ? (modeDef !== undefined ? `${modeDef.label}（コスト${optionalCost}）` : `コスト${optionalCost}として召喚する`) : m.type === "nexus" ? "配置する" : (modeDef?.label ?? "召喚する"),
         denial,
         usable,
         usableField,
@@ -297,7 +371,8 @@ function buildMagicOptions(
               (hasFlashMagic ? null : "このマジックはフラッシュタイミングで使用できません")
             : checkMainTimingError(board, pid) ??
               (hasMainMagic || hasFlashMagic || m.type === "magic" ? null : "このマジックはメインステップでは使用できません")
-        const denial = commonDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial
+        const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "magic", timing: spec.timing })] ?? null
+        const denial = commonDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial ?? serverDenial
         const usable =
             denial === null && (reserve >= magicCost || (soulCoreOnlyReady && normalRes >= soulSurcharge))
         const usableField = denial === null && !usable && reserve + fieldCores >= magicCost
@@ -357,10 +432,16 @@ export function handUsageOptions(
                 ),
             )
         }
-        for (const optCost of optionalSummonCosts(board, m)) {
+        for (const optCost of optionalSummonCosts(board, pid, m)) {
             options.push(
                 buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, optCost),
             )
+            for (const modeDef of modeDefs) {
+                if (!modeTakesOptionalCost(board, pid, m, modeDef.mode)) continue
+                options.push(
+                    buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, optCost, modeDef),
+                )
+            }
         }
     }
 
@@ -464,6 +545,28 @@ export function handUsageOptions(
             need: 0,
             minNeed: 0,
             action: { type: "handSwapWithField", handIndex, effectId: handSwap.id },
+        })
+    }
+
+    // 6. 《煌臨》（kind:"kourin"）
+    const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : m.effects.find((e) => e.kind === "kourin")
+    if (kourinEff && kourinEff.kind === "kourin") {
+        const checked = kourinCheck(board, pid, handIndex)
+        const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
+        const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
+        options.push({
+            kind: "kourin",
+            label: "煌臨",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            candidateIds,
+            action: { type: "kourin", handIndex, targetInstanceId: candidateIds[0] ?? "" },
         })
     }
 

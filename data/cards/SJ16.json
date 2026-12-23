@@ -1,0 +1,1639 @@
+[
+  {
+    "cardId": "SJ16-01",
+    "name": "紅き神馬エグゼシード・レッド",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "神皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置き、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "SJ16-01-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SJ16-01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "any",
+            "includeUltimate": true
+          },
+          "allowRedesignate": true,
+          "then": [
+            {
+              "type": "atBattleEnd",
+              "onlyIfBlocked": true,
+              "action": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "lifeCrush",
+                    "dest": "reserve",
+                    "count": 1
+                  },
+                  {
+                    "type": "draw",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ16-01-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 10000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-02",
+    "name": "ゲイル・フェニックス・ピーコック",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のスピリットに置く。\nLv1･Lv2【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2『このスピリットのアタック時』\nバトル終了時、ターンに1回、このスピリットは回復する。\nLv2『このスピリットのアタック時』\n相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "SJ16-02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2
+        }
+      },
+      {
+        "id": "SJ16-02-e2",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SJ16-02-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "oncePerTurn": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "SJ16-02-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-03",
+    "name": "鳥獣魔神",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "異魔神",
+      "爪鳥",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\nこのスピリットのコア1個につき、BP5000以下の相手のスピリット1体を破壊する。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\nボイドからコア1個を自分の合体スピリットに置き、相手のスピリット1体を疲労させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "SJ16-03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": "selfCores",
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      },
+      {
+        "id": "SJ16-03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "exhaust",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-04",
+    "name": "ゲイルロードウィンド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\n《封印時》その後、疲労状態の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "SJ16-04-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-05",
+    "name": "最強ボスザル アラシ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+10000する。\nLv2･Lv3\nこのスピリットは破壊されない。\n【封印時】\nLv3『このスピリットのアタック時』\nBP20000以下の相手のスピリット1体を破壊できる。",
+    "effects": [
+      {
+        "id": "SJ16-05-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 10000
+        }
+      },
+      {
+        "id": "SJ16-05-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "indestructible"
+        }
+      },
+      {
+        "id": "SJ16-05-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 20000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-06",
+    "name": "河童の可愛太郎",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、自分のスピリットの[ソウルコア]を他の自分のスピリットに移動させることができる。\nそうしたとき、[ソウルコア]が置かれた自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "SJ16-06-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveSoulCore",
+              "from": "field",
+              "to": "instance",
+              "destKind": "spirit",
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "lastTarget": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-07",
+    "name": "緋の鳥ゲイル・フェニックス・イグナ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2『このスピリットのアタック時』\nターンに1回、系統：「神皇」/「十冠」を持つ自分のスピリット1体を回復させる。\nLv2『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SJ16-07-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SJ16-07-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": [
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SJ16-07-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-08",
+    "name": "赤き騎士チキンナイト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2･Lv3『自分のメインステップ』\n自分の手札にある[緋の鳥ゲイル・フェニックス・イグナ]を召喚するとき、そのコストを-1する。",
+    "effects": [
+      {
+        "id": "SJ16-08-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "SJ16-08-e2",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "amount": -1,
+        "cardName": "緋の鳥ゲイル・フェニックス・イグナ",
+        "side": "own",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "fromHandOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-09",
+    "name": "翠の神馬エグゼシード・グリーン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、相手はバーストを発動できない。\nLv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "SJ16-09-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SJ16-09-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker",
+          "ownBattler": {
+            "family": [
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SJ16-09-e3",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-10",
+    "name": "緑の獣戦士コレオン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2『自分のメインステップ』\n自分の手札にある[翠の神馬エグゼシード・グリーン]を召喚するとき、そのコストを-1する。",
+    "effects": [
+      {
+        "id": "SJ16-10-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "SJ16-10-e2",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2
+        ],
+        "amount": -1,
+        "cardName": "翠の神馬エグゼシード・グリーン",
+        "side": "own",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "fromHandOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-11",
+    "name": "全魔神",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト3以上\n【右合体時】『このスピリットのアタック時』\n相手のデッキを上から1枚破棄できる。\nこの効果でスピリットカードが破棄されたとき、このスピリットはブロックされない。\n左合体条件：コスト3以上\n【左合体時】『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体をデッキの上に戻すことで、自分はデッキから1枚ドローする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 3
+      },
+      "right": {
+        "minCost": 3
+      }
+    },
+    "effects": [
+      {
+        "id": "SJ16-11-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ],
+                "duration": "battle",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ16-11-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckTop",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-12",
+    "name": "二頭魔神",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト5以上\n【右合体時】【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復する。\n左合体条件：コスト5以上\n【左合体時】『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置くことで、自分のトラッシュにあるネクサスカード1枚を、コストを支払わずに配置できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "SJ16-12-e1",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 1,
+        "levels": null,
+        "whileCombined": "right"
+      },
+      {
+        "id": "SJ16-12-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      },
+      {
+        "id": "SJ16-12-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "from": [
+              "spirit"
+            ],
+            "count": 1,
+            "to": "reserve"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "placeNexus",
+            "count": 1,
+            "pick": {
+              "cardType": "nexus"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-13",
+    "name": "アルティメット・ストライクヴルム・レオ",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "光導",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 14000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 20000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック/ブロック時』\nUトリガーがヒットしたとき、このターンの間、自分のアルティメット1体の究極シンボルを2つにする。\nUトリガー後、自分のライフが3以下なら、さらに、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、ターンに1回、自分のアルティメット1体を回復させる。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "effects": [
+      {
+        "id": "SJ16-13-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "ultimate",
+                  "count": 2
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ],
+          "xu": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "then": {
+                "type": "uTrigger",
+                "count": 1,
+                "hit": [
+                  {
+                    "type": "if",
+                    "oncePerTurn": "SJ16-13-xu",
+                    "then": {
+                      "type": "refresh",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ16-13-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "ultimate",
+                  "count": 2
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ],
+          "xu": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "then": {
+                "type": "uTrigger",
+                "count": 1,
+                "hit": [
+                  {
+                    "type": "if",
+                    "oncePerTurn": "SJ16-13-xu",
+                    "then": {
+                      "type": "refresh",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "SJ16-14",
+    "name": "アルティメット・ドラゴニック・タウラス",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "光導",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【WUトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、このアルティメットに赤のシンボル1つを追加する。\n【ダブルヒット】：Uトリガーが2回ヒットしたら、さらに、相手のスピリット1体を指定してアタックできる。\nブロックした相手のスピリットとシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個を相手のリザーブに置く。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "effects": [
+      {
+        "id": "SJ16-14-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "red",
+                  "count": 1,
+                  "countCounter": "uTriggerHits"
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": "all",
+              "actions": [
+                {
+                  "type": "directAttack",
+                  "constraint": {
+                    "type": "canDirectAttack",
+                    "targetFilter": "any"
+                  },
+                  "then": [
+                    {
+                      "type": "timedEffect",
+                      "content": [
+                        {
+                          "type": "grantTrigger",
+                          "trigger": "onBlocked",
+                          "targetFilter": {
+                            "kinds": [
+                              "spirit"
+                            ]
+                          },
+                          "action": {
+                            "type": "lifeCoresBySymbolDiff",
+                            "dest": "reserve"
+                          }
+                        }
+                      ],
+                      "duration": "battle",
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "SJ16-15",
+    "name": "アルティメット・キャンサード",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "新生",
+      "光導",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 13000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 23000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は、ブロックするならスピリット2体か、アルティメット2体でないとブロックできない。\nこのアルティメットがブロックされたとき、どれか1体とだけバトルする。\n【クリティカルヒット】：ヒットしたカードがスピリットカードなら、さらに、このアルティメットのアタックによって相手のライフを減らしたとき、相手のライフのコア2個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の緑スピリット1体以上",
+    "effects": [
+      {
+        "id": "SJ16-15-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "blockRequiresCount",
+                  "spiritCount": 2,
+                  "ultimateCount": 2
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cardType": "spirit"
+              },
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "content": [
+                    {
+                      "type": "grantTrigger",
+                      "trigger": "onLifeDealt",
+                      "battleRole": "attacker",
+                      "action": {
+                        "type": "lifeCrush",
+                        "count": 2,
+                        "dest": "reserve"
+                      }
+                    }
+                  ],
+                  "duration": "battle",
+                  "target": "self"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "green"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "SJ16-16",
+    "name": "壬馬皇エグゼシュバーン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 12,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4『このスピリットの召喚時』\nこのターンの間、このスピリットを最高Lvとして扱う。\nLv1･Lv2･Lv3･Lv4『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\n【封印時】\nLv2･Lv3･Lv4『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊することで、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SJ16-16-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "level",
+              "max": true
+            }
+          ],
+          "duration": "turn",
+          "target": "self"
+        }
+      },
+      {
+        "id": "SJ16-16-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "SJ16-16-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": "selfBp",
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  }
+]

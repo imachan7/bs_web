@@ -11,7 +11,7 @@ const RESTART_HAND = 2
 // 場のカード1個体が、デッキへ戻すカードとして何を残すか（トークンは残さない・分身は元のカード）
 function cardsOfInstance(inst: CardInstance): string[] {
     const own = leavesNothingBehind(inst) ? [] : [inst.bunshinOf ?? inst.cardId]
-    return [...own, ...(inst.underCards ?? [])]
+    return [...own, ...(inst.underCards ?? []), ...(inst.kourinOrigins ?? [])]
 }
 
 // 除外ゾーン（excludedCards）とライフのコアは動かさない。
@@ -46,6 +46,7 @@ export function restartGame(state: GameState): void {
         p.reserve = RESTART_RESERVE
         p.trashCores = 0
         p.deckSideCores = 0
+        p.deckSideToReserveCores = 0
         p.soulCore = null
         p.turnVirtualInstances = []
         p.battleVirtualInstances = []
@@ -72,7 +73,7 @@ export function restartGame(state: GameState): void {
     for (const k of [
         "extraStepAfterAttackUsed", "extraMainStep", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "endTurnPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid",
-        "magicIdsUsedThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
+        "magicIdsUsedThisTurn", "summonsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
         "ownSpiritDestroyedByBattleThisTurn", "spiritVanishedThisTurn", "oppSpiritRemovedByEffectThisTurn",
         "ownSpiritDestroyedByOwnEffectColors", "ownSpiritWithOnDestroyDestroyedByOwnEffect", "selfSummonCostUsedNames",
         "millCountThisTurnBrave", "activatedUsedBattle", "declaredBursts", "pendingBurstDestroyQueue",

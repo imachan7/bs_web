@@ -349,12 +349,12 @@ console.log('=== BS08マンゴース：fieldEvent"opponentDrew".repeatPerCount�
     assert(recovered2 === 1, "対照実験：相手のドローが1枚なら回復するのも1体だけ")
 }
 
-console.log("=== BS08聖なる柱状彫刻：fieldEvent.optional（ownLifeDamaged、「できる」の発動確認） ===")
+console.log("=== BS08聖なる柱状彫刻：fieldEvent.optional（ownLifeLost、「できる」の発動確認） ===")
 {
     const pillar = findByEffect(
-        (e) => e["kind"] === "fieldEvent" && e["event"] === "ownLifeDamaged" && e["optional"] === true,
+        (e, c) => c.cardId === "BS08-059" && e["kind"] === "fieldEvent" && e["event"] === "ownLifeLost" && e["optional"] === true,
     )
-    const entry = entryOf(pillar, (e) => e["kind"] === "fieldEvent" && e["event"] === "ownLifeDamaged")
+    const entry = entryOf(pillar, (e) => e["kind"] === "fieldEvent" && e["event"] === "ownLifeLost")
     const level = (entry["levels"] as number[])[0]!
     const tenshoCard = CARDS.find((c) => c.type === "spirit" && c.cardId !== pillar.cardId && (c.effects ?? []).some((e) => e["kind"] === "keyword" && e["keyword"] === "tensho"))!
     const attackerCard = FILLER

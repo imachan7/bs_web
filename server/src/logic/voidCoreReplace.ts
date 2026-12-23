@@ -79,7 +79,7 @@ export function finishReplacedLifeLoss(state: GameState, actorPid: PlayerId, tak
     fireFieldEventTriggers(state, actorPid, "ownLifeLost", undefined, undefined, undefined, undefined, {
         lifeReduced: taken,
         lifeLossByNoOwnBurst: true,
-        lifeLossCause: { pid: actorPid, kind: "effect" },
+        lifeLossCause: { pid: actorPid, kind: "effect", sourceType: undefined },
     })
 }
 

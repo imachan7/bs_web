@@ -58,7 +58,7 @@ for (const empty of [false, true]) {
     })
 }
 
-// 処理順を変えた所：sequence の中の moveCards の lowerCostThanEventTarget（破壊されたスピリットのコスト未満）
+// 処理順を変えた所：sequence の中の moveCards の costVsEventTarget:"lower"（破壊されたスピリットのコスト未満）
 for (const lower of [true, false]) {
     console.log(`=== 067-1：${lower ? "コスト3（破壊された4より低い）のスピリットは召喚できる" : "コスト4（同じコスト）は召喚せず破棄する"} ===`)
     const top = lower ? GREEN_SPIRIT_3 : GREEN_SPIRIT_4

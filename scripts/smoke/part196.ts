@@ -21,6 +21,7 @@ interface CardRow {
     cost?: number
     colors?: string[]
     family?: string[]
+    team?: string[]
     effects?: Record<string, unknown>[]
     levels?: { cores: number; bp: number }[]
 }
@@ -117,12 +118,14 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const wantColors = typeof colorFilter === "string" ? [colorFilter] : Array.isArray(colorFilter) ? (colorFilter as string[]) : []
             const wantKeyword = entry["keywordFilter"] as string | undefined
             // filter（TargetFilter。BS22-X06）は系統・コスト下限だけ読む（合体していないことは、ここでは合体させないので常に満たす）
-            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean } | undefined
+            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean; team?: string } | undefined
             const fltFams = typeof flt?.family === "string" ? [flt.family] : (flt?.family ?? [])
             const grantee = CARDS.find(
                 (c) =>
                     c.type === "spirit" &&
                     c.cardId !== src.cardId &&
+                    // 付与元がいないときに何も起きないことも見るので、同じ誘発を自分で持つ個体は選ばない
+                    (flt?.team === undefined || ((c.team ?? []).includes(flt.team) && !(c.effects ?? []).some((e2) => e2["trigger"] === trigger))) &&
                     (flt?.hasSpiritSoul !== true || c.effect.includes("【スピリットソウル：")) &&
                     (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
                     (wantName === undefined || c.name.includes(wantName)) &&

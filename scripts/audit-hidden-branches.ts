@@ -59,6 +59,8 @@ const KNOWN_BRANCHES: Record<string, string> = {
     "BS32-053|summon|ソウルコア|BS32-053-e1": SOUL_REASON,
     "BS33-031|summon|ソウルコア|BS33-031-e1": SOUL_REASON,
     "BS34-026|summon|ソウルコア|BS34-026-e1": SOUL_REASON,
+    "BS39-025|summon|ソウルコア|BS39-025-e1a": SOUL_REASON,
+    "BS39-025|summon|ソウルコア|BS39-025-e1b": SOUL_REASON,
     "BSC22-X01|summon|ソウルコア|BSC22-X01-e2": SOUL_REASON,
     "PX15-02|summon|ソウルコア|PX15-02-e2": SOUL_REASON,
 }

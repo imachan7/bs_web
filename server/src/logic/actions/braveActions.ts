@@ -5,8 +5,8 @@ import type { ActionHandler } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
-import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
+import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, hostAvailableImajinSlots, hostsOf, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
+import { detachImajinOneSideByEffect, flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineLimitFor, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
@@ -194,7 +194,11 @@ export function combineOwnBraveHostIds(
     action: Extract<EffectAction, { type: "combineOwnBrave" }>,
     self: CardInstance | null,
 ): string[] {
-    const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
+    const hostOpts = {
+        hostKinds: action.hostKinds,
+        hostUncombinedOnly: action.hostUncombinedOnly,
+        ...(action.imajinEmptySlotOnly === true ? { braveInstanceId: brave.instanceId } : {}),
+    }
     const raw = braveCombineCandidates(state, owner, brave.cardId, hostOpts).filter((id) => id !== brave.instanceId)
     if (action.hostFilter === undefined) return raw
     const resolved = normalizeFilter({ state, owner, self } as Parameters<typeof normalizeFilter>[0], { filter: action.hostFilter })
@@ -317,7 +321,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
             player.field.combinedBraves.find((sp) => sp.instanceId === action.chosenBraveInstanceId)
         const host = battlers(player).find((sp) => sp.instanceId === targetInstanceId)
         if (brave && host) {
-            if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave, action.selfBrave === true)
+            if (brave.braveCombined === true && action.imajinEmptySlotOnly !== true) unlinkCombinedBrave(state, owner, brave, action.selfBrave === true)
             attachBrave(state, owner, host, brave)
             recordTargets(state, [host.instanceId])
         }
@@ -420,7 +424,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
         log(state, `${sourceName}：合体させられるスピリット/アルティメットがいなかった。`)
         return
     }
-    if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave)
+    if (brave.braveCombined === true && action.imajinEmptySlotOnly !== true) unlinkCombinedBrave(state, owner, brave)
     attachBrave(state, owner, host, brave)
     recordTargets(state, [host.instanceId])
 }
@@ -745,7 +749,9 @@ const detachBraveHandler: ActionHandler<"detachBrave"> = (ctx, action) => {
 
     // 合体先選択の中断から再開（027：「自分のスピリット1体に合体できる」の応答）
     if (action.detachedBraveInstanceId !== undefined) {
-        const brave = player.field.spirits.find((sp) => sp.instanceId === action.detachedBraveInstanceId)
+        const brave =
+            player.field.spirits.find((sp) => sp.instanceId === action.detachedBraveInstanceId) ??
+            player.field.combinedBraves.find((b) => b.instanceId === action.detachedBraveInstanceId)
         if (!brave) return
         if (targetInstanceId !== undefined) {
             const host = battlers(player).find((sp) => sp.instanceId === targetInstanceId)
@@ -786,15 +792,24 @@ const detachBraveHandler: ActionHandler<"detachBrave"> = (ctx, action) => {
         log(state, `${sourceName}：対象がいなかった。`)
         return
     }
-    detachBraveByEffect(state, owner, host, brave)
+    const oneSideImajin =
+        action.combineToChosenSpirit === true && isImajinBrave(brave.cardId) && hostsOf(player, brave).length >= 2
+    if (oneSideImajin) {
+        if (!detachImajinOneSideByEffect(state, owner, host, brave)) return
+    } else {
+        detachBraveByEffect(state, owner, host, brave)
+        if ((host.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) return
+    }
 
     if (action.combineToChosenSpirit) {
-        const combineCandidates = braveCombineCandidates(state, owner, brave.cardId)
+        const combineCandidates = braveCombineCandidates(state, owner, brave.cardId, { braveInstanceId: brave.instanceId })
         if (combineCandidates.length > 0 && state.interactiveTargets) {
             suspend(state, {
                 pid: owner,
                 kind: "target",
-                prompt: `${sourceName}：分離した${getCard(brave.cardId).name}を合体させるスピリットを選んでください（選ばない場合はスピリット状態のままにします）`,
+                prompt: oneSideImajin
+                    ? `${sourceName}：分離した${getCard(brave.cardId).name}を合体させるスピリットを選んでください（選ばない場合は分離したままにします）`
+                    : `${sourceName}：分離した${getCard(brave.cardId).name}を合体させるスピリットを選んでください（選ばない場合はスピリット状態のままにします）`,
                 candidates: combineCandidates,
                 optional: true,
                 resolveOnSkip: true,
@@ -803,7 +818,7 @@ const detachBraveHandler: ActionHandler<"detachBrave"> = (ctx, action) => {
             })
             return
         }
-        // 非対話：合体先を選ばせず、分離したスピリット状態のままにする（bravesOnly召喚の非対話フォールバックと同じ簡略化）
+        // 非対話：合体先を選ばせず、分離したままにする（bravesOnly召喚の非対話フォールバックと同じ簡略化）
     }
     if (action.thenRefreshHost) {
         refreshSpirit(state, owner, host, srcType)
@@ -870,6 +885,7 @@ const swapCombinedHostHandler: ActionHandler<"swapCombinedHost"> = (ctx, action)
             if (isImajinBrave(brave.cardId)) {
                 if (ref.slot !== "left" && ref.slot !== "right") return false
                 if ((self.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) return false
+                if (!hostAvailableImajinSlots(self, [ref.slot]).includes(ref.slot)) return false
                 if (matchingImajinSlots(state, owner, self, brave.cardId, [ref.slot]).length === 0) return false
             } else {
                 if (!matchesBraveCondition(state, owner, self, brave.cardId)) return false

@@ -2,19 +2,21 @@
 import type { CardInstance, Phase, PlayerId, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
 import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
+import { instIsKourin } from "./kourin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
+import { inDateRange, type DateRange } from "./dateRange"
 import { matchesTarget } from "./targetFilter"
 
 // condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
-// kind を問わず軸名で読むのは次の4軸だけ：selfHasSoulCore（F1・F26）／soulCoreIn（F5）／
-// selfLinedUp（N9）／braveBothSlots。条件がこの1軸だけの kind 群（keyword・keywordGrant・
+// kind を問わず軸名で読むのは次の5軸だけ：selfHasSoulCore（F1・F26）／soulCoreIn（F5）／
+// selfLinedUp（N9）／braveBothSlots／dateRange（実世界の月日。誘発・ステップ・継続効果のどれでもここで止まる）。条件がこの1軸だけの kind 群（keyword・keywordGrant・
 // effectGrant・bpEqualizeFamily・costDelta 等の { selfHasSoulCore } のみ、trashReturnAtStep 等の
 // { soulCoreIn } のみ）は、判定をここ1か所が担う。3軸以上の条件を持つ kind は型ごとの判定関数が
 // 別にあり、そちらでも同名軸を見るが、同じ判定の二重確認になるだけ。
@@ -35,6 +37,10 @@ export function entryConditionMet(
     if ("soulCoreIn" in condition) {
         const spec = (condition as { soulCoreIn?: SoulCoreZoneCond }).soulCoreIn
         if (spec !== undefined && !soulCoreInZone(board, pid, spec)) return false
+    }
+    if ("dateRange" in condition) {
+        const range = (condition as { dateRange?: DateRange }).dateRange
+        if (range !== undefined && !inDateRange(board.matchDate, range)) return false
     }
     if ("selfLinedUp" in condition) {
         if (!source.linedUpUntilAttackEnd) return false
@@ -57,6 +63,7 @@ export function entryActive(
         levels: number[] | null
         whileInTegamoto?: true
         whileCombined?: WhileCombined
+        whileKourin?: true
         kind?: string
         trigger?: string
         phaseTurn?: { phase?: Phase; turn?: TurnSide }
@@ -74,6 +81,7 @@ export function entryActive(
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host)) return false
+    if (effect.whileKourin === true && !instIsKourin(source)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
     if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
@@ -109,6 +117,10 @@ export function combinedGateOk(
     host?: CardInstance,
 ): boolean {
     const wc = effect.whileCombined
+    if (inst.lentImajinSide !== undefined) {
+        if (!lentSideMatches(wc, inst.lentImajinSide)) return false
+        return host === undefined || host.instanceId === inst.lentImajinHostId
+    }
     if (wc === undefined) return true
     if (wc === "left" || wc === "right") {
         if (host !== undefined && host.instanceId !== inst.instanceId) {
@@ -132,11 +144,11 @@ export function effectActiveOnBoard(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { levels: number[] | null; whileCombined?: WhileCombined; kind?: string; trigger?: string; condition?: unknown },
+    effect: { levels: number[] | null; whileCombined?: WhileCombined; whileKourin?: true; kind?: string; trigger?: string; condition?: unknown },
     level: number,
     host?: CardInstance,
 ): boolean {
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && entryConditionMet(board, pid, inst, effect.condition)
+    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && (effect.whileKourin !== true || instIsKourin(inst)) && entryConditionMet(board, pid, inst, effect.condition)
 }
 
 const combinedUsableInFlight = new Set<string>()
@@ -191,12 +203,12 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "trashReturnOnOwnSpiritDestroyed",
     "trashReturnOnShoraiSummon",
     "trashReturnOnOwnBurstActivated",
+    "trashReturnOnBattleWon",
     "trashSummonAtEndStep",
     "trashSummonOnNameSummoned",
     "handDrawStepBonus",
     "freeSummonFromHand",
     "freeSummonFromHandOnDiscarded",
-    "freeSummonFromHandOnLifeDamaged",
     "freeSummonFromHandOnOwnDeckMill",
     "freeSummonFromHandOnOwnSummoned",
     "extraStepAfterAttackStep",

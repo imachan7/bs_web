@@ -33,6 +33,7 @@ export const FIELD_EVENTS = [
     "opponentHandAdded", // 持ち主から見て相手の手札にカードが加えられたとき（notifyHandGainedから発火。犬人マードック／英雄の喪失）
     "anyHandAdded", // 両陣営どちらかの手札にカードが加えられたとき（ドローステップ含む・notifyHandGainedから両フィールドへ発火。eventInfo.gainerPid＝増えた側、eventInfo.handCountAfter＝増えた後の手札枚数。N3・BS35-X06）
     "opponentHandReduced", // 持ち主から見て相手の手札からカードが離れたとき（queueHandReduced→fireQueuedHandReduced から発火。結果として枚数が減っていなくても・手札の使用でも発火：Q6301・Q6302。BS39-X06）
+    "ownHandDiscardedByEffect", // お互いの効果によって自分の手札が破棄されたとき（notifyHandDiscardedByEffect から発火。カードの使用・召喚・配置等は含まない。BS38-065）
     "ownSpiritCoresRemovedByOpponent", // 自分のスピリット上のコアが相手の効果でリザーブ/トラッシュへ置かれたとき（eventCount=影響を受けた自分のスピリット数。極光の大地）
     "ownSpiritSummoned", // 自分のフィールドにスピリットが召喚されたとき（doSummonの召喚時効果・転召の解決後に発火）。**self には召喚されたスピリットが渡る**（selfOverride）ため、maxBpFromSelf で「召喚されたスピリットのBP以下」を表現できる（BS04七龍帝の玉座Lv2／鋼葉の樹林Lv2）
     "anySpiritSummoned", // 両陣営どちらかのスピリットが召喚されたとき、両者のフィールド発生源から発火（ownSpiritSummoned と同じ地点・同じ eventInfo。self には召喚されたスピリットが渡る。subjectSide で召喚された側を絞る）
@@ -80,12 +81,14 @@ export const FIELD_EVENTS = [
     "ownSpiritRefreshed", // 自分のスピリットが回復したとき、持ち主のフィールド発生源から発火（refreshSpiritの唯一の入口から。**self には回復したスピリットが渡る**）。subjectFilter.excludeSelf と組み合わせて「[カード名]以外の」を表現する（BS13-024武神獣ディアル・ユキムラLv2）
     "anySpiritRefreshed", // 両陣営どちらかのスピリットが回復したとき、**両者の**フィールド発生源から発火する（anySpiritAttackedと同じ形。subjectSideで主体の陣営を絞る。selfには回復したスピリットが渡る。eventInfo.refreshSourceTypeで回復元の効果種別が分かる＝refreshSourceTypeFilterの判定に使う。BS14-085賛美するパイプオルガンLv2：「スピリット/マジックの効果で回復した〜すべてを破壊する」）
     "opponentSummonEffectResolved", // 相手の『このスピリット/ブレイヴの召喚時』効果が**実際に解決された**後（単なる召喚では発火しない。kind:"triggered" trigger:"onSummon" が現在のレベルで有効な状態で1件でもあるときに発火する簡略化。任意発動の未発動・条件不一致まではここでは見分けない。BURST.md）
+    "opponentEffectSummoned", // 相手の効果によってスピリット/ブレイヴが召喚された後（BS39-009。fireSummonSequence からバースト判定へ渡す）
     "ownBurstSet", // 自分がバーストをセットしたとき（効果によるセットも含む。setBurst / setBurstFromHand の両方から発火）
     "opponentBurstSet", // 相手がバーストをセットしたとき
     "ownBurstDiscardedByOpponent", // セットしている自分のバーストが相手によって破棄されたとき（discardBurstOf から発火。self には破棄されたカードの仮想発生源が渡り、破棄された札は eventInfo.discardedCardIds。BS28-040・BS28-043）
     "ownBurstActivated", // 自分のバーストの解決がすべて終わった後。eventInfo.burstCost に発動したカードのコストを載せる
     "opponentBurstActivated", // 相手のバーストの解決がすべて終わった後（ownBurstActivated の鏡。バーストを発動した側の相手のフィールドへ発火。eventInfo.burstCost に発動したカードのコストを載せる。BS24-095）
     "ownKeywordActivated",
+    "anyFuuin", // 自分か相手の《封印》で[ソウルコア]がライフに置かれた後、両者のバースト判定へ渡す（PX16-01〜06。発火は keywords/fuuin.ts）
     "ownKeywordResolved", // 自分の【フレンド】【増食】のエントリの解決が終わったとき（残りの行き先まで済んだ後。1回目の「オープンできる」を断ったときは起こさない。#1567）。keywordActivatedFilter でキーワードを絞り、summonedOnly で「召喚したとき」だけに絞る。オープンした札・トラッシュに置かれた札は eventInfo で運ぶ。**self には発揮したスピリットが渡る**ので「このスピリットの【フレンド】で」は selfOnly で書く。その解決の途中で場に出た個体は発生源にならない（Q5952）
     "ownBunshinPlaced", // 自分の【分身】で分身スピリットが場に置かれたとき（召喚ではないので ownSpiritSummoned は起きない。Q789）。**self には置かれた分身スピリットが渡る**。BS23-019
     "opponentSpiritCoresToReserve", // 自分の効果（sourceTypes で種別を指定。省略時はスピリット/ブレイヴ）で、相手のスピリットのコアがリザーブに置かれたとき。**self にはコアを取られたスピリットが渡る**。取られた体ごとに発火する（BS22-058）
@@ -109,8 +112,10 @@ export const BURST_EVENTS = [
     "ownLifeDamaged", // 【自分のライフ減少後】原因を問わない（読み替えは burstCheck）
     "ownSpiritDestroyed", // 【相手による自分のスピリット破壊後】等
     "opponentSummonEffectResolved", // 【相手の『このスピリット/ブレイヴの召喚時』発揮後】
+    "opponentEffectSummoned", // 【相手の効果によってスピリット/ブレイヴが召喚された後】
     "anySpiritAttacked", // 【相手のスピリット/アルティメットのアタック後】（subjectSide で絞る）
     "opponentHandAdded", // 【相手の効果によって相手の手札が増えた後】
+    "anyFuuin", // 【自分か相手の《封印》後】封印した側がどちらでも発動できる（PX16-01〜06）
 ] as const
 export type BurstEvent = (typeof BURST_EVENTS)[number]
 
@@ -126,7 +131,7 @@ export const BURST_EVENT_AXES: Record<string, readonly BurstEvent[]> = {
     summonSourceTypes: ["opponentSummonEffectResolved"],
     subjectSide: ["ownSpiritDestroyed", "anySpiritAttacked"],
     subjectKinds: ["ownSpiritDestroyed", "anySpiritAttacked"],
-    byOpponentEffectOnly: ["ownSpiritDestroyed", "opponentHandAdded"],
+    byOpponentEffectOnly: ["ownSpiritDestroyed", "opponentHandAdded", "opponentEffectSummoned"],
     alsoOnVanishByOpponent: ["ownSpiritDestroyed"],
     destroyedColorFilter: ["ownSpiritDestroyed"],
     destroyedMinBp: ["ownSpiritDestroyed"],

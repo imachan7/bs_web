@@ -71,7 +71,7 @@ const exhaustHandler: ActionHandler<"exhaust"> = (ctx, action) => {
         action = { ...action, kindSwitch: "done", ...(ctx.chosenOption === KIND_SWITCH_ULTIMATE ? { filter: { ...action.filter, kinds: ["ultimate" as const] } } : {}) }
     }
     const scope = currentRecordScope(state)
-    const spirits = () => [...state.players.p1.field.spirits, ...state.players.p2.field.spirits]
+    const spirits = () => [...state.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...state.players.p2.field.spirits, ...state.players.p2.field.ultimates]
     const before = new Set(spirits().filter((s) => s.isRested).map((s) => s.instanceId))
     exhaustDepth++
     try {
@@ -501,7 +501,12 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
         log(state, `${sourceName}：ネクサスを疲労させられないため発動しなかった。`)
         return
     }
-    const candidates = targetableNexuses(state, owner, (n) => !n.isRested)
+    const filter = action.filter ? normalizeFilter(ctx, action) : undefined
+    if (filter === SELF_REQUIRED) {
+        log(state, `${sourceName}：疲労させる自分のネクサスの参照元がいなかった。`)
+        return
+    }
+    const candidates = targetableNexuses(state, owner, (n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId)))
     if (candidates.length === 0) {
         log(state, `${sourceName}：疲労させられる自分のネクサスがなかった。`)
         return

@@ -45,10 +45,10 @@ export function recordLifeLoss(state: GameState, pid: PlayerId, amount: number, 
         },
         amount,
     )
+    const actorPidForGuard = actorPidOverride ?? (sourceInstance ? ownerPidOfInstance(state, sourceInstance) : undefined) ?? state.currentEffectSource?.pid
+    if (actorPidForGuard) noteLifeGuardedDealt(state, { pid, amount, cause, actorPid: actorPidForGuard, sourceType, sourceInstance: sourceInstance ?? undefined }, amount)
     if (!sourceInstance) return
     addLifeDealt(sourceInstance, pid, amount)
-    const actorPid = actorPidOverride ?? ownerPidOfInstance(state, sourceInstance)
-    if (actorPid) noteLifeGuardedDealt(state, { pid, amount, cause, actorPid, sourceType: getCard(sourceInstance.cardId).type, sourceInstance }, amount)
 }
 
 // ライフ置換（コアが別の経路で動いた）のときだけ、グローバルな記録なしで累計だけ足す

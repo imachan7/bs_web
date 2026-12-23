@@ -1,4 +1,4 @@
-// 起動能力の発動条件（ActivatedCondition 全12軸）の判定（#1529 PR3）。
+// 起動能力の発動条件（ActivatedCondition 全13軸）の判定（#1529 PR3）。
 // サーバーの受理（RuleValidator.validateActivateAbility）とクライアントのボタン表示
 // （activation.ts の activatableAbilityOf）が同じこの関数を呼ぶ。以前はクライアントが
 // 5軸だけの部分判定を持ち、残り7軸は素通りだった（ボタンが出てサーバーに拒否される形）。
@@ -9,6 +9,8 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
+import { countSpiritsWeighted } from "./bp"
+import { matchesFamilyFilter } from "./keywordState"
 import { ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
 
@@ -52,6 +54,10 @@ export function activatedConditionDenial(
     }
     if ("ownTeamAtLeast" in cond) {
         return ownTeamAtLeast(board, pid, cond.ownTeamAtLeast, card(source.cardId).type) ? null : "条件となるチーム所属の自分のスピリットが足りません"
+    }
+    if ("ownFamilyCountAtLeast" in cond) {
+        const { family, count } = cond.ownFamilyCountAtLeast
+        return countSpiritsWeighted(board, pid, pid, (s) => matchesFamilyFilter(board, pid, s, family), card(source.cardId).type) >= count ? null : "条件となる系統の自分のスピリットが足りません"
     }
     if ("selfHasSoulCore" in cond) {
         return selfHasSoulCore(board, source) ? null : "このカードに[ソウルコア]が置かれていません"

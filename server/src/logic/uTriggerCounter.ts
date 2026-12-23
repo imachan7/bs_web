@@ -2,7 +2,7 @@
 import type { ActionRegistry } from "./actions/types"
 import type { CardData, CardInstance, CardPick, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { ActionCtx } from "./actions/types"
-import { getCard, log, pushResumeFrames } from "./GameState"
+import { findInstanceAnywhere, getCard, log, pushResumeFrames } from "./GameState"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectiveCost } from "../../../shared/cost"
 import { magicUseRestriction } from "./RuleValidator"
@@ -15,7 +15,7 @@ import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { resolveAction } from "./EffectModules"
 import { flushSummonBatch, startSummonBatch, summonFromHandFreeCandidateMatches } from "./summon"
 import { withCounterHitCost } from "./counterHitCost"
-import { currentLevel, effectSources, handCardBanned, isMagicCard } from "../../../shared/rules"
+import { currentLevel, effectSources, handCardBanned, instBaseCost, isMagicCard } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 
 type CounterEntry = Extract<EffectDef, { kind: "magic" }>
@@ -116,7 +116,7 @@ export function useTriggerCounter(ctx: ActionCtx, action: Extract<EffectAction, 
         log(state, `${player.name}は【トリガーカウンター】${card.name}を召喚する。`)
         startSummonBatch(state)
         const before = counterSummoned(state, opp, action.cardId).map((i) => i.instanceId)
-        const after: EffectAction = { type: "uTriggerCounterSummonAfter", cardId: action.cardId, before, ...(action.hitCardId !== undefined ? { hitCardId: action.hitCardId } : {}) }
+        const after: EffectAction = { type: "uTriggerCounterSummonAfter", cardId: action.cardId, before, ultimateInstanceId: action.ultimateInstanceId, ...(action.hitCardId !== undefined ? { hitCardId: action.hitCardId } : {}) }
         // 使うカードは選び終えているので、その手札の位置を選択済みとして渡す（同名が2枚あっても選ばせない）
         resolveAction(state, opp, null, counterSummon(card), undefined, card.colors, card.type, undefined, index, card.cardId)
         if (state.pendingChoice) pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: opp, action: after }])
@@ -157,7 +157,9 @@ function summonCounterAfter(ctx: ActionCtx, action: Extract<EffectAction, { type
     }
     noteCoverage(entry, "triggerCounterSummon")
     const hitCost = action.hitCardId === undefined ? undefined : getCard(action.hitCardId).cost
-    ctx.resolve({ type: "sequence", actions: [withCounterHitCost(entry.action, hitCost, action.hitCardId), { type: "summonBatchFlush" }] }, { self: summoned, sourceColors: card.colors, sourceType: card.type })
+    const attacker = findInstanceAnywhere(state, action.ultimateInstanceId)
+    const attackerCost = attacker ? instBaseCost(attacker) : 0
+    ctx.resolve({ type: "sequence", actions: [withCounterHitCost(entry.action, hitCost, action.hitCardId, attackerCost), { type: "summonBatchFlush" }] }, { self: summoned, sourceColors: card.colors, sourceType: card.type })
 }
 
 export const uTriggerCounterHandlers = { uTriggerCounterSummonAfter: summonCounterAfter } satisfies Partial<ActionRegistry>

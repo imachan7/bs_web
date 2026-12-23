@@ -3114,7 +3114,8 @@
      "rested": false
     },
     "cost": {
-     "millSelfOneMatching": {
+     "millOneMatching": {
+      "deck": "own",
       "color": "yellow",
       "cardType": "spirit",
       "thenHandIfNameIncludes": "ペンタン"

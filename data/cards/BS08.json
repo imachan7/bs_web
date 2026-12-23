@@ -2573,7 +2573,9 @@
   "effects": [
    {
     "id": "BS08-038-e1",
-    "kind": "freeSummonFromHandOnLifeDamaged",
+    "kind": "freeSummonFromHand",
+    "event": "ownLifeLost",
+    "cause": "any",
     "levels": null,
     "phaseTurn": {
      "phase": "attack",
@@ -4164,7 +4166,9 @@
    {
     "id": "BS08-059-e2",
     "kind": "fieldEvent",
-    "event": "ownLifeDamaged",
+    "event": "ownLifeLost",
+    "phase": "attack",
+    "turn": "opponent",
     "levels": [
      2
     ],
@@ -4363,6 +4367,7 @@
     ],
     "constraint": {
      "type": "noReductionBySummonCost",
+     "cardTypes": ["spirit"],
      "maxCost": 3
     }
    },

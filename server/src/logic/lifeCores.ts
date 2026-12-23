@@ -1,8 +1,8 @@
 // ライフのコアの出入り（#1498。十二神皇編【封印】の準備）
 // ライフからコアを外す入口はここ1つ。ライフに[ソウルコア]があるときの扱いは
 // 公式 Q988（【封印】で自分の[ソウルコア]を自分のライフに置く）・Q990・Q991・Q22727・Q22728 で決まる。
-import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
-import { hasGlobalConstraint } from "../../../shared/rules"
+import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
+import { activeConstraints, hasGlobalConstraint } from "../../../shared/rules"
 import { stampSoulCorePlaced } from "./soulCore"
 import { requestChoice } from "./targeting"
 
@@ -14,6 +14,20 @@ export function opponentLifeDamageToVoid(state: GameState, victimPid: PlayerId):
         if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === pid)) return false
         return true
     })
+}
+
+// 相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
+// source＝ライフを減らしたスピリット（持ち主つき）。lifeDamageToVoid の付与はそのスピリットのアタックにも効果にも効く。
+// ソウルコアは takeLifeCores の redirectedVoid でリザーブへ回る
+export function lifeCoresRedirectToVoid(state: GameState, victimPid: PlayerId, source: { pid: PlayerId; inst: CardInstance } | null): boolean {
+    if (opponentLifeDamageToVoid(state, victimPid)) return true
+    if (source === null || source.pid === victimPid) return false
+    return activeConstraints(state, source.pid, source.inst).some((c) => c.type === "lifeDamageToVoid")
+}
+
+// 効果の発生源がスピリットのときだけ、lifeCoresRedirectToVoid の source にする
+export function spiritLifeSource(pid: PlayerId, srcType: CardType | undefined, self: CardInstance | null): { pid: PlayerId; inst: CardInstance } | null {
+    return srcType === "spirit" && self ? { pid, inst: self } : null
 }
 
 // void＝元からボイドに置く効果（Q991：[ソウルコア]は置けない）。

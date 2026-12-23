@@ -28,13 +28,13 @@
         const note = document.getElementById("topbar-note")
         if (!note || !cardStore.loaded) return
         // 弾（BSnn）と構築済み（SDnn）の範囲を番号で並べて出す。BSC05 のような記号つきの商品は「ほか」にまとめる（文字順だと BSC05 が最後に来た）
-        // 配布カード1枚だけの番号（BS55-XX01 など）で範囲が伸びないよう、10枚以上ある商品だけ数える
+        // 配布カード1枚だけの番号（BS55-XX01 など）で範囲が伸びないよう、5枚以上ある商品だけ数える（SD36 は9枚）
         const counts = new Map<string, number>()
         for (const c of cardStore.cards) {
             const p = c.cardId.split("-")[0] ?? ""
             counts.set(p, (counts.get(p) ?? 0) + 1)
         }
-        const prefixes = [...counts].filter(([, n]) => n >= 10).map(([p]) => p)
+        const prefixes = [...counts].filter(([, n]) => n >= 5).map(([p]) => p)
         const range = (head: string): string => {
             const nums = prefixes.map((p) => p.match(new RegExp(`^${head}(\\d+)$`))?.[1]).filter((n): n is string => n !== undefined).sort((x, y) => Number(x) - Number(y))
             return nums.length === 0 ? "" : `${head}${nums[0]}〜${head}${nums[nums.length - 1]}`

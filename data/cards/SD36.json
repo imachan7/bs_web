@@ -1,0 +1,887 @@
+[
+  {
+    "cardId": "SD36-001",
+    "name": "バーゴイル",
+    "type": "ultimate",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "邪神",
+      "古竜",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4『このアルティメットの召喚時』\nBP5000以下の相手のスピリット1体を破壊する。\nまたは、ボイドからコア1個をこのアルティメットに置く。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "SD36-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP5000以下の相手のスピリット1体を破壊",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "ボイドからコア1個をこのアルティメットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD36-002",
+    "name": "ビートルゴン",
+    "type": "ultimate",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "邪神",
+      "殻人",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4『自分のメインステップ』\n自分がアルティメットカードを召喚するとき、このアルティメットをスピリットとして、召喚条件に数えられる。\nLv4『自分のメインステップ』\nこのアルティメットに赤シンボルと緑シンボル1つずつを追加する。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "SD36-002-e1",
+        "kind": "summonConditionUltimatesAsSpirits",
+        "levels": [
+          3,
+          4
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "selfOnly": true
+      },
+      {
+        "id": "SD36-002-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          4
+        ],
+        "target": "self",
+        "color": "red",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "SD36-002-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          4
+        ],
+        "target": "self",
+        "color": "green",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD36-003",
+    "name": "闇騎士ダスクドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "次代",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nLv3･Lv4･Lv5『このアルティメットのアタック/ブロック時』\n【ソウルドライブ】このアルティメットの[ソウルコア]を ゲームから除外すると、自分のアルティメットすべてを回復させる。\nLv4･Lv5『自分のアタックステップ』\n自分の赤/緑のアルティメットがアタックしている間、相手はバーストを発動できない。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "SD36-003-e1",
+        "kind": "constraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "SD36-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "removed"
+          },
+          "then": {
+            "type": "refresh",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD36-003-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "keyword": "soulDrive",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "removed"
+          },
+          "then": {
+            "type": "refresh",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        },
+        "eventTarget": "ignore"
+      },
+      {
+        "id": "SD36-003-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker",
+          "ownBattler": {
+            "kinds": [
+              "ultimate"
+            ],
+            "color": [
+              "red",
+              "green"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD36-004",
+    "name": "邪神官クリケッツ",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4『このアルティメットのアタック時』\n相手のスピリット1体を疲労させる。\nLv4『自分のターン』\n自分の赤/緑のスピリットの『このスピリットの召喚時』効果すべてを『このスピリットのアタック時』効果に変更する。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "SD36-004-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD36-004-e2",
+        "kind": "summonTriggersAsAttackGrant",
+        "levels": [
+          4
+        ],
+        "target": "ownAll",
+        "colors": [
+          "red",
+          "green"
+        ],
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "SD36-005",
+    "name": "邪神域",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "green",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのネクサスの色とシンボルは緑としても扱う。\nLv2\n自分がアルティメットカードを召喚するとき、このネクサスを疲労させることで、召喚条件を無視する。",
+    "effects": [
+      {
+        "id": "SD36-005-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "SD36-005-e2",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          2
+        ],
+        "exhaustSelf": true
+      }
+    ]
+  },
+  {
+    "cardId": "SD36-006",
+    "name": "イビルドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nさらに、コストの支払いに[ソウルコア]を使用していたら、BP4000以下の相手のスピリット1体を破壊する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "SD36-006-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 4000
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD36-006-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "side": "both",
+          "count": 1,
+          "duration": "turn",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD36-X01",
+    "name": "龍魔皇イビルフリード",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "次代",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット/アルティメット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚時』\nUトリガーがヒットしたとき、自分のトラッシュのコアすべてを、このアルティメットに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのアタック時』\nこのアルティメットのBP以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。",
+    "summonConditionText": "コスト1以上の自分のスピリット/アルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SD36-X01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "spirit",
+              "target": "self",
+              "count": "all",
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD36-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": "selfBp"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD36-X02",
+    "name": "獄炎の四魔卿ブラム・ザンド",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "ultimate",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "次代",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 16000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 21000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 26000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n【ソウルドライブ】このアルティメットの[ソウルコア]を ゲームから除外すると、相手のスピリットすべてを破壊する。\n次の『自分のスタートステップ』まで、相手は、スピリットカードを召喚できない。\nLv5『自分のアタックステップ』\nこのアルティメットの【ソウルドライブ】の効果発揮後、自分のアルティメットが持つ【ソウルドライブ】1つを発揮させる。\nこの効果はゲーム中に1回しか使えない。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "SD36-X02-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "removed"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "all": true
+              },
+              {
+                "type": "timedEffect",
+                "duration": "nextOwnStart",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "cantSummonByCostForPid",
+                      "cardTypes": [
+                        "spirit"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD36-X02-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "keywordActivatedFilter": "soulDrive",
+        "selfOnly": true,
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "levels": [
+          5
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "oncePerGameByName": true,
+        "action": {
+          "type": "fireSoulDrives",
+          "mode": "pick",
+          "count": 1,
+          "includeSelf": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD36-X03",
+    "name": "甲殻伯メタリフェル",
+    "type": "ultimate",
+    "colors": [
+      "green",
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "邪神",
+      "次代",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 17000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 5,
+        "cores": 6,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\n【Sバースト：相手の効果によって相手の手札が増えた後】\nBP合計20000まで相手のスピリットを好きなだけ破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット/アルティメット2体を指定する。\nそのスピリット/アルティメットは疲労し、次の相手のリフレッシュステップで回復できない。\n(Uトリガー：相手デッキの上から1枚をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "SD36-X03-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 20000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD36-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "designate",
+              "side": "opponent",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "nextRefresh",
+              "target": "lastTargets",
+              "content": [
+                {
+                  "type": "cantRefresh",
+                  "by": "step"
+                }
+              ]
+            },
+            {
+              "type": "exhaust",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

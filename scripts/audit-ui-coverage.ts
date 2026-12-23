@@ -62,6 +62,7 @@ const KNOWN_CLIENT_ACTION_GAPS: Record<string, string> = {
 const KNOWN_CLIENT_FIELD_GAPS: Record<string, string> = {
     braveFreeChoice: "無償合体召喚の使用確認の答えをクライアントが送らない（#1719）",
     sokuFreeChoice: "即時無償召喚の使用確認の答えをクライアントが送らない（#1719）",
+    conditionExhaustSourceId: "発生源の選択は汎用選択UIで答え、サーバーがこの欄に載せて召喚をやり直す。クライアントが最初から送る経路は不要（#1687）",
 }
 const KNOWN_AI_ACTION_GAPS: Record<string, string> = {
     useHandBurstEffect: "AIが手札バースト効果を列挙できない（#1718）",
@@ -115,7 +116,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     reviveConfirm: "generic", meisaiPay: "client", effectCostPay: "client",
     braveKeep: "client", braveKeepOrder: "generic", braveBattleContinue: "generic",
     coreDestination: "generic", blockBattlePick: "generic", renjinSecondBlocker: "client",
-    blockerDesignate: "client", blockExhaustPick: "generic", blockLifeSoulPick: "generic", blockDiscardPick: "generic",
+    blockerDesignate: "client", blockExhaustPick: "generic", blockLifeSoulPick: "generic", blockDiscardPick: "generic", summonConditionExhaustPick: "generic",
     attackEffectsToll: "generic", fushiSummon: "generic", spiritMillFreeSummon: "generic",
     triggerOrder: "client", extraStepChoice: "generic", distributeCores: "client",
     coreSpread: "client", provocationUse: "generic", deckMillNegate: "generic",

@@ -7,6 +7,7 @@
 import type { CardInstance, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed } from "./rules/coreGate"
+import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instMinLevelCores } from "./rules/level"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
@@ -66,7 +67,9 @@ export function blockRequiredCount(
     }
     // 期間つき版（Uトリガーのヒット効果で「このアタックの間だけ」掛かる BS24-066・BS24-067）
     for (const c of timedContentsOn(board, attackerInst)) {
-        if (c.type === "blockRequiresCount" && !isUltimate && c.count > required) required = c.count
+        if (c.type !== "blockRequiresCount") continue
+        const n = isUltimate ? c.ultimateCount : c.spiritCount
+        if (n > required) required = n
     }
     return required
 }
@@ -167,6 +170,40 @@ export function blockExhaustSpiritRequired(board: Board, attackerPid: PlayerId, 
     return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockExhaustSpirit")
 }
 
+// 制約 blockExhaustSpirit で疲労コストとして選べる自分のスピリット一覧。
+// 発生源の効果を受けない個体（【装甲】【超装甲】等）や疲労しない個体（異魔神ブレイヴ等）は選べない（Q11955）
+export function blockExhaustSpiritCandidates(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInstanceId: string,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): CardInstance[] {
+    if (!attackerInst) return []
+    const sources = activeConstraintsWithSource(board, attackerPid, attackerInst)
+        .filter((e) => e.constraint.type === "blockExhaustSpirit")
+        .map((e) => effectSources(board, attackerPid).find((s) => s.instanceId === e.sourceInstanceId))
+    if (sources.length === 0) return []
+    return board.players[blockerPid].field.spirits.filter((sp) => {
+        if (sp.instanceId === blockerInstanceId || sp.isRested) return false
+        return sources.every((source) => {
+            const cause: ExhaustCause = {
+                kind: "effect",
+                source: {
+                    actorPid: attackerPid,
+                    sourceType: source !== undefined ? card(source.cardId).type : undefined,
+                    sourceColors: source !== undefined ? instColors(source) : undefined,
+                    sourceInstanceId: source?.instanceId,
+                    sourceCardId: source?.cardId,
+                    extraSourceTypes: undefined,
+                    scope: "area",
+                },
+            }
+            return spiritExhaustDenial(board, blockerPid, sp, cause) === null && exhaustBoardResistance(board, blockerPid, sp, cause) === null
+        })
+    })
+}
+
 // 制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
 // 耐性の判定は発生源（付与したスピリット）で行うため、発生源の個体IDを運ぶ（BS37-X02 Q6066／SD34-010 Q16810・Q16811）
 export function blockSpiritCoreTolls(
@@ -236,7 +273,13 @@ export function canBlock(
     return (
         cantBlockReason(board, blockerPid, blockerInst, attackerPid, attackerInst, opts) ??
         // アタッカー側の制約（unblockableBy）
-        unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst)
+        unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst) ??
+        // 制約 blockExhaustSpirit：発生源の効果で疲労させられる回復スピリットが他にいなければブロックできない（RuleValidator と画面で共有。Q11955）
+        (attackerInst !== undefined &&
+        blockExhaustSpiritRequired(board, attackerPid, attackerInst) &&
+        blockExhaustSpiritCandidates(board, blockerPid, blockerInst.instanceId, attackerPid, attackerInst).length === 0
+            ? "疲労させるスピリットがいないためブロックできません"
+            : null)
     )
 }
 
@@ -425,4 +468,44 @@ export function designatedBlockerIds(board: Board, defenderPid: PlayerId, attack
             canBlock(board, defenderPid, sp, attackerPid, attacker, { ignoreRested: true }) === null
         )
     })
+}
+
+// 「可能なら必ずブロックする」義務の共通判定（期間つき timedContent mustBlock と常在 constraint mustBlock）。
+// designated＝その個体でしかブロックできない（期間つき。26RSD03-007）。
+// anyBlock＝ブロック自体が必須だが、ほかの回復スピリットでブロックしてもよい（常在。BSC26-041・Q12003）。
+// どちらも、いまその個体でブロックできるときだけ義務が掛かる。ブロックに追加の支払いが要る間は
+// 支払いが任意なので強制しない。サーバー（RuleValidator）と画面（infoPanels）の双方から呼ぶ
+export function mustBlockDuty(
+    board: Board,
+    defenderPid: PlayerId,
+): { designatedIds: string[]; anyBlockIds: string[] } {
+    const empty = { designatedIds: [], anyBlockIds: [] }
+    if (!board.battle) return empty
+    const attackerPid: PlayerId = defenderPid === "p1" ? "p2" : "p1"
+    const attacker = battlers(board.players[attackerPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
+    if (
+        blockPayCost(board, attackerPid, attacker) > 0 ||
+        blockReserveToTrashCount(board, attackerPid, attacker) > 0 ||
+        blockFieldCoreTollCount(board, attacker) > 0 ||
+        blockExhaustSpiritRequired(board, attackerPid, attacker) ||
+        blockSpiritCoreRequired(board, attackerPid, attacker)
+    ) {
+        return empty
+    }
+    const canBlockNow = (s: CardInstance): boolean =>
+        currentLevel(s).level >= 1 &&
+        !instCostCantAct(board, s) &&
+        canBlock(board, defenderPid, s, attackerPid, attacker) === null
+    const defenders = battlers(board.players[defenderPid])
+    return {
+        designatedIds: defenders
+            .filter((s) => timedContentsOn(board, s).some((c) => c.type === "mustBlock") && canBlockNow(s))
+            .map((s) => s.instanceId),
+        anyBlockIds: defenders
+            .filter(
+                (s) =>
+                    activeConstraints(board, defenderPid, s).some((c) => c.type === "mustBlock") && canBlockNow(s),
+            )
+            .map((s) => s.instanceId),
+    }
 }

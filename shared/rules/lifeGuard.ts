@@ -94,7 +94,9 @@ export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; 
                   ? (guardIndividual(g, q.sourceInstance)?.lifeDealtThisTurn?.[q.pid] ?? 0)
                   : g.per === "sourceWhileActive" && effect
                     ? (q.sourceInstance?.lifeDealtGuardedThisTurn?.[effect.id]?.[q.pid] ?? 0)
-                    : 0
+                    : g.per === "turnTotal" && effect
+                      ? (board.players[q.pid].lifeGuardTurnTotalUsed?.[effect.id] ?? 0)
+                      : 0
             max = Math.min(max, Math.max(0, g.max - dealt))
         }
         if (g.floor !== undefined) floor = Math.max(floor, g.floor)
@@ -114,15 +116,20 @@ export function noteLifeGuardTotal(board: Board, q: LifeLossQuery, dealt: number
 // per:"sourceWhileActive" の累計に足す。ライフが減る前の盤面でこの制限が効いていたかを見るので、呼び出し側が
 // 先に board のライフを減らしてあるときは、減らす前の値に戻して判定する（ライフが3以下になる減少そのものは数えない。Q24180）
 export function noteLifeGuardedDealt(board: Board, q: LifeLossQuery, dealt: number): void {
-    if (dealt <= 0 || !q.sourceInstance) return
+    if (dealt <= 0) return
     const player = board.players[q.pid]
     player.life += dealt
     try {
         for (const { guard, effect } of applyingEntries(board, q)) {
-            if (guard.per !== "sourceWhileActive" || !effect) continue
-            const byEffect = (q.sourceInstance.lifeDealtGuardedThisTurn ??= {})
-            const byPlayer = (byEffect[effect.id] ??= {})
-            byPlayer[q.pid] = (byPlayer[q.pid] ?? 0) + dealt
+            if (!effect) continue
+            if (guard.per === "sourceWhileActive" && q.sourceInstance) {
+                const byEffect = (q.sourceInstance.lifeDealtGuardedThisTurn ??= {})
+                const byPlayer = (byEffect[effect.id] ??= {})
+                byPlayer[q.pid] = (byPlayer[q.pid] ?? 0) + dealt
+            } else if (guard.per === "turnTotal") {
+                const byEffect = (player.lifeGuardTurnTotalUsed ??= {})
+                byEffect[effect.id] = (byEffect[effect.id] ?? 0) + dealt
+            }
         }
     } finally {
         player.life -= dealt

@@ -8,6 +8,7 @@ import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { handSwapWithFieldInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
+import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
 import battleFlow from "./battleFlow"
 import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
@@ -20,6 +21,7 @@ import cores from "./cores"
 import destroy from "./destroy"
 import drawDiscard from "./drawDiscard"
 import exhaustPrevent from "./exhaustPrevent"
+import summonPrelude from "./summonPrelude"
 import exhaustRefresh from "./exhaustRefresh"
 import swapRested from "./swapRested"
 import grant from "./grant"
@@ -65,10 +67,12 @@ import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
+import kourinHandlers from "../keywords/kourin"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
 import moveCoresFromSpirit from "./moveCoresFromSpirit"
+import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
@@ -83,6 +87,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...destroy,
     ...drawDiscard,
     ...exhaustPrevent,
+    ...summonPrelude,
     ...exhaustRefresh,
     ...swapRested,
     ...grant,
@@ -135,12 +140,15 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fireEffect,
     ...forcedBlock,
     ...underCards,
+    ...kourinHandlers,
     ...fieldMagic,
     ...extraTurn,
     ...returnAllToDeckBottom,
     ...moveCoresFromSpirit,
+    ...gainTegamotoImajinSide,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
+    handLifeGuardThenPay: handLifeGuardThenPayHandler,
 }
 
 export default ACTION_HANDLERS

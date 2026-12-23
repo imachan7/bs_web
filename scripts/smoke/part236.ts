@@ -15,7 +15,13 @@
 //   magicNegateTurnOverrideGrant 1件  BS09-077 アイスバーグ
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { millDeck, resolveMagic, tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged } from "../../server/src/logic/EffectModules"
+import { millDeck, resolveMagic, tryFreeSummonOnHandDiscard } from "../../server/src/logic/EffectModules"
+import { fireFieldEventTriggers } from "../../server/src/logic/fieldEventTriggers"
+
+// 自分のライフが相手のスピリットによって減ったあとの誘発（手札の「ライフが減ったとき召喚できる」を含む）
+function tryHandFreeSummonOnLifeDamaged(s: GameState, pid: PlayerId): void {
+    fireFieldEventTriggers(s, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: pid === "p1" ? "p2" : "p1", kind: "attack", sourceType: "spirit" } })
+}
 import { findBothSidesRedirectSource } from "../../server/src/logic/triggers"
 
 function base(seed: string, colors: { p1: string; p2: string } = { p1: "white", p2: "red" }): GameState {
