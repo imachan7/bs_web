@@ -39,7 +39,6 @@ import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { currentRecordScope, recordDestroyedCount, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost } from "./record"
-import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
 import { isTokenCard } from "../../../shared/cardDb"
@@ -325,7 +324,7 @@ function enterDestroyWaiting(
             : undefined
     const waiting: WaitingState =
         cause === "deplete"
-            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
+            ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
             : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
@@ -631,17 +630,16 @@ function suspendDestroyCommit(
     }])
 }
 
-// kind:"trashReturnOnOwnSpiritDestroyed"。同名は1ターン1回なので戻るのは1枚だけ。
+// kind:"trashReturnOnOwnSpiritDestroyed"。トラッシュに複数枚あれば1枚ずつ戻せる（任意）。
 // 「手札に戻せる」は任意なので持ち主に確認する（2026-10-11 ユーザー確認）。ほかの誘発の選択待ちより後に聞く
 function returnTrashOnOwnSpiritDestroyed(state: GameState, pid: PlayerId, families: string[]): void {
     const player = state.players[pid]
-    for (const cardId of player.trashCards) {
+    for (const cardId of [...player.trashCards]) {
         if (trashCardEffectsDisabled(state, cardId, pid)) continue
         const e = getCard(cardId).effects.find((x) => x.kind === "trashReturnOnOwnSpiritDestroyed")
         if (!e || e.kind !== "trashReturnOnOwnSpiritDestroyed" || !families.includes(e.familyFilter)) continue
-        if (isOnceNameUsed(state, pid, cardId, e.id)) continue
-        requestTrashReturn(state, pid, cardId, e.id)
-        return
+        noteCoverage(e, "trashReturnOnOwnSpiritDestroyed")
+        requestTrashReturn(state, pid, cardId)
     }
 }
 
@@ -679,6 +677,7 @@ function collectDestroyTriggers(
         ...(battlePartnerId !== undefined ? { battlePartnerId } : {}),
         vanilla: instIsVanilla(inst),
         vanishedByOpponent: inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true,
+        ...(inst.waiting?.kind === "vanish" ? { vanishEvent: inst.waiting.event } : {}),
         ...(byKagemushaEffect ? { byKagemushaEffect: true as const } : {}),
         byBattle,
         byBpCompare: destroyContextOf(inst)?.bpCompare === true,

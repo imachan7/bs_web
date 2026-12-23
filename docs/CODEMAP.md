@@ -1196,7 +1196,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreStepToLifeActive`（fn）：コアステップの「リザーブに置く1個」をライフに置くか（kind:"coreStepBonus".toLife。BS19-092）。
 - `placeCoresOnSpirit`（fn）：対象スピリットへ「効果で」コアを置く共通処理。coreBonus ぶんをボイドから追加する。ownerPid は inst の持ち主
 - `voidCoreToOwnTrash`（fn）：ボイドからコアcount個を直接、持ち主のトラッシュに置く。スピリット上のコアを取り除く処理ではないので checkExhaustOnCoreChange は呼ばない
-- `sweepLevelCostDepletion`（fn）：維持コア（Lv1に必要なコア数。Lvコスト上昇・Lv1コスト固定を反映した今の値）を下回った個体を、
+- `sweepLevelCostDepletion`（fn）：固定が外れた場合はコアを動かす各所の判定では拾えないので、プレイヤーに手番が戻る地点
 - `findSpiritAny`（fn）
 - `applyMagicBuffBonus`（fn）：マジックによる BP バフ（timedEffect の bp）が対象に適用された直後にフックし、条件を満たせば magicBuffBonus 分の BP+ を追加する。
 - `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
@@ -2121,7 +2121,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KourinOriginCountAsEffect`（型）
 - `KourinOriginDiscardedEffect`（型）
 - `findKourinOriginCountAsEffect`（fn）：破棄される前に「N枚分として扱う」効果（BS40-XX01-1）を探す。コストとしての破棄は対象外（BS40_PLAN_blue.md）
-- `notifyKourinOriginDiscarded`（fn）：破棄された後に発揮する煌臨元カード自身の効果（BS40-RV004-1）を派生として積む。コストとしての破棄も含む
+- `notifyKourinOriginDiscarded`（fn）：破棄された後に発揮する煌臨元カード自身の効果（BS40-RV004-1・BS41-RV003-1）を派生として積む。コストとしての破棄も含む
 
 ## server/src/logic/keywords/kyoshu.ts
 
