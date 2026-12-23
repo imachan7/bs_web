@@ -38,7 +38,7 @@ export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
     return braveStacks.get(card) ?? []
 }
 export interface CardStateEntry {
-    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten" | "kourin"
+    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten" | "kourin" | "under"
     label: string
     desc: string
     kourinOriginsOf?: string // 押すと煌臨元カードの一覧を開くスピリットの instanceId
@@ -58,7 +58,11 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
         badge.textContent = s.label
         if (s.kourinOriginsOf !== undefined) {
             badge.dataset.kourinOrigins = s.kourinOriginsOf
-            badge.dataset.short = s.label.replace("臨元", "")
+            badge.dataset.label = s.label.replace("臨元", "") // スマホは幅が狭いので「煌2」
+        }
+        if (s.kind === "under") {
+            badge.dataset.label = s.label
+            badge.dataset.short = s.label.replace("刃", "") // 一番小さい画面の相手側
         }
         wrap.appendChild(badge)
     }
@@ -823,19 +827,24 @@ export function fieldCardEl(
     const kourinOrigins = inst.kourinOrigins ?? []
     if (kourinOrigins.length > 0) {
         states.unshift({ kind: "kourin", label: `煌臨元${kourinOrigins.length}`, desc: `${kourinOrigins.map((id) => master(id).name).join("・")}（押すと一覧）`, kourinOriginsOf: inst.instanceId })
+        // 下に重なっているカードの端を2枚まで見せる（【煌臨中】＝煌臨元カードが1枚以上ある間。Q1041）
+        el.classList.add("has-kourin-under")
+        kourinOrigins.slice(0, 2).forEach((id, i) => {
+            const edge = document.createElement("div")
+            edge.className = `kourin-under kourin-under-${i + 1} ${master(id).colors[0] ?? ""}`
+            el.appendChild(edge)
+        })
+    }
+    // 【毒刃】などで下に裏向きで置いたカード。枚数だけ届く。煌臨元カードではない（Q1042）ので、端は見せず札だけにする
+    const under = inst.underCards?.length ?? inst.underCount ?? 0
+    if (under > 0) {
+        // 自分で自分の下に置くカード（placeUnderSelf）以外は、下に置かれるのは【毒刃】だけ
+        const label = JSON.stringify(m.effects).includes('"placeUnderSelf"') ? "裏" : "毒刃"
+        states.splice(kourinOrigins.length > 0 ? 1 : 0, 0, { kind: "under", label: `${label}${under}`, desc: `下に裏向きのカードが${under}枚（煌臨元カードではない）` })
     }
     if (states.length > 0) {
         cardStates.set(el, states)
         el.appendChild(stateBadgesEl(states))
-    }
-
-    // 下に裏向きで置いたカード。枚数（underCount）だけ届く
-    const under = inst.underCards?.length ?? inst.underCount ?? 0
-    if (under > 0) {
-        const badge = cornerBadge(`下 ${under}枚`, "#37474f")
-        badge.style.top = "auto"
-        badge.style.bottom = "-6px"
-        el.appendChild(badge)
     }
 
     attachCardArt(el, inst.cardId, m.name)
