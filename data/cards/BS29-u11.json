@@ -159,6 +159,7 @@
    }
   ],
   "braveConditionText": "コスト3以上のアルティメット",
+  "braveKind": "normal",
   "braveCondition": {
    "kind": "ultimate",
    "minCost": 3
@@ -244,6 +245,7 @@
    }
   ],
   "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveKind": "normal",
   "braveCondition": {
    "kind": [
     "spirit",
@@ -355,6 +357,7 @@
    }
   ],
   "braveConditionText": "コスト3以上のアルティメット",
+  "braveKind": "normal",
   "braveCondition": {
    "kind": "ultimate",
    "minCost": 3
@@ -434,6 +437,7 @@
    }
   ],
   "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveKind": "normal",
   "braveCondition": {
    "kind": [
     "spirit",

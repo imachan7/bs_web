@@ -147,6 +147,7 @@
       }
     ],
     "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveKind": "normal",
     "braveCondition": {
       "kind": [
         "spirit",
@@ -368,6 +369,7 @@
       }
     ],
     "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveKind": "normal",
     "braveCondition": {
       "kind": [
         "spirit",

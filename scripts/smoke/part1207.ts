@@ -154,7 +154,7 @@ console.log("=== 5. SJ14-10：Uトリガーがヒットしている間（アル�
     assert(bpGainOf(s, me) === 0, "ヒット前：+0")
     s.battle!.uTriggerHitters = [me.instanceId]
     assert(bpGainOf(s, me) === 8000, "ヒット後：+8000")
-    s.battle!.blockerInstanceId = null as never
+    s.battle = { ...s.battle!, blockerInstanceId: null }
     assert(bpGainOf(s, me) === 0, "ブロックしていなければ +0")
     const e1 = getCard(CLONE).effects.find((e) => e.id === "SJ14-10-e1")
     assert(e1?.kind === "triggered" && JSON.stringify(e1).includes("uTrigger") && !JSON.stringify(e1).includes("8000"), "Uトリガーを行う誘発は残り、BP+ は持たない")

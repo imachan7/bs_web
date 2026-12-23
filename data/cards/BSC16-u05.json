@@ -34,6 +34,7 @@
    }
   ],
   "braveConditionText": "詩姫",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "family": "詩姫"
@@ -94,6 +95,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -149,6 +151,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },

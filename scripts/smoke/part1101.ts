@@ -14,7 +14,7 @@ const crush = (id: string, trigger: string, n: number): object[] =>
     Array.from({ length: n }, (_, i) => ({ id: `${id}-e${i + 1}`, kind: "triggered", trigger, levels: null, action: { type: "lifeCrush", dest: "reserve", count: 1 } }))
 // 偽のアルティメット／スピリット。trigger のとき相手のライフを1減らす効果を n 件持つ（1回の発揮で同じ発生源が n 回減らす）
 const fake = (id: string, name: string, type: "ultimate" | "spirit", trigger: string, n: number): string => {
-    CARD_DB.set(id, { ...getCard(VAN), cardId: id, name, type, cost: type === "ultimate" ? 4 : 1, ...(type === "ultimate" ? { levels: lv } : {}), effects: crush(id, trigger, n) as never })
+    CARD_DB.set(id, { ...getCard(VAN), cardId: id, name, type, cost: type === "ultimate" ? 4 : 1, ...(type === "ultimate" ? { levels: lv } : {}), effects: crush(id, trigger, n) as never } as never)
     return id
 }
 const UA = fake("TEST-1101-A", "偽U甲", "ultimate", "onAttack", 2)

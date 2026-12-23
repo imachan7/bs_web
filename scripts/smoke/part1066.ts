@@ -17,7 +17,7 @@ const fakes: Record<string, Partial<ReturnType<typeof getCard>>> = {
     [RED_COST3]: { cost: 3, reduction: ["red"] },
     [ULT_COST3]: { cost: 3, reduction: ["ultimate"] },
 }
-for (const [id, patch] of Object.entries(fakes)) CARD_DB.set(id, { ...getCard(BASE), ...patch, cardId: id })
+for (const [id, patch] of Object.entries(fakes)) CARD_DB.set(id, { ...getCard(BASE), ...patch, cardId: id } as never)
 
 function field(spirits: string[]): GameState {
     const s = createGame("ult", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })

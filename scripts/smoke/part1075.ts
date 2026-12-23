@@ -10,7 +10,7 @@ const BASE = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ�
 const ULT = "TEST-K01" // BP5000 のアルティメット（偽）
 const HIGH = "TEST-K02" // BP5000 のスピリット（偽）
 const lv = (bp: number) => [{ level: 1, cores: 1, bp }, { level: 2, cores: 2, bp }, { level: 3, cores: 3, bp }]
-CARD_DB.set(ULT, { ...getCard(BASE), cardId: ULT, type: "ultimate", levels: lv(5000) })
+CARD_DB.set(ULT, { ...getCard(BASE), cardId: ULT, type: "ultimate", levels: lv(5000) } as never)
 CARD_DB.set(HIGH, { ...getCard(BASE), cardId: HIGH, levels: lv(5000) })
 
 function actionOf(cardId: string, kind: string): EffectAction {

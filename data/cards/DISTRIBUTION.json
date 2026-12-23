@@ -983,6 +983,7 @@
     "eventTarget": "use"
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -1389,6 +1390,7 @@
     "whileCombined": true
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -1462,6 +1464,7 @@
     "whileCombined": true
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -1536,6 +1539,7 @@
     "eventTarget": "use"
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }

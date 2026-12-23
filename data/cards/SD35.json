@@ -769,6 +769,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4

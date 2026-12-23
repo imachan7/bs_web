@@ -657,6 +657,7 @@
         "lentOnly": true
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -878,6 +879,7 @@
         "optional": false
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -968,6 +970,7 @@
         "optional": false
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }
@@ -1270,6 +1273,7 @@
         "optional": false
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }

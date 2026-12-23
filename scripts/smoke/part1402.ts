@@ -38,7 +38,7 @@ CARD_DB.set(TEST_DEFAULT_BURST, {
             action: { type: "draw", count: 1 },
         } as never,
     ],
-})
+} as never)
 // 場面用：配置時に相手1体を破壊するネクサス（選択待ちが出る）
 const TEST_DEPLOY_CHOICE = "TEST-1202-DEPLOY-CHOICE"
 CARD_DB.set(TEST_DEPLOY_CHOICE, {

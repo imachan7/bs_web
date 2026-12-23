@@ -2102,9 +2102,11 @@ button:active {
     gap: 2px;
 }
 
-/* カードから右側のコア操作の列へ移動するときに :hover が途切れない透明な橋 */
+/* カードから右側のコア操作の列へ移動するときに :hover が途切れない透明な橋（ネクサスは包みの .nexus-slot に付く） */
 .card:hover > .core-buttons::before,
-.card.gallery-hover > .core-buttons::before {
+.card.gallery-hover > .core-buttons::before,
+.nexus-slot:hover > .core-buttons::before,
+.nexus-slot.gallery-hover > .core-buttons::before {
     content: "";
     position: absolute;
     top: 0;

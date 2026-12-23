@@ -1,4 +1,5 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
+import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
@@ -50,7 +51,7 @@ import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
-import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isImajinBrave, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst } from "../../../shared/rules"
+import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst } from "../../../shared/rules"
 import { canExhaustNexus, exhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex } from "./EffectModules"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
@@ -336,7 +337,7 @@ function applyNexusRevive(
         return
     delete inst.waiting
     // 異魔神ブレイヴは疲労できないため回復状態で残る（Q583）
-    inst.isRested = !isImajinBrave(inst.cardId)
+    inst.isRested = restedByKind(inst.cardId, true)
     noteCoverage(effect, "reviveOnDestroy")
     log(
         state,
@@ -592,7 +593,7 @@ export function stayOnFieldRevived(state: GameState, ownerPid: PlayerId, inst: C
     // 印を消さないと、以後この個体は「疲労も回復もできず、破壊もされない」ままになる
     delete inst.waiting
     // 異魔神ブレイヴは疲労できないため回復状態で残る（Q583）
-    inst.isRested = isImajinBrave(inst.cardId) ? false : rested
+    inst.isRested = restedByKind(inst.cardId, rested)
     // 支払いでコアが維持コアを下回った場合は、待機解除の直後に消滅する
     // （cause:"deplete" は復活判定に入らないので再帰しない。BS09-063花の宮殿＝コア1個の個体）
     if (inst.cores < instMinLevelCores(inst)) {

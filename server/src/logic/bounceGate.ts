@@ -2,7 +2,7 @@
 //
 // 判定本体は shared/rules/bounceGate.ts（クライアントの pay 成立判定と共用。#1529）。
 // ここは解決中の効果の記録（currentEffectSource）を渡す薄い包みと、場に残る処理（副作用）だけ
-import { isImajinBrave } from "../../../shared/rules"
+import { restedByKind } from "../../../shared/rules/braveKind"
 import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
@@ -32,7 +32,7 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         if (effect.cost?.discardUnderOne === true && (target.underCards?.length ?? 0) < 1) continue
         noteCoverage(effect, "reviveOnDestroy")
         if (effect.cost?.discardUnderOne === true) trashUnderCards(state, ownerPid, target, 1)
-        if ("rested" in effect.revived) target.isRested = isImajinBrave(target.cardId) ? false : effect.revived.rested
+        if ("rested" in effect.revived) target.isRested = restedByKind(target.cardId, effect.revived.rested)
         const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
         log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、手札/デッキに戻る代わりに${stayed}。`)
         return true

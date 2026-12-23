@@ -264,10 +264,9 @@ export type MagicEntryDef = Extract<EffectDef, { kind: "magic" }>
 
 // 効果定義（kind による判別ユニオン）。
 // levels は発動するレベルの配列（null = レベル不問）。
-export interface CardData {
+interface CardBase {
     cardId: string
     name: string
-    type: CardType
     colors: Color[] // カードの色（単色なら要素1。多色は表記順。BS05-X19 聖皇ジークフリーデン＝["red","white"]）
     cost: number
     reduction: SymbolMark[] // 軽減シンボル（色の配列。長さ=軽減数。多色カードは混色になる）
@@ -286,16 +285,42 @@ export interface CardData {
     vanilla?: boolean // 効果を持たないカード（バニラ）かの記録（実行コードは未参照）
     onlyUsableBy?: string[] // 対戦画面のプレイヤー名がどれかと一致するときだけ使える（召喚・使用・配置・バースト。判定は shared/rules/onlyUsableBy.ts）
     effects: EffectDef[] // 構造化された効果（未対応の効果は含まれない）
-    // ---- type === "brave" のときだけ持つ（docs/design/BRAVE.md §2.2）----
-    braveLevels?: LevelDef[] // 合体状態のレベル表。bp は「合体時BP+」の加算値、cores は**合体スピリット上の**コア数で判定する。
-    // Lv1 の cores は 0（合体中のブレイヴはコアを持たないため。これで currentLevel が Lv0 に落ちない）
-    braveCondition?: BraveCondition // 合体条件（満たすスピリットにのみ合体できる）
-    braveSlots?: { left: BraveCondition; right: BraveCondition } // 異魔神ブレイヴの左右の合体条件。braveCondition とは併用しない。異魔神の判定はこれの有無のみで行う（Q29235）
-    braveConditionText?: string // 合体条件の原文テキスト（wiki 取り込み由来。UI は braveCondition から生成）
     // ---- type === "ultimate" のときだけ持つ（ULTIMATE.md §6）----
     summonCondition?: IfCond // 召喚の宣言時と効果による召喚の前に判定する。条件の数え方は IfCond の count と allOf／anyOf
     summonConditionText?: string // 召喚条件の原文テキスト（wiki 取り込み由来）
 }
+
+// ブレイヴの種類。種類が共通して持つ決まりは shared/rules/braveKind.ts の表に置き、カードの effects には書かない。
+// 系統「異魔神」からは決めない（系統を書き換えられても異魔神のまま。Q29235）
+export type BraveKind = "normal" | "imajin"
+
+// 種類ごとに要る欄を必須にし、書き忘れ・混在を型検査で止める（2026-12-23：枠の有無で種類を推し量っていて、
+// 枠を書き忘れた異魔神3枚が普通のブレイヴとして単体でアタックできた。#1937）
+interface BraveBase {
+    type: "brave"
+    braveLevels: LevelDef[] // 合体状態のレベル表。bp は「合体時BP+」の加算値、cores は**合体スピリット上の**コア数で判定する。
+    // Lv1 の cores は 0（合体中のブレイヴはコアを持たないため。これで currentLevel が Lv0 に落ちない）
+    braveConditionText?: string // 合体条件の原文テキスト（wiki 取り込み由来。UI は braveCondition から生成）
+}
+interface NormalBrave extends BraveBase {
+    braveKind: "normal"
+    braveCondition: BraveCondition // 合体条件（満たすスピリットにのみ合体できる）
+    braveSlots?: never
+}
+interface ImajinBrave extends BraveBase {
+    braveKind: "imajin"
+    braveSlots: { left: BraveCondition; right: BraveCondition } // 左右の合体条件
+    braveCondition?: never
+}
+interface NotBrave {
+    type: Exclude<CardType, "brave">
+    braveKind?: never
+    braveLevels?: never
+    braveCondition?: never
+    braveSlots?: never
+    braveConditionText?: never
+}
+export type CardData = CardBase & (NormalBrave | ImajinBrave | NotBrave)
 
 // ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 // （案A-outside・2026-10-05 ユーザー確定）。通常のコア操作では絶対に動かず、
@@ -310,10 +335,11 @@ export type SoulCoreLocation =
     | { zone: "life" } // 自分のライフ（【封印】。Q988）。ライフの数（life）に含まれ、通常のコアは life-1
 
 // バトル（アタック〜解決まで）の状態
+// 書き換えは logic/battler.ts の setBattler だけ（種類としてバトルできないものを入れないため）
 export interface BattleState {
-    attackerInstanceId: string
-    blockerInstanceId: string | null // **実際にバトルするブロッカー**。複数体ブロック（blockRequiresCount）でも1体しか入らない
-    coBlockerInstanceId?: string // 【連刃】で同時にバトルする2体目のブロッカー（BS31-X01）。無いバトルは1体ブロックで現行どおり
+    readonly attackerInstanceId: string
+    readonly blockerInstanceId: string | null // **実際にバトルするブロッカー**。複数体ブロック（blockRequiresCount）でも1体しか入らない
+    readonly coBlockerInstanceId?: string // 【連刃】で同時にバトルする2体目のブロッカー（BS31-X01）。無いバトルは1体ブロックで現行どおり
     renjin?: { sourceInstanceId: string; seq: number; sourceColors: Color[]; levels?: number[] } // 【連刃】の義務（action renjin が立てる）。バトル側に持つので、合体アタッカーが破壊されてブレイヴが残っても義務と比較は残る（Q5331）。seq は指定アタックとの後勝ち判定（Q943）。sourceColors は義務を受けない個体（装甲等）の判定用に発揮時の色を控える。levels 指定時は義務判定で発生源の現在Lvと照らす（Q18673）
     designatedBlockerIds?: string[] // BS31-004-1 でアタック側が指定したブロッカー（真・激突なら1体、連刃なら可能な限り2体）。宣言はこの個体に縛られ、疲労状態でもブロックできる。指定個体が全員ブロックできなくなったら指定は無いものとして通常の義務に戻る。防御側の画面にも出す（viewFor は battle をそのまま写す）
     directedSeq?: number // 指定アタックが最後に成立した順序（【連刃】との後勝ち判定 Q943。宣言型はアタック宣言時＝最小）

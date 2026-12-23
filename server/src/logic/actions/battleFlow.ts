@@ -1,5 +1,6 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { canTakeBattleRole, setBattler } from "../battler"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -256,18 +257,14 @@ const swapBattlerHandler: ActionHandler<"swapBattler"> = (ctx, action) => {
                 log(state, `${sourceName}：対象がいなかった。`)
                 return
             }
-            if (swapSide === "attacker") {
-                state.battle.attackerInstanceId = replacement.instanceId
-            } else {
-                state.battle.blockerInstanceId = replacement.instanceId
-            }
+            setBattler(state, owner, replacement, swapSide)
             log(state, `${sourceName}：バトル中のスピリットを${getCard(replacement.cardId).name}と入れ替えた。`)
             return
         }
         const restedOwn = targetableSpirits(
             state,
             owner,
-            (s) => s.isRested && s.instanceId !== currentBattlerId,
+            (s) => s.isRested && s.instanceId !== currentBattlerId && canTakeBattleRole(state, owner, s, swapSide),
         )
         if (state.interactiveTargets) {
             requestChoice(
@@ -290,11 +287,7 @@ const swapBattlerHandler: ActionHandler<"swapBattler"> = (ctx, action) => {
             log(state, `${sourceName}：入れ替えられる疲労状態のスピリットがいなかった。`)
             return
         }
-        if (swapSide === "attacker") {
-            state.battle.attackerInstanceId = best.instanceId
-        } else {
-            state.battle.blockerInstanceId = best.instanceId
-        }
+        setBattler(state, owner, best, swapSide)
         log(state, `${sourceName}：バトル中のスピリットを${getCard(best.cardId).name}と入れ替えた。`)
         return
 }

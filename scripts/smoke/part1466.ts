@@ -149,7 +149,7 @@ console.log("=== 4. N4（BS34-005 暴武将ゴウジン）：動かない場面�
         type: "ultimate",
         levels: [{ level: 3, cores: 1, bp: 1000 }],
         effects: [],
-    })
+    } as never)
     try {
         // 相手の一騎打は自分のゴウジンで変わらない（指定者は p1 のまま＝受け手）
         const s = game("1466-n4-opp", true)

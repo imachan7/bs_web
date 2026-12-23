@@ -246,6 +246,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `extraCombineAllowed`（fn）：このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
 - `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型）
 
+## shared/rules/braveKind.ts
+
+- `BraveKindRules`（型）
+- `braveKindRules`（fn）：ブレイヴ以外（種類の欄が無い）には種類による制限が無い
+- `restedByKind`（fn）：場に出す・合体元から離すときの疲労状態
+
 ## shared/rules/cantRefresh.ts
 
 - `RefreshPath`（型）
@@ -496,7 +502,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `IMAJIN_SLOT_LEFT`（const）
 - `IMAJIN_SLOT_RIGHT`（const）
-- `isImajinBrave`（fn）：異魔神かどうかは braveSlots の有無だけで決める（系統「異魔神」は見ない。Q29235）
+- `isImajinBrave`（fn）：異魔神かどうかはカードの braveKind で決める（系統「異魔神」は見ない。Q29235）
 - `imajinFreeSlots`（fn）：異魔神ブレイヴの空いている枠（1体目は左右両方、2体目は空いた側だけ。Q11853）
 - `hostAvailableImajinSlots`（fn）：ホスト側でまだ埋まっていない異魔神の枠（左右に1つずつ合体できるスピリット BS38-RVX01 で、
 - `hostsForWhileCombined`（fn）：whileCombined の指定（true / "left" / "right"）に一致するホストだけを返す
@@ -1542,6 +1548,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resumeBattleResolution`（fn）：中断されていたバトル解決の続き（drainResumeStack から呼ぶ）
 - `endBattleNow`（fn）：効果による「ただちにバトルを終了させる」（endBattle。Q26155・Q26158）：
 - `applyDirectAttackTargetBonus`（fn）：指定アタック宣言時に、指定先に応じたバトル中 BP+ を付与する（BS39-004・BSC26-015）
+
+## server/src/logic/battler.ts
+
+- `BattleRole`（型）
+- `battleRoleOf`（fn）
+- `canTakeBattleRole`（fn）：「スピリット状態でもアタックできる」（BS38-RVX06）を受けている異魔神ブレイヴは、アタックだけ引き継げる
+- `setBattler`（fn）：入れられなければ false（バトルは今のまま続く）
+- `clearAttacker`（fn）
+- `clearBlockers`（fn）
 
 ## server/src/logic/blockDeclared.ts
 
@@ -2840,7 +2855,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EndStepLock`（型）：ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）
 - `DestroyContext`（型）：破壊の発生源コンテキスト（省略可）。復活系効果（reviveOnDestroy）が参照する。
 - `MagicEntryDef`（型）：kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
-- `CardData`（型）：効果定義（kind による判別ユニオン）。
+- `BraveKind`（型）：ブレイヴの種類。種類が共通して持つ決まりは shared/rules/braveKind.ts の表に置き、カードの effects には書かない。
+- `CardData`（型）
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態
 - `battleBlockerIds`（fn）：バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
@@ -3116,7 +3132,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/families.ts
 
 - `FAMILY_GROUPS`（const）
-- `familyColors`（fn）：系統を持つカードの色のうち最多の色が7割以上ならその色、そうでなければ多色。持つカードが無い系統も多色
+- `colorGroupsOf`（fn）：持つカードの色のうち最多の色が7割以上ならその色、そうでなければ多色。持つカードが無いものも多色（系統・キーワードの見出し分け）
 - `buildMentionedFamilies`（fn）：効果文の「系統：「X」「X・Y」」から拾った系統（cardId -> 系統の集合）
 
 ## public/src/deck/logic/filterState.ts
@@ -3128,7 +3144,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/keywords.ts
 
 - `BURST_KEYWORD`（const）
-- `UTRIGGER_KEYWORD`（const）：【Uトリガー】（WU・XU を含む）はキーワード能力の表に無いが、カードを探すときの手がかりなので並べる
+- `UTRIGGER_KEYWORD`（const）
 - `FilterKeyword`（型）
 - `keywordFilterLabel`（fn）
 - `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kin…

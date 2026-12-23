@@ -242,7 +242,7 @@ console.log("=== 6. 連刃が指定アタックを取り消すとき付随項目
     s.battle!.directedCoTargetInstanceId = opp2.instanceId
     s.battle!.directedMinLevel = 2
     s.battle!.directedOpponentLeftEffectId = "BS34-X01-e4"
-    s.battle!.blockerInstanceId = null
+    s.battle = { ...s.battle!, blockerInstanceId: null }
     resolveAction(s, "p1", x01, { type: "renjin" } as never)
     assert(s.battle?.directed !== true, "指定アタックが取り消された")
     assert(s.battle?.directedTargetInstanceId === undefined, "指定先が消えた")
