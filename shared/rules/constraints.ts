@@ -1388,17 +1388,17 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 
 // このプレイヤーに掛かっている期間つき効果の記録
 // fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
-export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false): TimedRecord[] {
+export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false, cardId?: string): TimedRecord[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.filter((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType, cardId),
     )
 }
 
 // このプレイヤーに掛かっている期間つき効果の内容
 // fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
-export function timedContentsFor(board: Board, pid: PlayerId, fromHand = false): TimedContent[] {
-    return timedRecordsFor(board, pid, fromHand).flatMap((r) => r.content)
+export function timedContentsFor(board: Board, pid: PlayerId, fromHand = false, cardId?: string): TimedContent[] {
+    return timedRecordsFor(board, pid, fromHand, cardId).flatMap((r) => r.content)
 }
 
 // ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
@@ -1410,17 +1410,28 @@ export function isBeforeBlockWindow(board: Board): boolean {
 // 手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
 // 掛かるなら理由、掛からなければ null。手札のカードを使う入口（画面・サーバー）はすべてここを呼ぶ
 export function handCardBanned(board: Board, pid: PlayerId, cardId: string): string | null {
-    if (battleLockedByConstraint(board, pid, "handCards", cardId, true)) {
-        return "効果により、手札のカードを使用できません"
-    }
     const data = card(cardId)
-    for (const c of timedPlayerRules(board, pid, true)) {
-        if (c.type !== "cantUseHandCardsForPid") continue
-        if (c.cardType !== undefined && !cardIsType(board, pid, data, c.cardType)) continue
-        if (c.minCost !== undefined && data.cost < c.minCost) continue
-        if (c.allowedColor !== undefined && data.colors.includes(c.allowedColor)) continue
+    const immuneEntry = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : data.effects.find((e) => e.kind === "handUseBanImmune")
+    if (battleLockedByConstraint(board, pid, "handCards", cardId, true)) {
+        if (immuneEntry !== undefined) {
+            noteCoverage(immuneEntry, "handUseBanImmune")
+        } else {
+            return "効果により、手札のカードを使用できません"
+        }
+    }
+    for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid, true, cardId)) {
+        if (rule.type !== "cantUseHandCardsForPid") continue
+        if (rule.cardType !== undefined && !cardIsType(board, pid, data, rule.cardType)) continue
+        if (rule.minCost !== undefined && data.cost < rule.minCost) continue
+        if (rule.allowedColor !== undefined && data.colors.includes(rule.allowedColor)) continue
         // bannedColors は置く時点（timedEffect.ts）で"last"を具体色へ解決済みなので、ここでは配列のみ来る
-        if (Array.isArray(c.bannedColors) && !c.bannedColors.some((col) => data.colors.includes(col))) continue
+        if (Array.isArray(rule.bannedColors) && !rule.bannedColors.some((col) => data.colors.includes(col))) continue
+        if (immuneEntry !== undefined && ownerPid !== pid) {
+            noteCoverage(immuneEntry, "handUseBanImmune")
+            continue
+        }
         return "効果により、このカードは使えません"
     }
     return null
@@ -1437,8 +1448,17 @@ export function magicUseWindowDenial(board: Board, pid: PlayerId, cardId: string
 }
 
 // このプレイヤーに掛かっている「このターンの間」の制約
-export function timedPlayerRules(board: Board, pid: PlayerId, fromHand = false): PlayerRuleDef[] {
-    return timedContentsFor(board, pid, fromHand).flatMap((c) => (c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [c.rule] : []))
+export function timedPlayerRules(board: Board, pid: PlayerId, fromHand = false, cardId?: string): PlayerRuleDef[] {
+    return timedPlayerRulesWithOwner(board, pid, fromHand, cardId).map((r) => r.rule)
+}
+
+// ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
+export function timedPlayerRulesWithOwner(board: Board, pid: PlayerId, fromHand = false, cardId?: string): { rule: PlayerRuleDef; ownerPid: PlayerId }[] {
+    return timedRecordsFor(board, pid, fromHand, cardId).flatMap((r) =>
+        r.content.flatMap((c) =>
+            c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [{ rule: c.rule, ownerPid: r.ownerPid }] : [],
+        ),
+    )
 }
 
 // このバトルの解決方法（比べるもの・勝敗の逆転）
@@ -1448,7 +1468,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards", cardId?: string, fromHand = false): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "accel" | "magicOrAccel", cardId?: string, fromHand = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1456,9 +1476,9 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
             const c = effect.constraint
-            if (c.lock !== lock) continue
+            if (c.lock !== lock && !(c.lock === "magicOrAccel" && (lock === "magic" || lock === "accel"))) continue
             if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
-            if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type)) continue
+            if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type, cardId)) continue
             if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
             if (c.uTriggerHitting !== undefined) {
                 if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue
@@ -1495,9 +1515,9 @@ export function timedAllFlashLocked(board: Board, pid: PlayerId): boolean {
 }
 
 // 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
-export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false): boolean {
+export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string): boolean {
     if (timedAllFlashLocked(board, pid)) return true
-    return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash", undefined, fromHand)
+    return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash", cardId, fromHand)
 }
 
 // globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：holderPid の相手の発生源が有効な間、
@@ -1568,7 +1588,7 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
 
 // 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
 export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string): boolean {
-    return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
+    return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
 }
 
 // 期間つき効果でアタック／ブロックできないか

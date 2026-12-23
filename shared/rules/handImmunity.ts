@@ -5,6 +5,7 @@ import { noteCoverage } from "../coverage"
 import type { CardType, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { zoneSpiritEffectsDisabled } from "./constraints"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 
@@ -40,7 +41,25 @@ export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: Car
     return false
 }
 
-// bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
-export function handIgnoresBan(board: Board, pid: PlayerId, fromHand: boolean, bannerPid: PlayerId, sourceType: CardType | undefined): boolean {
-    return fromHand && bannerPid !== pid && handImmuneFor(board, pid, sourceType)
+// 手札にある特定カード1枚自身が相手の効果を受けないか（F14。BS40-X04。Q6423・Q6448〜Q6452）。
+// F13（suppressOpponentHandImmunity）が働いているときは無効（Q6423）
+export function handCardSelfImmune(board: Board, targetPid: PlayerId, cardId: string): boolean {
+    if (handImmunitySuppressed(board, targetPid) || zoneSpiritEffectsDisabled(board, cardId)) return false
+    const effect = card(cardId).effects.find((e) => e.kind === "handSelfImmune")
+    if (!effect) return false
+    noteCoverage(effect, "handSelfImmune")
+    return true
+}
+
+// 手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性の両方）
+export function handCardImmuneFor(board: Board, targetPid: PlayerId, cardId: string, sourceType: CardType | undefined): boolean {
+    return handImmuneFor(board, targetPid, sourceType) || handCardSelfImmune(board, targetPid, cardId)
+}
+
+// bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける。
+// cardId が渡されたときはカード自身の手札耐性（F14。Q6448）も見る
+export function handIgnoresBan(board: Board, pid: PlayerId, fromHand: boolean, bannerPid: PlayerId, sourceType: CardType | undefined, cardId?: string): boolean {
+    if (!fromHand || bannerPid === pid) return false
+    if (handImmuneFor(board, pid, sourceType)) return true
+    return cardId !== undefined && handCardSelfImmune(board, pid, cardId)
 }

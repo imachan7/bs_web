@@ -156,6 +156,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `randomId`（fn）：使い捨ての ID。crypto.randomUUID は https か localhost で開いたページでしか使えない。エンジンは AI 戦でブラウザ（aiWorker）でも動…
 
+## shared/rules/accelUse.ts
+
+- `handAccelUseDenial`（fn）
+
 ## shared/rules/activatedCondition.ts
 
 - `activatedConditionDenial`（fn）：source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
@@ -324,6 +328,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handCardBanned`（fn）：手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
 - `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
 - `timedPlayerRules`（fn）：このプレイヤーに掛かっている「このターンの間」の制約
+- `timedPlayerRulesWithOwner`（fn）：ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
 - `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
 - `battleLockedByConstraint`（fn）：globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 - `timedAllFlashLocked`（fn）：プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
@@ -466,7 +471,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `handImmunitySuppressed`（fn）
 - `handImmuneFor`（fn）
-- `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
+- `handCardSelfImmune`（fn）：手札にある特定カード1枚自身が相手の効果を受けないか（F14。BS40-X04。Q6423・Q6448〜Q6452）。
+- `handCardImmuneFor`（fn）：手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性の両方）
+- `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける。
 
 ## shared/rules/handSwap.ts
 
@@ -2348,6 +2355,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordTargets`（fn）：直前に疲労させた個体（カードは動かないので lastMoved とは別に instanceId で持つ）
 - `recordMagicUse`（fn）：このターンのマジック使用（回数は magicRestriction 用、カードIDは26系「このターンに【X】を持つマジックカードを使用していたなら」用）
 - `recordMagicUsed`（fn）
+- `recordAccelUsed`（fn）：このターンの手札【アクセル】使用回数（F15。BS40-064 Lv2「お互い、ターンに1回しか手札の【アクセル】を使用できない」用）
 - `lastTargetsOf`（fn）
 - `recordLifeLost`（fn）
 

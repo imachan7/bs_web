@@ -83,6 +83,7 @@ export function restartGame(state: GameState): void {
     state.attacksThisTurn = 0
     state.blocksThisTurn = 0
     state.magicUsedThisTurn = { p1: 0, p2: 0 }
+    state.accelUsedThisTurn = { p1: 0, p2: 0 }
     state.millCountThisTurn = { p1: 0, p2: 0 }
     state.coreGainCountThisTurn = { p1: 0, p2: 0 }
     state.millCountThisTurnMutual = { p1: 0, p2: 0 }
