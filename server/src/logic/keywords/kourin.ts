@@ -8,6 +8,7 @@ import type { CardInstance, GameState, PlayerId } from "../../type"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { findBattler, getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { recordLifeLoss, settleLifeZero } from "../lifeGate"
@@ -105,10 +106,10 @@ function clearOldCardFields(target: CardInstance): void {
 
 function fireKourinLifeLost(state: GameState, pid: PlayerId): void {
     if (state.winner) return
-    fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, {
+    fireLifeLostTriggers(state, pid, {
         lifeReduced: 1,
         lifeLossCause: { pid, kind: "cost" },
-    })
+    }, "ownFirst")
 }
 
 function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean): void {

@@ -2,6 +2,7 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { fireOpponentLifeLost } from "./lifeReducedTriggers"
 import { lifeCoresRedirectToVoid, needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { attackLifeDamageGuardDecision, resolveAttackLifeDamageGuardChoice } from "./tegamotoLifeGuard"
 import { requestChoice } from "./targeting"
@@ -380,7 +381,8 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack", sourceType: getCard(attacker.cardId).type } }, undefined, undefined, undefined, true)
         if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack", sourceType: getCard(attacker.cardId).type } })
     } else if (step === 1) {
-        if (f.lifeTriggers) fireFieldEventTriggers(state, attackerPid, "opponentLifeDamaged")
+        // 相手側は ownLifeLost の段（step 0）のあとの段で1回だけ（並びは従来どおり。#1895）
+        if (f.lifeTriggers) fireOpponentLifeLost(state, defenderPid, { lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack", sourceType: getCard(attacker.cardId).type } })
     } else if (step === 3) {
         // トリガー誘発「このスピリットのアタックによって相手のライフを減らしたとき」（老賢樹トレントン）。
         // アタッカー側で発火。勝敗が決まっていても発火して問題ない（コア獲得のみのため）
