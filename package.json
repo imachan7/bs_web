@@ -46,6 +46,7 @@
     "audit:parity": "tsx scripts/audit-client-server-parity.ts",
     "audit:ui": "tsx scripts/audit-ui-coverage.ts",
     "audit:branches": "tsx scripts/audit-hidden-branches.ts",
+    "audit:reach": "tsx scripts/ui-reach/run.ts",
     "audit:spec": "tsx scripts/audit-spec-vs-data.ts",
     "status": "tsx scripts/status.ts",
     "validate:banlist": "tsx scripts/check-banlist.ts"
