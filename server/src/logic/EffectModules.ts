@@ -1944,7 +1944,7 @@ export {
     resumeDestroyBatch,
     destroySpirit,
     tryFreeSummonOnHandDiscard,
-    tryHandFreeSummonOnLifeDamaged,
+    ownLifeLostHandItems,
     applyHandFreeSummon,
     declineHandFreeSummon,
     tryAttackEndedZoneFreeSummon,

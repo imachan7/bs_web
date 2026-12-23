@@ -201,14 +201,6 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnLifeDamaged" // 手札にあるこのカード自身の効果（「できる」＝任意）
-          // 手札のカードが発揮する唯一の形なので、GameEngine の ownLifeDamaged 発火点が持ち主の手札を直接走査する
-          levels: null // 手札のカードにレベルは無いので常にnull
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定
-          condition?: { ownLifeAtMost: number } // 持ち主のライフがこの数以下のときだけ召喚できる
-      }
-    | {
-          id: string
           kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときにコストを支払わずに召喚できる）
           by: "opponentSpirit" | "opponent" | "ownEffect" // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）
           levels: null // 手札のカードにレベルは無いので常にnull
@@ -247,6 +239,33 @@ export type EffectDefTrigger =
           turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
           magicPick?: CardPick // ownMagicUsed 限定
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
+          // ownLifeLost 限定の欄は下の枝だけに書ける（原因の書き忘れを型で止める。#1868）
+          cause?: never
+          phaseTurn?: never
+          condition?: never
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand" // 手札にあるこのカード自身の効果（「できる」＝任意）。ownLifeLost の誘発の列に並ぶ
+          levels: null // 手札のカードにレベルは無いので常にnull
+          event: "ownLifeLost" // 自分のライフが減ったとき（原因は cause で必須に分ける。Q6216）
+          cause: "any" | "opponentSpirit" // any＝原因を問わない／opponentSpirit＝相手のスピリットのアタック・効果だけ（アルティメットのアタックは含まない）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定
+          condition?: { ownLifeAtMost: number } // 持ち主のライフがこの数以下のときだけ召喚できる
+          // 他の event 限定の欄はこの枝に書けない
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
       }
     | {
           id: string

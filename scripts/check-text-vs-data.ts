@@ -258,10 +258,16 @@ const RULES: RuleDef[] = [
     {
         name: "own-life-lost-cause",
         label: "「自分のライフが減ったとき」は原因を問わない（ownLifeLost）。「相手によって」とあるときだけ ownLifeDamaged（Q6216）",
-        pattern: /自分のライフが(?:1度に\d+以上)?減(?:った|る)とき/,
+        pattern: /自分のライフが(?:1度に\d+以上)?減(?:った|る|らされた)とき/,
         check: (_block, sentence, entries) => {
             const byOpponent = /相手(?:の[^、]*)?によって/.test(sentence)
+            const byOpponentSpirit = /相手のスピリットによって/.test(sentence)
             for (const e of entries) {
+                if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost") {
+                    if (byOpponentSpirit && e.cause !== "opponentSpirit") return { entryId: e.id, detail: "「相手のスピリットによって」なのに cause が opponentSpirit でない" }
+                    if (!byOpponent && e.cause === "opponentSpirit") return { entryId: e.id, detail: "「相手によって」と書かれていないのに cause:opponentSpirit（相手のスピリットによる減少だけ）" }
+                    continue
+                }
                 if (e.kind !== "fieldEvent") continue
                 if (!byOpponent && e.event === "ownLifeDamaged") return { entryId: e.id, detail: "「相手によって」と書かれていないのに ownLifeDamaged（相手による減少だけ）" }
                 if (byOpponent && e.event === "ownLifeLost") return { entryId: e.id, detail: "「相手によって」なのに ownLifeLost（原因を問わない）" }

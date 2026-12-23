@@ -1912,6 +1912,10 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             maxPerTurn?: number
             eventTarget?: string
             levels?: unknown
+            event?: string
+            cause?: string
+            phaseTurn?: unknown
+            condition?: unknown
         }[]) {
             // levels の形：null（レベル不問）か、空でない・重複なし・整数・上限以下の list のみ。
             // 範囲外（levels:[7] 等）や空 list は「その Lv にならない」ため無言で一度も発火しない。
@@ -1950,6 +1954,13 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 「Uトリガーがヒットしている」の絞り込みは kinds を省くとスピリットだけになり、決して成り立たない
             for (const m of JSON.stringify(e).matchAll(/"uTriggerHitting":(\{[^{}]*\})/g)) {
                 if (!/"kinds":\[[^\]]*"ultimate"/.test(m[1]!)) add(id, `uTriggerHitting の絞り込みに kinds:["ultimate"] が無い（${String(e.id)}）`)
+            }
+            // freeSummonFromHand の ownLifeLost 枝は原因（cause）が必須で、他の event には書けない（#1868）
+            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit") {
+                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit"）が未指定: ${String(e.id)}`)
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {
+                add(id, `freeSummonFromHand の cause / phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
             }
             // kind:"keyword" は keyword 欄そのものが必須（値の検査は checkKeywordLabels が全 kind で見る）
             if (e.kind === "keyword" && !e.keyword) {

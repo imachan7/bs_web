@@ -5,7 +5,7 @@ import { levelStillMet } from "./levelRecheck"
 import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
-import { ownNexusDeployedHandItems } from "./handFreeSummon"
+import { ownLifeLostHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
@@ -929,7 +929,8 @@ export function fireFieldEventTriggers(
     type PoolItem =
         | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string }
         | { extra: FieldEventExtraItem }
-    const extras = extraItems ?? []
+    // ownLifeLost は手札の「ライフが減ったとき召喚できる」も同じ列に並べる（#1868）
+    const extras = [...(extraItems ?? []), ...(event === "ownLifeLost" ? ownLifeLostHandItems(state, pid, eventInfo) : [])]
     const pool: PoolItem[] = [
         ...extras.filter((e) => e.first === true).map((extra) => ({ extra })),
         ...queue,

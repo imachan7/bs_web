@@ -25,7 +25,6 @@ import {
     effectActiveAtLevel,
     emitEvent,
     applyJugekiCoreToVoid,
-    tryHandFreeSummonOnLifeDamaged,
     tryAttackEndedZoneFreeSummon,
     battleBp,
     bofuCountFor,
@@ -378,13 +377,11 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。
         // targetInstanceIdにアタッカーを渡す（BS08竜騎集う円卓：BP5000以下のアタックによって減らされたとき、そのスピリットを破壊する）
         if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack" } }, undefined, undefined, undefined, true)
-        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack" } })
+        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost", undefined, undefined, undefined, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack" } })
     } else if (step === 1) {
         if (f.lifeTriggers) fireFieldEventTriggers(state, attackerPid, "opponentLifeDamaged")
     } else if (step === 2) {
-        // 手札のカード自身が持つ「ライフが減ったとき無償召喚できる」（BS08猫娘アニー）。
-        // 場・トラッシュではなく**手札**が発生源なので、フィールド誘発の走査では拾えない
-        if (f.lifeTriggers) tryHandFreeSummonOnLifeDamaged(state, defenderPid)
+        // 手札の「ライフが減ったとき無償召喚できる」は step 0 の ownLifeLost の列に並ぶ（#1868）
     } else if (step === 3) {
         // トリガー誘発「このスピリットのアタックによって相手のライフを減らしたとき」（老賢樹トレントン）。
         // アタッカー側で発火。勝敗が決まっていても発火して問題ない（コア獲得のみのため）
