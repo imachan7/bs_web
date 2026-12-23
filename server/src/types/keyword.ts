@@ -80,13 +80,14 @@ export const KEYWORD_ENTRY_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
 
 // kind:"keywordGrant" の軸。付与先の絞り込み・発揮条件は
 // keywordGrantTargetMatches／continuousKeywordGrantCount が全キーワードで読む共通軸で、
+// whileKourin は entryActive が全付与で判定する（BS42-042-3【煌臨中】合体スピリットすべてに【重装甲：∞】）。
 // キーワード専用なのは colors（装甲系）・kyoka/exceptUltimate（強化）・count（指定数）だけ。
 // count の値を読むのは kyoshuLimitOf（強襲）で、暴風・分散は「指定数」の意味を持つため許可する
 // （省略時は1。BS07-060 の暴風付与は count 省略で正しい）
 export const KEYWORD_GRANT_COMMON_AXES = [
     "target", "filter", "familyFilter", "colorFilter", "costFilter", "keywordFilter", "keywordFilterAny",
     "vanillaFilter", "braveInSpiritState", "minBp", "combinedFilter", "uncombinedFilter",
-    "phase", "turn", "condition", "lentOnly", "whileCombined", "onlyWhileSpiritState",
+    "phase", "turn", "condition", "lentOnly", "whileCombined", "whileKourin", "onlyWhileSpiritState",
 ] as const
 
 export const KEYWORD_GRANT_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {

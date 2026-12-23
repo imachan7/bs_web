@@ -2,7 +2,7 @@
 import type { CardInstance, Color } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
+import { noteCoverage, noteGrantedFrom } from "../coverage"
 import { timedKeywords } from "./constraints"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { keywordGrantTargetMatches } from "./keywordState"
@@ -20,7 +20,7 @@ export function hasArmorAgainst(board: Board, inst: CardInstance, sourceColors: 
     // 「効果すべてを失い、新たに得ることもない」（BS12-081 メロディアスハープ）は、付与された装甲も持たない
     if (instEffectsSuppressed(inst)) return false
     const level = currentLevel(inst).level
-    const staticArmor = card(inst.cardId).effects.some(
+    const staticArmor = card(inst.cardId).effects.find(
         (e) =>
             e.kind === "keyword" &&
             e.keyword === "armor" &&
@@ -28,7 +28,7 @@ export function hasArmorAgainst(board: Board, inst: CardInstance, sourceColors: 
             (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
     )
     if (staticArmor) {
-        noteKeyword(card(inst.cardId).effects, "armor", level)
+        noteCoverage(staticArmor, "keyword")
         return true
     }
     // 一時付与の装甲（インビンシブルシールド）
@@ -55,7 +55,7 @@ export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] |
     // 「効果すべてを失い、新たに得ることもない」（BS12-081 メロディアスハープ）は、付与された装甲も持たない
     if (instEffectsSuppressed(inst)) return false
     const level = currentLevel(inst).level
-    const staticHeavyArmor = card(inst.cardId).effects.some(
+    const staticHeavyArmor = card(inst.cardId).effects.find(
         (e) =>
             e.kind === "keyword" &&
             e.keyword === "heavyArmor" &&
@@ -63,7 +63,7 @@ export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] |
             (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
     )
     if (staticHeavyArmor) {
-        noteKeyword(card(inst.cardId).effects, "heavyArmor", level)
+        noteCoverage(staticHeavyArmor, "keyword")
         return true
     }
     // 毎回算出ぶん（合体中のブレイヴが持つ静的【重装甲】のホストへの反映と、【重装甲：可変】＝colorsFrom:"selfColors"）。
@@ -81,7 +81,7 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
     // 「効果すべてを失い、新たに得ることもない」（BS12-081 メロディアスハープ）は、付与された装甲も持たない
     if (instEffectsSuppressed(inst)) return false
     const level = currentLevel(inst).level
-    const staticSuper = card(inst.cardId).effects.some(
+    const staticSuper = card(inst.cardId).effects.find(
         (e) =>
             e.kind === "keyword" &&
             e.keyword === "superArmor" &&
@@ -89,7 +89,7 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
             (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
     )
     if (staticSuper) {
-        noteKeyword(card(inst.cardId).effects, "superArmor", level)
+        noteCoverage(staticSuper, "keyword")
         return true
     }
     if (timedKeywords(board, inst).some((k) => k.keyword === "superArmor" && (k.colors?.some((c) => sourceColors.includes(c)) ?? false))) {
@@ -129,7 +129,7 @@ export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sour
     if (instEffectsSuppressed(inst)) return false
     const instPid = battlerOwnerOf(board, inst)
     const level = currentLevel(inst).level
-    const staticSuperHeavy = card(inst.cardId).effects.some(
+    const staticSuperHeavy = card(inst.cardId).effects.find(
         (e) =>
             e.kind === "keyword" &&
             e.keyword === "superHeavyArmor" &&
@@ -137,7 +137,7 @@ export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sour
             (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
     )
     if (staticSuperHeavy) {
-        noteKeyword(card(inst.cardId).effects, "superHeavyArmor", level)
+        noteCoverage(staticSuperHeavy, "keyword")
         return true
     }
     if (timedKeywords(board, inst).some((k) => k.keyword === "superHeavyArmor" && (k.colors?.some((c) => sourceColors.includes(c)) ?? false))) {
@@ -150,7 +150,7 @@ export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sour
             if (effect.kind !== "keyword" || effect.keyword !== "superHeavyArmor") continue
             if (!entryActive(board, instPid, brave, effect, braveLevel, inst)) continue
             if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
-            noteKeyword(card(brave.cardId).effects, "superHeavyArmor", braveLevel)
+            noteCoverage(effect, "keyword")
             return true
         }
     }
