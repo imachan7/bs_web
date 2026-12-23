@@ -397,6 +397,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // moveKourinOrigin：候補が枚数ぶんあること。召喚行きは召喚できる候補で数える
     moveKourinOrigin: (state, owner, self, action, _srcColors, srcType, eventTarget) =>
         action.type === "moveKourinOrigin" &&
+        action.source.from === "kourinOrigin" &&
         kourinOriginPayable(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId) &&
         (action.dest.to !== "summonFree" ||
             kourinOriginPositioned(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId).some(

@@ -171,7 +171,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return true
         case "moveKourinOrigin":
             // 召喚の可否（summonDenial・維持コア）はサーバー判定。共有では trash/hand/kourinOrigin 行きだけ
-            return action.dest.to !== "summonFree" && !pickUnsupported(action.source.pick)
+            return action.source.from === "kourinOrigin" && action.dest.to !== "summonFree" && !pickUnsupported(action.source.pick)
         case "timedEffect":
             return action.target === undefined || action.target === "self" || action.target === "braveHost" || action.target === "event"
         case "bpMinus":
@@ -946,7 +946,7 @@ export function canPayResolveShared(
             if (action.from === "deck") return false
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
         case "moveKourinOrigin":
-            return kourinOriginPayable(board, owner, self, ctx?.eventTarget, action.source, action.dest, srcType, self?.instanceId)
+            return action.source.from === "kourinOrigin" && kourinOriginPayable(board, owner, self, ctx?.eventTarget, action.source, action.dest, srcType, self?.instanceId)
         case "destroyBrave": {
             if (action.side === "own") {
                 return self !== null && bravesOf(board.players[owner], self).some((b) => b.cardId === action.cardId)

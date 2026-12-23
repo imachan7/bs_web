@@ -5,7 +5,7 @@ import type { MonthDay } from "../../../shared/rules/dateRange"
 import { PlayerId, Phase, Color, CardType, Keyword, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, KourinThisTurnRecord, SummonThisTurnRecord } from "../type"
 
 // 合体スピリットが場を離れたとき、残さないブレイヴの行き先（合体していたスピリットと同じ領域）
-export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom"
+export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom" | { kind: "kourinOrigin"; hostInstanceId: string }
 
 // ゲーム全体の状態（サーバーで一元管理）
 export interface GameState {
