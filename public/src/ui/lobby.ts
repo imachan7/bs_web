@@ -36,7 +36,7 @@ export function loadSavedDecks(): SavedDeck[] {
 }
 
 // おまかせデッキ。カードプールに合わせてサーバーが決めるので起動時に取得する
-export let deckRecipes: Record<string, { label: string; cards: Record<string, number> }> = {}
+export let deckRecipes: Record<string, { label: string; cover?: string; cards: Record<string, number> }> = {}
 export function setDeckRecipes(r: typeof deckRecipes): void {
     deckRecipes = r
 }

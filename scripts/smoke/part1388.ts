@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { DECK_RECIPES } from "../../data/constants"
 import { loadAllCards } from "../../data/loadCards"
 import { seriesByEra, seriesGroupOf, seriesLabel, seriesOf } from "../../public/src/deck/logic/series"
 import { AFTER_ERA_INDEX, AFTER_ERA_LABEL, eraIndexOfSeries, ERAS, OTHER_ERA_LABEL } from "../../shared/deckEra"
@@ -16,6 +17,10 @@ assert.equal(ERA_REVISIONS.length, ERAS.length, "編を足したら、終わり�
 // プロモも含めて、全カードがどれかの編の見出しに入る（「〜より後」「その他」が出たら、足した番号の編を書き忘れている）
 const headings = seriesByEra([...new Set(loadAllCards().map((c) => seriesGroupOf(c.cardId)))]).map((g) => g.heading)
 assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA_LABEL), [], "編の決まっていないプロモがある（shared/deckEra.ts の PROMO_ERA か、series.ts の LATE_PROMO_HEADING に足す）")
+// 構築済みデッキの商品を取り込んだら、そのまま選べるレシピ（data/constants.ts）も足す（2026-12-23 SD36 で忘れた）
+const recipeKeys = Object.keys(DECK_RECIPES)
+const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))
+assert.deepEqual(products.filter((s) => !recipeKeys.some((k) => k.startsWith(s.toLowerCase()))), [], "レシピの無い構築済みデッキがある（data/constants.ts の DECK_RECIPES に足す）")
 console.log("✅ 収録済みの弾には、ビルダーの絞り込みの名前と編がある")
 
 console.log("すべてのチェックに合格しました 🎉（part1388）")

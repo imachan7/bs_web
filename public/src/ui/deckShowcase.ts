@@ -130,7 +130,7 @@ function collectEntries(targetId: TargetSelectId): DeckEntry[] {
                 rawName: parsed.title,
                 cards: recipe.cards,
                 eraIndex: deckEraIndex(recipe.cards),
-                summary: summarizeDeck(recipe.cards, lookupCard),
+                summary: { ...summarizeDeck(recipe.cards, lookupCard, recipe.cover), isManualCover: false },
             })
         }
     }
