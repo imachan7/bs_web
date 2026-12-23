@@ -65,11 +65,20 @@ export function keywordMatches(has: Keyword, asked: Keyword): boolean {
     return has === asked || (KEYWORD_INCLUDES[asked]?.includes(has) ?? false)
 }
 
+// 《煌臨》を持つカードか（kind:"kourin" エントリの有無。#1914 F1）。
+// 手札・トラッシュ・煌臨元カードの絞り込み（CardPick.keyword:"kourin"）と場のスピリット
+// （TargetFilter.keyword:"kourin"、keywordState.ts の spiritHasKeyword）が同じこの判定を読む
+// （判定を経路ごとに書き足さない）。《煌臨》のエントリに Lv は無い（levels:null）ので Lv は見ない
+export function cardHasKourin(cardId: string): boolean {
+    return card(cardId).effects.some((e) => e.kind === "kourin")
+}
+
 // カード静的なキーワード保持判定（一時付与・継続付与は spiritHasKeyword を使うこと）。配列＝いずれかでOR
 // ラベルだけのキーワード（【連鎖】など。宣言エントリを持たない）は、効果エントリの keyword ラベルでも持つとみなす
 // （手札・トラッシュ・デッキのカードを「【連鎖】を持つ」で選ぶとき。BS19 の連鎖持ちは宣言を持たない）
 export function hasKeyword(cardId: string, keyword: Keyword | Keyword[]): boolean {
     const wanted = Array.isArray(keyword) ? keyword : [keyword]
+    if (wanted.includes("kourin") && cardHasKourin(cardId)) return true
     return card(cardId).effects.some((e) => {
         if (e.kind === "keyword") {
             if (!wanted.includes(e.keyword)) return false

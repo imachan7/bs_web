@@ -73,7 +73,7 @@ export function restartGame(state: GameState): void {
     for (const k of [
         "extraStepAfterAttackUsed", "extraMainStep", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "endTurnPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid",
-        "magicIdsUsedThisTurn", "summonsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
+        "magicIdsUsedThisTurn", "summonsThisTurn", "kourinsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
         "ownSpiritDestroyedByBattleThisTurn", "spiritVanishedThisTurn", "oppSpiritRemovedByEffectThisTurn",
         "ownSpiritDestroyedByOwnEffectColors", "ownSpiritWithOnDestroyDestroyedByOwnEffect", "selfSummonCostUsedNames",
         "millCountThisTurnBrave", "activatedUsedBattle", "declaredBursts", "pendingBurstDestroyQueue",

@@ -636,7 +636,7 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
     if (typeof a.cardId === "string" && CARD_DB.has(a.cardId)) return withOwner({ cardId: a.cardId })
     const self = first.selfInstanceId !== null ? findInstanceAnywhere(state, first.selfInstanceId) : undefined
     // 破壊されたカード自身の『破壊時』『バトルで破壊されたとき』は、そのカードの該当する最初のエントリの文を出す
-    const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : first.action.type === "resolveOwnVanishTriggers" ? "onVanish" : undefined
+    const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : first.action.type === "resolveOwnVanishTriggers" ? "onVanish" : first.action.type === "resolveKourinTriggers" ? "onKourin" : undefined
     if (self && ownTrigger !== undefined) {
         const entry = getCard(self.cardId).effects.find((e) => "trigger" in e && e.trigger === ownTrigger)
         if (entry) return withOwner({ cardId: self.cardId, effectId: entry.id })
@@ -1387,6 +1387,7 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ...(state.spiritVanishedThisTurn ? { spiritVanishedThisTurn: state.spiritVanishedThisTurn } : {}),
         ...(state.magicIdsUsedThisTurn ? { magicIdsUsedThisTurn: state.magicIdsUsedThisTurn } : {}),
         ...(state.summonsThisTurn ? { summonsThisTurn: state.summonsThisTurn } : {}),
+        ...(state.kourinsThisTurn ? { kourinsThisTurn: state.kourinsThisTurn } : {}),
         ...(state.oncePerStepMagicFreeUsed ? { oncePerStepMagicFreeUsed: [...state.oncePerStepMagicFreeUsed] } : {}),
         ...(state.keishoExcludedCardIds ? { keishoExcludedCardIds: [...state.keishoExcludedCardIds] } : {}),
         ...(state.waitingEvent !== undefined ? { waitingEvent: state.waitingEvent } : {}),

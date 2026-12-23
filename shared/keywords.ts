@@ -100,6 +100,8 @@ export const KEYWORD_REGISTRY = {
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
     // BS40（SD37）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は triggered の revealOpen＋lifeCrush
     kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
+    // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
+    kourin: { label: "煌臨", grant: "labelOnly" },
     // 数値の加算は keywords/kyoka.ts
     kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
     // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き

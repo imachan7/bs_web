@@ -123,6 +123,9 @@ export function stepConditionMet(
         return braveBothSlotsMet(board, pid, inst, cond.braveBothSlots)
     } else if ("dateRange" in cond) {
         return inDateRange(board.matchDate, cond.dateRange)
+    } else if ("ownKourinThisTurn" in cond) {
+        // このターン、自分が《煌臨》していた（記録は重ねた時点で積まれ、消滅・場離れでも残る。#1914）
+        return (board.kourinsThisTurn?.[pid]?.length ?? 0) > 0
     } else if ("ownFieldMagicTypeTag" in cond) {
         return player.field.magics.some((m) => card(m.cardId).typeTags?.includes(cond.ownFieldMagicTypeTag))
     }

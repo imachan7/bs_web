@@ -2,7 +2,7 @@
 import type { EffectAction, IfCond } from "./effectAction"
 import type { DeclaredBurst, PendingChoice, ResumeFrame } from "./choice"
 import type { MonthDay } from "../../../shared/rules/dateRange"
-import { PlayerId, Phase, Color, CardType, Keyword, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, SummonThisTurnRecord } from "../type"
+import { PlayerId, Phase, Color, CardType, Keyword, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, KourinThisTurnRecord, SummonThisTurnRecord } from "../type"
 
 // 合体スピリットが場を離れたとき、残さないブレイヴの行き先（合体していたスピリットと同じ領域）
 export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom"
@@ -231,6 +231,7 @@ export interface GameState {
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（EffectDef.oncePerTurnByName の判定。2026-10-08 ユーザー確定）
     lifeLostThisTurn?: Partial<Record<PlayerId, true>> // このターンにライフが1以上減ったプレイヤー（26系「このターンに自分のライフが減っていたなら」）
     summonsThisTurn?: Partial<Record<PlayerId, SummonThisTurnRecord[]>> // このターンにそのプレイヤーが召喚したカードの記録（cardId・召喚元。スピリット・アルティメット・ブレイヴを通算し、ネクサス配置は数えない。BS31-091-1「ターンの最初に召喚されたとき」Q22674・Q22675 と、ターンに1枚しか召喚できない制限（#1812。場を離れても数える）が同じ記録を読む。召喚の合流点 fireSummonSequence と迂回経路で積み、ターンの始めに消す。公開情報なので GameView にも渡す）
+    kourinsThisTurn?: Partial<Record<PlayerId, KourinThisTurnRecord[]>> // このターンにそのプレイヤーが《煌臨》で重ねたカードの記録（重ねた時点で積み、維持コア不足で消滅しても残る。BS40-069-1・077-2「このターン、自分が《煌臨》していたとき」。summonsThisTurn と同じ場所・消え方で、ターンの始めに消す。公開情報なので GameView にも渡す。#1914）
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // このターンに各プレイヤーが使用したマジックのカードID（record.ts の recordMagicUsed）
     oncePerStepMagicFreeUsed?: string[] // magicFreeGrant.oncePerStep：このステップに無償化を使い切った発生源の instanceId（PhaseManager.endStepScoped でリセット）
     magicUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーがマジックを使用した回数（ターン終了でリセット。magicRestriction:"oncePerTurnAll"用。作戦参謀フォクシン）

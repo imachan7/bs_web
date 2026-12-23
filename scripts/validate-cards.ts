@@ -923,6 +923,8 @@ function checkFieldEventSubjects(cardId: string, node: unknown, add: (cardId: st
         for (const [axis, events] of Object.entries(LEGACY_FIELD_EVENT_AXES)) {
             if (axis in obj && !events.includes(String(obj["event"]))) add(cardId, `fieldEvent(${String(obj["event"])}) に旧軸 ${axis} がある（subjectFilter／partnerFilter に統合済み。無言で無視される）`)
         }
+        // stackedPick は《煌臨》の2イベント専用（他のイベントでは重ねたカードが渡らず無言で不発になる。#1914）
+        if ("stackedPick" in obj && obj["event"] !== "ownKourinStacking" && obj["event"] !== "ownKourinStacked") add(cardId, `fieldEvent(${String(obj["event"])}) に stackedPick がある（ownKourinStacking／ownKourinStacked 専用）`)
         // subjectFilter／partnerFilter の未知の軸の検査は checkFilterAxes に一本化した
         for (const name of ["subjectFilter", "partnerFilter"]) {
             const f = obj[name]
@@ -1573,7 +1575,7 @@ const VALID_PICK_KEYS = (() => {
 // CardPick を受け取る欄の名前（型の宣言から洗ったもの。filter は
 // activateBurstIgnoringCondition のときだけ CardPick で、通常は TargetFilter）
 const PICK_FIELD_NAMES = new Set([
-    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick",
+    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
     "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash",

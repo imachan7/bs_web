@@ -85,7 +85,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.hasTrigger !== undefined && !c.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
-    if (pick.keywordExclude !== undefined && c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && e.kind !== "keywordRevealCostMod" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
+    if (pick.keywordExclude !== undefined && (hasKeyword(id, pick.keywordExclude) || c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && e.kind !== "keywordRevealCostMod" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude))) return false
     if (pick.hasEx === true && c.symbolEx !== true) return false
     if (pick.nameIncludes !== undefined) {
         const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]

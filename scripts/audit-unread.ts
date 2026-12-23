@@ -22,6 +22,7 @@ const WATCH_KEYS = new Set([
     "sourceFilter",
     "targetFilter",
     "milledPick",
+    "stackedPick",
     "millSourceFilter",
 ])
 

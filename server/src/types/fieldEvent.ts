@@ -99,6 +99,8 @@ export const FIELD_EVENTS = [
     "ownUltimateDeckMilledMagic", // 自分のアルティメットの「デッキ破棄効果」で、相手のデッキからマジックカードが破棄されたとき（millDeck から発火。eventCount＝破棄されたマジックの枚数。Uトリガーの「置く」は millDeck を通らないので含まない C2。BS24-056・BS24-078）
     "soulCorePlaced", // どちらかの[ソウルコア]が置かれたとき（部品 G）。両者のフィールド発生源から発火し、置き先（個体／リザーブ／トラッシュ）と原因（【覚醒】／効果／操作／支払い）は eventInfo で渡す。個体へ置かれたときは **self にその個体が渡る**ので、「このスピリット」は selfOnly、「自分のスピリット」は subjectSide＋subjectFilter で書く。支払いでトラッシュへ送る経路では発火しない（2026-12-12 判断。取り込み時に確認）
     "opponentSpiritExhaustedByOwnSpiritEffect", // 自分のスピリット/ブレイヴ/マジックの効果で相手のスピリットを疲労させたとき（実際に疲労状態になったときだけ。効果1回の解決につき1回＝2体疲労させても1回）。exhaustSpirit から効果の持ち主のフィールドへ発火。**self には疲労したスピリットが渡る**。eventInfo.causeType に疲労させた効果の種別（sourceTypes の絞り込みに使う。sourceTypes 省略のエントリはスピリット/ブレイヴの効果だけ）
+    "ownKourinStacking", // 自分が《煌臨》でカードを重ねるとき（対象・条件確認の後、[ソウルコア]を置く前。Q1086・Q1058・Q6411）。《煌臨》した側のフィールドへだけ発火し、**self には重ね先が渡る**。重ねるカードは eventInfo.kourinCardId で渡し、stackedPick で色・系統・コストを絞る（BS40-018-2・030-2・061-2。#1914）
+    "ownKourinStacked", // 自分が《煌臨》したとき（重ねた後。『煌臨時』と同じ列でターンプレイヤーが順番を決める。Q1115・Q1067）。発火先・self・eventInfo は ownKourinStacking と同じ。維持コア不足で消滅するときは『煌臨時』と同じく発揮しない（KOURIN.md §1。ターンの記録だけ残る）
 ] as const
 export type FieldEvent = (typeof FIELD_EVENTS)[number]
 
