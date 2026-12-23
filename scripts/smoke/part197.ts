@@ -498,14 +498,15 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                   : entry["byKagemushaEffect"] === true
                     ? { byKagemushaEffect: true }
                     : undefined
-            // ownLifeDamaged／ownLifeLost は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
-            // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2・BS31-089-1）
+            // ownLifeDamaged／ownLifeLost／opponentLifeLost は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
+            // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2・BS31-089-1）。
+            // opponentLifeLost の byAttackOnly（BS39-019-3）はアタックによる減少の原因を渡す
             // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）
             const bpZeroInfo = event === "opponentSpiritBpReachedZero"
                 ? { ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}), firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
                 : undefined
-            const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost"
-                ? { lifeReduced: 2, ...(entry["byOpponentEffectOnly"] === true ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } } : {}) }
+            const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost" || event === "opponentLifeLost"
+                ? { lifeReduced: 2, ...(entry["byOpponentEffectOnly"] === true ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } } : entry["byAttackOnly"] === true ? { lifeLossCause: { pid: "p1" as PlayerId, kind: "attack" as const, sourceType: "spirit" as const } } : {}) }
                 : event === "opponentSpiritExhaustedByOwnSpiritEffect" || (event === "opponentDrewByEffect" && entry["sourceTypes"] !== undefined)
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 : entry["refreshSourceTypeFilter"] !== undefined

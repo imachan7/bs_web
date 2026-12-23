@@ -285,6 +285,28 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "opponent-life-lost-cause",
+        label: "「相手のライフが減ったとき」は原因を問わない（opponentLifeLost）。「アタックによって相手のライフを減らしたとき」を opponentLifeLost で書くなら byAttackOnly（Q6216・#1895）",
+        pattern: /相手のライフが減ったとき|アタックによって相手のライフを減らしたとき/,
+        check: (_block, sentence, entries) => {
+            const oppEntries = entries.filter((e) => e.kind === "fieldEvent" && e.event === "opponentLifeLost")
+            if (/アタック(?:によって相手のライフを減らした|で相手のライフが減った)とき/.test(sentence)) {
+                for (const e of oppEntries) {
+                    if (e.byAttackOnly !== true) return { entryId: e.id, detail: "「アタックによって」なのに opponentLifeLost に byAttackOnly が無い（コスト・効果でも働く）" }
+                }
+                return null
+            }
+            if (oppEntries.length === 0) {
+                const first = entries[0]
+                return first ? { entryId: first.id, detail: "「相手のライフが減ったとき」なのに opponentLifeLost のエントリが無い" } : null
+            }
+            for (const e of oppEntries) {
+                if (e.byAttackOnly === true) return { entryId: e.id, detail: "原因を問わない「相手のライフが減ったとき」なのに byAttackOnly（アタックによる減少だけ）" }
+            }
+            return null
+        },
+    },
+    {
         name: "optional-flag",
         label: "「〜オープンできる／ドローできる／指定してアタックできる」や文末の可能動詞に optional 等があるか",
         pattern: /(?:オープンできる|ドローできる|指定してアタックできる|指定し、そのスピリットにアタックできる|ライフに置ける|(?:ける|せる|れる|られる)[」”\)）]*$)/,

@@ -8,6 +8,7 @@ import type { ActionRegistry, ActionHandler } from "./types"
 import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findBattler, findNexus, getCard, log } from "../GameState"
 import { recordTargets } from "../record"
+import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { fieldCandidates, matchesTarget } from "../../../../shared/rules"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
@@ -101,10 +102,10 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         if (fromLife) {
             recordLifeLoss(state, owner, 1, self, "effect")
             if (settleLifeZero(state, owner) !== "lost") {
-                fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, {
+                fireLifeLostTriggers(state, owner, {
                     lifeReduced: 1,
                     lifeLossCause: { pid: owner, kind: "effect", sourceType: undefined },
-                })
+                }, "ownFirst")
             }
             return
         }

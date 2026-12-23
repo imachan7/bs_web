@@ -9,6 +9,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, CardType, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { currentLevel, getCard, log, instMinLevelCores, noteMissedPayAsk } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { takeLifeCores } from "../lifeCores"
 
@@ -87,5 +88,5 @@ function placeAndRemain(state: GameState, ownerPid: PlayerId, inst: CardInstance
     log(state, `${player.name}は${getCard(inst.cardId).name}に${life ? "ライフ" : "リザーブ"}のコア${taken}個を置き、回復状態でフィールドに残った。`)
     if (!life) return
     recordLifeLoss(state, ownerPid, taken, inst, "cost")
-    if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } })
+    if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } }, "ownFirst")
 }

@@ -2159,6 +2159,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/lifeReducedTriggers.ts
 
+- `LifeLostInfo`（型）：ライフ減少1回分の情報。lifeLossByNoOwnBurst は減った本人のバーストだけを止める印なので、
+- `fireOpponentLifeLost`（fn）：相手側だけ（バトルのライフダメージは段が分かれていて、ownLifeLost の段のあとにここを呼ぶ）
+- `fireLifeLostTriggers`（fn）：両側を1回ずつ。並びは経路の従来どおりに呼び出し側が選ぶ（必須の引数。既定は作らない）：
 - `fireLifeReducedByEffect`（fn）
 
 ## server/src/logic/magic/cast.ts

@@ -1,6 +1,6 @@
-// smoke パート437（BS16バッチ3 組B：新設FieldEvent opponentLifeDamaged / opponentBurstSet / ownDeckMilled + toDeck.fromEvent）
+// smoke パート437（BS16バッチ3 組B：新設FieldEvent opponentLifeLost（旧 opponentLifeDamaged。#1895 で改名） / opponentBurstSet / ownDeckMilled + toDeck.fromEvent）
 //
-// opponentLifeDamaged / opponentBurstSet はどちらも「ownLifeDamaged / ownBurstSet の鏡」で、
+// opponentLifeLost / opponentBurstSet はどちらも「ownLifeDamaged / ownBurstSet の鏡」で、
 // 実在カードがまだ無い（このバッチはエンジン側のみ）。fireFieldEventTriggers はESMの読み取り専用
 // バインディングとしてrequireされるため、この実行環境ではスパイ（差し替え）ができない
 // （Object.definePropertyがconfigurable:falseで拒否される）。そのため発火の配線は
@@ -46,7 +46,7 @@ function game(seed: string): GameState {
     return s
 }
 
-console.log("=== 1. opponentLifeDamaged：原因を問わない（バトルでなく効果によるライフ減少でも発火する） ===")
+console.log("=== 1. opponentLifeLost：原因を問わない（バトルでなく効果によるライフ減少でも発火する） ===")
 {
     const s = game("case1")
     // p1の効果がp2のライフを2個減らす（アタックを介さない。srcType:"magic"扱い）
@@ -55,13 +55,13 @@ console.log("=== 1. opponentLifeDamaged：原因を問わない（バトルで�
 
     const flow = src("server/src/logic/actions/battleFlow.ts")
     assert(
-        flow.includes('fireFieldEventTriggers(state, owner, "opponentLifeDamaged")'),
-        "battleFlow.ts（lifeCrush＝効果によるライフ減少）がowner側でopponentLifeDamagedを発火する配線を持つ",
+        flow.includes('fireLifeLostTriggers(state, opp, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } }, "opponentFirst")'),
+        "battleFlow.ts（lifeCrush＝効果によるライフ減少）が lifeReducedTriggers 経由で opponentLifeLost を発火する配線を持つ",
     )
     const battle = src("server/src/logic/battleResolve.ts")
     assert(
-        battle.includes('fireFieldEventTriggers(state, attackerPid, "opponentLifeDamaged")'),
-        "battleResolve.ts（アタックによるライフ減少）がattackerPid側でopponentLifeDamagedを発火する配線を持つ",
+        battle.includes("fireOpponentLifeLost(state, defenderPid,"),
+        "battleResolve.ts（アタックによるライフ減少）が lifeReducedTriggers 経由で opponentLifeLost を発火する配線を持つ",
     )
 }
 

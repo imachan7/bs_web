@@ -1712,6 +1712,10 @@ function fireFieldEvents(
             }
         }
         if (e.byBattleOnly && !e.byOpponentEffectOnly) eventInfo.byBattle = true
+        if (e.byAttackOnly) {
+            eventInfo.byAttack = true
+            eventInfo.lifeLossCause = { pid: "p1", kind: "attack", sourceType: "spirit" }
+        }
         if (e.bySelfEffectOnly) eventInfo.sourceInstanceId = sourceInst.instanceId
         if (e.firstZeroOfSpiritThisTurn || e.event === "opponentSpiritBpReachedZero") {
             eventInfo.eventTargetIds = [subject.instanceId]

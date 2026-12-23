@@ -6274,7 +6274,7 @@
    {
     "id": "BS25-071-e2",
     "kind": "fieldEvent",
-    "event": "opponentLifeDamaged",
+    "event": "opponentLifeLost",
     "levels": [
      2
     ],
