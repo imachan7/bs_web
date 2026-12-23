@@ -325,7 +325,7 @@ console.log("=== BS41-044 戦乙女機ロスヴァイセ: バースト・超装�
     s.turnPlayer = "p2"
     s.players.p2.hand = [VIPER] // 召喚時1ドロー持ち
     act(s, "p2", { type: "summon", handIndex: 0 })
-    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options?.[0] })
+    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options![0]! })
     assert(!onField(s, "p2", VIPER) && s.players.p2.deck[s.players.p2.deck.length - 1] === VIPER, "相手1体をデッキの下に戻した")
     assert(onField(s, "p1", "BS41-044"), "効果発揮後、無償召喚した")
 }
@@ -487,7 +487,7 @@ console.log("=== BS41-079 氷石柱の大地: ライフ未減少でライフ→�
     const life = s.players.p1.life
     const reserve = s.players.p1.reserve
     fireStepTriggers(s, "end")
-    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options?.[0] })
+    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options![0]! })
     assert(s.players.p1.life === life - 1 && s.players.p1.reserve === reserve + 1, "ライフのコア1個をリザーブへ")
     assert(s.players.p1.hand.length === 1, "そうしたとき1ドロー")
 }
@@ -498,7 +498,7 @@ console.log("=== BS41-079 氷石柱の大地: ライフ未減少でライフ→�
     s.phase = "end"
     s.lifeLostThisTurn = { p1: true }
     fireStepTriggers(s, "end")
-    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options?.[0] })
+    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options![0]! })
     assert(s.players.p1.life === 5 && s.players.p1.hand.length === 0, "ライフが減っていたら発揮しない")
 }
 {

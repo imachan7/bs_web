@@ -211,7 +211,7 @@ console.log("=== SD39-006 戦乙女機シュベルトラウテ: バースト・�
     s.players.p2.hand = [VANILLA]
     s.turnPlayer = "p2"
     resolveAction(s, "p2", opp, { type: "summon", from: "hand", declinable: true })
-    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options?.[0] })
+    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options![0]! })
     assert(!onField(s, "p2", VANILLA), "コスト5以下の相手スピリットすべてをデッキの下へ")
     assert(onField(s, "p2", "BS41-044"), "コスト6は残る")
     assert(onField(s, "p1", "SD39-006"), "効果発揮後、無償召喚した")
@@ -317,7 +317,7 @@ console.log("=== SD39-013 ランパートウォール: バースト回収＋無�
     const opp = put(s, "p2", VIPER, 1)
     s.players.p1.hand = ["BS41-036"] // 武装スピリット
     resolveAction(s, "p2", opp, { type: "destroy", count: 1 })
-    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options?.[0] })
+    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options![0]! })
     assert(s.players.p1.hand.includes(VANILLA), "破壊された自分のスピリットカードを手札に戻した")
     assert(onField(s, "p1", "BS41-036"), "そうしたとき、手札の武装スピリットを無償召喚した")
 }
@@ -328,7 +328,7 @@ console.log("=== SD39-013 ランパートウォール: バースト回収＋無�
     put(s, "p1", VANILLA, 1)
     const opp = put(s, "p2", VIPER, 1)
     resolveAction(s, "p2", opp, { type: "removeCores", from: ["spirit"], to: "trash", count: 1 })
-    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options?.[0] })
+    if (s.pendingChoice) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: s.pendingChoice.options![0]! })
     assert(s.players.p1.hand.includes(VANILLA), "消滅した自分のスピリットカードも手札に戻せる")
 }
 {
