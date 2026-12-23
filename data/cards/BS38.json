@@ -9834,9 +9834,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
-    "braveCondition": {
-      "minCost": 4
-    },
+    "braveSlots": { "left": { "minCost": 4 }, "right": { "minCost": 4 } },
     "effects": [
       {
         "id": "BS38-RV024-e1",
