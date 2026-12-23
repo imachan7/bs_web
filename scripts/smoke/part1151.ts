@@ -29,8 +29,8 @@ const C6 = "TEST-B24C6" // コスト6のスピリット
 const C15 = "TEST-B24C15" // コスト15のスピリット
 const BASE = VANILLA
 const lv = (bp: number) => [{ level: 1, cores: 1, bp }, { level: 2, cores: 2, bp }, { level: 3, cores: 4, bp }]
-CARD_DB.set(ULT, { ...getCard(BASE), cardId: ULT, type: "ultimate", colors: ["blue"], cost: 4, family: ["造兵"], symbol: ["blue"], levels: [{ level: 3, cores: 1, bp: 6000 }, { level: 4, cores: 3, bp: 8000 }, { level: 5, cores: 5, bp: 10000 }] })
-CARD_DB.set(REDULT, { ...getCard(BASE), cardId: REDULT, type: "ultimate", colors: ["red"], cost: 4, family: ["滅龍"], symbol: ["red"], levels: [{ level: 3, cores: 1, bp: 6000 }, { level: 4, cores: 3, bp: 8000 }] })
+CARD_DB.set(ULT, { ...getCard(BASE), cardId: ULT, type: "ultimate", colors: ["blue"], cost: 4, family: ["造兵"], symbol: ["blue"], levels: [{ level: 3, cores: 1, bp: 6000 }, { level: 4, cores: 3, bp: 8000 }, { level: 5, cores: 5, bp: 10000 }] } as never)
+CARD_DB.set(REDULT, { ...getCard(BASE), cardId: REDULT, type: "ultimate", colors: ["red"], cost: 4, family: ["滅龍"], symbol: ["red"], levels: [{ level: 3, cores: 1, bp: 6000 }, { level: 4, cores: 3, bp: 8000 }] } as never)
 CARD_DB.set(C3, { ...getCard(BASE), cardId: C3, cost: 3 })
 CARD_DB.set(C6, { ...getCard(BASE), cardId: C6, cost: 6 })
 CARD_DB.set(C15, { ...getCard(BASE), cardId: C15, cost: 15 })

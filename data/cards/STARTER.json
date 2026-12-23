@@ -316,6 +316,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -805,6 +806,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -949,6 +951,7 @@
       }
     ],
     "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 3
     },
@@ -1579,6 +1582,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -1646,6 +1650,7 @@
       }
     ],
     "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 3
     },
@@ -1729,6 +1734,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -2712,6 +2718,7 @@
       }
     ],
     "braveConditionText": "【強化】を持つ",
+    "braveKind": "normal",
     "braveCondition": {
       "keyword": "kyoka"
     },
@@ -3198,6 +3205,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -4023,6 +4031,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -4557,6 +4566,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -5069,6 +5079,7 @@
       }
     ],
     "braveConditionText": "無魔",
+    "braveKind": "normal",
     "braveCondition": {
       "family": "無魔"
     },
@@ -5729,6 +5740,7 @@
       }
     ],
     "braveConditionText": "怪虫",
+    "braveKind": "normal",
     "braveCondition": {
       "family": "怪虫"
     },
@@ -6303,6 +6315,7 @@
       }
     ],
     "braveConditionText": "天霊",
+    "braveKind": "normal",
     "braveCondition": {
       "family": "天霊"
     },
@@ -7005,6 +7018,7 @@
       }
     ],
     "braveConditionText": "闘神",
+    "braveKind": "normal",
     "braveCondition": {
       "family": "闘神"
     },
@@ -7882,6 +7896,7 @@
       }
     ],
     "braveConditionText": "地竜",
+    "braveKind": "normal",
     "braveCondition": {
       "family": "地竜"
     },
@@ -8393,6 +8408,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -8461,6 +8477,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 5
     },
@@ -9934,6 +9951,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {"minCost": 5},
   "effects": [
     {
@@ -10004,6 +10022,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {"minCost": 5},
   "effects": [
     {
@@ -10061,6 +10080,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {"minCost": 5},
   "effects": [
     {

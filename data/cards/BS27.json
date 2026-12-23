@@ -5278,6 +5278,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -5376,6 +5377,7 @@
     "amount": 1
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "keyword": "dokuba"
   }
@@ -5419,6 +5421,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -5506,6 +5509,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -5575,6 +5579,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -5640,6 +5645,7 @@
    }
   ],
   "braveConditionText": "星将/星魂/武装",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "family": "星将"
@@ -5717,6 +5723,7 @@
    }
   ],
   "braveConditionText": "コスト3以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   },
@@ -5787,6 +5794,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -5866,6 +5874,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -7604,6 +7613,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },
@@ -7672,6 +7682,7 @@
    }
   ],
   "braveConditionText": "星将/コスト8以上",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "family": "星将"
@@ -7767,6 +7778,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },

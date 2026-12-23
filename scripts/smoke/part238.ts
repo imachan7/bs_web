@@ -24,10 +24,10 @@ function makeBrave(cardId: string, over: Partial<CardData> = {}): CardData {
         reduction: ["blue"], family: ["機獣"],
         levels: [{ level: 1, cores: 2, bp: 2000 }, { level: 2, cores: 4, bp: 4000 }], // スピリット状態
         braveLevels: [{ level: 1, cores: 0, bp: 3000 }, { level: 2, cores: 3, bp: 5000 }], // 合体状態
-        braveCondition: { family: HOST_FAMILY },
+        braveKind: "normal", braveCondition: { family: HOST_FAMILY },
         symbol: ["blue"], flash: false, rarity: "C", limited: false, effect: "（テスト用）", effects: [],
         ...over,
-    }
+    } as CardData
     CARD_DB.set(cardId, c)
     return c
 }

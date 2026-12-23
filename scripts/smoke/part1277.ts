@@ -31,7 +31,7 @@ const KYOKURYU = (() => {
             { level: 4, cores: 2, bp: 7000 },
         ],
         summonCondition: cond,
-    })
+    } as never)
     return "TEST-U-KYOKU"
 })()
 

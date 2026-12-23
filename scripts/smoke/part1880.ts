@@ -1,0 +1,40 @@
+// 破壊された合体スピリットから異魔神ブレイヴと普通のブレイヴを両方残したとき、異魔神はバトルを継続する候補に入らない（Q575）。
+// 種類の決まり（braveKind.ts）とバトルの入口（battler.ts）を通っていることの確認
+import { assert, createGame, createInstance, getCard, handleAction, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import type { GameState } from "./helpers"
+import { destroySpirit } from "../../server/src/logic/EffectModules"
+
+const HOST = "BS13-X01" // ブレイヴ2つと合体できる
+const IMAJIN = "BS35-067"
+const NORMAL = "BS10-063"
+assert(getCard(IMAJIN).braveKind === "imajin" && getCard(NORMAL).braveKind === "normal", "前提：種類")
+
+for (const order of [[IMAJIN, NORMAL], [NORMAL, IMAJIN]]) {
+    const s = createGame("imajin-both", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "green" })
+    runTurnStart(s)
+    s.turn = 5
+    s.turnPlayer = "p1"
+    s.phase = "attack"
+    s.players.p1.reserve = 10
+    const host = createInstance(HOST, 1, 5)
+    const braves = order.map((id) => createInstance(id, 1, 0))
+    host.braveRefs = braves.map((b) => ({ instanceId: b.instanceId, slot: b.cardId === IMAJIN ? "right" as const : "single" as const }))
+    s.players.p1.field.spirits = [host]
+    s.players.p1.field.combinedBraves = [...braves]
+    refreshLevelAsOverrides(s)
+    assert(handleAction(s, "p1", { type: "attack", instanceId: host.instanceId }) === null, "アタック")
+    s.pendingChoice = null as GameState["pendingChoice"]
+    s.interactiveTargets = true
+    destroySpirit(s, "p1", host.instanceId, "destroy")
+    let asked = false
+    for (let i = 0; s.pendingChoice && i < 8; i++) {
+        const pc = s.pendingChoice
+        if (pc.braveBattleContinue) asked = true
+        assert(handleAction(s, pc.pid, { type: "resolveChoice", ...(pc.options ? { option: pc.options[0]! } : { instanceId: pc.candidates[0]! }) }) === null, "答える")
+    }
+    const label = order.map((id) => getCard(id).name).join("→")
+    assert(braves.every((b) => s.players.p1.field.spirits.some((x) => x.instanceId === b.instanceId)), `${label}：両方残っている`)
+    assert(!asked, `${label}：継続できるのは1つだけなので、どちらで継続するかは聞かない`)
+    assert(s.battle?.attackerInstanceId === braves.find((b) => b.cardId === NORMAL)!.instanceId, `${label}：普通のブレイヴがアタックを継続する`)
+}
+console.log("すべてのチェックに合格しました 🎉（part1880）")

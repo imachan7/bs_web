@@ -4008,6 +4008,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 3
@@ -4071,6 +4072,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4126,6 +4128,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -4189,6 +4192,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -4252,6 +4256,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "symbolColor": "green"
   }
@@ -4312,6 +4317,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4353,6 +4359,7 @@
    }
   ],
   "braveConditionText": "白のシンボルを持つ",
+  "braveKind": "normal",
   "braveCondition": {
    "symbolColor": "white"
   },
@@ -4409,6 +4416,7 @@
   ],
   "braveConditionText": "コスト4以上",
   "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのブロック時』\nボイドからコア1個をこのスピリットに置く。\nこのスピリットが紫のシンボルを持つとき、相手のフィールドのコア1個を相手のリザーブに置く。",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4507,6 +4515,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "minCost": 4
@@ -4583,6 +4592,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -4651,6 +4661,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "symbolColor": "blue"
   }
@@ -4718,6 +4729,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -6703,6 +6715,7 @@
   ],
   "braveConditionText": "コスト5以上",
   "limitCount": 1,
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },
@@ -6838,6 +6851,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }

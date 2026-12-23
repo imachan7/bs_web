@@ -437,6 +437,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -518,6 +519,7 @@
       }
     ],
     "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 3
     },

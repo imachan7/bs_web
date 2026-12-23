@@ -1,4 +1,6 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { restedByKind } from "../../../shared/rules/braveKind"
+import { setBattler } from "./battler"
 import { validateAwaken } from "./keywords/awaken"
 import { createSummoned } from "./summonInstance"
 import { millForSummonCost } from "./summonMillCost"
@@ -98,7 +100,6 @@ import {
     mandatoryAttackTargets,
     blockersMustBeRestedActive,
     isMagicCard,
-    isImajinBrave,
     directAttackFilter,
     noExhaustOnAttack,
 } from "../../../shared/rules"
@@ -559,13 +560,7 @@ function doBattleSwapSummon(
     )
     emitEvent(state, { type: "summon", pid, cardName: card.name })
 
-    if (state.battle) {
-        if (wasAttacker) {
-            state.battle.attackerInstanceId = inst.instanceId
-        } else {
-            state.battle.blockerInstanceId = inst.instanceId
-        }
-    }
+    setBattler(state, pid, inst, wasAttacker ? "attacker" : "blocker")
 
     // doSummon と同じ順序：【転召】→ 召喚時効果（中断したら queue で合流する）
     if (!state.winner) resolveTensho(state, pid, inst, false, true)
@@ -1235,7 +1230,7 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
         const stillCombined = battlers(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === id))
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === id)
         const brave = at === -1 ? undefined : stillCombined ? player.field.combinedBraves[at] : player.field.combinedBraves.splice(at, 1)[0]
-        if (brave) brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
+        if (brave) brave.isRested = restedByKind(brave.cardId, host.isRested)
         return brave
     }
     const moving = take(from, braveInstanceId)
@@ -1831,10 +1826,10 @@ export function finishBlockDeclaration(
     }
     delete state.battle.forcedBlockerInstanceId
     if (forced) state.battle.blockerPid = blockerPid
-    state.battle.blockerInstanceId = instanceId
+    if (blocker) setBattler(state, blockerPid, blocker, "blocker")
     if (directed) state.battle.blockedByDirectedTarget = true
     // 【連刃】の2体目（同時にバトルする。無いバトルは現行どおり）
-    if (coBlockerInstanceId !== undefined) state.battle.coBlockerInstanceId = coBlockerInstanceId
+    if (coBlocker) setBattler(state, pid, coBlocker, "coBlocker")
     // 26系【地鳴】の減算材料：ブロックを宣言したスピリットのカードを宣言時点で記録する（スワップで複数回宣言されたら最後のブロッカーで上書き）
     const lastDeclared = declaredBlockers[declaredBlockers.length - 1]
     if (lastDeclared) state.lastBattleBlockerCardId = lastDeclared.cardId

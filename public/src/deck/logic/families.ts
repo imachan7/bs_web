@@ -5,11 +5,11 @@ export const FAMILY_GROUPS: ReadonlyArray<[string, string]> = [
     ["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"], ["multi", "多色"],
 ]
 
-// 系統を持つカードの色のうち最多の色が7割以上ならその色、そうでなければ多色。持つカードが無い系統も多色
-export function familyColors(cards: CardData[], all: Set<string>): Map<string, string> {
+// 持つカードの色のうち最多の色が7割以上ならその色、そうでなければ多色。持つカードが無いものも多色（系統・キーワードの見出し分け）
+export function colorGroupsOf(cards: CardData[], all: Set<string>, keysOf: (card: CardData) => Iterable<string>): Map<string, string> {
     const tally = new Map<string, Map<string, number>>()
     for (const card of cards) {
-        for (const fam of card.family) {
+        for (const fam of keysOf(card)) {
             const t = tally.get(fam) ?? new Map<string, number>()
             for (const c of card.colors) t.set(c, (t.get(c) ?? 0) + 1)
             tally.set(fam, t)

@@ -1,4 +1,5 @@
 // 概念: ブレイヴの合体・分離・破壊と、合体時効果の借用のアクション（battleFlow.ts から切り出し）
+import { restedByKind } from "../../../../shared/rules/braveKind"
 import { requestUpToChoice, targetableSpirits } from "../targeting"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import type { ActionHandler } from "./types"
@@ -166,7 +167,7 @@ function unlinkCombinedBrave(
     const player = state.players[owner]
     const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))
     if (host) {
-        if (inheritRested) brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
+        if (inheritRested) brave.isRested = restedByKind(brave.cardId, host.isRested)
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
         if (host.braveRefs.length === 0) delete host.braveRefs
     }

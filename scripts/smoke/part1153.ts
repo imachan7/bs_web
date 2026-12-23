@@ -11,8 +11,8 @@ const MILL_NEXUS_LOW = "TEST-MILL-LOW" // コスト3・「デッキは破棄さ�
 const MILL_NEXUS_HIGH = "TEST-MILL-HIGH" // コスト6・同上
 
 const noDeckMillEffect = { id: "TEST-e1", kind: "globalConstraint", levels: null, constraint: { type: "noDeckMill" } } as EffectDef
-CARD_DB.set(MILL_NEXUS_LOW, { ...getCard(NEXUS_BASE), cardId: MILL_NEXUS_LOW, type: "nexus", cost: 3, levels: [{ level: 1, cores: 0, bp: 0 }], effects: [noDeckMillEffect] })
-CARD_DB.set(MILL_NEXUS_HIGH, { ...getCard(NEXUS_BASE), cardId: MILL_NEXUS_HIGH, type: "nexus", cost: 6, levels: [{ level: 1, cores: 0, bp: 0 }], effects: [noDeckMillEffect] })
+CARD_DB.set(MILL_NEXUS_LOW, { ...getCard(NEXUS_BASE), cardId: MILL_NEXUS_LOW, type: "nexus", cost: 3, levels: [{ level: 1, cores: 0, bp: 0 }], effects: [noDeckMillEffect] } as never)
+CARD_DB.set(MILL_NEXUS_HIGH, { ...getCard(NEXUS_BASE), cardId: MILL_NEXUS_HIGH, type: "nexus", cost: 6, levels: [{ level: 1, cores: 0, bp: 0 }], effects: [noDeckMillEffect] } as never)
 
 function game(seed: string): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "blue", p2: "blue" })

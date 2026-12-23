@@ -80,7 +80,7 @@ function registerTestCards(): void {
         family: [], // 系統「異魔神」は見ず braveSlots の有無だけで判定する（Q29235）
         levels: [{ level: 1, cores: 1, bp: 3000 }],
         braveLevels: [{ level: 1, cores: 0, bp: 3000 }],
-        braveSlots: {
+        braveKind: "imajin", braveSlots: {
             left: { minCost: 4 },
             right: { symbolColor: "red" },
         },
@@ -133,7 +133,7 @@ function registerTestCards(): void {
                 action: { type: "draw", count: 2 },
             },
         ],
-    })
+    } as never)
 }
 
 registerTestCards()

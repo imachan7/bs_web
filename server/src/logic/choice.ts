@@ -1,4 +1,5 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
+import { setBattler } from "./battler"
 import { blockDestroyTolls, blockSpiritCoreTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
 import { soulCorePaymentError } from "../../../shared/cost"
@@ -827,13 +828,8 @@ function resolveChoiceInner(
         const id = info.instanceIds[at]
         if (id === undefined) return "選択できない候補です"
         state.pendingChoice = null
-        if (state.battle) {
-            if (info.role === "attacker") state.battle.attackerInstanceId = id
-            else if (info.role === "coBlocker") state.battle.coBlockerInstanceId = id
-            else state.battle.blockerInstanceId = id
-        }
         const brave = findInstanceAnywhere(state, id)
-        if (brave) log(state, `${state.players[info.pid].name}は${getCard(brave.cardId).name}でバトルを継続します。`)
+        if (brave && setBattler(state, info.pid, brave, info.role)) log(state, `${state.players[info.pid].name}は${getCard(brave.cardId).name}でバトルを継続します。`)
         if (state.winner) return null
         // 別のホストの「残しますか？」が残っていれば、ここで決着させる（#869）。
         // finishChoiceResolution（drainResumeStack）でも flush されるが、解決の場で明示する

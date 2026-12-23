@@ -5444,6 +5444,7 @@
         }
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "family": "制服"
     }
@@ -5485,6 +5486,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },
@@ -5552,6 +5554,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     },

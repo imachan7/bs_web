@@ -2,6 +2,7 @@
 // アタック時に最もコストの低い相手のスピリット1体を指定してアタックし、
 // ブロックしたスピリットを効果やBP比べで破壊したとき、破壊待機の列で次の最低コスト相手スピリット1体を指定する。
 // そのタイミングで発揮している効果・バーストをすべて解決した後、ブロック宣言タイミングへ戻り強制的にブロックさせる
+import { clearBlockers } from "../battler"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardInstance, Color, GameState, PlayerId } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
@@ -201,8 +202,7 @@ export function tryTosshinChainBlock(state: GameState): boolean {
         log(state, `${getCard(attacker.cardId).name}の【突進】：指定したスピリットにブロックさせられないため、ブロック宣言タイミングには戻らない。`)
         return false
     }
-    battle.blockerInstanceId = null
-    delete battle.coBlockerInstanceId
+    clearBlockers(battle)
     delete battle.blockerPid
     log(state, `${getCard(attacker.cardId).name}の【突進】：ブロック宣言タイミングに戻り、${getCard(target.cardId).name}に強制的にブロックさせる。`)
     finishBlockDeclaration(state, defenderPid, target.instanceId, true)
