@@ -1195,6 +1195,12 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "freeMagicOnLifeLoss" // 手札にあるこのマジックカードは、自分のライフが1度に minLoss 以上減るとき、コストを支払わずに使用できる（BS41-091。Q29691）
+          levels: null
+          minLoss: number
+      }
+    | {
+          id: string
           kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、自分のデッキを上から millCount 枚破棄することでそのライフ減少を無効にする（BS35-X04-2。アタック・効果の両方。Q5832）
           levels: number[] | null
           millCount: number

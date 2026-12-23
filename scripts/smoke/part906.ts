@@ -54,7 +54,7 @@ console.log("=== 直前に使ったマジックを手札に戻す効果でも、
     s.players.p1.trashCards = [SEAL]
     s.lastMagicUsed = { pid: "p1", cardId: SEAL }
     const hand = s.players.p1.hand.length
-    resolveAction(s, "p1", null, { type: "returnLastUsedMagicToHand" } as EffectAction)
+    resolveAction(s, "p1", null, { type: "returnLastUsedMagicToHand", dest: "hand" } as EffectAction)
     assert(s.players.p1.trashCards.includes(SEAL) && s.players.p1.hand.length === hand, "シールはトラッシュに残る")
 }
 

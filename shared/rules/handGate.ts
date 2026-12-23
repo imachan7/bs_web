@@ -1,6 +1,8 @@
 // 手札に入る／手札を破棄する枚数の共有判定（#1529 PR2）。
 import type { CardType, Color, PlayerId } from "../../server/src/type"
+import type { HandGainFrom } from "../../server/src/types/globalConstraint"
 import type { Board, EffectSourceContext } from "../board"
+import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { hasGlobalConstraint, opponentCantReturnFromTrashToHand, trashFrozen } from "./constraints"
@@ -8,13 +10,20 @@ import { entryActive } from "./effectStop"
 import { battlers, currentLevel } from "./level"
 import { effectSourceTypeMatches } from "./resistance"
 
-export type HandGainFrom = "deck" | "trash" | "revealed" | "field" | "other"
+export type { HandGainFrom }
 
 export function handGainDenial(
     board: Board,
     q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcColors?: Color[] | undefined },
     effectSource?: EffectSourceContext,
 ): string | null {
+    const oppPid: PlayerId = q.pid === "p1" ? "p2" : "p1"
+    if (hasGlobalConstraint(board, "noHandGainWhileHandAtLeast", (effect, sourcePid) => {
+        const c = effect.constraint
+        if (c.type !== "noHandGainWhileHandAtLeast") return false
+        if (sourcePid !== oppPid) return false
+        return handSizeOf(board.players[q.pid]) >= c.handAtLeast && c.from.includes(q.from)
+    })) return "手札を増やせない"
     if (q.cause === "effect") {
         const srcColors = q.srcColors ?? effectSource?.colors
         if (hasGlobalConstraint(board, "noHandGainByEffect", (effect) => {
@@ -26,7 +35,7 @@ export function handGainDenial(
             return true
         })) return "効果によって手札が増やせない"
     }
-    if (hasGlobalConstraint(board, "handGainOnlyInDrawStep")) return "ドローステップ以外で手札を増やせない"
+    if (q.cause !== "rule" && hasGlobalConstraint(board, "handGainOnlyInDrawStep")) return "ドローステップ以外で手札を増やせない"
     if (q.from === "trash" && (hasGlobalConstraint(board, "noTrashRecovery") || opponentCantReturnFromTrashToHand(board, q.pid))) {
         return "トラッシュからカードを手札に戻せない"
     }

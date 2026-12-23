@@ -51,6 +51,7 @@ import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReser
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
+import { returnOpponentCostCandidates } from "./reviveReturnOpponent"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
@@ -778,7 +779,7 @@ function tryReviveOnDestroy(
     // 復活のコストは効果の一部なので、発生源（ネクサス、無ければ破壊されたスピリット自身）の種類で破棄の制限に聞く
     const costSourceType = (source?: CardInstance): CardType => getCard((source ?? inst).cardId).type
     // 復活コストで相手に作用する経路の耐性（装甲系統・効果耐性。#1629・#1641。入口でも判定する）
-    const costResisted = (op: "exhaust" | "coreRemove", pid: PlayerId, target: CardInstance, source?: CardInstance): boolean =>
+    const costResisted = (op: "exhaust" | "coreRemove" | "bounce", pid: PlayerId, target: CardInstance, source?: CardInstance): boolean =>
         boardResistanceAgainst(state, pid, target, {
             op, scope: "targeted", actorPid: ownerPid, sourceType: costSourceType(source),
             sourceColors: instColors(source ?? inst), sourceInstanceId: (source ?? inst).instanceId, sourceCardId: (source ?? inst).cardId,
@@ -811,6 +812,9 @@ function tryReviveOnDestroy(
                 !costResisted("exhaust", opponentOf(ownerPid), s, source),
         )
     }
+
+    const returnOppCandidates = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>, source?: CardInstance): CardInstance[] =>
+        returnOpponentCostCandidates(state, ownerPid, inst, effect, source, costSourceType(source), (oppPid, s) => costResisted("bounce", oppPid, s, source))
 
     // 「自分の〜1体を疲労させることで」の候補（exhaustOwnFamilyOne・exhaustOwnSameFamilyOne・exhaustOwnOne の共通化。
     // 破壊される個体自身は除く）
@@ -1118,6 +1122,15 @@ function tryReviveOnDestroy(
                     scope: "targeted",
                 },
             })
+        }
+        // 「相手の〜1体を手札に戻すことで」（BS41-CP07）。耐性で戻せなければ支払い不可＝不発
+        if (effect.cost?.returnOpponentOne) {
+            const candidates = returnOppCandidates(effect, source)
+            if (candidates.length === 0) return false
+            const name = getCard((source ?? inst).cardId).name
+            const picked = pickCostTarget(effect, source, candidates, `${name}：手札に戻す相手のスピリット/アルティメットを選んでください`, (cs) => cs.reduce((min, s) => (effectiveBp(state, ownerPid, s) < effectiveBp(state, ownerPid, min) ? s : min)))
+            if (picked === "pending") return "pending"
+            return picked !== undefined && returnSpiritToHand(state, opponentOf(ownerPid), picked, name)
         }
         if (effect.cost?.ownLifeOneToVoid) {
             // BS08太陽石の神殿：持ち主のライフのコア1個をボイドへ（リザーブには戻らない）。
@@ -1558,6 +1571,7 @@ function tryReviveOnDestroy(
             const has = exhaustOpponentCostCandidates(effect, source).length > 0
             return has ? null : "疲労させられる相手のスピリットがいない"
         }
+        if (cost.returnOpponentOne) return returnOppCandidates(effect, source).length > 0 ? null : "手札に戻せる相手のスピリット/アルティメットがいない"
         if (cost.destroyOwnNexusOne) return player.field.nexuses.length === 0 ? "破壊できる自分のネクサスがない" : null
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null

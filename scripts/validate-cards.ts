@@ -711,7 +711,7 @@ const FILTER_FIELD_NAMES = new Set([
     // count（EffectCounter／AuraCounter）の絞り込み軸
     "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits", "ownDistinctNameSpirits",
     // そのほかの絞り込み欄
-    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
+    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "returnOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
     // reviveOnDestroy の when の絞り込み（値は ResolvedTargetFilter。F14）
     "killerFilter",

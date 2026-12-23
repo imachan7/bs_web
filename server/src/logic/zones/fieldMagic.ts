@@ -46,7 +46,7 @@ export function moveFromFieldMagic(ctx: ActionCtx, action: MoveCards): void {
     const cands = fieldMagicCandidates(state, owner, action, ctx.sourceCardId ?? self?.cardId)
     const send = (inst: CardInstance): void => {
         if (action.dest === "hand") {
-            const denied = handGainDenial(state, { pid: zonePid, from: "field", cause: "effect" })
+            const denied = handGainDenial(state, { pid: zonePid, from: "fieldMagic", cause: "effect" })
             if (denied !== null) {
                 log(state, `${sourceName}：${denied}。`)
                 return
