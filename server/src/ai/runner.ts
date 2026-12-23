@@ -3,10 +3,12 @@
 // 人間が1手打つ → 配信 → ここが呼ばれ、AI が打てる手が無くなるまで1手ずつ進める。
 // 1手ごとに間隔を空けて配信するので、人間側の画面では AI の手が順に流れて見える。
 //
-// 無限ループへの備えを2つ持つ:
+// 無限ループへの備えを3つ持つ:
 //   1. サーバーに弾かれた手は覚えて避ける（同じ手を選び続けて止まるのを防ぐ）
-//   2. 1回の起動で打てる手数に上限を置く（超えたら AI を降参させて対戦を終わらせる）
-import type { GameState, PlayerId } from "../type"
+//   2. 同じ盤面で同じ手を打ちすぎない（#1949。断ると元の選択に戻る形など、
+//      弾かれはしないが盤面が進まない手を選び続けるのを防ぐ）
+//   3. 1回の起動で打てる手数に上限を置く（超えたら AI を降参させて対戦を終わらせる）
+import type { CardInstance, GameState, PlayerId, PlayerState } from "../type"
 import { handleAction } from "../logic/GameEngine"
 import { decideAiAction, moveKey, type AiMove } from "./index"
 import type { AiPolicy } from "./policy"
@@ -35,6 +37,104 @@ export interface AiPumpOptions {
     delayMs?: number
 }
 
+// ---- 同じ所を回り続けないための記録（#1949） ----
+// 「効果コストの支払いを断ると盤面が変わらず元の選択に戻る」ような形では、
+// AI が同じカードを選び直して同じ所を回り続け、1手番で400手を超えて降参した。
+// 弾かれた手の記録（rejected）は1手通ると消えるので、それとは別に、
+// 手を打つ前の盤面と打った手の組をこの起動の間だけ数え、同じ盤面で同じ手を
+// MAX_SAME_MOVE 回打ったら避けて次の候補にする。
+//
+// 盤面の写しに入れるのは、両者の手札・場・コア・デッキ枚数・ステップ・選択待ち内容。
+// ログ・通し番号（eventSeq・soulCorePlacedSeq 等）・ターン中の記録（召喚回数等）は
+// 入れない。回るたびに増える欄を入れると、同じ所に戻っても別盤面に見えて検出できない。
+// 再開スタックも入れない（残りの繰り返し回数だけが違う再提示でも、同じ手を
+// 選び直す形は回っているとみなす）。
+
+type PlayedMoves = Map<string, Map<string, number>>
+
+// 同じ盤面で同じ手をこの回数まで打つ。同じ形の選択が続けて出るだけの正当な場面もあるので、1回では避けない
+const MAX_SAME_MOVE = 3
+
+// 選択待ち内容の安定した文字列化。キー順に依らず、通し番号らしい欄は落とす
+function stableChoiceKey(value: unknown): string {
+    if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null"
+    if (Array.isArray(value)) return `[${value.map(stableChoiceKey).join(",")}]`
+    const entries = Object.entries(value as Record<string, unknown>)
+        // recordScope / effectId は効果ごとに採番される UUID で、同じ選択が
+        // 提示し直されるたびに変わる。入れると同じ所に戻っても別盤面に見える
+        .filter(([k, v]) => v !== undefined && !/(seq|Seq)$/.test(k) && k !== "recordScope" && k !== "effectId")
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableChoiceKey(v)}`).join(",")}}`
+}
+
+function instanceKey(inst: CardInstance): string {
+    return [
+        inst.instanceId,
+        inst.cardId,
+        inst.cores,
+        inst.isRested ? 1 : 0,
+        inst.heavyRested ? 1 : 0,
+        inst.tempBpBuff,
+        inst.battleBpBuff ?? 0,
+        inst.soulCoreOn ? 1 : 0,
+        (inst.braveRefs ?? []).map((r) => `${r.slot}:${r.instanceId}`).join(","),
+        (inst.underCards ?? []).join(","),
+        (inst.kourinOrigins ?? []).join(","),
+    ].join("|")
+}
+
+function playerKey(p: PlayerState): string {
+    const field = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves, ...p.field.magics]
+    return [
+        p.life,
+        p.reserve,
+        p.trashCores,
+        p.deck.length,
+        p.hand.join(","),
+        p.trashCards.join(","),
+        p.excludedCards.join(","),
+        p.tegamoto.join(","),
+        p.burst ?? "",
+        p.burstSet ? 1 : 0,
+        p.soulCore ? stableChoiceKey(p.soulCore) : "",
+        field.map(instanceKey).join(";"),
+    ].join("/")
+}
+
+function boardKey(state: GameState): string {
+    const battle = state.battle
+        ? [state.battle.attackerInstanceId, state.battle.blockerInstanceId ?? "", state.battle.coBlockerInstanceId ?? "", (state.battle.pendingBlockerIds ?? []).join(",")].join("|")
+        : ""
+    return [
+        state.turn,
+        state.turnPlayer,
+        state.phase,
+        state.priorityPlayer,
+        state.isFlashTiming ? 1 : 0,
+        battle,
+        playerKey(state.players.p1),
+        playerKey(state.players.p2),
+        state.pendingChoice ? stableChoiceKey(state.pendingChoice) : "",
+    ].join("#")
+}
+
+// 同じ盤面で打ちすぎた手を避けて次の手を選び、打った手として数える。
+// 避けた結果どの手も残らないときは、避けずに選ぶ：手が無い（null）と返すと人間の入力待ちとして止まり、
+// AI が答える番の選択が残ったまま対戦が固まる。それでも進まないときは手数の上限が終わらせる
+function nextMove(state: GameState, pid: PlayerId, rejected: ReadonlySet<string>, played: PlayedMoves, policy?: AiPolicy): AiMove | null {
+    const key = boardKey(state)
+    const counts = played.get(key) ?? new Map<string, number>()
+    const tired = [...counts].filter(([, n]) => n >= MAX_SAME_MOVE).map(([k]) => k)
+    const move =
+        (tired.length > 0 ? decideAiAction(state, pid, new Set([...rejected, ...tired]), policy) : null) ??
+        decideAiAction(state, pid, rejected, policy)
+    if (move) {
+        counts.set(moveKey(move), (counts.get(moveKey(move)) ?? 0) + 1)
+        played.set(key, counts)
+    }
+    return move
+}
+
 // 同じ対戦で AI ループが二重に走らないようにする。
 // 人間の action と AI 自身の action の両方から pumpAi が呼ばれうるため
 const pumping = new WeakSet<GameState>()
@@ -47,6 +147,7 @@ export function pumpAi(state: GameState, aiPid: PlayerId, opts: AiPumpOptions): 
     const delay = opts.delayMs ?? AI_STEP_DELAY_MS
     let acted = 0
     const rejected = new Set<string>()
+    const played: PlayedMoves = new Map()
 
     const finish = (): void => {
         pumping.delete(state)
@@ -57,7 +158,7 @@ export function pumpAi(state: GameState, aiPid: PlayerId, opts: AiPumpOptions): 
             finish()
             return
         }
-        const move = decideAiAction(state, aiPid, rejected)
+        const move = nextMove(state, aiPid, rejected, played)
         if (!move) {
             // AI の手番ではない＝人間の入力待ち。次に人間が打ったらまた呼ばれる
             finish()
@@ -108,8 +209,9 @@ export function pumpAiSync(
 ): number {
     let acted = 0
     const rejected = new Set<string>()
+    const played: PlayedMoves = new Map()
     while (acted < maxActions && !state.winner) {
-        const move = decideAiAction(state, aiPid, rejected, policies?.[aiPid])
+        const move = nextMove(state, aiPid, rejected, played, policies?.[aiPid])
         if (!move) break
         const after = onMove?.(move, state)
         const error = handleAction(state, aiPid, move.action)
