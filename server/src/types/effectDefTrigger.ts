@@ -163,6 +163,7 @@ export type EffectDefTrigger =
           alsoDrawIfDestroyedColor?: Color // ownSpiritDestroyed 限定。「さらに」＝同時。destroyedColorFilter と違い action 全体は止めない
           returnSelfToHandAfter?: true // finishBurstActivation の既定の行き先（トラッシュ）を上書きし、「その後」に手札へ戻す
           activateWhenDiscardedByOpponent?: true // セットしているこのカードが相手によって破棄されたとき、バースト条件を無視して発動できる（BS28-072・074・081。宣言は破棄の時点で fireDiscardedBurstCheck が取る）
+          ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
       }
     | {
           id: string
@@ -633,6 +634,11 @@ export type EffectDefTrigger =
                 timing: "onHandReturn" // オープン時に召喚を宣言し、【砲撃】等で手札に加えるタイミングで無償召喚する
                 dest: "summon"
                 exhausted?: true // 疲労状態で召喚する（記載が無ければ回復状態）
+            }
+          | {
+                keywordLabelContains: string // 効果名に指定文字列を含むキーワード効果でオープンされたときの節（F23。BS40-005「効果名に「砲撃」を含む効果」。Q6362・Q6363）
+                timing: "withLifeCrush" // その効果のライフ減少と同時に解決する（ライフ減少が無い経路では公開ゾーンの移動直前に解決）
+                action: EffectAction
             }
       ))
     | {

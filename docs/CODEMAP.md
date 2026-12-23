@@ -464,6 +464,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handImmunity.ts
 
+- `handImmunitySuppressed`（fn）
 - `handImmuneFor`（fn）
 - `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
 
@@ -1459,6 +1460,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `lastBurstAction`（fn）：発動した本人でなければ（相手のバースト発動後に反応する書き方になったときのため）繰り返さない
 
+## server/src/logic/actions/returnEachKind.ts
+
+- `EachKindReturnAction`（型）
+- `returnEachKindToDeckTop`（fn）
+
 ## server/src/logic/actions/revealAction.ts
 
 - `grantedZoneNames`（fn）：nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）／selfInZones（F32。BSC19-014-1）：ゾーンにあるスピリットカードに付…
@@ -2062,10 +2068,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `OpenedByEntry`（型）
 - `OpenedByKeywordEntry`（型）
+- `OpenedByKeywordLabelEntry`（型）
 - `OpenedBySourceEntry`（型）
 - `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 - `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
 - `openedBySourceEntries`（fn）：オープンしたカードが持つ openedBy のうち、発生源のカード名（namesAs を含む）・持ち主の条件を満たすもの（BS38-002・006。Q6095・Q6105）
+- `openedByKeywordLabelEntries`（fn）：オープンしたカードが持つ openedBy のうち、キーワード効果名に指定語を含むもの（BS40-005。Q6362）
+- `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `KeywordRevealCostModResult`（型）
 - `resolveKeywordRevealCostMod`（fn）：N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
@@ -2375,7 +2384,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `suspendReturnMoveOrderIfNeeded`（fn）：待機時誘発の解決後に、まだ戻す待機に残っているカードが2枚以上あれば戻される側へ順番を聞く（Q29480）
 - `applyReturnMoveOrderChoice`（fn）
 - `returnBurstToDeckBottom`（fn）：セット中のバーストを非公開のまま（カード名を出さず）持ち主のデッキの一番下へ戻す（BS34-079-2）
-- `moveReturnedNexusIfNexus`（fn）：戻す待機のネクサスなら実際にデッキの下へ移して true を返す（移動手順は returnNexusToDeckBottom と揃える）
+- `moveReturnedNexusIfNexus`（fn）：戻す待機のネクサスなら実際にデッキの上/下へ移して true を返す（移動手順は returnNexusToDeckTop / Bottom と揃える）
 
 ## server/src/logic/revive.ts
 

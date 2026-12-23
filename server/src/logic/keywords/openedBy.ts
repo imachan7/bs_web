@@ -4,12 +4,13 @@
 // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき。option・costAs）だけ。
 // どのキーワードで開いたかは action（revealOpen.keyword / moveCards.summonedBy）で運ぶ
 import { noteCoverage } from "../../../../shared/coverage"
+import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/level"
-import type { CardInstance, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
+import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
-import { currentLevel, getCard, log, suspend } from "../GameState"
+import { currentLevel, getCard, log, resolveInOrder, suspend } from "../GameState"
 import { checkNexusDeplete } from "../nexusVanish"
 import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
@@ -17,6 +18,7 @@ import { checkExhaustOnCoreChange } from "../state/exhaust"
 
 export type OpenedByEntry = Extract<EffectDef, { kind: "openedBy" }>
 export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
+export type OpenedByKeywordLabelEntry = Extract<OpenedByEntry, { keywordLabelContains: string }>
 export type OpenedBySourceEntry = Extract<OpenedByEntry, { sourceName: string }>
 
 // キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
@@ -54,6 +56,57 @@ export function openedBySourceEntries(cardId: string, sourceNames: readonly stri
             sourceNames.includes(e.sourceName) &&
             (e.ownSourceOnly !== true || ctx.ownerPid === ctx.zonePid),
     )
+}
+
+// オープンしたカードが持つ openedBy のうち、キーワード効果名に指定語を含むもの（BS40-005。Q6362）
+export function openedByKeywordLabelEntries(cardId: string, keyword: Keyword): OpenedByKeywordLabelEntry[] {
+    const label = KEYWORD_REGISTRY[keyword].label
+    return getCard(cardId).effects.filter(
+        (e): e is OpenedByKeywordLabelEntry =>
+            e.kind === "openedBy" && "keywordLabelContains" in e && label.includes(e.keywordLabelContains),
+    )
+}
+
+// F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
+// 「オープンされたとき」の効果を、ライフ減少と同時（lifeCrush 解決時。ライフが減らない場合も
+// moveCards で公開ゾーンが片付く前）に解決する。選択待ちを立てたとき true を返す
+export function resolveOpenedWithLifeCrush(ctx: ActionCtx): boolean {
+    const { state } = ctx
+    const zone = state.revealedCards
+    if (!zone || zone.openedKeyword === undefined || zone.withLifeCrushDone === true) return false
+    zone.withLifeCrushDone = true
+    const keyword = zone.openedKeyword
+    const actions: { cardId: string; action: EffectAction }[] = []
+    for (const cardId of zone.cardIds) {
+        for (const entry of openedByKeywordLabelEntries(cardId, keyword)) {
+            if (entry.timing !== "withLifeCrush") continue
+            noteCoverage(entry, "openedBy")
+            actions.push({ cardId, action: entry.action })
+        }
+    }
+    if (actions.length === 0) return false
+    resolveInOrder(state, actions, {
+        resolve: (item) => {
+            const card = getCard(item.cardId)
+            ctx.resolve(item.action, {
+                self: null,
+                sourceColors: card.colors,
+                sourceType: card.type,
+            })
+        },
+        frame: (item) => {
+            const card = getCard(item.cardId)
+            return {
+                kind: "action" as const,
+                selfInstanceId: null,
+                actorPid: zone.pid,
+                action: item.action,
+                sourceColors: card.colors,
+                sourceType: card.type,
+            }
+        },
+    })
+    return state.pendingChoice !== null
 }
 
 // キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
