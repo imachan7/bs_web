@@ -369,12 +369,12 @@ export function requestChoice(
         [state.players.p1, state.players.p2].flatMap((p) => [...battlers(p), ...p.field.nexuses]).find((c) => c.instanceId === id)
     candidates = candidates.filter((id) => canBeTargeted(state, onField(id)))
     if (candidates.length === 0) {
-        log(state, `${self ? getCard(self.cardId).name : "効果"}：対象がいなかった。`)
+        log(state, `${state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).name : self ? getCard(self.cardId).name : "効果"}：対象がいなかった。`)
         return
     }
     const only = candidates[0]
     if (candidates.length === 1 && only !== undefined) {
-        resolveAction(state, pid, self, action, only)
+        resolveAction(state, pid, self, action, only, undefined, undefined, undefined, undefined, state.currentEffectSource?.cardId)
         return
     }
     suspend(state, {
@@ -405,7 +405,7 @@ export function requestUpToChoice(
     chooserPid?: PlayerId,
 ): void {
     if (candidates.length === 0) {
-        log(state, `${self ? getCard(self.cardId).name : "効果"}：対象がいなかった。`)
+        log(state, `${state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).name : self ? getCard(self.cardId).name : "効果"}：対象がいなかった。`)
         return
     }
     suspend(state, {
@@ -449,13 +449,13 @@ export function requestCardChoice(
     chooserPid?: PlayerId,
 ): void {
     if (cardIndices.length === 0) {
-        log(state, `${self ? getCard(self.cardId).name : "効果"}：対象がいなかった。`)
+        log(state, `${state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).name : self ? getCard(self.cardId).name : "効果"}：対象がいなかった。`)
         return
     }
     const only = cardIndices[0]
     // chooserPid があるときは「選ばない」も意味を持つ選択なので、候補1枚でも自動解決しない
     if (!alwaysAsk && chooserPid === undefined && cardIndices.length === 1 && only !== undefined) {
-        resolveAction(state, pid, self, action, undefined, undefined, undefined, undefined, only)
+        resolveAction(state, pid, self, action, undefined, undefined, undefined, undefined, only, state.currentEffectSource?.cardId)
         return
     }
     suspend(state, {
