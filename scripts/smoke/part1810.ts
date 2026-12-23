@@ -343,7 +343,10 @@ console.log("=== 9. [ソウルコア]1個だけのスピリットに煌臨→消
     startAttackFlash(s, "p2", oppAtk.instanceId)
 
     // AI は維持コアが足りなくなる煌臨を選ばない
-    assert(kourinWouldDeplete(s, "p1", XX01, sp) === true, "kourinWouldDeplete が true")
+    assert(
+        kourinWouldDeplete(s, "p1", XX01, sp, { from: "hand", soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" }) === true,
+        "kourinWouldDeplete が true",
+    )
     const aiMoves = enumerateLegalMoves(s, "p1")
     assert(!aiMoves.some((m) => m.action.type === "kourin"), "AI は自滅する煌臨を候補に出さない")
 

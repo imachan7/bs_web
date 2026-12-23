@@ -550,9 +550,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `KourinEffect`（型）
 - `KourinCheckOk`（型）
-- `kourinCheck`（fn）
+- `kourinTargetCostOptions`（fn）：F4：この個体を重ねる先にするとき、持ち主が選べるコスト扱いの一覧（本来のコストは含めない）。
+- `canKourinOnto`（fn）：この個体に《煌臨》を重ねられるか（§4.2 の重ねる先の判定。1つの関数にまとめる）。
+- `kourinCheckCard`（fn）：その回の重ね方で、このカードを重ねられるか。cardId は重ねるカード、
+- `kourinCheck`（fn）：手札のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
 - `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
-- `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）
+- `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）。
 
 ## shared/rules/kourinOrigin.ts
 
@@ -560,6 +563,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kourinOriginCandidates`（fn）：動かせる煌臨元カードの候補。ホストがこの効果を受けない状態なら、その下のカードは動かせない
 - `kourinOriginPositioned`（fn）：位置の指定（top/bottom）で決まる候補だけに絞る。choose は全候補が選べる。
 - `kourinOriginPayable`（fn）：pay の cost／reviveOnDestroy.cost として払えるか（exact はちょうど枚数あること。
+
+## shared/rules/kourinSoul.ts
+
+- `KourinSoulPlace`（型）：[ソウルコア]のある場所（§4.1 の5つ）。個体の上はフィールド
+- `KourinSoulTreatment`（型）：その回の扱い（KourinMode.soul と印刷された払い方を合わせた実効の扱い）
+- `kourinSoulPlace`（fn）
+- `kourinSoulTreatment`（fn）：印刷された払い方と、その回の重ね方から実効の扱いを決める。
+- `KourinSoulJudgment`（型）
+- `judgeKourinSoul`（fn）
 
 ## shared/rules/kyoka.ts
 
@@ -2049,6 +2061,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveKourinOriginsTo`（fn）：煌臨元カードを本体と同じ行き先（トラッシュ・手札・手元・除外）へ移す（Q1040）
 - `returnCardsToDeckWithOrder`（fn）：スピリット本体と煌臨元カードをまとめてデッキの上／下へ戻す。
 - `doKourin`（fn）
+- `doKourinByMode`（fn）：その回の重ね方（mode）を引数で受け取る《煌臨》の入口。手札から押す《煌臨》も
 - `MoveKourinOriginParams`（型）：煌臨元カードを動かす器（N1）の解決。pay の cost・reviveOnDestroy.cost・通常の効果で共有する。
 - `kourinOriginMoveCandidates`（fn）
 - `applyMoveKourinOrigin`（fn）
@@ -2971,6 +2984,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KEYWORD_GRANT_COMMON_AXES`（const）：kind:"keywordGrant" の軸。付与先の絞り込み・発揮条件は
 - `KEYWORD_GRANT_AXES`（const）
 - `TIMED_KEYWORD_AXES`（const）：期間つき付与（timedContent の type:"keyword"）の軸。colors を読むのは
+
+## server/src/types/kourin.ts
+
+- `KourinSoulPrinted`（型）：印刷された[ソウルコア]の払い方。「トラッシュに置くことで」／「ゲームから除外することで」
+- `KourinOnto`（型）：印刷された重ねる先の種類。本文「対象の自分のスピリット／アルティメットに手札から重ねる」で決まる。
+- `KourinMode`（型）：その回の重ね方。手札から押す《煌臨》も効果による《煌臨》も、全部書いて手順関数へ渡す
+- `KOURIN_MODE_AS_PRINTED`（const）：通常の手札からの《煌臨》の重ね方（全部印刷どおり）
+- `KourinOntoGrant`（型）：重ねる先の許可（§4.2）。ネクサス・スピリット状態のブレイヴへは、許可が無ければ重ねられない。
+- `KourinTargetCostAs`（型）：《煌臨》するとき、重ねる先のこのスピリットをコストNにできる（F4。BS40-004等）。
 
 ## server/src/types/kourinOrigin.ts
 

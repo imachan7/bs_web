@@ -307,6 +307,8 @@
         "id": "BS40-032-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 5
@@ -686,6 +688,8 @@
         "id": "BS40-X03-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "color": "green",
           "cost": {

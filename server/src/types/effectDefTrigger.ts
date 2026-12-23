@@ -2,6 +2,7 @@
 import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { SummonedFrom } from "./cardInstance"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
+import type { KourinMode } from "./kourin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { DateRange } from "../../../shared/rules/dateRange"
 
@@ -716,6 +717,7 @@ export type EffectDefTrigger =
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
+              kourinStack?: KourinMode // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052「[ソウルコア]をトラッシュに置かずに、このスピリットに《煌臨》でカードを重ねることで、同じ状態でフィールドに残る」）。その回の重ね方を全部書く（KOURIN.md §4.5）。重ねるカードは持ち主が選び、条件は無視できない（Q6415）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
           }
           oncePerTurn?: boolean // 発生源1つにつきターン1回
           condition?: { soulCoreIn: SoulCoreZoneCond } | { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownLifeAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: boolean } | { selfLinedUp: true } | { dateRange: DateRange } // selfLinedUp＝発生源自身がマイユニットで並べられている間（N9・BSC23-030-2）。AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)／ownLifeAtMost＝破壊された時点で自分のライフがこの値以下（BSC22-X01-3）／selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間(true)／置かれていない間(false)（F28・F26）
@@ -872,6 +874,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
     "discardOwnBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHandAll", "destroySelf",
     "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "revealHandCard", "summonBraveFromHand",
+    "kourinStack",
 ] as const
 
 // cost の修飾軸→併用必須の本軸（単独で書くと読まれない）

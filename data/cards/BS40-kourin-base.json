@@ -1,0 +1,838 @@
+[
+  {
+    "cardId": "BS40-004",
+    "name": "赤の探索者エドウィック",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の《煌臨》を持つカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト5にできる。\nLv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト6にできる。",
+    "effects": [
+      {
+        "id": "BS40-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "keyword": "kourin"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-004-e2",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2,
+          3
+        ],
+        "costAs": {
+          "cost": 5,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS40-004-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          3
+        ],
+        "costAs": {
+          "cost": 6,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-015",
+    "name": "紫の探索者ディール",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の《煌臨》を持つカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト5にできる。\nLv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト6にできる。",
+    "effects": [
+      {
+        "id": "BS40-015-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "keyword": "kourin"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-015-e2",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2,
+          3
+        ],
+        "costAs": {
+          "cost": 5,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS40-015-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          3
+        ],
+        "costAs": {
+          "cost": 6,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-026",
+    "name": "緑の探索者プークスス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "遊精",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の《煌臨》を持つカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト5にできる。\nLv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト6にできる。",
+    "effects": [
+      {
+        "id": "BS40-026-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "keyword": "kourin"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-026-e2",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2,
+          3
+        ],
+        "costAs": {
+          "cost": 5,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS40-026-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          3
+        ],
+        "costAs": {
+          "cost": 6,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-034",
+    "name": "PO-KE8",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 1,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットはアタックできない。\nLv2･Lv3\nこのスピリットは、相手のスピリット/アルティメットの効果を受けない。\nLv3『お互いのアタックステップ』\nこのスピリットに《煌臨》で白のカードを重ねるとき、このスピリットをコスト5にできる。",
+    "effects": [
+      {
+        "id": "BS40-034-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "BS40-034-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS40-034-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          3
+        ],
+        "costAs": {
+          "cost": 5,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          },
+          "kourinCardColors": [
+            "white"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-036",
+    "name": "白の探索者RZ-7",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の《煌臨》を持つカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『相手のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト5にできる。\nLv3『相手のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト6にできる。",
+    "effects": [
+      {
+        "id": "BS40-036-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "keyword": "kourin"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-036-e2",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2,
+          3
+        ],
+        "costAs": {
+          "cost": 5,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      },
+      {
+        "id": "BS40-036-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          3
+        ],
+        "costAs": {
+          "cost": 6,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-047",
+    "name": "黄の探索者 天使メリエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の《煌臨》を持つカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト5にできる。\nLv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト6にできる。",
+    "effects": [
+      {
+        "id": "BS40-047-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "keyword": "kourin"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-047-e2",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2,
+          3
+        ],
+        "costAs": {
+          "cost": 5,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS40-047-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          3
+        ],
+        "costAs": {
+          "cost": 6,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-052",
+    "name": "煌めきの道化姫トリックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるマジックカードか《煌臨》を持つスピリットカード1枚を手札に戻すことができる。\nLv1･Lv2『相手によるこのスピリットの破壊時』\n自分の[ソウルコア]をトラッシュに置かずに、このスピリットに《煌臨》でカードを重ねることで、同じ状態でフィールドに残る。\nLv2\nこのスピリットは、相手の効果でコアを3個以下にされない。",
+    "effects": [
+      {
+        "id": "BS40-052-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "anyOf": [
+              {
+                "cardType": "magic"
+              },
+              {
+                "cardType": "spirit",
+                "keyword": "kourin"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS40-052-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "keepState": true
+        },
+        "cost": {
+          "kourinStack": {
+            "from": "hand",
+            "soul": "keep",
+            "condition": "asPrinted",
+            "timing": "byEffect"
+          }
+        }
+      },
+      {
+        "id": "BS40-052-e3",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "leaveAtLeast": 4,
+          "by": "opponent",
+          "causes": [
+            "effect"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-057",
+    "name": "青の探索者ケヴィン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の《煌臨》を持つカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト5にできる。\nLv3『自分のアタックステップ』\n自分が《煌臨》するとき、このスピリットをコスト6にできる。",
+    "effects": [
+      {
+        "id": "BS40-057-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "keyword": "kourin"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-057-e2",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2,
+          3
+        ],
+        "costAs": {
+          "cost": 5,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS40-057-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          3
+        ],
+        "costAs": {
+          "cost": 6,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  }
+]

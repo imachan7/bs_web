@@ -28,7 +28,8 @@ import type { CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContex
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
-import { applyMoveKourinOrigin, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
+import { applyMoveKourinOrigin, doKourinByMode, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
+import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
@@ -859,6 +860,24 @@ function tryReviveOnDestroy(
         return auto(candidates)
     }
 
+    // cost.kourinStack で選んだ重ねるカード。重ねる手順自体は破壊待機を解いたあと
+    // （applyRevived の後）に doKourinByMode で行うので、ここでは選んだ1枚を運ぶだけ
+    let kourinStackCardId: string | undefined
+
+    // cost.kourinStack で重ねられる手札の添字一覧。条件は無視できず（Q6415）、
+    // [ソウルコア]の扱いもその回の重ね方どおりに判定する（KOURIN.md §4）
+    const kourinStackCandidates = (
+        effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    ): number[] => {
+        const mode = effect.cost?.kourinStack
+        if (!mode) return []
+        return player.hand.flatMap((id, i) =>
+            typeof kourinCheckCard(state, ownerPid, id, mode, inst.instanceId, { allowWaitingTarget: true }) === "string"
+                ? []
+                : [i],
+        )
+    }
+
     const applyCost = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         source?: CardInstance,
@@ -1418,6 +1437,25 @@ function tryReviveOnDestroy(
             })
             return "pending"
         }
+        if (effect.cost?.kourinStack) {
+            // N5：このスピリットに《煌臨》でカードを重ねることがコスト（BS40-052）。
+            // 重ねるカードは持ち主が選ぶ（候補1枚なら選ばせない。非対話は先頭）。
+            // 実際に重ねるのは破壊待機を解いたあとなので、ここでは選んだ1枚を控えるだけ
+            const indices = kourinStackCandidates(effect)
+            if (indices.length === 0) return false
+            const pickedIndex = chosen?.cardIndex !== undefined && indices.includes(chosen.cardIndex) ? chosen.cardIndex : undefined
+            if (pickedIndex === undefined && chosen?.cardIndex !== undefined) return false
+            const index = pickedIndex ?? (indices.length === 1 || !state.interactiveTargets ? indices[0]! : -1)
+            if (index === -1) {
+                return suspendReviveCostPick(
+                    state, ownerPid, inst, effect, source, context,
+                    undefined, indices,
+                    `${getCard((source ?? inst).cardId).name}：《煌臨》で重ねる手札のカード1枚を選んでください`,
+                )
+            }
+            kourinStackCardId = player.hand[index]!
+            return true
+        }
         return true
     }
 
@@ -1527,6 +1565,9 @@ function tryReviveOnDestroy(
         }
         if (cost.summonBraveFromHand) {
             return summonBraveCandidates(cost.summonBraveFromHand.family).length > 0 ? null : "召喚できる手札のブレイヴがない"
+        }
+        if (cost.kourinStack) {
+            return kourinStackCandidates(effect).length > 0 ? null : "《煌臨》で重ねられるカードがない"
         }
         return null
     }
@@ -1651,6 +1692,19 @@ function tryReviveOnDestroy(
         return unknownCondition("reviveOnDestroy", _exhaustive)
     }
 
+    // cost.kourinStack の重ねる手順。破壊待機を解いて同じ状態で残ったあとに、
+    // 通常の《煌臨》と同じ手順（doKourinByMode）で重ねる。『煌臨時』も
+    // 「《煌臨》したとき」も通常どおり起きる（BS40-052-2）
+    const applyKourinStackAfterRevive = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>): void => {
+        if (!effect.cost?.kourinStack || kourinStackCardId === undefined) return
+        const cardId = kourinStackCardId
+        kourinStackCardId = undefined
+        const result = doKourinByMode(state, ownerPid, cardId, inst.instanceId, effect.cost.kourinStack, () => {})
+        if (result === "failed") {
+            log(state, `${getCard(cardId).name}は《煌臨》できなくなったため、重ねなかった。`)
+        }
+    }
+
     // source＝発生源の個体。scope:"self" は破壊される個体自身、合体中ブレイヴ由来（BS30-063）は
     // 合体中ブレイヴの走査から引数で渡るブレイヴ（state には置かない）
     const tryEffect = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>, sourceName: string, source: CardInstance = inst): boolean => {
@@ -1717,6 +1771,7 @@ function tryReviveOnDestroy(
             state,
             `${player.name}の${name}は、${sourceName}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
         )
+        applyKourinStackAfterRevive(effect)
         // then（BS19-X05「フィールドに残り、1枚ドローする」）：復活の直後に解決する
         if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
         return true

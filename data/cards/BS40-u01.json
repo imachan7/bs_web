@@ -39,6 +39,8 @@
         "id": "BS40-019-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "color": "purple",
           "cost": {
@@ -174,6 +176,8 @@
         "id": "BS40-028-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "family": [
             "遊精",
@@ -313,6 +317,8 @@
         "id": "BS40-CP04-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 5
@@ -433,6 +439,8 @@
         "id": "BS40-CP05-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 5
@@ -554,6 +562,8 @@
         "id": "BS40-CP06-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 5
@@ -676,6 +686,8 @@
         "id": "BS40-CP09-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "cost": {
             "min": 5
@@ -792,6 +804,8 @@
         "id": "SD38-006-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "family": "爪鳥"
         },
@@ -897,6 +911,8 @@
         "id": "SD38-010-e1",
         "kind": "kourin",
         "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
         "filter": {
           "family": "爪鳥",
           "cost": {

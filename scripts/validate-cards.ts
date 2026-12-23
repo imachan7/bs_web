@@ -764,6 +764,50 @@ function checkFilterAxes(
                 add(cardId, `${effectId} の battleLockWhileBattling の role が "${String(role)}"（"attacker" | "blocker" | "either" のみ。型と違う値は無言で無視される）`)
             }
         }
+        if (obj["kind"] === "kourin") {
+            // 印刷された《煌臨》は soul・onto・filter・window 全部必須（KOURIN.md §4.5）。
+            // filter.kinds で重ねる先を決める書き方はやめた（onto が正）
+            const filter = obj["filter"] as Record<string, unknown> | undefined
+            const window_ = obj["window"] as Record<string, unknown> | undefined
+            const bad =
+                !["trash", "exclude"].includes(String(obj["soul"])) ||
+                !["spirit", "ultimate"].includes(String(obj["onto"])) ||
+                !filter || typeof filter !== "object" || "kinds" in filter ||
+                !window_ || typeof window_["phase"] !== "string" ||
+                !["own", "opponent", "both"].includes(String(window_["turn"]))
+            if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window の形が不正（全部必須。filter.kinds は書かない。KOURIN.md §4.5）`)
+        }
+        if (obj["kind"] === "kourinOntoGrant") {
+            const grant = obj["grant"] as Record<string, unknown> | undefined
+            const bad =
+                !grant ||
+                !["nexus", "self", "restrictCard"].includes(String(grant["onto"])) ||
+                typeof grant["filter"] !== "object" || grant["filter"] === null ||
+                (grant["conditionIgnoreWhen"] !== undefined && grant["onto"] !== "self")
+            if (bad) add(cardId, `${effectId} の kourinOntoGrant の grant の形が不正（KOURIN.md §4.2）`)
+        }
+        if (obj["kind"] === "kourinTargetCostAs") {
+            const costAs = obj["costAs"] as Record<string, unknown> | undefined
+            const phaseTurn = costAs?.["phaseTurn"] as Record<string, unknown> | undefined
+            const bad =
+                !costAs || typeof costAs["cost"] !== "number" ||
+                !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
+                !["own", "opponent", "both"].includes(String(phaseTurn["turn"]))
+            if (bad) add(cardId, `${effectId} の kourinTargetCostAs の costAs の形が不正（KOURIN.md §4.3）`)
+        }
+        if ("kourinStack" in obj) {
+            // reviveOnDestroy.cost のその回の重ね方は全部書く（KOURIN.md §4.5）
+            const mode = obj["kourinStack"] as Record<string, unknown> | undefined
+            const cond = mode?.["condition"]
+            const bad =
+                !mode ||
+                !["hand", "tegamoto", "trash", "revealed"].includes(String(mode["from"])) ||
+                !["asPrinted", "life", "keep", "treatAsPlaced"].includes(String(mode["soul"])) ||
+                !(cond === "asPrinted" || cond === "ignore" ||
+                    (typeof cond === "object" && cond !== null && typeof (cond as Record<string, unknown>)["replace"] === "object")) ||
+                !["asPrinted", "byEffect"].includes(String(mode["timing"]))
+            if (bad) add(cardId, `${effectId} の cost.kourinStack の形が不正（from/soul/condition/timing を全部書く。KOURIN.md §4.5）`)
+        }
         if (obj["type"] === "moveKourinOrigin") {
             const src = obj["source"] as Record<string, unknown> | undefined
             const dest = obj["dest"] as Record<string, unknown> | undefined
