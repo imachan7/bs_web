@@ -102,6 +102,8 @@
     .chip.badged:hover { border-color: #8b9690; }
     .chip.badged.active { background: var(--t-gold, #ffd968); border-color: var(--t-gold, #ffd968); }
     .chip.badged .kwb { margin: 0; padding: 2px 9px; max-width: none; white-space: nowrap; font-size: 13px; }
+    /* 左にソウルコアの絵が載る札（effect-badge.css の .kwb-sburst）は、絵のぶんを空ける */
+    .chip.badged .kwb-sburst { padding-left: 24px; }
     .label.colored { align-self: flex-start; margin-top: 4px; padding: 1px 12px; border-radius: 4px; font-weight: 700; color: #fff; background: #5a6078; }
     .label.colored[data-color="red"] { background: #c0392b; }
     .label.colored[data-color="purple"] { background: #8245b8; }
