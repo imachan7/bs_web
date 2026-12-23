@@ -1198,7 +1198,8 @@
           3
         ],
         "target": "opponentAll",
-        "amount": 1
+        "amount": 1,
+        "targetLevels": "all"
       },
       {
         "id": "BS09-017-e3",

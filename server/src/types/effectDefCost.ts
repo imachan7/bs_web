@@ -209,20 +209,39 @@ export type EffectDefCost =
           target?: "ownAll" // 省略時は「このカード自身」（従来＝グングニル）。"ownAll"指定時は持ち主のスピリットすべてが対象
           familyFilter?: FamilyFilter // target:"ownAll"用。指定系統（配列＝OR）を持つスピリットのみ
       }
-    | {
+    | ({
           id: string
-          kind: "levelCostMod" // 発生源が場にありレベル有効の間、対象スピリットすべての「Lvコスト」（各レベルに必要なコア数）をamountだけ増やす。
+          kind: "levelCostMod" // 発生源が場にありレベル有効の間、対象スピリット／ネクサスすべての「Lvコスト」（各レベルに必要なコア数）を変更する。
           // Lv1のコストも上がるので、コアが足りなくなった個体は維持コア割れで消滅する（2026-08-14確認。BS09-017蛇凰神バァラル）
           levels: number[] | null
           target: "opponentAll" | "ownAll" | "opponentNexusesAll" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて
-          amount?: number // setLv1 だけのエントリでは省略する（加算なし）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
-          color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2）
-          setLevel?: { level: number; value: number } // 指定した Lv のコストを value にする（P16-06-2「Lv2コストを2にする」）。ほかの Lvコスト増減では変わらず、Lv1コストの方が大きいときは Lv1コストまで上がる（Q24386）
-          setLv1?: { value: number; lock: true } // 最低Lvのコストを value に固定し、他の Lvコスト増減（amount・levelCostUp）では変えない（F7。「この効果以外でLv1コストは変更されない」。BSC17-X02-3。Q19620・Q19621）
+          color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
           costIn?: number[] // 対象をこのコストのスピリットに限る（BS32-X02-2 の 0/2/4/7）。場の個体は instAllCosts、召喚・配置で置くコア数は印刷コストで見る（述語は shared/rules/summonLevelCost.ts の levelCostModCostIn 1か所）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { selfHasSoulCore: true } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2）／発生源に[ソウルコア]が置かれている間だけ（BS32-X02-2）。読みはどちらも entryActive 1か所
-      }
+      } & (
+          | {
+                amount: number // 各Lv（または targetLevels のLv）のコストへの増減値（負は軽減）
+                targetLevels: "all" | number[] // どのLvのコストに効くか（"all"＝全Lv、配列＝指定したLvのみ。省略不可。F21・BS40-068-2）
+                minCost?: number // 下限（負の amount で 0 未満・1 未満にしないとき。BS40-068-2「ただし、Lvコストは0にならない」は 1。Q22795）
+                setLevel?: never
+                setLv1?: never
+            }
+          | {
+                setLevel: { level: number; value: number } // 指定した Lv のコストを value にする（P16-06-2「Lv2コストを2にする」）。ほかの Lvコスト増減では変わらず、Lv1コストの方が大きいときは Lv1コストまで上がる（Q24386）
+                amount?: never
+                targetLevels?: never
+                minCost?: never
+                setLv1?: never
+            }
+          | {
+                setLv1: { value: number; lock: true } // 最低Lvのコストを value に固定し、他の Lvコスト増減（amount・levelCostUp）では変えない（F7。「この効果以外でLv1コストは変更されない」。BSC17-X02-3。Q19620・Q19621）
+                amount?: never
+                targetLevels?: never
+                minCost?: never
+                setLevel?: never
+            }
+      ))
     | {
           id: string
           kind: "alsoCostGrant" // 発生源が場にありレベル有効の間、持ち主のスピリットすべてを「コストNのスピリットとしても扱う」

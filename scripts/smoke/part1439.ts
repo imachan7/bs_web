@@ -74,17 +74,17 @@ broken(REVIVE_OWN_ALL, "reviveOnDestroy", (e) => { e.requireOwnFieldHasName = "�
 // グループ復活の3形の併用
 broken(REVIVE_OWN_ALL, "reviveOnDestroy", (e) => { e.perDestroyed = true; e.pickMany = true}, "perDestroyed＋pickMany")
 // cost 本軸2つ（2つ目は払われない）
-broken(REVIVE_SELF, "reviveOnDestroy", (e) => { e.cost = { handDiscardOne: true, reserveOneToTrash: true}}, "cost 本軸2つ")
+broken(REVIVE_SELF, "reviveOnDestroy", (e) => { e.cost = { handDiscardOne: true, reserveCoresToTrash: 1}}, "cost 本軸2つ")
 // cost 修飾軸の単独（alsoFromTegamoto は handDiscardOne が無いと読まれない）
 broken(REVIVE_SELF, "reviveOnDestroy", (e) => { e.cost = { alsoFromTegamoto: true}}, "cost.alsoFromTegamoto 単独")
 // when の未知軸（条件が無言で消える）
 broken(REVIVE_SELF, "reviveOnDestroy", (e) => { (e.when as Obj).byOpponentEffekt = true}, "when の未知軸")
 // opponentAll に cost（支払者が逆になる）
-broken(REVIVE_OPPONENT_ALL, "reviveOnDestroy", (e) => { e.cost = { reserveOneToTrash: true } }, "scope:opponentAll への cost", undefined, "opponentAll")
+broken(REVIVE_OPPONENT_ALL, "reviveOnDestroy", (e) => { e.cost = { reserveCoresToTrash: 1 } }, "scope:opponentAll への cost", undefined, "opponentAll")
 // ownNexus に when（固定実装で読まれない）
 broken(REVIVE_OWN_NEXUS, "reviveOnDestroy", (e) => { e.when = { byOpponent: true}}, "scope:ownNexus への when")
 // ownNexus の cost が exhaustSelf 以外
-broken(REVIVE_OWN_NEXUS, "reviveOnDestroy", (e) => { e.cost = { reserveOneToTrash: true}}, "scope:ownNexus の cost 差し替え")
+broken(REVIVE_OWN_NEXUS, "reviveOnDestroy", (e) => { e.cost = { reserveCoresToTrash: 1}}, "scope:ownNexus の cost 差し替え")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1439）")

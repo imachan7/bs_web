@@ -547,6 +547,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
 - `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）
 
+## shared/rules/kourinOrigin.ts
+
+- `KourinOriginCandidate`（型）
+- `kourinOriginCandidates`（fn）：動かせる煌臨元カードの候補。ホストがこの効果を受けない状態なら、その下のカードは動かせない
+- `kourinOriginPositioned`（fn）：位置の指定（top/bottom）で決まる候補だけに絞る。choose は全候補が選べる。
+- `kourinOriginPayable`（fn）：pay の cost／reviveOnDestroy.cost として払えるか（exact はちょうど枚数あること。
+
 ## shared/rules/kyoka.ts
 
 - `KyokaKind`（型）：の対象になる効果の種類（effectDef.ts の keyword エントリの kyoka 欄と同じ値）
@@ -2034,6 +2041,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveKourinOriginsTo`（fn）：煌臨元カードを本体と同じ行き先（トラッシュ・手札・手元・除外）へ移す（Q1040）
 - `returnCardsToDeckWithOrder`（fn）：スピリット本体と煌臨元カードをまとめてデッキの上／下へ戻す。
 - `doKourin`（fn）
+- `MoveKourinOriginParams`（型）：煌臨元カードを動かす器（N1）の解決。pay の cost・reviveOnDestroy.cost・通常の効果で共有する。
+- `kourinOriginMoveCandidates`（fn）
+- `applyMoveKourinOrigin`（fn）
 
 ## server/src/logic/keywords/kyoshu.ts
 
@@ -2510,6 +2520,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonFreeFromTrashIndex`（fn）：summonFromTrashFree 共通の召喚実行部：summonFreeFromHandIndexのトラッシュ版。
 - `fchangeCostAs`（fn）：summon{from:"hand"} の候補判定（色・系統・コスト等の絞り込み＋payCost指定時の支払い可否）。
 - `summonFromHandFreeCandidateMatches`（fn）
+- `summonFreeFromKourinOrigin`（fn）：煌臨元カードをコストを支払わずに召喚する（N1 dest:"summonFree"）。
 
 ## server/src/logic/summonCores.ts
 
@@ -2950,6 +2961,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KEYWORD_GRANT_COMMON_AXES`（const）：kind:"keywordGrant" の軸。付与先の絞り込み・発揮条件は
 - `KEYWORD_GRANT_AXES`（const）
 - `TIMED_KEYWORD_AXES`（const）：期間つき付与（timedContent の type:"keyword"）の軸。colors を読むのは
+
+## server/src/types/kourinOrigin.ts
+
+- `KourinOriginCount`（型）：何枚動かすか。exact＝ちょうど／upTo＝N枚まで／all＝すべて／any＝好きなだけ
+- `KourinOriginHost`（型）：だれの下から。self＝発生源自身／ownAll＝自分の【煌臨中】のスピリットすべて／
+- `KourinOriginSource`（型）
+- `KourinOriginDest`（型）
+- `MoveKourinOriginAction`（型）
 
 ## server/src/types/lifeGuard.ts
 

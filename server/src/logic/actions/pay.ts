@@ -35,6 +35,8 @@ import { availableFromSource, canMoveSoulFromZone, isLegacyPlaceCores, gainTo, p
 import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
+import { kourinOriginPayable, kourinOriginPositioned } from "../../../../shared/rules/kourinOrigin"
+import { summonDenial } from "../summonGate"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance, swapLifeSoulCoreWithSelfCoreAllowed } from "./soulCoreEffects"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
@@ -104,7 +106,7 @@ export const PAYABLE_TYPES = [
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
-    "discardUnder", "discardKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
+    "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect",
 ] as const
@@ -366,8 +368,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
-    // discardKourinOrigin：発生源のスピリットの煌臨元カードが count 枚以上あること（BS39-XX01・XX02）
-    discardKourinOrigin: (state, owner, self, action) => action.type === "discardKourinOrigin" && self !== null && (self.kourinOrigins?.length ?? 0) >= action.count,
+    // moveKourinOrigin：候補が枚数ぶんあること。召喚行きは召喚できる候補で数える
+    moveKourinOrigin: (state, owner, self, action, _srcColors, srcType, eventTarget) =>
+        action.type === "moveKourinOrigin" &&
+        kourinOriginPayable(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId) &&
+        (action.dest.to !== "summonFree" ||
+            kourinOriginPositioned(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId).some(
+                (c) => summonDenial(state, { pid: owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null,
+            )),
     setBurstFromHand: (state, owner, self, action) => {
         if (action.type !== "setBurstFromHand") return false
         const p = state.players[owner]
@@ -558,7 +566,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
         const opp = opponentOf(owner)
-        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust").length >= 1
+        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter).length >= 1
     },
     // 回復禁止（cantRefresh）で回復できない個体は数えない（BS23-X04。Q4606「回復できなければバーストも破棄できない」）
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {
@@ -742,7 +750,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     moveSoulCore: "移せる[ソウルコア]がない",
     swapLifeSoulCoreWithSelfCore: "ライフの[ソウルコア]と入れ替えられるコアがない",
     discardUnder: "このスピリットの下のカードが足りない",
-    discardKourinOrigin: "このスピリットの煌臨元カードが足りない",
+    moveKourinOrigin: "このスピリットの煌臨元カードが足りない",
     destroyBlockerAfterBattle: "破壊できるブロックしたスピリットがいない",
     return: "デッキに戻すカードがない",
     returnToBurst: "バーストとしてセットできない",

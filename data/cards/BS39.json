@@ -12186,8 +12186,20 @@
         "action": {
           "type": "pay",
           "cost": {
-            "type": "discardKourinOrigin",
-            "count": 1
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
           },
           "then": {
             "type": "destroy",
@@ -12275,8 +12287,20 @@
         "action": {
           "type": "pay",
           "cost": {
-            "type": "discardKourinOrigin",
-            "count": 1
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
           },
           "then": {
             "type": "sequence",
