@@ -47,6 +47,7 @@
     "audit:ui": "tsx scripts/audit-ui-coverage.ts",
     "audit:field-ops": "node scripts/audit-field-ops.mjs",
     "audit:branches": "tsx scripts/audit-hidden-branches.ts",
+    "audit:reach": "tsx scripts/ui-reach/run.ts",
     "audit:spec": "tsx scripts/audit-spec-vs-data.ts",
     "audit:unread": "tsx scripts/audit-unread.ts",
     "status": "tsx scripts/status.ts",
