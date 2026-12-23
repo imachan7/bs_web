@@ -34,10 +34,12 @@ import {
     fieldCandidates,
     hasBounceImmunity,
     hasDestroyImmunity,
+    hasTimedEffectDestroyImmunity,
     hostKindOf,
     instanceSymbolCount,
     instAllCosts,
     instBaseCost,
+    instCostWithoutBraves,
     instEffectsSuppressed,
     instIsCombined,
     instLevels,
@@ -736,13 +738,14 @@ function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBo
                     if (isTrashWaiting(t)) return false
                     if (op === "exhaust" && (x.type === "heavyExhaust" ? t.heavyRested : t.isRested)) return false
                     if (boardResistanceAgainst(view, opp, t, { op, scope, actorPid: me, sourceType: "magic", sourceColors: srcColors }) !== null) return false
-                    if (op === "destroy" && hasDestroyImmunity(view, opp, t, "magic", me)) return false
+                    if (op === "destroy" && (hasDestroyImmunity(view, opp, t, "magic", me) || hasTimedEffectDestroyImmunity(view, opp, t, me))) return false
                     if (op === "bounce" && hasBounceImmunity(view, opp, t, "magic", bounceTo)) return false
                     if (op === "exhaust" && isExhaustImmuneOnBoard(view, opp, t, "magic")) return false
                     if (x.budget && typeof x.budget.amount === "number" && x.budget.counter === undefined) {
                         if (x.budget.by === "bp" && effectiveBp(view, opp, t) > x.budget.amount) return false
                         if (x.budget.by === "bpIgnoringBraves" && effectiveBp(view, opp, t, { ignoreBraveBp: true }) > x.budget.amount) return false
                         if (x.budget.by === "cost" && instBaseCost(t) > x.budget.amount) return false
+                        if (x.budget.by === "costIgnoringBraves" && instCostWithoutBraves(t) > x.budget.amount) return false
                     }
                     try {
                         return matchesTarget(view, opp, t, x.filter as ResolvedTargetFilter | undefined)

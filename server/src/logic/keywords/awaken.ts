@@ -40,6 +40,7 @@ export function validateAwaken(
     if (from.cores < count) return "移動元のコアが足りません"
     if (includeSoulCore === true && !soulCoreOnInstance(player, from.instanceId)) return "移動元に[ソウルコア]がありません"
     if (includeSoulCore === false && normalCoresOn(player, from) < count) return "移動元の通常コアが足りません"
-    if (coreRemovalAllowed(state, { ownerPid: pid, target: from, amount: count, cause: "effect", actorPid: pid }) < count) return "そのスピリットのコアは取り除けません"
+    const soulMode = includeSoulCore === true ? (count === 1 ? "soulOnly" : "any") : includeSoulCore === false ? "normalOnly" : "any"
+    if (coreRemovalAllowed(state, { ownerPid: pid, target: from, amount: count, cause: "effect", actorPid: pid, soulMode }) < count) return "そのスピリットのコアは取り除けません"
     return null
 }

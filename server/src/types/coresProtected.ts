@@ -18,4 +18,6 @@ export type CoresProtectedRule = {
     exceptOwnerEffects?: true
     // 指定時は全ては止めず、コアがこの数を下回る取り除きだけ止める（「コアは0個にならない」＝1。取れるだけ取り、最後の1個で止まる。Q4732・Q4734・Q4737）
     leaveAtLeast?: number
+    // true のとき [ソウルコア] 以外の通常コアだけを守る（[ソウルコア] は取り除ける。BS41-031 封王獣レオポーン）
+    exceptSoulCore?: true
 }

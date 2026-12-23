@@ -176,7 +176,7 @@ export function fireSummonTrigger(
     // 『このスピリットの召喚時』効果は発揮されない
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、この封じにも掛からない（Q19757・Q19758）
     if (!headingRewritesOn(state, owner, selfInstance).summonToAttack && noSummonTriggerByCost(state, selfInstance, owner)) {
-        log(state, `${getCard(selfInstance.cardId).name}：コストが低いため、召喚時効果は発揮されなかった。`)
+        log(state, `${getCard(selfInstance.cardId).name}：召喚時効果は発揮されなかった。`)
         return
     }
     // 召喚時効果の中で別のスピリットが召喚されたら積み重ねる。選択待ちで止まったら、handleAction の事後フックが内側から順に閉じる

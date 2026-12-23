@@ -116,6 +116,8 @@ export const KEYWORD_REGISTRY = {
     koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
     kourin: { label: "煌臨", grant: "labelOnly" },
+    // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
+    kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
     // 数値の加算は keywords/kyoka.ts
     kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
     // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き

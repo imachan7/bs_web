@@ -24,6 +24,7 @@ import { reverseHit } from "./uTriggerHitReversal"
 import { counterCandidates, counterCardOf, counterUsesHitCard, guardsHit } from "./uTriggerCounter"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { removePendingHostUTrigger } from "./actions/pay"
+import { tryOfferMillInterruptForAction } from "./millInterrupt"
 
 type UTriggerAction = Extract<EffectAction, { type: "uTrigger" }>
 
@@ -475,6 +476,30 @@ function buildUTriggerHitActions(ctx: ActionCtx, action: UTriggerAction, progres
     return { hit, bonus }
 }
 
+// ヒット効果の列を解決する前に、相手のデッキ破棄効果発揮前マジック（BS41-092）を1回だけ確認する。
+// 【トリガーカウンター】の後（ガードされたら hitActions は空なので聞かない）に呼ぶ
+function resolveUTriggerHitSequence(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress, hitActions: EffectAction[]): void {
+    const seq: EffectAction = { type: "sequence", actions: [...hitActions, { ...action, progress }] }
+    if (
+        hitActions.length > 0 &&
+        tryOfferMillInterruptForAction(ctx.state, ctx.owner, ctx.self, seq, {
+            targetInstanceId: ctx.targetInstanceId,
+            sourceColors: ctx.srcColors,
+            sourceType: ctx.srcType,
+            sourceCardId: ctx.sourceCardId,
+            sourceInstanceId: ctx.srcInstanceId,
+            usedVia: ctx.usedVia,
+            paidWithSoulCore: ctx.paidWithSoulCore,
+            soulCoreAtLeave: ctx.soulCoreAtLeave,
+            treatOwnLifeAs: ctx.treatOwnLifeAs,
+            burstTrackId: ctx.burstTrackId,
+        })
+    ) {
+        return
+    }
+    ctx.resolve(seq)
+}
+
 // 段4 のヒット効果の置き換え（BS29-X07-3）の答え。置き換えは action.hit だけを差し替え、hitBonus は残す。
 // 断ったときはターン1回を使わない（u02 の作法）。受けたときだけ枠を取り、atTurnEnd を予約する
 function uTriggerHitReplace(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress): void {
@@ -493,11 +518,11 @@ function uTriggerHitReplace(ctx: ActionCtx, action: UTriggerAction, progress: UT
         if (replace.effect.onceScope === "name") markOnceUsed(state, owner, replace.source, replace.effect, "triggeredUsedTurn")
         // replace.effect.action は既に atTurnEnd（X07-3 の action そのもの）。もう1段包むと
         // 記録が atTurnEnd のまま残り、endTurn で再記録されるだけで解決されない
-        ctx.resolve({ type: "sequence", actions: [replace.effect.action, ...(reversed ? bonus.map(reverseHit) : bonus), { ...action, progress: next }] })
+        resolveUTriggerHitSequence(ctx, action, next, [replace.effect.action, ...(reversed ? bonus.map(reverseHit) : bonus)])
         return
     }
     const all = reversed ? [...hit, ...bonus].map(reverseHit) : [...hit, ...bonus]
-    ctx.resolve({ type: "sequence", actions: [...all, { ...action, progress: next }] })
+    resolveUTriggerHitSequence(ctx, action, next, all)
 }
 
 const REPLACE_LABEL = "置き換える"
@@ -542,7 +567,7 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     }
     const { hit, bonus } = buildUTriggerHitActions(ctx, action, progress, forceCritical)
     const reversed = timedContentsOn(ctx.state, self).some((c) => c.type === "uTriggerHitReversed")
-    ctx.resolve({ type: "sequence", actions: [...(reversed ? [...hit, ...bonus].map(reverseHit) : [...hit, ...bonus]), { ...action, progress }] })
+    resolveUTriggerHitSequence(ctx, action, progress, reversed ? [...hit, ...bonus].map(reverseHit) : [...hit, ...bonus])
 }
 
 // 『Uトリガーがヒットしている間』の常時効果（uTriggerHitSummonCount。BS25-013-2）が、ヒット効果の

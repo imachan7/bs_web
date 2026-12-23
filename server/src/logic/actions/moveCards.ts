@@ -304,7 +304,7 @@ export function fieldCoresSpendable(state: GameState, pid: PlayerId): { inst: Ca
     return [
         ...player.field.nexuses.map((n) => ({ inst: n, max: normalCoresOn(player, n) })),
         ...battlers(player).map((sp) => ({ inst: sp, max: isTrashWaiting(sp) ? sp.cores : Math.max(0, sp.cores - instMinLevelCores(sp)) })),
-    ].map((x) => ({ inst: x.inst, max: Math.min(x.max, coreRemovalAllowed(state, { ownerPid: pid, target: x.inst, amount: x.max, cause: "cost", actorPid: pid })) })).filter((x) => x.max > 0)
+    ].map((x) => ({ inst: x.inst, max: Math.min(x.max, coreRemovalAllowed(state, { ownerPid: pid, target: x.inst, amount: x.max, cause: "cost", actorPid: pid, soulMode: "normalOnly" })) })).filter((x) => x.max > 0)
 }
 
 // 「〜できる」の召喚・配置は、支払いの選択待ちで「しない」を選べる。declinable はカードを選ぶ段階を変えずにこれだけを付けるデータの印

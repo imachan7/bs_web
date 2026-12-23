@@ -1423,7 +1423,7 @@ button:active {
 
 /* 選べるカードは、カードの外側に少し離した水色の輪を明滅させる。選んだものは白い輪で止める。
    赤・緑の枠だと同じ色のカードの枠と見分けにくかった（2026-11-25 ユーザー指摘）。色だけでなく、離れた輪と明滅で区別する */
-.card.targetable, .spirit-zone .card.targetable {
+.card.targetable, .spirit-zone .card.targetable, .brave-combined.targetable {
     outline: 3px solid var(--target, #22d3ee);
     outline-offset: 2px;
     box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);

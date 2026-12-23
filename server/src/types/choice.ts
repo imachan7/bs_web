@@ -752,6 +752,8 @@ export type ResumeFrame =
           treatOwnLifeAs?: number // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1。バースト自身のフレームだけ）
           burstTrackId?: string // 起導で発動したバースト効果の追跡 id（バースト自身のフレームだけ）
           clearBurstTrackId?: string // 起導の then フレームに付け、解決後・空振り時に state.kidoBurstRemovedCounts[id] を消す（BSC21-X01-2）
+          usedVia?: string // 割り込み再開時に元の使用経路（"burst" 等）を引き継ぐ
+          millInterruptChecked?: true // magicBeforeOpponentMill の確認を済ませた再開フレーム（同じ効果で二重に聞かない）
       }
     | {
           // 宣言のあとのバースト判定（アタック後バースト等。TIMING_CHART ＞１-3）。同時発揮の列が選択待ちで中断しても、

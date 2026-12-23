@@ -748,6 +748,60 @@ const detachBraveHandler: ActionHandler<"detachBrave"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId, srcType } = ctx
     const player = state.players[owner]
 
+    // many（SD39-014）：自分の合体しているブレイヴを好きなだけ分離する。候補はブレイヴ個体
+    // （異魔神は1候補で両ホストから外れる）。分離数は recordTargets に累積し後続が数える
+    if (action.many === true) {
+        const detachedIds = action.detachedIds ?? []
+        if (action.detachedIds === undefined) recordTargets(state, [])
+        const candidates = (): CardInstance[] => {
+            const seen = new Set<string>()
+            const list: CardInstance[] = []
+            const hosts = targetableSpirits(state, owner, (sp) => (sp.braveRefs ?? []).length > 0, { kinds: ["spirit", "ultimate"] })
+            for (const host of hosts) {
+                for (const brave of bravesOf(player, host)) {
+                    if (seen.has(brave.instanceId) || detachedIds.includes(brave.instanceId)) continue
+                    seen.add(brave.instanceId)
+                    // cantSeparate のホストに付くブレイヴは選んでも外れないので候補に出さない
+                    if (hostsOf(player, brave).some((h) => activeConstraints(state, owner, h).some((c) => c.type === "cantSeparate"))) continue
+                    list.push(brave)
+                }
+            }
+            return list
+        }
+        const detachOne = (brave: CardInstance): boolean => {
+            const host = hostsOf(player, brave)[0]
+            if (!host) return false
+            detachBraveByEffect(state, owner, host, brave)
+            return !player.field.combinedBraves.some((b) => b.instanceId === brave.instanceId)
+        }
+        if (action.detachedIds !== undefined && targetInstanceId !== undefined) {
+            const brave = candidates().find((b) => b.instanceId === targetInstanceId)
+            const nextIds = brave && detachOne(brave) ? [...detachedIds, brave.instanceId] : detachedIds
+            recordTargets(state, nextIds)
+            if (state.interactiveTargets) {
+                const rest = candidates().filter((b) => !nextIds.includes(b.instanceId))
+                if (rest.length > 0) {
+                    requestUpToChoice(state, owner, `${sourceName}：分離する自分の合体ブレイヴを選んでください（好きなだけ）`, rest.map((b) => b.instanceId), { ...action, detachedIds: nextIds }, self)
+                }
+            }
+            return
+        }
+        if (state.interactiveTargets) {
+            const list = candidates()
+            if (list.length > 0) {
+                requestUpToChoice(state, owner, `${sourceName}：分離する自分の合体ブレイヴを選んでください（好きなだけ）`, list.map((b) => b.instanceId), { ...action, detachedIds: [] }, self)
+            }
+            return
+        }
+        // 非対話は候補すべて分離する（exhaust count:"any" 自分側と同じ自動選択）
+        const done: string[] = []
+        for (const brave of candidates()) {
+            if (detachOne(brave)) done.push(brave.instanceId)
+        }
+        recordTargets(state, done)
+        return
+    }
+
     // 合体先選択の中断から再開（027：「自分のスピリット1体に合体できる」の応答）
     if (action.detachedBraveInstanceId !== undefined) {
         const brave =

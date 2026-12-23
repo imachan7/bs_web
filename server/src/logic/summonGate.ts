@@ -2,6 +2,7 @@
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
 import { noteCoverage } from "../../../shared/coverage"
 import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
+import { matchesPick } from "../../../shared/rules/cardPick"
 import { isWaiting } from "../../../shared/rules/waiting"
 import { countSummonsThisTurn } from "../../../shared/rules/summonGate"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -375,6 +376,18 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     // コストで絞る召喚禁止（BS33-004-1）。通常・効果・バーストを問わず、現在のコストで判定する
     const byCost = cantSummonByCostDenial(state, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" ? a.from : "other", a.currentCost)
     if (byCost) return byCost
+
+    // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
+    for (const p of both) {
+        for (const { effect } of globalConstraintsOf(state, p, "cantSummonPick", true)) {
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
+            if (effect.constraint.side === "opponent" && p === a.pid) continue
+            if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, state, a.pid)) continue
+            noteCoverage(effect, "globalConstraint")
+            return "効果により、このカードは召喚できません"
+        }
+    }
 
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
     const combinesDirectly = a.braveTargetInstanceId !== undefined || (a.mayCombine === true && card.type === "brave" && braveCombineCandidates(state, a.pid, a.cardId).length > 0)
