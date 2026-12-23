@@ -739,6 +739,12 @@ export type EffectDefContinuous =
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
+          subjectRawLevels?: number[] // 対象の素のレベル（コア数基準・上書き無視）がこのどれかのときだけ（BS40-RV011「Lv1/Lv2の自分のスピリットすべては、Lv2として扱う」）
+      }
+    | {
+          id: string
+          kind: "handUseBanImmune" // 手札にあるこのカード自身は、相手の「手札のカードを使用できない」効果を受けない（BS40-008。Q6366。手札破棄など他の効果への耐性は与えない）
+          levels: null
       }
     | {
           id: string

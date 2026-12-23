@@ -1410,17 +1410,28 @@ export function isBeforeBlockWindow(board: Board): boolean {
 // 手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
 // 掛かるなら理由、掛からなければ null。手札のカードを使う入口（画面・サーバー）はすべてここを呼ぶ
 export function handCardBanned(board: Board, pid: PlayerId, cardId: string): string | null {
-    if (battleLockedByConstraint(board, pid, "handCards", cardId, true)) {
-        return "効果により、手札のカードを使用できません"
-    }
     const data = card(cardId)
-    for (const c of timedPlayerRules(board, pid, true, cardId)) {
-        if (c.type !== "cantUseHandCardsForPid") continue
-        if (c.cardType !== undefined && !cardIsType(board, pid, data, c.cardType)) continue
-        if (c.minCost !== undefined && data.cost < c.minCost) continue
-        if (c.allowedColor !== undefined && data.colors.includes(c.allowedColor)) continue
+    const immuneEntry = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : data.effects.find((e) => e.kind === "handUseBanImmune")
+    if (battleLockedByConstraint(board, pid, "handCards", cardId, true)) {
+        if (immuneEntry !== undefined) {
+            noteCoverage(immuneEntry, "handUseBanImmune")
+        } else {
+            return "効果により、手札のカードを使用できません"
+        }
+    }
+    for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid, true, cardId)) {
+        if (rule.type !== "cantUseHandCardsForPid") continue
+        if (rule.cardType !== undefined && !cardIsType(board, pid, data, rule.cardType)) continue
+        if (rule.minCost !== undefined && data.cost < rule.minCost) continue
+        if (rule.allowedColor !== undefined && data.colors.includes(rule.allowedColor)) continue
         // bannedColors は置く時点（timedEffect.ts）で"last"を具体色へ解決済みなので、ここでは配列のみ来る
-        if (Array.isArray(c.bannedColors) && !c.bannedColors.some((col) => data.colors.includes(col))) continue
+        if (Array.isArray(rule.bannedColors) && !rule.bannedColors.some((col) => data.colors.includes(col))) continue
+        if (immuneEntry !== undefined && ownerPid !== pid) {
+            noteCoverage(immuneEntry, "handUseBanImmune")
+            continue
+        }
         return "効果により、このカードは使えません"
     }
     return null
@@ -1438,7 +1449,16 @@ export function magicUseWindowDenial(board: Board, pid: PlayerId, cardId: string
 
 // このプレイヤーに掛かっている「このターンの間」の制約
 export function timedPlayerRules(board: Board, pid: PlayerId, fromHand = false, cardId?: string): PlayerRuleDef[] {
-    return timedContentsFor(board, pid, fromHand, cardId).flatMap((c) => (c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [c.rule] : []))
+    return timedPlayerRulesWithOwner(board, pid, fromHand, cardId).map((r) => r.rule)
+}
+
+// ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
+export function timedPlayerRulesWithOwner(board: Board, pid: PlayerId, fromHand = false, cardId?: string): { rule: PlayerRuleDef; ownerPid: PlayerId }[] {
+    return timedRecordsFor(board, pid, fromHand, cardId).flatMap((r) =>
+        r.content.flatMap((c) =>
+            c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [{ rule: c.rule, ownerPid: r.ownerPid }] : [],
+        ),
+    )
 }
 
 // このバトルの解決方法（比べるもの・勝敗の逆転）

@@ -162,6 +162,15 @@ console.log("=== 3. BS40-063 巨人王者アイオン：召喚時手札全破棄
     assert(sW.players.p2.hand.length === 1 && sW.players.p2.hand[0] === WODAN, "Q6425/Q6452: ヴォーダンが手札に残り他4枚が破棄される")
     assert(sW.players.p2.trashCards.length === 4, "Q6425/Q6452: 他の4枚がトラッシュへ")
     assert(sW.log.some((l) => l.includes("槍煌神機ヴォーダン") && l.includes("公開")), "Q6425: ヴォーダン公開のログが出る")
+
+    // 「手札のスピリットカードの効果は発揮されない」（BS18-052）が働く間は、ヴォーダン自身の耐性も止まる
+    const sV = game("aion-summon-wodan-stopped")
+    assert(getCard("BS18-052").name === "雷光将軍ハンニ・ヴァル", "BS18-052 は雷光将軍ハンニ・ヴァル")
+    put(sV, "p1", "BS18-052", 1)
+    sV.players.p1.hand = [AION]
+    sV.players.p2.hand = [C1, WODAN, C1, C1, C1]
+    handleAction(sV, "p1", { type: "summon", handIndex: 0, cores: 1 })
+    assert(sV.players.p2.trashCards.length === 5 && sV.players.p2.hand.length === 2, "手札のスピリットの効果が止まっていれば、ヴォーダンも破棄されて2枚ドローする")
 }
 
 console.log("=== 4. BS40-063 巨人王者アイオン：Lv2-3 アタック/ブロック時コスト以下破壊・Lv3 アタック時マジック/アクセル封じ（F15） ===")

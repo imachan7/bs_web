@@ -8,6 +8,7 @@ import { matchesPick } from "./cardPick"
 import { handGainDenial } from "./handGate"
 import { battlers } from "./level"
 import { boardResistanceAgainst } from "./resistance"
+import { isWaiting } from "./waiting"
 
 export interface KourinOriginCandidate {
     hostInstanceId: string
@@ -29,7 +30,7 @@ function hostsOf(
     }
     if (source.host === "ownAll") {
         return battlers(board.players[ownerPid])
-            .filter((s) => (s.kourinOrigins?.length ?? 0) > 0)
+            .filter((s) => !isWaiting(s) && (s.kourinOrigins?.length ?? 0) > 0)
             .map((host) => ({ host, hostOwnerPid: ownerPid }))
     }
     // eventTarget：出来事の対象（破壊される個体など）。持ち主は場から引く

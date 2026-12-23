@@ -5,6 +5,7 @@ import { noteCoverage } from "../coverage"
 import type { CardType, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { zoneSpiritEffectsDisabled } from "./constraints"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 
@@ -43,7 +44,7 @@ export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: Car
 // 手札にある特定カード1枚自身が相手の効果を受けないか（F14。BS40-X04。Q6423・Q6448〜Q6452）。
 // F13（suppressOpponentHandImmunity）が働いているときは無効（Q6423）
 export function handCardSelfImmune(board: Board, targetPid: PlayerId, cardId: string): boolean {
-    if (handImmunitySuppressed(board, targetPid)) return false
+    if (handImmunitySuppressed(board, targetPid) || zoneSpiritEffectsDisabled(board, cardId)) return false
     const effect = card(cardId).effects.find((e) => e.kind === "handSelfImmune")
     if (!effect) return false
     noteCoverage(effect, "handSelfImmune")
