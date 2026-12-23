@@ -159,7 +159,7 @@
             "color": "white"
           }
         },
-        "eventTarget": "use"
+        "eventTarget": "ignore"
       },
       {
         "id": "BS41-038-e2",
