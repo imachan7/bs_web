@@ -876,6 +876,11 @@ function checkFilterAxes(
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
                         dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
+                } else if (src["from"] === "revealed" || src["from"] === "milled") {
+                    bad =
+                        typeof src["pick"] !== "object" || src["pick"] === null ||
+                        !validCount(src["count"] as Record<string, unknown> | undefined) ||
+                        dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
                 }
             }
             if (bad) add(cardId, `${effectId} の moveKourinOrigin の source/dest の形が不正（N1 の判別共用体と違う値は無言で不発になる）`)

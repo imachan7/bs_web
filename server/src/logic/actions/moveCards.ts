@@ -88,7 +88,7 @@ function carry(ctx: ActionCtx): ResolveOpts {
     return { targetInstanceId: ctx.targetInstanceId, sourceColors: ctx.srcColors, sourceType: ctx.srcType, chosenOption: ctx.chosenOption, chosenCardIndex: ctx.chosenCardIndex }
 }
 
-function millEventIndices(zone: string[], ids: string[]): Set<number> {
+export function millEventIndices(zone: string[], ids: string[]): Set<number> {
     const left = new Map<string, number>()
     for (const id of ids) left.set(id, (left.get(id) ?? 0) + 1)
     const out = new Set<number>()

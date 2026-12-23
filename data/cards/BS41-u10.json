@@ -1,0 +1,405 @@
+[
+  {
+    "cardId": "BS41-033",
+    "name": "ダドレアオウル伯爵",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、自分が《煌臨》したとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「爪鳥」/「遊精」を持つスピリットカード1枚を、《煌臨》を持つ自分のスピリットの下に煌臨元カードとして追加できる。\n残ったカードは破棄する。\nこの効果で煌臨元カードを追加されたスピリットの『このスピリットの煌臨時』効果を発揮する。",
+    "effects": [
+      {
+        "id": "BS41-033-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownKourinStacked",
+        "subjectFilter": {},
+        "zones": [
+          "hand"
+        ],
+        "levels": null
+      },
+      {
+        "id": "BS41-033-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "revealed",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": [
+                    "爪鳥",
+                    "遊精"
+                  ]
+                },
+                "count": {
+                  "kind": "upTo",
+                  "count": 1
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": {
+                  "choose": {
+                    "keyword": "kourin"
+                  }
+                }
+              },
+              "optional": true
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "fireEffect",
+                "trigger": "onKourin",
+                "filter": {
+                  "lastTarget": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-RV008",
+    "name": "機神獣インフェニット・ヴォルス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 10,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "虚神",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト6以上＆Lv3》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックでき、このスピリットのバトル終了時、相手のライフのコア1個を相手のトラッシュに置く。\nLv2･Lv3『相手のターン』\n相手がマジックカード/【アクセル】を使用したとき、その効果発揮前に、このスピリットの煌臨元カード1枚を破棄することで、その効果を無効にする。",
+    "effects": [
+      {
+        "id": "BS41-RV008-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 6
+          },
+          "minLevel": 3
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-RV008-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BS41-RV008-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleEnded",
+        "selfOnly": true,
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      },
+      {
+        "id": "BS41-RV008-e4",
+        "kind": "magicNegate",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "opponent",
+        "alsoAccel": true,
+        "cost": {
+          "moveKourinOrigin": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-008",
+    "name": "防衛の神皇グロリアス・シープType-F",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "神皇",
+      "機獣",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：機獣/武装＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分のデッキを上から3枚破棄できる。\nその中の系統：「武装」を持つスピリットカードを、このスピリットの下に煌臨元カードとして好きなだけ追加する。\nLv2･Lv3『相手のアタックステップ』\n相手によって自分のライフが減るとき、このスピリットの煌臨元カード1枚を破棄することで、自分のライフは減らない。",
+    "effects": [
+      {
+        "id": "SD39-008-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": [
+            "機獣",
+            "武装"
+          ],
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "SD39-008-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 3
+            },
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "milled",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "武装"
+                },
+                "count": {
+                  "kind": "any"
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD39-008-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 3
+            },
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "milled",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "武装"
+                },
+                "count": {
+                  "kind": "any"
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD39-008-e4",
+        "kind": "lifeDamageDeckMillGuard",
+        "levels": [
+          2,
+          3
+        ],
+        "cost": "discardSelfKourinOrigin",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        }
+      }
+    ]
+  }
+]

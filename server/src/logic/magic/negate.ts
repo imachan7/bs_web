@@ -5,14 +5,17 @@ import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
-import { currentLevel, getCard, log, opponentOf } from "../GameState"
+import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
+import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
+import { applyMoveKourinOrigin } from "../keywords/kourin"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagicEffects } from "./resolve"
 import { bindMagicUseId, runMagicUsedTriggers } from "./usedTriggers"
+import { passFlashPriority } from "../GameEngine"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
@@ -60,7 +63,7 @@ export function findMagicNegateSource(
     state: GameState,
     casterPid: PlayerId,
     card: CardData,
-    opts?: { forBurst?: true },
+    opts?: { forBurst?: true; forAccel?: true },
 ): {
     pid: PlayerId
     inst: CardInstance
@@ -84,6 +87,7 @@ export function findMagicNegateSource(
         ]
         for (const effect of entries) {
             if (opts?.forBurst && !effect.alsoBurst) continue
+            if (opts?.forAccel && !effect.alsoAccel) continue
             if (!entryActive(state, defenderPid, inst, effect, level)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             // 【氷壁】を持つスピリットだけ、発揮タイミングを置き換えられる
@@ -95,7 +99,7 @@ export function findMagicNegateSource(
             // 【氷壁】の色判定もすり抜ける。BS15_PLAN.md §7.3）
             if (
                 effect.colors !== undefined &&
-                !effect.colors.some((c) => (opts?.forBurst ? card.colors : magicEffectiveColors(state, casterPid, card)).includes(c))
+                !effect.colors.some((c) => (opts?.forBurst || opts?.forAccel ? card.colors : magicEffectiveColors(state, casterPid, card)).includes(c))
             )
                 continue
             if (effect.oncePerTurn && isOnceUsed(state, defenderPid, inst, effect, "magicNegateUsedTurn")) continue
@@ -124,6 +128,9 @@ export function findMagicNegateSource(
                 const n = effect.cost.millSelfDeck
                 if (state.players[defenderPid].deck.length < n) continue
                 if (millAllowed(state, { pid: defenderPid, count: n, actorPid: defenderPid, sourceType: getCard(inst.cardId).type }) < n) continue
+            } else if ("moveKourinOrigin" in effect.cost) {
+                const move = effect.cost.moveKourinOrigin
+                if (!kourinOriginPayable(state, defenderPid, inst, undefined, move.source, move.dest, getCard(inst.cardId).type, inst.instanceId)) continue
             }
             // cost:{none} は支払い無し（SD02-014 魔法監視塔Lv2）。そのまま発動できる
             if (isHyoheki) noteKeyword(getCard(inst.cardId).effects, "hyoheki")
@@ -196,6 +203,18 @@ export function payMagicNegate(
         const n = effect.cost.millSelfDeck
         millDeck(state, pid, n, pid, { sourceType: getCard(inst.cardId).type, sourceInstanceId: inst.instanceId })
         log(state, `${getCard(inst.cardId).name}：自分のデッキを上から${n}枚破棄した。`)
+    } else if ("moveKourinOrigin" in effect.cost) {
+        applyMoveKourinOrigin({
+            state,
+            owner: pid,
+            self: inst,
+            eventTargetId: undefined,
+            action: effect.cost.moveKourinOrigin,
+            sourceName: getCard(inst.cardId).name,
+            srcType: getCard(inst.cardId).type,
+            srcInstanceId: inst.instanceId,
+            asCost: true,
+        })
     }
     if (effect.oncePerTurn) markOnceUsed(state, pid, inst, effect, "magicNegateUsedTurn")
     log(state, `${getCard(inst.cardId).name}の効果で、${card.name}の効果は無効になった。`)
@@ -292,6 +311,26 @@ export function executeHandAccelMagicNegate(
     repeatAccelAfter(state, pid, cardId, effect.id, repeatSource)
 }
 
+function resumeAccelEffect(state: GameState, info: NonNullable<PendingChoice["magicNegate"]>): void {
+    const accel = info.accel
+    if (!accel) return
+    const card = getCard(info.cardId)
+    const effect = card.effects.find(
+        (e): e is Extract<EffectDef, { kind: "handActivated" }> => e.kind === "handActivated" && e.id === accel.effectId,
+    )
+    if (!effect) {
+        finishMagicUseOrDefer(state, accel.magicUseId)
+        return
+    }
+    const boundAction = bindMagicUseId(effect.action, accel.magicUseId, accel.summonInsteadOfTegamoto)
+    const srcType = effect.asSpiritEffect ? "spirit" : card.type
+    resolveAction(state, info.casterPid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, info.cardId, undefined, undefined, undefined, "accel")
+    finishMagicUseOrDefer(state, accel.magicUseId)
+    const repeatSource = accel.repeatSourceId !== undefined ? findInstanceAnywhere(state, accel.repeatSourceId) ?? null : null
+    repeatAccelAfter(state, info.casterPid, info.cardId, accel.effectId, repeatSource)
+    if (effect.timing === "flash") passFlashPriority(state, info.casterPid)
+}
+
 // pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
 // GameEngine.doResolveChoice から呼ぶ
 export function applyMagicNegateChoice(
@@ -299,6 +338,18 @@ export function applyMagicNegateChoice(
     info: NonNullable<PendingChoice["magicNegate"]>,
 ): void {
     const card = getCard(info.cardId)
+    if (info.accel !== undefined) {
+        const found = findMagicNegateSource(state, info.casterPid, card, { forAccel: true })
+        if (!found || info.source.from !== "field" || found.inst.instanceId !== info.source.instanceId) {
+            resumeAccelEffect(state, info)
+            return
+        }
+        payMagicNegate(state, found, card)
+        // Q6617：無効にされた【アクセル】は手元に置かれず、トラッシュに置かれる
+        finishMagicUseOrDefer(state, info.accel.magicUseId)
+        if (info.timing === "flash") passFlashPriority(state, info.casterPid)
+        return
+    }
     if (info.source.from === "hand") {
         const found = findHandAccelMagicNegate(state, info.casterPid, info.source)
         if (!found) {
@@ -316,6 +367,27 @@ export function applyMagicNegateChoice(
         return
     }
     payMagicNegate(state, found, card)
+    if (state.pendingChoice !== null) {
+        pushResumeFrames(state, [
+            {
+                kind: "action",
+                actorPid: info.casterPid,
+                selfInstanceId: null,
+                action: {
+                    type: "resumeMagicAfterEffects",
+                    cardId: info.cardId,
+                    timing: info.timing,
+                    paidCost: info.paidCost,
+                    triggers: info.triggers,
+                    ...(info.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                    ...(info.soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                    ...(info.hitCardId !== undefined ? { hitCardId: info.hitCardId } : {}),
+                    ...(info.magicEntries !== undefined ? { magicEntries: info.magicEntries } : {}),
+                },
+            },
+        ])
+        return
+    }
     runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
 }
 
@@ -324,5 +396,9 @@ export function declineMagicNegateChoice(
     state: GameState,
     info: NonNullable<PendingChoice["magicNegate"]>,
 ): void {
+    if (info.accel !== undefined) {
+        resumeAccelEffect(state, info)
+        return
+    }
     resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
 }
