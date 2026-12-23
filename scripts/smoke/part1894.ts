@@ -44,7 +44,8 @@ const PIRATE2 = "BS25-045" // 見習い海賊テリー（青・コスト2・名�
 const BLUE_NEXUS = "BS29-071" // 剣帝眠る霊廟（青ネクサス・コスト3）
 const BLUE_NEXUS2 = "BS31-096" // 千間観音堂（青ネクサス・コスト4）
 const TANSHO = "BS40-CP01" // 輝石十二晶 七月帝ジュライア（赤・コスト6・誕晶神）
-const ACCEL = "BS37-015" // 美麗鬼アラ（紫・コスト3・フラッシュ【アクセル】）
+const ACCEL = "BS37-015"
+const C058 = "BS41-058" // 煌天使スィーリエル（黄・コスト8・天霊。CP03の条件無視確認用） // 美麗鬼アラ（紫・コスト3・フラッシュ【アクセル】）
 
 const TEST_REMOVE_CORES = "TEST-BS41U07-REMOVE-CORES"
 const TEST_BOUNCE = "TEST-BS41U07-BOUNCE"
@@ -539,12 +540,12 @@ console.log("=== 13. BS41-CP03 輝石十二晶 九月聖者ムーン・ジェナ
     const sK = game("cp03-e1-e3", "attack", true)
     const hostK = put(sK, "p1", CP03, coresForLv(CP03, 1))
     put(sK, "p2", VANILLA, 1)
-    sK.players.p1.hand = ["BS41-058"]
+    sK.players.p1.hand = [C058]
     openOwnFlash(sK)
     assert(handleAction(sK, "p1", { type: "kourin", handIndex: 0, targetInstanceId: hostK.instanceId }) === null, "CP03-e3: 条件無視で煌臨を宣言できる")
     assert(sK.pendingChoice?.options?.join("/") === "トラッシュに置く/ライフに置く", "CP03-e1: [ソウルコア]の置き先を聞かれる")
     assert(handleAction(sK, "p1", { type: "resolveChoice", option: "ライフに置く" }) === null, "ライフを選ぶ")
-    assert(hostK.cardId === "BS41-058" && hostK.kourinOrigins?.[0] === CP03, "CP03-e3: 条件を無視して重なった")
+    assert(hostK.cardId === C058 && hostK.kourinOrigins?.[0] === CP03, "CP03-e3: 条件を無視して重なった")
     assert((sK.players.p1.soulCore?.zone as string | undefined) === "life" && sK.players.p1.life === 6, "CP03-e1: [ソウルコア]をライフに置いてライフ+1")
     // e4: 自分の場のシンボルが青のみ3つ以上で、シンボル1つの自分のスピリットがアタック中、相手は手札の【アクセル】を使えない
     const s2 = game("cp03-e4")
