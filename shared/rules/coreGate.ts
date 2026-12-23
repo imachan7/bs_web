@@ -9,7 +9,7 @@ import { card, isTokenCard } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { activeConstraints, hasGlobalConstraint, timedBattleContents } from "./constraints"
 import { entryActive } from "./effectStop"
-import { battlers, currentLevel, effectActiveAtLevel, effectSources, instLevels, instMinLevelCores } from "./level"
+import { battlers, currentLevel, effectSources, instLevels, instMinLevelCores } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
 import { effectSourceTypeMatches } from "./resistance"
 import { matchesTarget } from "./targetFilter"
@@ -58,7 +58,7 @@ function coreFloorOwnNamedFor(board: Board, inst: CardInstance, ownerPid?: Playe
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorOwnNamedByOpponent") continue
-            if (!effectActiveAtLevel(effect.levels, level)) continue
+            if (!entryActive(board, ownerPid, source, effect, level)) continue
             if (source.instanceId !== inst.instanceId && !card(inst.cardId).name.includes(effect.constraint.nameContains)) continue
             floor = Math.max(floor, effect.constraint.floor)
         }
@@ -121,6 +121,7 @@ export function coreFloorFor(board: Board, inst: CardInstance, ownerPid?: Player
 function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {
     if (r.causes !== undefined && !r.causes.includes(a.cause)) return false
     if (r.by === "opponent" && a.actorPid === a.ownerPid) return false
+    if (r.by === "owner" && a.actorPid !== a.ownerPid) return false
     if (r.exceptOwnerEffects && a.cause === "effect" && a.actorPid === a.ownerPid) return false
     if (r.sourceTypes !== undefined && !effectSourceTypeMatches(r.sourceTypes, a.sourceType, a.extraSourceTypes)) return false
     if (r.to === "reserve" && !a.toReserve) return false
