@@ -152,6 +152,8 @@ function destLabel(action: MoveCards): string {
             return "EXシンボルとして扱う"
         case "fieldMagic":
             return "フィールドに置く"
+        case "excluded":
+            return "除外する"
         default:
             return "選ぶ"
     }
@@ -322,6 +324,12 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         zone.splice(j, 1)
         player.trashCards.push(cardId)
         log(state, `${player.name}は手札から${card.name}を破棄した。`)
+        return true
+    }
+    if (action.dest === "excluded") {
+        zone.splice(j, 1)
+        player.excludedCards.push(cardId)
+        log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
         return true
     }
     if (action.dest === "summon" && effectiveFrom(action) === "hand") {
@@ -1352,8 +1360,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 (action.pick?.distinctColors !== true || distinctColorsAssignable([...exclude, j].map((k) => zone[k]!))) &&
                 (action.pick?.distinctNames !== true || !exclude.some((k) => getCard(zone[k]!).name === getCard(zone[j]!).name)),
         )
-    // 召喚・配置・使用と、手札の破棄（旧 discardSelfChoose：選んだ1枚をその場で捨ててから次を聞く）は1枚ずつ送る
-    if (action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash")) {
+    // 召喚・配置・使用と、手札の破棄（旧 discardSelfChoose：選んだ1枚をその場で捨ててから次を聞く）、
+    // 2ゾーン併用（alsoFrom）での除外（BS41-CP02-3：相手のトラッシュ／手元から合計2枚）は1枚ずつ送る
+    if (action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash") || (action.dest === "excluded" && action.alsoFrom !== undefined)) {
         moveOneAtATime(ctx, action, all)
         return
     }

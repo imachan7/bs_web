@@ -70,6 +70,7 @@ export type GlobalConstraintDef =
     | { type: "maxSpiritsOnField"; max: number } // 両陣営とも、フィールドのスピリットが max 体以上のときは召喚できない（メインステップの通常召喚のみ）
     | { type: "levelCantAct"; levels: number[] } // currentLevel がこのリストに含まれるスピリットは、アタックもブロックもできない（両陣営）
     | { type: "costCantAct"; maxCost?: number; costs?: number[] } // コストが maxCost 以下のスピリットは、アタックもブロックもできない（両陣営。shared/rules.ts の costCantAct が参照）。costs＝maxCost の代わりに完全一致するコストのみ対象
+    | { type: "filterCantAct"; side: "opponent"; filter: ResolvedTargetFilter } // 発生源の持ち主から見た相手の、filter に合うスピリット/アルティメットはアタックもブロックもできない（BS41-RV009-2。読む場所は shared/rules/constraints.ts の instCostCantAct のみ。常時効果の耐性判定 continuousEffectReaches を通す。phase/turn はエントリ直下を見る）
     | { type: "millCap"; maxCount: number; perTurn?: boolean; mutual?: true; bothSides?: true; sourceTypes?: CardType[]; total?: true; used?: number; whenAtLeast?: number } // 発生源の持ち主のデッキは、相手の効果によるミルで maxCount 枚を超えて破棄されない（whenAtLeast 指定時は1度に破棄しようとしている枚数がその数以上のときだけ働く）
       // （発生源の持ち主のみに効く。EffectModules.millCapFor が effectSources 経由で判定＝lendSelfThisTurn で貸与可。
       // perTurn 省略時は1回のミルにつき maxCount 枚まで。perTurn:true はターン累計（GameState.millCountThisTurn）

@@ -1545,6 +1545,17 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     if ("alsoOnVanishByOpponent" in obj) {
                         add(c.cardId, `${where} は onVanishByOpponent と alsoOnVanishByOpponent を併用できない`)
                     }
+                    if ("thenOnlyOnVanishByOpponent" in obj) {
+                        add(c.cardId, `${where} は onVanishByOpponent と thenOnlyOnVanishByOpponent を併用できない`)
+                    }
+                }
+                if ("thenOnlyOnVanishByOpponent" in obj) {
+                    if ("alsoOnVanishByOpponent" in obj) {
+                        add(c.cardId, `${where} は thenOnlyOnVanishByOpponent と alsoOnVanishByOpponent を併用できない`)
+                    }
+                    if (!("then" in obj)) {
+                        add(c.cardId, `${where} の thenOnlyOnVanishByOpponent は then と併用しないと読まれない（死に軸）`)
+                    }
                 }
                 // when の軸
                 const when = (obj.when ?? {}) as Record<string, unknown>
