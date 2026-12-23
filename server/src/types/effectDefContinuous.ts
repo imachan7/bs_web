@@ -630,6 +630,7 @@ export type EffectDefContinuous =
           colorFilter?: Color | Color[] // 配列＝OR（多色が二重に数えられないよう1エントリで書く）
           keywordFilter?: Keyword
           combinedFilter?: true
+          filter?: TargetFilter // 対象の共通の絞り込み。新しい条件は、下の専用の欄を増やさずここに書く（BS40-009-3 の【煌臨中】）
           vanillaFilter?: true
           nameIncludes?: string[] // 配列＝OR・部分一致（constraintGrant.nameIncludes と同じ）
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll" で届く種別。省略はスピリットだけ（「スピリット」と書いた効果はアルティメットに当たらない）

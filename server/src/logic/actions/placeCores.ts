@@ -36,8 +36,8 @@ type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 // WidePlaceCores は取り元の組み合わせで割れた union（#1268）なので、Omit で潰さず枝ごとに書く。
 // paidSpirit は pay が destroyed へ書き換えてから実行するので、この経路には来ない
 export type PlaceCoresAction =
-    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self">; count: number | "all" })
-    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self">; count: number | "all" })
+    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self">; count: number | "all"; excludeSoulCore?: never })
+    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self">; count: number | "all"; excludeSoulCore?: true })
 
 // 置き先を問い合わせの区分へ（スピリット・ネクサスはフィールド。トラッシュなどはそのまま＝禁止も上限も掛からない）
 export function gainTo(to: PlaceCoresAction["to"]): string {
@@ -59,13 +59,15 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
     )
 }
 
-// トラッシュのコア「すべて」をリザーブ／場へ置くときはソウルコアも含める（placeCoresGather と同じ扱い）
+// トラッシュのコア「すべて」をリザーブ／場へ置くときはソウルコアも含める（excludeSoulCore 指定時は除く）
 const includeTrashSoulCore = (action: PlaceCoresAction): boolean =>
+    action.excludeSoulCore !== true &&
     action.from === "trash" && action.count === "all" && action.upTo !== true && action.to !== "life" && action.to !== "trash" && action.to !== "deckSide" && action.to !== "deckSideToReserve"
 
 // リザーブ／トラッシュからリザーブ／トラッシュ／スピリット／ネクサスへ置くときは[ソウルコア]も含められる
-// （ボイド・ライフ・deckSide 行き、同じゾーンへの移動は不可）
+// （excludeSoulCore 指定時・ボイド・ライフ・deckSide 行き、同じゾーンへの移動は不可）
 export const canMoveSoulFromZone = (action: PlaceCoresAction): boolean =>
+    action.excludeSoulCore !== true &&
     (action.from === "reserve" || action.from === "trash") &&
     action.to !== "life" &&
     action.to !== "deckSide" &&

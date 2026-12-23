@@ -1313,6 +1313,7 @@ function hasImmunityAgainst(
             if (effect.keywordFilter && !spiritHasKeyword(board, ownerPid, inst, effect.keywordFilter)) continue
             // combinedFilter（BS10-079そびえる机山群Lv2＝合体スピリットのみ）
             if (effect.combinedFilter === true && !instIsCombined(inst)) continue
+            if (effect.filter !== undefined && !matchesTarget(board, ownerPid, inst, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
             // vanillaFilter（BS12-071未完成の古代戦艦：帆＝効果の記述を持たないスピリットのみ）
             if (effect.vanillaFilter === true && !instIsVanilla(inst)) continue
             if (effect.nameIncludes !== undefined && !effect.nameIncludes.some((n) => cardNameContains(inst, n))) continue
