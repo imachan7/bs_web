@@ -169,7 +169,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
             return
         }
         const denial = from === "trash" || from === "deck" || from === "tegamoto"
-            ? handGainDenial(state, { pid: owner, from: from === "tegamoto" ? "other" : from, cause: "effect", srcColors: ctx.srcColors })
+            ? handGainDenial(state, { pid: owner, from, cause: "effect", srcColors: ctx.srcColors })
             : null
         if (denial) {
             recordMoved(state, [])

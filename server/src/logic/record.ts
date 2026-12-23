@@ -1,6 +1,6 @@
 // 「直前のアクションで動いたカード」の記録（if の cond.last・カウンタ lastMoved/lastCost・sameCostAsLast が読む）。
 // 効果ごとの枠（recordScope）に分けて持つ。中断しても、ステップの間に別の効果が挟まっても混ざらないため（IF_UNIFY.md §6）
-import type { CardData, GameState, PlayerId } from "../type"
+import type { CardData, CardType, GameState, PlayerId } from "../type"
 import { randomId } from "../../../shared/randomId"
 
 export function newRecordScope(): string {
@@ -168,4 +168,16 @@ export function lastTargetsOf(state: GameState, scope: string = currentRecordSco
 
 export function recordLifeLost(state: GameState, pid: PlayerId, amount: number): void {
     if (amount > 0) state.lifeLostThisTurn = { ...(state.lifeLostThisTurn ?? {}), [pid]: true }
+}
+
+// deferMilledTriggers（SD39-X01 Q16872）：破棄されたカード自身の効果を後続アクションまで後回しにする記録
+export function recordDeferredMilled(state: GameState, entry: { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] }): void {
+    state.deferredMilled = { ...(state.deferredMilled ?? {}), [currentRecordScope(state)]: entry }
+}
+
+export function takeDeferredMilled(state: GameState): { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] } | undefined {
+    const scope = currentRecordScope(state)
+    const entry = state.deferredMilled?.[scope]
+    if (entry !== undefined && state.deferredMilled) delete state.deferredMilled[scope]
+    return entry
 }

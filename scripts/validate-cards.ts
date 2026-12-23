@@ -711,7 +711,7 @@ const FILTER_FIELD_NAMES = new Set([
     // count（EffectCounter／AuraCounter）の絞り込み軸
     "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits", "ownDistinctNameSpirits",
     // そのほかの絞り込み欄
-    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
+    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "returnOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
     // reviveOnDestroy の when の絞り込み（値は ResolvedTargetFilter。F14）
     "killerFilter",
@@ -839,16 +839,45 @@ function checkFilterAxes(
         if (obj["type"] === "moveKourinOrigin") {
             const src = obj["source"] as Record<string, unknown> | undefined
             const dest = obj["dest"] as Record<string, unknown> | undefined
-            const count = src?.["count"] as Record<string, unknown> | undefined
-            const bad =
-                !src || src["from"] !== "kourinOrigin" ||
-                !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
-                typeof src["pick"] !== "object" || src["pick"] === null ||
-                !["choose", "top", "bottom"].includes(String(src["position"])) ||
-                !count || !["exact", "upTo", "all", "any"].includes(String(count["kind"])) ||
-                ((count["kind"] === "exact" || count["kind"] === "upTo") && (typeof count["count"] !== "number" || (count["count"] as number) < 1)) ||
-                !dest || !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
-                (dest["to"] === "kourinOrigin" && !["self", "eventTarget"].includes(String(dest["host"])))
+            const validCount = (c: Record<string, unknown> | undefined): boolean =>
+                !!c &&
+                ["exact", "upTo", "all", "any"].includes(String(c["kind"])) &&
+                !((c["kind"] === "exact" || c["kind"] === "upTo") && (typeof c["count"] !== "number" || (c["count"] as number) < 1))
+            const validHost = (h: unknown): boolean =>
+                h === "self" ||
+                h === "eventTarget" ||
+                (typeof h === "object" && h !== null && (
+                    (typeof (h as Record<string, unknown>)["choose"] === "object" && (h as Record<string, unknown>)["choose"] !== null) ||
+                    (typeof (h as Record<string, unknown>)["spread"] === "object" && (h as Record<string, unknown>)["spread"] !== null)
+                ))
+            let bad = true
+            if (src && dest) {
+                if (src["from"] === "kourinOrigin") {
+                    bad =
+                        !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
+                        typeof src["pick"] !== "object" || src["pick"] === null ||
+                        !["choose", "top", "bottom"].includes(String(src["position"])) ||
+                        !validCount(src["count"] as Record<string, unknown> | undefined) ||
+                        !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
+                } else if (src["from"] === "self") {
+                    bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
+                } else if (src["from"] === "field") {
+                    const kinds = src["kinds"]
+                    bad =
+                        !Array.isArray(kinds) || kinds.length === 0 || !kinds.every((k) => k === "spirit" || k === "nexus") ||
+                        typeof src["filter"] !== "object" || src["filter"] === null ||
+                        !validCount(src["count"] as Record<string, unknown> | undefined) ||
+                        dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
+                } else if (Array.isArray(src["from"])) {
+                    const zones = src["from"]
+                    bad =
+                        zones.length === 0 || !zones.every((z) => z === "hand" || z === "trash") ||
+                        typeof src["pick"] !== "object" || src["pick"] === null ||
+                        !validCount(src["count"] as Record<string, unknown> | undefined) ||
+                        dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
+                }
+            }
             if (bad) add(cardId, `${effectId} の moveKourinOrigin の source/dest の形が不正（N1 の判別共用体と違う値は無言で不発になる）`)
         }
         for (const [key, value] of Object.entries(obj)) {
@@ -1545,6 +1574,17 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     if ("alsoOnVanishByOpponent" in obj) {
                         add(c.cardId, `${where} は onVanishByOpponent と alsoOnVanishByOpponent を併用できない`)
                     }
+                    if ("thenOnlyOnVanishByOpponent" in obj) {
+                        add(c.cardId, `${where} は onVanishByOpponent と thenOnlyOnVanishByOpponent を併用できない`)
+                    }
+                }
+                if ("thenOnlyOnVanishByOpponent" in obj) {
+                    if ("alsoOnVanishByOpponent" in obj) {
+                        add(c.cardId, `${where} は thenOnlyOnVanishByOpponent と alsoOnVanishByOpponent を併用できない`)
+                    }
+                    if (!("then" in obj)) {
+                        add(c.cardId, `${where} の thenOnlyOnVanishByOpponent は then と併用しないと読まれない（死に軸）`)
+                    }
                 }
                 // when の軸
                 const when = (obj.when ?? {}) as Record<string, unknown>
@@ -2152,7 +2192,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
             // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {
-                const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown }[] }
+                const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown; by?: unknown }[] }
                 // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
                 if (te.target === "braveHost" && (te.content ?? []).some((x) => x.type !== "unblockable")) {
                     add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
@@ -2163,6 +2203,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     }
                     if ((x.type === "level" || x.type === "levelCostUp") && x.nexus === true && te.all !== true) {
                         add(id, `timedEffect の ${String(x.type)} で nexus:true を使うときは all:true が必須`)
+                    }
+                    if (x.type === "effectIndestructible" && x.by !== "opponent" && x.by !== "any") {
+                        add(id, `timedEffect の effectIndestructible は by: "opponent" | "any" が必須（既定値なし）`)
                     }
                     if (x.type === "level" && x.nexus === true && (x.up !== undefined || x.upCounter !== undefined)) {
                         add(id, `timedEffect の level（nexus:true）では up／upCounter は使えない`)

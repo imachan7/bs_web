@@ -62,6 +62,8 @@ export const KEYWORD_REGISTRY = {
     clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
     // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
     daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
+    // BS41-X06。挙動は triggered（onKourin）の moveKourinOrigin（field nexus→spread kourinOrigin）＋destroy
+    daikoukai: { label: "大煌海", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサスを煌臨元に追加し破壊", color: "#2F80C7", style: "awaken" } },
     // BS41-CP09。【強襲】とは別枠（KEYWORD_INCLUDES に入れない）。回数上限・使用回数も【強襲】と別に数える
     daikyoshu: { label: "大強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復・5枚破棄", color: "#D9662F", style: "assault" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
@@ -101,6 +103,8 @@ export const KEYWORD_REGISTRY = {
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
+    // BS41-CP02。挙動は triggered（onAttack）の keyword ラベル。条件は ownTrashOnlySymbolColor＋ownTrashColorSymbolsAtLeast（Q6662）
+    kisekiOugiChi: { label: "輝石奥義・地", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュが指定色シンボルのみで発揮", color: "#5E9E47", style: "radiance" } },
     // BS40-CP01〜03。挙動は triggered（onAttack）の keyword ラベル。条件は ownFieldOnlySymbolColor＋ownColorSymbolsAtLeast（KOURIN.md §6 F10）
     kisekiOugiTen: { label: "輝石奥義・天", grant: "labelOnly", labeled: true, vfx: { caption: "指定色シンボルのみで発揮", color: "#C9A227", style: "radiance" } },
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
@@ -112,6 +116,8 @@ export const KEYWORD_REGISTRY = {
     koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
     kourin: { label: "煌臨", grant: "labelOnly" },
+    // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
+    kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
     // 数値の加算は keywords/kyoka.ts
     kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
     // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き

@@ -445,6 +445,15 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if (action.type === "refresh" && action.target === undefined && typeof action.count === "number" && !action.all && action.filter === undefined && action.anySide !== true && action.countCounter === undefined && !action.eventTargetOnly) {
         return board.players[pid].field.spirits.filter((s) => !isWaiting(s) && s.instanceId !== excludedId).length >= action.count
     }
+    // 発生源自身を条件に合う自分のスピリットの下に煌臨元カードとして足す起動効果（BS41-X04-3）：足す先がいなければ起動できない
+    if (action.type === "moveKourinOrigin" && action.source.from === "self" && action.dest.to === "kourinOrigin" && typeof action.dest.host === "object" && "choose" in action.dest.host) {
+        const hostFilter = action.dest.host.choose
+        const srcCard = card(source.cardId)
+        const attempt: EffectAttempt = { op: "other", scope: "targeted", actorPid: pid, sourceType: srcCard.type, sourceColors: srcCard.colors, sourceCardId: source.cardId, sourceInstanceId: source.instanceId, probing: true }
+        return board.players[pid].field.spirits.some(
+            (s) => !isWaiting(s) && s.instanceId !== source.instanceId && matchesTarget(board, pid, s, hostFilter, source.instanceId) && boardResistanceAgainst(board, pid, s, attempt) === null,
+        )
+    }
     if (action.type !== "destroy" || action.nexus !== undefined || action.side === "own" || action.anySide || action.all || action.countCounter || action.countPerOpponentTrashMagicColors) return true
     const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
     if ([filter.maxBp, filter.minBp, filter.exactBp].some((v) => typeof v === "string")) return true
@@ -584,6 +593,7 @@ function activatableAbilityOf(
                     a.requireCandidate === true &&
                     !summonZones(a).some((zone) => summonZoneCards(board, pid, zone).some((cardId) => summonFromHandFreeCandidateMatches(board, pid, source, a, cardId, zone)))
                 ) requireOk = false
+                if (a.type === "moveKourinOrigin" && a.source.from === "self" && !activatedActionResolvable(board, pid, source, a)) requireOk = false
             }
             if (!requireOk) continue
         }

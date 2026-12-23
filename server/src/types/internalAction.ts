@@ -29,7 +29,7 @@ import type { ConstraintDef } from "./constraintDef"
 import type { HandFreeSummonInfo, PresentedHandCard } from "./choice"
 import type { SummonedFrom } from "./cardInstance"
 import type { CardPick } from "./cardPick"
-import type { MoveKourinOriginAction } from "./kourinOrigin"
+import type { MoveKourinOriginAddAction, MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
 import type { IfCond } from "./ifCond"
 import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, PickedTargets, Runtime, SummonConditionExhaustChoice, SummonTail, UTriggerProgress } from "./effectAction"
@@ -37,7 +37,8 @@ import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, PickedTar
 export type InternalAction =
  | { type: "handSwapWithFieldInternal"; handIndex: number; effectId: string } // 内部専用。kind:"handSwapWithField" で候補スピリットが2体以上のとき、対象選択（pendingChoice）から再開する（logic/handSwap.ts）
  | { type: "kourinAfterSeparateInternal"; targetInstanceId: string; fromLife: boolean } // 内部専用。《煌臨》の合体条件見直し・異魔神分離で選択待ちになったあと、維持コア確認→onKourin→ライフ減少後を再開する（logic/keywords/kourin.ts）
- | { type: "moveKourinOriginInternal"; action: MoveKourinOriginAction; eventTargetId?: string; candidateKeys?: string[]; doneCount?: number; movedCardIds?: string[]; pendingCountAs?: { key: string; countAs: number }; summon?: { hostInstanceId: string; cardId: string; braveChoice?: BraveCombineChoice }; placeCores?: number; placeSoulCore?: true } // 内部専用。煌臨元カードの移動（N1）の選択・召喚の支払い待ちからの再開。candidateKeys＝選択肢の候補（hostInstanceId:index:cardId）、doneCount＝動かし終えた枚数、movedCardIds＝記録用の枚数展開済みカードID、pendingCountAs＝2枚分扱い確認待ち（N2）。summon＝召喚の途中（合体先・置くコアの選択待ち）
+ | { type: "moveKourinOriginInternal"; action: MoveKourinOriginFromOriginAction; eventTargetId?: string; candidateKeys?: string[]; doneCount?: number; movedCardIds?: string[]; pendingCountAs?: { key: string; countAs: number }; summon?: { hostInstanceId: string; cardId: string; braveChoice?: BraveCombineChoice }; placeCores?: number; placeSoulCore?: true } // 内部専用。煌臨元カードの移動（N1）の選択・召喚の支払い待ちからの再開。candidateKeys＝選択肢の候補（hostInstanceId:index:cardId）、doneCount＝動かし終えた枚数、movedCardIds＝記録用の枚数展開済みカードID、pendingCountAs＝2枚分扱い確認待ち（N2）。summon＝召喚の途中（合体先・置くコアの選択待ち）
+ | { type: "moveKourinOriginAddInternal"; action: MoveKourinOriginAddAction; stage: "chooseHost" | "pickSource" | "pickSpreadHost" | "continue"; eventTargetId?: string; hostInstanceId?: string; pendingSource?: { kind: "field"; instanceId: string; cardKind: "spirit" | "nexus" } | { kind: "zone"; zone: "hand" | "trash"; index: number }; zoneKeys?: { zone: "hand" | "trash"; index: number }[]; doneCount: number; movedCardIds: string[]; destHostIds: string[] } // 内部専用。場・手札・トラッシュから煌臨元カードとして足す（KOURIN.md §7.1）の選択待ち・ブレイヴ残置待ちからの再開（logic/keywords/kourinAdd.ts）
  | { type: "kourinStackInternal"; cardId: string; targetInstanceId: string; mode: KourinMode } // 内部専用。「《煌臨》で重ねるとき」（ownKourinStacking）の解決で選択待ちになったあと、条件を確かめ直して重ねる手順を再開する（logic/keywords/kourin.ts。#1914）。mode＝その回の重ね方（KOURIN.md §4.5）
  | { type: "kourinSoulChoiceInternal"; cardId: string; targetInstanceId: string; mode: KourinMode } // 内部専用。【煌封印】（F5）の[ソウルコア]の置き先選択（トラッシュ／ライフ）から重ねる手順を再開する（logic/keywords/kourin.ts。KOURIN.md §6）
  | { type: "resolveKourinTriggers"; instanceId: string } // 内部専用。重ねたスピリット自身の『煌臨時』を「《煌臨》したとき」（ownKourinStacked）と同じ列の1項目として解決する（logic/keywords/kourin.ts。Q1115・Q1067）
@@ -47,7 +48,7 @@ export type InternalAction =
  | { type: "soulDriveActivated"; source: CardInstance } // 内部専用。pay のコスト moveSoulCore to:"removed"（ソウルドライブ）の then と派生効果を解決し終えた直後に pay が積み、fieldEvent "ownKeywordActivated"（keyword:"soulDrive"）を発火する（keywords/soulDrive.ts。BS33-021-2）。source は発揮した個体の写し（除外で消滅しても主体として渡すため。Q983）
  | { type: "fuuinActivated"; source: CardInstance } // 内部専用。【封印】（moveSoulCore to:"life"）の移動と元の個体の消滅を終えた直後にハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"fuuin"）を発火する（keywords/fuuin.ts。#1503）。source は封印した個体の写し（自身を消滅させながら封印しても主体として渡すため。Q993）
  | { type: "applyAttackLifeDamageInternal"; attackerPid: PlayerId; attackerInstanceId: string; damage: number; dest: "reserve" | "trash" | "redirectedVoid" } // 内部専用。アタックによるライフ減少で[ソウルコア]を含めるかの選択待ちから再開する（battleResolve.ts。Q990・Q22728）
- | { type: "applyAttackLifeDamageGuardInternal"; attackerPid: PlayerId; attackerInstanceId: string } // 内部専用。アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちから再開する（battleResolve.ts）
+ | { type: "applyAttackLifeDamageGuardInternal"; attackerPid: PlayerId; attackerInstanceId: string; askAgain?: true } // 内部専用。アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちから再開する（battleResolve.ts）
  | { type: "accelActivated" } // 内部専用。アクセルのカードが手元に置かれた直後に redirectUsedMagic ハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"accel"）を発火する（keywords/accel.ts。#1514）。主体の個体は無く、使ったカード自身も運ばない（読む節が無いため）
  | { type: "accelRepeatAfter"; cardId: string; effectId: string; sourceInstanceId: string; confirmed?: true } // 内部専用。【アクセル】の効果発揮後に手元でもう1度だけ同じ効果を発揮するかの確認と解決（F31。BS40-RV010-2。Q6439・Q6440）
  | { type: "resolveCoreStepReplace"; sourceInstanceId: string; effectId: string } // 内部専用。コアステップのコア増加を置き換える効果の選択待ちから再開する（N4。BS40-042-3）

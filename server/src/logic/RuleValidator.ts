@@ -1352,6 +1352,9 @@ export function validateActivateAbility(
             )
             if (!hasCandidate) return "召喚できる対象がありません"
         }
+        if (action.type === "moveKourinOrigin" && action.source.from === "self" && !activatedActionResolvable(state, pid, inst, action)) {
+            return "煌臨元カードとして追加できる対象がありません"
+        }
     }
     return null
 }

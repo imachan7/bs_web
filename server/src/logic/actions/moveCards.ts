@@ -152,6 +152,8 @@ function destLabel(action: MoveCards): string {
             return "EXシンボルとして扱う"
         case "fieldMagic":
             return "フィールドに置く"
+        case "excluded":
+            return "除外する"
         default:
             return "選ぶ"
     }
@@ -244,7 +246,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
     if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
     if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
-    if ((action.from === "trash" || action.from === "deck" || action.from === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined && handGainDenial(state, { pid: owner, from: action.from === "tegamoto" ? "other" : action.from, cause: "effect", srcColors })) return false
+    if ((action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") && action.dest === "hand" && action.alsoFrom === undefined && handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors })) return false
     // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
     const found = action.from === "fieldMagic"
@@ -322,6 +324,12 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         zone.splice(j, 1)
         player.trashCards.push(cardId)
         log(state, `${player.name}は手札から${card.name}を破棄した。`)
+        return true
+    }
+    if (action.dest === "excluded") {
+        zone.splice(j, 1)
+        player.excludedCards.push(cardId)
+        log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
         return true
     }
     if (action.dest === "summon" && effectiveFrom(action) === "hand") {
@@ -1293,8 +1301,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         ctx.resolve({ ...rest, count: n, handDiscardModApplied: true }, carry(ctx))
         return
     }
-    // 手札へ戻す禁止は、トラッシュから手札へのときだけ（配置／召喚には掛からない）
-    const denial = (action.from === "trash" || action.from === "deck" || action.from === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined ? handGainDenial(state, { pid: owner, from: action.from === "tegamoto" ? "other" : action.from, cause: "effect", srcColors: ctx.srcColors }) : null
+    // 手札へ戻す禁止は、トラッシュ・デッキ・手元から手札へのとき（配置／召喚には掛からない）
+    const denial = (action.from === "trash" || action.from === "deck" || action.from === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined ? handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors: ctx.srcColors }) : null
     if (denial) {
         log(state, `${sourceName}：${denial}ため発動しなかった。`)
         return
@@ -1352,8 +1360,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 (action.pick?.distinctColors !== true || distinctColorsAssignable([...exclude, j].map((k) => zone[k]!))) &&
                 (action.pick?.distinctNames !== true || !exclude.some((k) => getCard(zone[k]!).name === getCard(zone[j]!).name)),
         )
-    // 召喚・配置・使用と、手札の破棄（旧 discardSelfChoose：選んだ1枚をその場で捨ててから次を聞く）は1枚ずつ送る
-    if (action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash")) {
+    // 召喚・配置・使用と、手札の破棄（旧 discardSelfChoose：選んだ1枚をその場で捨ててから次を聞く）、
+    // 2ゾーン併用（alsoFrom）での除外（BS41-CP02-3：相手のトラッシュ／手元から合計2枚）は1枚ずつ送る
+    if (action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash") || (action.dest === "excluded" && action.alsoFrom !== undefined)) {
         moveOneAtATime(ctx, action, all)
         return
     }
@@ -1413,7 +1422,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         const fromZone = effectiveFrom(action)
-        if (handGainDenial(state, { pid: zonePid, from: fromZone === "deck" ? "deck" : fromZone === "trash" ? "trash" : "other", cause: "effect", srcColors: ctx.srcColors })) {
+        if (handGainDenial(state, { pid: zonePid, from: fromZone === "deck" ? "deck" : fromZone === "trash" ? "trash" : fromZone === "tegamoto" ? "tegamoto" : "other", cause: "effect", srcColors: ctx.srcColors })) {
             zone.push(...movedIds)
             recordMoved(state, [])
             log(state, `${player.name}：効果によって手札が増やせないため、${names}は元の場所に残った。`)

@@ -502,8 +502,9 @@ export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: 
     const player = state.players[ownerPid]
     const braves = bravesOf(player, host)
     if (braves.length === 0) return
-    // 「このスピリットのブレイヴは破壊されない」は合体中だけの効果なので、参照を切る前に判定する
-    const forcedKeep = combinedBraveIndestructibleFor(state, ownerPid, host)
+    // 「このスピリットのブレイヴは破壊されない」は合体中だけの効果なので、参照を切る前に判定する。
+    // 煌臨元カードとして追加するときは破壊ではないので強制残置は適用しない
+    const forcedKeep = typeof dest === "object" ? false : combinedBraveIndestructibleFor(state, ownerPid, host)
     // 先に参照を切る。異魔神ブレイヴ（実体1つ・参照2本）は、
     // **もう片方のホストがまだ生きていれば合体したまま**にする
     delete host.braveRefs
@@ -577,7 +578,7 @@ export function flushBraveKeeps(state: GameState): void {
                 options: ["残す"],
                 optional: true,
                 confirm: true,
-                skipLabel: `残さない（${DEST_LABEL[entry.dest ?? "trash"]}へ）`,
+                skipLabel: typeof entry.dest === "object" ? "残さない（煌臨元カードにする）" : `残さない（${DEST_LABEL[entry.dest ?? "trash"]}へ）`,
                 braveKeep: { pid: entry.pid, instanceId: entry.brave.instanceId, cardId: entry.brave.cardId, need },
                 action: { type: "noop" },
                 selfInstanceId: null,
@@ -740,22 +741,39 @@ export function declineBraveKeep(state: GameState, info: { pid: PlayerId; instan
     sendUnkeptBrave(state, entry, "残さず")
 }
 
-const DEST_LABEL: Record<BraveLeaveDest, string> = { trash: "トラッシュ", hand: "手札", deckTop: "デッキの上", deckBottom: "デッキの下" }
+const DEST_LABEL: Record<Exclude<BraveLeaveDest, object>, string> = { trash: "トラッシュ", hand: "手札", deckTop: "デッキの上", deckBottom: "デッキの下" }
 
 // 残さないブレイヴを、合体していたスピリットと同じ領域へ置く（デッキならホストのすぐ隣。BRAVE.md §6.3.2）
 function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardInstance; dest?: BraveLeaveDest; wasAttacker?: boolean; wasBlocker?: boolean; hostInstanceId?: string; keptIds?: string[] }, how: string): void {
     const player = state.players[entry.pid]
     const dest = entry.dest ?? "trash"
     const cardId = entry.brave.cardId
-    if (dest === "hand") player.hand.push(cardId)
-    else if (dest === "deckTop") {
+    if (typeof dest === "object" && dest.kind === "kourinOrigin") {
+        const destHost = battlers(player).find((s) => s.instanceId === dest.hostInstanceId)
+        if (destHost) {
+            destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), cardId]
+            refreshLevelAsOverrides(state)
+            log(state, `${player.name}の${getCard(cardId).name}は、${how}${getCard(destHost.cardId).name}の煌臨元カードになった。`)
+        } else {
+            player.trashCards.push(cardId)
+            log(state, `${player.name}の${getCard(cardId).name}は、${how}トラッシュに置かれた。`)
+        }
+    } else if (dest === "hand") {
+        player.hand.push(cardId)
+        log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
+        notifyHandGained(state, entry.pid, 1)
+    } else if (dest === "deckTop") {
         const at = Math.min(1, player.deck.length)
         player.deck.splice(at, 0, cardId)
         onDeckInsertAt(player, at, 1)
-    } else if (dest === "deckBottom") player.deck.push(cardId)
-    else player.trashCards.push(cardId)
-    log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
-    if (dest === "hand") notifyHandGained(state, entry.pid, 1)
+        log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
+    } else if (dest === "deckBottom") {
+        player.deck.push(cardId)
+        log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
+    } else {
+        player.trashCards.push(cardId)
+        log(state, `${player.name}の${getCard(cardId).name}は、${how}トラッシュに置かれた。`)
+    }
     // 残したブレイヴが2つ以上なら、どれでバトルを継続するかを持ち主に聞く（#869）
     maybeAskBattleContinue(state, { ...entry, wasAttacker: entry.wasAttacker ?? false, wasBlocker: entry.wasBlocker ?? false }, false)
 }
