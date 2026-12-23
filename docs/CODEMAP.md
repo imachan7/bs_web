@@ -64,7 +64,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `findSokuFreeSummonSource`（fn）：【神速】での召喚の無償化（kind: "sokuFreeSummon"）の判定。フラッシュタイミングの手札からの召喚で、
 - `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（BS15-015吸血令嬢エサルフリーダ Lv1-3）：発生源自身が現在のバトルの当事者
 - `ownFieldSymbolColors`（fn）：pidのフィールド（スピリット＋ネクサス）が持つシンボルの色集合（力奪う凱旋門のcolorLockOpponent判定用。
-- `zoneCardCostAs`（fn）：F6（BS31-020-1）・BS31-095-2：pid の zone（手札／トラッシュ）にあるカードのコスト置換値
+- `selfCostAsValue`（fn）：F6（BS31-020-1）・BS31-095-2：pid の zone（手札／トラッシュ）にあるカードのコスト置換値
+- `zoneCardCostAs`（fn）：場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
 - `trashCardCostAs`（fn）
 - `soulCorePaymentError`（fn）：F8（BS31-088-2・BS31-101-2）：「コストの支払いに[ソウルコア]を使用することで／使用していたら」
 - `soulCorePaymentChoosable`（fn）：任意の「コストの支払いに[ソウルコア]を使用していたら」（IfCond {paidWithSoulCore}）を
@@ -345,6 +346,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
 - `cantActByTimed`（fn）：期間つき効果でアタック／ブロックできないか
 - `globalConstraintWindowOpen`（fn）：globalConstraint の phase／turn 窓。turn は発生源の持ち主(ownerPid)基準
+- `flashFirstPlayer`（fn）：globalConstraint "ownFlashFirst"（BS41-X05-2・Q6635）：
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…
 - `attackEffectsTollActive`（fn）：globalConstraint "attackEffectsToll"（BS20-072 Lv2）：attackerPid の今回のアタックに効いているか。
 - `mustAttackOnceBlocksEnd`（fn）：globalConstraint "opponentMustAttackOnce"：pid がアタックを1回もしていないのに、アタックを強いられているか。
@@ -2118,6 +2120,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isMoveKourinOriginAdd`（fn）
 - `runMoveKourinOriginAdd`（fn）
 
+## server/src/logic/keywords/kourinByEffect.ts
+
+- `KourinByEffectCandidate`（型）
+- `kourinByEffectCandidates`（fn）：効果による《煌臨》で重ねられるカード候補（重ね先の組が1通り以上あるものだけ）を集める。
+- `kourinByEffectViable`（fn）：1通り以上《煌臨》できる組があるか（viableOnly・任意誘発の確認前判定で使う）
+
 ## server/src/logic/keywords/kourinLeaveSummon.ts
 
 - `KourinLeaveItem`（型）
@@ -2445,6 +2453,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordMagicUsed`（fn）
 - `recordAccelUsed`（fn）：このターンの手札【アクセル】使用回数（F15。BS40-064 Lv2「お互い、ターンに1回しか手札の【アクセル】を使用できない」用）
 - `lastTargetsOf`（fn）
+- `recordSummoned`（fn）：直前に効果で召喚した個体（instanceId。kourinByEffect target:"lastSummoned" 用。BS41-CP08）
+- `lastSummonedOf`（fn）
 - `recordLifeLost`（fn）
 
 ## server/src/logic/removal.ts
@@ -3086,6 +3096,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KOURIN_MODE_AS_PRINTED`（const）：通常の手札からの《煌臨》の重ね方（全部印刷どおり）
 - `KourinOntoGrant`（型）：重ねる先の許可（§4.2）。ネクサス・スピリット状態のブレイヴへは、許可が無ければ重ねられない。
 - `KourinTargetCostAs`（型）：《煌臨》するとき、重ねる先のこのスピリットをコストNにできる（F4。BS40-004等）。
+- `KourinByEffectCardSource`（型）：効果で《煌臨》させるアクション（KOURIN.md §7.2。BS41 u09）。
+- `KourinByEffectTarget`（型）
+- `KourinByEffectAction`（型）
 
 ## server/src/types/kourinOrigin.ts
 

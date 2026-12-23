@@ -525,6 +525,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         delete inst.levelAsEffectsOnly
         levelAsWritten.add(inst.instanceId)
     }
+    // selfCostAs（BS41-CP04-1）：場の個体の基礎コストを自身のライフ等に置き換える。
+    // costDelta の増減・場からの setTo より先に適用し、合体ブレイヴのコストは通常どおり instBaseCost で加算される
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+            const level = currentLevel(inst).level
+            for (const effect of getCard(inst.cardId).effects) {
+                if (effect.kind !== "selfCostAs") continue
+                if (!entryActive(state, pid, inst, effect, level)) continue
+                noteCoverage(effect, "selfCostAs")
+                if (effect.counter === "ownLife") inst.costAsContinuous = state.players[pid].life
+            }
+        }
+    }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
         for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {

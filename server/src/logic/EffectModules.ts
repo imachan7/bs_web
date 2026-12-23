@@ -1736,7 +1736,7 @@ export function resolveAction(
                 opts?.sourceType ?? (sameSource ? srcType : undefined),
                 opts?.chosenOption,
                 opts?.chosenCardIndex,
-                sameSource ? srcCardId : undefined,
+                opts?.sourceCardId ?? (sameSource ? srcCardId : undefined),
                 undefined,
                 undefined,
                 sameSource ? srcInstanceId : undefined,

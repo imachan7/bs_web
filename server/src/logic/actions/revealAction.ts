@@ -676,7 +676,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     // TWELVE_GODS.md §4.2 A、#1563）は、オープンした直後・キーワードの選択より先に解決する。
     // Sバーストはフィールドの効果の解決を待たない（Q12038）。発動したカードはオープン中から出るので
     // キーワードでは召喚できない（Q12048）。召喚されなければオープン中に残り、キーワードで召喚できる（Q12071）
-    const postOpen: EffectAction[] = []
+    const postOpen: { action: EffectAction; sourceCardId?: string }[] = []
     if (action.keyword !== undefined && !state.pendingChoice) {
         const keyword = action.keyword
         const immediates = revealed.flatMap((cardId) =>
@@ -685,7 +685,8 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 .map((e) => {
                     noteCoverage(e, "openedBy")
                     // immediate 節で場に出た個体も包みの記録へ書く（発生源から除く分。Q5952）
-                    return action.keywordResolvedRecord ? withKeywordResolvedRecord(e.action, action.keywordResolvedRecord) : e.action
+                    const act = action.keywordResolvedRecord ? withKeywordResolvedRecord(e.action, action.keywordResolvedRecord) : e.action
+                    return { action: act, sourceCardId: cardId }
                 }),
         )
         postOpen.push(...immediates)
@@ -705,19 +706,20 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
             declareCandidates.push({ index, ...(matched.exhausted ? { exhausted: true as const } : {}) })
         })
         if (declareCandidates.length > 0) {
-            postOpen.push({ type: "declareOpenedSummon", candidates: declareCandidates, cursor: 0, declared: [] })
+            postOpen.push({ action: { type: "declareOpenedSummon", candidates: declareCandidates, cursor: 0, declared: [] } })
         }
     }
     if (postOpen.length > 0) {
         resolveInOrder(state, postOpen, {
-            resolve: (a) => ctx.resolve(a, { sourceColors: ctx.srcColors, sourceType: ctx.srcType }),
-            frame: (a) => ({
+            resolve: (item) => ctx.resolve(item.action, { sourceColors: ctx.srcColors, sourceType: ctx.srcType, ...(item.sourceCardId !== undefined ? { sourceCardId: item.sourceCardId } : {}) }),
+            frame: (item) => ({
                 kind: "action" as const,
                 selfInstanceId: self ? self.instanceId : null,
                 actorPid: owner,
-                action: a,
+                action: item.action,
                 ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
                 ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
+                ...(item.sourceCardId !== undefined ? { sourceCardId: item.sourceCardId } : {}),
             }),
         })
     }

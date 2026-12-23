@@ -114,6 +114,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
                     actorPid: owner,
                     ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
                     ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
                 }),
             })
         }

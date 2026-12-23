@@ -1,5 +1,6 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
 import { restedByKind } from "../../../shared/rules/braveKind"
+import { flashFirstPlayer } from "../../../shared/rules/constraints"
 import { setBattler } from "./battler"
 import { validateAwaken } from "./keywords/awaken"
 import { createSummoned } from "./summonInstance"
@@ -234,6 +235,7 @@ function settleAfterResolution(state: GameState): void {
         delete state.lastCores
         delete state.lastDrawn
         delete state.lastTargets
+        delete state.lastSummoned
         delete state.recordScope
         delete state.waitingEvent
         // 枠の無い効果（枠 ""）どうしで、前の効果のコストを読まないように一緒に消す
@@ -1500,8 +1502,7 @@ function doAttack(
         payCost(state, pid, payToll, paySources, 0, paySoulCoreFromReserve)
         log(state, `${player.name}はアタックのため${String(payToll)}コストを支払った。`)
     }
-    state.isFlashTiming = true
-    state.priorityPlayer = opponentOf(pid)
+    openFlashTiming(state)
     if (targetSpiritInstanceId !== undefined) {
         const target = findBattler(state.players[opponentOf(pid)], targetSpiritInstanceId)
         const targetName = target ? getCard(target.cardId).name : "スピリット"
@@ -1907,10 +1908,8 @@ export function finishBlockDeclaration(
         state.battle = null
         return null
     }
-    // ブロック宣言後は即解決せず、フラッシュを再オープンする（防御側から優先権を持つ）
-    state.isFlashTiming = true
-    state.flashCount = 0
-    state.priorityPlayer = opponentOf(state.turnPlayer)
+    // ブロック宣言後は即解決せず、フラッシュを再オープンする（通常は防御側、ownFlashFirst 有効時はアタック側から）
+    openFlashTiming(state)
     return null
 }
 
@@ -1925,6 +1924,14 @@ function doTakeLife(state: GameState, pid: PlayerId): string | null {
     return null
 }
 
+
+// アタック宣言後・ブロック宣言後の双方からフラッシュタイミングを開く共通入口。
+// ownFlashFirst（BS41-X05-2・Q6635）が有効ならアタック側（ターンプレイヤー）から、無ければ防御側から始める
+function openFlashTiming(state: GameState): void {
+    state.isFlashTiming = true
+    state.flashCount = 0
+    state.priorityPlayer = flashFirstPlayer(state)
+}
 
 // 降参：相手の勝利としてただちにゲームを終了する。進行中のバトル・フラッシュ・選択待ちはすべて破棄する
 function doSurrender(state: GameState, pid: PlayerId): string | null {

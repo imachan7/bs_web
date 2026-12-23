@@ -32,7 +32,7 @@ import type { CardPick } from "./cardPick"
 import type { MoveKourinOriginAddAction, MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
 import type { IfCond } from "./ifCond"
-import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, PickedTargets, Runtime, SummonConditionExhaustChoice, SummonTail, UTriggerProgress } from "./effectAction"
+import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, KourinByEffectAction, PickedTargets, Runtime, SummonConditionExhaustChoice, SummonTail, UTriggerProgress } from "./effectAction"
 
 export type InternalAction =
  | { type: "handSwapWithFieldInternal"; handIndex: number; effectId: string } // 内部専用。kind:"handSwapWithField" で候補スピリットが2体以上のとき、対象選択（pendingChoice）から再開する（logic/handSwap.ts）
@@ -40,6 +40,7 @@ export type InternalAction =
  | { type: "moveKourinOriginInternal"; action: MoveKourinOriginFromOriginAction; eventTargetId?: string; candidateKeys?: string[]; doneCount?: number; movedCardIds?: string[]; pendingCountAs?: { key: string; countAs: number }; summon?: { hostInstanceId: string; cardId: string; braveChoice?: BraveCombineChoice }; placeCores?: number; placeSoulCore?: true } // 内部専用。煌臨元カードの移動（N1）の選択・召喚の支払い待ちからの再開。candidateKeys＝選択肢の候補（hostInstanceId:index:cardId）、doneCount＝動かし終えた枚数、movedCardIds＝記録用の枚数展開済みカードID、pendingCountAs＝2枚分扱い確認待ち（N2）。summon＝召喚の途中（合体先・置くコアの選択待ち）
  | { type: "moveKourinOriginAddInternal"; action: MoveKourinOriginAddAction; stage: "chooseHost" | "pickSource" | "pickSpreadHost" | "continue"; eventTargetId?: string; hostInstanceId?: string; pendingSource?: { kind: "field"; instanceId: string; cardKind: "spirit" | "nexus" } | { kind: "zone"; zone: "hand" | "trash"; index: number }; zoneKeys?: { zone: "hand" | "trash"; index: number }[]; doneCount: number; movedCardIds: string[]; destHostIds: string[] } // 内部専用。場・手札・トラッシュから煌臨元カードとして足す（KOURIN.md §7.1）の選択待ち・ブレイヴ残置待ちからの再開（logic/keywords/kourinAdd.ts）
  | { type: "kourinStackInternal"; cardId: string; targetInstanceId: string; mode: KourinMode } // 内部専用。「《煌臨》で重ねるとき」（ownKourinStacking）の解決で選択待ちになったあと、条件を確かめ直して重ねる手順を再開する（logic/keywords/kourin.ts。#1914）。mode＝その回の重ね方（KOURIN.md §4.5）
+ | { type: "kourinByEffectInternal"; action: KourinByEffectAction; stage: "ask" | "pickCard" | "pickTarget"; eventTargetId?: string; sourceCardId?: string; candidateKeys?: { from: KourinMode["from"]; cardId: string }[]; selectedCard?: { from: KourinMode["from"]; cardId: string }; targetIds?: string[] } // 内部専用。効果による《煌臨》（KOURIN.md §7.2）の任意確認・カード選択・重ね先選択からの再開（logic/keywords/kourinByEffect.ts）
  | { type: "kourinSoulChoiceInternal"; cardId: string; targetInstanceId: string; mode: KourinMode } // 内部専用。【煌封印】（F5）の[ソウルコア]の置き先選択（トラッシュ／ライフ）から重ねる手順を再開する（logic/keywords/kourin.ts。KOURIN.md §6）
  | { type: "resolveKourinTriggers"; instanceId: string } // 内部専用。重ねたスピリット自身の『煌臨時』を「《煌臨》したとき」（ownKourinStacked）と同じ列の1項目として解決する（logic/keywords/kourin.ts。Q1115・Q1067）
  | { type: "kourinLifeLostInternal" } // 内部専用。ライフの[ソウルコア]を使った《煌臨》の onKourin が選択待ちになったあと、ライフ減少後の誘発・バーストを再開する（logic/keywords/kourin.ts。Q1048）

@@ -3,7 +3,8 @@
 // その回の重ね方（KourinMode。引数で渡し、state の一時欄に書かない）を分ける。
 // 5つの軸（条件・[ソウルコア]・重ねる先・いつ・どこから）は互いに独立で、
 // 1つが緩んでもほかは緩まない（§4）。省略時の既定は作らず、全部書いて渡す。
-import type { Color, Phase } from "../type"
+import type { Color, Phase, ResolvedTargetFilter } from "../type"
+import type { CardPick } from "./cardPick"
 import type { TargetFilter } from "./targetFilter"
 
 // 印刷された[ソウルコア]の払い方。「トラッシュに置くことで」／「ゲームから除外することで」
@@ -15,8 +16,8 @@ export type KourinOnto = "spirit" | "ultimate"
 
 // その回の重ね方。手札から押す《煌臨》も効果による《煌臨》も、全部書いて手順関数へ渡す
 export interface KourinMode {
-    // どこから重ねるか。手元・トラッシュ・オープンしたカードは、そう書かれた効果のときだけ（§4.4）
-    from: "hand" | "tegamoto" | "trash" | "revealed"
+    // どこから重ねるか。手元・トラッシュ・オープンしたカード・バーストは、そう書かれた効果のときだけ（§4.4）
+    from: "hand" | "tegamoto" | "trash" | "revealed" | "burst"
     // [ソウルコア]の扱い。asPrinted＝印刷どおり／life＝トラッシュに置くかわりにライフに置く（【煌封印】。
     // 置く時点で持ち主が選ぶので、選んだ結果をここに書く）／keep＝トラッシュに置かずに（動かさない。
     // トラッシュ・除外にあるとできない）／treatAsPlaced＝トラッシュに置いたものとして（動かさない。
@@ -69,4 +70,26 @@ export interface KourinTargetCostAs {
     cost: number
     phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
     kourinCardColors: Color[] | "any"
+}
+
+// 効果で《煌臨》させるアクション（KOURIN.md §7.2。BS41 u09）。
+// timing は常に "byEffect"（ステップ・フラッシュのタイミングを問わない）。
+// 重ねる処理本体は doKourinByMode へ渡し、条件・移動の二重実装を作らない
+export type KourinByEffectCardSource =
+    | { from: ("hand" | "trash")[]; pick: CardPick }
+    | "thisCard"
+
+export type KourinByEffectTarget =
+    | "self"
+    | "eventTarget"
+    | "lastSummoned"
+    | { choose: ResolvedTargetFilter }
+
+export type KourinByEffectAction = {
+    type: "kourinByEffect"
+    card: KourinByEffectCardSource
+    target: KourinByEffectTarget
+    soul: KourinMode["soul"]
+    condition: KourinMode["condition"]
+    optional?: true
 }

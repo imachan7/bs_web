@@ -70,6 +70,7 @@ import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
 import kourinHandlers from "../keywords/kourin"
 import kourinAddHandlers from "../keywords/kourinAdd"
+import kourinByEffectHandlers from "../keywords/kourinByEffect"
 import kourinLeaveSummonHandlers from "../keywords/kourinLeaveSummon"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
@@ -145,6 +146,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...underCards,
     ...kourinHandlers,
     ...kourinAddHandlers,
+    ...kourinByEffectHandlers,
     ...kourinLeaveSummonHandlers,
     ...fieldMagic,
     ...extraTurn,

@@ -156,3 +156,4 @@ export type GlobalConstraintDef =
     | { type: "noBurstMagicThenPay" } // お互い、マジックのバースト効果でメイン/フラッシュ効果を発揮できない（thenPay・burstMagicFreeEffect の両方を止める。バースト効果本体や通常のマジック使用は止めない。BS39-018）
     | { type: "effectUltimateSummonToll"; maxCost: number } // N7：お互い、効果でアルティメットカードを召喚するとき、コスト maxCost 以下の持ち主のアルティメット1体をデッキの下に戻さなければ召喚できない（BS39-045 持国天将シュトラ）
     | { type: "destroyedByOwnEffectSuppressed" } // 発生源の持ち主の効果で破壊した相手のスピリット/アルティメットの効果は発揮されない（BS41-072-1。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）
+    | { type: "ownFlashFirst" } // 発生源の持ち主のアタックステップ中、フラッシュタイミングは発生源の持ち主（アタック側）から先に行う（BS41-X05-2。Q6635。phase:"attack"・turn:"own" で区間を絞る）
