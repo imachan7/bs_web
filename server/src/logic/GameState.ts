@@ -971,9 +971,10 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // eventCount=count：repeatPerCount指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
     // （BS08マンゴース：相手がドローしたカード1枚につき系統「剣獣」を1体回復）
     fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
-    // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2）。eventCount を渡さないので
-    // 1回のドロー（複数枚）でも発火は1回（Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
-    fireFieldEventTriggers(state, pid, "ownDrew")
+    // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2・BS41-X02黒龍神ゼオ・デュラム）。
+    // eventCount=count：repeatPerCount 指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
+    // （repeatPerCount を書かない BS24-088 は1回のドローで複数枚引いても発火は1回。Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
+    fireFieldEventTriggers(state, pid, "ownDrew", undefined, undefined, undefined, count)
     // フィールドイベント誘発「相手が**効果で**ドローしたとき」（ドローステップの枚数増減は含まない。#26。BS13-067光導く巨塔Lv2・BS35-078）
     if (!fromDrawStep) {
         const causeType = sourceType ?? state.currentEffectSource?.type

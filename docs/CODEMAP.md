@@ -1605,7 +1605,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/bounceGate.ts
 
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
-- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、
+- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（PX13-01〜05）：相手の効果で手札・デッキに戻るとき、
 
 ## server/src/logic/bounceRedirectChoice.ts
 
@@ -1617,6 +1617,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BounceRedirectOrderInfo`（型）
 - `suspendBounceRedirectOrder`（fn）
 - `applyBounceRedirectOrderChoice`（fn）：順番選択への答え。選び終えたら「戻ったとき」系の誘発と移動（flushBounces の後半）へ進む
+
+## server/src/logic/bounceStayChoice.ts
+
+- `suspendBounceStayChoiceIfNeeded`（fn）
+- `applyBounceStayChoice`（fn）
 
 ## server/src/logic/brave.ts
 
@@ -2476,6 +2481,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canPayOpponentMillCount`（fn）：pickMany の発生源が、この個体を戻す候補にできるか（revivePickMany.ts が使う。判定は破壊時の走査と同じ）
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）
+
+## server/src/logic/reviveCostHelpers.ts
+
+- `canPayDiscardUnderOne`（fn）：cost.discardUnderOne の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
+- `payDiscardUnderOne`（fn）
+- `canPayVoidOneToSelf`（fn）：cost.voidOneToSelf の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
+- `payVoidOneToSelf`（fn）
+- `canPayHandDiscardMany`（fn）：cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い
+- `applyHandDiscardMany`（fn）：cost.handDiscardMany の実行。対話で選択が要るときは remaining と nextPicked を返し、呼び出し元が suspend する
 
 ## server/src/logic/revivePickMany.ts
 
