@@ -635,6 +635,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -696,6 +697,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -1850,6 +1852,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -1911,6 +1914,7 @@
     "target": "self"
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -3009,6 +3013,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -3066,6 +3071,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -4150,6 +4156,7 @@
     ]
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -4221,6 +4228,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -5320,6 +5328,7 @@
     "when": {}
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -5414,6 +5423,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -6592,6 +6602,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -6646,6 +6657,7 @@
     "action": {"type": "pay", "cost": {"type": "discard", "from": "deck", "side": "own", "count": 6}, "then": {"type": "sequence", "keepScope": true, "actions": [{"type": "timedEffect", "whileEntry": true, "content": [{"type": "bp", "amount": 6000}], "duration": "battle", "target": "self"}, {"type": "if", "cond": {"last": {"cardType": "spirit", "family": "光導"}}, "then": {"type": "refresh", "target": "self"}}]}}
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "family": "光導"
   }

@@ -26,7 +26,7 @@ function mkUlt(cost: number, count: number, hit: EffectAction[], xu?: EffectActi
     const uTrigger: EffectAction = { type: "uTrigger", count, hit, ...(xu ? { xu } : {}) }
     const effects: object[] = [{ id: `${id}-e1`, kind: "triggered", trigger: trig, levels: null, action: uTrigger }]
     if (other) effects.push({ id: `${id}-e2`, kind: "triggered", trigger: trig, levels: null, action: other })
-    CARD_DB.set(id, { ...getCard(BASE), cardId: id, type: "ultimate", cost, levels: lv, effects: effects as never })
+    CARD_DB.set(id, { ...getCard(BASE), cardId: id, type: "ultimate", cost, levels: lv, effects: effects as never } as never)
     return id
 }
 // 派生を見張る自分のスピリット（偽）。ヒット＝1枚・ガード＝3枚・発揮後＝9枚ドロー（手札の増え方から、どれが出たか読む）

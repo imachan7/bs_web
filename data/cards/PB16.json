@@ -500,6 +500,7 @@
         "bp": 6000
       }
     ],
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 5

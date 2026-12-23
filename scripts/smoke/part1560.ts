@@ -116,7 +116,7 @@ function registerTestCards(): void {
         family: ["異魔神"],
         levels: [{ level: 1, cores: 0, bp: 3000 }],
         braveLevels: [{ level: 1, cores: 0, bp: 3000 }],
-        braveSlots: {
+        braveKind: "imajin", braveSlots: {
             left: { minCost: 3 },
             right: { minCost: 5 },
         },
@@ -136,7 +136,7 @@ function registerTestCards(): void {
                 aura: { type: "bp", target: "self", amount: 2000 },
             },
         ],
-    })
+    } as never)
 }
 
 registerTestCards()

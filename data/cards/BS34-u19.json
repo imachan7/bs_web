@@ -164,6 +164,7 @@
       }
     ],
     "braveConditionText": "効果の記述を持たない",
+    "braveKind": "normal",
     "braveCondition": {
       "vanilla": true
     },

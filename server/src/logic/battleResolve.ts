@@ -1,4 +1,5 @@
 // ブロック成立後のバトル解決（BP比較・破壊・ライフ減少）と、中断されたバトル解決の再開
+import { battleRoleOf, setBattler } from "./battler"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
@@ -53,14 +54,13 @@ import { startLifeDamageReplace } from "./lifeDamageReplace"
 // その分身がそのバトルのアタック/ブロックを引き継ぐ。BP比較より前（フラッシュ中の効果）なら、
 // 引き継いだ分身でBP比較まで進む。BP比較による破壊の後は、以後の段は battleResolve フレームが
 // 破壊時の写しと共に進むので、ここで入れ替えても比べ直さない
-export function takeOverBattle(state: GameState, leavingInstanceId: string, successorInstanceId: string): void {
+export function takeOverBattle(state: GameState, pid: PlayerId, leavingInstanceId: string, successor: CardInstance): void {
     const battle = state.battle
     if (battle === null) return
-    if (battle.attackerInstanceId === leavingInstanceId) battle.attackerInstanceId = successorInstanceId
-    else if (battle.blockerInstanceId === leavingInstanceId) battle.blockerInstanceId = successorInstanceId
-    else if (battle.coBlockerInstanceId === leavingInstanceId) battle.coBlockerInstanceId = successorInstanceId
+    const role = battleRoleOf(state, leavingInstanceId)
+    if (role) setBattler(state, pid, successor, role)
     if (battle.directedOpponents) {
-        battle.directedOpponents = battle.directedOpponents.map((id) => (id === leavingInstanceId ? successorInstanceId : id))
+        battle.directedOpponents = battle.directedOpponents.map((id) => (id === leavingInstanceId ? successor.instanceId : id))
     }
 }
 

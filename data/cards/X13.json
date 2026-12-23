@@ -668,6 +668,7 @@
       }
     }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -779,6 +780,7 @@
       }
     }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -1022,6 +1024,7 @@
    }
   ],
   "braveConditionText": "コスト8以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 8
   },
@@ -1180,6 +1183,7 @@
       }
     }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -1290,6 +1294,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
