@@ -569,6 +569,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KEYWORD_GRANT_FORMS`（const）：キーワード付与（kind:"keywordGrant"）の形（本体は shared/keywords.ts の KEYWORD_REGISTRY。validate-cards が検…
 - `TIMED_KEYWORD_GRANT_FORMS`（const）：期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
 - `keywordMatches`（fn）
+- `cardHasKourin`（fn）：《煌臨》を持つカードか（kind:"kourin" エントリの有無。#1914 F1）。
 - `hasKeyword`（fn）：カード静的なキーワード保持判定（一時付与・継続付与は spiritHasKeyword を使うこと）。配列＝いずれかでOR
 - `instHasTriggerEffect`（fn）：指定トリガーの誘発効果（kind:"triggered"）を現在のレベルで静的に持つか（TargetFilter.hasTrigger）。
 - `staticKeywordCount`（fn）：効果の levels 指定が現在のレベルで有効か（null = レベル不問）
@@ -2826,6 +2827,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `SummonedFrom`（型）
 - `SummonThisTurnRecord`（型）：このターンに召喚したカード1枚の記録（#1812）。場を離れても残るので、
+- `KourinThisTurnRecord`（型）：このターンに《煌臨》で重ねたカード1枚の記録（#1914）。重ねた時点で積み、
 - `CardInstance`（型）：盤面インスタンス（可変）。data.md 6.2 に対応
 - `WaitingState`（型）：kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 - `DerivedDestroy`（型）：効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す

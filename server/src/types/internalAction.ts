@@ -37,6 +37,8 @@ export type InternalAction =
  | { type: "handSwapWithFieldInternal"; handIndex: number; effectId: string } // 内部専用。kind:"handSwapWithField" で候補スピリットが2体以上のとき、対象選択（pendingChoice）から再開する（logic/handSwap.ts）
  | { type: "kourinAfterSeparateInternal"; targetInstanceId: string; fromLife: boolean } // 内部専用。《煌臨》の合体条件見直し・異魔神分離で選択待ちになったあと、維持コア確認→onKourin→ライフ減少後を再開する（logic/keywords/kourin.ts）
  | { type: "moveKourinOriginInternal"; action: MoveKourinOriginAction; eventTargetId?: string; candidateKeys?: string[]; doneCount?: number; summon?: { hostInstanceId: string; cardId: string; braveChoice?: BraveCombineChoice }; placeCores?: number; placeSoulCore?: true } // 内部専用。煌臨元カードの移動（N1）の選択・召喚の支払い待ちからの再開。candidateKeys＝選択肢の候補（hostInstanceId:index:cardId）、doneCount＝動かし終えた枚数。summon＝召喚の途中（合体先・置くコアの選択待ち）
+ | { type: "kourinStackInternal"; cardId: string; targetInstanceId: string } // 内部専用。「《煌臨》で重ねるとき」（ownKourinStacking）の解決で選択待ちになったあと、条件を確かめ直して重ねる手順を再開する（logic/keywords/kourin.ts。#1914）
+ | { type: "resolveKourinTriggers"; instanceId: string } // 内部専用。重ねたスピリット自身の『煌臨時』を「《煌臨》したとき」（ownKourinStacked）と同じ列の1項目として解決する（logic/keywords/kourin.ts。Q1115・Q1067）
  | { type: "kourinLifeLostInternal" } // 内部専用。ライフの[ソウルコア]を使った《煌臨》の onKourin が選択待ちになったあと、ライフ減少後の誘発・バーストを再開する（logic/keywords/kourin.ts。Q1048）
  | { type: "kourinDeckOrderInternal"; ownerPid: PlayerId; cardIds: string[]; top: boolean } // 内部専用。《煌臨》していたスピリットと煌臨元カードをデッキへ戻すときの順番選択（logic/keywords/kourin.ts。Q1040）
  | { type: "soulDriveActivated"; source: CardInstance } // 内部専用。pay のコスト moveSoulCore to:"removed"（ソウルドライブ）の then と派生効果を解決し終えた直後に pay が積み、fieldEvent "ownKeywordActivated"（keyword:"soulDrive"）を発火する（keywords/soulDrive.ts。BS33-021-2）。source は発揮した個体の写し（除外で消滅しても主体として渡すため。Q983）

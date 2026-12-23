@@ -9,7 +9,7 @@ import type { MonthDay } from "../../shared/rules/dateRange"
 import type { EffectAction, IfCond } from "./types/effectAction"
 import type { PendingChoice } from "./types/choice"
 import { TargetFilter } from "./types/targetFilter"
-import { CardInstance, SummonThisTurnRecord } from "./types/cardInstance"
+import { CardInstance, KourinThisTurnRecord, SummonThisTurnRecord } from "./types/cardInstance"
 import { Keyword } from "./types/keyword"
 import { TimedContent } from "./types/timedContent"
 import type { CantRefreshDef } from "./types/cantRefresh"
@@ -26,7 +26,7 @@ export type { GameAction } from "./types/gameAction"
 export type { EffectCounter } from "./types/effectCounter"
 export type { FieldEvent, BurstEvent } from "./types/fieldEvent"
 export type { ConstraintDef } from "./types/constraintDef"
-export type { CardInstance, SummonThisTurnRecord } from "./types/cardInstance"
+export type { CardInstance, KourinThisTurnRecord, SummonThisTurnRecord } from "./types/cardInstance"
 export type { GameState } from "./types/gameState"
 export type { GlobalConstraintDef } from "./types/globalConstraint"
 export type { LifeGuardDef } from "./types/lifeGuard"
@@ -506,6 +506,7 @@ export interface GameView {
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // GameState と同じ（公開情報）
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // GameState と同じ（公開情報）
     summonsThisTurn?: Partial<Record<PlayerId, SummonThisTurnRecord[]>> // GameState と同じ（公開情報。召喚は公開の出来事）
+    kourinsThisTurn?: Partial<Record<PlayerId, KourinThisTurnRecord[]>> // GameState と同じ（公開情報。《煌臨》は公開の出来事）
     oncePerStepMagicFreeUsed?: string[] // GameState と同じ（公開情報）
     keishoExcludedCardIds?: string[] // GameState と同じ（《継召》で除外したカードは公開情報。#1529）
     waitingEvent?: string // GameState と同じ（pay 成立判定の材料。#1529 PR2）

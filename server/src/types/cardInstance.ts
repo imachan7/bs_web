@@ -12,6 +12,13 @@ export interface SummonThisTurnRecord {
     from: SummonedFrom | null // null＝召喚元が記録されていない個体（テストの直接構築など。本番の召喚経路は createSummoned が必ず書く）
 }
 
+// このターンに《煌臨》で重ねたカード1枚の記録（#1914）。重ねた時点で積み、
+// 維持コア不足で消滅しても・その後場を離れても残る（「このターン、自分が《煌臨》していたとき」。
+// BS40-069-1・077-2）。消え方は summonsThisTurn と同じ（ターンの始め）
+export interface KourinThisTurnRecord {
+    cardId: string // 重ねたカード
+}
+
 // 盤面インスタンス（可変）。data.md 6.2 に対応
 export interface CardInstance {
     instanceId: string

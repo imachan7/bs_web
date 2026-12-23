@@ -25,7 +25,9 @@ import { bindEntry } from "./entryBinding"
 import { fieldEventConditionMet } from "./fieldEventCondition"
 
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
-export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked"])
+// 主体（selfOverride）がアルティメットでも、subjectFilter 無しのエントリを発揮するイベント。
+// 《煌臨》の2つは重ね先がアルティメットのこともある（「自分が《煌臨》で〜重ねるとき」は重ね先の種別を問わない）
+export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked", "ownKourinStacking", "ownKourinStacked"])
 
 // カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
 // sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
@@ -257,6 +259,8 @@ export function fireFieldEventTriggers(
         byOnAttackEffect?: boolean
         // event: "opponentDeckMilled" 限定：その破棄でトラッシュに置かれたカードの cardId 一覧（milledPick が読む。F21）
         milledCardIds?: string[]
+        // event: "ownKourinStacking"／"ownKourinStacked" 限定：《煌臨》で重ねる／重ねたカード（stackedPick が読む。#1914）
+        kourinCardId?: string
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
         destroyExtraSourceTypes?: CardType[]
@@ -370,9 +374,10 @@ export function fireFieldEventTriggers(
     // 破壊されたネクサス自身が持っている場合。effectSources はもう場にいないものを返さないため、
     // これが無いと自分自身の破壊では無言で発火しない。BS07の各色ネクサス6枚。2026-08-10 修正）
     extraSources?: CardInstance[],
-    // 破壊で誘発した効果を1列に並べるための外部項目（docs/design/TIMING_CHART.md）。
-    // ownSpiritDestroyed から、破壊されたカード自身の『破壊時』と「フィールドに残る／戻る」を
-    // **同じ列**に混ぜてターンプレイヤーに順番を選ばせるために使う。他のイベントでは使わない
+    // 誘発した効果を1列に並べるための外部項目（docs/design/TIMING_CHART.md）。
+    // ownSpiritDestroyed から、破壊されたカード自身の『破壊時』と「フィールドに残る／戻る」を、
+    // ownKourinStacked から重ねたカード自身の『煌臨時』を、**同じ列**に混ぜて
+    // ターンプレイヤーに順番を選ばせるために使う
     extraItems?: FieldEventExtraItem[],
     // 発生源から除外する instanceId（docs/design/BURST.md）。ownBurstActivated が
     // 「発動開始時点で場にいた発生源にだけ発火させる」ために、summon{from:"burst"}で新しく場に出た
@@ -564,6 +569,7 @@ export function fireFieldEventTriggers(
             if (effect.byOwnEffectOnly && eventInfo?.byOwnEffect !== true) continue
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
             if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
+            if (effect.stackedPick !== undefined && (eventInfo?.kourinCardId === undefined || !matchesPick(eventInfo.kourinCardId, effect.stackedPick, undefined, inst.cardId, state, pid))) continue
             if (effect.millSourceFilter !== undefined) {
                 const causeId = eventInfo?.sourceInstanceId
                 if (causeId === undefined) continue
