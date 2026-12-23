@@ -399,6 +399,19 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "extraCoreStep" // 自分のコアステップを2回続けて行う（N4。BS40-042-2。Q6402）
+          levels: number[] | null
+          oncePerTurnByName: true // 「この効果はターンに1回しか使えない」（カード名単位）
+      }
+    | {
+          id: string
+          kind: "coreStepReplace" // 自分のコアステップでコアを増やすかわりに別の効果を発揮する（N4。BS40-042-3）
+          levels: number[] | null
+          optional: boolean // 「〜できる」なら true、強制なら false
+          action: EffectAction
+      }
+    | {
+          id: string
           kind: "ownHandDiscardMod" // 持ち主の手札を破棄する枚数の増減（BS28-071-2）。発生源の色・種別で絞る
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -1234,6 +1247,13 @@ export type EffectDefContinuous =
           levels: number[] | null
           condition?: "selfInBattle" // magicFreeGrantと同じ
           oncePerBattle?: true
+      }
+    | {
+          id: string
+          kind: "accelRepeatGrant" // 持ち主が使用した【アクセル】の効果発揮後、手元でもう1度だけ同じ効果を発揮できる（F31。BS40-RV010-2。Q6439・Q6440）
+          levels: number[] | null
+          condition: "selfInBattle"
+          oncePerBattle: true
       }
     | {
           id: string

@@ -1,0 +1,197 @@
+[
+  {
+    "cardId": "BS40-042",
+    "name": "巨神獣ファーゾルト",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手の効果によって相手の手札が増えた後】\nこのカードをコストを支払わずに召喚する。\nその後、このターンの間、このスピリットは相手の効果を受けない。\nLv1･Lv2『自分のターン』\n自分のコアステップを2回続けて行う。\nこの効果はターンに1回しか使えない。\nLv2『自分のコアステップ』\nコアを増やすかわりに、相手のスピリット/アルティメット1体を手札に戻せる。",
+    "effects": [
+      {
+        "id": "BS40-042-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "summon",
+          "from": "burst",
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "turn",
+            "content": [
+              {
+                "type": "immune"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS40-042-e2",
+        "kind": "extraCoreStep",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "BS40-042-e3",
+        "kind": "coreStepReplace",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "count": 1,
+          "to": "hand",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-RV010",
+    "name": "大天使イスフィール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\nこのターンの間、相手のスピリット/アルティメット1体をBP-5000する。\nさらに、この効果をもう1度だけ発揮できる。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv3『このスピリットのアタック/ブロック時』\n自分の手札の【アクセル】1枚を、フラッシュタイミングでコストを支払わずに使用できる。\n【アクセル】の効果発揮後、同じ効果をもう1度だけ発揮できる。",
+    "effects": [
+      {
+        "id": "BS40-RV010-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true,
+              "repeatOptional": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS40-RV010-e2",
+        "kind": "magicFreeGrant",
+        "levels": [
+          3
+        ],
+        "scope": "allAccelHand",
+        "condition": "selfInBattle",
+        "oncePerBattle": true
+      },
+      {
+        "id": "BS40-RV010-e3",
+        "kind": "accelRepeatGrant",
+        "levels": [
+          3
+        ],
+        "condition": "selfInBattle",
+        "oncePerBattle": true
+      }
+    ]
+  }
+]
