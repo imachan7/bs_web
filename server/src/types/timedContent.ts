@@ -1,5 +1,5 @@
 // 期間つき効果の中身 TimedContent（timedEffects に積む記録の種類）
-import type { EffectAction } from "./effectAction"
+import type { EffectAction, Runtime } from "./effectAction"
 import { TargetFilter } from "./targetFilter"
 import { EffectCounter } from "./effectCounter"
 import type { CantRefreshDef } from "./cantRefresh"
@@ -56,8 +56,9 @@ export type TimedContent =
     | { type: "color"; color?: Color } // color を省くと使う人が色を選ぶ（対象を選ぶ→色を選ぶ、の2段階）
     | { type: "level"; set?: number; up?: number; upTo?: true; upCounter?: "uTriggerHits"; max?: true; min?: true; requireLevelExists?: true; nexus?: true } // upTo＝「Nつまで上のものとして扱う」（BS19-113。対話時は1〜min(up, maxLv-cur)から選ぶ）。upCounter＝uTrigger の withUTriggerHits がヒットした札の数へ解決する（BS28-X08）。min＝そのカードの最低Lv（BS29-051。Q19339）。nexus＝スピリットでなくネクサスすべてに掛ける（all:true 専用。BS02-073）
     | { type: "bpAs"; levels: number[]; amount: number } // Lv◯BP を amount として扱う（ブレイヴの合体時BP+ は含めて置き換わり、BP+ は上に乗る。RULES_BATSPI_WIKI §5.1）
+    | { type: "bpSet"; amount: number; priorAuras?: Runtime<{ instanceId: string; effectId: string }[]>; priorBraveIds?: Runtime<string[]> } // Lvを指定せず BP を amount にする（解決時点で働いていたBP+・常時オーラ・合体ブレイヴBP+は乗らず、後から乗る分は加算される。RULES_BATSPI_WIKI §5.1）
     | { type: "countAs"; count: number; sourceTypes?: CardType[] } // 記録を出した側の効果で数えるとき count 体分として数える。sourceTypes＝数える側の発生源の種別の限定
-    | { type: "immune"; against?: ImmuneSource[] } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ
+    | { type: "immune"; against?: ImmuneSource[]; whileAttacking?: true } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ。whileAttacking＝その個体が今のアタッカーの間だけ有効
     | { type: "untargetableByOpponentMagic" } // 相手のマジックの効果では指定されない（constraint 同名の期間つき版。範囲効果は届く。26RBS01-119）
     | { type: "lifeCap"; max: number } // このスピリットがこのターンに記録を出した側のライフを減らせるのは合計maxまで（アタック・効果の両方。lifeDealtThisTurn で判定。2026-10-11 ユーザー確認：26RBS03-079）
     | { type: "noLifeDamage"; includeEffects?: true; forOpponent?: true } // このスピリットのアタックでは、記録を出した側（forOpponent 時は相手側）のライフが減らない。includeEffects＝そのスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）

@@ -63,6 +63,7 @@ export interface CardInstance {
     bpEqualizeContinuous?: number // 継続的な「Lv1/Lv2/Lv3BPを、発生源のBPと同じとして扱う」（kind:"bpEqualizeFamily"）。扱いは bpAsContinuous と同じ
     bpFixedContinuous?: number // 継続的な BP 固定（kind:"bpEqualizeFamily" の fixed:true。受けた側への BP 修正・ブレイヴ BP+ を上乗せしない。Q5686）
     battleBpAs?: { levels: number[]; amount: number } // 期間つき効果の一覧（bpAs）から作り直す写し
+    timedBpSet?: { amount: number; priorAuras: { instanceId: string; effectId: string }[]; priorBraveIds: string[] } // 期間つき効果の一覧（bpSet）から作り直す写し
     timedSymbolsOverride?: Color[] // このバトルの間「シンボルを◯色◯つとして扱う」（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     timedUltimateSymbolCount?: number // 究極シンボルだけをこの数に固定する（symbolSet scope:"ultimate"。refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     negatedOpponentContinuous?: { turn: number; keys: string[] } // N10（BSC23-034-2）：無効化した時点で発揮されていた相手の継続効果（発生源instanceId:effectId）の記録。そのターン中だけその個体への適用を止める。continuousNegatedFor が読む
