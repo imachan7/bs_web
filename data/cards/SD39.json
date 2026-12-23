@@ -573,6 +573,163 @@
     ]
   },
   {
+    "cardId": "SD39-008",
+    "name": "防衛の神皇グロリアス・シープType-F",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "神皇",
+      "機獣",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：機獣/武装＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n自分のデッキを上から3枚破棄できる。\nその中の系統：「武装」を持つスピリットカードを、このスピリットの下に煌臨元カードとして好きなだけ追加する。\nLv2･Lv3『相手のアタックステップ』\n相手によって自分のライフが減るとき、このスピリットの煌臨元カード1枚を破棄することで、自分のライフは減らない。",
+    "effects": [
+      {
+        "id": "SD39-008-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": [
+            "機獣",
+            "武装"
+          ],
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "SD39-008-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 3
+            },
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "milled",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "武装"
+                },
+                "count": {
+                  "kind": "any"
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD39-008-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 3
+            },
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "milled",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "武装"
+                },
+                "count": {
+                  "kind": "any"
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD39-008-e4",
+        "kind": "lifeDamageDeckMillGuard",
+        "levels": [
+          2,
+          3
+        ],
+        "cost": "discardSelfKourinOrigin",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        }
+      }
+    ]
+  },
+  {
     "cardId": "SD39-009",
     "name": "栄光の機士オー・スペリア",
     "type": "spirit",
@@ -660,6 +817,271 @@
     ]
   },
   {
+    "cardId": "SD39-010",
+    "name": "グロリアス・フリューゲル",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "動器",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴカードは、デッキから破棄されたとき、コストを支払わずに召喚できる。\n合体条件：コスト3以上\n【合体時】『相手のアタックステップ』\nこのスピリットをBP+5000する。\nさらに、カード名に「シープ」を含むスピリットとの合体時、このスピリットは相手の効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "SD39-010-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "anyEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true
+      },
+      {
+        "id": "SD39-010-e2",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      },
+      {
+        "id": "SD39-010-e3",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "condition": {
+          "selfMatches": {
+            "nameContains": "シープ"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-011",
+    "name": "煌龍銃剣ガンズ・バルムンク",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "神銃",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカード/ブレイヴは、カード名に「ジーク」を含む自分のスピリットの合体可能なブレイヴ数に数えない。\nLv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n《煌臨》を持つスピリットとの合体中、このスピリットはブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "SD39-011-e1",
+        "kind": "braveExtraCombine",
+        "hostNameContains": "ジーク"
+      },
+      {
+        "id": "SD39-011-e2",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {}
+        }
+      },
+      {
+        "id": "SD39-011-e3",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "SD39-011-e4",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "condition": {
+          "selfMatches": {
+            "keyword": "kourin"
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-012",
+    "name": "ラインの黄金",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「武装」以外を持つスピリットの『このスピリットの召喚時』効果は発揮されない。\nLv2『相手のエンドステップ』\nこのターン、自分のライフが減っていなかったとき、自分はデッキから1枚ドローするか、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SD39-012-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noSummonTriggerByCost",
+          "hasFamilyOtherThan": "武装"
+        }
+      },
+      {
+        "id": "SD39-012-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "ownLifeNotLostThisTurn": true
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "デッキから1枚ドローする",
+                "actions": [
+                  {
+                    "type": "draw",
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "label": "ボイドからコア1個を自分のリザーブに置く",
+                "actions": [
+                  {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "reserve",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "SD39-013",
     "name": "ランパートウォール",
     "type": "magic",
@@ -734,6 +1156,217 @@
         "timing": "flash",
         "action": {
           "type": "endAttackStepAfterBattle"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-014",
+    "name": "バルムンクショット",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nその後、自分の合体しているブレイヴを好きなだけ分離できる。\nこの効果で分離したブレイヴ1つにつき、相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果は、メインステップで使えない。",
+    "effects": [
+      {
+        "id": "SD39-014-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "mainForbidden": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "detachBrave",
+              "many": true
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "countCounter": "lastTargetCount",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD39-X01",
+    "name": "秩序龍機νジークフリード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "古竜",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【煌転装】『このスピリットの煌臨時』\n系統1つを指定し、自分のデッキを上から、指定した系統を持つブレイヴカードが出るまで破棄できる。\nそうしたとき、そのカード1枚をコストを支払わずに召喚する。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットは相手の効果を受けない。\nバトル終了時、ターンに1回、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "SD39-X01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "SD39-X01-e2",
+        "kind": "triggered",
+        "keyword": "kouTensou",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "declare",
+          "optional": true,
+          "what": "family",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "deck",
+                "side": "own",
+                "count": 0,
+                "downTo": 0,
+                "until": {
+                  "cardType": "brave",
+                  "declared": "match"
+                },
+                "deferMilledTriggers": true
+              },
+              {
+                "type": "takeLast",
+                "pick": {
+                  "cardType": "brave",
+                  "declared": "match"
+                },
+                "to": "summon"
+              },
+              {
+                "type": "resolveDeferredMilled"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD39-X01-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "selfInBattle": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "SD39-X01-e4",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": true,
+        "condition": "selfWasAttacker",
+        "action": {
+          "type": "refresh",
+          "target": "self"
         }
       }
     ]
