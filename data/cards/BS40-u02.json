@@ -536,8 +536,10 @@
           "then": {
             "type": "draw",
             "count": 1
-          }
-        }
+          },
+          "costOnly": true
+        },
+        "optional": true
       },
       {
         "id": "BS40-069-e2",
@@ -637,8 +639,10 @@
             "from": "deck",
             "side": "opponent",
             "count": 3
-          }
-        }
+          },
+          "costOnly": true
+        },
+        "optional": true
       }
     ]
   },
