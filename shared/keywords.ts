@@ -62,6 +62,8 @@ export const KEYWORD_REGISTRY = {
     clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
     // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
     daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
+    // BS41-CP09。【強襲】とは別枠（KEYWORD_INCLUDES に入れない）。回数上限・使用回数も【強襲】と別に数える
+    daikyoshu: { label: "大強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復・5枚破棄", color: "#D9662F", style: "assault" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
     dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
     // 挙動は globalConstraint（battleLockWhileBattling lock:"handCards"、braveBothSlots 神皇）と CP01 の consecutiveAttack。表示だけの印

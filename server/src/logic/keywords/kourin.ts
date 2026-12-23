@@ -14,6 +14,7 @@ import type { CardInstance, GameState, KourinMode, PlayerId } from "../../type"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
+import { ownKourinStackedHandItems } from "../handFreeSummon"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { battlers, bravesOf } from "../../../../shared/rules/level"
@@ -158,16 +159,19 @@ function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstan
             // 重ね先は主体（selfOverride）として渡すが効果の対象（targetInstanceId）にはしない
             // （渡すと placeCores 等が重ね先を指定対象として読み、条件に合わないとき無言で
             // 不発になる。BS40-061-2。「重ねるとき」も同じ）
-            const extraItems = hasOnKourinTrigger(state, pid, target)
-                ? [{
-                      key: `kourin:${target.instanceId}`,
-                      label: `${player.name}の${getCard(target.cardId).name}`,
-                      action: { type: "resolveKourinTriggers" as const, instanceId: target.instanceId },
-                      selfInstanceId: target.instanceId,
-                      actorPid: pid,
-                      first: true as const,
-                  }]
-                : []
+            const extraItems = [
+                ...(hasOnKourinTrigger(state, pid, target)
+                    ? [{
+                          key: `kourin:${target.instanceId}`,
+                          label: `${player.name}の${getCard(target.cardId).name}`,
+                          action: { type: "resolveKourinTriggers" as const, instanceId: target.instanceId },
+                          selfInstanceId: target.instanceId,
+                          actorPid: pid,
+                          first: true as const,
+                      }]
+                    : []),
+                ...ownKourinStackedHandItems(state, pid, target),
+            ]
             fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, extraItems)
         }
     }

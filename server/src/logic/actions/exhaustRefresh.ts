@@ -968,21 +968,27 @@ const markNoRefreshTargetHandler: ActionHandler<"markNoRefreshTarget"> = (ctx, a
         return
 }
 
-const refreshSelfHandler = (ctx: ActionCtx): void => {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
-        // 「相手だけ破壊したとき、このスピリットは回復する」等のバトル勝利時効果
-        // 自身を手札に戻すことで発動したときは、戻るのを待っている間に解決するので空振りする（BS32-X04 Q5473）
-        if (!self || isReturnWaiting(self)) {
-            log(state, `${sourceName}：回復対象がいなかった。`)
-            return
-        }
-        if (!self.isRested) {
-            log(state, `${getCard(self.cardId).name}はすでに回復状態のため何もしなかった。`)
-            return
-        }
-        refreshSpirit(state, owner, self, srcType)
-        log(state, `${getCard(self.cardId).name}は回復した。`)
+const refreshSelfHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "refresh" }>): void => {
+    const { state, owner, self, sourceName, srcType } = ctx
+    // 「相手だけ破壊したとき、このスピリットは回復する」等のバトル勝利時効果
+    // 自身を手札に戻すことで発動したときは、戻るのを待っている間に解決するので空振りする（BS32-X04 Q5473）
+    if (!self || isReturnWaiting(self)) {
+        if (action.recordOnlyRefreshed) recordTargets(state, [])
+        log(state, `${sourceName}：回復対象がいなかった。`)
         return
+    }
+    if (!self.isRested) {
+        if (action.recordOnlyRefreshed) recordTargets(state, [])
+        log(state, `${getCard(self.cardId).name}はすでに回復状態のため何もしなかった。`)
+        return
+    }
+    const wasRested = self.isRested
+    const wasHeavy = self.heavyRested === true
+    refreshSpirit(state, owner, self, srcType)
+    const changed = wasRested !== self.isRested || wasHeavy !== (self.heavyRested === true)
+    if (action.recordOnlyRefreshed) recordTargets(state, changed ? [self.instanceId] : [])
+    log(state, `${getCard(self.cardId).name}は回復した。`)
+    return
 }
 
 // 指定系統の疲労スピリットを最大count体回復させる（refreshByFamilyAuto の共通部分）。
@@ -1030,7 +1036,7 @@ const exhaustOwnNexusesHandler: ActionHandler<"exhaustOwnNexuses"> = (ctx, actio
 const handlers = {
     exhaustOwnNexuses: exhaustOwnNexusesHandler,
     exhaust: exhaustHandler,
-    refresh: (ctx, action) => (action.target === "self" ? refreshSelfHandler(ctx) : refreshOneHandler(ctx, action)),
+    refresh: (ctx, action) => (action.target === "self" ? refreshSelfHandler(ctx, action) : refreshOneHandler(ctx, action)),
     refreshOwnNexus: refreshOwnNexusHandler,
     heavyExhaust: heavyExhaustHandler,
     markNoRefreshTarget: markNoRefreshTargetHandler,

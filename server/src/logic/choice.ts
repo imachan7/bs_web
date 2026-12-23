@@ -12,6 +12,7 @@ import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
+import { setKyoshuUsed } from "./keywords/kyoshu"
 import { resolveAttackDeclared } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
@@ -108,7 +109,7 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
     }
     if (decline.kyoshu) {
         const inst = findInstanceAnywhere(state, decline.kyoshu.instanceId)
-        if (inst) inst.kyoshuUsed = { turn: state.turn, count: decline.kyoshu.used }
+        if (inst) setKyoshuUsed(state, inst, decline.kyoshu.keyword ?? "kyoshu", decline.kyoshu.used)
     }
     if (decline.assistNexusInstanceId) {
         const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === decline.assistNexusInstanceId)
