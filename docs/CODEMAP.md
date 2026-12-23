@@ -562,6 +562,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kourinCheck`（fn）：手札のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
 - `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
 - `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）。
+- `kourinSoulToLifeEffect`（fn）：【煌封印】（F5。BS40-CP01〜03）：この個体へ重ねるとき、[ソウルコア]をライフに
 
 ## shared/rules/kourinOrigin.ts
 
@@ -2029,6 +2030,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fushiCandidates`（fn）
 - `fushiSummonOrConfirm`（fn）：【不死】の確認で「召喚する」が選ばれたときの後処理。**コストはここで支払う**
 - `applyFushiSummon`（fn）
+
+## server/src/logic/keywords/fuuinGate.ts
+
+- `fuuinDenial`（fn）：このプレイヤーが《封印》できない理由。できるなら null。
+- `applyFuuin`（fn）：[ソウルコア]をライフへ移し、元の個体の消滅を通し、「《封印》したとき」を起こす。
 
 ## server/src/logic/keywords/godatsu.ts
 

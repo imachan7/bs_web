@@ -28,6 +28,7 @@ import {
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { inDateRange } from "../../../shared/rules/dateRange"
+import { countSymbols, ownFieldOnlySymbolColor } from "../../../shared/rules/symbols"
 import { findSpiritAny } from "./EffectModules"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 
@@ -239,6 +240,12 @@ export function triggeredConditionMet(
         // BS15共通器：発生源の持ち主のフィールドが指定色1色だけのときのみ発火
         const { ownFieldOnlyColor: color, spiritsOnly} = cond
         return ownFieldOnlyColor(state, owner, color, spiritsOnly === true)
+    } else if ("ownFieldOnlySymbolColor" in cond) {
+        // 【輝石奥義・天】（F10）：シンボルが指定色だけ＋その色が count 個以上（Q6468・Q6469）
+        return (
+            ownFieldOnlySymbolColor(state, owner, cond.ownFieldOnlySymbolColor) &&
+            countSymbols(state.players[owner], [cond.ownColorSymbolsAtLeast.color]) >= cond.ownColorSymbolsAtLeast.count
+        )
     } else if ("ownAllHaveTeam" in cond) {
         // 26系「自分のスピリット/ネクサスすべてがを持つなら」：
         // 1体以上いて全員が指定チーム（CardData.team）所属のときのみ発火。0体では不成立

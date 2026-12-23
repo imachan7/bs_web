@@ -1418,7 +1418,7 @@ function readImmunityGrantEffects(s: GameState, card: CardData, selfInst: Return
                 for (const inst of targets) {
                     if (e.against === "magic") hasMagicImmunity(s, "p1", inst)
                     else if (e.against === "bounce") hasBounceImmunity(s, "p1", inst, sourceType, to)
-                    else hasDestroyImmunity(s, "p1", inst, sourceType)
+                    else hasDestroyImmunity(s, "p1", inst, sourceType, "p2")
                 }
             }
             if (selfInst && hasSelfSoulCoreCond(e.condition)) withSoulCoreOn(s, selfInst, readTargets)

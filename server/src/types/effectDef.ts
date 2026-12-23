@@ -214,6 +214,13 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "kourinSoulToLife" // 【煌封印】：このスピリットに《煌臨》でカードを重ねるとき、[ソウルコア]をトラッシュに置くかわりにライフに置ける（F5。BS40-CP01〜03。KOURIN.md §6）。置く直前に持ち主が置き先を選ぶ（logic/keywords/kourin.ts の stackKourin）。ライフに置いたら《封印》として扱う（Q992）
+          keyword?: Keyword // 【煌封印】のラベル
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // 効果文のステップ（『自分のアタックステップ』）
+      }
+    | {
+          id: string
           kind: "awakenFromReserve" // 発生源が場にありレベル有効の間、持ち主のスピリットすべての【覚醒】は「自分のスピリット上」に加え自分のリザーブからもコアを置けるようになる
           levels: number[] | null
           target: "ownAll"

@@ -4,13 +4,17 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { checkMainTimingError } from "../magicTiming"
 import { burstSetCoresRequired } from "./activation"
-import { ownBurstDiscardBlocked } from "./constraints"
+import { ownBurstDiscardBlocked, timedPlayerRules } from "./constraints"
 import { onlyUsableDenial } from "./onlyUsableBy"
 
 export function setBurstDenial(board: Board, pid: PlayerId, handIndex: number): string | null {
     const timing = checkMainTimingError(board, pid)
     if (timing) return timing
     const player = board.players[pid]
+    // 「バーストをセットできない」記録（F11。BS40-CP03）。セット済みのバーストはそのまま（Q6482）
+    if (timedPlayerRules(board, pid).some((r) => r.type === "noBurstSetForPid")) {
+        return "相手の効果により、バーストをセットできません"
+    }
     if (player.burstSetThisTurn) return "バーストのセットはターンに1回までです"
     const cardId = player.hand?.[handIndex]
     if (cardId === undefined) return "手札にカードがありません"

@@ -10819,6 +10819,7 @@
                     "type": "playerRule",
                     "rule": {
                       "type": "cantSummonByCostForPid",
+                      "from": "any",
                       "cardTypes": [
                         "ultimate"
                       ]

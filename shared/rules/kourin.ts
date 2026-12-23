@@ -109,13 +109,18 @@ function matchesKourinCondition(
     kourinCardId: string,
     target: CardInstance,
     filter: TargetFilter,
+    // 重ねる先の種類は onto が正で filter.kinds は書かない（§4.5）。
+    // matchesTarget の既定はスピリットだけなので、onto の種類を補ってから照らす
+    // （onto:"ultimate" の BS40-XX02 が最初の例）
+    onto: "spirit" | "ultimate",
 ): boolean {
-    if (matchesTarget(board, pid, target, filter as unknown as ResolvedTargetFilter)) return true
+    const withKinds: TargetFilter = filter.kinds === undefined ? { ...filter, kinds: [onto] } : filter
+    if (matchesTarget(board, pid, target, withKinds as unknown as ResolvedTargetFilter)) return true
     if (filter.cost === undefined) return false
     const options = kourinTargetCostOptions(board, pid, kourinCardId, target)
     if (options.length === 0) return false
     // コスト以外の軸は本来の姿で見る。cost 軸だけ外して判定し、コストは選んだ値で見る
-    const { cost: _cost, ...rest } = filter
+    const { cost: _cost, ...rest } = withKinds
     if (!matchesTarget(board, pid, target, rest as unknown as ResolvedTargetFilter)) return false
     const ok = options.some((c) => matchesCostFilter(c, filter.cost))
     if (ok) {
@@ -215,8 +220,15 @@ export function canKourinOnto(
             matchesTarget(board, pid, target, g.grant.conditionIgnoreWhen as unknown as ResolvedTargetFilter),
     )
     if (conditionIgnoredByTarget) return true
+    // F6：煌臨元になるとき条件を無視できる（BS40-CP01〜03）。条件だけを外し、
+    // 重ねる先の種類（上で判定済み）・[ソウルコア]・重ねるカードの制限は残る（Q6463）
+    const ignoreGrants = grants.filter((g) => g.grant.onto === "ignoreCondition")
+    if (ignoreGrants.length > 0) {
+        for (const g of ignoreGrants) noteCoverage(g, "kourinOntoGrant")
+        return true
+    }
     const filter = mode.condition === "asPrinted" ? effect.filter : mode.condition.replace
-    return matchesKourinCondition(board, pid, kourinCardId, target, filter)
+    return matchesKourinCondition(board, pid, kourinCardId, target, filter, effect.onto)
 }
 
 // 重ねる先の候補の母集団。印刷された種類に加え、許可で重ねられるネクサス・
@@ -327,4 +339,25 @@ export function kourinWouldDeplete(
     const baseMinCores = card(kourinCardId).levels[0]?.cores ?? 1
     const lv1Cost = target.levelCostLv1LockContinuous ?? (baseMinCores + (target.levelCostBonusContinuous ?? 0))
     return coresAfter < lv1Cost
+}
+
+// 【煌封印】（F5。BS40-CP01〜03）：この個体へ重ねるとき、[ソウルコア]をライフに
+// 置く選択を出せる効果。現在Lvで有効で、効果文のステップに合うものだけ。
+// 置き先を聞くかどうか（印刷・[ソウルコア]の場所・《封印》の禁止）は
+// logic/keywords/kourin.ts の stackKourin が §6 の条件で見る
+export function kourinSoulToLifeEffect(
+    board: Board,
+    pid: PlayerId,
+    target: CardInstance,
+): Extract<EffectDef, { kind: "kourinSoulToLife" }> | null {
+    const level = currentLevel(target).level
+    for (const e of card(target.cardId).effects) {
+        if (e.kind !== "kourinSoulToLife") continue
+        if (!entryActive(board, pid, target, e, level)) continue
+        if (board.phase !== e.phaseTurn.phase) continue
+        if (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
+        if (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+        return e
+    }
+    return null
 }

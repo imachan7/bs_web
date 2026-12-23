@@ -1262,9 +1262,11 @@ export function hasDestroyImmunity(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
-    sourceType?: CardType,
+    sourceType: CardType | undefined,
+    // 破壊する効果の持ち主。by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ（F17）
+    actorPid: PlayerId,
 ): boolean {
-    return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType)
+    return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType, undefined, actorPid)
 }
 
 // hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
@@ -1275,6 +1277,7 @@ function hasImmunityAgainst(
     against: "magic" | "bounce" | "destroy",
     sourceType?: CardType,
     to?: "hand" | "deck",
+    actorPid?: PlayerId,
 ): boolean {
     const player = board.players[ownerPid]
     // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
@@ -1285,6 +1288,7 @@ function hasImmunityAgainst(
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "immunityGrant") continue
             if (effect.against !== against) continue
+            if (effect.against === "destroy" && effect.by === "opponent" && actorPid === ownerPid) continue
             if (to === "deck" && effect.toDeck !== true) continue
             if (effect.sourceTypes !== undefined && sourceType !== undefined && !effect.sourceTypes.includes(sourceType)) continue
             if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue

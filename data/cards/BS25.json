@@ -173,7 +173,8 @@
      3
     ],
     "target": "self",
-    "against": "destroy"
+    "against": "destroy",
+    "by": "opponent"
    },
    {
     "id": "BS25-003-e2",
@@ -891,7 +892,8 @@
      3
     ],
     "target": "self",
-    "against": "destroy"
+    "against": "destroy",
+    "by": "opponent"
    },
    {
     "id": "BS25-011-e2",
@@ -1655,7 +1657,8 @@
      2
     ],
     "target": "self",
-    "against": "destroy"
+    "against": "destroy",
+    "by": "opponent"
    },
    {
     "id": "BS25-020-e2",
@@ -2413,7 +2416,8 @@
      3
     ],
     "target": "self",
-    "against": "destroy"
+    "against": "destroy",
+    "by": "opponent"
    },
    {
     "id": "BS25-028-e2",
@@ -3163,7 +3167,8 @@
      2
     ],
     "target": "self",
-    "against": "destroy"
+    "against": "destroy",
+    "by": "opponent"
    },
    {
     "id": "BS25-037-e2",
@@ -3302,6 +3307,7 @@
     ],
     "target": "self",
     "against": "destroy",
+    "by": "opponent",
     "sourceTypes": [
      "spirit",
      "magic"
@@ -4002,7 +4008,8 @@
      3
     ],
     "target": "self",
-    "against": "destroy"
+    "against": "destroy",
+    "by": "opponent"
    },
    {
     "id": "BS25-046-e2",

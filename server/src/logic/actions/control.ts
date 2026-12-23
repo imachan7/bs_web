@@ -47,7 +47,7 @@ import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
-import { effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword } from "../../../../shared/rules"
+import { effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, newRecordScope, recordMoved, recordTargets } from "../record"
@@ -1426,6 +1426,12 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     // 「自分のバーストは破棄されない」間は上書きセットもできない（Q17994。P16-15）
     if (player.burstSet && ownBurstDiscardBlocked(state, owner)) {
         log(state, `${sourceName}：${player.name}のバーストは破棄されないため、新たにセットできなかった。`)
+        return
+    }
+    // 「バーストをセットできない」記録（F11。BS40-CP03）では効果によるセットもできない。
+    // セット済みのバーストはそのまま（Q6482）
+    if (timedPlayerRules(state, owner).some((r) => r.type === "noBurstSetForPid")) {
+        log(state, `${sourceName}：${player.name}はバーストをセットできないため、セットできなかった。`)
         return
     }
     const from = action.from ?? "hand"

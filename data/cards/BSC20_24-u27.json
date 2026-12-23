@@ -51,6 +51,7 @@
      "ラビィ・ダーリン"
     ],
     "against": "destroy",
+    "by": "opponent",
     "condition": {
      "selfHasSoulCore": true
     }
@@ -138,6 +139,7 @@
      "ラン・ブレイセア"
     ],
     "against": "destroy",
+    "by": "opponent",
     "condition": {
      "selfHasSoulCore": true
     }
@@ -225,6 +227,7 @@
      "ノア・フルール"
     ],
     "against": "destroy",
+    "by": "opponent",
     "condition": {
      "selfHasSoulCore": true
     }

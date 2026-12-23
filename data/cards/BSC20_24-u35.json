@@ -201,6 +201,7 @@
         "target": "ownAll",
         "nameIncludes": ["ディアナ・フルール"],
         "against": "destroy",
+        "by": "opponent",
         "condition": { "selfHasSoulCore": true }
       },
       {

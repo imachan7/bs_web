@@ -374,7 +374,8 @@
           2
         ],
         "target": "self",
-        "against": "destroy"
+        "against": "destroy",
+        "by": "opponent"
       }
     ]
   },
