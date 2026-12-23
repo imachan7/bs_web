@@ -1,0 +1,836 @@
+[
+  {
+    "cardId": "BS41-048",
+    "name": "天使フォレスティエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このスピリットカードが相手の「デッキ破棄効果」で破棄されるとき、このターンの間、自分のデッキは破棄されず、このスピリットカードは、トラッシュに置くかわりに、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの破壊時』\nこのスピリットはデッキの下に戻る。",
+    "effects": [
+      {
+        "id": "BS41-048-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true,
+        "thenProtectDeckThisTurn": true
+      },
+      {
+        "id": "BS41-048-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-049",
+    "name": "トランプマジックのデグー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "漂精",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの破壊時』\n自分のデッキを上から1枚オープンできる。\nそのカードが黄のカードのとき、手札に加える。\n残ったカードは破棄する。",
+    "effects": [
+      {
+        "id": "BS41-049-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "color": "yellow"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-050",
+    "name": "天使リリエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札にあるマジックカード1枚をオープンして手元に置くことで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS41-050-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "toTegamoto",
+            "count": 1,
+            "open": true,
+            "pick": {
+              "cardType": "magic"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-054",
+    "name": "悪戯の神皇マウジョーカー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "神皇",
+      "漂精",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：漂精》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n相手のスピリットのコア1個を他の相手のスピリットに移動できる。\nLv2･Lv3『相手によるこのスピリットの破壊時』\nこのスピリットの煌臨元になっているスピリットカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS41-054-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "漂精"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-054-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCoresFromSpirit",
+          "maxCount": 1,
+          "exactCount": true
+        }
+      },
+      {
+        "id": "BS41-054-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCoresFromSpirit",
+          "maxCount": 1,
+          "exactCount": true
+        }
+      },
+      {
+        "id": "BS41-054-e4",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "kourinOrigin",
+                "host": "self",
+                "pick": {
+                  "cardType": "spirit"
+                },
+                "count": {
+                  "kind": "exact",
+                  "count": 1
+                },
+                "position": "choose"
+              },
+              "dest": {
+                "to": "summonFree"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-055",
+    "name": "天使マキエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのターンの間、BP5000以下の相手のスピリットのアタックでは、自分のライフは減らない。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3\nこのスピリットに《煌臨》で系統：「天霊」を持つカードを重ねるとき、このターンの間、相手のスピリット1体をBP-5000する。",
+    "effects": [
+      {
+        "id": "BS41-055-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "from": "attack",
+                    "source": {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "maxBp": 5000
+                    },
+                    "max": 0
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-055-e2",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "eventTargetIsSelf": true,
+        "stackedPick": {
+          "family": "天霊"
+        },
+        "action": {
+          "type": "bpMinus",
+          "amount": 5000,
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-056",
+    "name": "座天使サフィエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のカード名：「座天使サフィエル」以外の系統：「天霊」を持つコスト6以上のスピリットカードすべてを手札に加える。\n残ったカードは破棄する。\nLv3『自分のアタックステップ』\n【煌臨中】の自分のスピリット1体につき、系統：「天霊」を持つ自分の合体していないスピリットすべてに、黄のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS41-056-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "family": "天霊",
+                "cost": {
+                  "min": 6
+                },
+                "nameExcludes": "座天使サフィエル"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-056-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "filter": {
+          "family": "天霊",
+          "combined": false
+        },
+        "color": "yellow",
+        "counter": {
+          "ownSpirits": {
+            "kourin": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-058",
+    "name": "煌天使スィーリエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：天霊＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nこのターンの間、相手のスピリット1体をBP-10000する。\nこの効果でそのスピリットがBP0になったとき、そのスピリットを破壊し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS41-058-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "天霊",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-058-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-058-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-RV010",
+    "name": "神帝獣スフィン・クロス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 10,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "虚神",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト6以上＆Lv3》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの煌臨元になっている系統：「虚神」/「神将」を持つスピリットカードすべてを、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\nブロックされたとき、このスピリットは回復し、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS41-RV010-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 6
+          },
+          "level": [
+            3
+          ]
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-RV010-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveKourinOrigin",
+          "source": {
+            "from": "kourinOrigin",
+            "host": "self",
+            "pick": {
+              "cardType": "spirit",
+              "family": [
+                "虚神",
+                "神将"
+              ]
+            },
+            "count": {
+              "kind": "all"
+            },
+            "position": "choose"
+          },
+          "dest": {
+            "to": "summonFree"
+          }
+        }
+      },
+      {
+        "id": "BS41-RV010-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
