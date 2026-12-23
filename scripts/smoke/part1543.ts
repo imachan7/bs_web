@@ -7,7 +7,7 @@ import { resolveDeckSpec } from "../../server/src/matchSetup"
 import { MatchQueue } from "../../server/src/roomManager"
 import { MatchTickets } from "../../server/src/matchTickets"
 import { loadAllBanlists } from "../../data/loadBanlists"
-import { eraIndexOfCardId } from "../../shared/deckEra"
+import { eraIndexOfCardId, ERAS } from "../../shared/deckEra"
 import {
     banlistForEra,
     checkRegulation,
@@ -21,7 +21,7 @@ const EVIL = "BS01-124" // イビルオーラ（全時代で禁止）
 const CLOAK = "BS01-141" // インビジブルクローク（剣刃編＝第11回で制限＜1＞）
 const KERURU = "BS02-063" // 冥犬ケルル・ベロス（制限なしだけの禁止。改定の一覧には無い）
 const LATER = "BS31-001" // ムシャトカゲ（烈火伝編）
-const AFTER = "PB14-X01" // シーズグローリー（十二神皇編より後）
+const AFTER = "PB14-X01" // シーズグローリー（表の最後の編より後）
 const OTHER = "ZZ99-01" // 編の決まっていない番号の仮のカード（収録済みのカードは全部どれかの編に入る。part1388）
 setCardLookup(getCard) // 先に走ったパートが画面側の引き当てに差し替えていても、仮のカードを引けるようにする
 CARD_DB.set(OTHER, { ...getCard("BS01-001"), cardId: OTHER })
@@ -34,7 +34,7 @@ console.log("=== 前提: カードと改定データの機械確認 ===")
     assert(getCard(EVIL).name === "イビルオーラ" && banlistForEra(3)?.banned.includes("イビルオーラ") === true, "イビルオーラは剣刃編で禁止")
     assert(getCard(CLOAK).name === "インビジブルクローク" && banlistForEra(3)?.limit1.includes("インビジブルクローク") === true, "インビジブルクロークは剣刃編で制限＜1＞")
     assert(getCard(KERURU).name === "冥犬ケルル・ベロス" && banlistForEra(0)?.banned.includes("冥犬ケルル・ベロス") === false, "ケルル・ベロスは第3回の禁止に無い")
-    assert(eraIndexOfCardId(LATER) === 5 && eraIndexOfCardId(AFTER) === 7 && eraIndexOfCardId(OTHER) === null, "後の編・十二神皇編より後・その他の例")
+    assert(eraIndexOfCardId(LATER) === 5 && eraIndexOfCardId(AFTER) === ERAS.length && eraIndexOfCardId(OTHER) === null, "後の編・表の最後の編より後・その他の例")
 }
 
 // その時代までの、禁止・制限に当たらないカードだけで40枚組む（同名3枚まで）
@@ -60,7 +60,7 @@ console.log("=== 1. parseRegulation（外から来た値の検査） ===")
 {
     assert(JSON.stringify(parseRegulation(undefined)) === JSON.stringify({ regulation: NONE }), "未指定は制限なし")
     assert(JSON.stringify(parseRegulation({ kind: "era", era: 3 })) === JSON.stringify({ regulation: KENJIN }), "era 3 は剣刃編")
-    for (const bad of [null, "era3", { kind: "era", era: 7 }, { kind: "era", era: -1 }, { kind: "era", era: 1.5 }, { kind: "foo" }, {}]) {
+    for (const bad of [null, "era3", { kind: "era", era: ERAS.length }, { kind: "era", era: -1 }, { kind: "era", era: 1.5 }, { kind: "foo" }, {}]) {
         assert("error" in parseRegulation(bad), `不正な指定は弾く: ${JSON.stringify(bad)}`)
     }
 }
