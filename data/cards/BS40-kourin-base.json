@@ -88,7 +88,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       },
       {
@@ -102,7 +103,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       }
     ]
@@ -196,7 +198,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       },
       {
@@ -210,7 +213,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       }
     ]
@@ -304,7 +308,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       },
       {
@@ -318,7 +323,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       }
     ]
@@ -498,7 +504,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "opponent"
-          }
+          },
+          "kourinCardColors": "any"
         }
       },
       {
@@ -512,7 +519,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "opponent"
-          }
+          },
+          "kourinCardColors": "any"
         }
       }
     ]
@@ -605,7 +613,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       },
       {
@@ -619,7 +628,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       }
     ]
@@ -816,7 +826,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       },
       {
@@ -830,7 +841,8 @@
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
-          }
+          },
+          "kourinCardColors": "any"
         }
       }
     ]

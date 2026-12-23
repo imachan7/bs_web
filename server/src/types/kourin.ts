@@ -59,10 +59,9 @@ export type KourinOntoGrant =
 // 《煌臨》するとき、重ねる先のこのスピリットをコストNにできる（F4。BS40-004等）。
 // その《煌臨》の条件判定の間だけ・持ち主が選ぶ（Q6361）。併記ではなく置き換えで、
 // 選ばなければ本来のコストのまま。phaseTurn は効果文のステップ（『自分のアタックステップ』等）。
-// kourinCardColors は重ねるカードの色の制限（BS40-034「白のカードを重ねるとき」）。
-// 絞り込みが無ければ省略ではなく書かない形が無いので、制限のあるカードだけ書く
+// kourinCardColors は重ねるカードの色の制限（BS40-034「白のカードを重ねるとき」）。制限が無いときも "any" と書く（書き忘れで無制限にしない）
 export interface KourinTargetCostAs {
     cost: number
     phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
-    kourinCardColors?: Color[]
+    kourinCardColors: Color[] | "any"
 }

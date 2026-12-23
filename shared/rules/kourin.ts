@@ -16,7 +16,8 @@ import { card } from "../cardDb"
 import { checkHandFlashTimingError } from "../magicTiming"
 import { handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
-import { battlers, cardHasColor, currentLevel, effectActiveAtLevel } from "./level"
+import { entryActive } from "./effectStop"
+import { battlers, cardHasColor, currentLevel } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
@@ -54,11 +55,11 @@ function kourinCardMatches(kourinCardId: string, filter: TargetFilter): boolean 
 
 // 重ねられる側の個体が持つ許可・制限（kind:"kourinOntoGrant"）のうち、
 // 現在Lvで有効なものを返す。効果が止められている個体では働かない
-function ontoGrantsOf(target: CardInstance): Extract<EffectDef, { kind: "kourinOntoGrant" }>[] {
+function ontoGrantsOf(board: Board, pid: PlayerId, target: CardInstance): Extract<EffectDef, { kind: "kourinOntoGrant" }>[] {
     const level = currentLevel(target).level
     return card(target.cardId).effects.filter(
         (e): e is Extract<EffectDef, { kind: "kourinOntoGrant" }> =>
-            e.kind === "kourinOntoGrant" && effectActiveAtLevel(e.levels, level),
+            e.kind === "kourinOntoGrant" && entryActive(board, pid, target, e, level),
     )
 }
 
@@ -83,13 +84,13 @@ export function kourinTargetCostOptions(
     const costs: number[] = []
     for (const e of card(target.cardId).effects) {
         if (e.kind !== "kourinTargetCostAs") continue
-        if (!effectActiveAtLevel(e.levels, level)) continue
+        if (!entryActive(board, pid, target, e, level)) continue
         const { phaseTurn, kourinCardColors } = e.costAs
         if (board.phase !== phaseTurn.phase) continue
         if (phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
         if (phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
         if (
-            kourinCardColors !== undefined &&
+            kourinCardColors !== "any" &&
             !kourinCardColors.some((col) => cardHasColor(card(kourinCardId), col))
         ) {
             continue
@@ -147,7 +148,7 @@ export function canKourinOnto(
     if (target.asSpiritThisTurn !== undefined) return false
 
     const targetType = card(target.cardId).type
-    const grants = ontoGrantsOf(target)
+    const grants = ontoGrantsOf(board, pid, target)
     // 重ねるカードの制限は、条件を無視する効果でも無視できない（Q13001）
     for (const g of grants) {
         if (g.grant.onto === "restrictCard") {

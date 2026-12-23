@@ -271,6 +271,9 @@ console.log("=== 4. F4：コスト5/6にできる（探索者・PO-KE8） ===")
     refreshLevelAsOverrides(s)
     assert(!canKourinOnto(s, "p1", CP04, cost6, AS_PRINTED, explorer), "Lv2はコスト6にできない")
     assert(canKourinOnto(s, "p1", CP04, cp04, AS_PRINTED, explorer), "Lv2はコスト5として条件を満たす")
+    explorer.timedEffectsDisabled = true
+    assert(!canKourinOnto(s, "p1", CP04, cp04, AS_PRINTED, explorer), "効果すべてを失っている間は、コスト5にできない")
+    delete explorer.timedEffectsDisabled
 }
 {
     // 相手のアタックステップだけ使える探索者（036）と、自分のアタックステップだけの探索者（047）

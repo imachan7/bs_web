@@ -793,7 +793,8 @@ function checkFilterAxes(
             const bad =
                 !costAs || typeof costAs["cost"] !== "number" ||
                 !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
-                !["own", "opponent", "both"].includes(String(phaseTurn["turn"]))
+                !["own", "opponent", "both"].includes(String(phaseTurn["turn"])) ||
+                !(costAs["kourinCardColors"] === "any" || (Array.isArray(costAs["kourinCardColors"]) && costAs["kourinCardColors"].length > 0))
             if (bad) add(cardId, `${effectId} の kourinTargetCostAs の costAs の形が不正（KOURIN.md §4.3）`)
         }
         if ("kourinStack" in obj) {
