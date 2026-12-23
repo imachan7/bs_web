@@ -2,6 +2,7 @@
 import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
+import type { DateRange } from "../../../shared/rules/dateRange"
 
 export type EffectDefContinuous =
     | {
@@ -26,12 +27,15 @@ export type EffectDefContinuous =
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【連鎖】を含む継続効果＝Q774）
           levels: number[] | null
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（BS39-XX02。Q1041・KOURIN.md §2）
           separateEffect?: true // 『』の見出しの区切り（triggered と同じ。BS13-049イリテバンが借りる単位）
           whileSpirit?: true // ブレイヴがスピリット状態（単独）のときだけ。whileCombinedの逆
           whileOwnBurstSet?: true
           condition?: AuraCondition
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          turn?: "own" | "opponent" | "both"
           constraint: ConstraintDef
+          unnegatable?: true // 「この効果は無効にされない」：効果無効化を受けてもこの制約だけ残る（P16-16-1）
       }
     | {
           id: string
@@ -192,6 +196,13 @@ export type EffectDefContinuous =
           whileCombined?: WhileCombined
           oncePerTurn?: true // ターンに1回（個体ごと）。払って防いだときだけ消費する
           target?: "self" // 発生源自身が対象になるときだけ
+      }
+    | {
+          id: string
+          kind: "targetNegateByExhaust" // 持ち主のスピリットが、相手の効果の対象になるとき、回復状態の発生源自身を疲労させることでその効果を受けない（BS39-RV019）
+          // 払うかは対象1体ごとに守る側へ確認する（askPayToNegateIfNeeded）。probing（候補列挙）では払わない＝対象にはなる。非対話（テスト・自動解決）だけ払える限り自動で払う
+          levels: number[] | null
+          target: "self" // 省略不可（発生源自身が対象になるときだけ）
       }
     | {
           id: string
@@ -531,7 +542,21 @@ export type EffectDefContinuous =
           kind: "keywordSummonRefreshed"
           levels: number[] | null
           keyword: Keyword
+          scope?: never
+          cardTypes?: never
           sourceOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          // F13（BSC28-X05-2）：自分の効果で指定種別のカードを召喚するとき、回復状態で召喚する。
+          // keyword の省略で黙って対象が広がるのを防ぐため、scope:"allOwnEffects" と cardTypes を必須の別枝に分ける
+          id: string
+          kind: "keywordSummonRefreshed"
+          levels: number[] | null
+          scope: "allOwnEffects"
+          cardTypes: CardType[]
+          keyword?: never
+          sourceOnly?: never
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -544,6 +569,17 @@ export type EffectDefContinuous =
           sourceOnly?: true // 「このスピリットの【フレンド】」＝発生源自身が発揮したキーワードのときだけ
           pick: CardPick // 対象カードの絞り込み（名前・系統など。コスト軸は判定側が読むので書かない）
           cost: number // 扱うコスト
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "keywordRevealCostMod" // 自分の【フレンド】等でオープンされた pick に合うカードのコストを、召喚判定の前に任意で自身の[ソウルコア]をトラッシュへ置くことで deltas のいずれか1つ変更する（BSC28-051-3。Q23629・Q23630）
+          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）
+          levels: number[] | null
+          keyword: Keyword // どのキーワードでオープンされたカードに効くか
+          pick: CardPick // 対象カードの絞り込み（cardType:"spirit" 等）
+          deltas: number[] // 選べるコスト増減値（例: [1, -1]）
+          cost: "selfSoulCoreToTrash" // 支払いコスト（自身の[ソウルコア]を自分のトラッシュへ置く）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -579,7 +615,7 @@ export type EffectDefContinuous =
           against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
-          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）
+          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）。ownSpiritMatches＝絞り込みに合う自分のスピリット/アルティメットがいる間だけ防ぐ（BS38-024-2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | ({
@@ -588,7 +624,9 @@ export type EffectDefContinuous =
           id: string
           kind: "targetKindsGrant"
           levels: number[] | null
+          whileCombined?: WhileCombined
           turn?: "own" // 省略＝自分のターンの制限なし（BS29-002-2 は Uトリガーのヒット効果の最中に読む）
+          phase?: Phase // 省略＝ステップの制限なし（BS39-006-2）
           kinds: "ultimate"[]
       } & (
           | {
@@ -612,6 +650,7 @@ export type EffectDefContinuous =
           burstOnly?: true // 指定時はバースト効果による召喚（from === "burst"）のときにだけ効く（BS28-066）
           nameIncludes?: string // カード名にこの文字列を含むカードだけ（BS34-002-1）
           requiresSoulCorePayment?: true // 召喚コストの支払いに[ソウルコア]を含めることで条件を無視する（BS34-002-1。Q5624）
+          exhaustSelf?: true // 発生源を疲労させることで条件を無視する（SD36-005。バースト召喚・魂状態は対象外＝Q24211・Q24213。requiresSoulCorePayment とは併用しない）
       }
     | {
           // Q22600・Q22601：召喚条件の判定でだけ自分のアルティメットもスピリットに含めて数え、スピリット対象の他効果には当たらない
@@ -622,6 +661,7 @@ export type EffectDefContinuous =
           familyFilter?: FamilyFilter
           // 指定時は自分のアルティメットでなく、この発生源（ネクサス）自身を「コスト cost の color のスピリット count 体」として数える（BS27-074。Q22623）。ほかにスピリットがいなくてよい。色・コストで絞る召喚条件にだけ当たる
           selfAsSpirits?: { color: Color; cost: number; count: number }
+          selfOnly?: true // 指定時は自分のアルティメット全体でなく、発生源アルティメット自身1体だけをそのままの色・コスト・系統のスピリットとして数える（SD36-002。Q19750。selfAsSpirits とは併用しない）
       }
     | {
           // familyFilter の自分のアルティメットの究極シンボルを color のシンボルとしても扱う（SD28-007）。シンボルの数は変えない
@@ -649,8 +689,9 @@ export type EffectDefContinuous =
           whileAttacking?: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
           whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: WhileCombined
-          target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリットのうち subjectFilter に合うもの
-          subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット」の◯◯（fieldEvent の subjectFilter と同じ判定）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
+          target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
+          subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
       }
     | {
           id: string
@@ -670,7 +711,7 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // target:"opponentBlockersOfOwnKeyword"では「このキーワードを持つ自分のスピリットをブロックしている相手」を指す。ラベル系キーワード（【連鎖】等）は現在Lvで「持つ」（Q774）
           attackerOnly?: true // 対象をいまアタックしている個体（board.battle.attackerInstanceId）だけに絞る（「〜がアタックしたとき、そのスピリットは」の継続版。BS19-096）
           familyFilter?: FamilyFilter
-          kinds?: ("spirit" | "ultimate")[] // target:"ownSpiritsByFamily" 限定。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。「スピリット/アルティメット」「アルティメット」と書いた効果だけ書く。nameContains と併用可（BS25-005）
+          kinds?: ("spirit" | "ultimate")[] // target:"ownSpiritsByFamily"・"ownSpiritsAll" 等。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。「スピリット/アルティメット」「アルティメット」と書いた効果だけ書く。nameContains と併用可（BS25-005）
           effectsOnly?: true // 効果の発揮判定にだけ効かせ、displayLevelは無視する。「Lv◯効果は発揮されない」用
           summonedThisTurnOnly?: true
           phase?: Phase
@@ -726,7 +767,18 @@ export type EffectDefContinuous =
           cardName?: string // 発生源のカード名（完全一致。合体ブレイヴの効果はホスト名で見る。BS34-002-2・Q5626）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
           ignoreSuperArmor?: true // 対象の「BP破壊効果」は【超装甲】では防げない（BS34-002-2・Q5627・Q5628）
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // entryActive が読む
+          sourceColor?: Color // 発生源（効果を発揮するスピリット）がこの色を持つときだけ（P16-10-1「自分の赤のスピリットの」）。省略時は色を問わない（既存のエントリの意味は変えない）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } // entryActive が読む
+      }
+    | {
+          id: string
+          kind: "optionalSummonExhausted" // 召喚するとき、プレイヤーが選べば疲労状態で召喚でき、選んだときだけ then を解決する（P16-03。選択は召喚の方式 SummonMode.exhausted で操作に載る）
+          levels: number[] | null
+          turn: "own" // 持ち主のターンの召喚だけ
+          cardType: "spirit" // 召喚するカードの種別（スピリットカードのみ。ブレイヴ・アルティメットは対象外）
+          color: Color // 召喚するカードがこの色を持つとき（手札のカードの色）
+          condition?: { dateRange: DateRange } // entryActive が読む
+          then: EffectAction // 疲労状態で召喚したあと、召喚が済んでから解決する（発生源はこの効果を持つ個体）
       }
     | {
           id: string
@@ -766,6 +818,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "colorFromTegamotoBraves" // 自分の手元にあるブレイヴカードの色すべてをこのスピリットの色として得る（シンボル色は変えない。Q6294。N4・BS39-X04）
+          levels: number[] | null
+      }
+    | {
+          id: string
           kind: "symbolAddGrant" // 盤面シンボル数に反映（2026-09-04確認）
           // 軽減計算にもライフダメージにも効く。symbolFixがある個体では固定値に追加分を加算する（固定値が勝つ既存規則は変えない）
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
@@ -795,7 +852,7 @@ export type EffectDefContinuous =
           colorFilter?: Color // target:"ownAll" の絞り。その色を持つスピリットだけ（familyFilterと併用ならAND）
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
           minBp?: number // target:"ownAll" の絞り。実効BPがこの値以上のスピリットだけ。毎回の再計算で判定するので下がれば外れる
-          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownSymbolColorsAtLeast: number } // ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）。ownSymbolColorsAtLeast＝自分のフィールドのシンボル色数がこれ以上（1シンボル1色・究極シンボル除外。BS35-XX02-3）
+          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownSymbolColorsAtLeast: number } | { ownFieldOnlySelfAndNamed: { nameContains: string } } // ownFieldOnlySelfAndNamed＝自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけの間（発生源が名前に合っても数は変えない。PB16-D04-2）。ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）。ownSymbolColorsAtLeast＝自分のフィールドのシンボル色数がこれ以上（1シンボル1色・究極シンボル除外。BS35-XX02-3）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝そのターンの間ずっと（BS35-XX02-3）
@@ -837,10 +894,12 @@ export type EffectDefContinuous =
           // そのブレイヴが元から持つ効果は上書きしない
           levels: number[] | null
           target: "ownAll"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ有効（BS38-RVX06＝自分のアタックステップ）
+          filter?: { imajinOnly?: true; minCores?: number } // 対象のスピリット状態のブレイヴの絞り込み（BS38-RVX06＝コア1個以上の異魔神）
           cost: number
           family: string[]
           braveLevels: LevelDef[] // スピリット状態は常にLv1のみ1件（§2.2）
-          symbolCount: number // 色はブレイヴ自身のcolors[0]。symbolFixのsymbol[0]では使えない
+          symbolCount?: number // 省略時はシンボルを上書きしない（BS38-RVX06＝シンボルを与えない）。指定時は発生源のシンボル色で symbolCount 個を与える
       }
     | {
           id: string
@@ -1030,6 +1089,7 @@ export type EffectDefContinuous =
           amountPer: number
           counter: EffectCounter
           uniqueByName?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
@@ -1066,6 +1126,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "summonTriggersAsAttackGrant" // 対象スピリットの『このスピリットの召喚時』効果すべてを『このスピリットのアタック時』効果に変更する（置き換え。召喚時は不発で、召喚時効果を持たない扱い。SD36-004。Q19756〜Q19759）
+          levels: number[] | null
+          target: "ownAll"
+          colors: Color[] // 対象スピリットの色（どれか1色でも合えば対象。多色が2回発揮されないよう配列1エントリで書く）
+          turn?: "own" | "opponent" // 発生源の持ち主基準（『自分のターン』＝own）
+      }
+    | {
+          id: string
           kind: "lifeDamageMillGuard" // 持ち主のライフが相手のアタックで減るとき、デッキ上1枚を破棄し、matchに一致すればライフが減らない
           // 「〜できる」は自動適用の簡略化
           levels: number[] | null
@@ -1081,9 +1149,26 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "beforeOwnLifeDamagedFromHand" // 相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することでその1回のライフ減少量を maxDamage 以下に抑える（BS38-073。Q25489）
+          maxDamage: number // 0＝減らない、1＝1しか減らない
+          thenPay: "flash" | "main" | "none" // 破棄後、コストを支払って自身のマジック効果を発揮するか
+      }
+    | {
+          id: string
           kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、自分のデッキを上から millCount 枚破棄することでそのライフ減少を無効にする（BS35-X04-2。アタック・効果の両方。Q5832）
           levels: number[] | null
           millCount: number
+          cost?: never
+          byAttackOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、このスピリットをデッキの下に戻すことでそのライフ減少を無効にする（BSC28-041-1。Q12068）
+          levels: number[] | null
+          cost: "selfToDeckBottom"
+          millCount?: never
+          byAttackOnly?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {

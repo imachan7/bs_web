@@ -5,10 +5,11 @@ export * from "./types/effectDef"
 export * from "./types/choice"
 // re-export は利用側に届くが、このファイル自身のスコープには入らないので明示的に読む
 import type { EffectDef } from "./types/effectDef"
+import type { MonthDay } from "../../shared/rules/dateRange"
 import type { EffectAction, IfCond } from "./types/effectAction"
 import type { PendingChoice } from "./types/choice"
 import { TargetFilter } from "./types/targetFilter"
-import { CardInstance } from "./types/cardInstance"
+import { CardInstance, SummonThisTurnRecord } from "./types/cardInstance"
 import { Keyword } from "./types/keyword"
 import { TimedContent } from "./types/timedContent"
 import type { CantRefreshDef } from "./types/cantRefresh"
@@ -25,7 +26,7 @@ export type { GameAction } from "./types/gameAction"
 export type { EffectCounter } from "./types/effectCounter"
 export type { FieldEvent, BurstEvent } from "./types/fieldEvent"
 export type { ConstraintDef } from "./types/constraintDef"
-export type { CardInstance } from "./types/cardInstance"
+export type { CardInstance, SummonThisTurnRecord } from "./types/cardInstance"
 export type { GameState } from "./types/gameState"
 export type { GlobalConstraintDef } from "./types/globalConstraint"
 export type { LifeGuardDef } from "./types/lifeGuard"
@@ -151,6 +152,7 @@ export type TriggerEvent =
     | "onLifeReduced" // このスピリットが相手のライフを減らしたとき（アタックでも、このスピリットの効果でも。onLifeDealt の効果版を含む。与える誘発「それが相手のライフを減らした時」用）
     | "onRefreshed" // このスピリットが回復したとき（疲労状態から回復状態になった瞬間。リフレッシュステップ・効果による回復のいずれからも発火。BS07神凰兵フェニックス・ゴレム）
     | "onTenshoTarget" // このスピリットが【転召】の対象（生贄）になったとき（dumpAllCoresTenshoの唯一の解決点から発火。tenshoCoreSubstituteで疲労を選んだ場合も含め必ず発火する。BS08天使オリフィア）
+    | "onKourin" // 『このスピリットの煌臨時』（BS39-XX01。KOURIN.md §2：召喚時の経路には乗せない）
 
  // 自分のスピリットがキーワードラベルを持つ起動効果（kind:"activated"+effect.keyword）を
     // **解決したとき**（doActivateAbility のコスト支払い・効果解決が済んだ後から発火。不発・選択待ちに入った
@@ -240,6 +242,7 @@ export interface DestroyContext {
     braveRemainedAction?: { actorPid: PlayerId; action: EffectAction; sourceType?: CardType; sourceCardId?: string } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）。sourceType／sourceCardId＝発生源（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
     destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } // この破壊に結び付いた確定時の行き先変更（F60：coresToVoidByLevel＝破壊された個体のLv分だけ通常コアをボイドへ、toDeckBottom＝最終行き先をデッキ下へ変更し破壊後バースト記録なし）
+    remainRestedIfFilter?: ResolvedTargetFilter // 破壊解決時（確定前）に条件一致の破壊待機個体を疲労状態でフィールドに残す（BS39-068-1）
     sourceColors?: Color[] // 破壊を引き起こした効果の発生源の色（「相手の**赤の**スピリット/マジックの効果では破壊されない」の判定用。SD01-032 機械神の加護）
     sourceCardId?: string // 破壊を引き起こした効果の発生源のカードID（マジックは self が無いので cardId で系統を引く。26RBS01-105）
     sourceFamilies?: string[] // 破壊実行時点での発生源の今の系統（付与・合体込み。場を離れた後でも判定できるよう引数で運ぶ）
@@ -390,7 +393,7 @@ export type TimedRecord = {
         | { kind: "battle" } // このバトルの解決方法（比べるもの・勝敗の逆転）。until は "battle"（「このターンの間」なら "turn"＝以後のバトルすべて）
         | { kind: "braveHost"; braveInstanceId: string } // そのブレイヴがいま合体しているホスト。読むたびに引き直す（分離したら誰にも当たらない）
         | { kind: "nextAttack"; pid: PlayerId; filter: ResolvedTargetFilter } // 次にアタックする指定条件の1体に付与する予約（consumeNextAttackTimedEffects が消費する）
-    until: "turn" | "battle" | "attack" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "nextOwnStart" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect" // effect＝一番外側の効果の解決が終わる（選択待ちで止まっていない）ときに消える（resolveAction）。 firstAttackBattle＝このターンの最初のアタックのバトルの間だけ効き、バトル終了かターン終了で消える（BSC22-134-1）。 beforeBlock＝そのアタックのブロック宣言前のフラッシュの間だけ効く（ブロックが宣言されたら効かなくなり、バトル終了で消える）。 step＝いまのステップの終わりで消える（PhaseManager.endStepScoped）。attack＝対象の個体がアタックしたバトルの終了かターン終了の早い方で消える（「ターンに1回」）。nextRefresh＝ターン終了では消えず、対象のプレイヤー（個体なら持ち主）の次のリフレッシュステップで使って消える。nextOpponentRefreshEnd＝ターン終了では消えず、記録を置いた側（ownerPid）の相手の次のリフレッシュステップ終了時に消える（ステップ回復・効果回復の両方を止める。追加のリフレッシュも1回に数える）。nextOpponentAttackStep＝ターン終了では消えず、記録を置いた側（ownerPid）の相手のアタックステップ開始時に消える。nextOwnStart＝ターン終了では消えず、記録を置いた側（ownerPid）の次のスタートステップ開始時に消える（BS39-RVX02）
+    until: "turn" | "battle" | "attack" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "nextOwnStart" | "nextOpponentTurn" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect" // effect＝一番外側の効果の解決が終わる（選択待ちで止まっていない）ときに消える（resolveAction）。 firstAttackBattle＝このターンの最初のアタックのバトルの間だけ効き、バトル終了かターン終了で消える（BSC22-134-1）。 beforeBlock＝そのアタックのブロック宣言前のフラッシュの間だけ効く（ブロックが宣言されたら効かなくなり、バトル終了で消える）。 step＝いまのステップの終わりで消える（PhaseManager.endStepScoped）。attack＝対象の個体がアタックしたバトルの終了かターン終了の早い方で消える（「ターンに1回」）。nextRefresh＝ターン終了では消えず、対象のプレイヤー（個体なら持ち主）の次のリフレッシュステップで使って消える。nextOpponentRefreshEnd＝ターン終了では消えず、記録を置いた側（ownerPid）の相手の次のリフレッシュステップ終了時に消える（ステップ回復・効果回復の両方を止める。追加のリフレッシュも1回に数える）。nextOpponentAttackStep＝ターン終了では消えず、記録を置いた側（ownerPid）の相手のアタックステップ開始時に消える。nextOwnStart＝ターン終了では消えず、記録を置いた側（ownerPid）の次のスタートステップ開始時に消える（BS39-RVX02）。nextOpponentTurn＝記録を置いた側（ownerPid）の次の相手のターンの間だけ効き、その相手のターン終了時に消える（BSC28-032）
     ownerPid: PlayerId
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
@@ -424,7 +427,7 @@ export type PlayerRuleDef =
     | { type: "noBurstSpiritSummonForPid" } // バースト効果でスピリットを召喚できない（バーストの発動自体は止めない。ブレイヴは対象外）
     | { type: "cantSummonByCostForPid"; maxCost?: number; cardTypes: CardType[] } // 現在のコストが maxCost 以下の cardTypes を召喚できない（BS33-004-1。maxCost 省略時はコストを問わず cardTypes の召喚を禁じる。BS39-RVX02）。コストは印刷値でなく召喚する時点の値（Q5500・Q5501）。判定は shared/cost.ts の cantSummonByCostDenial、入口は summonGate.summonDenial
     | { type: "noBurstEffectForPid"; cost?: { min: number; max: number }; declared?: "match" } // バースト効果の解決だけが飛ぶ（発動は成立し、カードはトラッシュへ行く。誘発も起きる）。cost は印刷コストで比べ、省略時はすべてのバースト。declared は declare の then の中だけ（cost に置き換わる）
-    | { type: "cantUseMagicForPid"; colors?: Color[] | "event"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）
+    | { type: "cantUseMagicForPid"; colors?: Color[] | "event" | "paid"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）。"paid"は pay の then の中だけ（bindPaidValues が払った個体の場での色へ置き換える。Q20954）
     | { type: "effectTaxForPid"; on: "magic" | "burst"; cost: EffectAction; source?: string } // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
     | { type: "ignoreUnblockableForPid" } // このプレイヤーのスピリットは「ブロックされない」効果を持つスピリットもブロックできる
     | { type: "negateOwnBlockConstraintForPid" } // このプレイヤーのスピリットすべての『ブロックできない』効果をこのターンの間無効にする（後から出た個体にも効く。アルティメットは対象外。BSC22-119）
@@ -434,6 +437,7 @@ export type PlayerRuleDef =
     | { type: "attackBlockSelfCoreToVoidToll"; count?: number; kinds?: ("spirit" | "ultimate")[] } // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けず宣言不可（Q25451）
     | { type: "treatSoulCorePaidToTrashForPid"; nameContains: string } // このターンの間、カード名に nameContains を含む自分のスピリットすべての効果の pay（moveSoulCore to:"trash"）を、実際にソウルコアを動かさずにトラッシュに置いたものとして発揮できる（後から場に出た個体にも効く。Q22713）
     | { type: "attackStepEndPrevented"; byEffectOf: "opponent"; attackerFilter?: ResolvedTargetFilter } // このターンの間、attackerFilter に合うスピリット/アルティメットがアタックしたとき、byEffectOf 側の効果によってアタックステップを終了できない（BS34-070-2）
+    | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----
@@ -480,6 +484,7 @@ export interface PlayerView {
 
 export interface GameView {
     gameId: string
+    matchDate: MonthDay // GameState と同じ（公開情報）
     turn: number
     turnPlayer: PlayerId
     phase: Phase
@@ -500,6 +505,7 @@ export interface GameView {
     lifeLostThisTurn?: Partial<Record<PlayerId, true>> // GameState と同じ（公開情報）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // GameState と同じ（公開情報）
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // GameState と同じ（公開情報）
+    summonsThisTurn?: Partial<Record<PlayerId, SummonThisTurnRecord[]>> // GameState と同じ（公開情報。召喚は公開の出来事）
     oncePerStepMagicFreeUsed?: string[] // GameState と同じ（公開情報）
     keishoExcludedCardIds?: string[] // GameState と同じ（《継召》で除外したカードは公開情報。#1529）
     waitingEvent?: string // GameState と同じ（pay 成立判定の材料。#1529 PR2）
@@ -514,7 +520,7 @@ export interface GameView {
     pendingChoice: PendingChoice | null // 相手視点では candidates を空配列・prompt をマスクして配信（viewFor）
     events: GameEvent[] // クライアント演出用の一時イベント列（隠匿情報なし。viewForがそのまま渡す）
     trashSummonable?: number[] // 自分のトラッシュのうち、いま召喚できるカードのインデックス（kind:"trashSummonGrant"。F8。本人にだけ返す）
-    summonConditionUnmet?: string[] // 自分の手札のうち【召喚条件】を満たさないカード（summonGate.ts summonConditionMet。手札の「使える」表示がサーバーとずれないように渡す）
+    handUseDenials?: Record<string, string> // 自分の手札・手元の使い方ごとの、コア支払い以外の使用不可理由（本人にだけ返す）
     summonConditionRequiresSoulCore?: string[] // 自分の手札のうち、召喚コストに[ソウルコア]を含めることで召喚条件を無視できるカード（BS34-002-1）
     costSpendable?: Record<string, number> // 自分の場の各カードから支払いに使える通常コアの数（コアの下限・[ソウルコア]を除く。coreGate.ts costSpendableOn。#743）
     costRemovalAllowed?: Record<string, number> // 自分の場の各カードから支払いで取り除けるコアの合計（[ソウルコア]込み、コアの下限を除く。coreGate.ts costRemovalAllowedOn。#1279）

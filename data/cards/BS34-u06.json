@@ -87,6 +87,7 @@
           },
           "then": {
             "type": "fireSoulDrives",
+            "mode": "eachColor",
             "excludeNames": [
               "戦国龍神テンカフブ"
             ]

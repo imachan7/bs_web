@@ -47,7 +47,8 @@ export type TimedContent =
     | { type: "invertBattleWinner" } // このバトルの解決で値が高い方が破壊される（期間は battle のみ。装甲では防げない）
     | { type: "symbolAdd"; color?: SymbolMark; count?: number; countCounter?: EffectCounter; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）。countCounter＝置く時点で countedAmount で数えて count に固定する一般の EffectCounter（"uTriggerHits" は uTrigger の withUTriggerHits が先に解決する。BS28-X03／"lastDestroyedSymbols"＝直前に破壊した個体のシンボル数 BS34-X06-2／{ownSpirits:{family}}＝系統の体数 BS39-RVX01）
     | { type: "symbolAddFromOwn"; filter: TargetFilter } // 自分の場の filter に合うスピリットすべてが持つシンボルをすべて追加する（PB16-DD01 光魔神。解決時に色別へ展開して symbolAdd として記録）
-    | { type: "symbolSet"; color?: Color; count: number } // シンボルを◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
+    | { type: "symbolSet"; scope: "all"; color?: Color; count: number } // シンボル全体を◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
+    | { type: "symbolSet"; scope: "ultimate"; count: number } // 究極シンボルだけを count 個に固定し、他の色のシンボルは残す（SJ16-13。Q19942：後から究極シンボルを追加しても増えない）
     | { type: "symbolLoss"; color?: Color; symbol?: SymbolMark | "god"; anySymbol?: true } // 指定したシンボルを1つ失う。color を省くと使う人が色を選ぶ。anySymbol＝色だけでなく究極・神のシンボルも指定できる（BS33-009-2。Q5511）。選んだシンボルは symbol に焼き込む（god は現プールに持つカードが無く、指定できても失うものが無いだけ）
     | { type: "alsoCost"; cost: number } // 元のコストに加えて、このコストとしても扱う（PX19。tempAlsoCosts へ写す。元のコストは残る）
     | { type: "cost"; amount: number; setTo?: number } // コストを増減する（元のコストは残らない）。setTo 指定時は増減でなく「コストNとして扱う」（amount は 0。Q25339）
@@ -59,7 +60,7 @@ export type TimedContent =
     | { type: "immune"; against?: ImmuneSource[] } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ
     | { type: "untargetableByOpponentMagic" } // 相手のマジックの効果では指定されない（constraint 同名の期間つき版。範囲効果は届く。26RBS01-119）
     | { type: "lifeCap"; max: number } // このスピリットがこのターンに記録を出した側のライフを減らせるのは合計maxまで（アタック・効果の両方。lifeDealtThisTurn で判定。2026-10-11 ユーザー確認：26RBS03-079）
-    | { type: "noLifeDamage"; includeEffects?: true } // このスピリットのアタックでは、記録を出した側のライフが減らない。includeEffects＝そのスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）
+    | { type: "noLifeDamage"; includeEffects?: true; forOpponent?: true } // このスピリットのアタックでは、記録を出した側（forOpponent 時は相手側）のライフが減らない。includeEffects＝そのスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）
     | { type: "colorless" } // 色とシンボルを無いものとして扱う
     | { type: "destroyedCoresTo"; to: "void" | "trash"; soleOnly?: true; byBattle?: true; renjinOnly?: true } // このプレイヤーのスピリット/アルティメットが破壊されたとき、コアをリザーブではなく to に置く（void＝ゲームから取り除く。【装甲】では防げない＝RULES_BATSPI_WIKI §6。renjinOnly＝【連刃】が立っていたバトルで発生源個体とBPを比べ破壊された個体だけ＝P15-08）
     | { type: "lifeDamageCoresTo"; to: "void" | "trash" } // このプレイヤーがアタックで受けるライフ減少のコアを、リザーブではなく to に置く（プレイヤーに掛ける。読むのは battleResolve の applyNormalLifeDamage。効果によるライフ減少には効かない）
@@ -67,4 +68,4 @@ export type TimedContent =
     | { type: "blockCost"; cost: "reserveCoreToTrash" | "discardMagic" | "discardHand" | "destroyOwnSpirit" | "fieldCoreToTrash" | "lifeCoreToReserve" | "lifeCoreToVoid"; count: number; ultimateOnly?: true; combinedOnly?: true; includeUltimates?: true } // lifeCoreToReserve＝ブロック側のライフのコアを自分のリザーブへ（ライフが足りなければブロックできない。ちょうど払い切って0になれば負ける。この支払いで減ったライフのバーストだけ発動できない。ultimateOnly＝ブロックするのがアルティメットのときだけ払う。Q4851・BS26-016）。lifeCoreToVoid＝ブロック側のライフの通常コアをボイドへ（[ソウルコア]はボイドに置けないため通常コアで足りなければブロックできない。Q991・Q6284）。 // destroyOwnSpirit＝ブロックするスピリット以外の自分のスピリット1体を破壊（選ぶのはブロック側。いなければブロックできない。Q4429〜Q4432）。combinedOnly＝合体しているスピリット/アルティメットだけを破壊できる（X05-2）。includeUltimates＝アルティメットも破壊の候補にする（X05-2）。discardHand＝手札1枚を破棄（Q4615。手札が無い・破棄できないならブロックできない。ponytail: 破棄するカードは選ばせず先頭を自動で捨てる）。fieldCoreToTrash＝自分のフィールド（スピリット・ネクサス・アルティメット）のコアをトラッシュへ（リザーブからは払えない。どの個体から払うかはブロック宣言の paySources で渡す。Q4752「はい、できます。」＝アルティメット上のコアでもよい。BS25-015）
     | ({ type: "coresProtected"; battle: "blocker" } & Pick<CoresProtectedRule, "causes">) // このバトルのブロッカー上のコアを取り除けない（target.kind:"battle"。アタック時にはまだブロッカーが決まっていないため）
     | { type: "refreshWhenBlockedBy"; color: Color }
-    | { type: "blockRequiresCount"; count: number } // この個体のアタックに対し、スピリットでブロックするのにcount体が要る（constraintGrant の同名の期間つき版。Uトリガーのヒット効果「このアタックの間だけ」用。BS24-066・BS24-067）
+    | { type: "blockRequiresCount"; spiritCount: number; ultimateCount: number } // この個体のアタックに対し、スピリット spiritCount 体かアルティメット ultimateCount 体でないとブロックできない（混ぜては不可。constraintGrant の同名の期間つき版。BS24-066/067 は 3/1、SJ16-15 は 2/2。Q18721）

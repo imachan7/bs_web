@@ -8,6 +8,7 @@ import { deckCountOf } from "../board"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
 import { countSpiritsWeighted, effectiveBp } from "./bp"
+import { inDateRange } from "./dateRange"
 import { braveBothSlotsMet } from "./imajin"
 import { matchesFamilyFilter } from "./keywordState"
 import { battlers, cardHasColor, instHasColor, ownAllHaveFamily, ownAllHaveTeam, ownFieldOnlyColor, ownTeamAtLeast } from "./level"
@@ -120,6 +121,10 @@ export function stepConditionMet(
         return ownFieldOnlyColor(board, pid, cond.ownFieldOnlyColor, cond.spiritsOnly === true)
     } else if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(board, pid, inst, cond.braveBothSlots)
+    } else if ("dateRange" in cond) {
+        return inDateRange(board.matchDate, cond.dateRange)
+    } else if ("ownFieldMagicTypeTag" in cond) {
+        return player.field.magics.some((m) => card(m.cardId).typeTags?.includes(cond.ownFieldMagicTypeTag))
     }
     const _exhaustive: never = cond
     return unknownCondition("step", _exhaustive)

@@ -11,7 +11,7 @@ import { collectNexusDestructionItems, commitOrDefer, commitPendingDestruction, 
 import { flushBounces } from "./bounce"
 import { askNextPickMany } from "./revivePickMany"
 import { collectBraveDestroyItems, resumeBraveDestroy } from "./brave"
-import { currentRecordScope, newRecordScope, recordDestroyedCount, recordDestroyedSymbols } from "./record"
+import { currentRecordScope, newRecordScope, recordDestroyedCount, recordDestroyedLevel, recordDestroyedSymbols } from "./record"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { battlers } from "../../../shared/rules"
@@ -393,6 +393,7 @@ export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx, action
         const scope = currentRecordScope(state)
         recordDestroyedCount(state, 0, scope)
         recordDestroyedSymbols(state, 0, scope)
+        recordDestroyedLevel(state, 0, scope)
         settleDerived(state, effectId, scope, action.separateAfterCommit === true)
     } finally {
         if (saved !== undefined) state.currentEffectSource = saved

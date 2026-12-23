@@ -269,7 +269,7 @@ function finish(ctx: ActionCtx, action: WidePlaceCores, gathered: number, lifeTa
     place(ctx, action, gathered)
     recordPlacedCores(ctx.state, gathered)
     if (lifeTakenCount <= 0 || ctx.state.winner) return
-    fireFieldEventTriggers(ctx.state, ctx.owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: lifeTakenCount, lifeLossCause: { pid: ctx.owner, kind: "effect" }, ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}) })
+    fireFieldEventTriggers(ctx.state, ctx.owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: lifeTakenCount, lifeLossCause: { pid: ctx.owner, kind: "effect", sourceType: undefined }, ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}) })
 }
 
 function place(ctx: ActionCtx, action: WidePlaceCores, gathered: number): void {

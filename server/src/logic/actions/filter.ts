@@ -108,7 +108,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxCostAsOpenedTotal, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // ソウルコアの置き先／移し元への参照は pay が束縛してから解決する。束縛されずに来たものは対象なし
@@ -198,6 +198,10 @@ export function normalizeFilter(
     // オープンしたカードのコスト合計以下（BS36-047）は ownKeywordResolved の発火時に
     // bindEventAction が cost.max へ束縛する。束縛されずに来たものは対象なし
     if (maxCostAsOpenedTotal) return SELF_REQUIRED
+
+    // 発動したバーストのカードのコスト以下（BS38-044-2。F17）は ownBurstActivated の発火時に
+    // bindEventAction が cost.max へ束縛する。束縛されずに来たものは対象なし
+    if (maxCostAsBurstEvent) return SELF_REQUIRED
 
     if (maxCostAsLast) {
         const first = lastMovedOf(ctx.state)[0]

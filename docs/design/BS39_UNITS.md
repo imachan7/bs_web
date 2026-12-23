@@ -35,7 +35,7 @@
 | F5 | `fireSoulDrives` に `nameIs`・`maxCount` 軸 | BS39-007（007-2） | 既存は色重複なしで複数体を順に出す専用で、指定カード名1体だけの【ソウルドライブ】を発揮できない |
 | F6 | `reviveOnDestroy.cost` に `summonBraveFromHand` 軸 | BS39-RV002（RV002-1） | 手札の異魔神ブレイヴ無償召喚を復活コストとし、破壊待機中スピリットへの直接合体と消滅禁止コア制約を扱うため |
 | F7 | `fieldEvent`（`anyBraveSummoned`）に `subjectSide`・`byEffectOnly`・`imajinOnly` 軸 | BS39-RV002（RV002-2）・BS39-RV029（RV029-2） | 自分のブレイヴ限定・効果召喚限定・異魔神限定で絞る軸が無い |
-| F8 | `destroy` に `addSymbolsToSelf` 軸 | BS39-014（014-2） | 既存の `addBpSymbolsToSelf` はBPも加算するため、シンボル内訳のみをバトル中追加する軸が必要 |
+| F8 | `destroy` に `addToSelf:"symbols"` 軸 | BS39-014（014-2） | 既存の `addToSelf:"bpAndSymbols"` はBPも加算するため、シンボル内訳のみをバトル中追加する軸が必要 |
 | F9 | `reductionAlsoColor` に `familyFilter` 軸 | BS39-061（061-2） | 手札の対象スピリットカードを系統で絞る軸が無い |
 | F10 | `destroy` に `remainRestedIfFilter` 軸 | BS39-068（068-1） | 破壊待機に入った対象のうち系統「神皇」のスピリットだけを疲労状態でフィールドに残す軸が無い |
 | F11 | `sokuPaySourceGrant` に `matchShinsokuName` 軸 | BS39-062（062-2） | 通常の【神速】だけでなく《神速封印》・【ソウル神速】の支払い経路でも参照するため |

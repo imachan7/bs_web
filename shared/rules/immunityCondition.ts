@@ -9,6 +9,7 @@ import { countSpiritsWeighted } from "./bp"
 import { spiritHasKeywordOrLabel } from "./keywordState"
 import { instHasCost } from "./level"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
+import { fieldCandidates, matchesTarget } from "./targetFilter"
 
 export function immunityGrantConditionMet(
     board: Board,
@@ -43,6 +44,8 @@ export function immunityGrantConditionMet(
             card(source.cardId).type,
         )
         return matchCount >= count
+    } else if ("ownSpiritMatches" in cond) {
+        return fieldCandidates(player, cond.ownSpiritMatches).some((s) => matchesTarget(board, ownerPid, s, cond.ownSpiritMatches))
     }
     const _exhaustive: never = cond
     return unknownCondition("immunityGrant", _exhaustive)

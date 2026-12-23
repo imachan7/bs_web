@@ -18,10 +18,12 @@ import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost } from "../../../../shared/rules/level"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
-import { detachBraveByEffect, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
+import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
+import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
 import { withBounceBraveCantRemain } from "../bounce"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
+import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kourin"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
@@ -210,17 +212,35 @@ export function opponentBraveHosts(player: GameState["players"][PlayerId], hostK
     ]
 }
 
-// 相手の合体スピリットのブレイヴ1つを手札に戻す。ホストは場に残る（BS22-034 Lv2）。
-// 2つ以上いるときは戻す側の使用者が選ぶ。ブレイヴ個々の耐性は見ない（removeOneOfAnyType と同じ）
+// 相手の合体スピリット（hostKinds 指定時はアルティメットも含む）のブレイヴを手札に戻す。ホストは場に残る（BS22-034 Lv2・BS39-RV015）。
+// all:true はすべての合体ブレイヴを既存の returnCombinedBraveToHand で1つずつ戻す。2つ以上いるときの単体指定は戻す側の使用者が選ぶ
 function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
     const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
     const oppPlayer = state.players[opp]
     const battlingIds = state.battle ? [state.battle.attackerInstanceId, state.battle.blockerInstanceId] : []
+    const scope = action.all ? "area" : "targeted"
     const pairs = opponentBraveHosts(oppPlayer, action.hostKinds)
         .filter((sp) => !action.battlingOnly || battlingIds.includes(sp.instanceId))
-        .flatMap((host) => bravesOf(oppPlayer, host).map((brave) => ({ host, brave })))
+        .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", scope).map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
         log(state, `${sourceName}：手札に戻せる相手のブレイヴがいなかった。`)
+        return
+    }
+    if (action.all) {
+        const moved: string[] = []
+        for (const { host, brave } of pairs) {
+            const passed = gateBraveTargets(ctx, opp, host, [brave], "bounce", scope, action)
+            if (passed === null) return
+            if (passed.length === 0) continue
+            const denied = bounceDenial(state, opp, brave, "hand")
+            if (denied) {
+                log(state, `${sourceName}：${getCard(brave.cardId).name}は${denied}ため手札に戻らなかった。`)
+                continue
+            }
+            returnCombinedBraveToHand(state, opp, host, brave)
+            moved.push(brave.cardId)
+        }
+        recordMoved(state, moved)
         return
     }
     let chosen = targetInstanceId !== undefined ? pairs.find((p) => p.brave.instanceId === targetInstanceId) : undefined
@@ -231,28 +251,47 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
         }
         chosen = pairs[0]!
     }
+    const passed = gateBraveTargets(ctx, opp, chosen.host, [chosen.brave], "bounce", scope, action)
+    if (passed === null || passed.length === 0) return
+    const denied = bounceDenial(state, opp, chosen.brave, "hand")
+    if (denied) {
+        log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ため手札に戻らなかった。`)
+        return
+    }
     returnCombinedBraveToHand(state, opp, chosen.host, chosen.brave)
     recordMoved(state, [chosen.brave.cardId])
 }
 
-// 相手の合体スピリットのブレイヴ1つをデッキの一番上に戻す（returnOpponentBrave のデッキ上版。BS24-039）
-function returnOpponentBraveToDeckTop(ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void {
+// 相手の合体スピリットのブレイヴ1つをデッキの上／下に戻す（returnOpponentBrave のデッキ版。
+// 上＝BS24-039、下＝BSC28-CP02-2）。耐性・戻し拒否の入口は手札版と同じ
+function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom" }>): void {
     const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
     const oppPlayer = state.players[opp]
-    const pairs = opponentBraveHosts(oppPlayer, action.hostKinds).flatMap((host) => bravesOf(oppPlayer, host).map((brave) => ({ host, brave })))
+    const posLabel = action.to === "deckTop" ? "上" : "下"
+    const hostKinds = action.to === "deckTop" ? action.hostKinds : undefined
+    const pairs = opponentBraveHosts(oppPlayer, hostKinds)
+        .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", "targeted").map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
-        log(state, `${sourceName}：デッキの上に戻せる相手のブレイヴがいなかった。`)
+        log(state, `${sourceName}：デッキの${posLabel}に戻せる相手のブレイヴがいなかった。`)
         return
     }
     let chosen = targetInstanceId !== undefined ? pairs.find((p) => p.brave.instanceId === targetInstanceId) : undefined
     if (!chosen) {
         if (state.interactiveTargets && pairs.length >= 2) {
-            requestChoice(state, owner, `${sourceName}：デッキの上に戻す相手のブレイヴを選んでください`, pairs.map((p) => p.brave.instanceId), false, { type: "return", to: "deckTop", target: "opponentBrave", ...(action.hostKinds ? { hostKinds: action.hostKinds } : {}) }, self)
+            requestChoice(state, owner, `${sourceName}：デッキの${posLabel}に戻す相手のブレイヴを選んでください`, pairs.map((p) => p.brave.instanceId), false, action, self)
             return
         }
         chosen = pairs[0]!
     }
-    returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave)
+    const passed = gateBraveTargets(ctx, opp, chosen.host, [chosen.brave], "bounce", "targeted", action)
+    if (passed === null || passed.length === 0) return
+    const denied = bounceDenial(state, opp, chosen.brave, action.to)
+    if (denied) {
+        log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ためデッキの${posLabel}に戻らなかった。`)
+        return
+    }
+    if (action.to === "deckTop") returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave)
+    else returnCombinedBraveToDeckBottom(state, opp, chosen.host, chosen.brave)
     recordMoved(state, [chosen.brave.cardId])
 }
 
@@ -281,6 +320,15 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             returnToHandNexusOrSpirit(ctx, action)
             return
         }
+        if (action.target === "opponentBrave") {
+            const bounceDenied = handGainDenial(state, { pid: opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
+            if (bounceDenied) {
+                log(state, `${sourceName}：${bounceDenied}ため発動しなかった。`)
+                return
+            }
+            returnOpponentBrave(ctx, action)
+            return
+        }
         if (action.all) {
             returnAllTargetsToHand(ctx, { side: action.anySide ? "both" : "opponent", ...(action.filter ? { filter: action.filter } : {}) }, action)
             return
@@ -293,10 +341,6 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         }
         if (action.costBudget !== undefined || action.budget !== undefined) {
             returnToHandByBudget(ctx, action)
-            return
-        }
-        if (action.target === "opponentBrave") {
-            returnOpponentBrave(ctx, action)
             return
         }
         if (action.target === "ownBrave") {
@@ -907,9 +951,9 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 }
 
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeckTop(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
+    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
 type DeckBottomReturn = Extract<EffectAction, { type: "return"; to: "deckBottom" }>
 
@@ -1089,8 +1133,9 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         for (const id of passed) {
             const found = findSpiritAny(state, id)
             if (!found) continue
-            markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)
-            moved.push(found.inst.cardId)
+            if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)) {
+                moved.push(found.inst.cardId)
+            }
         }
         flushBounces(state, passed)
         recordMoved(state, moved)
@@ -1254,11 +1299,12 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                 const braveIdx = player.field.combinedBraves.indexOf(card)
                 if (braveIdx >= 0) player.field.combinedBraves.splice(braveIdx, 1)
                 delete card.waiting
+                const kourinOrigins = takeKourinOrigins(card)
                 if (card === self && redirected) {
-                    player.deck.push(card.cardId)
+                    returnCardsToDeckWithOrder(state, owner, owner, [card.cardId, ...kourinOrigins], false)
                     log(state, `${getCard(card.cardId).name}はデッキの一番下に戻った。`)
                 } else {
-                    player.hand.push(card.cardId)
+                    player.hand.push(card.cardId, ...kourinOrigins)
                     handGained += 1
                     log(state, `${getCard(card.cardId).name}は手札に戻った。`)
                 }
@@ -1288,8 +1334,8 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
                 detachBravesOnLeave(state, owner, self, false, "deckTop")
             }
             delete self.waiting
-            player.deck.unshift(self.cardId)
-            onDeckInsertAt(player, 0, 1)
+            const kourinOrigins = takeKourinOrigins(self)
+            returnCardsToDeckWithOrder(state, owner, owner, [self.cardId, ...kourinOrigins], true)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
             return
         }

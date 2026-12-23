@@ -28,6 +28,7 @@ import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
 import { checkRegulation, isNoRegulation, regulationLabel, regulationProblems, type Regulation } from "../../shared/rules/regulation"
 import { currentRegulation, installRegulationUi, setBanlistApiData } from "./ui/regulation"
+import { hideKourinOriginsModal, showKourinOriginsModal } from "./ui/kourinOriginsModal"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
 interface SocketLike {
@@ -132,7 +133,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, kourinSelect: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 type TrashTab = "mine" | "opp" | "myExcluded" | "oppExcluded"
 let activeTrashTab: TrashTab = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
@@ -651,6 +652,8 @@ onGame("state", (v: GameView) => {
     ui.altSummonSelect = null // 代替召喚の方法選択もリセット
     ui.battleSwapSummon = null // 入れ替え召喚の対象選択もリセット
     ui.combineBrave = null // 合体・交換の対象選択もリセット
+    ui.kourinSelect = null // 《煌臨》の対象選択もリセット
+    hideKourinOriginsModal()
     // 効果による召喚・配置は、置く数の選択も含めて手札からの召喚と同じ2段の支払い画面で開く
     openEffectSummonScreen(v)
     rerender()
@@ -1169,7 +1172,23 @@ async function init(): Promise<void> {
     }
 
     byId("my-spirits").addEventListener("click", (e) => {
+        const kourinBadge = closestData(e, "data-kourin-origins")
+        if (kourinBadge && view) {
+            showKourinOriginsModal(view, String(kourinBadge.dataset.kourinOrigins))
+            return
+        }
         if (cardButtonAction(e.target as HTMLElement)) return
+        // 《煌臨》の対象選択中：候補のスピリットをクリックすると煌臨する
+        if (ui.kourinSelect !== null) {
+            const card = closestData(e, "data-instance-id")
+            const targetInstanceId = card ? String(card.dataset.instanceId) : ""
+            if (ui.kourinSelect.candidateIds.includes(targetInstanceId)) {
+                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId })
+            }
+            ui.kourinSelect = null
+            rerender()
+            return
+        }
         // 合体先の選択中：候補のスピリットをクリックすると合体する
         if (ui.combineBrave !== null) {
             const card = closestData(e, "data-instance-id")
@@ -1196,6 +1215,11 @@ async function init(): Promise<void> {
     })
 
     byId("opp-spirits").addEventListener("click", (e) => {
+        const kourinBadge = closestData(e, "data-kourin-origins")
+        if (kourinBadge && view) {
+            showKourinOriginsModal(view, String(kourinBadge.dataset.kourinOrigins))
+            return
+        }
         const el = closestData(e, "data-instance-id")
         if (el) onOppSpiritClick(String(el.dataset.instanceId))
     })
@@ -1329,6 +1353,21 @@ async function init(): Promise<void> {
             rerender()
         })
     }
+    // BS08ビクティム（handDiscard）：支払いの欄を開く前の手札破棄選択の確定・中止
+    byId("choice-options").addEventListener("click", (e) => {
+        if (closestData(e, "data-extra-discard-done")) {
+            const pick = ui.extraDiscardPick
+            if (!pick || pick.optional !== true) return
+            ui.extraDiscardPick = null
+            pick.resume(pick.picked)
+            return
+        }
+        if (closestData(e, "data-extra-discard-cancel")) {
+            if (!ui.extraDiscardPick) return
+            ui.extraDiscardPick = null
+            rerender()
+        }
+    })
     byId("btn-cancel-target").addEventListener("click", () => {
         ui.targeting = null
         ui.awakenTarget = null
@@ -1339,6 +1378,7 @@ async function init(): Promise<void> {
         ui.braveSummonSelect = null
         ui.altSummonSelect = null
         ui.combineBrave = null
+        ui.kourinSelect = null
         ui.exReductionSelect = null
         ui.soulCoreOnlySelect = null
         ui.extraDiscardPick = null
@@ -1480,6 +1520,7 @@ async function init(): Promise<void> {
                 ui.targeting = null
                 ui.awakenTarget = null
                 ui.combineBrave = null
+                ui.kourinSelect = null
                 ui.paying = { handIndex: -1, forMeisai: { option, cardId: meisai.cardId, need: meisai.need, ...(meisai.effectCost ? { effectCost: true as const } : {}) }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
                 initStagedPay(view, ui.paying)
                 rerender()

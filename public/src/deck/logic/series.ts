@@ -222,12 +222,16 @@ export const SERIES_ROWS = ["通常弾", "デッキ", "BSC", "プロモ"] as con
 export type SeriesRow = (typeof SERIES_ROWS)[number]
 export interface SeriesEra { heading: string; items: { value: string; text: string; row: SeriesRow }[] }
 
+// 表の最後の編より後のプロモは弾の名前を持たないので、編の名前をここに書く（PB14-X01 シーズグローリーだけ）
+const LATE_PROMO_HEADING: Record<string, string> = { PB: "真・転醒編" }
+
 function eraHeadingOf(value: string): string {
     const promo = /@(\d*)$/.exec(value)
     const idx = promo ? (promo[1] === "" ? null : Number(promo[1])) : eraIndexOfSeries(value)
     if (idx === null) return OTHER_ERA_LABEL
     if (idx !== AFTER_ERA_INDEX) return ERAS[idx]!.heading
     // deckEra.ts の表にまだ無い編は、弾の名前（「煌臨編 第1章」など）から分ける
+    if (promo) return LATE_PROMO_HEADING[value.split("@")[0]!] ?? AFTER_ERA_LABEL
     return /^(.+?編)[: ]/.exec(seriesLabel(value))?.[1] ?? AFTER_ERA_LABEL
 }
 

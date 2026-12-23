@@ -28,6 +28,7 @@ import {
 } from "../../../shared/rules"
 import { braveLevelOf, combinedBraveEntryOk } from "../../../shared/rules/level"
 import { braveCombineCandidates, braveExchangeMode } from "../../../shared/summon"
+import { handUseDenialKey } from "../../../shared/rules/handUsage"
 import { combinedGateOk } from "../../../shared/rules/effectStop"
 import type { AiMove } from "./legalMoves"
 import { anyNode, tagsOfAction } from "./moveTags"
@@ -297,7 +298,11 @@ function canPlayAnotherHandCardAfter(
         if (i === excludeHandIndex) continue
         const other = getCard(hand[i]!)
         if (other.type === "magic") continue
-        if (other.type === "ultimate" && view.summonConditionUnmet?.includes(other.cardId) && playedCard.type !== "spirit") {
+        if (
+            other.type === "ultimate" &&
+            view.handUseDenials?.[handUseDenialKey("hand", i, { kind: "summon", mode: { kind: "normal" } })] &&
+            playedCard.type !== "spirit"
+        ) {
             continue
         }
         let cost = effectiveCost(view, me, other)

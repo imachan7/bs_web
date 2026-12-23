@@ -3943,7 +3943,9 @@
     "effects": [
       {
         "id": "BS12-056-e1",
-        "kind": "freeSummonFromHandOnLifeDamaged",
+        "kind": "freeSummonFromHand",
+        "event": "ownLifeLost",
+        "cause": "opponentSpirit",
         "levels": null,
         "condition": {
           "ownLifeAtMost": 3
@@ -5032,7 +5034,13 @@
         "turn": "opponent",
         "constraint": {
           "type": "summonLimitByEffectForOpponent",
-          "limit": 1
+          "limit": 1,
+          "from": [
+            "hand"
+          ],
+          "kinds": [
+            "spirit"
+          ]
         }
       }
     ]

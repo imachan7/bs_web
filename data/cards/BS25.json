@@ -5541,6 +5541,9 @@
     "id": "BS25-063-e1",
     "kind": "freeSummonFromHandOnOwnSummoned",
     "when": "shoraiSummoned",
+    "zones": [
+     "hand"
+    ],
     "levels": null
    },
    {
@@ -6880,6 +6883,7 @@
      "content": [
       {
        "type": "symbolSet",
+       "scope": "all",
        "count": 0
       }
      ],

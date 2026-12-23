@@ -3,7 +3,7 @@ import type { GameView, PaySource } from "../../../server/src/type"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
 import { payingAltPay, payingOppReserveMax, spendableNormals } from "./paying"
-import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
+import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
 import { magicRequiresSoulCore, sendPlay } from "./play"
@@ -186,6 +186,7 @@ export function submitPaying(): void {
         // 相手リザーブ払い（BS36-016-2）：使える場面では0も明示する（省略だとサーバーが不足分を自動充当する）
         payingOppReserveMax(view, pay) > 0 || (pay.oppReserveCores ?? 0) > 0 ? (pay.oppReserveCores ?? 0) : undefined,
         pay.mode,
+        pay.preludeTargets?.filter((t) => t.instanceIds.length > 0),
         pay.extraDiscardHandIndices && pay.extraDiscardHandIndices.length > 0 ? pay.extraDiscardHandIndices : undefined,
     )
     ui.paying = null
@@ -201,22 +202,6 @@ export function changeAltPay(delta: number): void {
         ui.paying.millPay = ui.paying.millPay > 0 ? 0 : alt.max
     } else if (alt.kind === "handDiscard" && delta < 0) {
         ui.paying.discardHandIndices.pop()
-    }
-    rerender()
-}
-
-// 支払いモード中に、手札1枚を「破棄して払う」対象として選ぶ／外す（BS08ビクティム）
-export function toggleDiscardPay(handIndex: number): void {
-    if (!view || !ui.paying) return
-    const pay = ui.paying
-    if (pay.fromTegamoto !== true && handIndex === pay.handIndex) return // 召喚するカード自身は破棄に使えない
-    const alt = payingAltPay(view, pay)
-    if (alt.kind !== "handDiscard") return
-    const at = pay.discardHandIndices.indexOf(handIndex)
-    if (at !== -1) {
-        pay.discardHandIndices.splice(at, 1)
-    } else if (pay.discardHandIndices.length < alt.max) {
-        pay.discardHandIndices.push(handIndex)
     }
     rerender()
 }
@@ -334,7 +319,7 @@ export function assignPayCore(instanceId: string): void {
     const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId, flashZone)
     const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId, flashZone)
     if (payableIds !== null && !payableIds.has(instanceId)) return
-    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return
+    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0 && !sokuPayableInstanceIds(view, view.you, "shinsokuName").has(instanceId)) return
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
     const isMagicUse = pay.asMagic === true || card.type === "magic"

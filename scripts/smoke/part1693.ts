@@ -20,7 +20,10 @@ const PALACE = "SD34-011" // 紫水晶の古宮殿（紫・ネクサス・Lv2=2�
 const NEEDLE = "SD34-001" // クリスタニードル（紫・コスト0・『相手によるこのスピリットの消滅/破壊時』相手ネクサス破壊）
 const DRAIN = "SD34-013" // ナイトメアドレイン（【バースト：相手による自分のスピリット/アルティメット破壊後】）
 const SHAZU = "BS01-036" // シャ・ズー（紫・『このスピリットの破壊時』）
+const MOUSE = "BS38-036" // 丙の道化トラペイズマウス（黄・『相手によるこのスピリットの消滅/破壊時』漂精を無償召喚）
 const FAIRY = "BS01-083" // ラビクリスタ（白・漂精）
+const PEGASIDA = "BS38-RV018" // 天星馬ペガシーダ（黄・破壊時①神皇無償召喚／Lv2破壊時②3枚ドロー）
+const MAUCHU = "BS38-X05" // 子の十二神皇マウチュー（黄・神皇・Lv1=1コア・Lv2=2コア）
 const SOKOKIDAN = "BS14-091" // 双光気弾（【バースト：相手による自分のスピリット破壊後】2枚ドロー）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 const NEXUS = "BS01-101" // 古龍の縄張り（赤・ネクサス）
@@ -36,7 +39,10 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(NEEDLE).name === "クリスタニードル" && getCard(NEEDLE).effect.includes("相手によるこのスピリットの消滅/破壊時"), "NEEDLEは相手による消滅/破壊時持ち")
     assert(getCard(DRAIN).name === "ナイトメアドレイン" && getCard(DRAIN).effect.includes("破壊後"), "DRAINは破壊後バースト")
     assert(getCard(SHAZU).name === "シャ・ズー" && getCard(SHAZU).effect.includes("このスピリットの破壊時"), "SHAZUはこのスピリットの破壊時持ち")
+    assert(getCard(MOUSE).name === "丙の道化トラペイズマウス" && getCard(MOUSE).effect.includes("相手によるこのスピリットの消滅/破壊時"), "MOUSEは相手による消滅/破壊時召喚持ち")
     assert(getCard(FAIRY).name === "ラビクリスタ" && getCard(FAIRY).family.includes("漂精"), "FAIRYは漂精スピリット")
+    assert(getCard(PEGASIDA).name === "天星馬ペガシーダ" && getCard(PEGASIDA).effects.filter((e) => e.kind === "triggered" && e.trigger === "onDestroy").length === 2, "PEGASIDAは破壊時効果を2つ持つ")
+    assert(getCard(MAUCHU).name === "子の十二神皇マウチュー" && getCard(MAUCHU).family.includes("神皇"), "MAUCHUは神皇スピリット")
     assert(getCard(SOKOKIDAN).name === "双光気弾" && getCard(SOKOKIDAN).effect.includes("相手による自分のスピリット破壊後"), "SOKOKIDANは破壊後バースト")
     assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).effect === "", "VANILLAはバニラ")
     assert(getCard(NEXUS).name === "古龍の縄張り" && getCard(NEXUS).type === "nexus", "NEXUSはネクサス")
@@ -257,7 +263,192 @@ console.log("=== 9. N1 動かない：『このスピリットの破壊時』（
     assert(!s2.players.p2.hand.includes(NEEDLE), "手札には戻らない")
 }
 
-// 場面10〜12（破壊待機→消滅待機の切り替え）は BS38 のカードを借りるので、main では抜く。まとめ用ブランチに残っている（2026-12-20）
+console.log("=== 10. N1 動く（破壊待機→解決途中でコア0になり消滅待機へ切り替わり）：印を引き継いで手札に戻る（CONFIRMED_RULES 19行目） ===")
+{
+    const s = game("n1-destroy-to-vanish", true)
+    const attacker = putSpirit(s, "p1", BASKARL, 1) // Lv1 BP7000
+    putNexus(s, "p2", PALACE, 2) // Lv2
+    const mouse = putSpirit(s, "p2", MOUSE, 1) // BP1000・コア1
+    s.players.p2.reserve = 0
+    s.players.p2.hand = [FAIRY]
+    assert(handleAction(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "アタック")
+    toBlockWindow(s)
+    assert(handleAction(s, "p2", { type: "block", instanceId: mouse.instanceId }) === null, "トラペイズマウスでブロック")
+    assert(handleAction(s, "p2", { type: "pass" }) === null, "防御側パス")
+    assert(handleAction(s, "p1", { type: "pass" }) === null, "攻撃側パス")
+    for (let i = 0; i < 8 && s.pendingChoice; i++) {
+        const pc = s.pendingChoice
+        if (pc.kind === "card") {
+            const idx = pc.cardIndices?.[0]
+            if (idx === undefined) throw new Error("召喚候補のカードインデックスがない")
+            assert(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: idx }) === null, `召喚するカードを選ぶ（index=${idx}）`)
+        } else if (pc.candidates.includes(mouse.instanceId)) {
+            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: mouse.instanceId }) === null, "マウスを選ぶ")
+        } else if (pc.candidates.length > 0 && pc.candidates[0] !== undefined) {
+            const first = pc.candidates[0]
+            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: first }) === null, `候補を選ぶ（${pc.kind}:${first}）`)
+        } else if (pc.options && pc.options.length > 0) {
+            const pick = pc.options.find((o) => o.includes("ラビクリスタ")) ?? pc.options[0]
+            if (pick === undefined) throw new Error("選択肢が空")
+            if (pick === "コア1個（Lv1）") {
+                assert(handleAction(s, pc.pid, { type: "resolveChoice", option: pick, paySources: [{ instanceId: mouse.instanceId, count: 1 }] }) === null, "破壊待機マウスのコア1個を召喚コアに支払う")
+            } else {
+                assert(handleAction(s, pc.pid, { type: "resolveChoice", option: pick }) === null, `選択に答える（${pick}）`)
+            }
+        } else {
+            throw new Error(`未処理の pendingChoice: ${JSON.stringify({ kind: pc.kind, prompt: pc.prompt, candidates: pc.candidates, options: pc.options, cardIndices: pc.cardIndices })}`)
+        }
+    }
+    assert(s.log.some((line) => line.includes("丙の道化トラペイズマウスはコアがなくなり、消滅した。")), `破壊待機から消滅待機に切り替わった（log=${s.log.slice(-6).join(" | ")}）`)
+    assert(s.players.p2.field.spirits.some((sp) => sp.cardId === FAIRY), "ラビクリスタが場に出た")
+    assert(s.players.p2.hand.includes(MOUSE), "消滅待機に切り替わってもN1の印を引き継いで手札に戻る")
+    assert(!s.players.p2.trashCards.includes(MOUSE), "トラッシュには行かない")
+}
+
+console.log("=== 11. 破壊待機→消滅待機（未解決の同じスピリットの『破壊時』）：動く／動かない（CONFIRMED_RULES 19行目） ===")
+{
+    // 動く（対照）：リザーブから支払ってペガシーダのコアを残すと、2つ目のLv2破壊時効果（3枚ドロー）が発揮する
+    const sOk = game("destroy-to-vanish-second-ondestroy-ok", true)
+    const attackerOk = putSpirit(sOk, "p1", BASKARL, 1) // Lv1 BP7000
+    const pegasidaOk = putSpirit(sOk, "p2", PEGASIDA, 2) // Lv2 BP6000
+    sOk.players.p2.reserve = 1
+    sOk.players.p2.hand = [MAUCHU]
+    sOk.players.p2.deck = [VANILLA, VANILLA, VANILLA, VANILLA]
+    assert(handleAction(sOk, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
+    assert(handleAction(sOk, "p1", { type: "attack", instanceId: attackerOk.instanceId }) === null, "アタック")
+    toBlockWindow(sOk)
+    assert(handleAction(sOk, "p2", { type: "block", instanceId: pegasidaOk.instanceId }) === null, "ペガシーダでブロック")
+    assert(handleAction(sOk, "p2", { type: "pass" }) === null, "防御側パス")
+    assert(handleAction(sOk, "p1", { type: "pass" }) === null, "攻撃側パス")
+    for (let i = 0; i < 10 && sOk.pendingChoice; i++) {
+        const pc = sOk.pendingChoice
+        if (pc.kind === "card") {
+            const idx = pc.cardIndices?.[0]
+            if (idx === undefined) throw new Error("召喚候補がない")
+            assert(handleAction(sOk, pc.pid, { type: "resolveChoice", cardIndex: idx }) === null, "マウチューを選ぶ")
+        } else if (pc.options && pc.options.length > 0) {
+            const pick = pc.options.find((o) => o === "発動する" || o === "はい" || o.includes("マウチュー") || o === "コア1個（Lv1）") ?? pc.options[0]
+            if (pick === undefined) throw new Error("選択肢が空")
+            if (pick === "コア1個（Lv1）") {
+                assert(handleAction(sOk, pc.pid, { type: "resolveChoice", option: pick }) === null, "リザーブから1個払う")
+            } else {
+                assert(handleAction(sOk, pc.pid, { type: "resolveChoice", option: pick }) === null, `選択に答える（${pick}）`)
+            }
+        } else {
+            throw new Error(`未処理の pendingChoice: ${JSON.stringify({ kind: pc.kind, prompt: pc.prompt, options: pc.options })}`)
+        }
+    }
+    assert(sOk.players.p2.field.spirits.some((sp) => sp.cardId === MAUCHU), "対照：マウチューが召喚された")
+    assert(sOk.players.p2.hand.length === 3, `対照：破壊待機のままなので2つ目のLv2破壊時（3枚ドロー）が発揮した（hand=${sOk.players.p2.hand.length}）`)
+
+    // 動かない：1つ目の破壊時効果の召喚コアをペガシーダ自身の2個で払って消滅待機に変わると、2つ目の破壊時効果（3枚ドロー）は発揮しない
+    const sNg = game("destroy-to-vanish-second-ondestroy-ng", true)
+    const attackerNg = putSpirit(sNg, "p1", BASKARL, 1) // Lv1 BP7000
+    const pegasidaNg = putSpirit(sNg, "p2", PEGASIDA, 2) // Lv2 BP6000・コア2
+    sNg.players.p2.reserve = 0
+    sNg.players.p2.hand = [MAUCHU]
+    sNg.players.p2.deck = [VANILLA, VANILLA, VANILLA, VANILLA]
+    assert(handleAction(sNg, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
+    assert(handleAction(sNg, "p1", { type: "attack", instanceId: attackerNg.instanceId }) === null, "アタック")
+    toBlockWindow(sNg)
+    assert(handleAction(sNg, "p2", { type: "block", instanceId: pegasidaNg.instanceId }) === null, "ペガシーダでブロック")
+    assert(handleAction(sNg, "p2", { type: "pass" }) === null, "防御側パス")
+    assert(handleAction(sNg, "p1", { type: "pass" }) === null, "攻撃側パス")
+    for (let i = 0; i < 10 && sNg.pendingChoice; i++) {
+        const pc = sNg.pendingChoice
+        if (pc.kind === "card") {
+            const idx = pc.cardIndices?.[0]
+            if (idx === undefined) throw new Error("召喚候補がない")
+            assert(handleAction(sNg, pc.pid, { type: "resolveChoice", cardIndex: idx }) === null, "マウチューを選ぶ")
+        } else if (pc.options && pc.options.length > 0) {
+            const pick = pc.options.find((o) => o === "発動する" || o === "はい" || o.includes("マウチュー") || o === "コア2個（Lv2）") ?? pc.options[0]
+            if (pick === undefined) throw new Error("選択肢が空")
+            if (pick === "コア2個（Lv2）") {
+                assert(handleAction(sNg, pc.pid, { type: "resolveChoice", option: pick, paySources: [{ instanceId: pegasidaNg.instanceId, count: 2 }] }) === null, "破壊待機ペガシーダのコア2個を払って0個にする")
+            } else {
+                assert(handleAction(sNg, pc.pid, { type: "resolveChoice", option: pick }) === null, `選択に答える（${pick}）`)
+            }
+        } else {
+            throw new Error(`未処理の pendingChoice: ${JSON.stringify({ kind: pc.kind, prompt: pc.prompt, options: pc.options })}`)
+        }
+    }
+    assert(sNg.log.some((line) => line.includes("天星馬ペガシーダはコアがなくなり、消滅した。")), `消滅待機へ切り替わった（log=${sNg.log.slice(-6).join(" | ")}）`)
+    assert(sNg.players.p2.field.spirits.some((sp) => sp.cardId === MAUCHU), "1つ目の効果でマウチューが召喚された")
+    assert(sNg.players.p2.hand.length === 0, `消滅待機に変わったため未解決の2つ目の破壊時効果（3枚ドロー）は発揮しない（hand=${sNg.players.p2.hand.length}）`)
+}
+
+console.log("=== 12. 破壊待機→消滅待機（破壊後バースト）：動く／動かない（CONFIRMED_RULES 19行目） ===")
+{
+    // 動く（対照）：リザーブから支払って破壊待機のままトラッシュへ行けば破壊後バースト（双光気弾）が発動する
+    const sOk = game("destroy-to-vanish-burst-ok", true)
+    const attackerOk = putSpirit(sOk, "p1", BASKARL, 1) // Lv1 BP7000
+    const mouseOk = putSpirit(sOk, "p2", MOUSE, 1) // BP1000・コア1
+    sOk.players.p2.reserve = 1
+    sOk.players.p2.hand = [FAIRY]
+    sOk.players.p2.deck = [VANILLA, VANILLA, VANILLA]
+    placeBurst(sOk, "p2", SOKOKIDAN)
+    assert(handleAction(sOk, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
+    assert(handleAction(sOk, "p1", { type: "attack", instanceId: attackerOk.instanceId }) === null, "アタック")
+    toBlockWindow(sOk)
+    assert(handleAction(sOk, "p2", { type: "block", instanceId: mouseOk.instanceId }) === null, "マウスでブロック")
+    assert(handleAction(sOk, "p2", { type: "pass" }) === null, "防御側パス")
+    assert(handleAction(sOk, "p1", { type: "pass" }) === null, "攻撃側パス")
+    let burstOfferedOk = false
+    for (let i = 0; i < 10 && sOk.pendingChoice; i++) {
+        const pc = sOk.pendingChoice
+        if (pc.prompt.includes("バースト")) burstOfferedOk = true
+        if (pc.kind === "card") {
+            const idx = pc.cardIndices?.[0]
+            if (idx === undefined) throw new Error("召喚候補がない")
+            assert(handleAction(sOk, pc.pid, { type: "resolveChoice", cardIndex: idx }) === null, "ラビクリスタを選ぶ")
+        } else if (pc.options && pc.options.length > 0) {
+            const pick = pc.options.find((o) => o === "発動する" || o === "はい" || o.includes("ラビクリスタ") || o === "コア1個（Lv1）") ?? pc.options[0]
+            if (pick === undefined) throw new Error("選択肢が空")
+            assert(handleAction(sOk, pc.pid, { type: "resolveChoice", option: pick }) === null, `選択に答える（${pick}）`)
+        } else {
+            throw new Error(`未処理の pendingChoice: ${JSON.stringify({ kind: pc.kind, prompt: pc.prompt, options: pc.options })}`)
+        }
+    }
+    assert(burstOfferedOk && sOk.players.p2.burst === null && sOk.players.p2.hand.length === 2, `対照：破壊待機のままなので双光気弾が発動して2枚ドローした（offered=${burstOfferedOk}, burst=${sOk.players.p2.burst}, hand=${sOk.players.p2.hand.length}）`)
+
+    // 動かない：解決途中でマウスのコアを払って0個になり消滅待機へ変わると、破壊後バースト（双光気弾）は発動できない
+    const sNg = game("destroy-to-vanish-burst-ng", true)
+    const attackerNg = putSpirit(sNg, "p1", BASKARL, 1) // Lv1 BP7000
+    const mouseNg = putSpirit(sNg, "p2", MOUSE, 1) // BP1000・コア1
+    sNg.players.p2.reserve = 0
+    sNg.players.p2.hand = [FAIRY]
+    sNg.players.p2.deck = [VANILLA, VANILLA, VANILLA]
+    placeBurst(sNg, "p2", SOKOKIDAN)
+    assert(handleAction(sNg, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
+    assert(handleAction(sNg, "p1", { type: "attack", instanceId: attackerNg.instanceId }) === null, "アタック")
+    toBlockWindow(sNg)
+    assert(handleAction(sNg, "p2", { type: "block", instanceId: mouseNg.instanceId }) === null, "マウスでブロック")
+    assert(handleAction(sNg, "p2", { type: "pass" }) === null, "防御側パス")
+    assert(handleAction(sNg, "p1", { type: "pass" }) === null, "攻撃側パス")
+    let burstOfferedNg = false
+    for (let i = 0; i < 10 && sNg.pendingChoice; i++) {
+        const pc = sNg.pendingChoice
+        if (pc.prompt.includes("バースト")) burstOfferedNg = true
+        if (pc.kind === "card") {
+            const idx = pc.cardIndices?.[0]
+            if (idx === undefined) throw new Error("召喚候補がない")
+            assert(handleAction(sNg, pc.pid, { type: "resolveChoice", cardIndex: idx }) === null, "ラビクリスタを選ぶ")
+        } else if (pc.options && pc.options.length > 0) {
+            const pick = pc.options.find((o) => o === "発動する" || o === "はい" || o.includes("ラビクリスタ") || o === "コア1個（Lv1）") ?? pc.options[0]
+            if (pick === undefined) throw new Error("選択肢が空")
+            if (pick === "コア1個（Lv1）") {
+                assert(handleAction(sNg, pc.pid, { type: "resolveChoice", option: pick, paySources: [{ instanceId: mouseNg.instanceId, count: 1 }] }) === null, "破壊待機マウスのコア1個を払って0個にする")
+            } else {
+                assert(handleAction(sNg, pc.pid, { type: "resolveChoice", option: pick }) === null, `選択に答える（${pick}）`)
+            }
+        } else {
+            throw new Error(`未処理の pendingChoice: ${JSON.stringify({ kind: pc.kind, prompt: pc.prompt, options: pc.options })}`)
+        }
+    }
+    assert(sNg.log.some((line) => line.includes("丙の道化トラペイズマウスはコアがなくなり、消滅した。")), `消滅待機へ切り替わった（log=${sNg.log.slice(-6).join(" | ")}）`)
+    assert(!burstOfferedNg && sNg.players.p2.burst === SOKOKIDAN && sNg.players.p2.hand.length === 0, `消滅待機へ変わったため破壊後バーストは発動しない（offered=${burstOfferedNg}, burst=${sNg.players.p2.burst}, hand=${sNg.players.p2.hand.length}）`)
+}
 
 console.log("=== ダークネスワイバーン（SD34-005-2）：合体中のアタックの間だけ色が無い ===")
 {

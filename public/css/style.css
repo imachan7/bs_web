@@ -1952,7 +1952,7 @@ button:active {
     color: #fff;
 }
 
-/* 状態の札（CARD_UI.md §2：発動中・疲労不可・アタック不可・スピリット化中・六天）。
+/* 状態の札（CARD_UI.md §2：発動中・疲労不可・アタック不可・スピリット化中・六天・煌臨元）。
    PC はカードの左下に1列で並べ、Lv・BP・コア数・シンボル・ソウルコアの印と重ねない */
 .state-badges {
     position: absolute;
@@ -1997,6 +1997,12 @@ button:active {
 .state-badge.state-rokuten {
     background: #e6a635;
     color: #000;
+}
+.state-badge.state-kourin {
+    background: #b45309;
+    color: #fff;
+    cursor: pointer;
+    pointer-events: auto;
 }
 .state-badge.state-more {
     background: rgba(15, 23, 42, 0.92);
@@ -3341,6 +3347,21 @@ button:active {
     border-color: var(--warning);
     color: var(--warning);
 }
+
+/* BS08ビクティム（handDiscard）：支払いの欄を開く前の手札破棄選択パネル（PC。スマホは battle-mobile.css で1行の帯にする） */
+#choice-options .hand-pick-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: var(--bg-panel);
+    border: 1px solid #444;
+    border-radius: 8px;
+}
+#choice-options .hand-pick-bar .pay-bar-counts { font-size: 13px; font-weight: 600; }
+#choice-options .hand-pick-bar .pay-bar-note { font-size: 11px; color: #f6b26b; }
+#choice-options .hand-pick-bar .pay-bar-actions { display: flex; flex-direction: column; gap: 6px; }
+#choice-options .hand-pick-bar .pay-bar-actions > button { width: 100%; min-height: 36px; }
 
 /* 運営からのお知らせ（サーバー更新の予告など。server/src/admin.ts が送る）。消されるまで画面上部に出し続ける */
 #notice-banner {

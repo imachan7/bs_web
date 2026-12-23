@@ -82,6 +82,7 @@ const VALID_TRIGGERS = (() => {
 // 使わないため、借りる／止める器の対象にもならない。
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
     onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時"],
+    onKourin: ["煌臨時"],
     onDeploy: ["配置時"],
     onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
     onDestroy: ["破壊時", "召喚/破壊時"],
@@ -600,8 +601,10 @@ function checkCostSetEffects(
     }[]) {
         if (e.kind !== "costMod" || e.mode !== "set") continue
         for (const field of COST_SET_UNSUPPORTED) {
-            // phaseTurn は場の発生源なら entryActive が読む（2026-11-02）。手札のカード自身（scope:"self"）の枝だけが読まない
+            // phaseTurn は場の発生源なら entryActive が読む（2026-11-02）。手札のカード自身（scope:"self"）でも
+            // zones が手札／トラッシュだけなら zoneCardCostAs が読む（P16-05）。デッキ等の出どころでは読まないので、その形は落とす
             if (field === "phaseTurn" && e.scope !== "self") continue
+            if (field === "phaseTurn" && Array.isArray((e as { zones?: unknown }).zones) && ((e as { zones: unknown[] }).zones).every((z) => z === "hand" || z === "trash")) continue
             if (field in e) {
                 add(
                     c.cardId,
@@ -705,7 +708,7 @@ const FILTER_FIELD_NAMES = new Set([
     // IfCond の絞り込み
     "self", "blockedAttacker", "lastBuffed", "lastTargetMatches",
     // count（EffectCounter／AuraCounter）の絞り込み軸
-    "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits",
+    "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits", "ownDistinctNameSpirits",
     // そのほかの絞り込み欄
     "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
@@ -764,7 +767,7 @@ function checkFilterAxes(
         for (const [key, value] of Object.entries(obj)) {
             // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
             // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）
-            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter")) {
+            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -1057,13 +1060,14 @@ function checkActivatedPaySharedRange(card: CardData, allCards: CardData[], add:
         for (const summon of summons) {
             const families = summon.familyFilter === undefined ? undefined : [summon.familyFilter].flat()
             const names = summon.nameIncludes === undefined ? undefined : [summon.nameIncludes].flat()
-            const pick = summon.pick as { family?: string | string[]; team?: string | string[]; cardType?: string | string[] } | undefined
+            const pick = summon.pick as { name?: string; family?: string | string[]; team?: string | string[]; cardType?: string | string[] } | undefined
             const pickFamilies = pick?.family === undefined ? undefined : [pick.family].flat()
             const pickTeams = pick?.team === undefined ? undefined : [pick.team].flat()
             for (const cand of allCards) {
                 if (cand.summonCondition === undefined) continue
                 if (families !== undefined && !families.some((f) => cand.family.includes(f))) continue
                 if (names !== undefined && !names.some((n) => cand.name.includes(n))) continue
+                if (pick?.name !== undefined && cand.name !== pick.name) continue
                 if (pickFamilies !== undefined && !pickFamilies.some((f) => cand.family.includes(f))) continue
                 if (pickTeams !== undefined && !pickTeams.some((t) => (cand.team ?? []).includes(t))) continue
                 let unsupported = false
@@ -1147,6 +1151,9 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
             const obj = node as Record<string, unknown>
             if ("burstActivatedVia" in obj && !allowed) {
                 add(c.cardId, `${e.id ?? e.kind} の burstActivatedVia が withBurstActivatedVia の降りる範囲の外にある（burst の action の sequence／simultaneous／if／chooseActionMode の中だけ。範囲外は黙って偽になる）`)
+            }
+            if ("burstActivatedFromHand" in obj && !allowed) {
+                add(c.cardId, `${e.id ?? e.kind} の burstActivatedFromHand が withBurstActivatedFromHand の降りる範囲の外にある（burst の action の sequence／simultaneous／if／chooseActionMode の中だけ。範囲外は黙って偽になる）`)
             }
             for (const [key, value] of Object.entries(obj)) {
                 let child = false
@@ -1426,6 +1433,9 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     const when = (obj.when ?? {}) as Record<string, unknown>
                     if (Object.keys(when).length > 0) {
                         add(c.cardId, `${where} の onVanishByOpponent は when を使わない（消滅の条件は相手の効果であることだけ）`)
+                    }
+                    if ("alsoOnVanishByOpponent" in obj) {
+                        add(c.cardId, `${where} は onVanishByOpponent と alsoOnVanishByOpponent を併用できない`)
                     }
                 }
                 // when の軸
@@ -1912,6 +1922,10 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             maxPerTurn?: number
             eventTarget?: string
             levels?: unknown
+            event?: string
+            cause?: string
+            phaseTurn?: unknown
+            condition?: unknown
         }[]) {
             // levels の形：null（レベル不問）か、空でない・重複なし・整数・上限以下の list のみ。
             // 範囲外（levels:[7] 等）や空 list は「その Lv にならない」ため無言で一度も発火しない。
@@ -1950,6 +1964,13 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 「Uトリガーがヒットしている」の絞り込みは kinds を省くとスピリットだけになり、決して成り立たない
             for (const m of JSON.stringify(e).matchAll(/"uTriggerHitting":(\{[^{}]*\})/g)) {
                 if (!/"kinds":\[[^\]]*"ultimate"/.test(m[1]!)) add(id, `uTriggerHitting の絞り込みに kinds:["ultimate"] が無い（${String(e.id)}）`)
+            }
+            // freeSummonFromHand の ownLifeLost 枝は原因（cause）が必須で、他の event には書けない（#1868）
+            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit") {
+                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit"）が未指定: ${String(e.id)}`)
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {
+                add(id, `freeSummonFromHand の cause / phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
             }
             // kind:"keyword" は keyword 欄そのものが必須（値の検査は checkKeywordLabels が全 kind で見る）
             if (e.kind === "keyword" && !e.keyword) {
@@ -2091,8 +2112,7 @@ const INTERNAL_ACTIONS = (() => {
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
-// 十二神皇編の揃っていない弾（BS38・BS39 ほか）のカードだけが使う action。カードはまとめ用ブランチにあり、弾が揃って main に入ったら空に戻す（2026-12-20）
-const AWAITING_MIGRATION = new Set<string>(["consecutiveAttack", "godatsu", "openHandToTegamotoAndFireAccels", "simultaneousHandDiscard", "swapLifeSoulCoreWithSelfCore"])
+const AWAITING_MIGRATION = new Set<string>([])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
 const STANDARD_ACTIONS = (() => {

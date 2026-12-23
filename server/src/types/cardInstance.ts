@@ -5,6 +5,13 @@ import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, Immune
 
 export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
 
+// このターンに召喚したカード1枚の記録（#1812）。場を離れても残るので、
+// 「ターンに1枚しか召喚できない」は場の個体でなくこの記録を数える
+export interface SummonThisTurnRecord {
+    cardId: string
+    from: SummonedFrom | null // null＝召喚元が記録されていない個体（テストの直接構築など。本番の召喚経路は createSummoned が必ず書く）
+}
+
 // 盤面インスタンス（可変）。data.md 6.2 に対応
 export interface CardInstance {
     instanceId: string
@@ -21,6 +28,8 @@ export interface CardInstance {
     // このスピリットの下に裏向きで置いたカード（BS19-X02）。非公開情報：GameView は相手には underCount（枚数）だけ見せる
     underCards?: string[]
     underCount?: number // GameView 専用の写し（相手視点）。ロジック側では読まない
+    // 《煌臨》で重ねられた煌臨元カード（BS39-XX01・XX02。先頭が一番上）。公開情報（Q1068）なので GameView で隠さない。裏向きの underCards とは分ける
+    kourinOrigins?: string[]
     // 【分身】の個体が裏向きで置かれた元のカードの cardId（Q790）。持ち主にだけ見せる。場を離れるとこのカードが表向きでトラッシュへ行く
     bunshinOf?: string
     // この分身スピリットの上に重ねられた分身スピリット（BS25-023）。重ねられている間はフィールドから外れており、
@@ -36,6 +45,8 @@ export interface CardInstance {
     summonedBy?: string
     // 召喚元ゾーン（Q5290・Q5294：デッキをオープンして直接召喚された場合も "deck"）
     summonedFrom?: SummonedFrom
+    // 効果で召喚されたとき、その効果を使ったプレイヤー（fireSummonSequence が最初の1回だけ書く。通常の手札からの召喚は未設定）。IfCond selfSummonedByOwnEffect が読む
+    summonedByEffectActor?: PlayerId
     // 召喚時効果を発揮しない召喚で出た。『〜で【転召】したとき』（ownTensho）は効果文で召喚時の一部なので、これも起こさない（2026-10-15）
     noOnSummon?: true
     tempBpBuff: number // ターン終了時まで有効なBP増減
@@ -46,6 +57,7 @@ export interface CardInstance {
     bpFixedContinuous?: number // 継続的な BP 固定（kind:"bpEqualizeFamily" の fixed:true。受けた側への BP 修正・ブレイヴ BP+ を上乗せしない。Q5686）
     battleBpAs?: { levels: number[]; amount: number } // 期間つき効果の一覧（bpAs）から作り直す写し
     timedSymbolsOverride?: Color[] // このバトルの間「シンボルを◯色◯つとして扱う」（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
+    timedUltimateSymbolCount?: number // 究極シンボルだけをこの数に固定する（symbolSet scope:"ultimate"。refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     negatedOpponentContinuous?: { turn: number; keys: string[] } // N10（BSC23-034-2）：無効化した時点で発揮されていた相手の継続効果（発生源instanceId:effectId）の記録。そのターン中だけその個体への適用を止める。continuousNegatedFor が読む
     linedUpUntilAttackEnd?: true // N9（BSC23-030-2・032-2）：マイユニットで並べられた側の印。lineUp が立て、そのアタックの終わり（clearBattle）で消える。condition {selfLinedUp:true} が読む
     combinedAttackRepeated?: true // fireAgain 用。1回の合体アタックで「もう1度」は1つの効果にだけ使える（Q4332）。onAttack の誘発を集めるたびに外す
@@ -95,6 +107,7 @@ export interface CardInstance {
     levelCostBonusContinuous?: number // 継続的な「Lvコストを+Nする」。各レベルに必要なコア数がこの数だけ増える（維持コア＝Lv1のコストも上がるので、下回った個体は消滅する）。EffectModules.refreshLevelAsOverridesが毎回再計算し、shared/rules.instLevels が反映する（BS09-017蛇凰神バァラルLv2-3。2026-08-14 ユーザー確認）
     levelCostBonusFromOpponentContinuous?: boolean // 上の levelCostBonusContinuous に相手側の発生源が1つ以上寄与しているか（ネクサスのLvコスト上昇による消滅で「相手によって」を判定する。refreshLevelAsOverrides が毎回再計算する）
     levelCostLv1LockContinuous?: number // 継続的な「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）。最低Lvのコストをこの値に固定し、levelCostBonusContinuous では変えない。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
+    levelCostSetContinuous?: { level: number; value: number } // 継続的な「Lv◯コストを◯にする」（P16-06-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）
     bpZeroTurn?: number // 最後に BP が 0超→0 になったターン（firstZeroOfSpiritThisTurn 用。recordBp と fireBpReachedTriggers が書く）
     corePlacedByNonOwnEffectTurn?: number // 自分の効果以外（手動移動・合体・相手の効果）でコアが置かれた最新ターン（召喚時の維持コアは含まない Q11719。BSC22-006）
@@ -109,7 +122,10 @@ export interface CardInstance {
     namesAsContinuous?: string[] // 継続的な「カード名に〜が入っているものとして扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（BS02アルカナプリンス・オベロ／BS03アルカナプリンセス・アン）
     ultimateSymbolAsContinuous?: Color[] // 究極シンボルを色のシンボルとしても数える（ultimateSymbolAs）。colorsAsContinuous と違い極のシンボルにだけ効く
     colorsAsContinuous?: Color[] // 継続的な「〜の色としても扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（百面相のフラットフェイス／妖精ティングリー）
+    colorOnlyAsContinuous?: Color[] // 継続的な「色のみ得る」上書き（シンボル色は変えない。colorFromTegamotoBraves・BS39-X04 Q6294）
     colorOverrideContinuous?: Color[] // 継続的な「色とシンボルは◯として扱う」置き換え（colorAs replace:true）。元の色・シンボルを置き換える（BS34-036）
+    lentImajinSide?: "left" | "right" // バトル中だけ手元の異魔神ブレイヴの左/右合体時効果を借りる仮想発生源（gainTegamotoImajinSide・BS39-X04）
+    lentImajinHostId?: string // 上の借り先ホストの instanceId
     teamsAsContinuous?: string[] // 継続的な「チーム：◯◯としても扱う」上書き。refreshLevelAsOverridesが毎回再計算する（grantTeams。BS28-038）
     symbolsForSummonReduction?: { symbols: Color[]; pick?: CardPick } | { designatedCount: number; pick: CardPick } // 「召喚の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル）。pick があるときは召喚中のカードが pick に合うときだけ固定し（BS30-068-1）、pick が無いときは従来どおりスピリットカードの召喚でのみ読む
     symbolsOverrideContinuous?: Color[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）

@@ -45,6 +45,7 @@ import { canBlock } from "../../shared/block"
 import { cardMatchesSummonPick } from "../../shared/rules/level"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
 import { countCards } from "./countCards"
+import { matchDateFor } from "./matchDateFor"
 import { ULTIMATE_SUBJECT_EVENTS } from "../../server/src/logic/fieldEventTriggers"
 import { loadAllCards } from "../../data/loadCards"
 import { KEYWORDS } from "../../shared/rules"
@@ -319,7 +320,7 @@ function namesIn(node: unknown, acc: Set<string>): void {
     }
     if (node === null || typeof node !== "object") return
     for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-        if (/namecontains$/i.test(k)) {
+        if (/namecontains$|^winnername$/i.test(k)) {
             if (typeof v === "string") acc.add(v)
             else if (Array.isArray(v)) for (const x of v) if (typeof x === "string") acc.add(x)
         }
@@ -465,6 +466,7 @@ export function buildBoard(testCard: CardData): {
         { p1: "red", p2: "blue" },
     )
     runTurnStart(s)
+    s.matchDate = matchDateFor(testCard.effects) ?? s.matchDate
     s.turnPlayer = "p1"
     s.phase = "attack"
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -719,7 +721,7 @@ export function pickSubject(s: GameState, cond: Record<string, unknown>): Return
 
 // バトル勝利誘発の**勝者**を選ぶ（winnerNameContains / winnerFamilyFilter / winnerKeywordFilter）
 function pickWinner(s: GameState, cond: Record<string, unknown>): ReturnType<typeof createInstance> | null {
-    const nm = cond["winnerNameContains"]
+    const nm = cond["winnerNameContains"] ?? cond["winnerName"]
     const fam = cond["winnerFamilyFilter"]
     const kw = cond["winnerKeywordFilter"]
     if (nm === undefined && fam === undefined && kw === undefined) return null
@@ -2578,7 +2580,7 @@ for (const card of targets) {
             // (6c) openedBy／keywordRevealCostAs：デッキ上からキーワードでオープンされる場面でしか読まれない。
             // 開く側は同じキーワードの revealOpen＋moveCards{summonedBy} を持つ誘発から欄だけで選ぶ。
             // 非対話だと開く側の条件召喚が option より優先されて計測されない形があるので対話ありで撃つ
-            if (effects.some((e) => e.kind === "openedBy" || e.kind === "keywordRevealCostAs")) {
+            if (effects.some((e) => e.kind === "openedBy" || e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCostMod")) {
                 const findOpener = (keyword: string, sameTeam: boolean) => {
                     const cands: { card: CardData; entry: Extract<EffectDef, { kind: "triggered" }>; pickMismatch: boolean }[] = []
                     for (const c of CARDS) {
@@ -2657,13 +2659,17 @@ for (const card of targets) {
                         shoot(`${card.cardId} openedBy:${e.id}`, () => fireOpener(ob.s, openerInst, opener.entry), ob.s)
                         if (totalCards(ob.s) !== obBefore) throw new Error(`カードの総数が変わった（openedBy盤面 ${obBefore} → ${totalCards(ob.s)}）`)
                         fired++
-                    } else if (e.kind === "keywordRevealCostAs" && selfInst) {
+                    } else if ((e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCostMod") && selfInst) {
                         const revealed = CARDS.find((c) => c.cardId !== card.cardId && matchesPick(c.cardId, e.pick))
                         if (!revealed) continue
                         const kb = buildBoard(card)
                         hooks.setup?.(kb.s, card)
                         if (!kb.selfInst) continue
                         coresForLevels(card, kb.selfInst, e.levels)
+                        if (e.kind === "keywordRevealCostMod") {
+                            kb.s.players.p1.soulCore = { zone: "instance", instanceId: kb.selfInst.instanceId }
+                            kb.selfInst.soulCoreOn = true
+                        }
                         kb.s.players.p1.deck.unshift(FILLER.spirit.cardId)
                         kb.s.players.p1.deck.unshift(revealed.cardId)
                         kb.s.turnPlayer = e.phaseTurn?.turn === "opponent" ? "p2" : "p1"
@@ -2673,18 +2679,18 @@ for (const card of targets) {
                         const ownEntry = effects.find(
                             (x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && x.keyword === e.keyword,
                         )
-                        if (e.sourceOnly && ownEntry) {
+                        if (e.kind === "keywordRevealCostAs" && e.sourceOnly && ownEntry) {
                             const kbBefore = totalCards(kb.s)
-                            shoot(`${card.cardId} keywordRevealCostAs:${e.id}`, () => fireOpener(kb.s, kb.selfInst!, ownEntry), kb.s)
-                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（keywordRevealCostAs盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
+                            shoot(`${card.cardId} ${e.kind}:${e.id}`, () => fireOpener(kb.s, kb.selfInst!, ownEntry), kb.s)
+                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（${e.kind}盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
                         } else {
                             const opener = findOpener(e.keyword, false)
                             if (!opener) continue
                             const openerInst = put(kb.s, "p1", opener.card, maxCores(opener.card))
                             coresForLevels(opener.card, openerInst, opener.entry.levels)
                             const kbBefore = totalCards(kb.s)
-                            shoot(`${card.cardId} keywordRevealCostAs:${e.id}`, () => fireOpener(kb.s, openerInst, opener.entry), kb.s)
-                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（keywordRevealCostAs盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
+                            shoot(`${card.cardId} ${e.kind}:${e.id}`, () => fireOpener(kb.s, openerInst, opener.entry), kb.s)
+                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（${e.kind}盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
                         }
                         fired++
                     }
@@ -3203,6 +3209,26 @@ for (const card of targets) {
                         resolveAction(nb.s, "p2", source, { type: "exhaust", count: 1 } as never, nb.selfInst!.instanceId, getCard(source.cardId).colors, "spirit", undefined, undefined, source.cardId)
                     }, nb.s)
                     if (totalCards(nb.s) !== nbBefore) throw new Error(`カードの総数が変わった（手札破棄耐性盤面 ${nbBefore} → ${totalCards(nb.s)}）`)
+                }
+            }
+            // (6c) targetNegateByExhaust：相手スピリットの対象効果を受ける場面を通す
+            if (selfInst && effects.some((e) => e.kind === "targetNegateByExhaust")) {
+                for (const e of effects) {
+                    if (e.kind !== "targetNegateByExhaust") continue
+                    const nb = buildBoard(card)
+                    hooks.setup?.(nb.s, card)
+                    if (!nb.selfInst) continue
+                    coresForLevels(card, nb.selfInst, e.levels)
+                    nb.selfInst.isRested = false
+                    const source = nb.s.players.p2.field.spirits[0]
+                    if (!source) continue
+                    nb.s.turnPlayer = "p2"
+                    nb.s.phase = "main"
+                    const nbBefore = totalCards(nb.s)
+                    shoot(`${card.cardId} targetNegateByExhaust`, () => {
+                        resolveAction(nb.s, "p2", source, { type: "destroy", count: 1 } as never, nb.selfInst!.instanceId, getCard(source.cardId).colors, "spirit", undefined, undefined, source.cardId)
+                    }, nb.s)
+                    if (totalCards(nb.s) !== nbBefore) throw new Error(`カードの総数が変わった（疲労耐性盤面 ${nbBefore} → ${totalCards(nb.s)}）`)
                 }
             }
             // (6c) deckRule：デッキ構築時の枚数上限チェックを通す

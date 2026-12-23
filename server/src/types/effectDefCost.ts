@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { CardPick, CardType, Color, EffectCounter, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined } from "../type"
+import type { CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined } from "../type"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 export type EffectDefCost =
@@ -7,7 +7,7 @@ export type EffectDefCost =
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）
           levels: number[] | null
-          color: Color | "summoned" | Color[] // Color[]＝追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）
+          color: Color | "ultimate" | "summoned" | Color[] // Color[]＝追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）。"ultimate"＝【スピリットソウル：究極】（BS39-017）
           count?: number
           team?: string
           minCost?: number
@@ -28,9 +28,10 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "sokuPaySourceGrant" // 発生源が場にある間、持ち主の【神速】召喚コストをフィールドのコアからも支払えるようにする（基礎ルールはリザーブのみ）
+          kind: "sokuPaySourceGrant" // 発生源が場にある間、持ち主の【神速】（match:"shinsokuName" は効果名に「神速」を含む効果すべて）の召喚コストと置くコアをフィールドのコアからも支払えるようにする（基礎ルールはリザーブのみ）
           levels: number[] | null
           scope: "anyField" | "self" // anyField=フィールドのスピリット/ネクサスすべて／self=発生源自身の上のみ
+          match: "soku" | "shinsokuName" // soku=【神速】のみ／shinsokuName=効果名に「神速」を含む効果（【神速】・《神速封印》・【ソウル神速】。BS39-062・Q22778）
           phase?: Phase // 指定時はこのステップ中のみ有効
           turn?: "own" // 指定時、持ち主がturnPlayerのときのみ有効（『自分のアタックステップ』）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所）
@@ -74,6 +75,27 @@ export type EffectDefCost =
           whileCombined?: WhileCombined
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
+    | ({
+          id: string
+          kind: "summonPrelude" // 召喚コスト支払いの前に既存 EffectAction を1つ解決し、その結果で召喚するカードのコストを下げる（N3：BS39-023-1・BS39-040-1）
+          action: EffectAction
+          reduceBy:
+              | { kind: "perCount"; amount: number } // 解決で実際に動いた/破壊した対象1つにつき -amount（BS39-040-1）
+              | { kind: "targetCost"; perCost: number } // 解決で実際に疲労させた対象のコスト1につき -perCost（BS39-023-1）
+      } & (
+          // 手札/手元の召喚するカード自身の効果（levels は null 固定、pick・phaseTurn は持たない）
+          | {
+                scope: "self"
+                levels: null
+            }
+          // 場の発生源が持ち主の召喚に掛ける効果（levels と pick 必須、phaseTurn は任意）
+          | {
+                scope: "field"
+                levels: number[] | null
+                pick: CardPick
+                phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+            }
+      ))
     | {
           id: string
           kind: "nexusCostMillPay" // 発生源が場にありレベル有効の間、持ち主はネクサスの配置コストを「コスト1につきデッキ上から1枚破棄」で支払える（コアは払えない）。
@@ -164,7 +186,7 @@ export type EffectDefCost =
           colorFilter?: Color // 対象カードの色
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 持ち主基準のステップ・turn条件
           fromHandOnly?: true // 「手札にある」カードの召喚だけ（トラッシュ・デッキからの召喚には効かない）
-          zones?: ("hand" | "deck" | "trash")[] // 置き換えが効くゾーン。未指定は全ゾーン（従来どおり）。BS30-005-1（Q5196：デッキからオープンされた札もコスト4で召喚できる）。"hand"／"trash" はその場所にある間の置換で、読みは shared/cost.ts の zoneCardCostAs 1か所（召喚コストだけでなく、その場所にある間のコストを見る判定すべて。F6・BS31-095-2）
+          zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 置き換えが効くゾーン。未指定は全ゾーン（従来どおり）。BS30-005-1（Q5196：デッキからオープンされた札もコスト4で召喚できる）。"hand"／"trash" はその場所にある間の置換で、読みは shared/cost.ts の zoneCardCostAs 1か所（召喚コストだけでなく、その場所にある間のコストを見る判定すべて。F6・BS31-095-2）
           keywordFilter?: Keyword // 対象カードが静的に持つキーワード
           costFilter?: { max?: number; min?: number } // 対象カードの元コストの範囲
           nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ
@@ -195,6 +217,8 @@ export type EffectDefCost =
           target: "opponentAll" | "ownAll" | "opponentNexusesAll" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて
           amount?: number // setLv1 だけのエントリでは省略する（加算なし）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
+          color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2）
+          setLevel?: { level: number; value: number } // 指定した Lv のコストを value にする（P16-06-2「Lv2コストを2にする」）。ほかの Lvコスト増減では変わらず、Lv1コストの方が大きいときは Lv1コストまで上がる（Q24386）
           setLv1?: { value: number; lock: true } // 最低Lvのコストを value に固定し、他の Lvコスト増減（amount・levelCostUp）では変えない（F7。「この効果以外でLv1コストは変更されない」。BSC17-X02-3。Q19620・Q19621）
           costIn?: number[] // 対象をこのコストのスピリットに限る（BS32-X02-2 の 0/2/4/7）。場の個体は instAllCosts、召喚・配置で置くコア数は印刷コストで見る（述語は shared/rules/summonLevelCost.ts の levelCostModCostIn 1か所）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { selfHasSoulCore: true } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2）／発生源に[ソウルコア]が置かれている間だけ（BS32-X02-2）。読みはどちらも entryActive 1か所
@@ -248,6 +272,7 @@ export type EffectDefCost =
           scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
           cardColor?: Color
           cardTypes?: CardType[]
+          familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。BS39-061-2）
           phase?: Phase
           turn?: "own" | "opponent"
       }
@@ -293,6 +318,13 @@ export type EffectDefCost =
     | {
           id: string
           kind: "optionalSummonCost" // 手札にあるこのカードはコスト setTo としても召喚できる（任意。本来のコストでの召喚と選べる。BS36 五賢龍帝 007/008/009/010/X01。Q5861〜Q5864）
+          levels: null
+          setTo: number
+      }
+    | {
+          id: string
+          kind: "grantedOptionalSummonCost" // マジックが貸した仮想発生源（lendSelfThisTurn）が有効な間、持ち主の手札にある効果名に「神速」を含む効果を持つスピリットカードを、コスト setTo としても召喚できる（任意。BSC29-021。Q26205）
+          // optionalSummonCost の「発生源の手札のカードが持つ」版。総コストの置換で、軽減はそのあとに効く（CONFIRMED_RULES 142行）。読みは shared/cost.ts の optionalSummonCosts の1か所
           levels: null
           setTo: number
       }

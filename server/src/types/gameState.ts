@@ -1,7 +1,8 @@
 // 対戦全体の状態 GameState（サーバーだけが持つ。クライアントへは GameView に写して渡す）
 import type { EffectAction, IfCond } from "./effectAction"
 import type { DeclaredBurst, PendingChoice, ResumeFrame } from "./choice"
-import { PlayerId, Phase, Color, CardType, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord } from "../type"
+import type { MonthDay } from "../../../shared/rules/dateRange"
+import { PlayerId, Phase, Color, CardType, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, SummonThisTurnRecord } from "../type"
 
 // 合体スピリットが場を離れたとき、残さないブレイヴの行き先（合体していたスピリットと同じ領域）
 export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom"
@@ -9,6 +10,7 @@ export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom"
 // ゲーム全体の状態（サーバーで一元管理）
 export interface GameState {
     gameId: string
+    matchDate: MonthDay // 対戦を作ったときの日本標準時の月日（期間つきの効果が読む。途中で日が変わっても変えない）
     turn: number // 通算ターン数（p1→1, p2→2, ...）
     turnPlayer: PlayerId
     phase: Phase
@@ -61,7 +63,7 @@ export interface GameState {
     // **1回の対象化につき1つ**だけ立ち、resume を解決し終えたら消える。
     // 手札の破棄は聞いた時点で済ませてあるので、resistanceAgainst 側はこの値を読むだけでよい。
     // **非対話（テスト・自動解決）ではセットされず、従来どおり払える限り自動で払う**
-    payNegateDecision?: { targetInstanceId: string; paid: boolean }
+    payNegateDecision?: { targetInstanceId: string; paid: true; label: string } | { targetInstanceId: string; paid: false }
     meisaiPaidFor?: string // 【迷彩】の支払いを選択で済ませた対象（tryMeisaiToll が1回だけ読んで消す）
     summonSurchargePaid?: string // 無償召喚で転召の祭壇などの余分を払った「効果の記録枠:召喚者」（同時召喚は1回。logic/summonSurcharge.ts）
     summonBatch?: { instanceId: string; paidOriginalCost?: true }[] // 効果で同時に召喚している個体の instanceId と本来コスト扱い印。召喚時効果は全員を出してから選んだ順に発揮する（summon.ts の flushSummonBatch。RESUME_STACK §6.2）
@@ -228,7 +230,7 @@ export interface GameState {
     ownSpiritDestroyedThisTurn?: Partial<Record<PlayerId, true>> // このターンに自分のスピリットが破壊された（26系「このターンに自分のスピリットが破壊されていたなら」）
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（EffectDef.oncePerTurnByName の判定。2026-10-08 ユーザー確定）
     lifeLostThisTurn?: Partial<Record<PlayerId, true>> // このターンにライフが1以上減ったプレイヤー（26系「このターンに自分のライフが減っていたなら」）
-    summonsThisTurn?: Partial<Record<PlayerId, number>> // このターンにそのプレイヤーが召喚した回数（スピリット・アルティメット・ブレイヴを通算。ネクサス配置は数えない。BS31-091-1「ターンの最初に召喚されたとき」Q22674・Q22675。召喚の合流点 fireSummonSequence 入口と迂回経路で数え、誘発へは引数 firstSummonOfTurn で渡す）
+    summonsThisTurn?: Partial<Record<PlayerId, SummonThisTurnRecord[]>> // このターンにそのプレイヤーが召喚したカードの記録（cardId・召喚元。スピリット・アルティメット・ブレイヴを通算し、ネクサス配置は数えない。BS31-091-1「ターンの最初に召喚されたとき」Q22674・Q22675 と、ターンに1枚しか召喚できない制限（#1812。場を離れても数える）が同じ記録を読む。召喚の合流点 fireSummonSequence と迂回経路で積み、ターンの始めに消す。公開情報なので GameView にも渡す）
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // このターンに各プレイヤーが使用したマジックのカードID（record.ts の recordMagicUsed）
     oncePerStepMagicFreeUsed?: string[] // magicFreeGrant.oncePerStep：このステップに無償化を使い切った発生源の instanceId（PhaseManager.endStepScoped でリセット）
     magicUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーがマジックを使用した回数（ターン終了でリセット。magicRestriction:"oncePerTurnAll"用。作戦参謀フォクシン）
@@ -249,9 +251,11 @@ export interface GameState {
     lastPlacedCores?: Record<string, number> // 枠ごとの、直前の placeCores（複数取り元を扱う placeCoresGather の経路だけ）が実際に置いたコアの数（logic/record.ts。EffectCounter "lastPlacedCores" が読む）
     lastVanished?: Record<string, string[]> // 枠ごとの、直前の removeCores の解決で維持コア割れ（消滅待機）になった個体の instanceId（logic/record.ts。filter.lastVanished と EffectCounter {lastVanished} が読む）
     lastEmptiedSpirits?: Record<string, number> // 枠ごとの、直前の removeCores の解決でコアが0個になった体数（logic/record.ts。EffectCounter "lastEmptiedSpirits" が読む）
+    lastMovedSoulCoreToTrash?: Record<string, boolean> // 枠ごとの、直前の removeCores の解決で[ソウルコア]をトラッシュに置いたか（logic/record.ts。IfCond.lastMovedSoulCoreToTrash が読む。BSC25-020）
     lastNexusCost?: Record<string, number> // 枠ごとの、直前に破壊した自分のネクサスの印刷コスト（logic/record.ts。ほかの破壊が lastMoved を書き換えても残る）
     lastDestroyedCount?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた体数（logic/record.ts）
     lastDestroyedSymbols?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた個体のシンボル数合計（logic/record.ts）
+    lastDestroyedLevel?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた個体の破壊直前のLv合計（logic/record.ts）
     lastDrawn?: Record<string, number> // 枠ごとの直前のドローで引いた枚数（logic/record.ts）
     lastTargets?: Record<string, string[]>
     enemyExhaustNotifiedPid?: PlayerId // opponentSpiritExhaustedByOwnSpiritEffect をその効果の持ち主についてすでに発火したか（効果1回の解決につき1回の印。選択待ちをまたいでも1回に数えるため ActionCtx でなく state に置く。一番外側の効果を解決し終えた時点で消す）

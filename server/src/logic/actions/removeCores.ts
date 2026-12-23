@@ -39,16 +39,17 @@ import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
-import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
+import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
-import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
 import { vanishSaveApplicable } from "../state/vanishSave"
 import type { VanishPayAnswer } from "../state/vanishSave"
 import { matchesPick } from "./revealAction"
+import { grantedTargetKinds } from "../targetKindsGrant"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 import { resolveDeclaredSpread } from "./removeCoresDeclaredSpread"
@@ -178,7 +179,10 @@ function takeFromZone(ctx: ActionCtx, pid: PlayerId, kind: "reserve" | "trash", 
         if (kind === "reserve") player.reserve -= normalTaken
         else player.trashCores -= normalTaken
     }
-    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) ctx.notifySoulCoreTrashed?.(pid)
+    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) {
+        if (to === "trash") recordMovedSoulCoreToTrash(state, true)
+        ctx.notifySoulCoreTrashed?.(pid)
+    }
     depositNormalAndLog(state, pid, soulCore !== undefined && "nonSoulTo" in soulCore ? soulCore.nonSoulTo : to, normalTaken, taken, kind === "reserve" ? "リザーブ" : "トラッシュ")
     return taken
 }
@@ -194,7 +198,10 @@ function takeFromNexus(ctx: ActionCtx, pid: PlayerId, nx: CardInstance, amount: 
     const takeSoul = soulCore !== undefined && "exclude" in soulCore ? false : hasSoul && (includeSoul || taken > normal)
     const normalTaken = taken - (takeSoul ? 1 : 0)
     if (normalTaken > 0) nx.cores -= normalTaken
-    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) ctx.notifySoulCoreTrashed?.(pid)
+    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) {
+        if (to === "trash") recordMovedSoulCoreToTrash(state, true)
+        ctx.notifySoulCoreTrashed?.(pid)
+    }
     depositNormalAndLog(state, pid, soulCore !== undefined && "nonSoulTo" in soulCore ? soulCore.nonSoulTo : to, normalTaken, taken, `${getCard(nx.cardId).name}（ネクサス）`)
     checkNexusDeplete(state, pid, nx, owner)
     return taken
@@ -331,7 +338,15 @@ function continueWith(ctx: ActionCtx, action: RemoveCoresAction): RemoveCoresAct
         ...action,
         emptiedSoFar: lastEmptiedSpiritsOf(ctx.state),
         vanishedSoFar: lastVanishedOf(ctx.state),
+        ...(lastMovedSoulCoreToTrashOf(ctx.state) ? { movedSoulCoreToTrashSoFar: true as const } : {}),
         ...(action.recordMovedTargets === true ? { movedTargetsSoFar: lastTargetsOf(ctx.state) } : {}),
+    }
+}
+
+function onSoulCoreTrashedOf(ctx: ActionCtx): (pid: PlayerId) => void {
+    return (pid) => {
+        recordMovedSoulCoreToTrash(ctx.state, true)
+        ctx.notifySoulCoreTrashed?.(pid)
     }
 }
 
@@ -355,23 +370,25 @@ function noteEmptied(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, before: 
 
 // スピリット／ネクサス1体から amount 個取る（スピリットは保護・下限・維持コア割れを見る removeCores* を通す。
 // ネクサスは装甲・維持コアの概念が無いので直接動かす＝bothSidesCoreToVoid等と同じ扱い）
-function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, scope: "targeted" | "area", includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: VanishPayAnswer | undefined = undefined, byKagemushaEffect?: boolean, recordMoved = false, soulCore?: SoulCoreHandling): void {
+function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, scope: "targeted" | "area", includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: VanishPayAnswer | undefined = undefined, byKagemushaEffect?: boolean, recordMoved = false, soulCore?: SoulCoreHandling): number {
     const { state } = ctx
     if (battlers(state.players[pid]).includes(inst)) {
         const before = inst.cores
         const taken = applyToSpirit(ctx, pid, inst, amount, to, scope, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, soulCore)
         noteEmptied(ctx, pid, inst, before)
         if (recordMoved && taken > 0) noteMovedTarget(ctx, inst.instanceId)
-        return
+        return taken
     }
+    const before = inst.cores
     takeFromNexus(ctx, pid, inst, amount, to, includeSoul, soulCore)
+    return Math.max(0, before - inst.cores)
 }
 
 function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, scope: "targeted" | "area", includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: VanishPayAnswer | undefined = undefined, byKagemushaEffect?: boolean, soulCore?: SoulCoreHandling): number {
     const { state } = ctx
     const cause = coreCauseOf(ctx, scope)
     if (to === "void") return removeCoresToVoid(state, pid, inst, amount, cause, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
-    if (to === "trash") return removeCoresToTrash(state, pid, inst, amount, cause, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed, soulCore)
+    if (to === "trash") return removeCoresToTrash(state, pid, inst, amount, cause, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
     if (to === "life") {
         // removeCores はリザーブへ置くところまで面倒を見るので、実際に取り除けたぶんだけリザーブからライフへ移す
         const taken = removeCores(state, pid, inst, amount, cause, undefined, true, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
@@ -383,7 +400,7 @@ function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount
         }
         return taken
     }
-    return removeCores(state, pid, inst, amount, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed, soulCore)
+    return removeCores(state, pid, inst, amount, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
 }
 
 // side:"both" は removeCoresHandler が dispatchByTarget へ渡す前に own/opponent へ分解済みなので、
@@ -487,7 +504,15 @@ export function removeCoresAchievableCountForPay(
     }
 
     const from = action.from
-    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+    const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
+    if (filter.kinds === undefined) {
+        const alsoKinds = grantedTargetKinds(state, owner, self, false, false, inKidoBurst)
+        if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+    } else if (inKidoBurst && filter.kinds.includes("spirit")) {
+        const alsoKinds = grantedTargetKinds(state, owner, self, false, true, true)
+        if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+    }
     const pids = pidsFor(action.side ?? "opponent", owner, opp)
     // taxSource（Q5826）：効果税の支払いは税の発生源（相手側）の効果として耐性・保護を見る
     const effActor = action.taxSource ? opp : owner
@@ -738,7 +763,8 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (vanishPay === "asked") return true
         const soul = soulFor(ctx, resume, pid, inst, to, amount)
         if (soul === "asked") return true
-        applyToIndividual(ctx, pid, inst, amount, to, "targeted", soul, floorPay === true, vanishPay, inst.instanceId === action.picked?.redirectedTo, action.recordMovedTargets === true, action.soulCore)
+        const taken = applyToIndividual(ctx, pid, inst, amount, to, "targeted", soul, floorPay === true, vanishPay, inst.instanceId === action.picked?.redirectedTo, action.recordMovedTargets === true, action.soulCore)
+        recordCores(state, taken)
         return false
     }
 
@@ -957,7 +983,7 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
         ? { ...base, actorPid: ctx.opp, sourceColors: taxSource.colors, sourceType: taxSource.type, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined }
         : base
     if (to === "void") return removeCoresToVoid(state, pid, sp, 1, cause, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
-    if (to === "trash") return removeCoresToTrash(state, pid, sp, 1, cause, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed, soulCore)
+    if (to === "trash") return removeCoresToTrash(state, pid, sp, 1, cause, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
     if (to === "life") {
         const taken = removeCores(state, pid, sp, 1, cause, undefined, true, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
         if (taken > 0) {
@@ -967,7 +993,7 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
         }
         return taken
     }
-    return removeCores(state, pid, sp, 1, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed, soulCore)
+    return removeCores(state, pid, sp, 1, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
 }
 
 // target:"spread" と downTo（1個ずつ委譲された結果）の共通解決。pids/from/to/filter/leaveAtLeast/chooserは
@@ -1282,6 +1308,7 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
     }
     recordEmptiedSpirits(state, action.emptiedSoFar ?? 0)
     recordVanished(state, action.vanishedSoFar ?? [])
+    recordMovedSoulCoreToTrash(state, action.movedSoulCoreToTrashSoFar ?? false)
     if (action.recordMovedTargets === true) recordTargets(state, action.movedTargetsSoFar ?? [])
     if (action.count === "any") {
         resolveAny(ctx, action)
@@ -1327,7 +1354,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         }
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
         const rawDest = action.to ?? "trash"
-        const dest = rawDest === "reserve" && opponentLifeDamageToVoid(state, owner) ? "redirectedVoid" : rawDest
+        const dest = rawDest === "reserve" && lifeCoresRedirectToVoid(state, owner, null) ? "redirectedVoid" : rawDest
         let taken = n
         let soulTaken = false
         if (dest === "life") {
@@ -1355,7 +1382,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         } else {
             depositTo(state, owner, dest, taken, "ライフ")
         }
-        if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect" } })
+        if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: undefined } })
         return
     }
     const dest = action.to ?? "trash"
@@ -1387,11 +1414,13 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
 function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): void {
     const { state, owner, opp, sourceName, self, srcType } = ctx
     const player = state.players[opp]
+    const excludeSoul = action.soulCore !== undefined && "exclude" in action.soulCore
     // downTo なしの count 個は相手のライフから直接取る（BS22-X05 の聖命の置き換え）
-    const wanted = typeof action.downTo === "number" ? player.life - action.downTo : (action.count as number)
+    const rawWanted = typeof action.downTo === "number" ? player.life - action.downTo : (action.count as number)
+    const wanted = excludeSoul ? Math.min(rawWanted, normalLifeOf(state, opp)) : rawWanted
     const n = lifeLossAllowed(state, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
     if (wanted <= 0) {
-        log(state, `${sourceName}：${player.name}のライフはすでに${String(action.downTo)}個以下だった。`)
+        log(state, `${sourceName}：${player.name}のライフ${excludeSoul ? "に[ソウルコア]以外のコアがなかった" : `はすでに${String(action.downTo)}個以下だった`}。`)
         return
     }
     if (n <= 0) {
@@ -1399,21 +1428,30 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         return
     }
     const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, continueWith(ctx, action), self, sourceName, ctx.chosenOption)
-    if (guard === "asked" || guard === "guarded") return
+    if (guard.kind === "asked" || guard.kind === "guarded") return
+    const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap
+    const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
+    const effectiveN = cap !== undefined ? Math.min(n, cap) : n
+    const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
     const rawDest = action.to ?? "reserve"
-    const dest = rawDest === "reserve" && opponentLifeDamageToVoid(state, opp) ? "redirectedVoid" : rawDest
-    let taken = n
+    const dest = rawDest === "reserve" && lifeCoresRedirectToVoid(state, opp, spiritLifeSource(owner, srcType, self)) ? "redirectedVoid" : rawDest
+    let taken = effectiveN
     let soulTaken = false
     if (dest === "life") {
-        player.life -= n
+        player.life -= effectiveN
     } else {
         const answered = action.soulAnswers?.["life"]
         const soulFromLife =
-            answered !== undefined
-                ? answered
-                : lifeSoulInclusionDecision(state, owner, opp, n, dest, continueWith(ctx, action), self, sourceName, undefined)
-        if (soulFromLife === "asked") return
-        const res = takeLifeCores(state, opp, n, dest, { soulFromLife })
+            excludeSoul
+                ? false
+                : answered !== undefined
+                  ? answered
+                  : lifeSoulInclusionDecision(state, owner, opp, effectiveN, dest, continueWith(ctx, nextAction), self, sourceName, undefined)
+        if (soulFromLife === "asked") {
+            finishHandLifeGuardThenPay(state, thenPay)
+            return
+        }
+        const res = takeLifeCores(state, opp, effectiveN, dest, { soulFromLife })
         taken = res.taken
         soulTaken = res.soulTaken
         if (taken <= 0) {
@@ -1429,6 +1467,7 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         depositTo(state, opp, dest, taken, "ライフ")
     }
     settleLifeZero(state, opp)
+    finishHandLifeGuardThenPay(state, thenPay)
 }
 
 function dispatchByTarget(ctx: ActionCtx, action: RemoveCoresAction): void {

@@ -269,6 +269,7 @@
           "content": [
             {
               "type": "symbolSet",
+              "scope": "all",
               "color": "red",
               "count": 2
             }

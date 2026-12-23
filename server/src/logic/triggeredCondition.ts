@@ -3,6 +3,7 @@
 // 貸与された誘発（lendFrom）もここを通す（#1532 C-7）。貸与時の「このスピリット」は
 // 借りて実際にアタックした個体（selfInstance）で読む（selfHasBraveNamed の従来の読み方）。
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
+import type { SummonedFrom } from "../types/cardInstance"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
 import { destroyContextOf } from "../../../shared/rules/waiting"
 import { unknownCondition } from "../../../shared/unknownCondition"
@@ -22,9 +23,11 @@ import {
     ownAllHaveTeam,
     ownFamilyNameKindsAtLeast,
     ownFieldOnlyColor,
+    ownFieldOnlySelfAndNamed,
     ownTeamAtLeast,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { inDateRange } from "../../../shared/rules/dateRange"
 import { findSpiritAny } from "./EffectModules"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 
@@ -36,6 +39,11 @@ export interface TriggeredConditionCtx {
     byOpponent: boolean | undefined // 相手によって破壊／消滅したか
     blockedByDirectedTarget: boolean | undefined // 指定アタックの指定先によるブロックか
     paidOriginalCost: boolean | undefined // 軽減・無償・コスト変更なしで本来のコストを支払って召喚したか（BS37-XX01）
+}
+
+// 発生源（または self）の召喚元が一致するか（triggered.condition と IfCond の双方で共用）
+export function instSummonedFrom(inst: CardInstance | null, from: SummonedFrom): boolean {
+    return inst?.summonedFrom === from
 }
 
 // src＝その効果エントリを持っているカードの個体（合体中のブレイヴのこともある）。
@@ -58,6 +66,7 @@ export function triggeredConditionMet(
     // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
     if ("blockedByDirectedTarget" in cond && ctx.blockedByDirectedTarget !== true) return false
     if ("selfHasSoulCore" in cond && !selfHasSoulCore(state, src)) return false
+    if ("soulCoreIn" in cond && !soulCoreInZone(state, owner, cond.soulCoreIn)) return false
     if ("opponentNexusColorsAtLeast" in cond) {
         // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
         // opponentNexusColorsAtLeast 以上のときのみ発火
@@ -224,6 +233,8 @@ export function triggeredConditionMet(
         // BS15共通器：持ち主から見た相手フィールドの色の種類数がこれ以上のときのみ発火
         const { opponentFieldColorsAtLeast, spiritsOnly} = cond
         return opponentFieldColorCount(state, owner, spiritsOnly === true) >= opponentFieldColorsAtLeast
+    } else if ("ownFieldOnlySelfAndNamed" in cond) {
+        return ownFieldOnlySelfAndNamed(state, owner, selfInstance, cond.ownFieldOnlySelfAndNamed.nameContains)
     } else if ("ownFieldOnlyColor" in cond) {
         // BS15共通器：発生源の持ち主のフィールドが指定色1色だけのときのみ発火
         const { ownFieldOnlyColor: color, spiritsOnly} = cond
@@ -253,6 +264,10 @@ export function triggeredConditionMet(
         return isCombinedWithSymbollessBrave(state, owner, selfInstance)
     } else if ("paidOriginalCost" in cond) {
         return ctx.paidOriginalCost === true
+    } else if ("dateRange" in cond) {
+        return inDateRange(state.matchDate, cond.dateRange)
+    } else if ("selfSummonedFrom" in cond) {
+        return instSummonedFrom(src, cond.selfSummonedFrom)
     } else if ("blockedByDirectedTarget" in cond || "selfHasSoulCore" in cond) {
         // 単独形は上の独立判定で済んでいる（併記形は battleOpponentMatches の分岐で判定済み）
         return true

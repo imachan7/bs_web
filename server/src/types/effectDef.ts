@@ -18,12 +18,25 @@ export type ActivatedCondition =
     | { ownAllHaveTeam: string }
     | { ownAllHaveFamily: string }
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
+    | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 指定系統の自分のスピリットがcount体以上（BSC28-CP02-2。枝の cond と同じ数え方）
     | { selfHasSoulCore: true }
     | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
     | { selfRested: true }
     | { summonedBy: string }
     | { braveBothSlots: TargetFilter }
+
+// flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
+// count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
+export type FlashSummonCounter = { side: "own" | "any"; spirits: ResolvedTargetFilter } // side＝どちらの場を数えるか（own＝自分の場だけ、any＝自分と相手の両方の場。BSC26-042）
+
+export type FlashSummonCondition = {
+    ownLifeLostThisTurn?: true
+    ownTrashAllColor?: Color
+    ownTrashHasFamily?: string
+    ownAllHaveTeam?: string
+    soulCoreIn?: SoulCoreZoneCond
+} & ({ count?: undefined; atLeast?: undefined } | { count: FlashSummonCounter; atLeast: number })
 
 export type EffectDef =
     | EffectDefTrigger
@@ -40,7 +53,7 @@ export type EffectDef =
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
           // ⚠️ このキーはゲートを実装したkindにしか宣言できない（他kindに書くとvalidate:cardsが落ちる）
           colors?: Color[] // 装甲用: この色の相手効果を受けない
-          color?: Color // Uハンド用: 手札から発動できるバーストカードの色（colors は装甲用の欄なので流用しない）
+          color?: Color | "all" // Uハンド用: 手札から発動できるバーストカードの色（"all"＝全色。colors は装甲用の欄なので流用しない）
           colorsFrom?: "opponentFieldSymbols" | "selfColors" // 装甲/重装甲用: 固定値の代わりに相手フィールド色または自分の色（instColors込み）を毎回算出（【装甲：∞】【重装甲：可変】）
           count?: number // 暴風用: 指定数（【暴風：2】＝2体）
           minCost?: number // 転召用: 対象スピリットのコスト下限
@@ -106,7 +119,7 @@ export type EffectDef =
           keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
-          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond } // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
+          condition?: FlashSummonCondition // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
           costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
           payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
           then?: EffectAction
@@ -120,7 +133,7 @@ export type EffectDef =
           keyword?: Keyword
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          condition?: FlashSummonCondition
           costAs?: number
           payment: "reserveOnly" // 召喚コストと上に置くコアをリザーブからのみ支払う（BS37-026・BS37-028 等）
           alsoInMainReserveOnly?: undefined
@@ -135,7 +148,7 @@ export type EffectDef =
           keyword?: Keyword
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          condition?: FlashSummonCondition
           costAs?: number
           payment: "reserveOnly" // リザーブのみ支払い＋自分のメインステップでもリザーブのみ支払いなら then を発揮（【神速封印】Q16828）
           alsoInMainReserveOnly: true
@@ -150,7 +163,7 @@ export type EffectDef =
           keyword?: Keyword
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          condition?: FlashSummonCondition
           payment: "free" // コストを支払わずに召喚する（余分コスト summonSurcharge は払う・上に置くコアは通常どおり。BS35-033・確定規則133行）
           then?: EffectAction
           oncePerTurn?: true
@@ -176,6 +189,13 @@ export type EffectDef =
           timing: "flash"
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           targetFilter: ResolvedTargetFilter
+      }
+    | {
+          id: string
+          kind: "kourin" // 《煌臨》：自分の[ソウルコア]をトラッシュに置き、手札にあるこのカードを条件に合う自分のスピリットに同じ状態で重ねる（BS39-XX01・XX02。KOURIN.md §2）
+          levels: null
+          filter: TargetFilter
+          window: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string

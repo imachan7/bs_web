@@ -79,6 +79,7 @@
         draftMention = false
     }
 
+    const ERA_LOGO_MAX = 6 // public/imgs/era/<編の番号>.webp がある最後の編
     const BADGE_ORDER: readonly EffectBadgeKind[] = ["burst", "sburst", "utrigger", "accel", "seal", "brave", "condition", "keyword"]
     const COLORS = [["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"]] as const
     const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
@@ -111,7 +112,11 @@
         }
         for (const set of cardStore.mentionedKeywords.values()) for (const kw of set) keywords.add(kw)
         for (const set of cardStore.mentionedFamilies.values()) for (const f of set) families.add(f)
-        const seriesGroups: PickerGroup[] = seriesByEra(Array.from(series))
+        // 編のロゴ（パックの絵から切り抜いたもの）。最初の時代にはロゴが無い
+        const seriesGroups: PickerGroup[] = seriesByEra(Array.from(series)).map((g) => {
+            const era = ERAS.findIndex((e) => e.heading === g.heading)
+            return { ...g, ...(era >= 1 && era <= ERA_LOGO_MAX ? { logo: `/imgs/era/${era}.webp` } : {}) }
+        })
         // カードの文と同じ札で出す。札の種類ごとにまとめ、中は五十音順
         const keywordItems = Array.from(keywords)
             .map((kw) => ({ value: kw, text: keywordFilterLabel(kw), badge: effectBadgeKind(keywordFilterLabel(kw)) }))

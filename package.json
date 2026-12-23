@@ -48,6 +48,7 @@
     "audit:field-ops": "node scripts/audit-field-ops.mjs",
     "audit:branches": "tsx scripts/audit-hidden-branches.ts",
     "audit:spec": "tsx scripts/audit-spec-vs-data.ts",
+    "audit:unread": "tsx scripts/audit-unread.ts",
     "status": "tsx scripts/status.ts",
     "validate:banlist": "tsx scripts/check-banlist.ts"
   },

@@ -23,7 +23,7 @@ import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
-import { recordTargets } from "../record"
+import { lastTargetsOf, recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
@@ -60,7 +60,7 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
 
 // トラッシュのコア「すべて」をリザーブ／場へ置くときはソウルコアも含める（placeCoresGather と同じ扱い）
 const includeTrashSoulCore = (action: PlaceCoresAction): boolean =>
-    action.from === "trash" && action.count === "all" && action.upTo !== true && action.to !== "life" && action.to !== "trash" && action.to !== "deckSide"
+    action.from === "trash" && action.count === "all" && action.upTo !== true && action.to !== "life" && action.to !== "trash" && action.to !== "deckSide" && action.to !== "deckSideToReserve"
 
 // リザーブ／トラッシュからリザーブ／トラッシュ／スピリット／ネクサスへ置くときは[ソウルコア]も含められる
 // （ボイド・ライフ・deckSide 行き、同じゾーンへの移動は不可）
@@ -68,6 +68,7 @@ export const canMoveSoulFromZone = (action: PlaceCoresAction): boolean =>
     (action.from === "reserve" || action.from === "trash") &&
     action.to !== "life" &&
     action.to !== "deckSide" &&
+    action.to !== "deckSideToReserve" &&
     action.to !== action.from
 
 // from の残量（count:"all" の解決に使う。void は上限なしなので呼び出し側で扱う）。
@@ -401,6 +402,12 @@ function voidCoreRedirectAction(ctx: ActionCtx, action: WidePlaceCores): WidePla
 }
 
 const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
+    // side つき（ボイド→リザーブ）は置かれる側ごとに、従来の自分のリザーブの形で解決する。コアの増加制限・置換は置かれる側で見る
+    if ("side" in wide) {
+        const receivers = wide.side === "both" ? [ctx.owner, opponentOf(ctx.owner)] : [opponentOf(ctx.owner)]
+        for (const pid of receivers) placeCoresHandler({ ...ctx, owner: pid, opp: opponentOf(pid) }, { type: "placeCores", from: "void", to: "reserve", count: wide.count })
+        return
+    }
     // paidSpirit は pay が destroyed へ書き換えるのでここには来ない。来ても gather の取り元に無く置けない（従来どおり）
     if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide as PlaceCoresGatherAction)
     let current: PlaceCoresAction = wide
@@ -574,7 +581,9 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                     ? player.trashCores
                     : action.to === "deckSide"
                       ? player.deckSideCores
-                      : (targetInst?.cores ?? 0)
+                      : action.to === "deckSideToReserve"
+                        ? (player.deckSideToReserveCores ?? 0)
+                        : (targetInst?.cores ?? 0)
         const need = action.fillTo - current
         if (need <= 0) {
             log(state, `${sourceName}：すでに${String(action.fillTo)}以上のため、コアは置かれなかった。`)
@@ -689,7 +698,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         state.players[owner].field.spirits.includes(t) ||
         state.players[owner].field.ultimates.includes(t) ||
         state.players[owner].field.nexuses.includes(t)
-    const lifeFrom = action.from === "life" && (action.downTo !== undefined || action.replacedFromVoid === true) && action.to !== "life" && action.to !== "deckSide"
+    const lifeFrom = action.from === "life" && (action.downTo !== undefined || action.replacedFromVoid === true) && action.to !== "life" && action.to !== "deckSide" && action.to !== "deckSideToReserve"
     const zoneHasSoul =
         action.from === "reserve"
             ? soulCoreInReserve(player)
@@ -737,10 +746,11 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         }
     }
     const FROM_LABEL = { void: "ボイドから", life: "ライフから", reserve: "リザーブから", trash: "トラッシュから", self: "", destroyed: "", field: "フィールドから" }
-    const TO_LABEL = { reserve: "自分のリザーブに", trash: "自分のトラッシュに", life: "自分のライフに", deckSide: "デッキの横に", spirit: "", nexus: "" }
+    const TO_LABEL = { reserve: "自分のリザーブに", trash: "自分のトラッシュに", life: "自分のライフに", deckSide: "デッキの横に", deckSideToReserve: "デッキの横に", spirit: "", nexus: "" }
     let totalMoved = 0
     let soulPlaced = false
     let soulPlacedDestId: string | undefined
+    const placedTargetIds: string[] = action.excludeIds !== undefined ? [...lastTargetsOf(state)] : []
     const soulCause = {
         by: "effect" as const,
         effectPid: owner,
@@ -770,7 +780,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         if (t) {
             const targetOwner = isOwnTarget(t) ? owner : opponentOf(owner)
             placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
-            recordTargets(state, [t.instanceId])
+            if (!placedTargetIds.includes(t.instanceId)) placedTargetIds.push(t.instanceId)
             if (movedSoul) {
                 if (action.from !== "life") {
                     player.soulCore = { zone: "instance", instanceId: t.instanceId }
@@ -806,9 +816,13 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 case "deckSide":
                     player.deckSideCores += taken
                     break
+                case "deckSideToReserve":
+                    player.deckSideToReserveCores = (player.deckSideToReserveCores ?? 0) + taken
+                    break
             }
         }
     }
+    if (placedTargetIds.length > 0) recordTargets(state, placedTargetIds)
     if (totalMoved <= 0) {
         log(state, `${sourceName}：置けるコアがなかった。`)
         if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishReplacedLifeLoss(state, owner, action.lifeTakenCount!)

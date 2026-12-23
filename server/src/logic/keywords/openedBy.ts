@@ -3,12 +3,17 @@
 // 判定する場所は revealOpen が keyword つきのエントリから呼ばれたとき（immediate）と、
 // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき。option・costAs）だけ。
 // どのキーワードで開いたかは action（revealOpen.keyword / moveCards.summonedBy）で運ぶ
-import { noteCoverage} from "../../../../shared/coverage"
-import { matchesPick} from "../../../../shared/rules/cardPick"
-import { entryActive} from "../../../../shared/rules/effectStop"
-import { cardHasTeam, effectSources, instTeams} from "../../../../shared/rules/level"
-import type { CardInstance, EffectDef, GameState, Keyword, PlayerId} from "../../type"
-import { currentLevel, getCard} from "../GameState"
+import { noteCoverage } from "../../../../shared/coverage"
+import { matchesPick } from "../../../../shared/rules/cardPick"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/level"
+import type { CardInstance, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
+import type { ActionCtx } from "../actions/types"
+import { currentLevel, getCard, log, suspend } from "../GameState"
+import { checkNexusDeplete } from "../nexusVanish"
+import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
+import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
+import { checkExhaustOnCoreChange } from "../state/exhaust"
 
 export type OpenedByEntry = Extract<EffectDef, { kind: "openedBy" }>
 export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
@@ -54,22 +59,147 @@ export function openedBySourceEntries(cardId: string, sourceNames: readonly stri
 // キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 // A（openedBy timing:"costAs"＝カード自身の節）と B（keywordRevealCostAs＝フィールドの継続効果）を
 // 同じ関数で読む（判定を2か所に書かない）
-export function keywordRevealCost(state: GameState, cardId: string, keyword: Keyword, ctx: KeywordRevealContext): number | undefined {
-for (const entry of openedByEntries(state, cardId, keyword, ctx)) {
-if (entry.timing!== "costAs") continue
-noteCoverage(entry, "openedBy")
-return entry.cost
+export function keywordRevealCost(state: GameState, cardId: string, keyword: Keyword, ctx: KeywordRevealContext): number | number[] | undefined {
+    for (const entry of openedByEntries(state, cardId, keyword, ctx)) {
+        if (entry.timing !== "costAs") continue
+        noteCoverage(entry, "openedBy")
+        return entry.alsoOriginalCost === true ? [entry.cost, getCard(cardId).cost] : entry.cost
+    }
+    for (const source of effectSources(state, ctx.ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "keywordRevealCostAs" || effect.keyword !== keyword) continue
+            if (effect.sourceOnly === true && ctx.source?.instanceId !== source.instanceId) continue
+            if (!entryActive(state, ctx.ownerPid, source, effect, level)) continue
+            if (!matchesPick(cardId, effect.pick, undefined, source.cardId, state, ctx.zonePid)) continue
+            noteCoverage(effect, "keywordRevealCostAs")
+            return effect.cost
+        }
+    }
+    return undefined
 }
-for (const source of effectSources(state, ctx.ownerPid)) {
-const level = currentLevel(source).level
-for (const effect of getCard(source.cardId).effects) {
-if (effect.kind!== "keywordRevealCostAs" || effect.keyword!== keyword) continue
-if (effect.sourceOnly === true && ctx.source?.instanceId!== source.instanceId) continue
-if (!entryActive(state, ctx.ownerPid, source, effect, level)) continue
-if (!matchesPick(cardId, effect.pick, undefined, source.cardId, state, ctx.zonePid)) continue
-noteCoverage(effect, "keywordRevealCostAs")
-return effect.cost
+
+type KeywordRevealCostModEntry = Extract<EffectDef, { kind: "keywordRevealCostMod" }>
+
+export interface KeywordRevealCostModResult {
+    suspended: boolean
+    action: MoveCardsSummonAction
+    consumedOption: boolean
 }
-}
-return undefined
+
+// N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
+// 召喚判定の前に任意で自身の[ソウルコア]をトラッシュへ置くことで deltas（+1/-1 等）変更する。
+// 既存の keywordRevealCostAs の近くに置き、オープン→召喚判定の間（moveCards）の1か所だけで呼ぶ
+export function resolveKeywordRevealCostMod(
+    ctx: ActionCtx,
+    action: MoveCardsSummonAction,
+    zone: { pid: PlayerId; cardIds: string[] },
+    keyword: Keyword,
+    revealCtx: KeywordRevealContext,
+): KeywordRevealCostModResult {
+    const { state } = ctx
+    if (action.revealCostModDone === true) return { suspended: false, action, consumedOption: false }
+    const { revealCostModAsking: asking, ...baseAction } = action
+    const finish = (next: MoveCardsSummonAction, consumedOption: boolean): KeywordRevealCostModResult => ({
+        suspended: false,
+        action: { ...next, revealCostModDone: true },
+        consumedOption,
+    })
+    if (revealCtx.ownerPid !== revealCtx.zonePid) {
+        return asking === true ? finish(baseAction, true) : { suspended: false, action, consumedOption: false }
+    }
+    const player = state.players[revealCtx.ownerPid]
+    // ソウルコアは1個のみのため、自身のソウルコアを払える発生源は最大1つ
+    let found: { source: CardInstance; effect: KeywordRevealCostModEntry } | undefined
+    for (const source of effectSources(state, revealCtx.ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "keywordRevealCostMod" || effect.keyword !== keyword) continue
+            if (!entryActive(state, revealCtx.ownerPid, source, effect, level)) continue
+            if (effect.cost !== "selfSoulCoreToTrash") continue
+            if (!soulCoreOnInstance(player, source.instanceId) || !moveSoulCoreAllowed(player.soulCore, "self", "trash", source.instanceId)) continue
+            found = { source, effect }
+            break
+        }
+        if (found !== undefined) break
+    }
+    if (found === undefined) {
+        return asking === true ? finish(baseAction, true) : { suspended: false, action, consumedOption: false }
+    }
+    const { source, effect } = found
+    const matching = zone.cardIds
+        .map((cardId, index) => ({ cardId, index }))
+        .filter((x) => matchesPick(x.cardId, effect.pick, undefined, source.cardId, state, revealCtx.zonePid))
+    if (matching.length === 0) {
+        return asking === true ? finish(baseAction, true) : { suspended: false, action, consumedOption: false }
+    }
+    type CostModChoice = { label: string; index: number; cardId: string; delta: number }
+    const choices: CostModChoice[] = []
+    for (const m of matching) {
+        const cardName = getCard(m.cardId).name
+        for (const delta of effect.deltas) {
+            const sign = delta >= 0 ? `+${delta}` : `${delta}`
+            choices.push({ label: `${cardName}のコストを${sign}する`, index: m.index, cardId: m.cardId, delta })
+        }
+    }
+    const seen = new Map<string, number>()
+    for (const choice of choices) {
+        const n = (seen.get(choice.label) ?? 0) + 1
+        seen.set(choice.label, n)
+        if (n >= 2) choice.label = `${choice.label}（${n}）`
+    }
+    const applyChoice = (choice: CostModChoice): Record<number, number> | undefined => {
+        const moved = moveSoulCoreWithTrigger(
+            state,
+            revealCtx.ownerPid,
+            { zone: "trash" },
+            { by: "effect", effectPid: revealCtx.ownerPid, effectType: getCard(source.cardId).type, effectInstanceId: source.instanceId },
+            source,
+        )
+        if (!moved) return undefined
+        ctx.notifySoulCoreTrashed?.(revealCtx.ownerPid)
+        noteCoverage(effect, "keywordRevealCostMod")
+        const sign = choice.delta >= 0 ? `+${choice.delta}` : `${choice.delta}`
+        log(state, `${getCard(source.cardId).name}：[ソウルコア]をトラッシュに置き、${getCard(choice.cardId).name}のコストを${sign}した。`)
+        // Q23630：ソウルコアをトラッシュに置いて Lv1 に下がってもコスト変更は有効
+        checkExhaustOnCoreChange(state, revealCtx.ownerPid, source, { viaEffect: true, isRemoval: true })
+        checkNexusDeplete(state, revealCtx.ownerPid, source, revealCtx.ownerPid)
+        return { ...(baseAction.revealCostDeltas ?? {}), [choice.index]: choice.delta }
+    }
+    if (asking === true) {
+        if (ctx.chosenOption === undefined) return finish(baseAction, true)
+        const picked = choices.find((c) => c.label === ctx.chosenOption)
+        if (picked === undefined) {
+            log(state, `${getCard(source.cardId).name}：コスト変更の選択を再現できなかった。`)
+            return finish(baseAction, true)
+        }
+        const deltas = applyChoice(picked)
+        return finish({ ...baseAction, ...(deltas !== undefined ? { revealCostDeltas: deltas } : {}) }, true)
+    }
+    if (state.interactiveTargets) {
+        suspend(state, {
+            pid: revealCtx.ownerPid,
+            kind: "option",
+            prompt: `${getCard(source.cardId).name}：[ソウルコア]をトラッシュに置いて、オープンしたカードのコストを変更しますか？`,
+            candidates: [],
+            options: choices.map((c) => c.label),
+            optional: true,
+            resolveOnSkip: true,
+            action: { ...baseAction, revealCostModAsking: true },
+            selfInstanceId: revealCtx.source ? revealCtx.source.instanceId : null,
+        })
+        return { suspended: true, action, consumedOption: false }
+    }
+    // 非対話（AI・自動テスト）：そのままでは条件に合わないカードが変更で合うようになるときだけ払う
+    const helpful = choices.find((c) => {
+        const base = keywordRevealCost(state, c.cardId, keyword, revealCtx) ?? getCard(c.cardId).cost
+        if (matchesPick(c.cardId, action.pick, base, ctx.sourceCardId, state, zone.pid)) return false
+        const shifted = Array.isArray(base) ? base.map((n) => Math.max(0, n + c.delta)) : Math.max(0, base + c.delta)
+        return matchesPick(c.cardId, action.pick, shifted, ctx.sourceCardId, state, zone.pid)
+    })
+    if (helpful !== undefined) {
+        const deltas = applyChoice(helpful)
+        return finish({ ...baseAction, ...(deltas !== undefined ? { revealCostDeltas: deltas } : {}) }, false)
+    }
+    return finish(baseAction, false)
 }

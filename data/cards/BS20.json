@@ -5049,6 +5049,9 @@
       0,
       1,
       2
+     ],
+     "kinds": [
+      "spirit"
      ]
     }
    },
@@ -5514,6 +5517,7 @@
      "content": [
       {
        "type": "symbolSet",
+       "scope": "all",
        "count": 0
       }
      ],

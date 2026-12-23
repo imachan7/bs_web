@@ -3,7 +3,7 @@ import type { CardData, CardInstance, EffectAction, GameState, PaySource, Player
 import { costPayPlan } from "./EffectModules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { suspend } from "./GameState"
-import { summonLevelCostBonus, summonMinCores } from "../../../shared/rules/summonLevelCost"
+import { summonLevels, summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { normalReserveOf, soulCoreInReserve } from "./soulCore"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { battlers, instLevels } from "../../../shared/rules/level"
@@ -37,7 +37,10 @@ export function summonPayPlan(state: GameState, pid: PlayerId, need: number, res
             : [{ instanceId: scId, count: 1, includeSoulCore: true }, ...rest.paySources]
         return { paySources, soulFromReserve: false }
     }
-    if (reserveOnly) return normalReserveOf(state.players[pid]) >= need ? { paySources: [], soulFromReserve: false } : null
+    if (reserveOnly) {
+        if (normalReserveOf(state.players[pid]) >= need) return { paySources: [], soulFromReserve: false }
+        return soulCoreInReserve(state.players[pid]) && state.players[pid].reserve >= need ? { paySources: [], soulFromReserve: true } : null
+    }
     return costPayPlan(state, pid, need, sourceKeep)
 }
 
@@ -47,12 +50,11 @@ export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardDat
     const toll = summonVoidToll(state, card, pid)
     if (normalReserveOf(state.players[pid]) < toll) return []
     // 置く数は Lv の境目に限らない。効果による召喚はアタックステップでも起き、後からコアを動かせないため（2026-11-12 ユーザー指摘）
-    const bonus = summonLevelCostBonus(state, pid, card)
-    const levels = [...card.levels].sort((a, b) => a.cores - b.cores)
+    const levels = [...summonLevels(state, pid, card)].sort((a, b) => a.cores - b.cores)
     const min = summonMinCores(state, pid, card)
     const options: { level: number; cores: number }[] = []
     for (let n = min; summonPayPlan(state, pid, cost + n + toll, reserveOnly, requireSoulForCost, sourceKeep) !== null; n++) {
-        options.push({ level: levels.filter((l) => l.cores + bonus <= n).at(-1)?.level ?? levels[0]!.level, cores: n })
+        options.push({ level: levels.filter((l) => l.cores <= n).at(-1)?.level ?? levels[0]!.level, cores: n })
     }
     return options
 }
@@ -63,13 +65,13 @@ export function summonCoreLabel(o: { level: number; cores: number }): string {
 
 // Lv が2つ以上選べる、またはリザーブだけでは足りないとき、支払い待ち（effectCostPay）を立てて true。
 // 答えを受けた choice.ts が、選ばれた Lv のコア数を resume の placeCores に入れて再開する。非対話は立てない（維持コアだけ置く）
-export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep): boolean {
+export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, forceAsk = false): boolean {
     if (!state.interactiveTargets) return false
     const options = summonCoreOptions(state, pid, card, cost, reserveOnly, requireSoulForCost, sourceKeep)
     const first = options[0]
     if (first === undefined) return false
     const toll = summonVoidToll(state, card, pid)
-    if (!requireSoulForCost && options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll) return false
+    if (!forceAsk && !requireSoulForCost && options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll) return false
     suspend(state, {
         pid,
         kind: "option",
