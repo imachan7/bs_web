@@ -1,0 +1,1368 @@
+[
+  {
+    "cardId": "BS42-002",
+    "name": "恐龍同盟ドロマエオー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS42-002-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS42-002-e2",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfRested": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-005",
+    "name": "勇輝獣クライミング・マーゲイ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "輝属",
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが赤のカードのとき、手札に加える。\n残ったカードはデッキの上に戻す。\nLv2\n系統：「誕晶神」を持つ自分のスピリットがいる間、相手のライフが減ったとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS42-005-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "pick": {
+                "color": "red"
+              },
+              "count": "all"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTop",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-005-e2",
+        "kind": "fieldEvent",
+        "event": "opponentLifeLost",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownFamilyCountAtLeast": {
+            "family": "誕晶神",
+            "count": 1
+          }
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-006",
+    "name": "恐龍同盟 針山のアンペローザ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n相手のネクサス1つを破壊できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv2\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS42-006-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-006-e1b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-006-e2",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfRested": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-007",
+    "name": "煌星竜スピキュールドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(3)】\n(この効果は手札から使用できる)\n相手のネクサス1つを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚/破壊時』\n自分のトラッシュにある系統：「星竜」を持つスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS42-007-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-007-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "星竜"
+          }
+        }
+      },
+      {
+        "id": "BS42-007-e2b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "星竜"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-010",
+    "name": "勇輝砲牛メルトバッファロー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "輝属",
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト5(赤3白1)】\n(この効果は手札から使用できる)\nBP5000以下の相手のスピリット2体を破壊する。\nまたは、BP10000以下の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック時』\n系統：「誕晶神」を持つ自分のスピリットがいるとき、バトル終了時、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS42-010-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "red",
+            "red",
+            "red",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "BP5000以下の相手のスピリット2体を破壊する",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 2,
+                      "filter": {
+                        "maxBp": 5000
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "BP10000以下の相手のスピリット1体を手札に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 1,
+                      "filter": {
+                        "maxBp": 10000
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownSpiritMatches": {
+            "family": "誕晶神"
+          }
+        },
+        "action": {
+          "type": "atBattleEnd",
+          "action": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-011",
+    "name": "恐龍同盟 刃雷のエレクトロサウルス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nBP10000以下の相手のスピリット1体と、相手のネクサス1つを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに《煌臨》でカードを重ねるとき、自分の手札にある系統：「地竜」を持つスピリットカード1枚を、煌臨するスピリットの下に煌臨元カードとして追加できる。",
+    "effects": [
+      {
+        "id": "BS42-011-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "simultaneous",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 10000
+                  }
+                },
+                {
+                  "type": "destroy",
+                  "nexus": "only",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-011-e2",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "selfOnly": true,
+        "phase": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "moveKourinOrigin",
+          "optional": true,
+          "source": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "family": "地竜"
+            },
+            "count": {
+              "kind": "exact",
+              "count": 1
+            }
+          },
+          "dest": {
+            "to": "kourinOrigin",
+            "host": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-079",
+    "name": "角竜の山",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のドローステップ』\nドローの枚数を+1枚する。\nドロー後、自分は手札1枚を破棄する。\nLv2『自分のアタックステップ』\n自分のスピリットが相手のライフを減らしたとき、自分の手札にある系統：「地竜」を持つスピリットカード1枚を、《煌臨》を持つ自分のスピリットの下に煌臨元カードとして追加できる。",
+    "effects": [
+      {
+        "id": "BS42-079-e1a",
+        "kind": "drawStepBonus",
+        "levels": [
+          1,
+          2
+        ],
+        "amount": 1
+      },
+      {
+        "id": "BS42-079-e1b",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "own",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS42-079-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReducedLife",
+        "phase": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "moveKourinOrigin",
+          "optional": true,
+          "source": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "family": "地竜"
+            },
+            "count": {
+              "kind": "exact",
+              "count": 1
+            }
+          },
+          "dest": {
+            "to": "kourinOrigin",
+            "host": {
+              "choose": {
+                "keyword": "kourin"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-RV001",
+    "name": "恐竜姫ジュラ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "道化",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「地竜」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS42-RV001-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "familyFilter": "地竜",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS42-RV001-e2",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfRested": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-014",
+    "name": "傀儡兵",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 1,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n自分のトラッシュにあるカード名に「魔界」を含むスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS42-014-e1a",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "魔界"
+          }
+        }
+      },
+      {
+        "id": "BS42-014-e1b",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "魔界"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-015",
+    "name": "紫骸旅団ボーンヘッド・ドラコ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\nカード名に「紫骸」を含む自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2『相手によるこのスピリットの破壊時』\n自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "BS42-015-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "nameIncludes": [
+          "紫骸"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS42-015-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-016",
+    "name": "紫骸旅団ゾンビドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "死竜",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\n疲労状態の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS42-016-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-016-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-017",
+    "name": "蛇戦士フェウラーガ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\n自分のトラッシュにあるソウルコア以外のコア1個を自分のライフに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS42-017-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "life",
+              "count": 1,
+              "excludeSoulCore": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-017-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-019",
+    "name": "紫骸旅団デスリブドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードが手元にある間、相手の効果では、ターンに1個までしかボイドからコアを増やせない。\nメイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分の手札にある系統：「死竜」/「無魔」を持つスピリットカード1枚を破棄することで、自分はデッキから2枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS42-019-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileInTegamoto": true,
+        "constraint": {
+          "type": "coreGainCap",
+          "max": 1,
+          "side": "opponent",
+          "from": [
+            "void"
+          ],
+          "to": [
+            "life",
+            "field",
+            "reserve"
+          ],
+          "sourceTypes": [
+            "spirit",
+            "brave",
+            "nexus",
+            "magic",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS42-019-e2",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "moveCards",
+                "from": "hand",
+                "dest": "trash",
+                "count": 1,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": [
+                    "死竜",
+                    "無魔"
+                  ]
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-024",
+    "name": "不思議竜ジャバウォッキー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "四道",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト7(紫1黄3)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメットすべてのコア2個ずつを相手のリザーブに置く。\nさらに、このターンの間、自分のスピリットすべては、コアが1個の相手のスピリット/アルティメットからブロックされない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック時』\n自分の手元の【アクセル】を持つ紫/黄のスピリットカード1枚につき、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS42-024-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 7,
+          "reduction": [
+            "purple",
+            "yellow",
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "reserve",
+              "target": "all",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "cores": 1,
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-024-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1,
+          "countCounter": {
+            "ownTegamotoCards": {
+              "cardType": "spirit",
+              "hasAccel": true,
+              "color": [
+                "purple",
+                "yellow"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]
