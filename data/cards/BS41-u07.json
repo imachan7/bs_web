@@ -1,0 +1,1407 @@
+[
+  {
+    "cardId": "BS41-061",
+    "name": "龍皇海賊団 音楽家のオナガ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「海賊」を含む自分のスピリットすべてのコアは、相手の効果で3個より少なくならない。\nLv2\nカード名に「海賊」を含む自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS41-061-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "coreFloorOwnNamedByOpponent",
+          "nameContains": "海賊",
+          "floor": 3
+        }
+      },
+      {
+        "id": "BS41-061-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "海賊"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-062",
+    "name": "勇輝ヒーロー フリーズ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "輝属",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互いのトラッシュにあるスピリットカードすべては、この効果以外の一切の効果を受けず、その効果を使えない。\nLv2\nこのスピリットはアタック/ブロックできず、相手の効果を受けない。\nLv2\n系統：「誕晶神」を持つ自分のスピリットがいる間、このスピリットに青のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS41-062-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "trashFrozen",
+          "cardTypes": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "BS41-062-e2",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "BS41-062-e3",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "cantBlock"
+        }
+      },
+      {
+        "id": "BS41-062-e4",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS41-062-e5",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "blue",
+        "count": 1,
+        "condition": {
+          "count": {
+            "ownSpirits": {
+              "family": "誕晶神"
+            }
+          },
+          "atLeast": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-063",
+    "name": "龍皇海賊団 見張りのネコジャジャ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分のネクサスを配置したとき、自分はデッキから2枚ドローする。\nその後、自分は手札1枚を破棄する。\nLv2『自分のアタックステップ開始時』\nこのスピリットを疲労させることができる。\nそうしたとき、相手のバースト1つの内容を見る。",
+    "effects": [
+      {
+        "id": "BS41-063-e1",
+        "kind": "fieldEvent",
+        "event": "ownNexusDeployed",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-063-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "peekOpponentBurst"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-064",
+    "name": "龍皇海賊団 鉄拳のシュモクック",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個を自分のネクサスに置く。\nLv2【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復する。",
+    "effects": [
+      {
+        "id": "BS41-064-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "target": "one",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS41-064-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 1,
+        "levels": [
+          2
+        ]
+      },
+      {
+        "id": "BS41-064-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-065",
+    "name": "勇輝重装歩兵",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "輝属",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n系統：「誕晶神」/「輝属」を持つ自分のスピリット1体につき、ブレイヴのコストを無視して、コスト3以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS41-065-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "family": [
+                "誕晶神",
+                "輝属"
+              ]
+            }
+          },
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "costIgnoringBraves": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-066",
+    "name": "海賊船喰いのハイドラ・クラーケン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "海首",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：青》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、コアが1個以上置かれている自分の青のネクサスにも《煌臨》で重ねられる。\nLv1･Lv2\n相手の『このスピリット/ブレイヴの召喚時』効果は発揮されない。\n【煌臨中】\nLv2\nこのスピリットはアタックできず、相手のスピリットの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS41-066-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "blue"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-066-e2",
+        "kind": "kourinOntoGrant",
+        "levels": null,
+        "grant": {
+          "onto": "nexus",
+          "filter": {
+            "color": "blue",
+            "minCores": 1
+          }
+        }
+      },
+      {
+        "id": "BS41-066-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noSummonTriggerByCost",
+          "side": "opponent",
+          "excludeUltimate": true
+        }
+      },
+      {
+        "id": "BS41-066-e4",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "whileKourin": true,
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "BS41-066-e5",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "whileKourin": true,
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-068",
+    "name": "龍皇海賊団 狙撃手ブルージョー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nこの効果で破棄したカードのコスト以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS41-068-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxCostAsLast": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-070",
+    "name": "龍皇海賊団 船長ホワイトジャック",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札/トラッシュにある青のネクサスカード2枚までを、コストを支払わずに配置でき、配置したネクサス1つにつき、自分はデッキから1枚ドローする。\nLv2･Lv3【強襲：2】『このスピリットのアタック時』\nこのスピリットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復する。",
+    "effects": [
+      {
+        "id": "BS41-070-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "count": 2,
+              "upTo": true,
+              "dest": "placeNexus",
+              "pick": {
+                "cardType": "nexus",
+                "color": "blue"
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-070-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 2,
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS41-070-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-071",
+    "name": "鮫龍グレイノーズ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\nブレイヴのコストを無視して、コスト8以下の相手のスピリット1体を破壊できる。\nそうしたとき、ボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS41-071-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-071-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "costIgnoringBraves": {
+                  "max": 8
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "one",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-082",
+    "name": "宝の地図",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\nカード名に「海賊」を含む自分のスピリットがアタックしたとき、自分のデッキを上から3枚オープンできる。\nその中にあるネクサスカードすべてを手札に加える。\n残ったカードは破棄する。\nこの効果でネクサスカードを手札に加えたとき、このネクサスを破壊する。\nLv2『このネクサスの破壊時』\nボイドからコア2個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS41-082-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "nameContains": "海賊"
+        },
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "cardType": "nexus"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "nexus"
+                }
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "target": "self"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        },
+        "selfMode": "source"
+      },
+      {
+        "id": "BS41-082-e2",
+        "kind": "fieldEvent",
+        "event": "ownNexusDestroyed",
+        "selfMode": "source",
+        "selfOnly": true,
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "one",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-083",
+    "name": "進め！ 海賊船ジークフリード号",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分の手札にあるカード名に「海賊」を含むコスト6以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2\nカード名に「海賊」を含む自分のスピリットすべてのLvを、1つ上のものとして扱う。",
+    "effects": [
+      {
+        "id": "BS41-083-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "from": "hand",
+          "nameIncludes": "海賊",
+          "costFilter": {
+            "max": 6
+          }
+        }
+      },
+      {
+        "id": "BS41-083-e2",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "target": "ownSpiritsAll",
+        "nameContains": "海賊",
+        "treatAs": {
+          "plus": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-094",
+    "name": "トレジャードロー",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\n自分のデッキを上から3枚オープンする。\nその中のネクサスカード1枚をコストを支払わずに配置し、カード名に「海賊」を含むスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BS41-094-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "placeNexus",
+              "pick": {
+                "cardType": "nexus"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "海賊"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-094-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-CP03",
+    "name": "輝石十二晶 九月聖者ムーン・ジェナーロ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "誕晶神",
+      "神皇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【煌封印】『自分のアタックステップ』\nこのスピリットに《煌臨》でカードを重ねるとき、自分の[ソウルコア]をトラッシュに置くかわりに、自分のライフに置ける。\nLv1･Lv2･Lv3\nこのスピリットは効果で破壊されず、煌臨元になるとき条件を無視できる。\nLv1･Lv2･Lv3【輝石奥義・天】\n自分のフィールドが【青シンボルのみ＆3つ以上】で、シンボル1つの自分のスピリットがアタックしている間、相手は手札の【アクセル】を使用できない。",
+    "effects": [
+      {
+        "id": "BS41-CP03-e1",
+        "kind": "kourinSoulToLife",
+        "keyword": "koufuuin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS41-CP03-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "any"
+      },
+      {
+        "id": "BS41-CP03-e3",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "grant": {
+          "onto": "ignoreCondition"
+        }
+      },
+      {
+        "id": "BS41-CP03-e4",
+        "kind": "globalConstraint",
+        "keyword": "kisekiOugiTen",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "allOf": [
+            {
+              "ownFieldOnlySymbolColor": "blue"
+            },
+            {
+              "ownColorSymbolsAtLeast": {
+                "color": "blue",
+                "count": 3
+              }
+            }
+          ]
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "accel",
+          "role": "attacker",
+          "fromHandOnly": true,
+          "ownBattler": {
+            "kinds": [
+              "spirit"
+            ],
+            "symbolCount": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-RV011",
+    "name": "海賊王レヴィアダン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "獣頭",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのターンの間、効果の記述を持つ相手のスピリットのアタックでは、自分のライフは減らない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n自分の手札にあるカード名に「海賊」を含むスピリットカード1枚を、コストを支払わずに召喚することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS41-RV011-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "from": "attack",
+                    "source": {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "vanilla": false
+                    },
+                    "max": 0
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS41-RV011-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "summon",
+            "from": "hand",
+            "nameIncludes": "海賊"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS41-RV012",
+    "name": "神凰兵フェニックス・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "虚神",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト6以上＆Lv3》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n自分の手札にあるネクサスカードを、コストを支払わずに好きなだけ配置できる。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\n自分のネクサス1つを破壊することで、このスピリットは回復する。\nそうしたとき、相手のデッキを上から5枚破棄する。",
+    "effects": [
+      {
+        "id": "BS41-RV012-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 6
+          },
+          "level": [
+            3
+          ]
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS41-RV012-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "deployNexus",
+          "from": "hand",
+          "all": true,
+          "optional": true
+        }
+      },
+      {
+        "id": "BS41-RV012-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "deployNexus",
+          "from": "hand",
+          "all": true,
+          "optional": true
+        }
+      },
+      {
+        "id": "BS41-RV012-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "nexus": "only",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "refresh",
+                "target": "self"
+              },
+              {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 5
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
