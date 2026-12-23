@@ -126,6 +126,8 @@
     }
     /* 項目は1行ずつ、入らない分は「…」で切る（名前の長さやターンで折り返しが変わると文字が上下に揺れた） */
     .player-info > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* 前に絵があるので字は省き、場所の名前が「…」で切れないようにする（2026-12-23 ユーザー指摘） */
+    .player-info .soul-word { display: none; }
     #my-info { margin-top: calc(var(--info-h) * -1 - 2px); }
     #opponent-area .opp-hand-area { order: -1 }
     #opp-info { margin-bottom: calc(var(--info-h) * -1 - 2px); }
@@ -225,6 +227,17 @@
     .field-row:has(> [id^="mat-tegamoto"].mat-box) > [id^="mat-trash"] { right: 40px; width: 52px; padding: 2px 3px; }
     .field-row:has(> [id^="mat-tegamoto"].mat-box) > [id^="mat-deck"] { right: 96px; }
     .player-area:has(.field-row > [id^="mat-tegamoto"].mat-box) .player-info { width: calc(100% - 160px); }
+    /* 自分のデッキ・トラッシュ・手元は、右下の「アタックステップへ」「ターン終了」の列（高さ約100px）の左に置く。
+       右端のままだと、メインステップの間ずっとボタンの下に隠れて開けなかった（375×553・375×667。2026-12-23 点検）。
+       ボタンの無いときも同じ位置に置き、場面で動かさない */
+    #player-area { --mat-right: calc(var(--action-col-width) + 4px); }
+    #player-area .field-row > #mat-trash-self { right: var(--mat-right); }
+    #player-area .field-row > #mat-deck-self { right: calc(var(--mat-right) + 80px); width: 48px; }
+    #player-area .field-row > #mat-tegamoto-self.mat-box { right: var(--mat-right); }
+    #player-area .field-row:has(> #mat-tegamoto-self.mat-box) > #mat-trash-self { right: calc(var(--mat-right) + 40px); }
+    #player-area .field-row:has(> #mat-tegamoto-self.mat-box) > #mat-deck-self { right: calc(var(--mat-right) + 96px); }
+    #player-area .player-info { width: calc(100% - 132px - var(--mat-right)); }
+    #player-area:has(.field-row > #mat-tegamoto-self.mat-box) .player-info { width: calc(100% - 148px - var(--mat-right)); }
     #btn-my-tegamoto, #btn-opp-tegamoto { display: none !important; }
     .mat-box .mat-head { position: static; gap: 4px; justify-content: flex-start; font-size: 9px; line-height: 11px; }
     .mat-box .mat-head > span:first-child { background: none; padding: 0; }
