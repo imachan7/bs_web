@@ -13,9 +13,9 @@ import type {
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
+import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
-import { KEYWORDS, currentLevel, effectActiveAtLevel, instTeams } from "./level"
+import { KEYWORDS, cardHasKourin, currentLevel, effectActiveAtLevel, instTeams } from "./level"
 import { cardNameContains, matchesTarget } from "./targetFilter"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
@@ -161,6 +161,19 @@ function boardResistanceAgainstOne(
     }
     // ここから下はすべて「相手の効果」限定
 
+    // Q6457（BS40-X05）：「このスピリットと《煌臨》を持つ相手のスピリット以外の効果を受けない」が働いている間は、
+    // 自身を対象とした自身の耐性（「相手の効果を受けない」等）も受けないため、相手の《煌臨》を持つスピリットの効果は受ける
+    if (
+        attempt.burst !== true &&
+        attempt.sourceType === "spirit" &&
+        sourceHasKourin(board, attempt.sourceInstanceId, attempt.sourceCardId) &&
+        activeConstraintsWithSource(board, targetOwnerPid, target, false).some(
+            ({ constraint: c }) => c.type === "immuneToEffects" && c.from === "any" && c.exceptGrantSource === true && c.exceptOpponentKourinSpirit === true,
+        )
+    ) {
+        return null
+    }
+
     // 【装甲】。ただしこのターン「装甲を無いものとして扱う」効果を受けていれば働かない
     //（すでに持っている分も、このターンに付与された分もまとめて落とす。SD01-040 アーマーパージ）
     const armorDisabled = timedPlayerRules(board, targetOwnerPid).some((c) => c.type === "armorDisabledForPid")
@@ -298,6 +311,12 @@ export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, i
 export function continuousEffectReaches(board: Board, targetPid: PlayerId, target: CardInstance, source: { pid: PlayerId; type?: CardType | undefined; colors?: Color[] | undefined; instanceId?: string | undefined; cardId?: string | undefined }): boolean {
     // 自分側の継続効果は通る。ただし immuneToEffects from:"own"/"any" は自分のほかの発生源のものを止める（発生源が自分自身なら自身の定義なので通す）
     if (source.pid === targetPid) {
+        // Q6457（BS40-X05）：exceptGrantSource は付与元の効果だけを通し、付与先自身の継続効果も止める
+        const blockedByGrantOnly = activeConstraintsWithSource(board, targetPid, target, false).some(
+            ({ constraint: c, sourceInstanceId: grantSourceId }) =>
+                c.type === "immuneToEffects" && c.from === "any" && c.exceptGrantSource === true && grantSourceId !== source.instanceId,
+        )
+        if (blockedByGrantOnly) return false
         return source.instanceId === target.instanceId || !hasFullEffectImmunity(board, targetPid, target, source.type, "own", source.instanceId, source.cardId)
     }
     return (
@@ -323,10 +342,20 @@ export function hasFullEffectImmunity(
     sourceCardId?: string,
     isBurst?: boolean,
 ): boolean {
-    return activeConstraints(board, pid, inst, false).some((c) => {
+    return activeConstraintsWithSource(board, pid, inst, false).some(({ constraint: c, sourceInstanceId: grantSourceId }) => {
         if (c.type !== "immuneToEffects") return false
         if (c.from !== "any" && c.from !== actor) return false
         if (c.exceptSelf === true && sourceInstanceId === inst.instanceId) return false
+        if (c.exceptGrantSource === true && sourceInstanceId === grantSourceId) return false
+        if (
+            c.exceptOpponentKourinSpirit === true &&
+            actor === "opponent" &&
+            isBurst !== true &&
+            srcType === "spirit" &&
+            sourceHasKourin(board, sourceInstanceId, sourceCardId)
+        ) {
+            return false
+        }
         if (c.sourceTeam !== undefined && !sourceHasTeam(board, c.sourceTeam, sourceInstanceId, sourceCardId)) return false
         if (
             c.exceptSourceNameContains !== undefined &&
@@ -339,6 +368,22 @@ export function hasFullEffectImmunity(
         if (srcType !== "spirit" && srcType !== "magic") return false
         return c.against === undefined || againstIncludes(c.against, srcType)
     })
+}
+
+function sourceHasKourin(
+    board: Board,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+): boolean {
+    if (sourceInstanceId !== undefined) {
+        for (const p of [board.players.p1, board.players.p2]) {
+            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+                (s) => s.instanceId === sourceInstanceId,
+            )
+            if (found) return cardHasKourin(found.cardId)
+        }
+    }
+    return sourceCardId !== undefined && cardHasKourin(sourceCardId)
 }
 
 function sourceHasTeam(
