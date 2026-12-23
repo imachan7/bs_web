@@ -170,6 +170,32 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
     return hasColor
 }
 
+// 自分のトラッシュにあるカードに印刷されたシンボルが指定色だけか（Q6662：他色シンボル・究極シンボルが
+// 1つでもあれば false。シンボルの無いカードは妨げにならない。指定色シンボルが1つも無ければ false）
+export function ownTrashOnlySymbolColor(board: Board, pid: PlayerId, color: Color): boolean {
+    let hasColor = false
+    for (const cardId of board.players[pid].trashCards) {
+        const symbols = card(cardId).symbol
+        if (symbols.length === 0) continue
+        for (const sym of symbols) {
+            if (sym !== color) return false
+            hasColor = true
+        }
+    }
+    return hasColor
+}
+
+// 自分のトラッシュにあるカードに印刷された指定色シンボルの総数（Q6662）
+export function countTrashColorSymbols(board: Board, pid: PlayerId, color: Color): number {
+    let count = 0
+    for (const cardId of board.players[pid].trashCards) {
+        for (const sym of card(cardId).symbol) {
+            if (sym === color) count++
+        }
+    }
+    return count
+}
+
 // 画面用：シンボル1つずつを「数えられる色の集合」で返す。「◯色としても扱う」を持つ個体のシンボルは
 // 元の色と付与色のどれとしても数える（flexibleSymbolUnits と同じ規則。2026-08-20 ユーザー確認）
 export function instanceSymbolUnits(inst: CardInstance): Color[][] {

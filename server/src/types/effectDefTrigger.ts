@@ -111,6 +111,7 @@ export type EffectDefTrigger =
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
               | { ownFieldOnlySymbolColor: Color; ownColorSymbolsAtLeast: { color: Color; count: number } } // 【輝石奥義・天】（F10。BS40-CP01〜03）：自分のフィールドのシンボルが指定色だけで、その色のシンボルが count 個以上。2つは必ず一緒に書く（片方だけは書けない）。別色としても扱うシンボル・究極シンボルがあると不成立（Q6468・Q6469）
+              | { ownTrashOnlySymbolColor: Color; ownTrashColorSymbolsAtLeast: { color: Color; count: number } } // 【輝石奥義・地】（BS41-CP02）：自分のトラッシュのカードに印刷されたシンボルが指定色だけで、その色のシンボルが count 個以上。2つは必ず一緒に書く（片方だけは書けない）。他色シンボル・究極シンボルがあると不成立（Q6662）。シンボルの無いカードは妨げにならない
               | { ownFieldOnlySelfAndNamed: { nameContains: string } } // 自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけ（LM16-D04-2）
               | "selfWasAttacker" // state.battle.attackerInstanceId と突合
               | { ownAllHaveTeam: string } // 1体以上かつ全員が所属。0体は不成立とする簡略化
@@ -822,7 +823,8 @@ export type EffectDefTrigger =
           alsoOnReturn?: true // when.byOpponent と同じ条件で手札・デッキに戻るときも、同じコストで revived の状態で場に残る（BS19-X02）。cost が無ければ無償で残る（PX13 共通）
           returnOnly?: true // alsoOnReturn と併用。戻るときだけ残り、破壊・消滅では残らない（PX13 共通。cost・optional は書かない）
           onVanishByOpponent?: true // F4（BSC15-007-2）：破壊ではなく、相手の効果による消滅（消滅待機）のときにだけ場に残る。破壊待機では発揮しない（when は使わない）
-          alsoOnVanishByOpponent?: true // F17（BS39-037-2）：when に一致する破壊に加えて、相手の効果による消滅（消滅待機）のときも発動する（onVanishByOpponent とは併用しない）
+          alsoOnVanishByOpponent?: true // F17（BS39-037-2）：when に一致する破壊に加えて、相手の効果による消滅（消滅待機）のときも発動する（onVanishByOpponent・thenOnlyOnVanishByOpponent とは併用しない）
+          thenOnlyOnVanishByOpponent?: true // BS41-RV009-3（Q6619）：相手の効果による消滅（消滅待機）のとき、場には残さず then だけを解決する（alsoOnVanishByOpponent・onVanishByOpponent とは併用しない。排他は validate-cards.ts が検査）
       }
     | {
           id: string
@@ -941,7 +943,7 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // 自身の経路：keywordFilter/minFamilies/perDestroyed/pickMany/reviveGroupAll/lentOnly は読まれない
     self: [
         "whileCombined", "whileKourin", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then",
-        "oncePerTurn", "condition", "alsoVoidCoreToReserve", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
+        "oncePerTurn", "condition", "alsoVoidCoreToReserve", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent", "thenOnlyOnVanishByOpponent",
     ],
     // 他の発生源の経路：requireOwnFieldHasName/returnOnly は読まれない
     // （alsoOnReturn は bounceStayChoice が scope:"ownAll" も見る）

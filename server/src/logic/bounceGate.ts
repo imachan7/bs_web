@@ -9,6 +9,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log } from "./GameState"
+import { resolveAction } from "./EffectModules"
 
 export type { BounceTo }
 export { bounceRedirectToDeckBottom } from "../../../shared/rules/bounceGate"
@@ -34,6 +35,8 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         if ("rested" in effect.revived) target.isRested = restedByKind(target.cardId, effect.revived.rested)
         const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
         log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、手札/デッキに戻る代わりに${stayed}。`)
+        // BS41-RV009-3：破壊のときと同じく、残った直後に then を解決する
+        if (effect.then) resolveAction(state, ownerPid, target, effect.then)
         return true
     }
     return false

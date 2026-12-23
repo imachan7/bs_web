@@ -28,7 +28,7 @@ import {
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { inDateRange } from "../../../shared/rules/dateRange"
-import { countSymbols, ownFieldOnlySymbolColor } from "../../../shared/rules/symbols"
+import { countSymbols, countTrashColorSymbols, ownFieldOnlySymbolColor, ownTrashOnlySymbolColor } from "../../../shared/rules/symbols"
 import { findSpiritAny } from "./EffectModules"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 
@@ -245,6 +245,12 @@ export function triggeredConditionMet(
         return (
             ownFieldOnlySymbolColor(state, owner, cond.ownFieldOnlySymbolColor) &&
             countSymbols(state.players[owner], [cond.ownColorSymbolsAtLeast.color]) >= cond.ownColorSymbolsAtLeast.count
+        )
+    } else if ("ownTrashOnlySymbolColor" in cond) {
+        // 【輝石奥義・地】（BS41-CP02）：トラッシュの印刷シンボルが指定色だけ＋その色が count 個以上（Q6662）
+        return (
+            ownTrashOnlySymbolColor(state, owner, cond.ownTrashOnlySymbolColor) &&
+            countTrashColorSymbols(state, owner, cond.ownTrashColorSymbolsAtLeast.color) >= cond.ownTrashColorSymbolsAtLeast.count
         )
     } else if ("ownAllHaveTeam" in cond) {
         // 26系「自分のスピリット/ネクサスすべてがを持つなら」：

@@ -173,6 +173,12 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
         if (action.soryoOnly) ids = soryoIds(inst)
         // dokubaOnly＝【毒刃】の節だけに絞る（effectGroupsWithLabel が毒刃だけに絞ったグループの id すべて）
         if (action.dokubaOnly && ids === undefined) ids = effectGroupsWithLabel(state, owner, inst, action).flatMap((g) => g.ids)
+        if (action.trigger === "onSummon" && action.asAttackEffect === true) {
+            log(state, `${sourceName}：『アタック時』効果として${getCard(inst.cardId).name}の『召喚時』効果を発揮させる。`)
+            // Q6658：『アタック時』効果として発揮するため、fireSummonTrigger（召喚時封じ・summonEffectSources・resolvingSummonTriggerPid）を通さない
+            fireTrigger(state, owner, inst, "onSummon", undefined, undefined, false, undefined, undefined, ids, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
+            return
+        }
         log(state, `${sourceName}：${getCard(inst.cardId).name}の${{ onSummon: "『召喚時』", onDestroy: "『破壊時』", onDestroyOrVanishByOpponent: "『相手による消滅/破壊時』", onBlock: "『ブロック時』", onBattleStart: "『バトル時』" }[action.trigger]}効果を発揮させる。`)
         if (action.trigger === "onSummon") {
             fireSummonTrigger(state, owner, inst, false, ids)

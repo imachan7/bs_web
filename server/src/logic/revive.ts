@@ -645,7 +645,7 @@ export function collectPickManyEntries(
     const staysByItself = found.some((e) => {
         if (e.sourceInstanceId !== undefined) return false
         const own = ownEffects.find((x) => x.id === e.effectId)
-        return own?.kind === "reviveOnDestroy" && own.scope === "self" && !own.optional && own.cost === undefined
+        return own?.kind === "reviveOnDestroy" && own.scope === "self" && !own.optional && own.cost === undefined && !(own.thenOnlyOnVanishByOpponent === true && context?.vanishedByOpponent === true)
     })
     if (staysByItself) return []
     return found.flatMap((e) => (e.pickMany && e.sourceInstanceId !== undefined ? [{ effectId: e.effectId, sourceInstanceId: e.sourceInstanceId }] : []))
@@ -689,7 +689,7 @@ function tryReviveOnDestroy(
     const vanishGate = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>): boolean =>
         effect.onVanishByOpponent === true
             ? context?.vanishedByOpponent === true
-            : effect.alsoOnVanishByOpponent === true
+            : effect.alsoOnVanishByOpponent === true || effect.thenOnlyOnVanishByOpponent === true
               ? context?.vanishedByOpponent === true || inst.waiting?.kind !== "vanish"
               : context?.vanishedByOpponent !== true && inst.waiting?.kind !== "vanish"
 
@@ -1801,6 +1801,12 @@ function tryReviveOnDestroy(
         // BS07ブラックリチュアル：「破壊時効果を発揮した自分のスピリットは手札に戻る」。
         // 既定では復活が成立すると破壊時効果は発揮されないので、場に留める（手札へ戻す）前に先に発揮させる
         noteCoverage(effect, "reviveOnDestroy")
+        // BS41-RV009-3（Q6619）：相手の効果による消滅のときはフィールドに残れず、then だけを解決する
+        if (effect.thenOnlyOnVanishByOpponent === true && context?.vanishedByOpponent === true) {
+            log(state, `${player.name}の${name}は、消滅のためフィールドに残れなかったが、${sourceName}の効果を解決する。`)
+            if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
+            return false
+        }
         const redirected = applyRevived(effect.revived)
         log(
             state,
