@@ -39,7 +39,12 @@
     .state-badges { top: 24px; left: -4px; right: auto; bottom: auto; align-items: flex-start; }
     .state-badge { font-size: 9px; padding: 1px 5px; }
     /* 煌臨元の枚数は、BP・コア数に掛からないカードの左下の角に「煌1」と短く出す */
-    .state-badges:has(> .state-kourin:only-child) { top: auto; bottom: -7px; }
+    .state-badges:has(> :is(.state-kourin, .state-under)):not(:has(> :not(.state-kourin, .state-under))) { top: auto; bottom: -7px; flex-direction: row; gap: 1px; }
+    .state-badge.state-under { font-size: 8px; padding: 1px 3px; }
+    .kourin-under { --d: 3px; }
+    .kourin-under-2 { --o: 3px; }
+    .kourin-under::before { border-left-width: 1px; }
+    .kourin-under::after { border-top-width: 1px; }
     .state-badge.state-kourin { font-size: 0; }
     .state-badge.state-kourin::after { content: attr(data-short); font-size: 9px; }
     #btn-status-menu { display: inline-block; flex: none; }

@@ -5313,6 +5313,25 @@ const SCENES = [
     },
   },
   {
+    id: "kourinUnder",
+    name: "35c 煌臨元カード（端が見える）と毒刃（札だけ）の見分け",
+    board: () => {
+      const U = ["BS39-RV003", FILL[1], FILL[2]]
+      const row = [
+        { cardId: "BS39-XX01", cores: 3, kourinOrigins: U.slice(0, 1) },
+        { cardId: "BS39-XX01", cores: 3, kourinOrigins: U },
+        { cardId: FILL[0], cores: 2, underCards: [FILL[1], FILL[2]] },
+        { cardId: "BS39-XX01", cores: 3, kourinOrigins: U.slice(0, 2), underCards: [FILL[1]] },
+        { cardId: "BS39-XX01", cores: 3, isRested: true, kourinOrigins: U.slice(0, 2) },
+        { cardId: "BS39-XX01", cores: 3, braves: [BRAVE1], kourinOrigins: U.slice(0, 2) },
+      ]
+      return { me: base({ field: { spirits: row, nexuses: [] } }), opp: base({ field: { spirits: row, nexuses: [] } }) }
+    },
+    run: async (c) => {
+      await waitSel(c.A, '#my-spirits .kourin-under-2')
+    },
+  },
+  {
     id: "noTargetMagicHand",
     name: "35f 対象がいないマジックが手札にある場面",
     board: () => ({
