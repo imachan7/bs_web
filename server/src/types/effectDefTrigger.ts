@@ -729,7 +729,7 @@ export type EffectDefTrigger =
               discardOwnBurst?: true // 自分のバースト1つを破棄することがコスト
               discardUnderOne?: true // このスピリットの下のカード1枚を破棄することがコスト（BS19-X02）。無ければ不発
               moveKourinOrigin?: MoveKourinOriginAction // 煌臨元カードを動かすことがコスト（N1。BS40-CP04等 dest:trash／SD38-006 dest:hand。host:"eventTarget" は破壊される個体）
-              trashCardsToHandAll?: { pick: CardPick; min: number } // 自分のトラッシュにある pick に合うカードすべてを手札に戻すことがコスト（PX14-05「黄のマジックカードすべて（最低1枚）」）。min 未満なら不発
+              trashCardsToHand?: { pick: CardPick; count: "all"; min: number } | { pick: CardPick; count: number } // 自分のトラッシュにある pick に合うカードを手札に戻すことがコスト（count:"all" はすべて戻す PX14-05、数値は枚数指定 BS41-018。候補が足りなければ不発）
               destroySelf?: true // 発生源自身を破壊することがコスト（BS25-047）。破壊されない状態・破壊待機中なら支払い不可＝不発
               exhaustOwnNexusOne?: true // コア最少の個体を選ぶ簡略化。候補が無い・相手のconstraintで疲労させられないなら不発
               voidOneToSelf?: true // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置くことがコスト。ボイドからコアを増やせない制限（coreGainCap）で置けなければ支払い不可＝不発
@@ -909,7 +909,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "exhaustOwnOne", "exhaustOpponentOne", "destroyOwnNexusOne", "ownLifeOneToVoid",
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
-    "discardOwnBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHandAll", "destroySelf",
+    "discardOwnBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
     "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "revealHandCard", "summonBraveFromHand",
     "kourinStack",
 ] as const

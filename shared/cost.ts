@@ -649,6 +649,7 @@ export function findSokuFreeSummonSource(board: Board, pid: PlayerId): string | 
 // viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
 export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
     if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
+    if (!viaBurst && cardData.effects.some((e) => e.kind === "magic" && e.colorless)) return []
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {

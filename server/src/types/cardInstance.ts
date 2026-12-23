@@ -52,7 +52,7 @@ export interface CardInstance {
     summonedBy?: string
     // 召喚元ゾーン（Q5290・Q5294：デッキをオープンして直接召喚された場合も "deck"）
     summonedFrom?: SummonedFrom
-    // 効果で召喚されたとき、その効果を使ったプレイヤー（fireSummonSequence が最初の1回だけ書く。通常の手札からの召喚は未設定）。IfCond selfSummonedByOwnEffect が読む
+    // 効果で召喚されたとき、その効果を使ったプレイヤー（fireSummonSequence が最初の1回だけ書く。通常の手札からの召喚は未設定）。IfCond selfSummonedByEffect が読む
     summonedByEffectActor?: PlayerId
     // 召喚時効果を発揮しない召喚で出た。『〜で【転召】したとき』（ownTensho）は効果文で召喚時の一部なので、これも起こさない（2026-10-15）
     noOnSummon?: true
