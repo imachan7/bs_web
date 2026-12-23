@@ -2858,7 +2858,8 @@
           "type": "noFreeSummonByEffect",
           "kinds": [
             "brave"
-          ]
+          ],
+          "burst": "banned"
         },
         "phase": "main",
         "turn": "both"
