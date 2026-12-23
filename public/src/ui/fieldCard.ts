@@ -153,6 +153,16 @@ function attachBraveOps(card: HTMLElement, entries: BraveStackEntry[]): void {
     if (active.length === 0) return
     card.appendChild(braveOpsEl(active))
 }
+// 異魔神ブレイヴの2体目の合体（#1714）：空いた枠に入れる候補があるときだけ「合体」を作る。
+// 候補は braveInstanceId を渡して空いた枠の条件に絞る（埋まった側だけ満たすホストを出さない）
+function secondCombineBtn(view: GameView, brave: CardInstance): HTMLButtonElement | undefined {
+    if (!isImajinBrave(brave.cardId) || braveCombineCandidates(view, view.you, brave.cardId, { braveInstanceId: brave.instanceId }).length === 0) return undefined
+    const btn = document.createElement("button")
+    btn.dataset.combine = brave.instanceId
+    btn.textContent = "合体"
+    btn.title = "もう1体のスピリットにも合体する（空いた枠の条件を満たすスピリットを選ぶ）"
+    return btn
+}
 function makeBraveEntry(brave: CardInstance): BraveStackEntry {
     const bm = master(brave.cardId)
     return {
@@ -696,6 +706,8 @@ export function fieldCardEl(
                         exBtn.title = "別のスピリットに合体させ直す（コアは動かない）"
                         entry.exchangeBtn = exBtn
                     }
+                    const comb = secondCombineBtn(view, brave)
+                    if (comb) entry.combineBtn = comb
                 }
                 return entry
             })
@@ -786,13 +798,8 @@ export function fieldCardEl(
                         entry.exchangeBtn = ex
                         if (mobile.matches) offer(el, ex, () => {}, braveName)
                     }
-                    // 異魔神ブレイヴの2体目合体（#1714）：空いた枠に入れる候補があるときだけ「合体」を出す。
-                    // 候補は braveInstanceId を渡して空いた枠の条件に絞る（埋まった側だけ満たすホストを出さない）
-                    if (isImajinBrave(brave.cardId) && braveCombineCandidates(view, view.you, brave.cardId, { braveInstanceId: brave.instanceId }).length > 0) {
-                        const comb = document.createElement("button")
-                        comb.dataset.combine = brave.instanceId
-                        comb.textContent = "合体"
-                        comb.title = "もう1体のスピリットにも合体する（空いた枠の条件を満たすスピリットを選ぶ）"
+                    const comb = secondCombineBtn(view, brave)
+                    if (comb) {
                         entry.combineBtn = comb
                         if (mobile.matches) offer(el, comb, () => {}, braveName)
                     }

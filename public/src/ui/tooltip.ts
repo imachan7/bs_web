@@ -146,7 +146,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                 bName.className = "tooltip-brave-name"
                 bName.textContent = entry.name
                 row.append(dots, bName)
-                if (!longPress && !isMobile && (entry.detachBtn || entry.exchangeBtn)) {
+                if (!longPress && !isMobile && (entry.detachBtn || entry.exchangeBtn || entry.combineBtn)) {
                     const acts = document.createElement("span")
                     acts.className = "tooltip-brave-actions"
                     if (entry.detachBtn) {
@@ -166,6 +166,16 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                         btn.dataset.exchange = entry.instanceId
                         btn.textContent = "交換"
                         btn.title = entry.exchangeBtn.title
+                        acts.appendChild(btn)
+                        hasActions = true
+                    }
+                    if (entry.combineBtn) {
+                        const btn = document.createElement("button")
+                        btn.type = "button"
+                        btn.className = "tooltip-brave-btn"
+                        btn.dataset.combine = entry.instanceId
+                        btn.textContent = "合体"
+                        btn.title = entry.combineBtn.title
                         acts.appendChild(btn)
                         hasActions = true
                     }
@@ -400,6 +410,9 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     // 長押し後のタップがカードの操作（アタック等）として誤発火しないよう、直後のクリックを1回握りつぶす
     let pressTimer = 0
     let longPressed = false
+    // 押し始めた位置。Android は置いているだけの指でも細かい移動を知らせるので、この幅までは動いていないとみなす
+    const PRESS_SLOP = 10
+    let press: { x: number; y: number; show: () => void } | null = null
     document.addEventListener("pointerdown", (e) => {
         if (e.pointerType !== "touch") return
         // 吹き出しは中をスクロールできるので、触れただけでは閉じない（押すと閉じる）
@@ -410,13 +423,21 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             hideEffectTooltip()
             return
         }
-        pressTimer = window.setTimeout(() => {
+        const show = (): void => {
+            cancelPress()
             longPressed = true
             showFor(card, true)
-        }, 500)
+        }
+        press = { x: e.clientX, y: e.clientY, show }
+        pressTimer = window.setTimeout(show, 500)
     })
-    const cancelPress = (): void => window.clearTimeout(pressTimer)
-    document.addEventListener("pointermove", cancelPress)
+    const cancelPress = (): void => {
+        window.clearTimeout(pressTimer)
+        press = null
+    }
+    document.addEventListener("pointermove", (e) => {
+        if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > PRESS_SLOP) cancelPress()
+    })
     document.addEventListener("pointercancel", cancelPress)
     document.addEventListener("pointerup", cancelPress)
     document.addEventListener(
@@ -438,7 +459,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         true,
     )
     tip.addEventListener("click", (e) => {
-        const actionBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange]")
+        const actionBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange], [data-combine]")
         if (actionBtn && onFieldAction) {
             e.stopPropagation()
             hideEffectTooltip()
@@ -449,6 +470,8 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     })
     // 長押しでOSのコンテキストメニュー（テキスト選択等）が出るのを抑止
     document.addEventListener("contextmenu", (e) => {
+        // Android はこちらの500msより先に長押しのメニューを出すことがある。先に来たら、その時点で長押しとして扱う
+        press?.show()
         if (longPressed) e.preventDefault()
     })
 }
