@@ -661,6 +661,7 @@
     "bp": 4000
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },

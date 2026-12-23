@@ -270,6 +270,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "imajin",
     "braveSlots": { "left": { "minCost": 4 }, "right": { "minCost": 4 } },
     "effects": [
       {
@@ -928,6 +929,7 @@
       }
     ],
     "braveConditionText": "コスト3以上",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 3
@@ -1039,6 +1041,7 @@
       }
     ],
     "braveConditionText": "コスト5以上",
+    "braveKind": "imajin",
     "braveSlots": { "left": { "minCost": 5 }, "right": { "minCost": 5 } },
     "effects": [
       {

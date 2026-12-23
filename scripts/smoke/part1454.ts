@@ -59,7 +59,7 @@ function registerTestCard(c: Partial<CardData> & { cardId: string; name: string;
         effect: "",
         effects: c.effects ?? [],
         ...(c.summonCondition ? { summonCondition: c.summonCondition } : {}),
-    }
+    } as CardData
     CARD_DB.set(c.cardId, base)
 }
 

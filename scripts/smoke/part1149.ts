@@ -31,7 +31,7 @@ CARD_DB.set(JU_ULT, {
     type: "ultimate",
     levels: [{ level: 1, cores: 1, bp: 5000 }, { level: 2, cores: 2, bp: 6000 }, { level: 3, cores: 3, bp: 7000 }],
     effects: [{ id: `${JU_ULT}-e1`, kind: "keyword", keyword: "jugeki", levels: [1, 2, 3] }],
-})
+} as never)
 
 console.log("=== 前提: カードの機械確認 ===")
 {

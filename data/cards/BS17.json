@@ -3701,6 +3701,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "family": "覇皇"
@@ -3794,6 +3795,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "family": "覇皇"
@@ -3884,6 +3886,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "maxCost": 2
   }
@@ -3975,6 +3978,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -4041,6 +4045,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": [
    {
     "family": "覇皇"
@@ -4092,6 +4097,7 @@
    }
   ],
   "braveConditionText": "覇皇/雄将/創手",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "family": "覇皇"

@@ -351,6 +351,7 @@
    }
   ],
   "braveConditionText": "コスト3以上のアルティメット",
+  "braveKind": "normal",
   "braveCondition": {
    "kind": "ultimate",
    "minCost": 3

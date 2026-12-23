@@ -4609,6 +4609,7 @@
       }
     ],
     "braveConditionText": "コスト3以下",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "maxCost": 3
@@ -4682,6 +4683,7 @@
       }
     ],
     "braveConditionText": "コスト4以下",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "maxCost": 4
@@ -4770,6 +4772,7 @@
       }
     ],
     "braveConditionText": "コスト3以下",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "maxCost": 3
@@ -4846,6 +4849,7 @@
       }
     ],
     "braveConditionText": "コスト4以下",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "maxCost": 4
@@ -4921,6 +4925,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4
@@ -5015,6 +5020,7 @@
       }
     ],
     "braveConditionText": "コスト4以下",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "maxCost": 4
@@ -5108,6 +5114,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4
@@ -5200,6 +5207,7 @@
       }
     ],
     "braveConditionText": "コスト4以下",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "maxCost": 4
@@ -5300,6 +5308,7 @@
       }
     ],
     "braveConditionText": "コスト4以上",
+    "braveKind": "imajin",
     "braveSlots": {
       "left": {
         "minCost": 4

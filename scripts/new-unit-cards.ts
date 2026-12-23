@@ -44,11 +44,21 @@ for (const id of ids) {
         if (life) card.summonCondition = { count: "ownLife", atMost: Number(life[1]) }
         else leftForImplementer.push(`${id}: 召喚条件「${summonText}」`)
     }
-    const braveText = card.braveConditionText
-    if (typeof braveText === "string" && card.braveCondition === undefined) {
-        const minCost = braveText.match(/^コスト(\d+)以上$/)
-        if (minCost) card.braveCondition = { minCost: Number(minCost[1]) }
-        else leftForImplementer.push(`${id}: 合体条件「${braveText}」`)
+    if (card.type === "brave") {
+        const condOf = (label: string): unknown => {
+            const text = effect.match(new RegExp(`^${label}合体条件[：:](.*)$`, "m"))?.[1]?.trim()
+            const minCost = text?.normalize("NFKC").match(/^コスト(\d+)以上$/)
+            if (!minCost) leftForImplementer.push(`${id}: ${label}合体条件「${text ?? "（文が見つからない）"}」`)
+            return minCost ? { minCost: Number(minCost[1]) } : undefined
+        }
+        const both = /^左右合体条件/m.test(effect)
+        if (both || /^右合体条件/m.test(effect)) {
+            card.braveKind = "imajin"
+            card.braveSlots = both ? { left: condOf("左右"), right: condOf("左右") } : { left: condOf("左"), right: condOf("右") }
+        } else {
+            card.braveKind = "normal"
+            card.braveCondition = condOf("")
+        }
     }
     const listOf = (label: string) => [...effect.matchAll(new RegExp(`【${label}：([^】]+)】`, "g"))].flatMap((m) => m[1]!.split("/"))
     const types = listOf("タイプ")

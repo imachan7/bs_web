@@ -3083,6 +3083,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -3144,6 +3145,7 @@
     "optional": false
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -3237,6 +3239,7 @@
     "optional": false
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -3296,6 +3299,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -3358,6 +3362,7 @@
     "optional": false
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   }
@@ -3402,6 +3407,7 @@
   ],
   "braveConditionText": "コスト5以上",
   "effects": [{"id": "BS11-054-e1", "kind": "step", "step": "attack", "turn": "own", "levels": null, "whileCombined": true, "action": {"type": "declare", "what": "color", "then": {"type": "timedEffect", "target": "self", "duration": "turn", "content": [{"type": "grantTrigger", "trigger": "onBlocked", "action": {"type": "refresh", "target": "self"}, "targetFilter": {"declared": "match"}}]}}}],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -3476,6 +3482,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -3534,6 +3541,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -3610,6 +3618,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -3689,6 +3698,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -3752,6 +3762,7 @@
     "whileCombined": true
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -3828,6 +3839,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }

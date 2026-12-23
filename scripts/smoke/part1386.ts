@@ -93,7 +93,7 @@ const testMillBraveCard: CardData = {
     rarity: "C",
     limited: false,
     effect: "合体時『このスピリットのアタック時』相手のデッキを上から2枚破棄する。",
-    braveCondition: { minCost: 3 },
+    braveKind: "normal", braveCondition: { minCost: 3 },
     effects: [
         {
             id: "ZZ-U22-MILL-BRAVE-e1",
@@ -105,7 +105,7 @@ const testMillBraveCard: CardData = {
             action: { type: "discard", from: "deck", side: "opponent", count: 2 },
         },
     ],
-}
+} as CardData
 
 CARD_DB.set(TEST_MILL_BRAVE, testMillBraveCard)
 try {

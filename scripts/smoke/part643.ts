@@ -46,7 +46,7 @@ console.log("=== 1. useWindow:beforeBlock ===")
     withUseWindow(() => {
         const s = game()
         assert(validateCastMagic(s, "p2", 0) === null, "相手のアタックのブロック前フラッシュ：使える")
-        s.battle!.blockerInstanceId = s.players.p1.field.spirits[0]!.instanceId
+        s.battle = { ...s.battle!, blockerInstanceId: s.players.p1.field.spirits[0]!.instanceId }
         assert(validateCastMagic(s, "p2", 0) !== null, "ブロック宣言後のフラッシュ：使えない")
 
         const own = game()
@@ -64,7 +64,7 @@ console.log("=== 1. useWindow:beforeBlock ===")
     })
     const s = game()
     assert(validateCastMagic(s, "p2", 0) === null, "useWindow が無ければ制限なし（後始末の確認）")
-    s.battle!.blockerInstanceId = s.players.p1.field.spirits[0]!.instanceId
+    s.battle = { ...s.battle!, blockerInstanceId: s.players.p1.field.spirits[0]!.instanceId }
     assert(validateCastMagic(s, "p2", 0) === null, "useWindow が無ければブロック後も使える")
 }
 
@@ -79,7 +79,7 @@ console.log("=== 2. minCost ＋ 期間 beforeBlock ===")
     const s = game()
     s.timedEffects.push(rule(2))
     assert(validateCastMagic(s, "p2", 0) === "効果により、このカードは使えません", "コスト2以上：ブロック前は使えない")
-    s.battle!.blockerInstanceId = s.players.p1.field.spirits[0]!.instanceId
+    s.battle = { ...s.battle!, blockerInstanceId: s.players.p1.field.spirits[0]!.instanceId }
     assert(validateCastMagic(s, "p2", 0) === null, "ブロック宣言後は効かない")
     clearBattle(s)
     assert(!s.timedEffects.some((r) => r.until === "beforeBlock"), "バトル終了で記録が消える")

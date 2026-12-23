@@ -641,6 +641,7 @@
         }
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "kind": [
         "spirit",

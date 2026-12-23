@@ -697,6 +697,7 @@
         }
       }
     ],
+    "braveKind": "normal",
     "braveCondition": [
       {
         "family": "覇皇"

@@ -320,6 +320,7 @@
         }
       }
     ],
+    "braveKind": "normal",
     "braveCondition": {
       "minCost": 4
     }

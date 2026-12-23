@@ -4390,6 +4390,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4461,6 +4462,7 @@
    }
   ],
   "braveConditionText": "コスト5以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   },
@@ -4558,6 +4560,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4641,6 +4644,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4714,6 +4718,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4790,6 +4795,7 @@
    }
   ],
   "braveConditionText": "コスト3以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   },
@@ -4881,6 +4887,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -4968,6 +4975,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -5045,6 +5053,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -5139,6 +5148,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -5254,6 +5264,7 @@
    }
   ],
   "braveConditionText": "【招雷】を持つ",
+  "braveKind": "normal",
   "braveCondition": {
    "keyword": "shorai"
   },
@@ -5335,6 +5346,7 @@
    }
   ],
   "braveConditionText": "コスト4以上",
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 4
   },
@@ -7421,6 +7433,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 3
   }
@@ -7476,6 +7489,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -7558,6 +7572,7 @@
     }
    }
   ],
+  "braveKind": "normal",
   "braveCondition": {
    "minCost": 5
   }
@@ -7601,6 +7616,7 @@
    }
   ],
   "braveConditionText": "星将/コスト8",
+  "braveKind": "normal",
   "braveCondition": [
    {
     "family": "星将"

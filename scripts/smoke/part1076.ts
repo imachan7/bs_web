@@ -14,7 +14,7 @@ const redOne: IfCond = { count: { ownSpirits: { color: "red" } }, atLeast: 1 }
 const whiteOne: IfCond = { count: { ownSpirits: { color: "white" } }, atLeast: 1 }
 const nexusOne: IfCond = { count: "ownNexuses", atLeast: 1 }
 function ult(id: string, summonCondition: IfCond): string {
-    CARD_DB.set(id, { ...getCard(RED), cardId: id, type: "ultimate", levels: lv, summonCondition })
+    CARD_DB.set(id, { ...getCard(RED), cardId: id, type: "ultimate", levels: lv, summonCondition } as never)
     return id
 }
 const U_RED = ult("TEST-U1", redOne)
