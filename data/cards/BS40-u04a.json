@@ -1,0 +1,366 @@
+[
+  {
+    "cardId": "BS40-029",
+    "name": "蹴撃皇ヒクイ・ドゥ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【旋風：1】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を重疲労させる。\nLv3『自分のエンドステップ』\nこのスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS40-029-e1",
+        "kind": "triggered",
+        "keyword": "senpu",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS40-029-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS40-029-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          3
+        ],
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-074",
+    "name": "パフェの展望塔",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「漂精」を持つ自分のスピリットすべてをBP+3000する。\nLv2『自分のアタックステップ』\nカード名に「果物人」を含む自分のスピリットが10体以上いる間、カード名に「果物人」を含む自分のスピリットすべてのシンボルを黄のシンボル2つにする。",
+    "effects": [
+      {
+        "id": "BS40-074-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "漂精"
+          },
+          "amount": 3000
+        }
+      },
+      {
+        "id": "BS40-074-e2",
+        "kind": "symbolFix",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameContains": "果物人",
+        "color": "yellow",
+        "count": 2,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "ownSpiritNameCountAtLeast": {
+            "nameContains": "果物人",
+            "count": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS40-084",
+    "name": "バインディングベリア",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【旋風:1】\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)",
+    "effects": [
+      {
+        "id": "BS40-084-e1",
+        "kind": "magic",
+        "keyword": "senpu",
+        "timing": "flash",
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD37-002",
+    "name": "パイル・ピューマ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス1つを破壊する。\nLv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。\nLv2･Lv3\n自分の【砲撃】/【煌砲撃】でオープンするカードを3枚にする。",
+    "effects": [
+      {
+        "id": "SD37-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD37-002-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "white"
+        ]
+      },
+      {
+        "id": "SD37-002-e3",
+        "kind": "keywordRevealCount",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "hogeki",
+        "mode": "set",
+        "count": 3
+      },
+      {
+        "id": "SD37-002-e4",
+        "kind": "keywordRevealCount",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kouhogeki",
+        "mode": "set",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "cardId": "SD38-001",
+    "name": "シロエナ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "歌鳥",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv2『相手によるこのスピリットの破壊時』\n自分のリザーブのコア2個を自分のトラッシュに置くことで、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "SD38-001-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "SD38-001-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "cost": {
+          "reserveCoresToTrash": 2
+        },
+        "revived": {
+          "toHand": true
+        },
+        "optional": true
+      }
+    ]
+  }
+]
