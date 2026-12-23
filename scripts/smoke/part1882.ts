@@ -16,6 +16,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { canKourinOnto } from "../../shared/rules/kourin"
+import { summonDenial } from "../../server/src/logic/summonGate"
 import { setBurstDenial } from "../../shared/rules/setBurst"
 import { timedPlayerRules } from "../../shared/rules/constraints"
 import type { EffectDef, KourinMode } from "../../server/src/type"
@@ -240,6 +241,11 @@ console.log("=== 9. 【輝石奥義・天】CP01：赤シンボルのみ3つ以�
     s.phase = "main"
     s.players.p2.hand = [COST4, HOST5, BRAVE4]
     assert(handleAction(s, "p2", { type: "summon", handIndex: 0 }) !== null, "コスト4のスピリットは召喚できない")
+    // 「手札の」なので、トラッシュ・バースト・デッキからの召喚は止めない
+    for (const from of ["trash", "burst", "deck"] as const) {
+        assert(summonDenial(s, { pid: "p2", cardId: COST4, from, cause: "effect" }) === null, `${from} からのコスト4は召喚できる`)
+    }
+    assert(summonDenial(s, { pid: "p2", cardId: COST4, from: "hand", cause: "effect" }) !== null, "効果でも、手札のコスト4は召喚できない")
     assert(handleAction(s, "p2", { type: "summon", handIndex: 2 }) !== null, "コスト4のブレイヴは召喚できない")
     assert(handleAction(s, "p2", { type: "summon", handIndex: 1 }) === null, "コスト5は召喚できる")
     endTurn(s)

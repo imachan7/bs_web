@@ -106,6 +106,7 @@
               "type": "playerRule",
               "rule": {
                 "type": "cantSummonByCostForPid",
+                "from": "hand",
                 "maxCost": 4,
                 "cardTypes": [
                   "spirit",
