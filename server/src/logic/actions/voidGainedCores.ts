@@ -7,6 +7,7 @@ import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { coreCauseOf } from "./filter"
 import { takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tryTegamotoLifeDamageGuard } from "../tegamotoLifeGuard"
+import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
 
 // 「すべて」でも直近の1イベントぶんだけ。その場所のコアがすでに減っていれば残りぶんだけ戻す
 const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
@@ -30,7 +31,9 @@ const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
             const { taken: n } = takeLifeCores(state, g.gainerPid, effectiveAllowed, "void")
             recordLifeLoss(state, g.gainerPid, n, ctx.self, "effect")
             if (n > 0) log(state, `${gp.name}のライフのコア${n}個をボイドに置いた。`)
-            settleLifeZero(state, g.gainerPid)
+            if (settleLifeZero(state, g.gainerPid) !== "lost") {
+                fireLifeReducedByEffect(state, g.gainerPid, owner, n, ctx.srcType, ctx.self)
+            }
             if (guard.kind === "capped") finishHandLifeGuardThenPay(state, guard.thenPay)
         } else {
             const spirit = pl.instanceId === undefined ? undefined : findBattler(gp, pl.instanceId)
