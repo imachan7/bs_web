@@ -344,7 +344,7 @@
    {
     "id": "BS16-042-e2",
     "kind": "fieldEvent",
-    "event": "opponentLifeDamaged",
+    "event": "opponentLifeLost",
     "levels": [
      2,
      3

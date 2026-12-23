@@ -6,6 +6,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { recordMoved } from "../record"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
 import type { CardInstance, CardType, PendingChoice, EffectDef, GameState, PlayerId, PlayerRuleDef } from "../../type"
 import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, suspend, findBattler } from "../GameState"
@@ -434,7 +435,7 @@ export function payDeckMillNegateCost(
             state,
             `${getCard(source.cardId).name}：${player.name}はライフのコア${paid}個をリザーブに置き、デッキの破棄を無効にした。（残りライフ${player.life}）`,
         )
-        if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: paid, lifeLossCause: { pid, kind: "cost" } })
+        if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireLifeLostTriggers(state, pid, { lifeReduced: paid, lifeLossCause: { pid, kind: "cost" } }, "ownFirst")
     } else {
         exhaustSpirit(state, pid, source, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(state, `${getCard(source.cardId).name}：${player.name}はこのスピリットを疲労させ、デッキの破棄を無効にした。`)

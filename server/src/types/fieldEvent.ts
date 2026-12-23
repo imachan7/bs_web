@@ -11,7 +11,7 @@ export const FIELD_EVENTS = [
     "ownSeimeiLifeCharged", // 持ち主の【聖命】の効果でライフにコアが置かれたとき（placeCores の void→life が、【聖命】持ちの発生源から解決されたときだけ発火。BS09-064天駆ける方舟）
     "ownLifeDamaged", // 相手によって自分のライフが減らされたとき
     "ownLifeLost", // 原因を問わず自分のライフが減ったとき。「相手によって」の限定は ownLifeDamaged
-    "opponentLifeDamaged", // 相手のライフが減ったとき（原因を問わない）
+    "opponentLifeLost", // 相手のライフが減ったとき（原因を問わない）
     "ownSpiritDestroyed", // 自分のスピリットが破壊されたとき
     "opponentSpiritDestroyed", // **相手の**スピリットが破壊されたとき、持ち主から見た相手側のフィールドから発火（手段を問わない＝バトル・効果のどちらでも。BS04-X14 魔界七将パンデミウムLv1-3：『お互いのアタックステップ』「相手のスピリットを破壊したとき」。2026-09-12 ユーザー確認）
     "anySpiritAttacked", // 両陣営どちらかのスピリットがアタックを宣言したとき（self はアタックしたスピリット。魔帝の墓標Lv2）

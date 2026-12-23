@@ -119,7 +119,7 @@ console.log("=== 4. BS16-042 Lv2-3：自分のアタックステップに相手�
     const self = put(s, "p1", "BS16-042", 2) // Lv2到達
     s.players.p1.trashCards = ["BS16-081"] // 黄のマジック
     s.phase = "attack"
-    fireFieldEventTriggers(s, "p1", "opponentLifeDamaged", undefined, undefined, undefined, undefined, {})
+    fireFieldEventTriggers(s, "p1", "opponentLifeLost", undefined, undefined, undefined, undefined, {})
     assert(s.players.p1.hand.includes("BS16-081"), "トラッシュのマジックが手札に戻る")
 }
 
