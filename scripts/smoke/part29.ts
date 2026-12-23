@@ -3,7 +3,7 @@ import type { EffectAction } from "../../server/src/type"
 // 収録セクション:
 //   - activated + grantKeywordToHandCard: 手札の系統/種別一致カードに神速を一時付与（BS03-033 ビートプリースト）
 //   - triggered optional + selfBuffByHandDiscard: 手札のネクサス1枚破棄でBP+（アタック時=BS03-088／ブロック時=BS03-092）
-//   - reviveOnDestroy: keywordFilter（静的神速のみ）・cost.reserveOneToTrash・phaseTurn turn:"both"（BS03-107 果て無き地平線）
+//   - reviveOnDestroy: keywordFilter（静的神速のみ）・cost.reserveCoresToTrash・phaseTurn turn:"both"（BS03-107 果て無き地平線）
 //   - magic + coreTradeToOpponentTrash: 自分と相手のリザーブから同数だけトラッシュへ（BS03-124 ポイズンミスト）
 import {
     act,

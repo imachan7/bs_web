@@ -456,25 +456,29 @@ function burstActivationBlocked(
     if (eventInfo?.destroyBurstForbiddenBy !== undefined && holderPid !== eventInfo.destroyBurstForbiddenBy) return true
     if (burstFeeUnpayable(state, holderPid, burstCardId, origin)) return true
     if (ignoreProhibition) return false
+    // セット中のバースト自身が相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
+    const ignoreOppBan = origin === "set" && getCard(burstCardId).effects.some((e) => e.kind === "burst" && e.ignoreOpponentActivationBan === true)
     // この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止（F10。2026-12-14 ユーザー確認）
-    if (eventInfo?.burstForbiddenFor === holderPid) return true
+    if (!ignoreOppBan && eventInfo?.burstForbiddenFor === holderPid) return true
     // 相手の noBurstActivationByEvent／ByColor／burstOnlyOwnFieldSymbolColors
-    if (burstActivationForbidden(state, holderPid, event, burstCardId, eventInfo?.destroyedBp)) return true
-    const timed = timedContentsFor(state, holderPid)
-    // 「このスピリットのバトル時、相手はバーストを発動できない」（BS15-X03）。colors 指定時はその色のバーストカードだけ（BS19-060）
-    if (timed.some((c) => c.type === "battleLock" && c.lock === "burst" && (c.colors === undefined || getCard(burstCardId).colors.some((col) => c.colors!.includes(col))))) return true
+    if (burstActivationForbidden(state, holderPid, event, burstCardId, eventInfo?.destroyedBp, ignoreOppBan)) return true
+    // 「このスピリットのバトル時、相手はバーストを発動できない」（BS15-X03。colors 指定時はその色のバーストカードだけ。BS19-060）と
     // playerRule "noBurstActivation"（N13）。byEvent 指定時はそのバースト条件のバーストだけ。
     // whileOwnAttackerMatches 指定時は、記録を置いた側のフィルタに合うスピリットがアタックしている間だけ（BS37-074 Q20582）
-    return timedRecordsFor(state, holderPid).some((r) =>
-        r.content.some((c) => {
+    return timedRecordsFor(state, holderPid).some((r) => {
+        if (ignoreOppBan && r.ownerPid !== holderPid) return false
+        return r.content.some((c) => {
+            if (c.type === "battleLock" && c.lock === "burst") {
+                return c.colors === undefined || getCard(burstCardId).colors.some((col) => c.colors!.includes(col))
+            }
             if (c.type !== "playerRule" || c.rule.type !== "noBurstActivation") return false
             if (c.rule.byEvent !== undefined && c.rule.byEvent !== event) return false
             if (c.rule.whileOwnAttackerMatches === undefined) return true
             if (!state.battle) return false
             const attacker = battlers(state.players[r.ownerPid]).find((s) => s.instanceId === state.battle!.attackerInstanceId)
             return attacker !== undefined && matchesTarget(state, r.ownerPid, attacker, c.rule.whileOwnAttackerMatches)
-        }),
-    )
+        })
+    })
 }
 
 

@@ -7,7 +7,7 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { coreRemovalAllowed } from "../coreGate"
 import type { ActionCtx, ActionHandler, ActionRegistry, ResolveOpts } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, MoveCardsAction, MoveCardsSummonAction, PlayerId, PlayerState } from "../../type"
-import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
+import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { sourceKeepOf, summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
@@ -28,7 +28,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
 import { grantedZoneNames, matchesPick } from "./revealAction"
-import { keywordRevealCost, openedByEntries, resolveKeywordRevealCostMod } from "../keywords/openedBy"
+import { keywordRevealCost, openedByEntries, resolveKeywordRevealCostMod, resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import type { OpenedByEntry } from "../keywords/openedBy"
 import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
@@ -665,6 +665,19 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const zone = state.revealedCards
     if (!zone) return
+    if (zone.openedKeyword !== undefined && zone.withLifeCrushDone !== true && resolveOpenedWithLifeCrush(ctx)) {
+        pushResumeFrames(state, [
+            {
+                kind: "action",
+                selfInstanceId: self ? self.instanceId : null,
+                actorPid: owner,
+                action,
+                ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+                ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
+            },
+        ])
+        return
+    }
     if (isSummonMove(action) && action.noDirectCombineToBatch === true && action.directCombineAllowedHosts === undefined) {
         action = { ...action, directCombineAllowedHosts: battlers(state.players[owner]).map((b) => b.instanceId) }
     }

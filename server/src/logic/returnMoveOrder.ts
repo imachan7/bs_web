@@ -16,7 +16,7 @@ export function markNexusBounce(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
-    to: "deckBottom",
+    to: "deckTop" | "deckBottom",
     opts?: { orderAfterTriggers?: true; orderChooser?: PlayerId },
 ): boolean {
     const player = state.players[ownerPid]
@@ -24,7 +24,7 @@ export function markNexusBounce(
     if (isReturnWaiting(inst)) return false
     const denied = bounceDenial(state, ownerPid, inst, to)
     if (denied) {
-        log(state, `${getCard(inst.cardId).name}はデッキの下に戻らなかった（${denied}）。`)
+        log(state, `${getCard(inst.cardId).name}はデッキの${to === "deckTop" ? "上" : "下"}に戻らなかった（${denied}）。`)
         return false
     }
     const srcPid = state.currentEffectSource?.pid
@@ -105,9 +105,10 @@ export function returnBurstToDeckBottom(state: GameState, pid: PlayerId, sourceN
     return true
 }
 
-// 戻す待機のネクサスなら実際にデッキの下へ移して true を返す（移動手順は returnNexusToDeckBottom と揃える）
+// 戻す待機のネクサスなら実際にデッキの上/下へ移して true を返す（移動手順は returnNexusToDeckTop / Bottom と揃える）
 export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: CardInstance, sourceNames: Map<string, string>): boolean {
     if (getCard(inst.cardId).type !== "nexus") return false
+    const top = inst.waiting?.kind === "return" && inst.waiting.to === "deckTop"
     const sourceName = sourceNames.get(inst.instanceId)
     sourceNames.delete(inst.instanceId)
     const player = state.players[pid]
@@ -118,16 +119,17 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
     trashUnderCards(state, pid, inst)
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores
-    player.deck.push(inst.cardId)
+    if (top) player.deck.unshift(inst.cardId)
+    else player.deck.push(inst.cardId)
     const name = getCard(inst.cardId).name
     const prefix = sourceName !== undefined ? `${sourceName}：` : ""
-    log(state, `${prefix}${player.name}の${name}（ネクサス）はデッキの一番下に戻った。`)
+    log(state, `${prefix}${player.name}の${name}（ネクサス）はデッキの一番${top ? "上" : "下"}に戻った。`)
     emitEvent(state, {
         type: "returnToDeck",
         pid,
         cardName: name,
         instanceId: inst.instanceId,
-        position: "bottom",
+        position: top ? "top" : "bottom",
         ...(sourceName !== undefined ? { sourceName } : {}),
     })
     return true

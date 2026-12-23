@@ -1587,58 +1587,60 @@ export function globalConstraintWindowOpen(board: Board, effect: { phase?: strin
 
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
-export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: BurstEvent, burstCardId?: string, destroyedBp?: number): boolean {
+export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: BurstEvent, burstCardId?: string, destroyedBp?: number, ignoreOpponentProhibition = false): boolean {
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
-    if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
-    // globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：相手のネクサスの今のコストと
-    // 同じ印刷コストのバーストは発動できない（burstCardId が渡されない呼び出しでは見ない）
-    if (burstCardId !== undefined) {
-        const banned = burstMagicBannedCosts(board, holderPid)
-        if (banned.costs.has(card(burstCardId).cost)) {
-            for (const effect of banned.effects) noteCoverage(effect, "globalConstraint")
-            return true
+    if (!ignoreOpponentProhibition) {
+        if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
+        // globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：相手のネクサスの今のコストと
+        // 同じ印刷コストのバーストは発動できない（burstCardId が渡されない呼び出しでは見ない）
+        if (burstCardId !== undefined) {
+            const banned = burstMagicBannedCosts(board, holderPid)
+            if (banned.costs.has(card(burstCardId).cost)) {
+                for (const effect of banned.effects) noteCoverage(effect, "globalConstraint")
+                return true
+            }
         }
-    }
-    for (const source of effectSources(board, opp)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint") continue
-            const c = effect.constraint
-            if (c.type === "noBurstActivation") {
-                if (!entryActive(board, opp, source, effect, level)) continue
-                if (!globalConstraintWindowOpen(board, effect, opp)) continue
-                noteCoverage(effect, "globalConstraint")
-                return true
-            }
-            if (c.type === "noBurstActivationByEvent") {
-                if (!c.events.includes(event) || !entryActive(board, opp, source, effect, level)) continue
-                if (!globalConstraintWindowOpen(board, effect, opp)) continue
-                if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
-                if (c.whileOwnAttackerFamily !== undefined) {
-                    const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
-                    if (!attacker || !matchesFamilyFilter(board, opp, attacker, c.whileOwnAttackerFamily)) continue
+        for (const source of effectSources(board, opp)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                const c = effect.constraint
+                if (c.type === "noBurstActivation") {
+                    if (!entryActive(board, opp, source, effect, level)) continue
+                    if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                    noteCoverage(effect, "globalConstraint")
+                    return true
                 }
-                noteCoverage(effect, "globalConstraint")
-                return true
-            }
-            if (c.type === "noBurstActivationByColor") {
-                if (!entryActive(board, opp, source, effect, level)) continue
-                if (!globalConstraintWindowOpen(board, effect, opp)) continue
-                if (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors.includes(col))) continue
-                if (c.whileOwnAttackerKeyword !== undefined) {
-                    const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
-                    if (!attacker || !spiritHasKeyword(board, opp, attacker, c.whileOwnAttackerKeyword)) continue
+                if (c.type === "noBurstActivationByEvent") {
+                    if (!c.events.includes(event) || !entryActive(board, opp, source, effect, level)) continue
+                    if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                    if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
+                    if (c.whileOwnAttackerFamily !== undefined) {
+                        const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
+                        if (!attacker || !matchesFamilyFilter(board, opp, attacker, c.whileOwnAttackerFamily)) continue
+                    }
+                    noteCoverage(effect, "globalConstraint")
+                    return true
                 }
-                noteCoverage(effect, "globalConstraint")
-                return true
-            }
-            if (c.type === "burstOnlyOwnFieldSymbolColors") {
-                if (!entryActive(board, opp, source, effect, level)) continue
-                if (!globalConstraintWindowOpen(board, effect, opp)) continue
-                // 色の軸はバーストカード自身の色。burstCardId が渡せない場面では判定できないので見ない
-                if (burstCardId === undefined || card(burstCardId).colors.some((col) => ownFieldSymbolColors(board, holderPid).has(col))) continue
-                noteCoverage(effect, "globalConstraint")
-                return true
+                if (c.type === "noBurstActivationByColor") {
+                    if (!entryActive(board, opp, source, effect, level)) continue
+                    if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                    if (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors.includes(col))) continue
+                    if (c.whileOwnAttackerKeyword !== undefined) {
+                        const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
+                        if (!attacker || !spiritHasKeyword(board, opp, attacker, c.whileOwnAttackerKeyword)) continue
+                    }
+                    noteCoverage(effect, "globalConstraint")
+                    return true
+                }
+                if (c.type === "burstOnlyOwnFieldSymbolColors") {
+                    if (!entryActive(board, opp, source, effect, level)) continue
+                    if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                    // 色の軸はバーストカード自身の色。burstCardId が渡せない場面では判定できないので見ない
+                    if (burstCardId === undefined || card(burstCardId).colors.some((col) => ownFieldSymbolColors(board, holderPid).has(col))) continue
+                    noteCoverage(effect, "globalConstraint")
+                    return true
+                }
             }
         }
     }

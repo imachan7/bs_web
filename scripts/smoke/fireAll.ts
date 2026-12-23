@@ -2631,11 +2631,13 @@ for (const card of targets) {
                         const opener =
                             "keyword" in e
                                 ? findOpener(e.keyword, e.sameTeam === true)
-                                : (() => {
-                                      const c = CARDS.find((x) => x.name === e.sourceName)
-                                      const entry = c?.effects.find((x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && JSON.stringify(x.action).includes('"revealOpen"'))
-                                      return c && entry ? { card: c, entry } : undefined
-                                  })()
+                                : "keywordLabelContains" in e
+                                  ? findOpener("hogeki", false)
+                                  : (() => {
+                                        const c = CARDS.find((x) => x.name === e.sourceName)
+                                        const entry = c?.effects.find((x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && JSON.stringify(x.action).includes('"revealOpen"'))
+                                        return c && entry ? { card: c, entry } : undefined
+                                    })()
                         if (!opener) continue
                         const ob = buildBoard(card)
                         hooks.setup?.(ob.s, card)

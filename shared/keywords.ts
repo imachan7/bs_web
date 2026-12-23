@@ -98,6 +98,8 @@ export const KEYWORD_REGISTRY = {
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
+    // BS40（SD37）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は triggered の revealOpen＋lifeCrush
+    kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
     kourin: { label: "煌臨", grant: "labelOnly" },
     // 数値の加算は keywords/kyoka.ts
@@ -134,6 +136,8 @@ export const KEYWORD_REGISTRY = {
     // 【連鎖】とは別枠（Q16785・Q28126・Q5642）
     rokutenRensha: { label: "六天連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" } },
     seimei: { label: "聖命", grant: "paired", vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
+    // BS40。挙動は heavyExhaust（重疲労済みは対象外 Q590・疲労状態は対象可 Q591・【強化】で体数増 Q1110）
+    senpu: { label: "旋風", grant: "labelOnly", labeled: true, vfx: { caption: "相手を重疲労させる", color: "#2F9E5A", style: "gale" } },
     // BSC28-X03。挙動は constraintGrant の condition ownDistinctTeamSpiritsAtLeast
     shikiRensa: { label: "詩姫連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "異なるチームで連鎖", color: "#E0679A", style: "chain" } },
     // 挙動は fieldEvent（anySpiritAttacked）の timedEffect blockCost lifeCoreToVoid（Q6284）
