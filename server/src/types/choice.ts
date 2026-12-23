@@ -268,13 +268,23 @@ export interface PendingChoice {
         sourceInstanceId: string
         context?: DestroyContext
         costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; kourinOriginKey?: string }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
-        pickedCardIndices?: number[] // trashCardsToHand（count: number）で複数枚選ぶ途中の選択済みインデックス
+        pickedCardIndices?: number[] // trashCardsToHand（count: number）・handDiscardMany で複数枚選ぶ途中の選択済みインデックス
     }
     reviveDestination?: {
         // 復活で手札に入ったカードの行き先の選択（action は解決しない）。options は["手札に残す","デッキの上に置く"]
         pid: PlayerId
         cardId: string
         bounceRedirect?: true // 手札を選ぶと opponentBounceToDeckBottom でデッキの下へ戻る（場を離れる前に判定して運ぶ）
+    }
+    bounceStayChoice?: {
+        // 手札・デッキに戻る予定の個体を、任意の reviveOnDestroy（alsoOnReturn＋optional）で残すかの確認（action は解決しない）
+        pid: PlayerId
+        instanceId: string
+        sourceInstanceId: string
+        sourceCardId: string
+        effectId: string
+        declined: string[] // この回の戻しで既に断った `${instanceId}:${sourceInstanceId}:${effectId}`
+        order?: string[]
     }
     bounceRedirectChoice?: {
         // 手札に戻る予定の個体をコスト支払い等でデッキの上/下へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）
@@ -872,10 +882,11 @@ export type ResumeFrame =
           order?: string[] // 移す順（instanceId）。好きな順番でデッキに戻す効果
       }
     | {
-          // デッキの下へ振り替わった複数体の順番を聞く時点で別の選択待ちが立っていたときの続き。
-          // その答えの後に flushBounces を呼び直し、順番選択から始める（確定規則285行目）
+          // デッキの下へ振り替わった複数体の順番や、戻し時の任意残留を聞く時点で別の選択待ちが立っていたときの続き。
+          // その答えの後に flushBounces を呼び直す（確定規則285行目）
           kind: "bounceRedirectFlush"
           order?: string[] // 既に決まっている移す順（instanceId）
+          declined?: string[] // この回の戻しで既に断った任意残留の鍵
       }
     | {
           // ネクサスの破壊処理（＞６）の続き。誘発が中断したときに、

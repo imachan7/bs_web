@@ -23,6 +23,7 @@ import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTu
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations } from "./removal"
 import { flushBounces, flushBouncesAfterOrder } from "./bounce"
 import { applyBounceRedirectChoice } from "./bounceRedirectChoice"
+import { applyBounceStayChoice } from "./bounceStayChoice"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
@@ -504,6 +505,14 @@ function resolveChoiceInner(
         } else {
             log(state, `${getCard(info.cardId).name}：トラッシュから召喚しなかった。`)
         }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 戻し待機中の任意の「フィールドに残る」（alsoOnReturn＋optional）の確認。action は解決しない
+    if (pending.bounceStayChoice) {
+        const err = applyBounceStayChoice(state, pending, option, flushBounces)
+        if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -1521,8 +1530,8 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
             continue
         }
         if (frame.kind === "bounceRedirectFlush") {
-            // 別の選択待ちの答えが終わった。振り替え分の順番選択から戻す待機を流し直す
-            flushBounces(state, frame.order)
+            // 別の選択待ちの答えが終わった。任意残留・振り替え分の順番選択から戻す待機を流し直す
+            flushBounces(state, frame.order, frame.declined)
             continue
         }
         if (frame.kind === "battleResolve") {
