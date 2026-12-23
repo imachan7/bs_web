@@ -26,7 +26,7 @@ import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHas
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
-import { combinedGateOk } from "./effectStop"
+import { combinedGateOk, effectActiveOnBoard } from "./effectStop"
 
 // ---- キーワード ----
 
@@ -358,7 +358,7 @@ function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: Ca
             if (effect.constraint.sourceTeam !== undefined) continue
             const against = effect.constraint.against
             if (against !== undefined && !(Array.isArray(against) ? against.includes(sourceType) : against === sourceType)) continue
-            if (!effectActiveAtLevel(effect.levels, level) || !combinedBraveEntryOk(source, effect) || !combinedGateOk(board, pid, source, effect)) continue
+            if (!effectActiveOnBoard(board, pid, source, effect, level)) continue
             if (effect.phaseTurn) {
                 if (board.phase !== effect.phaseTurn.phase) continue
                 if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
