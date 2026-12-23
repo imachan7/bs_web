@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { loadAllCards } from "../../data/loadCards"
-import { seriesLabel, seriesOf } from "../../public/src/deck/logic/series"
-import { AFTER_ERA_INDEX, eraIndexOfSeries, ERAS } from "../../shared/deckEra"
+import { seriesByEra, seriesGroupOf, seriesLabel, seriesOf } from "../../public/src/deck/logic/series"
+import { AFTER_ERA_INDEX, AFTER_ERA_LABEL, eraIndexOfSeries, ERAS, OTHER_ERA_LABEL } from "../../shared/deckEra"
 import { ERA_REVISIONS } from "../../shared/rules/regulation"
 
 // 弾を足したのに編の表（shared/deckEra.ts の ERAS）や弾の名前に足し忘れると、絞り込みの「〜より後」「その他」に落ちる
@@ -13,6 +13,9 @@ assert.ok(sets.includes("BS31") && sets.includes("BSC20"), "BS31・BSC20 が収�
 assert.deepEqual(sets.filter((s) => (eraIndexOfSeries(s) ?? AFTER_ERA_INDEX) >= AFTER_ERA_INDEX), [], "編の表に入っていない弾がある（shared/deckEra.ts の ERAS に編を足す）")
 assert.deepEqual(sets.filter((s) => seriesLabel(s) === ""), [], "名前の無い弾がある（series.ts の SERIES_LABELS に足す）")
 assert.equal(ERA_REVISIONS.length, ERAS.length, "編を足したら、終わりの改定（data/banlist）も足す")
+// プロモも含めて、全カードがどれかの編の見出しに入る（「〜より後」「その他」が出たら、足した番号の編を書き忘れている）
+const headings = seriesByEra([...new Set(loadAllCards().map((c) => seriesGroupOf(c.cardId)))]).map((g) => g.heading)
+assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA_LABEL), [], "編の決まっていないプロモがある（shared/deckEra.ts の PROMO_ERA か、series.ts の LATE_PROMO_HEADING に足す）")
 console.log("✅ 収録済みの弾には、ビルダーの絞り込みの名前と編がある")
 
 console.log("すべてのチェックに合格しました 🎉（part1388）")

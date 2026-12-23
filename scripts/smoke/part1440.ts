@@ -117,7 +117,7 @@ console.log("=== 現在のプールの全接頭辞・番号帯の区分（#1277�
         BSC05: 1, BSC15: 4, BSC16: 4, BSC17: 4, BSC18: 4, BSC19: 4,
         CP13: 3, EX13: 3, LM13: 3, P13: 3, PX13: 3, SJ13: 3, X13: 3, PB13: 3,
         SJ12: 2, KA12: 2, KF: 2, PB12: 2, GX12: 2,
-        CP14: 4, P14: 4, PX14: 4, LM14: 4, SJ14: 4,
+        CP14: 4, P14: 4, PX14: 4, LM14: 4, SJ14: 4, LM15: 5,
         PB15: 5,
         PB14: AFTER_ERA_INDEX, BS55: AFTER_ERA_INDEX,
     }

@@ -1,6 +1,7 @@
 // smoke パート1548（対戦の条件を「から・まで・禁止制限」の組に広げる。#1483・設計は docs/design/BANLIST_ERA.md「対戦の条件」節）
 // parse（新しい形・旧い形の読み替え・不正）・判定（from／to／banlist ありなし）・ケルル・ベロス・
 // 公開ルーム一覧への条件掲載・入るときの部屋の条件での確認・ランダムの分離を見る
+import { CARD_DB } from "../../server/src/logic/GameState"
 import { assert, getCard, validateDeckCards } from "./helpers"
 import { ALL_CARDS } from "../../server/src/logic/GameState"
 import { resolveDeckSpec } from "../../server/src/matchSetup"
@@ -22,7 +23,8 @@ const CLOAK = "BS01-141" // インビジブルクローク（剣刃編＝第11�
 const KERURU = "BS02-063" // 冥犬ケルル・ベロス（改定の一覧には無い）
 const LATER = "BS31-001" // ムシャトカゲ（烈火伝編）
 const AFTER = "PB14-X01" // シーズグローリー（十二神皇編より後）
-const OTHER = "LM15-01" // ジンライイクサトカゲ（時代区分に入らない）
+const OTHER = "ZZ99-01" // 編の決まっていない番号の仮のカード（収録済みのカードは全部どれかの編に入る。part1388）
+CARD_DB.set(OTHER, { ...getCard("BS01-001"), cardId: OTHER })
 const NONE: Regulation = { from: null, to: null, banlist: false }
 const FROM_KENJIN: Regulation = { from: 3, to: null, banlist: false } // 剣刃編から・禁止制限なし
 const TO_KENJIN_NO_BAN: Regulation = { from: null, to: 3, banlist: false } // 剣刃編まで・禁止制限なし
