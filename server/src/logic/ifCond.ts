@@ -128,8 +128,10 @@ export function ifCondMet(
           ? ((f) => f !== SELF_REQUIRED && uTriggerHittingNow(state, owner, f))(normalizeFilter(ctx, { filter: cond.uTriggerHitting }))
           : "selfSummonedBy" in cond
           ? self?.summonedBy === cond.selfSummonedBy
-          : "selfSummonedByOwnEffect" in cond
-          ? self?.summonedByEffectActor === owner
+          : "selfSummonedByEffect" in cond
+          ? cond.selfSummonedByEffect === "own"
+              ? self?.summonedByEffectActor === owner
+              : self?.summonedByEffectActor !== undefined
           : "selfSummonedFrom" in cond
           ? instSummonedFrom(self, cond.selfSummonedFrom)
           : "lastBuffed" in cond
