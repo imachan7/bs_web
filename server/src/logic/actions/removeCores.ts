@@ -4,7 +4,7 @@ import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { takeCoreGainAllowance } from "../coreGainCap"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
+import { fireLifeLostTriggers, fireLifeReducedByEffect } from "../lifeReducedTriggers"
 import { checkNexusDeplete } from "../removal"
 import {
     moveSoulCore,
@@ -1383,7 +1383,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         } else {
             depositTo(state, owner, dest, taken, "ライフ")
         }
-        if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: undefined } })
+        if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: undefined } }, "ownFirst")
         return
     }
     const dest = action.to ?? "trash"
@@ -1407,7 +1407,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
     }
     recordLifeLoss(state, owner, taken, self, "cost")
     depositTo(state, owner, dest, taken, "ライフ")
-    if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "cost" } })
+    if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "cost" } }, "ownFirst")
 }
 
 // 相手のライフを downTo 個になるまで置く。直接の形（BS30-X04等）はここでライフ減少の誘発を発火する（#1886）。

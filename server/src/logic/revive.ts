@@ -20,6 +20,7 @@ import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeepi
 import { summonDenial } from "./summonGate"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import type { LifeCoreDest } from "./lifeCores"
 import type { CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
@@ -1101,7 +1102,7 @@ function tryReviveOnDestroy(
             const { taken } = takeLifeCores(state, ownerPid, 1, "void")
             recordLifeLoss(state, ownerPid, taken, inst, "cost")
             log(state, `${player.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } })
+            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } }, "ownFirst")
             return true
         }
         // 器AR：BS13-036星鳥クージャ「自分のライフのコア1個を自分のリザーブに置くことで」
@@ -1115,7 +1116,7 @@ function tryReviveOnDestroy(
             recordLifeLoss(state, ownerPid, taken, inst, "cost")
             player.reserve += taken
             log(state, `${player.name}はライフのコア${taken}個を自分のリザーブに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } })
+            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } }, "ownFirst")
             return true
         }
         // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置く。noOwnBurst 付きなら自分のバーストは発動できない
@@ -1130,11 +1131,11 @@ function tryReviveOnDestroy(
             inst.cores += taken
             log(state, `${player.name}はライフのコア${taken}個を${getCard(inst.cardId).name}に置いた。（残りライフ${player.life}）`)
             if (settleLifeZero(state, ownerPid) !== "lost") {
-                fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, {
+                fireLifeLostTriggers(state, ownerPid, {
                     lifeReduced: taken,
                     lifeLossCause: { pid: ownerPid, kind: "cost" },
-                    ...(effect.cost.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
-                })
+                    ...(effect.cost.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
+                }, "ownFirst")
             }
             return true
         }
@@ -1209,7 +1210,7 @@ function tryReviveOnDestroy(
                 log(state, `${oppPlayer.name}はライフのコア${taken}個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             }
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
-            if (settleLifeZero(state, oppPid) !== "lost") fireFieldEventTriggers(state, oppPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type } })
+            if (settleLifeZero(state, oppPid) !== "lost") fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type } }, "ownFirst")
             return true
         }
         // BS14-X05神獣鳥アン・ズール：「自分のバースト1つを破棄することで」。

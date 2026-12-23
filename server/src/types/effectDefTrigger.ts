@@ -457,9 +457,10 @@ export type EffectDefTrigger =
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP
           byBattleOnly?: true // ownSpiritDestroyed 限定
           attackerOnly?: true // ownSpiritDestroyed 限定
-          byAttackOnly?: true // ownLifeDamaged／ownSpiritReducedLife 限定。「アタックによって」ライフが減ったときだけ。
-          // 効果によるライフ減少（lifeCrush 等）では発火しない。ownLifeDamaged はアタッカーが targetInstanceId に渡ることで、
-          // ownSpiritReducedLife はアタック側の発火点（battleResolve）が eventInfo.byAttack の印を載せることで区別する
+          byAttackOnly?: true // ownLifeDamaged／ownSpiritReducedLife／opponentLifeLost 限定。「アタックによって」ライフが減ったときだけ。
+          // 効果・コストによるライフ減少では発火しない。ownLifeDamaged はアタッカーが targetInstanceId に渡ることで、
+          // ownSpiritReducedLife はアタック側の発火点（battleResolve）が eventInfo.byAttack の印を載せることで、
+          // opponentLifeLost は eventInfo.lifeLossCause.kind === "attack" で区別する（BS39-019。#1895）
           // event:"opponentSpiritBpReachedZero"。BP0 になった個体が、そのターンにまだ BP0 になっていなかったときだけ（個体ごと。oncePerTurn は発生源ごとなので別）
           firstZeroOfSpiritThisTurn?: true
           duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled で使う）

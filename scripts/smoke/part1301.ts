@@ -1,5 +1,5 @@
 // smoke パート1301（#885 フォローアップ：効果の中で起きた出来事の誘発は、その効果の後）
-// A：効果中のライフ減少（onLifeReduced / ownLifeDamaged / opponentLifeDamaged）は
+// A：効果中のライフ減少（onLifeReduced / ownLifeDamaged / opponentLifeLost）は
 //    同じ箇所の ownLifeLost と同じ扱い（HELD_EVENTS）。バトルのライフ減少は即時のまま。
 // B：効果中のネクサス配置（onDeploy）は ownNexusDeployed と同じ扱い。
 // C：効果で召喚したスピリットの『召喚時』は効果の後（else 分岐の付与分＋ onTenshoTarget）。

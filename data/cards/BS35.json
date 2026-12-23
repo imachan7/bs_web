@@ -867,7 +867,7 @@
       {
         "id": "BS35-011-e2",
         "kind": "fieldEvent",
-        "event": "opponentLifeDamaged",
+        "event": "opponentLifeLost",
         "levels": [
           2
         ],

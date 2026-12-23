@@ -6,6 +6,7 @@ import { findBattler, findNexus, getCard, log, suspend } from "../GameState"
 import { fireFieldEventTriggers, placeCoresOnSpirit, requestChoice } from "../EffectModules"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
+import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -269,7 +270,7 @@ function finish(ctx: ActionCtx, action: WidePlaceCores, gathered: number, lifeTa
     place(ctx, action, gathered)
     recordPlacedCores(ctx.state, gathered)
     if (lifeTakenCount <= 0 || ctx.state.winner) return
-    fireFieldEventTriggers(ctx.state, ctx.owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: lifeTakenCount, lifeLossCause: { pid: ctx.owner, kind: "effect", sourceType: undefined }, ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}) })
+    fireLifeLostTriggers(ctx.state, ctx.owner, { lifeReduced: lifeTakenCount, lifeLossCause: { pid: ctx.owner, kind: "effect", sourceType: undefined }, ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}) }, "ownFirst")
 }
 
 function place(ctx: ActionCtx, action: WidePlaceCores, gathered: number): void {

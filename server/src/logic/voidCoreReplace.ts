@@ -8,6 +8,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { takeLifeCores } from "./lifeCores"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 
@@ -76,11 +77,11 @@ export function takeReplacedVoidCores(
 export function finishReplacedLifeLoss(state: GameState, actorPid: PlayerId, taken: number): void {
     if (taken <= 0) return
     if (settleLifeZero(state, actorPid) === "lost") return
-    fireFieldEventTriggers(state, actorPid, "ownLifeLost", undefined, undefined, undefined, undefined, {
+    fireLifeLostTriggers(state, actorPid, {
         lifeReduced: taken,
         lifeLossByNoOwnBurst: true,
         lifeLossCause: { pid: actorPid, kind: "effect", sourceType: undefined },
-    })
+    }, "ownFirst")
 }
 
 // ボイドからコアを得る入口用の共通取り出し（voidCoreFromLife 置換・禁止・上限をまとめて見る）

@@ -1867,11 +1867,12 @@
       {
         "id": "BS39-019-e3",
         "kind": "fieldEvent",
-        "event": "opponentLifeDamaged",
+        "event": "opponentLifeLost",
         "levels": [
           2
         ],
         "duringSelfAttack": true,
+        "byAttackOnly": true,
         "condition": {
           "soulCoreIn": {
             "whose": "own",
