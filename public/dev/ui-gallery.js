@@ -706,6 +706,26 @@ const SCENES = [
       if (!all.some((t) => t === "合体")) throw new Error("「合体」が出ない：" + all.join("｜"))
     },
   },
+  // 合体しているブレイヴを直接押して選ぶ（バルムンクショット SD39-014 の「好きなだけ分離」）。ふつうの合体も、左右に合体した異魔神も押せること
+  {
+    id: "bravePick", name: "16j 合体しているブレイヴを選ぶ（ふつうの合体・左右の異魔神）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["SD39-014", GRIP], field: { spirits: [
+        { cardId: "BS27-021", cores: 2, braves: [BRAVE2] },
+        { cardId: "BS27-021", cores: 2, braves: [{ cardId: "BS37-074", slot: "right", sharedKey: "imP" }] },
+        { cardId: "BS27-024", cores: 3, braves: [{ cardId: "BS37-074", slot: "left", sharedKey: "imP" }] },
+      ], nexuses: [] } }), opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await play(c, "SD39-014", "使用")
+      await pressOpt(c.A, "この支払いで確定", 900)
+      await clickSel(c.A, "#opp-spirits .card.targetable", 1200)
+      const picks = [...c.A.querySelectorAll("#my-spirits .targetable")].filter(vis)
+      c.notes.push(`押せるブレイヴ: ${picks.length}（2になるはず）`)
+      if (picks.length !== 2) throw new Error(`押せるブレイヴが ${picks.length}`)
+    },
+  },
   // 相手のアタックをブロックせずライフが減り、自分の伏せた烈光閃刃（【バースト：自分のライフ減少後】）が発動する。PC は左に大きくカードが出る
   {
     id: "burstFire", name: "15b バースト発動（相手のアタックでライフ減少）", turn: "opp", phase: "attack",
