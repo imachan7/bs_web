@@ -1,7 +1,7 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
-import { canPayDrawOwnCost, canPayNexusReviveCost, findSelfNexusRevive, nexusRevivePrompt, payDrawOwnCost } from "./reviveDrawCost"
+import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { createSummoned } from "./summonInstance"
@@ -55,7 +55,7 @@ import { returnOpponentCostCandidates } from "./reviveReturnOpponent"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
-import { canExhaustNexus, exhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
+import { canExhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToSelf } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
@@ -248,90 +248,6 @@ export function wouldAskReviveConfirm(
     const inst = findBattler(state.players[ownerPid], instanceId)
     if (!inst) return false
     return tryReviveOnDestroy(state, ownerPid, inst, context, undefined, true, "confirm")
-}
-
-// ネクサス版の reviveOnDestroy（scope:"self"／scope:"ownNexus"）で、破壊待機中のネクサスを場に残せる発生源
-export function nexusReviveSource(
-    state: GameState,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-    byOpponentEffect = false,
-): { source: CardInstance; effect: Extract<EffectDef, { kind: "reviveOnDestroy" }> } | undefined {
-    const selfFound = findSelfNexusRevive(state, ownerPid, inst, byOpponentEffect)
-    if (selfFound) return selfFound
-    for (const source of state.players[ownerPid].field.nexuses) {
-        if (source.instanceId === inst.instanceId) continue
-        for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownNexus") continue
-            if (effect.when.byOpponentEffect && !byOpponentEffect) continue
-            if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
-            if (!matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
-            if (!canPayNexusReviveCost(state, ownerPid, source, effect)) continue
-            return { source, effect }
-        }
-    }
-    return undefined
-}
-
-// 破壊の列の1項目（removal.ts の driveNexusDestruction が積む）。実対戦では確認を出し、断れば破壊はそのまま確定する
-export function tryNexusReviveOnDestroy(state: GameState, ownerPid: PlayerId, inst: CardInstance, byOpponentEffect = false): void {
-    const found = nexusReviveSource(state, ownerPid, inst, byOpponentEffect)
-    if (!found) return
-    const { source, effect } = found
-    if (!state.interactiveTargets) {
-        applyNexusRevive(state, ownerPid, inst, source, effect)
-        return
-    }
-    const { prompt, optionLabel } = nexusRevivePrompt(inst, source, effect)
-    suspend(state, {
-        pid: ownerPid,
-        kind: "option",
-        prompt,
-        candidates: [],
-        options: [optionLabel],
-        optional: true,
-        confirm: true,
-        reviveNexusConfirm: { pid: ownerPid, instanceId: inst.instanceId, sourceInstanceId: source.instanceId, effectId: effect.id },
-        action: { type: "noop" },
-        selfInstanceId: inst.instanceId,
-    })
-}
-
-// 確認で「残す」が選ばれたときの後処理（choice.ts から呼ぶ）。コストを払って復活を確定させる
-export function applyNexusReviveConfirm(state: GameState, entry: NonNullable<PendingChoice["reviveNexusConfirm"]>): void {
-    const player = state.players[entry.pid]
-    const inst = player.field.nexuses.find((n) => n.instanceId === entry.instanceId)
-    const source = player.field.nexuses.find((n) => n.instanceId === entry.sourceInstanceId)
-    if (!inst || !source || !isTrashWaiting(inst)) return
-    const effect = getCard(source.cardId).effects.find(
-        (e): e is Extract<EffectDef, { kind: "reviveOnDestroy" }> =>
-            e.kind === "reviveOnDestroy" && e.id === entry.effectId && (e.scope === "ownNexus" || e.scope === "self"),
-    )
-    if (!effect || !canPayNexusReviveCost(state, entry.pid, source, effect)) {
-        log(state, `${getCard(source.cardId).name}：コストを払えないため発動しなかった。`)
-        return
-    }
-    applyNexusRevive(state, entry.pid, inst, source, effect)
-}
-
-function applyNexusRevive(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>): void {
-    if (effect.cost?.drawOwn !== undefined) {
-        if (!payDrawOwnCost(state, ownerPid, effect.cost.drawOwn, source)) return
-    } else if (effect.cost?.exhaustSelf === true) {
-        const src = { actorPid: ownerPid, sourceType: getCard(source.cardId).type, sourceColors: instColors(source), sourceInstanceId: source.instanceId, sourceCardId: source.cardId, extraSourceTypes: undefined, scope: "area" as const }
-        if (!exhaustNexus(state, ownerPid, source, { kind: "effect", source: src })) return
-    } else return
-    delete inst.waiting
-    // 異魔神ブレイヴは疲労できないため回復状態で残る（Q583）
-    const rested = "rested" in effect.revived ? effect.revived.rested : true
-    inst.isRested = restedByKind(inst.cardId, rested)
-    noteCoverage(effect, "reviveOnDestroy")
-    log(
-        state,
-        source.instanceId === inst.instanceId
-            ? `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、効果で破壊される代わりに疲労状態でフィールドに残った。`
-            : `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で破壊される代わりに疲労状態でフィールドに残った。`,
-    )
 }
 
 // この破壊で成立しうる「フィールドに残る／戻る」のエントリを集める。
