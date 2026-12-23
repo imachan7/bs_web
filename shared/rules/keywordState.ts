@@ -765,6 +765,27 @@ export function spiritHasFamily(
     return false
 }
 
+// 指定系統以外の系統を1つでも持つか（SD39-012「系統：「武装」以外を持つスピリット」）。
+// 候補系統を集めて spiritHasFamily で1つずつ検証する（付与・書き換え・系統なし扱いはそちらが見る）
+export function hasFamilyOtherThan(board: Board, ownerPid: PlayerId, inst: CardInstance, family: string): boolean {
+    if (familiesSuppressed(board, inst)) return false
+    const candidates = new Set<string>([...instFamilies(inst), ...cardFamilies(board, ownerPid, card(inst.cardId))])
+    for (const source of effectSources(board, ownerPid)) {
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "familyGrant") continue
+            if (effect.familiesFromOwnField) {
+                for (const s of board.players[ownerPid].field.spirits) {
+                    for (const f of card(s.cardId).family) candidates.add(f)
+                }
+            } else {
+                const granted = effect.familyFromChoice ? source.lentChoiceFamily : effect.family
+                if (granted !== undefined) candidates.add(granted)
+            }
+        }
+    }
+    return [...candidates].some((f) => f !== family && spiritHasFamily(board, ownerPid, inst, f))
+}
+
 // FamilyFilter（string | string[]）共通の判定：配列指定時はいずれかの系統を持てばよい（OR）
 export function matchesFamilyFilter(
     board: Board,

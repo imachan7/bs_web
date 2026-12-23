@@ -325,6 +325,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
 - `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
 - `hasDestroyImmunity`（fn）
+- `hasTimedEffectDestroyImmunity`（fn）：期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
 - `hasTimedUnblockable`（fn）：この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
 - `timedContentsOn`（fn）
 - `uTriggerDestroyBpBonusOn`（fn）：この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
@@ -346,7 +347,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
 - `cantActByTimed`（fn）：期間つき効果でアタック／ブロックできないか
 - `globalConstraintWindowOpen`（fn）：globalConstraint の phase／turn 窓。turn は発生源の持ち主(ownerPid)基準
-- `flashFirstPlayer`（fn）：globalConstraint "ownFlashFirst"（BS41-X05-2・Q6635）：
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…
 - `attackEffectsTollActive`（fn）：globalConstraint "attackEffectsToll"（BS20-072 Lv2）：attackerPid の今回のアタックに効いているか。
 - `mustAttackOnceBlocksEnd`（fn）：globalConstraint "opponentMustAttackOnce"：pid がアタックを1回もしていないのに、アタックを強いられているか。
@@ -361,6 +361,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/coreGate.ts
 
 - `CoreRemovalAttempt`（型）
+- `CoreRemovalCapacity`（型）
 - `normalReserveOf`（fn）
 - `normalTrashOf`（fn）
 - `soulCoreOnInstance`（fn）
@@ -370,6 +371,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreProtectionFloor`（fn）
 - `coreProtectionLeaveFloor`（fn）
 - `coreProtectedBy`（fn）
+- `coreRemovalCapacity`（fn）
 - `coreRemovalAllowed`（fn）
 - `costRemovalAllowedOn`（fn）
 - `costSpendableOn`（fn）
@@ -453,6 +455,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `FilterCarrier`（型）
 - `filterHasRecordAxis`（fn）
 - `normalizeFilterForPay`（fn）
+
+## shared/rules/flashOrder.ts
+
+- `flashFirstPlayer`（fn）：globalConstraint "ownFlashFirst"（BS41-X05-2・Q6635）：
 
 ## shared/rules/flashSummon.ts
 
@@ -549,6 +555,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cardFamilies`（fn）：場の外（手札・トラッシュ・デッキ・オープン・手元等）のカード状態での系統一覧（BS38-RV011 イグア・バギー：
 - `cardHasFamily`（fn）
 - `spiritHasFamily`（fn）
+- `hasFamilyOtherThan`（fn）：指定系統以外の系統を1つでも持つか（SD39-012「系統：「武装」以外を持つスピリット」）。
 - `matchesFamilyFilter`（fn）：FamilyFilter（string | string[]）共通の判定：配列指定時はいずれかの系統を持てばよい（OR）
 - `bofuCountBonusFor`（fn）：持ち主フィールドの bofuCountBonus（BS08ゲラン准将Lv2）合計：【暴風】の指定数に加算する。
 - `bofuCountFor`（fn）：このスピリットが持つ【暴風】の実効指定数（静的keywordのcount + bofuCountBonus合計）。
@@ -1704,7 +1711,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/coreGate.ts
 
+- `coreRemovalCapacity`（fn）
 - `coreRemovalAllowed`（fn）
+- `planCoreRemovalTake`（fn）：効果・支払いで対象からコアを取る個数と[ソウルコア]込みかを1箇所で決める補助（BS41-031 の exceptSoulCore 等）。
 - `costRemovalAllowedOn`（fn）
 - `costSpendableOn`（fn）
 - `costSpendableField`（fn）
@@ -2366,6 +2375,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `decideMagicUsedTriggers`（fn）：集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
 - `runMagicUsedTriggers`（fn）：効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
 
+## server/src/logic/millInterrupt.ts
+
+- `actionMayMillOpponentDeck`（fn）：効果の中身に「相手（マジックの持ち主）のデッキを破棄する」が1つでも含まれるか。if の片側・選択肢の1つ・
+- `ActionMillInterruptMeta`（型）
+- `tryOfferMillInterruptForAction`（fn）
+- `tryOfferMillInterruptForFunsai`（fn）
+- `millInterruptHandlers`（const）
+
 ## server/src/logic/nexusRevive.ts
 
 - `canPayNexusReviveCost`（fn）
@@ -2456,6 +2473,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordSummoned`（fn）：直前に効果で召喚した個体（instanceId。kourinByEffect target:"lastSummoned" 用。BS41-CP08）
 - `lastSummonedOf`（fn）
 - `recordLifeLost`（fn）
+- `recordDeferredMilled`（fn）：deferMilledTriggers（SD39-X01 Q16872）：破棄されたカード自身の効果を後続アクションまで後回しにする記録
+- `takeDeferredMilled`（fn）
 
 ## server/src/logic/removal.ts
 

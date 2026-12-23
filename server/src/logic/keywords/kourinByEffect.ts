@@ -128,9 +128,8 @@ export function kourinByEffectViable(
     self: CardInstance | null,
     action: KourinByEffectAction,
     eventTargetId?: string,
-    sourceCardId?: string,
 ): boolean {
-    return kourinByEffectCandidates(state, owner, self, eventTargetId, sourceCardId, action).length > 0
+    return kourinByEffectCandidates(state, owner, self, eventTargetId, undefined, action).length > 0
 }
 
 function proceedWithSelectedCard(

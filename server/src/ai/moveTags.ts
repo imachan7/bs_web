@@ -37,6 +37,7 @@ const TIMED_BUFF_OWN = new Set([
     "canBlockWhileRested",
     "immune",
     "indestructible",
+    "effectIndestructible",
     "keyword",
     "level",
     "grantTrigger",

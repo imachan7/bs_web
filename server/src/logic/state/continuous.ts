@@ -279,7 +279,7 @@ export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardIn
         // ループの後（refreshLevelAsOverrides の末尾の組み直し）。braveCostAs（BS30-X08-3 の value:2 等）があればその値を足す
         composite.cost += braveCostAsFor(state, pid, brave, host) ?? instBaseCost(brave)
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
-        composite.symbols.push(...master.symbol)
+        if (!brave.symbolsZeroContinuous) composite.symbols.push(...master.symbol)
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
         for (const c of [...brave.timedColors, ...(brave.colorsAsContinuous ?? [])]) if (!composite.grantedColors.includes(c)) composite.grantedColors.push(c)
     }
@@ -490,6 +490,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
             delete inst.symbolsOverrideContinuous
+            delete inst.symbolsZeroContinuous
             delete inst.symbolsAddedContinuous
             delete inst.symbolsForSummonReduction
             delete inst.armorColorsGranted
@@ -1575,6 +1576,42 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 if (inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
                 if (inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
             }
+        }
+    }
+    // お互いの異魔神ブレイヴのシンボルを0にする制約（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。
+    // スピリット状態・合体中とも判定し、合体中の異魔神は合体先スピリットが1体でも効果を受けないなら0にしない（Q22809〜Q22811）
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        for (const inst of [...field.spirits, ...field.combinedBraves]) {
+            if (!isImajinBrave(inst.cardId)) continue
+            const hosts = inst.braveCombined === true ? hostsOf(state.players[pid], inst) : [inst]
+            let zeroed = false
+            for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+                if (zeroed) break
+                for (const source of effectSources(state, sourcePid)) {
+                    if (zeroed) break
+                    const level = currentLevel(source).level
+                    for (const effect of getCard(source.cardId).effects) {
+                        if (effect.kind !== "globalConstraint" || effect.constraint.type !== "imajinSymbolsZero") continue
+                        if (!entryActive(state, sourcePid, source, effect, level)) continue
+                        if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                        if (effect.turn === "own" && sourcePid !== state.turnPlayer) continue
+                        if (effect.turn === "opponent" && sourcePid === state.turnPlayer) continue
+                        const src = {
+                            pid: sourcePid,
+                            type: getCard(source.cardId).type,
+                            colors: instColors(source),
+                            instanceId: source.instanceId,
+                            cardId: source.cardId,
+                        }
+                        if (!hosts.every((h) => continuousEffectReaches(state, pid, h, src))) continue
+                        noteCoverage(effect, "globalConstraint")
+                        zeroed = true
+                        break
+                    }
+                }
+            }
+            if (zeroed) inst.symbolsZeroContinuous = true
         }
     }
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）

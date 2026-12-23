@@ -23,6 +23,7 @@ import {
     fieldCandidates,
     hasBounceImmunity,
     hasDestroyImmunity,
+    hasTimedEffectDestroyImmunity,
     instBaseCost,
     instColors,
     instCostWithoutBraves,
@@ -294,7 +295,7 @@ function targetAllowed(
     ) {
         return false
     }
-    if (op === "destroy" && hasDestroyImmunity(view, targetPid, target, meta.sourceType, me)) return false
+    if (op === "destroy" && (hasDestroyImmunity(view, targetPid, target, meta.sourceType, me) || hasTimedEffectDestroyImmunity(view, targetPid, target, me))) return false
     if (op === "bounce" && hasBounceImmunity(view, targetPid, target, meta.sourceType, bounceTo)) return false
     if (op === "exhaust" && isExhaustImmuneOnBoard(view, targetPid, target, meta.sourceType)) return false
     return true
@@ -307,6 +308,7 @@ function withinBudget(view: GameView, opp: PlayerId, target: CardInstance, budge
     if (b.by === "bp") return effectiveBp(view, opp, target) <= b.amount
     if (b.by === "bpIgnoringBraves") return effectiveBp(view, opp, target, { ignoreBraveBp: true }) <= b.amount
     if (b.by === "cost") return (ignoreBraveCost ? instCostWithoutBraves(target) : instBaseCost(target)) <= b.amount
+    if (b.by === "costIgnoringBraves") return instCostWithoutBraves(target) <= b.amount
     return true
 }
 
@@ -1231,7 +1233,7 @@ export function scoreActionModeForBoard(
                             ? effectiveBp(view, opp, u)
                             : x.budget.by === "bpIgnoringBraves"
                               ? effectiveBp(view, opp, u, { ignoreBraveBp: true })
-                              : ignoreBraveCost
+                              : x.budget.by === "costIgnoringBraves" || ignoreBraveCost
                                 ? instCostWithoutBraves(u)
                                 : instBaseCost(u)
                     if (cost <= rem) {

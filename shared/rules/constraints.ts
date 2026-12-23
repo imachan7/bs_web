@@ -12,7 +12,7 @@ import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
@@ -1157,6 +1157,11 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && pid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                // hasFamilyOtherThan（SD39-012）：その系統以外を持つスピリットだけ。ブレイヴ・アルティメット・配置時は止めない
+                if (effect.constraint.hasFamilyOtherThan !== undefined) {
+                    if (nexusDeploy || card(inst.cardId).type !== "spirit" || instOwnerPid === undefined) continue
+                    if (!hasFamilyOtherThan(board, instOwnerPid, inst, effect.constraint.hasFamilyOtherThan)) continue
+                }
                 if (nexusDeploy) {
                     const { nexusMaxCost } = effect.constraint
                     if (nexusMaxCost === undefined || costs.some((cost) => cost <= nexusMaxCost)) return true
@@ -1287,6 +1292,14 @@ export function hasDestroyImmunity(
     actorPid: PlayerId,
 ): boolean {
     return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType, undefined, actorPid)
+}
+
+// 期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
+// by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。actor 不明は守らない側に倒す
+export function hasTimedEffectDestroyImmunity(board: Board, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId | undefined): boolean {
+    return timedContentsOn(board, inst).some(
+        (c) => c.type === "effectIndestructible" && (c.by === "any" || (actorPid !== undefined && actorPid !== ownerPid)),
+    )
 }
 
 // hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
@@ -1629,23 +1642,6 @@ export function globalConstraintWindowOpen(board: Board, effect: { phase?: strin
     if (effect.phase !== undefined && phase !== effect.phase) return false
     if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === ownerPid)) return false
     return true
-}
-
-// globalConstraint "ownFlashFirst"（BS41-X05-2・Q6635）：
-// ターンプレイヤー側に有効な ownFlashFirst があればターンプレイヤーから、無ければ防御側からフラッシュタイミングを始める
-export function flashFirstPlayer(board: Board): PlayerId {
-    const tp = board.turnPlayer
-    for (const source of effectSources(board, tp)) {
-        const level = currentLevel(source).level
-        for (const e of card(source.cardId).effects) {
-            if (e.kind !== "globalConstraint" || e.constraint.type !== "ownFlashFirst") continue
-            if (!entryActive(board, tp, source, e, level)) continue
-            if (!globalConstraintWindowOpen(board, e, tp)) continue
-            noteCoverage(e, "globalConstraint")
-            return tp
-        }
-    }
-    return tp === "p1" ? "p2" : "p1"
 }
 
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。

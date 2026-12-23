@@ -3,7 +3,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf } from "../GameState"
-import { coreRemovalAllowed } from "../coreGate"
+import { coreRemovalAllowed, coreRemovalCapacity } from "../coreGate"
 import { redirectReentryId, settleOne } from "../designation"
 import { moveSoulCore, normalCoresOn, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
@@ -201,9 +201,10 @@ const moveCoresFromSpiritHandler: ActionHandler<"moveCoresFromSpirit"> = (ctx, a
     // ③ 持ち主への[ソウルコア]確認（soulCoreInclusionDecision をそのまま呼ぶ）
     let includeSoul = action.includeSoul
     if (includeSoul === undefined) {
-        if (!soulCoreOnInstance(player, inst.instanceId)) {
+        const cap = coreRemovalCapacity(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "effect", actorPid: owner, sourceType: srcType })
+        if (!cap.soul) {
             includeSoul = false
-        } else if (plannedCount > normalCoresOn(player, inst)) {
+        } else if (plannedCount > cap.normal) {
             includeSoul = true
         } else {
             const dec = soulCoreInclusionDecision(

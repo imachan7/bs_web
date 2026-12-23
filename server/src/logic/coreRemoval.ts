@@ -7,7 +7,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { isResisted, checkExhaustOnCoreChange } from "./EffectModules"
 import { boardResistanceAgainst } from "../../../shared/rules/resistance"
-import { coreRemovalAllowed } from "./coreGate"
+import { coreRemovalAllowed, planCoreRemovalTake } from "./coreGate"
 import { coreFloorPayFor } from "./state/coreFloorPay"
 import { vanishSaveFor } from "./state/vanishSave"
 import type { VanishPayAnswer } from "./state/vanishSave"
@@ -125,15 +125,16 @@ export function removeCores(
     }
     // coreFloorByCost：有効なら、このカードのコストを下回るまでは取り除けない
     const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, !viaLife, count + bonus, floorPayAnswer)
-    // [ソウルコア]を含める指定: ソウルコア1個ぶんも移す個数に数える（案B-inside: coresには元から含まれる）。
-    // 含めない指定なら、取り除き上限は[ソウルコア]を差し引いた通常コア数
-    const soulHere = soulCoreOnInstance(player, inst.instanceId)
-    // 通常コアだけでは足りない（全部取るときを含む）なら、聞かずに[ソウルコア]も取る（SOULCORE.md §5）
-    const includeSoulUnit = soulOpts?.exclude !== true && soulHere && !viaLife && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
+    // 通常コアの上限と[ソウルコア]の可否を1箇所（planCoreRemovalTake）で決める（BS41-031 の exceptSoulCore 対応）
+    const take = planCoreRemovalTake(
+        state,
+        { ownerPid, target: inst, amount: count + bonus, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(!viaLife ? { toReserve: true as const } : {}) },
+        { includeSoul, excludeSoul: soulOpts?.exclude === true || viaLife === true, maxTotal: allowed },
+    )
+    const includeSoulUnit = take.soul
     const soulUnits = includeSoulUnit ? 1 : 0
-    const capacity = Math.max(0, allowed - (soulHere && !includeSoulUnit ? 1 : 0))
-    const removed = Math.min(count + bonus, capacity)
-    inst.cores -= Math.max(0, removed - soulUnits)
+    const removed = take.total
+    inst.cores -= take.normal
     // coresToOpponentReserveGoToTrash：本来リザーブへ置かれるはずのコアを、発生源の持ち主から見た相手（＝ownerPid）のトラッシュへ振り替える
     const redirectToTrash = removed > 0 && coresToOpponentReserveGoToTrash(state, ownerPid, srcType)
     if (includeSoulUnit && moveSoulCore(player, { zone: redirectToTrash ? "trash" : "reserve" })) {
@@ -208,14 +209,16 @@ export function removeCoresToTrash(
     if (bonus > 0 && inst.cores > count) {
         log(state, `トラッシュに置かれるコアが${Math.min(bonus, inst.cores - count)}個追加された。`)
     }
-    const soulHere = soulCoreOnInstance(player, inst.instanceId)
     const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count + bonus, floorPayAnswer)
-    // 通常コアだけでは足りない（全部取るときを含む）なら、聞かずに[ソウルコア]も取る（SOULCORE.md §5）
-    const includeSoulUnit = soulOpts?.exclude !== true && soulHere && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
+    const take = planCoreRemovalTake(
+        state,
+        { ownerPid, target: inst, amount: count + bonus, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType },
+        { includeSoul, excludeSoul: soulOpts?.exclude === true, maxTotal: allowed },
+    )
+    const includeSoulUnit = take.soul
     const soulUnits = includeSoulUnit ? 1 : 0
-    const capacity = Math.max(0, allowed - (soulHere && !includeSoulUnit ? 1 : 0))
-    const removed = Math.min(count + bonus, capacity)
-    inst.cores -= Math.max(0, removed - soulUnits)
+    const removed = take.total
+    inst.cores -= take.normal
     if (includeSoulUnit && moveSoulCore(player, { zone: "trash" })) onSoulCoreTrashed?.(ownerPid)
     if (soulOpts?.nonSoulTo !== undefined) {
         // 通常コアだけ振り替え先へ（BS38-RVX02《封印中》：[ソウルコア]はトラッシュ、それ以外はボイド）
@@ -279,7 +282,12 @@ export function takeCoresFromSpirit(
         return 0
     }
     const levelBefore = currentLevel(inst).level
-    const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
+    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer)
+    const removed = planCoreRemovalTake(
+        state,
+        { ownerPid, target: inst, amount: count, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType },
+        { excludeSoul: true, maxTotal: allowed },
+    ).normal
     inst.cores -= removed
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
@@ -316,8 +324,13 @@ export function removeCoresToVoid(
     }
     const player = state.players[ownerPid]
     const levelBefore = currentLevel(inst).level
-    // ソウルコアはボイドへ行けない（SOULCORE.md §1・§4）。通常コアの数で頭打ちにする
-    const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer), normalCoresOn(player, inst))
+    // ソウルコアはボイドへ行けない（SOULCORE.md §1・§4）。通常コアの上限（planCoreRemovalTake）で頭打ちにする
+    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer)
+    const removed = planCoreRemovalTake(
+        state,
+        { ownerPid, target: inst, amount: count, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType },
+        { excludeSoul: true, maxTotal: allowed },
+    ).normal
     inst.cores -= removed
     // 0個しか取れなかったときは「コア0個をボイドに置いた」とは書かない（#857）
     if (removed > 0) {

@@ -317,6 +317,18 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     const byCost = cantSummonByCostDenial(board, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" ? a.from : "other", a.currentCost)
     if (byCost) return byCost
 
+    // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
+    for (const p of both) {
+        for (const { effect } of globalConstraintsOf(board, p, "cantSummonPick", true)) {
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
+            if (effect.constraint.side === "opponent" && p === a.pid) continue
+            if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, board, a.pid)) continue
+            noteCoverage(effect, "globalConstraint")
+            return "効果により、このカードは召喚できません"
+        }
+    }
+
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
     const combinesDirectly = a.braveTargetInstanceId !== undefined || (a.mayCombine === true && card.type === "brave" && braveCombineCandidates(board, a.pid, a.cardId).length > 0)
     if (board.phase === "main" && !combinesDirectly) {

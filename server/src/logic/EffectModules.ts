@@ -17,6 +17,7 @@ import { noteAction, noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
 import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
+import { tryOfferMillInterruptForAction } from "./millInterrupt"
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type {
@@ -1618,7 +1619,33 @@ export function resolveAction(
     burstTrackId?: string,
     chosenOrder?: string[],
     paySoulCoreFromReserve?: boolean,
+    // magicBeforeOpponentMill（BS41-092）の確認を済ませた再開フレームから来たとき true（二重確認を防ぐ）
+    millInterruptChecked?: true,
 ): void {
+    // 相手の「デッキ破棄効果」発揮前に手札から使用できるマジック（BS41-092）。一番外側の入口で1回だけ聞く
+    if (
+        millInterruptChecked !== true &&
+        state.currentEffectSource === undefined &&
+        state.resumeEffectId === undefined &&
+        action.type !== "summonSequence" &&
+        action.type !== "millInterruptUse" &&
+        action.type !== "resumeFunsaiAfterInterrupt" &&
+        tryOfferMillInterruptForAction(state, owner, self, action, {
+            targetInstanceId,
+            sourceColors,
+            sourceType,
+            sourceCardId,
+            sourceInstanceId,
+            burst,
+            usedVia,
+            paidWithSoulCore,
+            soulCoreAtLeave,
+            treatOwnLifeAs,
+            burstTrackId,
+        })
+    ) {
+        return
+    }
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
     // self が発生源でない（fieldEvent がイベントの主語を self にする）ときは、self の召喚時効果を発揮したことにしない

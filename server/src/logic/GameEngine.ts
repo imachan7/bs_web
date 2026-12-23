@@ -1,8 +1,9 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
 import { restedByKind } from "../../../shared/rules/braveKind"
-import { flashFirstPlayer } from "../../../shared/rules/constraints"
+import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
 import { setBattler } from "./battler"
 import { validateAwaken } from "./keywords/awaken"
+import { coreRemovalCapacity } from "./coreGate"
 import { createSummoned } from "./summonInstance"
 import { millForSummonCost } from "./summonMillCost"
 import type { SummonMode } from "../../../shared/rules/summonModes"
@@ -1405,7 +1406,8 @@ function doAwaken(
     if (!from) return "対象のスピリットが見つかりません"
 
     noteAwaken()
-    const soulMoves = includeSoulCore !== undefined ? includeSoulCore : (soulCoreOnInstance(player, from.instanceId) && count > normalCoresOn(player, from))
+    const normalCap = coreRemovalCapacity(state, { ownerPid: pid, target: from, amount: count, cause: "effect", actorPid: pid }).normal
+    const soulMoves = includeSoulCore !== undefined ? includeSoulCore : (soulCoreOnInstance(player, from.instanceId) && count > normalCap)
     // moveSoulCore が移動元・対象の数値と写しも動かすので、残りの通常コアだけを移す
     if (soulMoves) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId }, from)
     from.cores -= count - (soulMoves ? 1 : 0)
