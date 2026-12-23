@@ -97,7 +97,7 @@ function findChrome(): string | null {
             }
         }
     }
-    for (const p of ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]) {
+    for (const p of ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]) {
         if (existsSync(p)) return p
     }
     return null
@@ -467,7 +467,8 @@ async function main(): Promise<number> {
     } finally {
         chrome.kill()
         server.kill()
-        rmSync(profile, { recursive: true, force: true })
+        // 閉じかけの Chrome がまだ書いていることがある
+        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
     }
 }
 

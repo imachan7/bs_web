@@ -44,6 +44,9 @@ async function reachPressScene(
         for (const h of w.__reach.handlers["state"] ?? []) h(v)
         // 場面の切り替えで演出キューが選択UIを伏せることがある。演出が終わった後の盤面として押す
         document.getElementById("game")?.classList.remove("vfx-choice-defer")
+        // 前の場面のカードは「場を離れた」扱いで席が残り、その間は段の割り振りが固定される（spiritLayout）。
+        // 別の対戦へ飛ぶこの検査でだけ、新しいカードが欄の外へあふれて「隠れている」と出るので、席が無くなるまで待つ
+        for (let t = 0; t < 13000 && document.querySelector(".leave-slot, .leave-hold"); t += 50) await new Promise((r) => setTimeout(r, 50))
     }
     const sentChoice = (): Record<string, unknown> | undefined => {
         const hit = w.__reach.sent.find(
@@ -296,9 +299,11 @@ async function reachPressScene(
             if (keeps && answer.press === "option") {
                 const at = (pc?.options ?? []).indexOf(String(p["option"]))
                 let extra = (keeps[at] ?? keeps[0] ?? 0) - (keeps[0] ?? 0)
+                // リザーブを使い切ったあとは欄を開き直さない（開くと場のカードに重なり、たたむ・開くを繰り返して進まなくなる）
+                let reserveDone = false
                 for (let guard = 0; extra > 0 && guard < 90; guard++) {
                     const toggle = document.querySelector<HTMLElement>('#choice-options [data-ps="toggle"]')
-                    if (visible(toggle) && document.querySelector("#choice-options .pay-folded")) {
+                    if (!reserveDone && visible(toggle) && document.querySelector("#choice-options .pay-folded")) {
                         press(toggle)
                         continue
                     }
@@ -308,8 +313,9 @@ async function reachPressScene(
                         extra--
                         continue
                     }
-                    const fieldCard = document.querySelector<HTMLElement>("#my-spirits .card.targetable, #my-nexuses .card.targetable")
-                    if (fieldCard && press(fieldCard) === "ok") {
+                    reserveDone = true
+                    const fieldCards = [...document.querySelectorAll<HTMLElement>("#my-spirits .card.targetable, #my-nexuses .card.targetable")]
+                    if (fieldCards.some((el) => press(el) === "ok")) {
                         extra--
                         continue
                     }

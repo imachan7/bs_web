@@ -12,47 +12,5 @@
     "answerKey": "card:相手のtrash",
     "kind": "出ていない",
     "reason": "相手のトラッシュから選ぶ場面で、画面が自分のトラッシュのカード名でボタンを出し、相手側の枚数を超えた位置のボタンが出ない（#1826で見つけた不具合。直すのは別PRで、直ったらこの行を消す）"
-  },
-  {
-    "sig": "option｜-｜不可｜選択肢｜5+｜stepper,effectCostPay,effectSource,sourceCardId",
-    "size": "375×553",
-    "answerKey": "option:コア上限近く（置く数）",
-    "kind": "未対応",
-    "reason": "スマホで置くコアを上限近くまで増やす押し進めが未対応（場のコアを全部集める操作。PCでは押せることを確認済み。道具側の未対応で、画面の不具合ではない）"
-  },
-  {
-    "sig": "option｜-｜不可｜選択肢｜5+｜stepper,effectCostPay,effectSource,sourceCardId,burst",
-    "size": "375×553",
-    "answerKey": "option:コア上限近く（置く数）",
-    "kind": "未対応",
-    "reason": "スマホで置くコアを上限近くまで増やす押し進めが未対応（場のコアを全部集める操作。PCでは押せることを確認済み。道具側の未対応で、画面の不具合ではない）"
-  },
-  {
-    "sig": "option｜-｜不可｜選択肢｜5+｜stepper,effectCostPay,sourceCardId",
-    "size": "375×553",
-    "answerKey": "option:コア上限近く（置く数）",
-    "kind": "未対応",
-    "reason": "スマホで置くコアを上限近くまで増やす押し進めが未対応（場のコアを全部集める操作。PCでは押せることを確認済み。道具側の未対応で、画面の不具合ではない）"
-  },
-  {
-    "sig": "option｜-｜可｜見送り+選択肢｜5+｜stepper,effectCostPay,skipLabel,effectSource,sourceCardId",
-    "size": "375×553",
-    "answerKey": "option:コア上限近く（置く数）",
-    "kind": "未対応",
-    "reason": "スマホで置くコアを上限近くまで増やす押し進めが未対応（場のコアを全部集める操作。PCでは押せることを確認済み。道具側の未対応で、画面の不具合ではない）"
-  },
-  {
-    "sig": "option｜-｜可｜見送り+選択肢｜5+｜stepper,effectCostPay,skipLabel,effectSource,sourceCardId,burst",
-    "size": "375×553",
-    "answerKey": "option:コア上限近く（置く数）",
-    "kind": "未対応",
-    "reason": "スマホで置くコアを上限近くまで増やす押し進めが未対応（場のコアを全部集める操作。PCでは押せることを確認済み。道具側の未対応で、画面の不具合ではない）"
-  },
-  {
-    "sig": "option｜-｜可｜見送り+選択肢｜5+｜stepper,effectCostPay,skipLabel,sourceCardId",
-    "size": "375×553",
-    "answerKey": "option:コア上限近く（置く数）",
-    "kind": "未対応",
-    "reason": "スマホで置くコアを上限近くまで増やす押し進めが未対応（場のコアを全部集める操作。PCでは押せることを確認済み。道具側の未対応で、画面の不具合ではない）"
   }
 ]
