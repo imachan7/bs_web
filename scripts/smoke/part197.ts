@@ -506,7 +506,15 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 ? { ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}), firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
                 : undefined
             const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost" || event === "opponentLifeLost"
-                ? { lifeReduced: 2, ...(entry["byOpponentEffectOnly"] === true ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } } : entry["byAttackOnly"] === true ? { lifeLossCause: { pid: "p1" as PlayerId, kind: "attack" as const, sourceType: "spirit" as const } } : {}) }
+                ? {
+                      lifeReduced: 2,
+                      ...(entry["byOpponentEffectOnly"] === true
+                          ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } }
+                          : entry["byAttackOnly"] === true
+                            ? { lifeLossCause: { pid: "p1" as PlayerId, kind: "attack" as const, sourceType: "spirit" as const } }
+                            : {}),
+                      ...(entry["sourceTypes"] !== undefined ? { causeType: ((entry["sourceTypes"] as string[])[0] ?? "spirit") as never } : {}),
+                  }
                 : event === "opponentSpiritExhaustedByOwnSpiritEffect" || (event === "opponentDrewByEffect" && entry["sourceTypes"] !== undefined)
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 : entry["refreshSourceTypeFilter"] !== undefined

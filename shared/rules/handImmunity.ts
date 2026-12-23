@@ -8,7 +8,23 @@ import { card } from "../cardDb"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 
+export function handImmunitySuppressed(board: Board, targetPid: PlayerId): boolean {
+    const opp: PlayerId = targetPid === "p1" ? "p2" : "p1"
+    for (const source of effectSources(board, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "suppressOpponentHandImmunity") continue
+            if (!entryActive(board, opp, source, effect, level)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: CardType | undefined): boolean {
+    if (handImmunitySuppressed(board, targetPid)) return false
     for (const source of effectSources(board, targetPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {

@@ -19,6 +19,7 @@ import { summonBurstCardFreeHandler } from "./control"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores, sourceKeepOf } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
+import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import type { CardInstance, EffectAction } from "../../type"
 import { clearBattle, createInstance, currentLevel, draw, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
@@ -304,14 +305,32 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）
         const count = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax) : action.count
+        const finishNoCrush = (): void => {
+            if (resolveOpenedWithLifeCrush(ctx)) {
+                if (action.ifNotReduced) {
+                    pushResumeFrames(state, [
+                        {
+                            kind: "action",
+                            selfInstanceId: self ? self.instanceId : null,
+                            actorPid: owner,
+                            action: action.ifNotReduced,
+                            ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                            ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                        },
+                    ])
+                }
+                return
+            }
+            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+        }
         if (count <= 0) {
             log(state, `${sourceName}：カウントが0のため発動しなかった。`)
-            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            finishNoCrush()
             return
         }
         if (action.soulCoreOnly && player.soulCore?.zone !== "life") {
             log(state, `${sourceName}：${player.name}のライフに[ソウルコア]が無いため発揮しなかった。`)
-            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            finishNoCrush()
             return
         }
         // neverZero（BS16-X04魁の覇王ミブロック・ブレイヴァー）は、この効果自身によっては0にしない
@@ -319,13 +338,13 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         const allowed = lifeLossAllowed(state, { pid: opp, amount: targetAmount, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
         if (allowed === 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
-            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            finishNoCrush()
             return
         }
         const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, action, self, sourceName, chosenOption)
         if (guard.kind === "asked") return
         if (guard.kind === "guarded") {
-            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            finishNoCrush()
             return
         }
         const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap
@@ -354,7 +373,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         const { taken: dealt, soulTaken } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
         if (dealt <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
-            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            finishNoCrush()
             return
         }
         recordLifeLoss(state, opp, dealt, self, "effect")
@@ -391,6 +410,8 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
             if ((srcType === "spirit" || srcType === "ultimate") && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
+            // F23（BS40-005。Q6363）：【砲撃】等でオープンされたカードの「オープンされたとき」の効果をライフ減少と同時に解決する
+            if (!state.winner) resolveOpenedWithLifeCrush(ctx)
         }
         finishHandLifeGuardThenPay(state, thenPay)
         return

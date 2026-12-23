@@ -5978,7 +5978,7 @@
      "toHand": true
     },
     "cost": {
-     "reserveOneToTrash": true
+     "reserveCoresToTrash": 1
     },
     "optional": true
    }
