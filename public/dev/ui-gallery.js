@@ -669,6 +669,43 @@ const SCENES = [
     },
   },
   { id: "burst", name: "15 バーストをセット", board: () => ({ me: base({ burst: BURST }), opp: base({ burst: BURST }) }), run: async () => {} },
+  // 相手のアタックを受けるとき、デッキを6枚破棄してライフを守るかを聞かれる（BS35-X04 グロリアス・シープ）
+  {
+    id: "lifeGuard", name: "15a ライフを守るか聞かれる（グロリアス・シープ）", turn: "opp", phase: "attack",
+    board: () => ({ me: base({ field: { spirits: [{ cardId: "BS35-X04", cores: 3 }], nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      const options = () => [...c.A.querySelectorAll("#choice-options button")].filter(vis)
+      for (let i = 0; i < 14 && options().length === 0; i++) {
+        if (!(await pressOpt(c.A, "ライフで受ける", 500)) && !(await pressOpt(c.A, "パス", 500))) await pressOpt(c.B, "パス", 500)
+      }
+      const guard = options().find((b) => b.textContent.includes("守る"))
+      if (!guard) throw new Error("守る選択肢が出ない：" + (options().map((b) => b.textContent).join("｜") || "選択肢なし"))
+    },
+  },
+  // 異魔神を片側だけ合体させたあと、もう片側に合体できるか（操作の欄に「合体」が出る）
+  {
+    id: "imajinSecond", name: "16h 異魔神の2体目の合体（兜魔神・右だけ合体中）",
+    board: () => ({ me: base({ field: { spirits: [{ cardId: "BS27-021", cores: 2, braves: [{ cardId: "BS37-074", slot: "right", sharedKey: "imQ" }] }, { cardId: "BS27-024", cores: 3 }], nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      const host = [...c.A.querySelectorAll("#my-spirits .card")].find((e) => e.dataset.cardId === "BS27-021") ?? c.A.querySelector("#my-spirits .card")
+      if (isMobile(c)) { host.click(); await sleep(900) } else { host.dispatchEvent(new (c.A.defaultView.MouseEvent)("mouseover", { bubbles: true })); await sleep(900) }
+      const all = [...c.A.querySelectorAll("button")].filter(vis).map((b) => b.textContent.trim()).filter((t) => /合体|分離|交換/.test(t))
+      c.notes.push("出ている操作: " + all.join("｜"))
+      if (!all.some((t) => t === "合体")) throw new Error("「合体」が出ない：" + all.join("｜"))
+    },
+  },
+  {
+    id: "imajinSecond3", name: "16i 異魔神の2体目の合体（ブレイヴを3つ以上合体しているスピリット）",
+    board: () => ({ me: base({ field: { spirits: [{ cardId: "BS27-021", cores: 2, braves: ["BS17-057", "BS21-055", { cardId: "BS37-074", slot: "right", sharedKey: "imQ" }] }, { cardId: "BS27-024", cores: 3 }], nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      const host = [...c.A.querySelectorAll("#my-spirits .card")].find((e) => e.dataset.cardId === "BS27-021") ?? c.A.querySelector("#my-spirits .card")
+      if (isMobile(c)) { host.click(); await sleep(900) } else { host.dispatchEvent(new (c.A.defaultView.MouseEvent)("mouseover", { bubbles: true })); await sleep(900) }
+      const all = [...c.A.querySelectorAll("button")].filter(vis).map((b) => b.textContent.trim()).filter((t) => /合体|分離|交換/.test(t))
+      c.notes.push("出ている操作: " + all.join("｜"))
+      if (!all.some((t) => t === "合体")) throw new Error("「合体」が出ない：" + all.join("｜"))
+    },
+  },
   // 相手のアタックをブロックせずライフが減り、自分の伏せた烈光閃刃（【バースト：自分のライフ減少後】）が発動する。PC は左に大きくカードが出る
   {
     id: "burstFire", name: "15b バースト発動（相手のアタックでライフ減少）", turn: "opp", phase: "attack",

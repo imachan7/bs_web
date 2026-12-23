@@ -202,6 +202,15 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
                     btn.title = entry.exchangeBtn.title
                     row.appendChild(btn)
                 }
+                if (entry.combineBtn) {
+                    const btn = document.createElement("button")
+                    btn.type = "button"
+                    btn.dataset.combine = entry.instanceId
+                    btn.dataset.btnRole = "ghost"
+                    btn.textContent = "合体"
+                    btn.title = entry.combineBtn.title
+                    row.appendChild(btn)
+                }
                 return row
             }),
         )
@@ -265,7 +274,7 @@ export function installCardDock(
         select({ zone: "field", id: card.dataset.instanceId ?? "" })
     }, true)
     $("card-dock-braves").addEventListener("click", (e) => {
-        const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange]")
+        const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange], [data-combine]")
         if (!btn) {
             const row = (e.target as HTMLElement).closest<HTMLElement>("[data-brave-large]")
             if (row) showCardLarge(row)
