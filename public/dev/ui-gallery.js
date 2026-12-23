@@ -5173,6 +5173,36 @@ const SCENES = [
   },
   // ソウルコア払いの増減表示（スマホで「→0」の後ろにソウルコア絵が出て枠内に収まることを検査）
   {
+    id: "payFoldSoulOnly",
+    name: "22m 場が空で、ソウルコアを使えば足りる召喚（広げて開く）",
+    board: () => ({
+      me: base({ reserve: 5, soulCore: "reserve", hand: ["BS01-012", GRIP], field: { spirits: [], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "BS01-012", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (!isMobile(c)) return
+      const folded = c.A.querySelector("#choice-options .pay-sheet.pay-folded") !== null
+      if (folded !== false) throw new Error("場から取れないのに、支払いの欄がたたまれて開いた")
+    },
+  },
+  {
+    id: "payFoldField",
+    name: "22n 場のコアで足りる召喚（たたんで開く）",
+    board: () => ({
+      me: base({ reserve: 5, soulCore: "reserve", hand: ["BS01-012", GRIP], field: { spirits: [{ cardId: FILL[2], cores: 3 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "BS01-012", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (!isMobile(c)) return
+      const folded = c.A.querySelector("#choice-options .pay-sheet.pay-folded") !== null
+      if (folded !== true) throw new Error("場から取れるのに、支払いの欄が場を隠して開いた")
+    },
+  },
+  {
     id: "soulCorePayDelta", name: "22l ソウルコア払いの増減表示（→0＋ソウルコア絵）",
     board: () => ({
       me: base({ reserve: 4, soulCore: "reserve", hand: ["SD06-005"], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
@@ -5310,6 +5340,78 @@ const SCENES = [
       await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
       await clickSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
       await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-XX01"] [data-kourin-origins]')
+    },
+  },
+  {
+    id: "kourinUnder",
+    name: "35c 煌臨元カード（端が見える）と毒刃（札だけ）の見分け",
+    board: () => {
+      const U = ["BS39-RV003", FILL[1], FILL[2]]
+      const row = [
+        { cardId: "BS39-XX01", cores: 3, kourinOrigins: U.slice(0, 1) },
+        { cardId: "BS39-XX01", cores: 3, kourinOrigins: U },
+        { cardId: FILL[0], cores: 2, underCards: [FILL[1], FILL[2]] },
+        { cardId: "BS39-XX01", cores: 3, kourinOrigins: U.slice(0, 2), underCards: [FILL[1]] },
+        { cardId: "BS39-XX01", cores: 3, isRested: true, kourinOrigins: U.slice(0, 2) },
+        { cardId: "BS39-XX01", cores: 3, braves: [BRAVE1], kourinOrigins: U.slice(0, 2) },
+      ]
+      return { me: base({ field: { spirits: row, nexuses: [] } }), opp: base({ field: { spirits: row, nexuses: [] } }) }
+    },
+    run: async (c) => {
+      await waitSel(c.A, '#my-spirits .kourin-under-2')
+      // 文字の行の上下2pxは余白。札が、ほかのカード・自分のコアの数・コスト・シンボルに掛からない（2026-12-23 ユーザー指摘）
+      const hit = (p, q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1
+      const bad = []
+      const cards = [...c.A.querySelectorAll("#my-spirits .card[data-instance-id], #opp-spirits .card[data-instance-id]")]
+      cards.forEach((card, i) => {
+        for (const b of card.querySelectorAll(":scope > .state-badges > .state-badge")) {
+          const r = b.getBoundingClientRect()
+          if (r.width === 0) continue
+          const name = `${card.closest("#my-spirits") ? "自分" : "相手"}${(i % 6) + 1}枚目の${b.textContent}`
+          for (const o of cards) if (o !== card && hit(r, o.getBoundingClientRect())) bad.push(`${name}×隣のカード`)
+          for (const [q, n] of [[".cores", "コア"], [".cost-badge", "コスト"], [".symbols", "シンボル"], [".stats", "Lv・BP"]]) {
+            for (const e of card.querySelectorAll(q)) {
+              const t = c.A.createRange()
+              t.selectNodeContents(e)
+              if ([...t.getClientRects()].some((p) => hit(r, { left: p.left, right: p.right, top: p.top + 2, bottom: p.bottom - 2 }))) bad.push(`${name}×${n}`)
+            }
+          }
+        }
+      })
+      if (bad.length > 0) throw new Error(`札が重なっている：${bad.join("、")}`)
+    },
+  },
+  {
+    id: "restedBlocker",
+    name: "35d 疲労したままブロックできるスピリット（明るい）とできないスピリット（暗い）",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        field: {
+          spirits: [
+            { cardId: FILL[0], cores: 2 },
+            { cardId: "BS08-029", cores: 4, isRested: true },
+            { cardId: FILL[1], cores: 2, isRested: true },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      for (let i = 0; i < 8 && !c.A.querySelector("#my-spirits .card.usable"); i++) {
+        for (const d of [c.A, c.B]) {
+          const pass = [...d.querySelectorAll("#action-buttons button")].find((b) => b.offsetParent && (b.textContent || "").includes("パス"))
+          if (pass) pass.click()
+        }
+        await sleep(450)
+      }
+      const alpha = (id) => getComputedStyle(c.A.querySelector(`#my-spirits .card.rested[data-card-id="${id}"]`)).opacity
+      if (alpha("BS08-029") !== "1") throw new Error("疲労したままブロックできるスピリットが暗い")
+      if (getComputedStyle(c.A.querySelector("#my-spirits .card.usable")).boxShadow === "none") throw new Error("ブロックできるスピリットが光っていない")
+      if (alpha(FILL[1]) === "1") throw new Error("ブロックできない疲労スピリットまで明るい")
     },
   },
   {

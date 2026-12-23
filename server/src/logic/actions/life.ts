@@ -38,7 +38,7 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
         log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)
     }
     if (settleLifeZero(state, opp) === "lost") return
-    // ownLifeDamaged・opponentLifeDamaged・ownLifeLost・ownSpiritReducedLife・onLifeReduced（#1886 の同型）
+    // ownLifeDamaged・opponentLifeLost・ownLifeLost・ownSpiritReducedLife・onLifeReduced（#1886 の同型）
     fireLifeReducedByEffect(state, opp, ctx.owner, moved, ctx.srcType, ctx.self)
     finishHandLifeGuardThenPay(state, thenPay)
 }
