@@ -55,6 +55,7 @@ export type EffectDefTrigger =
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
+          whileKourin?: true
           hostKinds?: ("spirit" | "ultimate")[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけ発揮する（キーワードの hostKinds と同じ意味。合体条件を無視してスピリットに合体しても「このアルティメット」書きの効果は発揮しない＝Q20486・#882）。判定は誘発を集める所（triggers.ts の matches 等）で braveHostKindMatches を使う
           separateEffect?: true // 『』の見出しの区切り。このエントリから別の見出しの効果になる（BS13-049イリテバンが借りる単位。2026-11-16 ユーザー確認）
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき（多色は1色でも該当。2026-09-07確認）
@@ -652,6 +653,7 @@ export type EffectDefTrigger =
           pickMany?: true // scope:"ownAll" 限定。同時に破壊された対象のうち**戻す体を持ち主が複数選ぶ**（トグル選択）。誘発は同時破壊グループにつき1回（Q22359）。cost（handDiscardOne）は選んだ体数ぶん払う（「破棄した1枚につき1体」。BS13-038・BS10-046。2026-11-10）。perDestroyed とは併用しない
           reviveGroupAll?: true // scope:"ownAll" 限定。同時に破壊された該当スピリットすべてを1回のコストで復活させる（Q5323。BS31-065-1）。pickMany・perDestroyed とは併用しない
           whileCombined?: WhileCombined // scope:"self" 専用
+          whileKourin?: true
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn でこのターンだけ貸した効果）からのみ有効
           optional?: true // 承認でコスト支払い＋復活確定、断ればその場で破壊（非対話は即時確定）。省略時は必ず戻る
           filter?: ResolvedTargetFilter // 復活させる（破壊される）スピリットの絞り込み。scope:"self" でも自身に掛かる
@@ -825,19 +827,19 @@ export type ReviveOnDestroyScope = "self" | "ownAll" | "opponentAll" | "ownNexus
 export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly string[]> = {
     // 自身の経路：keywordFilter/minFamilies/perDestroyed/pickMany/reviveGroupAll/lentOnly は読まれない
     self: [
-        "whileCombined", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then",
+        "whileCombined", "whileKourin", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then",
         "oncePerTurn", "condition", "alsoVoidCoreToReserve", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // 他の発生源の経路：requireOwnFieldHasName/alsoOnReturn/returnOnly は読まれない
     // （alsoOnReturn は bounceGate が scope:"self" だけを見る）
     ownAll: [
-        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "lentOnly", "optional", "filter",
+        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
         "alsoVoidCoreToReserve", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // ownAll と同じ経路だが対象は選んだ1体だけ
     chosenInstance: [
-        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "lentOnly", "optional", "filter",
+        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
         "alsoVoidCoreToReserve", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
@@ -845,7 +847,7 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // 破壊された側の持ち主に対して解決されるため、書くと支払者・受益者が逆になる。
     // perDestroyed/pickMany/reviveGroupAll の選択も破壊された側に出るため書けない
     opponentAll: [
-        "whileCombined", "lentOnly", "filter", "keywordFilter", "minFamilies", "phaseTurn", "condition",
+        "whileCombined", "whileKourin", "lentOnly", "filter", "keywordFilter", "minFamilies", "phaseTurn", "condition",
         "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // ネクサス版は固定実装（tryNexusReviveOnDestroy）：発生源の疲労（cost.exhaustSelf）で
