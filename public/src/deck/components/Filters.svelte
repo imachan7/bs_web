@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { tick, type Snippet } from "svelte"
+    import { type Snippet } from "svelte"
     import { SvelteSet } from "svelte/reactivity"
     import { cardStore, type NoteStatus } from "../state/cards.svelte"
     import {
@@ -173,7 +173,6 @@
             vvHeight = null
             return
         }
-        void tick().then(() => searchInput?.focus())
         const vv = window.visualViewport
         if (!vv) return
         const sync = () => {
