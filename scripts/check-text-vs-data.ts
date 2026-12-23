@@ -225,6 +225,14 @@ const RULES: RuleDef[] = [
         pattern: /[0-9０-９]+(?:体|枚)まで(?!しか)/,
         check: (_block, sentence, entries) => {
             if (/コスト合計|BP合計|手札が\d+枚|枚になるまで|ターンに\d+回まで|までしか/.test(sentence)) return null
+            // 「煌臨元カードN枚まで」の上限は moveKourinOrigin の枚数に書く（続くデッキ破棄などの枚数ではない）
+            if (/煌臨元カード[^。]*[0-9０-９]+枚まで/.test(sentence)) {
+                for (const e of entries) {
+                    const bad = collectNodes(e, (n) => n.type === "moveKourinOrigin" && (n.source as { count?: { kind?: string } } | undefined)?.count?.kind !== "upTo")
+                    if (bad.length > 0) return { entryId: e.id, detail: "moveKourinOrigin の枚数が upTo でない" }
+                }
+                return null
+            }
             const isBody = /[0-9０-９]+体まで/.test(sentence)
             const actionTypes = isBody
                 ? new Set(["destroy", "exhaust", "return", "refresh", "timedEffect", "bpMinus", "directAttack"])

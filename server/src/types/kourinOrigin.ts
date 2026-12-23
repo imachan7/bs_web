@@ -4,6 +4,7 @@
 // BS41〜43 の「手札/トラッシュ/場/オープンしたカードを、ほかのカードの下に煌臨元カードとして足す」は
 // source に from の枝を足して同じ器で書く（dest の kourinOrigin 枝は先に用意した）。
 import type { CardPick } from "./cardPick"
+import type { Runtime } from "./effectAction"
 
 // 何枚動かすか。exact＝ちょうど／upTo＝N枚まで／all＝すべて／any＝好きなだけ
 export type KourinOriginCount =
@@ -35,4 +36,5 @@ export type MoveKourinOriginAction = {
     type: "moveKourinOrigin"
     source: KourinOriginSource
     dest: KourinOriginDest
+    asCost?: Runtime<true>
 }

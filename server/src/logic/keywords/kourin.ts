@@ -27,6 +27,8 @@ import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { requestChoice } from "../targeting"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
+import { recordMoved } from "../record"
+import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./kourinOriginEffect"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
 export function takeKourinOrigins(inst: CardInstance): string[] {
@@ -296,6 +298,9 @@ export interface MoveKourinOriginParams {
     chosenKey?: string | "skip" | undefined
     preselectedKey?: string | undefined
     doneCount?: number
+    movedCardIds?: string[]
+    countAsAnswer?: number | undefined
+    asCost?: true | undefined
     summon?: { hostInstanceId: string; cardId: string; braveChoice?: "asked" | "spirit" | { hostId: string } } | undefined
     braveAnswerId?: string
     placeCores?: number | undefined
@@ -326,10 +331,16 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
     const { state, owner, self, action, sourceName } = params
     const count = action.source.count
     const done = params.doneCount ?? 0
+    const moved = params.movedCardIds ?? []
+    const isCost = params.asCost === true || action.asCost === true
     const need = count.kind === "exact" ? count.count - done : count.kind === "upTo" ? count.count - done : Number.POSITIVE_INFINITY
-    if (need <= 0) return { status: "done" }
+    if (need <= 0) {
+        recordMoved(state, moved)
+        return { status: "done" }
+    }
     if (params.chosenKey === "skip") {
         // 好きなだけ／N枚まで：選び終わり。1枚も動かしていなければ不発として扱う（pay の成立判定と揃える）
+        recordMoved(state, moved)
         return { status: done > 0 ? "done" : "failed" }
     }
     // 召喚の途中（合体先・置くコアの選択待ち）からの再開
@@ -349,21 +360,27 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 action,
                 ...(params.eventTargetId !== undefined ? { eventTargetId: params.eventTargetId } : {}),
                 doneCount: done,
+                movedCardIds: moved,
                 summon: { hostInstanceId: params.summon!.hostInstanceId, cardId: params.summon!.cardId, ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}) },
             }),
         )
         if (result === "pending") return { status: "pending" }
-        if (result === "failed") return { status: "failed" }
-        return applyMoveKourinOrigin({ ...params, summon: undefined, chosenKey: undefined, doneCount: done + 1, placeCores: undefined, placeSoulCore: undefined })
+        if (result === "failed") {
+            recordMoved(state, moved)
+            return { status: "failed" }
+        }
+        return applyMoveKourinOrigin({ ...params, summon: undefined, chosenKey: undefined, doneCount: done + 1, movedCardIds: [...moved, params.summon.cardId], placeCores: undefined, placeSoulCore: undefined })
     }
     const candidates = kourinOriginMoveCandidates(params)
     if (candidates.length === 0) {
+        recordMoved(state, moved)
         if (count.kind === "all" && done > 0) return { status: "done" }
         if (count.kind === "any" || count.kind === "upTo") return { status: done > 0 ? "done" : "failed" }
         log(state, `${sourceName}：煌臨元カードが足りなかった。`)
         return { status: "failed" }
     }
     if (count.kind === "exact" && done === 0 && candidates.length < count.count) {
+        recordMoved(state, [])
         log(state, `${sourceName}：煌臨元カードが足りなかった。`)
         return { status: "failed" }
     }
@@ -383,6 +400,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
             ...(params.eventTargetId !== undefined ? { eventTargetId: params.eventTargetId } : {}),
             candidateKeys: candidates.map(candidateKey),
             doneCount: done,
+            movedCardIds: moved,
         }
         suspend(state, {
             pid: chooser,
@@ -404,10 +422,16 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
             : params.chosenKey !== undefined
               ? candidates.find((c) => candidateKey(c) === params.chosenKey)
               : candidates[0]
-    if (!chosen) return { status: "failed" }
+    if (!chosen) {
+        recordMoved(state, moved)
+        return { status: "failed" }
+    }
     const hostOwner = state.players[chosen.hostOwnerPid]
     const host = battlers(hostOwner).find((s) => s.instanceId === chosen.hostInstanceId)
-    if (!host || host.kourinOrigins?.[chosen.index] !== chosen.cardId) return { status: "failed" }
+    if (!host || host.kourinOrigins?.[chosen.index] !== chosen.cardId) {
+        recordMoved(state, moved)
+        return { status: "failed" }
+    }
     if (action.dest.to === "summonFree") {
         return applyMoveKourinOrigin({
             ...params,
@@ -416,6 +440,41 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
             summon: { hostInstanceId: chosen.hostInstanceId, cardId: chosen.cardId },
         })
     }
+    // 破棄される前に「N枚分として扱う」効果（N2・BS40-XX01-1。Q6459）を確認する
+    let multiplier = 1
+    if (action.dest.to === "trash") {
+        const countAsEffect = findKourinOriginCountAsEffect(host, chosen.cardId, self, params.srcType, isCost)
+        if (countAsEffect !== undefined) {
+            if (countAsEffect.optional && state.interactiveTargets && params.countAsAnswer === undefined) {
+                const chooser = chosen.hostOwnerPid
+                const internal = {
+                    type: "moveKourinOriginInternal" as const,
+                    action,
+                    ...(params.eventTargetId !== undefined ? { eventTargetId: params.eventTargetId } : {}),
+                    doneCount: done,
+                    movedCardIds: moved,
+                    pendingCountAs: { key: candidateKey(chosen), countAs: countAsEffect.countAs },
+                }
+                suspend(state, {
+                    pid: chooser,
+                    kind: "option",
+                    prompt: `${getCard(chosen.cardId).name}を${countAsEffect.countAs}枚分として扱いますか？`,
+                    candidates: [],
+                    options: [`${countAsEffect.countAs}枚分として扱う`, "1枚分として扱う"],
+                    optional: false,
+                    action: internal,
+                    selfInstanceId: self ? self.instanceId : null,
+                    ...(chooser !== owner ? { actorPid: owner } : {}),
+                })
+                return { status: "pending" }
+            }
+            multiplier = params.countAsAnswer ?? countAsEffect.countAs
+            if (multiplier > 1) {
+                noteCoverage(countAsEffect, "kourinOriginEffect")
+                log(state, `${getCard(chosen.cardId).name}を${multiplier}枚分として扱った。`)
+            }
+        }
+    }
     // 下から抜く
     const origins = host.kourinOrigins!
     origins.splice(chosen.index, 1)
@@ -423,6 +482,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
     if (action.dest.to === "trash") {
         hostOwner.trashCards.push(chosen.cardId)
         log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を破棄した。`)
+        notifyKourinOriginDiscarded(state, chosen.hostOwnerPid, host, chosen.cardId, self, params.srcType)
     } else if (action.dest.to === "hand") {
         hostOwner.hand.push(chosen.cardId)
         log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を手札に戻した。`)
@@ -433,13 +493,22 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
         if (!destHost) {
             origins.splice(chosen.index, 0, chosen.cardId)
             host.kourinOrigins = origins
+            recordMoved(state, moved)
             return { status: "failed" }
         }
         destHost.kourinOrigins = [chosen.cardId, ...(destHost.kourinOrigins ?? [])]
         log(state, `${sourceName}：煌臨元カード${getCard(chosen.cardId).name}を${getCard(destHost.cardId).name}の下に足した。`)
     }
     refreshLevelAsOverrides(state)
-    return applyMoveKourinOrigin({ ...params, chosenKey: undefined, preselectedKey: undefined, doneCount: done + 1 })
+    const nextMoved = [...moved, ...Array.from({ length: multiplier }, () => chosen.cardId)]
+    return applyMoveKourinOrigin({
+        ...params,
+        chosenKey: undefined,
+        preselectedKey: undefined,
+        countAsAnswer: undefined,
+        doneCount: done + 1,
+        movedCardIds: nextMoved,
+    })
 }
 
 const handlers = {
@@ -457,6 +526,25 @@ const handlers = {
         if (result.status === "failed") ctx.state.effectFizzled = true
     },
     moveKourinOriginInternal: (ctx, action) => {
+        if (action.pendingCountAs !== undefined) {
+            const useCountAs = ctx.chosenOption === `${action.pendingCountAs.countAs}枚分として扱う`
+            const result = applyMoveKourinOrigin({
+                state: ctx.state,
+                owner: ctx.owner,
+                self: ctx.self,
+                eventTargetId: action.eventTargetId ?? ctx.targetInstanceId,
+                action: action.action,
+                sourceName: ctx.sourceName,
+                srcType: ctx.srcType,
+                srcInstanceId: ctx.srcInstanceId,
+                preselectedKey: action.pendingCountAs.key,
+                countAsAnswer: useCountAs ? action.pendingCountAs.countAs : 1,
+                doneCount: action.doneCount ?? 0,
+                movedCardIds: action.movedCardIds ?? [],
+            })
+            if (result.status === "failed") ctx.state.effectFizzled = true
+            return
+        }
         const chosenKey =
             ctx.chosenOption !== undefined && action.candidateKeys !== undefined
                 ? action.candidateKeys[parseInt(ctx.chosenOption, 10) - 1]
@@ -474,6 +562,7 @@ const handlers = {
             srcInstanceId: ctx.srcInstanceId,
             ...(chosenKey !== undefined ? { chosenKey } : {}),
             doneCount: action.doneCount ?? 0,
+            movedCardIds: action.movedCardIds ?? [],
             ...(action.summon !== undefined ? { summon: action.summon } : {}),
             ...(ctx.targetInstanceId !== undefined ? { braveAnswerId: ctx.targetInstanceId } : {}),
             ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),

@@ -1293,6 +1293,7 @@ function tryReviveOnDestroy(
                 sourceName: getCard((source ?? inst).cardId).name,
                 srcType: costSourceType(source),
                 srcInstanceId: (source ?? inst).instanceId,
+                asCost: true,
                 ...(chosen?.kourinOriginKey !== undefined ? { preselectedKey: chosen.kourinOriginKey } : {}),
                 askExternally: true,
             })

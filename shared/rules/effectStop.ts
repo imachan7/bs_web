@@ -194,6 +194,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "burst",
     "reviveOnDestroy",
     "onMilledFromDeck",
+    "kourinOriginEffect",
     "openedBy",
     "milledMagicToTegamoto",
     "trashReturnAtStep",
