@@ -43,7 +43,7 @@ import { unpayableLine } from "./actions/pay"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
-import { placeSoulCoreOnSummoned, soulCoreLeavesField } from "./soulCore"
+import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
@@ -916,11 +916,17 @@ function tryReviveOnDestroy(
             player.trashCores += 1
             return true
         }
-        if (effect.cost?.reserveOneToTrash) {
-            // 持ち主のリザーブのコア1個を持ち主のトラッシュへ（リザーブ0なら不発）
-            if (player.reserve <= 0) return false
-            player.reserve -= 1
-            player.trashCores += 1
+        if (effect.cost?.reserveCoresToTrash !== undefined) {
+            // 持ち主のリザーブのコアN個を持ち主のトラッシュへ（F19・SD38-001）
+            const need = effect.cost.reserveCoresToTrash
+            if (player.reserve < need) return false
+            let rest = need
+            if (soulCoreInReserve(player) && normalReserveOf(player) < need) {
+                moveSoulCore(player, { zone: "trash" })
+                rest -= 1
+            }
+            player.reserve -= rest
+            player.trashCores += rest
             return true
         }
         if (effect.cost?.fieldOrReserveOneToTrash) {
@@ -1413,7 +1419,7 @@ function tryReviveOnDestroy(
         if (cost.sourceCoresToTrash !== undefined) return !source || source.cores < cost.sourceCoresToTrash ? "コアが足りない" : null
         if (cost.oneCoreToVoid) return inst.cores <= 1 ? "コアが足りない" : null
         if (cost.oneCoreToTrash) return inst.cores <= 0 ? "コアが足りない" : null
-        if (cost.reserveOneToTrash) return player.reserve <= 0 ? "リザーブにコアがない" : null
+        if (cost.reserveCoresToTrash !== undefined) return player.reserve < cost.reserveCoresToTrash ? "リザーブのコアが足りない" : null
         if (cost.fieldOrReserveOneToTrash) {
             const any = player.reserve > 0 || inst.cores >= 2 || [...player.field.spirits, ...player.field.nexuses].some((i) => i.instanceId !== inst.instanceId && i.cores > 0)
             return any ? null : "トラッシュへ置けるコアがない"

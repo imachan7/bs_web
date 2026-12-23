@@ -353,6 +353,11 @@ function symbolFixConditionMet(
         return ownSymbolColorCount(player) >= cond.ownSymbolColorsAtLeast
     } else if ("ownFieldOnlySelfAndNamed" in cond) {
         return ownFieldOnlySelfAndNamed(state, pid, source, cond.ownFieldOnlySelfAndNamed.nameContains)
+    } else if ("ownSpiritNameCountAtLeast" in cond) {
+        const { nameContains, count } = cond.ownSpiritNameCountAtLeast
+        let n = 0
+        for (const s of player.field.spirits) if (cardNameContains(s, nameContains)) n += 1
+        return n >= count
     }
     const _exhaustive: never = cond
     return unknownCondition("symbolFix", _exhaustive)

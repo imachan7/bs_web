@@ -676,7 +676,7 @@ export type EffectDefTrigger =
               keepOneCoreRestToTrash?: boolean // 自身のコアを1個だけ残し、残りをトラッシュへ
               oneCoreToVoid?: boolean // コア1個の個体は支払い不可＝不発
               oneCoreToTrash?: boolean // コア1個の個体でも支払う（2026-08-14確認。破壊待機中はコアが乗ったままなので成立し、待機解除の後に維持コア割れで消滅する）
-              reserveOneToTrash?: boolean // 自分のリザーブのコア1個をトラッシュへ
+              reserveCoresToTrash?: number // 自分のリザーブのコアN個をトラッシュへ（F19・SD38-001）
               fieldOrReserveOneToTrash?: boolean // リザーブに無ければ自分のフィールドから（発生源自身を除く）
               handDiscardOne?: boolean // 手札1枚を破棄。対話では持ち主が選ぶ（2026-11-05 ユーザー確認）、非対話は末尾。払えなければ不発
               alsoFromTegamoto?: true // handDiscardOne の破棄元に手元のマジックも加える（手札か手元かは持ち主が選ぶ）。pickMany とは併用しない
@@ -855,7 +855,7 @@ export const REVIVE_ON_DESTROY_WHEN_AXES = [
 // exhaustOwnOne と系統表記の併用は候補の絞り込みとして両方読まれる）
 export const REVIVE_ON_DESTROY_COST_AXES = [
     "returnSelfToHand", "returnCombinedBraveToHand", "exhaustSelf", "sourceCoresToTrash",
-    "keepOneCoreRestToTrash", "oneCoreToVoid", "oneCoreToTrash", "reserveOneToTrash",
+    "keepOneCoreRestToTrash", "oneCoreToVoid", "oneCoreToTrash", "reserveCoresToTrash",
     "fieldOrReserveOneToTrash", "handDiscardOne", "millOneMatching", "exhaustOwnFamilyOne",
     "exhaustOwnOne", "exhaustOpponentOne", "destroyOwnNexusOne", "ownLifeOneToVoid",
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",

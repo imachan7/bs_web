@@ -712,7 +712,7 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     if (filter === SELF_REQUIRED) return
     const count = action.count ?? 1
     const candidates = (): CardInstance[] =>
-        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust")
+        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter)
     // false＝付け替えの確認を出した（呼び出し側は中断する）
     const apply = (from: CardInstance): boolean => {
         const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted"))

@@ -8337,7 +8337,7 @@
           "byOpponent": true
         },
         "cost": {
-          "reserveOneToTrash": true
+          "reserveCoresToTrash": 1
         },
         "revived": {
           "toHand": true
@@ -8423,7 +8423,7 @@
           "byOpponent": true
         },
         "cost": {
-          "reserveOneToTrash": true
+          "reserveCoresToTrash": 1
         },
         "revived": {
           "toHand": true
