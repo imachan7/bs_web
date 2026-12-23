@@ -241,6 +241,7 @@ export function fireTrigger(
     paidWithSoulCore?: boolean, // onSummon：召喚コストの支払いに[ソウルコア]を使った（部品 C）
     soulCoreAtLeave?: boolean, // onDestroy／onVanish：破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1）
     paidOriginalCost?: boolean, // onSummon：軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01）
+    asAttackEffect?: boolean, // fireEffect(trigger:"onSummon", asAttackEffect:true)：『アタック時』効果として発揮する（Q6658。召喚時封じに掛からない）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -332,7 +333,7 @@ export function fireTrigger(
                 paidOriginalCost,
             })
         ) return false
-        if (stopped(printedTrigger(effect, side, src === selfInstance ? rewrites : { ...rewrites, summonToAttack: false }))) return noteStopped()
+        if (stopped(asAttackEffect === true ? "onAttack" : printedTrigger(effect, side, src === selfInstance ? rewrites : { ...rewrites, summonToAttack: false }))) return noteStopped()
         return true
     }
     const noteStopped = (): false => {

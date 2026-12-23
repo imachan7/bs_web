@@ -103,6 +103,8 @@ export const KEYWORD_REGISTRY = {
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
+    // BS41-CP02。挙動は triggered（onAttack）の keyword ラベル。条件は ownTrashOnlySymbolColor＋ownTrashColorSymbolsAtLeast（Q6662）
+    kisekiOugiChi: { label: "輝石奥義・地", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュが指定色シンボルのみで発揮", color: "#5E9E47", style: "radiance" } },
     // BS40-CP01〜03。挙動は triggered（onAttack）の keyword ラベル。条件は ownFieldOnlySymbolColor＋ownColorSymbolsAtLeast（KOURIN.md §6 F10）
     kisekiOugiTen: { label: "輝石奥義・天", grant: "labelOnly", labeled: true, vfx: { caption: "指定色シンボルのみで発揮", color: "#C9A227", style: "radiance" } },
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },

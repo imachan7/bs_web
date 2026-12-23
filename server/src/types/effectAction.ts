@@ -129,7 +129,14 @@ type FireEffectCommon = {
 }
 export type FireEffectAction =
     | (FireEffectCommon & {
-          trigger: "onSummon" | "onDestroy" | "onDestroyOrVanishByOpponent" | "onBlock" | "onBattleStart" | "onKourin"
+          trigger: "onSummon"
+          soryoOnly?: true
+          dokubaOnly?: true // 【毒刃】の節だけを発揮させる（BS28-017・074）
+          bunshinOnly?: true // 【分身】の節を、誘発の種類（召喚時／破壊時）と条件を問わず直接解決する（trigger は使わない）
+          asAttackEffect?: true // 『このスピリットのアタック時』効果として発揮する（BS41-CP01-3・Q6658）：noSummonTriggerByCost 等の召喚時封じに掛からず、召喚時発揮後バーストも起こさない
+      })
+    | (FireEffectCommon & {
+          trigger: "onDestroy" | "onDestroyOrVanishByOpponent" | "onBlock" | "onBattleStart" | "onKourin"
           soryoOnly?: true
           dokubaOnly?: true // 【毒刃】の節だけを発揮させる（BS28-017・074）
           bunshinOnly?: true // 【分身】の節を、誘発の種類（召喚時／破壊時）と条件を問わず直接解決する（trigger は使わない）

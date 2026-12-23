@@ -661,7 +661,27 @@ export function costCantAct(board: Board, cost: number): boolean {
 //  サーバーとクライアントの唯一の入口なので、新しい行動不可の軸はここへ足して両者を同時に揃える）
 export function instCostCantAct(board: Board, inst: CardInstance): boolean {
     if (instAllCosts(inst).some((cost) => costCantAct(board, cost))) return true
-    return levelCantAct(board, currentLevel(inst).level)
+    if (levelCantAct(board, currentLevel(inst).level)) return true
+    const instPid = battlerOwnerOf(board, inst)
+    if (instPid !== undefined) {
+        const opp = instPid === "p1" ? "p2" : "p1"
+        for (const source of effectSources(board, opp)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "filterCantAct") continue
+                if (!entryActive(board, opp, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === opp)) continue
+                if (!continuousEffectReaches(board, instPid, inst, { pid: opp, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
+                if (matchesTarget(board, instPid, inst, effect.constraint.filter)) {
+                    noteCoverage(effect, "globalConstraint")
+                    return true
+                }
+            }
+        }
+    }
+    return false
 }
 
 // 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上。includeUltimate が真のときだけアルティメットも制限対象（kinds に "ultimate" を含む発生源。BS29-038）
