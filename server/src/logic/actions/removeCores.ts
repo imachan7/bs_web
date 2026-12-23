@@ -33,7 +33,7 @@ import {
     requestChoice,
     resistanceAgainst,
 } from "../EffectModules"
-import { coreProtectionLeaveFloor, coreRemovalAllowed } from "../coreGate"
+import { coreProtectionLeaveFloor, coreRemovalAllowed, coreRemovalCapacity } from "../coreGate"
 import type { CoreRemovalAttempt } from "../coreGate"
 import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effectiveBp, instBaseCost, matchesTarget, battlers, removableCoresAt } from "../../../../shared/rules"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
@@ -232,15 +232,24 @@ function soulForSource(
               ? soulCoreInReserve(player)
               : soulCoreInTrash(player)
     if (!hasSoul) return false
-    const normal =
-        target.kind === "instance"
-            ? normalCoresOn(player, target.inst)
-            : target.kind === "reserve"
-              ? normalReserveOf(player)
-              : normalTrashOf(player)
-    // 全部取る・通常コアだけでは足りない数は必ず含むので聞かない（SOULCORE.md §5）。
-    // 同じ取り元で「残す」と答えた後でも、通常コアが尽きたら自動で含める
-    if (amount > normal) return true
+    if (target.kind === "instance") {
+        const cap = coreRemovalCapacity(ctx.state, {
+            ownerPid: pid,
+            target: target.inst,
+            amount: target.inst.cores,
+            cause: "effect",
+            actorPid: ctx.owner,
+            sourceType: ctx.srcType,
+            ...(to === "reserve" ? { toReserve: true as const } : {}),
+        })
+        if (!cap.soul) return false
+        if (amount > cap.normal) return true
+    } else {
+        const normal = target.kind === "reserve" ? normalReserveOf(player) : normalTrashOf(player)
+        // 全部取る・通常コアだけでは足りない数は必ず含むので聞かない（SOULCORE.md §5）。
+        // 同じ取り元で「残す」と答えた後でも、通常コアが尽きたら自動で含める
+        if (amount > normal) return true
+    }
     const key = target.kind === "instance" ? target.inst.instanceId : target.choiceId
     const answered = resume.soulAnswers?.[key]
     if (answered !== undefined) return answered

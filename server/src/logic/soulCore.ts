@@ -10,6 +10,7 @@
 import type { CardInstance, DeckSpec, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
 import { buildDeck, instMinLevelCores, getCard, findBattler, nextInstanceSeq } from "./GameState"
 import { requestChoice } from "./targeting"
+import { coreRemovalCapacity } from "./coreGate"
 import type { EffectAction } from "../types/effectAction"
 
 // ソウルコアが loc にいるか。soulCore === null（この対戦でソウルコアなし）なら常に false
@@ -224,6 +225,20 @@ export function soulCoreInclusionDecision(
               ? soulCoreInReserve(player)
               : soulCoreInTrash(player)
     if (!hasSoul) return false
+    // 答えが1つしか無いとき（通常コアが取れず[ソウルコア]だけ取れる／[ソウルコア]自体が取れない）は聞かない（BS41-031）
+    if (target.kind === "instance") {
+        const cap = coreRemovalCapacity(state, {
+            ownerPid: targetPid,
+            target: target.inst,
+            amount: target.inst.cores,
+            cause: "effect",
+            actorPid,
+            sourceType: state.currentEffectSource?.type,
+            ...(dest === "reserve" ? { toReserve: true as const } : {}),
+        })
+        if (!cap.soul) return false
+        if (cap.normal === 0) return true
+    }
     if (!state.interactiveTargets) return false // 非対話のデフォルトは含めない
     const label = target.kind === "instance" ? getCard(target.inst.cardId).name : target.kind === "reserve" ? "リザーブ" : "トラッシュ"
     requestChoice(

@@ -7,6 +7,7 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { deckMillBlockedByRule, countSymbols, effectActiveAtLevel, effectSources, isMagicCard, isVirtualSource, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
 import { millDeck } from "../zones/mill"
 import { opponentDeckMillBonus } from "../deckMillBonus"
+import { tryOfferMillInterruptForFunsai } from "../millInterrupt"
 
 // 持ち主フィールドの funsaiBonus（崩壊する戦線／デモリッシュ）合計：【粉砕】の破棄枚数に加算する。
 // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果。lentOnly。BS06デモリッシュ）も含める
@@ -84,11 +85,13 @@ export function resolveFunsai(
     state: GameState,
     ownerPid: PlayerId,
     spirit: CardInstance,
+    millInterruptChecked?: true,
 ): void {
     // spiritHasKeyword: 静的keyword ‖ 一時付与 ‖ 継続付与（keywordGrant。lendSelfThisTurnによる
     // 仮想発生源からの貸与も含む。BS05サーキュラーソー・アーム）。既存の静的カードは全レベルで
     // 【粉砕】を持つため、レベル不問のこの判定に切り替えても挙動は変わらない
     if (!spiritHasKeyword(state, ownerPid, spirit, "funsai")) return
+    if (millInterruptChecked !== true && tryOfferMillInterruptForFunsai(state, ownerPid, spirit)) return
     noteHeldKeyword(state, ownerPid, spirit, "funsai")
     const level = currentLevel(spirit).level
     const bonus = funsaiBonusTotal(state, ownerPid, spirit)

@@ -359,6 +359,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/coreGate.ts
 
 - `CoreRemovalAttempt`（型）
+- `CoreRemovalCapacity`（型）
 - `normalReserveOf`（fn）
 - `normalTrashOf`（fn）
 - `soulCoreOnInstance`（fn）
@@ -368,6 +369,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreProtectionFloor`（fn）
 - `coreProtectionLeaveFloor`（fn）
 - `coreProtectedBy`（fn）
+- `coreRemovalCapacity`（fn）
 - `coreRemovalAllowed`（fn）
 - `costRemovalAllowedOn`（fn）
 - `costSpendableOn`（fn）
@@ -1701,7 +1703,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/coreGate.ts
 
+- `coreRemovalCapacity`（fn）
 - `coreRemovalAllowed`（fn）
+- `planCoreRemovalTake`（fn）：効果・支払いで対象からコアを取る個数と[ソウルコア]込みかを1箇所で決める補助（BS41-031 の exceptSoulCore 等）。
 - `costRemovalAllowedOn`（fn）
 - `costSpendableOn`（fn）
 - `costSpendableField`（fn）
@@ -2350,6 +2354,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bindMagicUseId`（fn）：F16（BS32-039-1・X05-2）：誘発収集時に使ったマジックの一意ID（magicUseId）を action へ結び、
 - `decideMagicUsedTriggers`（fn）：集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
 - `runMagicUsedTriggers`（fn）：効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
+
+## server/src/logic/millInterrupt.ts
+
+- `actionMayMillOpponentDeck`（fn）：効果の中身に「相手（マジックの持ち主）のデッキを破棄する」が1つでも含まれるか。if の片側・選択肢の1つ・
+- `ActionMillInterruptMeta`（型）
+- `tryOfferMillInterruptForAction`（fn）
+- `tryOfferMillInterruptForFunsai`（fn）
+- `millInterruptHandlers`（const）
 
 ## server/src/logic/nexusVanish.ts
 

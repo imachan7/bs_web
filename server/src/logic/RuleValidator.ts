@@ -8,7 +8,7 @@ import { normalLifeOf } from "./lifeCores"
 import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
-import { coreRemovalAllowed } from "./coreGate"
+import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
 import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
@@ -147,8 +147,11 @@ export function validatePaySources(
         const capacity = src.includeSoulCore === true || src.soulCoreToMaintain === true ? inst.cores : inst.cores - (soulCoreOnInstance(player, src.instanceId) ? 1 : 0)
         if (src.count > capacity) return "支払い元のコアが足りません"
         if (sourceKeep !== undefined && src.instanceId === sourceKeep.instanceId && inst.cores - src.count < sourceKeep.keepCores) return "このスピリットのコアは、レベルを維持できる数を下回って使うことはできません"
-        // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**
-        if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid }) < src.count) return "そのカードのコアは支払いに使えません"
+        // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**（通常コアのみ保護時は soulCore 指定の有無で判定）
+        const takesSoul = src.includeSoulCore === true || src.soulCoreToMaintain === true
+        const normalNeed = takesSoul ? src.count - 1 : src.count
+        const payCap = coreRemovalCapacity(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid })
+        if ((takesSoul && !payCap.soul) || payCap.normal < normalNeed || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid }) < src.count) return "そのカードのコアは支払いに使えません"
         total += src.count
     }
     if (total > need) return "必要数を超えてコアを支払うことはできません"
@@ -182,7 +185,10 @@ function validateFieldCoreBlockToll(
             return "ブロックするスピリットの維持コアを支払いに使うことはできません"
         }
         // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**
-        if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid }) < src.count) return "そのカードのコアは支払いに使えません"
+        const takesSoul = src.includeSoulCore === true || src.soulCoreToMaintain === true
+        const normalNeed = takesSoul ? src.count - 1 : src.count
+        const payCap = coreRemovalCapacity(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid })
+        if ((takesSoul && !payCap.soul) || payCap.normal < normalNeed || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid }) < src.count) return "そのカードのコアは支払いに使えません"
         total += src.count
     }
     if (total < need) return `フィールドのコア${String(need)}個をトラッシュに置かないとブロックできません`
@@ -608,7 +614,7 @@ export function validateSwapSoulCore(state: GameState, pid: PlayerId, fromInstan
     if (!soulCoreOnInstance(player, fromInstanceId)) return "[ソウルコア]が載った個体を選んでください"
     if (to.cores - (soulCoreOnInstance(player, toInstanceId) ? 1 : 0) < 1) return "通常コア1個以上が置かれた個体と交換できます"
     // 「コアを取り除けない」は、プレイヤーの操作でも取り除けない。交換にも効く
-    if (coreRemovalAllowed(state, { ownerPid: pid, target: from, amount: 1, cause: "player", actorPid: pid }) < 1 || coreRemovalAllowed(state, { ownerPid: pid, target: to, amount: 1, cause: "player", actorPid: pid }) < 1) {
+    if (coreRemovalAllowed(state, { ownerPid: pid, target: from, amount: 1, cause: "player", actorPid: pid, soulMode: "soulOnly" }) < 1 || coreRemovalAllowed(state, { ownerPid: pid, target: to, amount: 1, cause: "player", actorPid: pid, soulMode: "normalOnly" }) < 1) {
         return "コアを取り除けない個体とは交換できません"
     }
     return null
@@ -1163,7 +1169,7 @@ export function validateMoveCore(
             if (!soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
         } else {
             if (!soulCoreOnInstance(player, instanceId)) return "この個体に[ソウルコア]がありません"
-            if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: 1, cause: "player", actorPid: pid }) < 1) return "このカードのコアは取り除けません"
+            if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: 1, cause: "player", actorPid: pid, soulMode: "soulOnly" }) < 1) return "このカードのコアは取り除けません"
             if (inst.cores - 1 < instMinLevelCores(inst) && !confirmDeplete) {
                 return "維持コア（Lv1）を下回るため[ソウルコア]を取り除けません"
             }
@@ -1178,7 +1184,7 @@ export function validateMoveCore(
         if (inst.cores < 1) return "コアが置かれていません"
         if (inst.cores - (soulCoreOnInstance(player, instanceId) ? 1 : 0) < 1) return "このカードには[ソウルコア]しか置かれていません"
         // プレイヤーの操作でも、取り除けない系の禁止・バトル中の保護・下限が効く（2026-08-25 / 10-30 ユーザー確認）
-        if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: 1, cause: "player", actorPid: pid }) < 1) return "このカードのコアは取り除けません"
+        if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: 1, cause: "player", actorPid: pid, soulMode: "normalOnly" }) < 1) return "このカードのコアは取り除けません"
         const need = instMinLevelCores(inst)
         // confirmDeplete：維持コア割れを承知のうえで取り除く（doMoveCore がそのスピリットを消滅させる）。
         // クライアントが確認を取ってからこのフラグを立てる（2026-08-23 ユーザー要望）
@@ -1425,7 +1431,7 @@ export function validateAttack(
     if (voidToll.blocked) {
         return "効果を受けないためコアをボイドに置けずアタックできません"
     }
-    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll.count + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid }) < voidToll.count)) {
+    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll.count + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid, soulMode: "normalOnly" }) < voidToll.count)) {
         return `ボイドに置けるコアが${String(voidToll.count)}個ないためアタックできません`
     }
     // 支払い後にコアが0になる個体・コア1になり singleCoreCantAct が届く個体は宣言不可（Q23614・Q23615）
@@ -1571,7 +1577,7 @@ export function validateBlock(
     if (voidToll.blocked) {
         return "効果を受けないためコアをボイドに置けずブロックできません"
     }
-    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid }) < voidToll.count)) {
+    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid, soulMode: "normalOnly" }) < voidToll.count)) {
         return `ボイドに置けるコアが${String(voidToll.count)}個ないためブロックできません`
     }
     const reserveToll = timedReserveToll + blockReserveToTrashCount(state, opponentOf(pid), costAttacker)

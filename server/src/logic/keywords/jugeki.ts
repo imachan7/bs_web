@@ -46,7 +46,7 @@ export function applyJugekiCoreToVoid(
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "jugekiCoreToVoid") continue
             if (!entryActive(state, attackerPid, source, effect, level)) continue
-            const removed = coreRemovalAllowed(state, { ownerPid: victimPid, target: victim, amount: effect.count, cause: "effect", actorPid: attackerPid, sourceType: "nexus" })
+            const removed = coreRemovalAllowed(state, { ownerPid: victimPid, target: victim, amount: effect.count, cause: "effect", actorPid: attackerPid, sourceType: "nexus", soulMode: "normalOnly" })
             if (removed === 0) continue
             noteCoverage(effect, "jugekiCoreToVoid")
             victim.cores -= removed
