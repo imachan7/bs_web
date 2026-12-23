@@ -5329,6 +5329,26 @@ const SCENES = [
     },
     run: async (c) => {
       await waitSel(c.A, '#my-spirits .kourin-under-2')
+      // 文字の行の上下2pxは余白。札が、ほかのカード・自分のコアの数・コスト・シンボルに掛からない（2026-12-23 ユーザー指摘）
+      const hit = (p, q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1
+      const bad = []
+      const cards = [...c.A.querySelectorAll("#my-spirits .card[data-instance-id], #opp-spirits .card[data-instance-id]")]
+      cards.forEach((card, i) => {
+        for (const b of card.querySelectorAll(":scope > .state-badges > .state-badge")) {
+          const r = b.getBoundingClientRect()
+          if (r.width === 0) continue
+          const name = `${card.closest("#my-spirits") ? "自分" : "相手"}${(i % 6) + 1}枚目の${b.textContent}`
+          for (const o of cards) if (o !== card && hit(r, o.getBoundingClientRect())) bad.push(`${name}×隣のカード`)
+          for (const [q, n] of [[".cores", "コア"], [".cost-badge", "コスト"], [".symbols", "シンボル"], [".stats", "Lv・BP"]]) {
+            for (const e of card.querySelectorAll(q)) {
+              const t = c.A.createRange()
+              t.selectNodeContents(e)
+              if ([...t.getClientRects()].some((p) => hit(r, { left: p.left, right: p.right, top: p.top + 2, bottom: p.bottom - 2 }))) bad.push(`${name}×${n}`)
+            }
+          }
+        }
+      })
+      if (bad.length > 0) throw new Error(`札が重なっている：${bad.join("、")}`)
     },
   },
   {

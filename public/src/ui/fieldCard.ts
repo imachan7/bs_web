@@ -58,7 +58,11 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
         badge.textContent = s.label
         if (s.kourinOriginsOf !== undefined) {
             badge.dataset.kourinOrigins = s.kourinOriginsOf
-            badge.dataset.short = s.label.replace("臨元", "")
+            badge.dataset.label = s.label.replace("臨元", "") // スマホは幅が狭いので「煌2」
+        }
+        if (s.kind === "under") {
+            badge.dataset.label = s.label
+            badge.dataset.short = s.label.replace("刃", "") // 一番小さい画面の相手側
         }
         wrap.appendChild(badge)
     }

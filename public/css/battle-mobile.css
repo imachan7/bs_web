@@ -39,14 +39,21 @@
     .state-badges { top: 24px; left: -4px; right: auto; bottom: auto; align-items: flex-start; }
     .state-badge { font-size: 9px; padding: 1px 5px; }
     /* 煌臨元の枚数は、BP・コア数に掛からないカードの左下の角に「煌1」と短く出す */
-    .state-badges:has(> :is(.state-kourin, .state-under)):not(:has(> :not(.state-kourin, .state-under))) { top: auto; bottom: -7px; flex-direction: row; gap: 1px; }
-    .state-badge.state-under { font-size: 8px; padding: 1px 3px; }
+    /* 煌臨元・毒刃の札だけのときは、カードの下の縁に薄く乗せる（コアの数に掛けない）。相手側は回っているので、見た目の右上の縁になる（左上はシンボル） */
+    .card > .state-badges:has(> :is(.state-kourin, .state-under)):not(:has(> :not(.state-kourin, .state-under))) {
+        top: auto; right: auto; left: 10px; bottom: -5px;
+    }
+    .state-badge.state-kourin, .state-badge.state-under { font-size: 0; line-height: 1; padding: 0 3px; }
+    .state-badge:is(.state-kourin, .state-under)::after { content: attr(data-label); font-size: 8.5px; line-height: 9px; }
+    /* 両方あるときは毒刃の札だけにする（幅が足りない）。【煌臨中】はカードの端で分かり、枚数とカード名は長押しの説明に出る */
+    .state-badges:has(> .state-under) > .state-kourin { display: none; }
+    /* 疲労：見た目の上の縁の左寄りに乗せる（中に入れると小さい画面で BP に掛かる） */
+    .card.rested:not(.heavy-rested):not([data-side="opp"]) > .state-badges { left: -5px; bottom: 0; }
+    .card[data-side="opp"].rested:not(.heavy-rested) > .state-badges { right: -5px; top: 0; }
     .kourin-under { --d: 3px; }
     .kourin-under-2 { --o: 3px; }
     .kourin-under::before { border-left-width: 1px; }
     .kourin-under::after { border-top-width: 1px; }
-    .state-badge.state-kourin { font-size: 0; }
-    .state-badge.state-kourin::after { content: attr(data-short); font-size: 9px; }
     #btn-status-menu { display: inline-block; flex: none; }
     #status-menu { display: none; }
     /* ≡ は中央の帯の右端（ui/statusMenu.ts が移す）。欄は画面の下から横幅いっぱい・2列で出す（片手で届く。2026-11-25 試作） */
@@ -911,4 +918,16 @@
 @media (max-width: 768px) and (max-height: 666px) {
     .spirit-zone .soul-core-badge { width: 12px; height: 12px; bottom: 25px; }
     .spirit-zone .card[data-side="opp"]:not(.rested) > .soul-core-badge { bottom: 0; }
+}
+
+/* 小さいスマホ：カードの幅が約38pxなので、煌臨元・毒刃の札を左端に寄せてシンボルと離す */
+@media (max-width: 768px) and (max-height: 700px) {
+    .card > .state-badges:has(> :is(.state-kourin, .state-under)):not(:has(> :not(.state-kourin, .state-under))) { left: 1px; bottom: -3px; }
+    .state-badge.state-kourin, .state-badge.state-under { padding: 0 1px; }
+    .state-badge:is(.state-kourin, .state-under)::after { font-size: 8px; line-height: 8px; }
+    /* 相手側の上の縁は、シンボルと上の段のコストの丸の間しか空いていないので「毒2」に縮める */
+    .card[data-side="opp"]:not(.rested) > .state-badges:has(> :is(.state-kourin, .state-under)):not(:has(> :not(.state-kourin, .state-under))) { left: 9px; bottom: -6px; }
+    .card[data-side="opp"]:not(.rested) > .state-badges > .state-under::after { content: attr(data-short); }
+    .card.rested:not(.heavy-rested):not([data-side="opp"]) > .state-badges { left: -7px; bottom: -6px; }
+    .card[data-side="opp"].rested:not(.heavy-rested) > .state-badges { right: -7px; top: -6px; }
 }
