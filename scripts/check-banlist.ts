@@ -11,13 +11,13 @@ import { loadAllCards } from "../data/loadCards"
 import { ERA_REVISIONS } from "../shared/rules/regulation"
 
 const BANLIST_DIR = path.resolve(__dirname, "../data/banlist")
-const KNOWN_FIELDS = new Set(["rev", "from", "to", "banned", "limit1"])
+const KNOWN_FIELDS = new Set(["rev", "from", "to", "banned", "limit1", "limit20"])
 
 function main(): void {
     const errors: string[] = []
     const cardNames = new Set(loadAllCards().map((c) => c.name))
     const files = fs.readdirSync(BANLIST_DIR).filter((f) => f.endsWith(".json")).sort()
-    const expected = ERA_REVISIONS.filter((rev) => rev !== null).map((rev) => `rev${String(rev).padStart(2, "0")}.json`)
+    const expected = ERA_REVISIONS.map((rev) => `rev${String(rev).padStart(2, "0")}.json`)
     for (const file of expected) {
         if (!files.includes(file)) errors.push(`${file} がありません（時代→改定の対応にある改定）`)
     }
@@ -31,7 +31,7 @@ function main(): void {
         const rev = Number(/^rev(\d+)\.json$/.exec(file)?.[1])
         if (data.rev !== rev) errors.push(`${file}: rev がファイル名と違います（${String(data.rev)}）`)
         const seen = new Map<string, string>()
-        for (const field of ["banned", "limit1"] as const) {
+        for (const field of ["banned", "limit1", "limit20"] as const) {
             const rows = data[field]
             if (!Array.isArray(rows) || rows.some((r) => typeof r !== "string")) {
                 errors.push(`${file}: ${field} はカード名の列であること`)

@@ -14,7 +14,7 @@ console.log("=== データ ===")
     const missing = history.revisions.flatMap((r) => [...r.banned, ...r.limit1]).filter((n) => !names.has(n))
     assert(missing.length === 0, `年表のカード名がすべてカードにある: ${missing.join("・")}`)
     // 対戦の判定に使う一覧（data/banlist）と食い違わない
-    for (const rev of ERA_REVISIONS.filter((r) => r !== null)) {
+    for (const rev of ERA_REVISIONS) {
         const used = JSON.parse(readFileSync(join(__dirname, `../../data/banlist/rev${String(rev).padStart(2, "0")}.json`), "utf-8")) as { banned: string[]; limit1: string[] }
         const mine = history.revisions.find((r) => r.rev === rev)
         const same = (a: readonly string[], b: readonly string[]): boolean => [...a].sort().join() === [...b].sort().join()
@@ -27,8 +27,8 @@ console.log("=== 並びと差 ===")
 {
     const t = buildBanTimeline({
         revisions: [
-            { rev: 1, from: "2009-05-01", to: "2009-12-31", banned: [], limit1: ["A", "B"] },
-            { rev: 2, from: "2010-01-01", to: "2010-05-31", banned: ["A"], limit1: ["C"] },
+            { rev: 1, from: "2009-05-01", to: "2009-12-31", banned: [], limit1: ["A", "B"], limit20: [] },
+            { rev: 2, from: "2010-01-01", to: "2010-05-31", banned: ["A"], limit1: ["C"], limit20: [] },
         ],
         releases: [{ code: "BS02", date: "2010-01-01" }, { code: "BS01", date: "2008-09-13" }, { code: "SD01", date: "2008-09-13" }],
     })
