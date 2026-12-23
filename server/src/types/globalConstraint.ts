@@ -5,6 +5,8 @@ import type { LifeGuardDef } from "./lifeGuard";
 import type { CoresProtectedRule } from "./coresProtected";
 import { Phase, Color, CardType, FamilyFilter, TriggerEvent, Keyword, BurstEvent, ResolvedTargetFilter, ImmuneSource } from "../type";
 
+export type HandGainFrom = "deck" | "trash" | "revealed" | "field" | "tegamoto" | "fieldMagic" | "other"
+
 // kind: "constraint" は発生源自身への制約だが、こちらは発生源の持ち主に関係なく両陣営のスピリット／ネクサスすべてに効く
 // （RuleValidator.hasGlobalConstraint 経由）。片側限定の型は「発生源の持ち主」「相手」と明記してある。
 export type GlobalConstraintDef =
@@ -31,7 +33,8 @@ export type GlobalConstraintDef =
     | { type: "noDeckMill"; side?: "both" | "own"; by?: "any" | "opponent"; whileSourceDeployedTurnOnly?: true } // デッキが破棄されない。side は発生源から見た陣営（既定 both、own＝持ち主だけ）。by:"opponent" は相手の効果による破棄だけ止め、既定の any は自分の効果・コスト支払いも止める。ステップ限定はエントリの phase（判定は deckMillBlockedByRule）。mill・【粉砕】は0枚、デッキ破棄コストは払えない扱い。オープンしてからトラッシュへ置く処理は止めない（2026-10-23 ユーザー確認）。whileSourceDeployedTurnOnly は発生源が場に出たターンだけ（BS08-064）
     | { type: "noHandDiscardByEffect" } // 両陣営とも、効果では手札を破棄できない（canDiscardHand の関門で止める＝「手札を破棄することで」のコストも払えなくなる。破棄する効果自体は発揮するが1枚も破棄されない）
     | { type: "noOwnBurstDiscard" } // 発生源の持ち主のバーストは破棄されない（F28。CP14-X22-3。自分の効果・相手の効果のどちらでも。判定は drawDiscard の discardBurstOf。手札に戻す処理は破棄ではないので止めない。ステップ限定はエントリの phase/turn）
-    | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: ("deck" | "trash" | "revealed" | "field" | "other")[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
+    | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: HandGainFrom[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
+    | { type: "noHandGainWhileHandAtLeast"; handAtLeast: number; from: HandGainFrom[] } // 発生源の持ち主の相手の手札が handAtLeast 枚以上の間、相手は from に含まれる出所からカードを手札に加えられない（ドローステップの通常ドローも含む。BS41-XX02-1。Q6648〜Q6652）
     | { type: "noVoidCoreGainByEffect"; exceptSourceColors?: Color[] } // コアステップのルール処理は対象外。創界神・創界石ネクサスは未実装のため除外分岐なし（Q609・Q1384）
     | { type: "burstAltEventFromOpponentSummon"; alsoOn?: "ownLifeDamaged" | "ownSpiritDestroyed" } // 発生源の持ち主だけ：バースト条件が opponentSummonEffectResolved のバーストは alsoOn の事象でも発動できる（省略は ownLifeDamaged。ownSpiritDestroyed のときは「相手による」の判定を通す）
     | {
@@ -67,6 +70,7 @@ export type GlobalConstraintDef =
     | { type: "maxSpiritsOnField"; max: number } // 両陣営とも、フィールドのスピリットが max 体以上のときは召喚できない（メインステップの通常召喚のみ）
     | { type: "levelCantAct"; levels: number[] } // currentLevel がこのリストに含まれるスピリットは、アタックもブロックもできない（両陣営）
     | { type: "costCantAct"; maxCost?: number; costs?: number[] } // コストが maxCost 以下のスピリットは、アタックもブロックもできない（両陣営。shared/rules.ts の costCantAct が参照）。costs＝maxCost の代わりに完全一致するコストのみ対象
+    | { type: "filterCantAct"; side: "opponent"; filter: ResolvedTargetFilter } // 発生源の持ち主から見た相手の、filter に合うスピリット/アルティメットはアタックもブロックもできない（BS41-RV009-2。読む場所は shared/rules/constraints.ts の instCostCantAct のみ。常時効果の耐性判定 continuousEffectReaches を通す。phase/turn はエントリ直下を見る）
     | { type: "millCap"; maxCount: number; perTurn?: boolean; mutual?: true; bothSides?: true; sourceTypes?: CardType[]; total?: true; used?: number; whenAtLeast?: number } // 発生源の持ち主のデッキは、相手の効果によるミルで maxCount 枚を超えて破棄されない（whenAtLeast 指定時は1度に破棄しようとしている枚数がその数以上のときだけ働く）
       // （発生源の持ち主のみに効く。EffectModules.millCapFor が effectSources 経由で判定＝lendSelfThisTurn で貸与可。
       // perTurn 省略時は1回のミルにつき maxCount 枚まで。perTurn:true はターン累計（GameState.millCountThisTurn）

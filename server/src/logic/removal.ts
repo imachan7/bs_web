@@ -51,7 +51,8 @@ import { collectTosshinTriggers } from "./keywords/tosshin"
 import { awakenVanishHandItems, matchesLeftFieldHandCard, opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
-import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, nexusReviveSource, stayOnFieldRevived } from "./revive"
+import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, stayOnFieldRevived } from "./revive"
+import { nexusReviveSource } from "./nexusRevive"
 import {
     activeConstraints,
     auraAmount,

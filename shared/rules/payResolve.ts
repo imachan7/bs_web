@@ -420,10 +420,10 @@ export function moveCardsPayableShared(
     }
     if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if (
-        (action.from === "trash" || action.from === "deck" || action.from === "tegamoto") &&
+        (action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") &&
         action.dest === "hand" &&
         action.alsoFrom === undefined &&
-        handGainDenial(board, { pid: owner, from: action.from === "tegamoto" ? "other" : action.from, cause: "effect", srcColors }, ctx?.effectSource)
+        handGainDenial(board, { pid: owner, from: action.from, cause: "effect", srcColors }, ctx?.effectSource)
     ) {
         return false
     }

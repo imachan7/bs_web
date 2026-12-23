@@ -711,7 +711,7 @@ const FILTER_FIELD_NAMES = new Set([
     // count（EffectCounter／AuraCounter）の絞り込み軸
     "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits", "ownDistinctNameSpirits",
     // そのほかの絞り込み欄
-    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
+    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "returnOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
     // reviveOnDestroy の when の絞り込み（値は ResolvedTargetFilter。F14）
     "killerFilter",
@@ -1544,6 +1544,17 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     }
                     if ("alsoOnVanishByOpponent" in obj) {
                         add(c.cardId, `${where} は onVanishByOpponent と alsoOnVanishByOpponent を併用できない`)
+                    }
+                    if ("thenOnlyOnVanishByOpponent" in obj) {
+                        add(c.cardId, `${where} は onVanishByOpponent と thenOnlyOnVanishByOpponent を併用できない`)
+                    }
+                }
+                if ("thenOnlyOnVanishByOpponent" in obj) {
+                    if ("alsoOnVanishByOpponent" in obj) {
+                        add(c.cardId, `${where} は thenOnlyOnVanishByOpponent と alsoOnVanishByOpponent を併用できない`)
+                    }
+                    if (!("then" in obj)) {
+                        add(c.cardId, `${where} の thenOnlyOnVanishByOpponent は then と併用しないと読まれない（死に軸）`)
                     }
                 }
                 // when の軸

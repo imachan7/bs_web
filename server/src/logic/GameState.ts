@@ -875,7 +875,7 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
     if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) return "効果によりドローできない"
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) return "効果によりメインステップにドローできない"
-    if (fromDrawStep) return null
+    if (fromDrawStep) return handGainDenial(state, { pid, from: "deck", cause: "rule" })
     if (hasGlobalConstraint(state, "noDrawOutsideDrawStep")) return "ドローステップ以外でドローできない"
     // handGainOnlyInDrawStep（BS19-103）：ドローも「手札を増やす」ので、ドローステップ以外では引けない
     if (hasGlobalConstraint(state, "handGainOnlyInDrawStep")) return "ドローステップ以外で手札を増やせない"

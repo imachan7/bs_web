@@ -24,9 +24,18 @@ const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
             gp.reserve -= n
             if (n > 0) log(state, `${gp.name}のリザーブのコア${n}個をボイドに置いた。`)
         } else if (pl.where === "life") {
-            const allowed = lifeLossAllowed(state, { pid: g.gainerPid, amount: Math.min(pl.n, gp.life), cause: "effect", actorPid: owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
-            const guard = allowed > 0 ? tryTegamotoLifeDamageGuard(state, owner, g.gainerPid) : { kind: "proceed" as const }
+            const calcAllowed = (amount: number): number =>
+                lifeLossAllowed(state, { pid: g.gainerPid, amount, cause: "effect", actorPid: owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
+            let allowed = calcAllowed(Math.min(pl.n, gp.life))
+            const plannedLoss = calcAllowed(pl.n)
+            let guard = allowed > 0 ? tryTegamotoLifeDamageGuard(state, owner, g.gainerPid, plannedLoss) : { kind: "proceed" as const }
             if (guard.kind === "guarded") continue
+            if (guard.kind === "usedMagic") {
+                allowed = calcAllowed(Math.min(pl.n, gp.life))
+                if (allowed <= 0) continue
+                guard = tryTegamotoLifeDamageGuard(state, owner, g.gainerPid, calcAllowed(pl.n))
+                if (guard.kind === "guarded") continue
+            }
             const effectiveAllowed = guard.kind === "capped" ? Math.min(allowed, guard.maxDamage) : allowed
             const { taken: n } = takeLifeCores(state, g.gainerPid, effectiveAllowed, "void")
             recordLifeLoss(state, g.gainerPid, n, ctx.self, "effect")

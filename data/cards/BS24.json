@@ -8220,6 +8220,7 @@
        "type": "atBattleEnd",
        "action": {
         "type": "returnLastUsedMagicToHand",
+        "dest": "hand",
         "explicitCardId": "BS24-103"
        }
       }

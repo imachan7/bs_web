@@ -129,7 +129,14 @@ type FireEffectCommon = {
 }
 export type FireEffectAction =
     | (FireEffectCommon & {
-          trigger: "onSummon" | "onDestroy" | "onDestroyOrVanishByOpponent" | "onBlock" | "onBattleStart"
+          trigger: "onSummon"
+          soryoOnly?: true
+          dokubaOnly?: true // 【毒刃】の節だけを発揮させる（BS28-017・074）
+          bunshinOnly?: true // 【分身】の節を、誘発の種類（召喚時／破壊時）と条件を問わず直接解決する（trigger は使わない）
+          asAttackEffect?: true // 『このスピリットのアタック時』効果として発揮する（BS41-CP01-3・Q6658）：noSummonTriggerByCost 等の召喚時封じに掛からず、召喚時発揮後バーストも起こさない
+      })
+    | (FireEffectCommon & {
+          trigger: "onDestroy" | "onDestroyOrVanishByOpponent" | "onBlock" | "onBattleStart"
           soryoOnly?: true
           dokubaOnly?: true // 【毒刃】の節だけを発揮させる（BS28-017・074）
           bunshinOnly?: true // 【分身】の節を、誘発の種類（召喚時／破壊時）と条件を問わず直接解決する（trigger は使わない）
@@ -272,7 +279,7 @@ export type EffectAction =
  | { type: "magicMirrorRepeat" } // 相手が直前に使用したマジックの効果を自分が使用したものとして解決し直す（対象・コストは無償の再現。GameState.lastMagicCast。相手の使用でなければ不発。[マジックミラー]自身は対象にできない＝連鎖ミラー防止）
  | { type: "magicFreeUseFromHandOrTegamoto"; colorFilter?: Color; familyFilter?: FamilyFilter; handOnly?: true; allowBurstInsteadOfFlash?: true } // 手札/手元(tegamoto)のマジック1枚をコストを支払わずに使用（任意。候補0なら不発）。allowBurstInsteadOfFlash＝フラッシュ＋バースト両持ちのときフラッシュ効果のかわりにバースト効果を発揮できる（BS36-043・Q5914・Q5915）。自動選択は手札→手元の順でコスト最大（決定的簡略化）。paidCost=false で解決するので ownMagicUsed の paidCostOnly は連鎖しない。カード側で optional:true と併用する。anyTegamoto＝手元は使用権の無いカードも候補（Q3417）。familyFilter の配列＝OR。handOnly＝「自分の手札にあるマジックカード」だけが対象で、手元は候補に入らない（BS29-X01）
  | { type: "fireMagicFlashFromTegamoto"; cost: number } // 手元の印刷コストが cost と一致しフラッシュ効果を持つマジック1枚の、最初のフラッシュ効果の action を発生源（合体先アルティメット）の効果として直接解決する（BS29-062-3・N5）。「使用」ではない：カードは手元に残し、コストを支払わず、recordMagicUse・useMagicByEffect・effectMagicUseDenial・applyBunsan を通らない（Q20477〜Q20479）。候補0なら不発。非対話は先頭の候補（全てコスト一致なので決定的）
- | { type: "returnLastUsedMagicToHand"; explicitCardId?: string } // 直前に自分が使用したマジック（GameState.lastMagicUsed）がトラッシュにあれば手札に戻す。ownMagicUsed の中で使う＝効果発揮後に戻る（タイミングはバトル終了時ではない。2026-10-11 ユーザー確認）。explicitCardId＝遅延解決（atBattleEnd）のときの予約元のカードを指定し、間に別のマジックを使われてもこのカードを戻す（BS24-103）
+ | { type: "returnLastUsedMagicToHand"; dest: "hand" | "deckBottom"; explicitCardId?: string } // 直前に自分が使用したマジック（GameState.lastMagicUsed）を dest（手札／デッキの下）に戻す。使用中なら行き先を書き換え、トラッシュにあればトラッシュから戻す。ownMagicUsed の中で使う＝効果発揮後に戻る（タイミングはバトル終了時ではない。2026-10-11 ユーザー確認）。explicitCardId＝遅延解決（atBattleEnd）のときの予約元のカードを指定し、間に別のマジックを使われてもこのカードを戻す（BS24-103）
  | { type: "treatOwnNexusesAsSpiritsThisTurn"; minCores?: number; cost: number; family: string[]; levels: LevelDef[] } // minCores個以上のコアが置かれた自分のネクサス（省略時1）を、このターンの間スピリットとして扱う。field.nexusesからfield.spiritsへ**同じインスタンスのまま**移し、asSpiritThisTurn で cost/family/levels を上書き。ターン終了時に PhaseManager.endTurn が生き残りを戻す（破壊された個体はトラッシュに残る）
  | { type: "destroyBrave"; side?: "opponent" | "both"; allHosts?: true; allBraves?: true; filter?: TargetFilter; hostKinds?: ("spirit" | "ultimate")[]; recordHost?: true } // 相手の合体スピリットのブレイヴだけを破壊する（従来形。side 省略＝相手）。recordHost＝破壊が成立したときだけ、そのホストを recordTargets に残す（BS28-083。then 側は timedEffect target:"lastTargets" で読む）。side:"both"＝両陣営（allHosts と併用のみ。「合体スピリットのブレイヴすべてを破壊する」BS25-016。lastDestroyedCount は最後に解決した陣営ぶんになる）。ホストは無傷で場に残る（BRAVE.md §6.5）。allHosts＝相手の合体スピリットすべてから1つずつ。省略時は1体ぶんで、複数なら選ぶ。allBraves＝allHosts と併用し各ホストのブレイヴすべて（同時破壊）。filter＝ブレイヴ個々への絞り込み。実際に破壊できた数は lastDestroyedCount に残す（効果を受けない・破壊されないブレイヴは数えない）ホストは無傷で場に残る（BRAVE.md §6.5）。allHosts＝相手の合体スピリットすべてから1つずつ。省略時は1体ぶんで、複数なら選ぶ。allBraves＝allHosts と併用し各ホストのブレイヴすべて（同時破壊）。filter＝ブレイヴ個々への絞り込み。実際に破壊できた数は lastDestroyedCount に残す（効果を受けない・破壊されないブレイヴは数えない） hostKinds＝ブレイヴの合体先の種別。省略時はスピリットだけ（合体アルティメットのブレイヴは「合体スピリットのブレイヴ」に当たらない。ULTIMATE_PLAN B13）。「合体スピリット/合体アルティメットのブレイヴ」は ["spirit","ultimate"]
  | { type: "destroyOwnBrave"; hostSelf?: true } // 自分のブレイヴ1つ（合体スピリットのブレイヴ／スピリット状態のブレイヴ）を使用者が選んで破壊し、そのカードを lastMoved に書く（BS23-075）
