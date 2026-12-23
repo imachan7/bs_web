@@ -1,7 +1,7 @@
 // kind:"lifeDamageReplace"：アタックが相手のライフを減らすとき、通常の減少の代わりに action を解決する
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardInstance, GameState, PlayerId, ResumeFrame } from "../type"
+import type { CardInstance, EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, pushResumeFrames } from "./GameState"
 import { matchesFamilyFilter, resolveAction } from "./EffectModules"
 import { effectSources } from "../../../shared/rules"
@@ -12,6 +12,23 @@ type LifeFrame = Extract<ResumeFrame, { kind: "lifeDamageResolve" }>
 interface Candidate {
     source: CardInstance
     effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "lifeDamageReplace" }>
+}
+
+// 置き換え先の removeCores（相手ライフ）には印を付け、ライフ減少の誘発を二重に発火させない。
+// 誘発は settle の afterLifeDamage がアタックによる減少として1回だけ発火する（#1886）
+function withLifeTriggersByCaller(action: EffectAction): EffectAction {
+    if (action.type === "removeCores") return { ...action, lifeTriggersByCaller: true }
+    if (action.type === "if") {
+        return {
+            ...action,
+            then: withLifeTriggersByCaller(action.then),
+            ...(action.else !== undefined ? { else: withLifeTriggersByCaller(action.else) } : {}),
+        }
+    }
+    if (action.type === "sequence" || action.type === "simultaneous") {
+        return { ...action, actions: action.actions.map(withLifeTriggersByCaller) }
+    }
+    return action
 }
 
 function candidatesFor(state: GameState, attackerPid: PlayerId, attacker: CardInstance): Candidate[] {
@@ -103,7 +120,7 @@ export function startLifeDamageReplace(
                 ? `${getCard(source.cardId).name}：ライフを減らす代わりに、デッキから${typeof effect.action.count === "number" ? effect.action.count : 1}枚ドローしますか？`
                 : `${getCard(source.cardId).name}：ライフを減らす代わりに、この効果を発揮しますか？`
             : `${getCard(source.cardId).name}：ライフを減らす代わりに、相手のライフのコアをリザーブに置きますか？`
-        requestActivationConfirm(state, attackerPid, prompt, effect.action, source)
+        requestActivationConfirm(state, attackerPid, prompt, withLifeTriggersByCaller(effect.action), source)
         // 確認の答え（実行したか）を締めが読めるよう、確認そのものに印を付ける（choice.ts が settle.executed へ載せる）
         if (effect.noLifeReduction && state.pendingChoice?.confirm === true && state.pendingChoice.selfInstanceId === source.instanceId) {
             state.pendingChoice.lifeDamageReplace = true
@@ -111,7 +128,7 @@ export function startLifeDamageReplace(
         pushResumeFrames(state, [frame])
         return { frame, immediate: false }
     }
-    resolveAction(state, attackerPid, source, effect.action)
+    resolveAction(state, attackerPid, source, withLifeTriggersByCaller(effect.action))
     // 非対話は確認なしで実行する（既存の置換と同じ）。実行したことを控えへ明示的に載せる
     if (frame.settle?.noLifeReduction) frame.settle.executed = true
     return { frame, immediate: true }
