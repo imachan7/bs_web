@@ -1409,6 +1409,10 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     if (groupOnceUsed(state, frame.groupOnce)) return
     if (frame.requiresRestStateOf !== undefined && !restStateHolds(state, frame.requiresRestStateOf)) return
     if (frame.requiresReturnWaitingOf !== undefined && !isReturnWaiting(findInstanceAnywhere(state, frame.requiresReturnWaitingOf))) return
+    if (frame.requiresActiveOnFieldOf !== undefined) {
+        const activeInst = findInstanceAnywhere(state, frame.requiresActiveOnFieldOf)
+        if (activeInst === undefined || isReturnWaiting(activeInst)) return
+    }
     // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
     // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
     // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。

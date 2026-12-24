@@ -28,9 +28,9 @@ import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
-import { COST_PAYMENT, hasPendingEffectFrames, holdDerived } from "./derivedSettle"
+import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
-import { hasGrantedTrigger } from "./triggers"
+import { fireTrigger, hasGrantedTrigger } from "./triggers"
 import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, notifyHandGained, queueHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
@@ -253,8 +253,12 @@ function enterDestroyWaiting(
     if (isTrashWaiting(inst) && !options?.skipRevive) return null
     // 戻す待機のカードは、途中で消滅しても行き先を保つ。破壊されたら破壊の待機に変わり、トラッシュへ行く
     // （待機状態の変化。PENDING_STATE §3 P6・C4。2026-11-15 ユーザー確認）
+    // コアが0になって消滅したときは「消滅したとき」誘発も発揮させる（Q1120・Q1123・CB02_PARTS 決まったこと #1）
     if (isReturnWaiting(inst)) {
-        if (cause === "deplete") return null
+        if (cause === "deplete") {
+            depleteWhileReturning(state, ownerPid, inst)
+            return null
+        }
         forgetBounceSource(inst.instanceId)
     }
     const master = getCard(inst.cardId)
@@ -661,6 +665,65 @@ export function grantedFamilies(state: GameState, pid: PlayerId, inst: CardInsta
     return getAllFamilies().filter((f) => spiritHasFamily(state, pid, inst, f))
 }
 
+// 「スピリットが消滅したとき」（原因を問わない）を、両陣営の発生源から集める
+function collectAnySpiritVanished(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    vanish: { event: string; ownerAction: boolean; byAwaken: boolean; vanishedByOpponent: boolean },
+    items: CollectedTrigger[],
+    skipVanishGuard: boolean, // 解決するときに消滅待機が残っていない場合は true
+): void {
+    for (const pid of [ownerPid, opponentOf(ownerPid)]) {
+        fireFieldEventTriggers(state, pid, "anySpiritVanished", { pid: ownerPid, inst }, instColors(inst), undefined, inst.underCards?.length ?? 0, {
+            vanishEvent: vanish.event,
+            eventTargetIds: [inst.instanceId],
+            ownerAction: vanish.ownerAction,
+            byAwaken: vanish.byAwaken,
+            vanishedByOpponent: vanish.vanishedByOpponent,
+            families: grantedFamilies(state, ownerPid, inst),
+            costs: instAllCosts(inst),
+        }, [inst], undefined, undefined, true, items, skipVanishGuard ? true : undefined)
+    }
+}
+
+// 手札・デッキに戻る待機の途中でコアが0個になった。行き先は変えず、「消滅したとき」だけを起こす（Q1120・Q1123）
+function depleteWhileReturning(state: GameState, ownerPid: PlayerId, inst: CardInstance): void {
+    if (inst.waiting?.kind !== "return" || inst.waiting.depleted === true) return
+    inst.waiting.depleted = true
+    const name = getCard(inst.cardId).name
+    log(state, `${state.players[ownerPid].name}の${name}は消滅した（行き先は変わらない）。`)
+    emitEvent(state, { type: "destroy", pid: ownerPid, cardName: name, instanceId: inst.instanceId, vanish: true })
+    state.spiritVanishedThisTurn = { ...(state.spiritVanishedThisTurn ?? {}), [ownerPid]: true }
+    const byOpponent = state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid
+    const items: CollectedTrigger[] = []
+    if (hasOwnTrigger(state, ownerPid, inst, "onVanish", undefined, byOpponent)) {
+        items.push({
+            key: `selfOnVanish:${inst.instanceId}`,
+            label: `${state.players[ownerPid].name}の${name}（消滅時）`,
+            run: () => fireTrigger(state, ownerPid, inst, "onVanish"),
+            frame: {
+                kind: "action",
+                action: { type: "resolveOwnVanishTriggers", instanceId: inst.instanceId, ...(byOpponent ? { byOpponent: true as const } : {}) },
+                selfInstanceId: inst.instanceId,
+                actorPid: ownerPid,
+            },
+        })
+    }
+    collectAnySpiritVanished(state, ownerPid, inst, { event: inst.waiting.event, ownerAction: !byOpponent, byAwaken: false, vanishedByOpponent: byOpponent }, items, true)
+    if (items.length === 0) return
+    const holdId = heldEffectId(state)
+    if (holdId !== undefined) {
+        holdDerived(state, holdId, items)
+        return
+    }
+    resolveInOrder(state, items, {
+        resolve: (x) => x.run(),
+        frame: (x) => x.frame,
+        askOrder: { pid: state.turnPlayer, label: (x) => x.label, key: (x) => x.key },
+    })
+}
+
 // フィールドイベント誘発「自分のスピリットが破壊されたとき」：cause問わず（消滅も含む）持ち主側で発火。
 // 色・バニラ・バトル破壊の判定材料を渡し、selfOverride に破壊された個体自身を渡す（maxBpFromSelf が「破壊されたスピリットのBP以下」を参照するため）
 // 1体ぶんの破壊で誘発する項目を items へ集める（解決はしない）。戻り値は、相手側の「相手のスピリット破壊後」バーストの判定材料
@@ -762,24 +825,12 @@ function collectDestroyTriggers(
     if (vanishWaiting !== undefined) {
         const ownerAction = vanishWaiting.ownerAction === true || vanishWaiting.coreRemoval?.actorPid === ownerPid
         const vanishedByOpponent = vanishWaiting.byOpponent === true || (vanishWaiting.coreRemoval !== undefined && vanishWaiting.coreRemoval.actorPid !== ownerPid)
-        const underCount = inst.underCards?.length ?? 0
         // 効果の外のコスト支払いによる消滅は、使ったマジックの効果の後・召喚時効果と同じ列まで遅らせる（derivedSettle の COST_PAYMENT）
         const late: CollectedTrigger[] | undefined = vanishWaiting.ownerAction === true && vanishWaiting.effectId === undefined ? [] : undefined
-        for (const pid of [ownerPid, opponentOf(ownerPid)]) {
-            fireFieldEventTriggers(state, pid, "anySpiritVanished", { pid: ownerPid, inst }, colors, undefined, underCount, {
-                vanishEvent: vanishWaiting.event,
-                eventTargetIds: [inst.instanceId],
-                ownerAction,
-                byAwaken: vanishWaiting.byAwaken === true,
-                vanishedByOpponent,
-                families,
-                costs: instAllCosts(inst),
-            }, [inst], undefined, undefined, true, late ?? items,
-            // COST_PAYMENT hold でバッチ後に解決する誘発は、解決する時点で消滅待機が当然もう無い
-            // ので、消滅待機ガード（requiresVanishWaitingOf）を付けない。付けると runActionFrame
-            // が誤って全件空振りさせる（BS27-071 ジュデッカ）。バッチの中で解決する誘発には付ける
-            late !== undefined ? true : undefined)
-        }
+        // COST_PAYMENT hold でバッチ後に解決する誘発は、解決する時点で消滅待機が当然もう無い
+        // ので、消滅待機ガード（requiresVanishWaitingOf）を付けない。付けると runActionFrame
+        // が誤って全件空振りさせる（BS27-071 ジュデッカ）。バッチの中で解決する誘発には付ける
+        collectAnySpiritVanished(state, ownerPid, inst, { event: vanishWaiting.event, ownerAction, byAwaken: vanishWaiting.byAwaken === true, vanishedByOpponent }, late ?? items, late !== undefined)
         if (late !== undefined) {
             const leftTrigger = state.battle?.battleOpponentLeftTrigger
             const directedOpps = state.battle?.directedOpponents

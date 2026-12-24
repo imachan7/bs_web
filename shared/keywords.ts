@@ -60,6 +60,8 @@ export const KEYWORD_REGISTRY = {
     chimei: { label: "地鳴", grant: "labelOnly", labeled: true, vfx: { caption: "大地振動", color: "#B87A3A", style: "clash" } },
     // BS43-RVX01。回数上限のないバトル終了時のネクサス疲労回復＋相手ライフ1減少（挙動は triggered onBattleEnd）
     chokyoshu: { label: "超強襲", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサス疲労で回復・ライフ1減少", color: "#D9662F", style: "assault" } },
+    // CB02（FC2-1a）。triggered（onAttack／onBlock）の pay（自身手札戻し→手札無償召喚）。Q1120〜Q1126
+    choshinka: { label: "超進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し完全体へ超進化", color: "#E05A2B", style: "awaken" } },
     // 挙動は triggered（onAttack/onBlock・封印中・疲労相手スピ1手札戻しでライフ1減＋ボイド1ずつ神皇/十冠。Q16832〜Q16834）
     choyaku: { label: "跳躍", grant: "labelOnly", labeled: true, vfx: { caption: "バウンスでライフ減＆コアブースト", color: "#5EB870", style: "speed" } },
     // 宣言レコードを持つが Lv 条件を尊重するため labeled:true
@@ -196,6 +198,8 @@ export const KEYWORD_REGISTRY = {
     shinGekitotsu: { label: "真・激突", grant: "paired", labeled: true, vfx: { caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" } },
     // 手札とトラッシュから系統「神皇」のスピリット1枚ずつを無償召喚（Q6285）
     shingun: { label: "神軍", grant: "labelOnly", labeled: true, vfx: { caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" } },
+    // CB02（FC2-1a）。step（attack開始時）の pay（自身手札戻し→手札無償召喚）。Q1120〜Q1126
+    shinka: { label: "進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し成熟期へ進化", color: "#E07A2B", style: "awaken" } },
     // BSC30-011。【影武者】とは別枠（Q12128）。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"shinKagemusha"）
     shinKagemusha: { label: "真・影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を付け替え", color: "#5A6B8A", style: "speed" } },
     // BS34-X01。挙動は triggered の pay→directAttack（maxTargets:2）＋battleWon（perBattleOpponentLeft）
