@@ -1016,6 +1016,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "voidCoreEffectRepeat" // 〔重複不可〕自分の指定色の効果でボイドからコアが増えたとき、その効果発揮後、同じ効果をもう1度だけ発揮できる（BS42-XX02-2。BS42_PARTS.md §8.1。logic/voidCoreEffectRepeat.ts）
+          levels: number[] | null
+          phaseTurn: { turn: "own" }
+          color: Color
+      }
+    | {
+          id: string
           kind: "nameAsGrant" // 持ち主の対象スピリットに付与
           levels: number[] | null
           target: "ownAll" | "self" | "anyAll" // anyAll＝両陣営のスピリットすべて

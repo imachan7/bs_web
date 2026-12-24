@@ -721,6 +721,11 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "spiritBeforeOpponentMill" // 手札にあるこのスピリットカードは、相手の「デッキ破棄効果」が発揮するとき（相手自身のデッキを破棄する効果も含む。Q7071）、その解決前に破棄するかコストを支払わずに召喚することで、このターンの間お互いのデッキは破棄されない（BS43-RV003 等6枚。入口は magicBeforeOpponentMill と同じ millInterrupt）
+          levels: null
+      }
+    | {
+          id: string
           kind: "kourinOriginEffect" // 煌臨元カード自身の効果（N2。BS40-RV004・BS41-RV003）：discardedByHost＝このカードに【煌臨中】のスピリット自身の効果で破棄されたとき、discardedByOwnEffect＝自分の効果で破棄されたとき（コストとしての破棄も含む。元の効果の後に派生として解決）
           levels: null
           when: "discardedByHost" | "discardedByOwnEffect"
