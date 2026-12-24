@@ -1309,7 +1309,8 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "ownMagicColorless" // 自分が使用する指定色のマジックの色を無いものとして扱う
+          kind: "ownMagicColorless" // 自分が使用する指定色のマジック／【アクセル】の色を無いものとして扱う（BS15-015・P14-21・BS42-026-2）
+          target: "magic" | "accel" // どちらに効くかは必ず書く（BS42_PARTS.md §1）
           levels: number[] | null
           color?: Color // 省略＝すべての色
           whileBattling?: true // selfInBattleと同じ判定だが、フィールドに名前がある方が読みやすいため別名
