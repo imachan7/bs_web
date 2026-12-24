@@ -1,0 +1,881 @@
+[
+  {
+    "cardId": "BS43-048",
+    "name": "不思議王国キングライオン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "輝属",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\nLv2/Lv3の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2\n系統：「誕晶神」/「輝属」を持つ自分のスピリットが召喚されたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS43-048-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "level": [
+                  2,
+                  3
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-048-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectFilter": {
+          "family": [
+            "誕晶神",
+            "輝属"
+          ],
+          "excludeSelf": true
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-050",
+    "name": "天使クリーエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、相手のスピリット1体のシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS43-050-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS43-050-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolSet",
+              "scope": "all",
+              "count": 0
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-052",
+    "name": "天使リースリエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\n相手のスピリット1体を指定する。\nこのターンの間、そのスピリットはアタック/ブロックできない。\nLv1･Lv2\nお互いのデッキは破棄されず、このスピリットは相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "BS43-052-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS43-052-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "cantAttack"
+            },
+            {
+              "type": "cantBlock"
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-052-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-052-e4",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-053",
+    "name": "天使メガエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\n系統：「天霊」を持つ自分のスピリット1体を回復させる。\nLv1･Lv2『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-4000する。\nこの効果でそのスピリットがBP0になったとき、そのスピリットを破壊し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS43-053-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS43-053-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": "天霊"
+          }
+        }
+      },
+      {
+        "id": "BS43-053-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 4000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-055",
+    "name": "不思議王国パンプティダンディ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリット1体をBP-2000し、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n自分のトラッシュにある系統：「四道」を持つスピリットカード1枚を手札に戻し、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS43-055-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 2000,
+              "count": 1
+            },
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-055-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "revived": {
+          "toHand": true
+        },
+        "then": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "四道"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-076",
+    "name": "神罰銃ヘヴンズベンジェンス",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "神銃",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\n自分の手札にあるマジックカード1枚を、フラッシュタイミングでコストを支払わずに使用できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS43-076-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {}
+        }
+      },
+      {
+        "id": "BS43-076-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BS43-076-e3",
+        "kind": "magicFreeGrant",
+        "levels": null,
+        "whileCombined": true,
+        "scope": "allMagicHand",
+        "condition": "selfIsAttacking",
+        "oncePerBattle": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-095",
+    "name": "エンジェリックインパクト",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nLv2/Lv3の相手のスピリット/アルティメットすべてを手札に戻す。\nカード名に「ミカファール」を含む自分のスピリットがアタックしているとき、かわりに、相手のスピリット/アルティメットすべてを好きな順番でデッキの上に戻す。",
+    "effects": [
+      {
+        "id": "BS43-095-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "attackingOnly": true,
+                "nameContains": "ミカファール"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "deckTop",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "level": [
+                2,
+                3
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV022",
+    "name": "郵便ペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のドローステップ』\nカード名に「ペンタン」/「アンプルール」を含む自分のスピリットが3体以上いるとき、ドローの枚数を+1枚する。\nLv2･Lv3『お互いのアタックステップ』\nカード名に「ペンタン」を含む自分のスピリットすべては、相手の効果で破壊されたとき、手札に戻すことができる。",
+    "effects": [
+      {
+        "id": "BS43-RV022-e1",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownNameIncludesCountAtLeast": {
+            "names": [
+              "ペンタン",
+              "アンプルール"
+            ],
+            "count": 3
+          }
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-RV022-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "filter": {
+          "nameContains": "ペンタン"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "toHand": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV023",
+    "name": "天使ヘルヴィム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の黄のシンボル1つにつき、自分のデッキを上から1枚オープンできる。\nその中のスピリットカード/マジックカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2･Lv3【光芒】『このスピリットのアタック時』\nバトル終了時、自分のトラッシュにある、このバトルで使用したマジックカードすべては手札に戻る。",
+    "effects": [
+      {
+        "id": "BS43-RV023-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS43-RV023-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "countPer": {
+                "ownSymbols": "yellow"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": [
+                  "spirit",
+                  "magic"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RV023-e3",
+        "kind": "keyword",
+        "keyword": "kobo",
+        "levels": [
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV024",
+    "name": "女帝ペンプレス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "皇獣",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このスピリット/スピリットカードはカード名：「ペンタン」としても扱う。\nLv1･Lv2･Lv3『お互いのアタックステップ開始時』\nこのターンの間、カード名に「ペンタン」を含む自分のスピリット1体につき、相手のスピリットすべてをBP-1000する。\nこの効果でBP0になったスピリットすべてを手札に戻す。\nLv2･Lv3\n自分の手札/トラッシュにあるカード名に「ペンタン」を含むスピリットカードすべてをコスト3にする。",
+    "effects": [
+      {
+        "id": "BS43-RV024-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "ペンタン",
+        "selfInZones": true
+      },
+      {
+        "id": "BS43-RV024-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "both",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 0,
+              "all": true,
+              "per": {
+                "counter": {
+                  "ownSpirits": {
+                    "nameContains": "ペンタン"
+                  }
+                },
+                "amount": 1000
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RV024-e3",
+        "kind": "costMod",
+        "levels": [
+          2,
+          3
+        ],
+        "mode": "set",
+        "setTo": 3,
+        "cardTypeFilter": "spirit",
+        "nameContains": "ペンタン",
+        "zones": [
+          "hand",
+          "trash"
+        ]
+      }
+    ]
+  }
+]
