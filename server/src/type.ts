@@ -387,6 +387,7 @@ export interface BattleState {
         sourceType?: CardType // 省略時はネクサス（BS01-104）。装甲・効果耐性の判定に使う
     }[]
     lifeDamagers?: string[] // このバトルで相手のライフを減らしたスピリットのinstanceId（アタックで減らすたびに積む）。
+    lifeDealtByInstance?: Record<string, Partial<Record<PlayerId, number>>> // このバトルで各スピリットがライフを減らした量（減らされた側ごと。lifeGuard per:"spiritPerAttack" が読む。recordLifeLoss がバトル中だけ書く）
     // event:"ownLifeDamaged"のバースト発動時、GameState.burstEventLifeDamagerIdへ引き継ぐ材料（BS16バッチ0：080用の器）
     // BS20-072 Lv2（attackEffectsToll）の支払い確認をこのアタックで済ませたか。確認→応答→resolveAttackDeclared のやり直しの間に二度聞かないための印
     attackEffectsTollAsked?: true
