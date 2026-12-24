@@ -179,7 +179,7 @@ console.log("=== 3. SD40-005（e1 アクセル持ち／ソウルコア忍風の�
     put(s2, "p1", S005, coresForLv(S005, 1))
     const ninpu = put(s2, "p1", NINPU, 1)
     ninpu.soulCoreOn = true
-    s2.players.p1.soulCore = { zone: "field", instanceId: ninpu.instanceId }
+    s2.players.p1.soulCore = { zone: "instance", instanceId: ninpu.instanceId }
     const opp2 = put(s2, "p2", VANILLA, 1)
     opp2.isRested = true
     refreshLevelAsOverrides(s2)
@@ -273,7 +273,7 @@ console.log("=== 7. SD40-X02（e1 ライフ減少後バーストで4体破壊→
     s.turnPlayer = "p2"
     placeBurst(s, "p1", SX02)
     const opps = [put(s, "p2", VANILLA, 1), put(s, "p2", NINPU, 1), put(s, "p2", ACCEL, 1), put(s, "p2", PURPLE1, 1)]
-    const attacker = opps[0]
+    const attacker = opps[0]!
     assert(handleAction(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "相手アタック")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "パス")
     assert(handleAction(s, "p2", { type: "pass" }) === null, "パス2")
