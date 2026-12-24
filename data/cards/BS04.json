@@ -4302,7 +4302,9 @@
      2,
      3
     ],
-    "restriction": "oncePerTurnAll"
+    "restriction": "oncePerTurnAll",
+    "alsoAccel": false,
+    "countsBurst": true
    },
    {
     "id": "BS04-074-e2",
@@ -5573,7 +5575,7 @@
        "to": "trash",
        "count": 1,
        "countCounter": "lastMoved",
-       "target": "spread"
+       "target": "one"
       }
      ]
     }

@@ -1,22 +1,28 @@
-// 相手の「デッキ破棄効果」発揮前に手札から使用できるマジック（kind:"magicBeforeOpponentMill"、BS41-092 アフターイメージ）。
+// 相手の「デッキ破棄効果」発揮前の割り込み。マジック使用（kind:"magicBeforeOpponentMill"、BS41-092）と、
+// 手札スピリットの破棄/無償召喚（kind:"spiritBeforeOpponentMill"、BS43-RV003 等6枚。相手自身のデッキ破棄でも可 Q7071）。
 // 一番外側の resolveAction と resolveFunsai の2入口から共通の判定・確認を呼ぶ
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
 import type { ActionHandler, ActionRegistry } from "./actions/types"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "./GameState"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectiveCost } from "../../../shared/cost"
-import { handCardBanned } from "../../../shared/rules"
+import { deckMillBlockedByRule, handCardBanned } from "../../../shared/rules"
 import { beginMagicUse } from "./magic/inUse"
 import { effectMagicUseDenial } from "./magic/effectUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
 import { magicTargetMissing } from "./magic/targetRequirement"
 import { resolveFunsai } from "./keywords/funsai"
+import { recordPlayerRule } from "./state/continuous"
+import { summonFreeFromHandIndex } from "./summon"
+import { summonDenial } from "./summonGate"
+import { notifyHandDiscardedByEffect, queueHandReduced } from "./fieldEventTriggers"
+import { tryFreeSummonOnHandDiscard } from "./handFreeSummon"
 
 type ActionFrame = Extract<ResumeFrame, { kind: "action" }>
 
 function hasMillInterruptInHand(state: GameState, holderPid: PlayerId): boolean {
     for (const cardId of state.players[holderPid].hand) {
-        if (getCard(cardId).effects.some((e) => e.kind === "magicBeforeOpponentMill")) return true
+        if (getCard(cardId).effects.some((e) => e.kind === "magicBeforeOpponentMill" || e.kind === "spiritBeforeOpponentMill")) return true
     }
     return false
 }
@@ -27,6 +33,17 @@ const DEFERRED_TYPES = new Set(["timedEffect", "atBattleEnd", "lendSelfThisTurn"
 
 // 効果の中身に「相手（マジックの持ち主）のデッキを破棄する」が1つでも含まれるか。if の片側・選択肢の1つ・
 // コストでも真（使うかは持ち主が選ぶ）。入れ子の欄の名前は並べず全部たどる（書き漏れると黙って聞かなくなる）
+// スピリット割り込み用：どちらのデッキを破棄する効果でも真（相手自身のデッキ破棄でも発揮できる Q7071）
+export function actionMayMillAnyDeck(node: unknown): boolean {
+    if (Array.isArray(node)) return node.some(actionMayMillAnyDeck)
+    if (node === null || typeof node !== "object") return false
+    const a = node as Record<string, unknown>
+    if (typeof a["type"] === "string" && DEFERRED_TYPES.has(a["type"])) return false
+    if (a["type"] === "discard" && a["from"] === "deck") return true
+    if (a["type"] === "destroy" && a["millPerDestroyed"] !== undefined) return true
+    return Object.values(a).some(actionMayMillAnyDeck)
+}
+
 export function actionMayMillOpponentDeck(node: unknown): boolean {
     if (Array.isArray(node)) return node.some(actionMayMillOpponentDeck)
     if (node === null || typeof node !== "object") return false
@@ -37,20 +54,35 @@ export function actionMayMillOpponentDeck(node: unknown): boolean {
     return Object.values(a).some(actionMayMillOpponentDeck)
 }
 
-function millInterruptCandidates(state: GameState, holderPid: PlayerId): string[] {
-    const out: string[] = []
+type MillInterruptCandidate =
+    | { kind: "magic"; cardId: string }
+    | { kind: "spirit"; cardId: string; canSummon: boolean }
+
+// millsHolderDeck＝持ち主のデッキを破棄しうる（マジック割り込みの条件）。
+// スピリット割り込みはどちらのデッキでもよいので、呼び出し側が anyDeck で分ける
+function millInterruptCandidates(state: GameState, holderPid: PlayerId, millsHolderDeck: boolean): MillInterruptCandidate[] {
+    const out: MillInterruptCandidate[] = []
     for (const cardId of state.players[holderPid].hand) {
-        if (out.includes(cardId)) continue
+        if (out.some((c) => c.cardId === cardId)) continue
         const card = getCard(cardId)
-        const entry = card.effects.find((e) => e.kind === "magicBeforeOpponentMill")
-        if (!entry) continue
-        const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
-        if (!canPayMagicCost(state, holderPid, cost)) continue
+        const magicEntry = card.effects.find((e) => e.kind === "magicBeforeOpponentMill")
+        if (magicEntry && millsHolderDeck) {
+            const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
+            if (!canPayMagicCost(state, holderPid, cost)) continue
+            if (handCardBanned(state, holderPid, cardId) !== null) continue
+            if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
+            if (magicTargetMissing(state, holderPid, card, "flash")) continue
+            noteCoverage(magicEntry, "magicBeforeOpponentMill")
+            out.push({ kind: "magic", cardId })
+            continue
+        }
+        const spiritEntry = card.effects.find((e) => e.kind === "spiritBeforeOpponentMill")
+        if (!spiritEntry) continue
         if (handCardBanned(state, holderPid, cardId) !== null) continue
-        if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
-        if (magicTargetMissing(state, holderPid, card, "flash")) continue
-        noteCoverage(entry, "magicBeforeOpponentMill")
-        out.push(cardId)
+        noteCoverage(spiritEntry, "spiritBeforeOpponentMill")
+        const canSummon = state.players[holderPid].reserve >= 1
+            && summonDenial(state, { pid: holderPid, cardId, from: "hand", cause: "effect" }) === null
+        out.push({ kind: "spirit", cardId, canSummon })
     }
     return out
 }
@@ -75,22 +107,48 @@ function applyMillInterruptUse(state: GameState, holderPid: PlayerId, cardId: st
     )
 }
 
+// スピリット割り込みの実行：破棄するか無償召喚し、このターンの間お互いのデッキは破棄されない
+function applySpiritMillInterrupt(state: GameState, holderPid: PlayerId, cardId: string, how: "discard" | "summon"): void {
+    const player = state.players[holderPid]
+    const handIndex = player.hand.indexOf(cardId)
+    if (handIndex === -1) return
+    const card = getCard(cardId)
+    for (const pid of ["p1", "p2"] as PlayerId[]) recordPlayerRule(state, pid, { type: "noDeckMill", by: "any" })
+    if (how === "summon") {
+        log(state, `${player.name}は相手のデッキ破棄効果の発揮前に${card.name}をコストを支払わずに召喚した。このターンの間、お互いのデッキは破棄されない。`)
+        summonFreeFromHandIndex(state, holderPid, card.name, handIndex)
+        return
+    }
+    player.hand.splice(handIndex, 1)
+    player.trashCards.push(cardId)
+    log(state, `${player.name}は相手のデッキ破棄効果の発揮前に${card.name}を破棄した。このターンの間、お互いのデッキは破棄されない。`)
+    queueHandReduced(state, holderPid, 1)
+    tryFreeSummonOnHandDiscard(state, holderPid, cardId, "spirit", holderPid)
+    notifyHandDiscardedByEffect(state, holderPid, [cardId])
+}
+
 // 割り込みの共通本体。元の効果を一時停止したとき（選択待ちを立てたとき）true を返す。
 // 非対話でマジックが同期解決し終えたときは false を返し、呼び出し元がそのまま元の効果を解決する
-function tryOfferMillInterrupt(state: GameState, actorPid: PlayerId, continuation: ActionFrame): boolean {
+function tryOfferMillInterrupt(state: GameState, actorPid: PlayerId, continuation: ActionFrame, millsHolderDeck: boolean): boolean {
     const holderPid = opponentOf(actorPid)
-    const candidates = millInterruptCandidates(state, holderPid)
+    // すでに両デッキとも破棄されない状態（1枚目で防いだ後など）では聞かない
+    if (deckMillBlockedByRule(state, holderPid, true) && deckMillBlockedByRule(state, actorPid, false)) return false
+    const candidates = millInterruptCandidates(state, holderPid, millsHolderDeck)
     if (candidates.length === 0) return false
     if (!state.interactiveTargets) {
-        applyMillInterruptUse(state, holderPid, candidates[0]!)
+        // 非対話はスピリット破棄を優先（確実に防げる）。無ければ従来どおりマジック使用
+        const spirit = candidates.find((c) => c.kind === "spirit")
+        if (spirit) applySpiritMillInterrupt(state, holderPid, spirit.cardId, "discard")
+        else applyMillInterruptUse(state, holderPid, candidates[0]!.cardId)
         if (state.pendingChoice) {
             pushResumeFrames(state, [continuation])
             return true
         }
         return false
     }
-    if (candidates.length === 1) {
-        const card = getCard(candidates[0]!)
+    // マジック1枚だけなら従来の確認文のまま
+    if (candidates.length === 1 && candidates[0]!.kind === "magic") {
+        const card = getCard(candidates[0]!.cardId)
         const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
         suspend(state, {
             pid: holderPid,
@@ -100,26 +158,33 @@ function tryOfferMillInterrupt(state: GameState, actorPid: PlayerId, continuatio
             options: ["使用する"],
             optional: true,
             confirm: true,
-            action: { type: "millInterruptUse", cardIds: candidates },
+            action: { type: "millInterruptUse", cardIds: candidates.map((c) => c.cardId) },
             selfInstanceId: null,
         })
-    } else {
-        const options = candidates.map((id) => {
-            const c = getCard(id)
-            const cost = effectiveCost(state, holderPid, c, false, [], false, true, false, undefined, undefined, true)
-            return `${c.name}を使用（コスト${cost}）`
-        })
-        suspend(state, {
-            pid: holderPid,
-            kind: "option",
-            prompt: "相手のデッキ破棄効果の発揮前に手札から使用するマジックを選んでください",
-            candidates: [],
-            options,
-            optional: true,
-            action: { type: "millInterruptUse", cardIds: candidates },
-            selfInstanceId: null,
-        })
+        pushResumeFrames(state, [continuation])
+        return true
     }
+    const options: string[] = []
+    for (const c of candidates) {
+        const card = getCard(c.cardId)
+        if (c.kind === "magic") {
+            const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
+            options.push(`${card.name}を使用（コスト${cost}）`)
+        } else {
+            options.push(`${card.name}を破棄する`)
+            if (c.canSummon) options.push(`${card.name}をコストを支払わずに召喚する`)
+        }
+    }
+    suspend(state, {
+        pid: holderPid,
+        kind: "option",
+        prompt: "相手の「デッキ破棄効果」が発揮します。手札のカードで割り込みますか？",
+        candidates: [],
+        options,
+        optional: true,
+        action: { type: "millInterruptUse", cardIds: candidates.map((c) => c.cardId) },
+        selfInstanceId: null,
+    })
     pushResumeFrames(state, [continuation])
     return true
 }
@@ -147,7 +212,7 @@ export function tryOfferMillInterruptForAction(
 ): boolean {
     const holderPid = opponentOf(owner)
     if (!hasMillInterruptInHand(state, holderPid)) return false
-    if (!actionMayMillOpponentDeck(action)) return false
+    if (!actionMayMillAnyDeck(action)) return false
     const burstCardId = meta.sourceCardId ?? self?.cardId
     const continuation: ActionFrame = {
         kind: "action",
@@ -167,7 +232,7 @@ export function tryOfferMillInterruptForAction(
         ...(meta.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: meta.treatOwnLifeAs } : {}),
         ...(meta.burstTrackId !== undefined ? { burstTrackId: meta.burstTrackId } : {}),
     }
-    return tryOfferMillInterrupt(state, owner, continuation)
+    return tryOfferMillInterrupt(state, owner, continuation, actionMayMillOpponentDeck(action))
 }
 
 export function tryOfferMillInterruptForFunsai(
@@ -184,16 +249,30 @@ export function tryOfferMillInterruptForFunsai(
         action: { type: "resumeFunsaiAfterInterrupt", spiritInstanceId: spirit.instanceId },
         millInterruptChecked: true,
     }
-    return tryOfferMillInterrupt(state, ownerPid, continuation)
+    return tryOfferMillInterrupt(state, ownerPid, continuation, true)
 }
 
 const millInterruptUseHandler: ActionHandler<"millInterruptUse"> = (ctx, action) => {
     const { state, owner, chosenOption } = ctx
-    let cardId = action.cardIds[0]
-    if (action.cardIds.length > 1 && chosenOption !== undefined) {
-        const matched = action.cardIds.find((id) => chosenOption.startsWith(`${getCard(id).name}を使用`))
-        if (matched !== undefined) cardId = matched
+    if (chosenOption !== undefined) {
+        for (const cardId of action.cardIds) {
+            const name = getCard(cardId).name
+            if (chosenOption === `${name}を破棄する`) {
+                applySpiritMillInterrupt(state, owner, cardId, "discard")
+                return
+            }
+            if (chosenOption === `${name}をコストを支払わずに召喚する`) {
+                applySpiritMillInterrupt(state, owner, cardId, "summon")
+                return
+            }
+            if (chosenOption.startsWith(`${name}を使用`)) {
+                applyMillInterruptUse(state, owner, cardId)
+                return
+            }
+        }
+        return
     }
+    const cardId = action.cardIds[0]
     if (cardId === undefined) return
     applyMillInterruptUse(state, owner, cardId)
 }

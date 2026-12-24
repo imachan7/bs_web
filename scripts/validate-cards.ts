@@ -83,10 +83,10 @@ const VALID_TRIGGERS = (() => {
 // 使わないため、借りる／止める器の対象にもならない。
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
     onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時", "召喚/煌臨時"],
-    onKourin: ["煌臨時", "煌臨/アタック時"],
-    onDeploy: ["配置時"],
+    onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
+    onDeploy: ["配置時", "配置/破壊時"],
     onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
-    onDestroy: ["破壊時", "召喚/破壊時"],
+    onDestroy: ["破壊時", "召喚/破壊時", "煌臨/破壊時"],
     onVanish: ["消滅時", "消滅/破壊時"],
     onBlock: ["ブロック時", "バトル時", "ブロック/破壊時"],
     onBlocked: ["アタック時", "ブロック時", "バトル時"],
@@ -702,7 +702,7 @@ const PARTIAL_FILTER_ACTIONS: Record<string, string[]> = {}
 // - `eachFilter` は TargetFilter の配列。配列の要素を1つずつ照らす
 const FILTER_FIELD_NAMES = new Set([
     // 対象選択の絞り込みそのもの
-    "filter", "subjectFilter", "partnerFilter",
+    "filter", "subjectFilter", "partnerFilter", "cardFilter", "kourinCardFilter",
     // 条件の「いる」系
     "ownSpiritMatches", "opponentSpiritMatches", "anySideSpiritMatches", "battleOpponentMatches",
     // globalConstraint／aura の絞り込み
@@ -771,25 +771,50 @@ function checkFilterAxes(
             // filter.kinds で重ねる先を決める書き方はやめた（onto が正）
             const filter = obj["filter"] as Record<string, unknown> | undefined
             const window_ = obj["window"] as Record<string, unknown> | undefined
+            const windowOk =
+                !!window_ &&
+                (window_["timing"] === "main"
+                    ? window_["phase"] === "main" && window_["turn"] === "own"
+                    : typeof window_["phase"] === "string" &&
+                      ["own", "opponent", "both"].includes(String(window_["turn"])) &&
+                      ["flash", "stepStart"].includes(String(window_["timing"])))
             const bad =
                 !["trash", "exclude"].includes(String(obj["soul"])) ||
                 !["spirit", "ultimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
-                !window_ || typeof window_["phase"] !== "string" ||
-                !["own", "opponent", "both"].includes(String(window_["turn"]))
+                !windowOk
             if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window の形が不正（全部必須。filter.kinds は書かない。KOURIN.md §4.5）`)
         }
         if (obj["kind"] === "kourinOntoGrant") {
             const grant = obj["grant"] as Record<string, unknown> | undefined
+            const phaseTurn = grant?.["phaseTurn"] as Record<string, unknown> | string | undefined
             const bad =
                 !grant ||
                 !["nexus", "self", "restrictCard", "ignoreCondition"].includes(String(grant["onto"])) ||
-                // ignoreCondition（F6）は filter を書かない。他は filter 必須
+                // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。他は filter 必須
                 (grant["onto"] === "ignoreCondition"
-                    ? grant["filter"] !== undefined
-                    : typeof grant["filter"] !== "object" || grant["filter"] === null) ||
-                (grant["conditionIgnoreWhen"] !== undefined && grant["onto"] !== "self")
+                    ? grant["filter"] !== undefined || typeof grant["cardFilter"] !== "object" || grant["cardFilter"] === null
+                    : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
+                // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須
+                // （制限なしも "any" / 0 / null。他の onto には書かない。#2007 u08）
+                (grant["onto"] === "self"
+                    ? !(phaseTurn === "any" || (typeof phaseTurn === "object" && phaseTurn !== null &&
+                          typeof phaseTurn["phase"] === "string" &&
+                          ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))) ||
+                      typeof grant["minCores"] !== "number" || (grant["minCores"] as number) < 0 ||
+                      !(grant["conditionIgnoreWhen"] === null ||
+                          (typeof grant["conditionIgnoreWhen"] === "object" && grant["conditionIgnoreWhen"] !== null))
+                    : grant["phaseTurn"] !== undefined || grant["minCores"] !== undefined ||
+                      grant["conditionIgnoreWhen"] !== undefined)
             if (bad) add(cardId, `${effectId} の kourinOntoGrant の grant の形が不正（KOURIN.md §4.2）`)
+        }
+        if (obj["kind"] === "kourinSoulByHandDiscard") {
+            const phaseTurn = obj["phaseTurn"] as Record<string, unknown> | undefined
+            const bad =
+                !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
+                !["own", "opponent", "both"].includes(String(phaseTurn["turn"])) ||
+                typeof obj["discardCount"] !== "number" || (obj["discardCount"] as number) < 1
+            if (bad) add(cardId, `${effectId} の kourinSoulByHandDiscard の phaseTurn/discardCount の形が不正（必須。BS43-002）`)
         }
         if (obj["kind"] === "kourinSoulToLife") {
             // 【煌封印】（F5）は phaseTurn 必須（KOURIN.md §6）
@@ -814,20 +839,29 @@ function checkFilterAxes(
             if (bad) add(cardId, `${effectId} の immunityGrant の by の形が不正（against:"destroy" は by:"opponent"|"any" 必須、他は書かない。F17）`)
         }
         if (obj["type"] === "timedEffect" && obj["duration"] === "game") {
-            // 「ゲーム中」はプレイヤーへの記録だけ（F33。noFuuinForPid）
+            // 「ゲーム中」はプレイヤーへの記録（F33。noFuuinForPid）と個体への回復不可（P17-EXG03）に対応
             const content = obj["content"]
             const bad = !Array.isArray(content) || content.length === 0 ||
-                !content.every((c) => c && typeof c === "object" && (c as Record<string, unknown>)["type"] === "playerRule")
-            if (bad) add(cardId, `${effectId} の timedEffect duration:"game" の content が playerRule だけではない（F33）`)
+                !content.every((c) => c && typeof c === "object" && ((c as Record<string, unknown>)["type"] === "playerRule" || (c as Record<string, unknown>)["type"] === "cantRefresh"))
+            if (bad) add(cardId, `${effectId} の timedEffect duration:"game" の content が playerRule / cantRefresh だけではない（F33）`)
         }
         if (obj["kind"] === "kourinTargetCostAs") {
             const costAs = obj["costAs"] as Record<string, unknown> | undefined
-            const phaseTurn = costAs?.["phaseTurn"] as Record<string, unknown> | undefined
+            const cost = costAs?.["cost"] as Record<string, unknown> | undefined
+            const phaseTurn = costAs?.["phaseTurn"] as Record<string, unknown> | null | undefined
             const bad =
-                !costAs || typeof costAs["cost"] !== "number" ||
-                !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
-                !["own", "opponent", "both"].includes(String(phaseTurn["turn"])) ||
-                !(costAs["kourinCardColors"] === "any" || (Array.isArray(costAs["kourinCardColors"]) && costAs["kourinCardColors"].length > 0))
+                !costAs ||
+                // cost は {set:N} か {add:N} のどちらか一方だけ（#2007 u08）
+                !cost || typeof cost !== "object" ||
+                !((typeof cost["set"] === "number" && cost["add"] === undefined) ||
+                    (typeof cost["add"] === "number" && cost["set"] === undefined)) ||
+                !["self", "ownAll"].includes(String(costAs["target"])) ||
+                typeof costAs["kourinCardFilter"] !== "object" || costAs["kourinCardFilter"] === null ||
+                !(phaseTurn === null || (typeof phaseTurn === "object" && phaseTurn !== null &&
+                    typeof phaseTurn["phase"] === "string" &&
+                    ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))) ||
+                typeof costAs["whileAttacking"] !== "boolean" ||
+                costAs["kourinCardColors"] !== undefined
             if (bad) add(cardId, `${effectId} の kourinTargetCostAs の costAs の形が不正（KOURIN.md §4.3）`)
         }
         if ("kourinStack" in obj) {
@@ -840,7 +874,7 @@ function checkFilterAxes(
                 !["asPrinted", "life", "keep", "treatAsPlaced"].includes(String(mode["soul"])) ||
                 !(cond === "asPrinted" || cond === "ignore" ||
                     (typeof cond === "object" && cond !== null && typeof (cond as Record<string, unknown>)["replace"] === "object")) ||
-                !["asPrinted", "byEffect"].includes(String(mode["timing"]))
+                !["asPrinted", "byEffect", "stepStart"].includes(String(mode["timing"]))
             if (bad) add(cardId, `${effectId} の cost.kourinStack の形が不正（from/soul/condition/timing を全部書く。KOURIN.md §4.5）`)
         }
         if (obj["type"] === "moveKourinOrigin") {
@@ -865,7 +899,8 @@ function checkFilterAxes(
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
-                        !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        (dest["to"] === "deckBottom" && dest["order"] !== "choose") ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
                 } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
@@ -1305,9 +1340,10 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
 }
 
 
-// 起導（BS32）の検査。
+// 起導（BS32）・煌起導（BS43-039。起導扱いはしない Q6948）の検査。
 // - via:"kido" はセット中のSバーストを発動させる形（from:"set"）だけ。then を持つときは
 //   thenLevels（後続が発揮できる発生源のLv）がエントリの levels と一致すること（Q952・Q954）。
+//   煌起導は via を付けず thenLevels だけ書く（後続のLv判定は同じ）。
 // - if の条件 burstActivatedVia は、バースト効果の解決前に withBurstActivatedVia が降りる範囲
 //   （burst エントリの action の sequence／simultaneous／if／chooseActionMode の中）だけに書ける。
 //   範囲外（pay の then 等）に書くと起導で発動しても黙って偽になるので落とす
@@ -1318,8 +1354,8 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
             if (Array.isArray(node)) { for (const x of node) walkActivate(x); return }
             const obj = node as Record<string, unknown>
             if (obj["type"] === "activateBurstIgnoringCondition" && ("via" in obj || "thenLevels" in obj)) {
-                if (obj["via"] !== "kido") add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition に thenLevels があるのに via:"kido" が無い`)
-                if (obj["from"] !== "set") add(c.cardId, `${e.id ?? e.kind} の via:"kido" は from:"set" だけ（セット中のSバーストだけ発動できる。Q950）`)
+                if ("via" in obj && obj["via"] !== "kido") add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition の via は "kido" だけ`)
+                if (obj["from"] !== "set") add(c.cardId, `${e.id ?? e.kind} の via:"kido"／thenLevels は from:"set" だけ（セット中のSバーストだけ発動できる。Q950）`)
                 if ("then" in obj) {
                     const levels = Array.isArray(e.levels) ? e.levels : null
                     const thenLevels = obj["thenLevels"]
@@ -2026,8 +2062,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         //    （91枚中37枚が自色＋他色1色の軽減を持つ。BS09-014 闇騎士ボールス＝紫で赤2紫2）。
         //    軽減の計算（shared/cost.ts）は色ごとに数えるので engine 側の変更は要らない。
         //    自色が1つも無いものだけを取り込みミスとして拾う形に弱めてある
-        if (Array.isArray(c.colors) && (c.reduction ?? []).length > 0) {
-            // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える
+        if (Array.isArray(c.colors) && (c.reduction ?? []).length > 0 && id !== "SD42-CP09") {
+            // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える。
+            // SD42-CP09（仮面ライダーW ジョーカージョーカー）は公式印刷が紫で軽減が赤2緑2（自色なし）
             if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col))) {
                 add(id, `reduction に自色が1つも含まれない（colors=${c.colors.join("/")} / reduction=${(c.reduction ?? []).join("/")}）`)
             }
@@ -2081,7 +2118,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     const keys = Object.keys(t as Record<string, unknown>)
                     if (keys.length === 0) add(id, `${label} の項が空`)
                     for (const k of keys) {
-                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
                     }
                 }
             }
@@ -2180,12 +2217,29 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             for (const m of JSON.stringify(e).matchAll(/"uTriggerHitting":(\{[^{}]*\})/g)) {
                 if (!/"kinds":\[[^\]]*"ultimate"/.test(m[1]!)) add(id, `uTriggerHitting の絞り込みに kinds:["ultimate"] が無い（${String(e.id)}）`)
             }
-            // freeSummonFromHand の ownLifeLost 枝は原因（cause）が必須で、他の event には書けない（#1868）
+            // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
             if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit") {
                 add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit"）が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {
-                add(id, `freeSummonFromHand の cause / phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed") {
+                const cObj = e.cause as { destroyed?: unknown; vanished?: unknown } | undefined
+                const validDestroyed = cObj?.destroyed === "any" || cObj?.destroyed === "opponent" || cObj?.destroyed === "opponentEffect"
+                const validVanished = cObj?.vanished === "none" || cObj?.vanished === "opponent" || cObj?.vanished === "opponentEffect"
+                if (!cObj || !validDestroyed || !validVanished) {
+                    add(id, `freeSummonFromHand event:"ownSpiritDestroyed" の cause（{ destroyed, vanished }）が不正または未指定: ${String(e.id)}`)
+                }
+                if ((e as { byOpponent?: unknown }).byOpponent !== undefined) {
+                    add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponent は書けない（cause を使う）: ${String(e.id)}`)
+                }
+                if ((e as { byOpponentEffectOnly?: unknown }).byOpponentEffectOnly !== undefined) {
+                    add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponentEffectOnly は書けない（cause の "opponentEffect" を使う）: ${String(e.id)}`)
+                }
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {
+                add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
+            }
+            if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
+                add(id, `freeSummonFromHand の phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
             }
             // kind:"keyword" は keyword 欄そのものが必須（値の検査は checkKeywordLabels が全 kind で見る）
             if (e.kind === "keyword" && !e.keyword) {
@@ -2330,7 +2384,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06"])
 const AWAITING_MIGRATION = new Set<string>([])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）

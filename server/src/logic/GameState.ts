@@ -409,17 +409,19 @@ export function takeMutationAfterSuspend(): string[] {
 // 1回の中断では内側の層から外側の層へ順に積まれ、正しい実行順は
 // 「内側 → 外側 → それ以前の中断の古いフレーム」であるため。RESUME_STACK.md §3
 export function pushResumeFrames(state: GameState, frames: ResumeFrame[]): void {
+    for (const frame of frames) state.resumeStack.splice(state.resumeInsertAt++, 0, stampResumeFrame(state, frame))
+}
+
+// フレームに、いま解決中の効果の情報（バースト・効果 id・待機の出来事など）を写す。スタックでなく選択待ちに持たせるフレームも、これを通す
+export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFrame {
     const burst = state.currentEffectSource
-    for (const frame of frames) {
-        const f = frame.kind === "action" && frame.burst === undefined && burst?.burst && burst.cardId !== undefined ? { ...frame, burst: { pid: burst.pid, cardId: burst.cardId } } : frame
-        const g0 = f.kind === "action" && f.waitingEvent === undefined && state.waitingEvent !== undefined ? { ...f, waitingEvent: state.waitingEvent } : f
-        const g1 = g0.kind === "action" && g0.effectId === undefined && burst?.effectId !== undefined ? { ...g0, effectId: burst.effectId } : g0
-        const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
-        const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
-        const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
-        const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
-        state.resumeStack.splice(state.resumeInsertAt++, 0, g)
-    }
+    const f = frame.kind === "action" && frame.burst === undefined && burst?.burst && burst.cardId !== undefined ? { ...frame, burst: { pid: burst.pid, cardId: burst.cardId } } : frame
+    const g0 = f.kind === "action" && f.waitingEvent === undefined && state.waitingEvent !== undefined ? { ...f, waitingEvent: state.waitingEvent } : f
+    const g1 = g0.kind === "action" && g0.effectId === undefined && burst?.effectId !== undefined ? { ...g0, effectId: burst.effectId } : g0
+    const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
+    const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
+    const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
+    return g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
 }
 
 // 同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
@@ -1168,9 +1170,17 @@ function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
 
 // 発動を宣言したバーストは公開される（BURST.md §1.4）。宣言から場を離れるまで（効果の後の「コストを支払うことで」の確認の間も）表向き。
 // 宣言済みの列・選択待ちの印から求める形は、thenPay の確認の間に伏せた表示へ戻った（2026-11-17 ローカルで確認）
-function burstRevealedOf(state: GameState, pid: PlayerId): boolean {
+// 相手の効果で表向きにし続ける形（BSC30-012）もここで合わせる。セットされたバーストのままで（Q12132）、
+// そのスピリットが場を離れれば裏向きに戻る（Q12131）。印は持たず毎回求める
+export function burstRevealedOf(state: GameState, pid: PlayerId): boolean {
     const player = state.players[pid]
-    return player.burst !== null && player.burstRevealedCardId === player.burst
+    if (player.burst === null) return false
+    if (player.burstRevealedCardId === player.burst) return true
+    return hasGlobalConstraint(
+        state,
+        "burstFaceUp",
+        (effect, sourcePid) => effect.constraint.type === "burstFaceUp" && effect.constraint.side === "opponent" && sourcePid !== pid,
+    )
 }
 
 function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState, burstRevealed: boolean): PlayerView {
@@ -1207,6 +1217,7 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         burstRevealed,
         ...(player.onceByNameUsed ? { onceByNameUsed: player.onceByNameUsed } : {}),
         ...(player.onceByNameUsedCount ? { onceByNameUsedCount: player.onceByNameUsedCount } : {}),
+        ...(player.usedOncePerGameKeywords ? { usedOncePerGameKeywords: [...player.usedOncePerGameKeywords] } : {}),
         ...(player.payAssistUsedThisTurn ? { payAssistUsedThisTurn: player.payAssistUsedThisTurn } : {}),
         burstSetThisTurn: player.burstSetThisTurn,
         // ソウルコアの居場所は公開情報（盤上で区別できる形で置かれる）
@@ -1271,6 +1282,7 @@ function isHiddenOriginChoice(pc: PendingChoice): boolean {
         pc.kagemusha !== undefined ||
         pc.magicEntryChoice !== undefined ||
         pc.provocationUse !== undefined ||
+        pc.summonTakeover !== undefined ||
         (pc.handFreeSummon !== undefined && pc.handFreeSummon.zone !== "trash") ||
         (pc.sokuFreeChoice !== undefined && !pc.sokuFreeChoice.fromTegamoto) ||
         (pc.magicFreeChoice !== undefined && !pc.magicFreeChoice.fromTegamoto)

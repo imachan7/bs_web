@@ -132,6 +132,7 @@ export type GlobalConstraintDef =
     | { type: "opponentKyokaSuppressed" } // 発生源の持ち主の相手のスピリット（合体中のブレイヴ含む）の【強化】は数えない（kyokaBonus が読む）
     | { type: "opponentCantReturnFromTrashToHand" } // 発生源の持ち主から見た相手は、トラッシュからカードを手札に戻せない（noTrashRecovery〈両陣営〉の片側版）。トラッシュ→手札の経路の各ハンドラ冒頭が共通ヘルパーで一括して弾く
     | { type: "noBurstActivation" } // 発生源の持ち主の**相手**は、条件を問わずバーストを発動できない（セットされたまま残る。playerRule の noBurstActivation の継続版。BSC20-009-e2）
+    | { type: "burstFaceUp"; side: "opponent" } // side のバーストは表向きで公開し続ける（side は発生源の持ち主から見た陣営。判定は GameState.burstRevealedOf。BSC30-012・Q12131〜Q12134）
     | { type: "noBurstActivationByEvent"; events: BurstEvent[]; whileOwnAttackerFamily?: FamilyFilter; destroyedMaxBp?: number; bothSides?: true } // 発生源の持ち主の**相手**は、バースト条件が events のいずれかのバーストを**発動できない**（セットされたまま残る。noBurstEffectForPid は発動が成立して解決だけ飛ぶ別物）。whileOwnAttackerFamily＝発生源の持ち主のその系統のスピリットがアタックしている間だけ。ownSpiritDestroyed は byOpponentEffectOnly の有無を区別しない（現行データのバーストは全部「相手による」。2026-10-23）。destroyedMaxBp＝破壊されたスピリットの破壊時のBPがこの値以下の出来事だけに効く（Q4623。BPが運ばれていない出来事には効かない）。bothSides＝「お互いは発動できない」の読みで、発生源の持ち主自身のバーストも同じ条件で止める（BS24-003。2026-11-23 表）
     | { type: "coreIntakeSelfOnly" } // 発生源自身には、発生源自身の効果以外ではコアを置けない（配置時を含む。coreIntake.ts の coreIntakeRefused。BS23-072）
     | { type: "onstageReturnSubstitute"; restTarget?: "self" | "subject" } // 発生源の持ち主のスピリットが【オンステージ】を発揮したとき、疲労させることで、デッキの下に戻す処理を「戻したものとして扱う」に代える（実際には戻さず残す。restTarget 省略／"self"＝発生源自身を疲労、BSC18-039-1。"subject"＝オンステージしたスピリット自身を疲労し発生源の疲労状態は問わない、BSC23-X02-2。判定は shared/rules/onstage.ts、処理は server/src/logic/keywords/onstage.ts）
@@ -152,7 +153,8 @@ export type GlobalConstraintDef =
     | { type: "summonConditionExcludeSpiritCost"; maxCost: number } // Q22604：アルティメットの召喚条件を数えるとき、コスト maxCost 以下のスピリットは数に入れない
     | { type: "noDefeatAtZeroLife"; onlySymbolColor?: Color } // 発生源の持ち主は、ライフが0になっても敗北しない（BS32-XX02-1。onlySymbolColor 指定時は自分のフィールドのシンボルがその色だけの間。Q5484〜Q5488・Q12487）
     | { type: "opponentActivationUseCost"; on: ("burst" | "magic")[]; amount: number } // 発生源の持ち主の相手は、on に含まれる種別（バースト発動／マジックカード使用）の宣言時に amount コスト余分に支払わなければ発動・使用できない（BS34-052-2。Q5709〜Q5712）
-    | { type: "opponentLifeDamageToVoid" } // 発生源の持ち主から見た相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）に置かれる（BS35-073-2。アタック・効果の両方。Q22727・Q22728）
+    | { type: "opponentLifeDamageToVoid"; dest: "void" | "trash"; whileAttacking: boolean } // 発生源の持ち主から見た相手のライフが減るとき、リザーブではなく dest（"void"＝redirectedVoid／"trash"＝相手のトラッシュ）に置かれる（BS35-073-2・SD42-011-2。whileAttacking=true は発生源がアタック中のみ。アタック・効果の両方。Q22727・Q22728）
+    | { type: "changeSwapBraveCostZero" } // 【合体中】自分の【チェンジ】で入れ替えるときのコスト判定だけ、このブレイヴのコストを0として扱う（SD42-012-2。通常の場のコストは変えない）
     | { type: "redirectToHandOnOpponentLeaveTrigger" } // 『相手によるこのスピリットの消滅/破壊時』効果（『相手による消滅時』『相手による破壊時』含む）を発揮した自分のスピリットすべては、自分のトラッシュではなく手札に戻す（バウンス耐性貫通・破壊後バースト不発。SD34-011 Lv2。Q24202〜Q24204）
     | { type: "noBurstMagicThenPay" } // お互い、マジックのバースト効果でメイン/フラッシュ効果を発揮できない（thenPay・burstMagicFreeEffect の両方を止める。バースト効果本体や通常のマジック使用は止めない。BS39-018）
     | { type: "effectUltimateSummonToll"; maxCost: number } // N7：お互い、効果でアルティメットカードを召喚するとき、コスト maxCost 以下の持ち主のアルティメット1体をデッキの下に戻さなければ召喚できない（BS39-045 持国天将シュトラ）

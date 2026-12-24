@@ -6012,14 +6012,17 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "filter": {
           "nameContains": "ジークフリード",
           "kinds": [
             "spirit",
             "ultimate"
           ]
-        },
-        "byOpponent": true
+        }
       },
       {
         "id": "SJ14-02-e2",
@@ -7426,13 +7429,16 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "filter": {
           "nameContains": "セイクリッド・ブラスター",
           "kinds": [
             "spirit"
           ]
-        },
-        "byOpponent": true
+        }
       },
       {
         "id": "SJ14-16-e2",

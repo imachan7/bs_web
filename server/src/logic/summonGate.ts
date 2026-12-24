@@ -4,7 +4,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { isWaiting } from "../../../shared/rules/waiting"
-import { countSummonsThisTurn } from "../../../shared/rules/summonGate"
+import { countSummonsThisTurn, noFreeSummonForPidDenial } from "../../../shared/rules/summonGate"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { handIgnoresBan } from "../../../shared/rules/handImmunity"
 import { lifeTollSummonDenial } from "../../../shared/rules/lifeToll"
@@ -335,6 +335,9 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         }
         const ultTollDenial = effectUltimateSummonTollDenial(state, a.pid, card)
         if (ultTollDenial) return ultTollDenial
+        if (timedPlayerRules(state, a.pid).some((r) => r.type === "noSummonByEffectForPid" && r.cardTypes.includes(card.type))) {
+            return "このターンの間、効果で召喚できません"
+        }
     }
 
     // 効果による召喚は払うコストを持たない（コストを払う効果の召喚も止めてしまう簡略化。Q20364）
@@ -375,6 +378,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
                 return card.type === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"
             }
         }
+        const timedNoFree = noFreeSummonForPidDenial(state, a.pid, card.type, isBurst)
+        if (timedNoFree !== null) return timedNoFree
     }
 
     // BS16-058サテライド・バード（ブレイヴは対象外）

@@ -90,7 +90,11 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
     // 枝ごとの条件（F8。BSC28-CP02-2）：満たさない枝は選択肢に出さない。
     // 選ばれた枝の再入では、提示時点に満たしていた条件を解決時点で数え直さない
     if (chosenOption === undefined) {
-        const eligible = action.modes.filter((m) => m.cond === undefined || ifCondMet(ctx, m.cond))
+        const eligible = action.modes.filter(
+            (m) =>
+                (m.cond === undefined || ifCondMet(ctx, m.cond)) &&
+                (m.oncePerGameInstance === undefined || !self?.usedOncePerGameModes?.includes(m.oncePerGameInstance)),
+        )
         if (eligible.length === 0) {
             log(state, `${sourceName}：選べる効果がなかった。`)
             state.effectFizzled = true
@@ -102,6 +106,12 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
         const runMode = (index: number): void => {
             const mode = action.modes[index]
             if (!mode) return
+            if (mode.oncePerGameInstance !== undefined && self) {
+                if (!self.usedOncePerGameModes) self.usedOncePerGameModes = []
+                if (!self.usedOncePerGameModes.includes(mode.oncePerGameInstance)) {
+                    self.usedOncePerGameModes.push(mode.oncePerGameInstance)
+                }
+            }
             log(state, `${sourceName}：「${mode.label}」を選んだ。`)
             // 選択待ちに入ったら**残りを再開スタックへ積む**（resolveInOrder が面倒を見る）。
             // 積まずに break していたため、モードの後半が永久に失われていた
@@ -151,7 +161,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
                 self,
                 "option",
                 payable.map((i) => action.modes[i]!.label),
-                undefined,
+                action.chooser === "opponent" ? ctx.opp : undefined,
             )
             return
         }
@@ -1367,12 +1377,14 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const owed = action.payCost ? fullCost : surchargeOwed(state, owner, card, true)
     const surchargeOnly = !action.payCost && owed > 0
     const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
-    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true)) return
+    // 余分コスト（BS43-012 等）が掛かるバースト召喚は、払わずに召喚しないことも選べる（Q6893）。
+    // 他のバースト効果はこの召喚より前に解決済みで、断ったらカードはトラッシュへ行く
+    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true || surchargeOnly, false, undefined, surchargeOnly)) return
     if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card, owner) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return
     }
-    if (!action.payCost && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true })) return
+    if (!action.payCost && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: true })) return
     if (player.burst === cardId) {
         player.burst = null
         player.burstSet = false

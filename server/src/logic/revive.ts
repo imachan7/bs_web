@@ -34,6 +34,7 @@ import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
 import { applyMoveKourinOrigin, doKourinByMode, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
+import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
@@ -46,7 +47,7 @@ import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { cardNameContains, fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
 import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
 import { unpayableLine } from "./actions/pay"
-import { ownHandDiscardModFor } from "./actions/drawDiscard"
+import { canDiscardBurstOf, discardBurstOf, ownHandDiscardModFor } from "./actions/drawDiscard"
 import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
@@ -546,7 +547,10 @@ export function finishReviveAfterSummon(
     const effect = source
         ? getCard(source.cardId).effects.find((e): e is Extract<EffectDef, { kind: "reviveOnDestroy" }> => e.kind === "reviveOnDestroy" && e.id === action.effectId)
         : undefined
-    if (effect?.oncePerTurn && source) source.reviveOnDestroyUsedTurn = state.turn
+    if (effect?.oncePerTurn && source) {
+        if (effect.onceScope === "name") markOnceNameUsed(state, ownerPid, source.cardId, effect.id)
+        else source.reviveOnDestroyUsedTurn = state.turn
+    }
     if (effect) noteCoverage(effect, "reviveOnDestroy")
     stayOnFieldRevived(state, ownerPid, inst, action.rested)
     log(
@@ -1206,6 +1210,14 @@ function tryReviveOnDestroy(
             log(state, `${player.name}は${getCard(inst.cardId).name}のコストとして自分のバーストを破棄した。`)
             return true
         }
+        // BSC30-012サトリモンキLv3：「相手のバースト1つを破棄できる。そうしたとき〜残る」。
+        // 破棄は通常の破棄処理（破棄されないバーストは支払い不可＝残らない。破棄の誘発も通常どおり）
+        if (effect.cost?.discardOpponentBurst) {
+            const oppPid = opponentOf(ownerPid)
+            if (!canDiscardBurstOf(state, oppPid, ownerPid)) return false
+            discardBurstOf(state, oppPid, getCard(inst.cardId).name, ownerPid, undefined, inst)
+            return state.players[oppPid].burst === null
+        }
         // BS14-064レボルシング・ゼヨンLv2：「自分のネクサス1つを疲労させることで」。
         // 相手のconstraintで疲労させられない間は支払い不可＝不発（canExhaustNexus）。
         // 疲労させる1つは持ち主が選ぶ（対話モードかつ候補2つ以上。2026-11-05 ユーザー確認）。非対話はコア最少（元の簡略化）
@@ -1525,6 +1537,7 @@ function tryReviveOnDestroy(
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
+        if (cost.discardOpponentBurst) return canDiscardBurstOf(state, opponentOf(ownerPid), ownerPid) ? null : "破棄できる相手のバーストがない"
         if (cost.opponentHandDiscardRandomOne) {
             const oppPid = opponentOf(ownerPid)
             return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
@@ -1574,16 +1587,23 @@ function tryReviveOnDestroy(
         return true
     }
 
-    // oncePerTurn（BS06暴かれた墓石Lv2）：発生源（sourceInst）が同一ターンに既に復活を成立させていたら不発
+    // oncePerTurn（BS06暴かれた墓石Lv2）：発生源（sourceInst）が同一ターンに既に復活を成立させていたら不発。
+    // onceScope: "name"（BS43-X05・Q7062）：同名カードの別個体も含めてターンに1回
     const oncePerTurnBlocked = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         sourceInst: CardInstance,
-    ): boolean => effect.oncePerTurn === true && sourceInst.reviveOnDestroyUsedTurn === state.turn
+    ): boolean => {
+        if (effect.oncePerTurn !== true) return false
+        if (effect.onceScope === "name") return isOnceNameUsed(state, ownerPid, sourceInst.cardId, effect.id)
+        return sourceInst.reviveOnDestroyUsedTurn === state.turn
+    }
     const markOncePerTurn = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         sourceInst: CardInstance,
     ): void => {
-        if (effect.oncePerTurn) sourceInst.reviveOnDestroyUsedTurn = state.turn
+        if (!effect.oncePerTurn) return
+        if (effect.onceScope === "name") markOnceNameUsed(state, ownerPid, sourceInst.cardId, effect.id)
+        else sourceInst.reviveOnDestroyUsedTurn = state.turn
     }
 
     // 復活時の状態反映：{rested}は場に留まったまま状態を変更、{toHand}は場から除去して手札へ戻す

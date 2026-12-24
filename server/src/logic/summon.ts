@@ -18,6 +18,7 @@ import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, sum
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, type EffectUltimateSummonTollChoice } from "./effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
+import type { SummonEffectRef } from "../types/summonEffectRef"
 import { heldEffectId, holdDerived, takeCostItems } from "./derivedSettle"
 import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -25,7 +26,7 @@ import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
-import { opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, ownBraveSummonedHandKourinItems, ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
+import { opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, opponentEffectSpiritSummonedHandMagicItems, ownBraveSummonedHandKourinItems, ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../shared/cost"
 import { askSummonMillCount } from "./summonMillCost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
@@ -281,7 +282,7 @@ function summonedByEffect(inst: CardInstance): boolean {
     return !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")
 }
 
-export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean, exhaust?: SummonExhaustAnswer, oppFreeSummonChecked?: boolean): void {
+export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean, exhaust?: SummonExhaustAnswer, oppFreeSummonChecked?: boolean, takeover?: SummonEffectRef): void {
     if (state.winner) return
     if (summonedByEffect(inst) && inst.summonedByEffectActor === undefined) inst.summonedByEffectActor = state.currentEffectSource?.pid ?? pid
     if (state.summonBatch) {
@@ -301,6 +302,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                     actorPid: pid,
                     action: {
                         type: "summonSequence",
+                        ...(takeover !== undefined ? { takeover } : {}),
                         ...(byFushi ? { byFushi: true as const } : {}),
                         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                         ...(bySokuAction === true ? { bySokuAction: true as const } : {}),
@@ -318,6 +320,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 疲労状態で召喚するかを聞き、選んだら「そうしたとき」を解決する（召喚時効果を集める前。【神速】の追加 action と同じ段）
     const sequence = (answer: SummonExhaustAnswer): Extract<EffectAction, { type: "summonSequence" }> => ({
         type: "summonSequence",
+        ...(takeover !== undefined ? { takeover } : {}),
         ...(byFushi ? { byFushi: true as const } : {}),
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(bySokuAction === true ? { bySokuAction: true as const } : {}),
@@ -336,7 +339,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                 noteCoverage(sokuEntry, "keyword")
                 resolveAction(state, pid, inst, sokuEntry.action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
                 if (state.pendingChoice) {
-                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", exhaust: "settled" as const, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
+                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(takeover !== undefined ? { takeover } : {}), exhaust: "settled" as const, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
                     return
                 }
             }
@@ -350,7 +353,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                 noteCoverage(flashEntry, "flashSummonFromHand")
                 resolveAction(state, pid, inst, flashEntry.then, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
                 if (state.pendingChoice) {
-                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", exhaust: "settled" as const, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
+                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(takeover !== undefined ? { takeover } : {}), exhaust: "settled" as const, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
                     return
                 }
             }
@@ -391,6 +394,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                         actorPid: pid,
                         action: {
                             type: "summonSequence",
+                            ...(takeover !== undefined ? { takeover } : {}),
                             exhaust: "settled" as const,
                             oppFreeSummonChecked: true as const,
                             ...(savedFromHand === true ? { fromHand: true as const } : {}),
@@ -417,6 +421,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}),
         includeGrantedInItems: holdId !== undefined,
+        ...(takeover !== undefined ? { takeover } : {}),
     })
     if (collected === null) return
     const { checks, summoningPaid } = collected
@@ -456,7 +461,7 @@ export function collectSummonTriggerItems(
     pid: PlayerId,
     inst: CardInstance,
     items: CollectedTrigger[],
-    opts?: { byFushi?: boolean; paidWithSoulCore?: boolean; paidOriginalCost?: boolean; includeGrantedInItems?: boolean },
+    opts?: { byFushi?: boolean; paidWithSoulCore?: boolean; paidOriginalCost?: boolean; includeGrantedInItems?: boolean; takeover?: SummonEffectRef },
 ): { checks: EventBurstCheck[]; summoningPaid: boolean } | null {
     const byFushi = opts?.byFushi === true
     const paidWithSoulCore = opts?.paidWithSoulCore
@@ -496,6 +501,16 @@ export function collectSummonTriggerItems(
             run: () => fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost),
         })
     } else if (inst.noOnSummon !== true) fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost)
+    const takeover = opts?.takeover
+    if (takeover !== undefined) {
+        items.push({
+            key: `${pid}:${inst.cardId}:takeover`,
+            label: `${player.name}の${getCard(inst.cardId).name}（無効にして発揮する『召喚時』）`,
+            skip: () => !isOnFieldAnyZone(player, inst.instanceId) || inst.waiting !== undefined,
+            frame: { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", triggerOnly: true, takeover, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) } },
+            run: () => fireSummonTrigger(state, pid, inst, false, undefined, false, paidWithSoulCore, paidOriginalCost, false, takeover),
+        })
+    }
     const checks: EventBurstCheck[] = []
     // ⚠️ こちらは **spirits だけ**でよい：下で発火させる fieldEvent は
     // 「自分の**スピリット**が召喚されたとき」（BS08海底に眠りし古代都市など）なので、
@@ -573,6 +588,10 @@ export function collectSummonTriggerItems(
         // 召喚された個体はバースト判定の引数（info）で運び、state の一時欄に置かない（原則3）
         const effectActorPid = state.currentEffectSource?.pid ?? pid
         const summonedByEffectId = state.currentEffectSource?.effectId
+        // 相手の効果でスピリットが召喚されたとき、手札の無償使用マジック（BS43-090-1）も『召喚時』と同じ列に並ぶ（Q25554）
+        if (getCard(inst.cardId).type === "spirit" && inst.summonedBy !== "soku" && inst.summonedBy !== "soulSoku") {
+            items.push(...opponentEffectSpiritSummonedHandMagicItems(state, opponentOf(effectActorPid)))
+        }
         checks.push({
             pid: opponentOf(effectActorPid),
             event: "opponentEffectSummoned",
@@ -704,6 +723,7 @@ export function summonFreeFromHandIndex(
         zone?: "hand" | "tegamoto" // F9：手元からの効果召喚（summonFreeFromTegamotoIndex）。手札からの召喚として扱わない
         then?: EffectAction // 召喚成立後に続けて解決する効果（BS33-020）
         thenTargetInstanceId?: string // then へ渡すイベント対象ID（BSC23-CP02）
+        takeover?: SummonEffectRef // 相手から引き取った『召喚時』効果を、召喚した個体の召喚時効果として発揮する（P17-17）
         millDeckCount?: number // F12：選択待ちで確定・破棄済みのデッキ破棄枚数
         asPaidOriginalCost?: true // 無償召喚を「本来のコストを支払ったものとして」扱う（BS36-X01・Q5935）
     },
@@ -745,6 +765,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.surchargeBatch ? { surchargeBatch: true as const } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
         ...(opts?.then !== undefined ? { then: opts.then } : {}),
+        ...(opts?.takeover !== undefined ? { takeover: opts.takeover } : {}),
         ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
         ...(opts?.placeCores !== undefined ? { placeCores: opts.placeCores } : {}),
         ...(opts?.placeSoulCore ? { placeSoulCore: true as const } : {}),
@@ -810,6 +831,7 @@ export function summonFreeFromHandIndex(
             ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
             ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
             payCost: true as const,
+            ...(opts?.takeover !== undefined ? { takeover: opts.takeover } : {}),
             ...(opts?.payRequirement ? { payRequirement: opts.payRequirement } : {}),
             ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
             ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
@@ -882,6 +904,7 @@ export function summonFreeFromHandIndex(
                 ...(opts?.sourceKeep !== undefined ? { sourceKeep: opts.sourceKeep } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
         ...(opts?.then !== undefined ? { then: opts.then } : {}),
+        ...(opts?.takeover !== undefined ? { takeover: opts.takeover } : {}),
         ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
         ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
     }
@@ -956,7 +979,7 @@ export function summonFreeFromHandIndex(
     // skipOnSummon は召喚されたスピリット自身の召喚時効果だけを止める（inst.noOnSummon を fireSummonSequence が読む）。
     // ほかのカードの「召喚されたとき」・トラッシュからの戻りは通常どおり出す（2026-11-08 ユーザー確認。旧：2026-08-17 は全部止めていた）
     const paidWithSoulCore = opts?.payCost === true && (opts.paidWithSoulCore === true || opts.paySources?.some((s) => s.includeSoulCore === true) === true)
-    const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}), ...(soulTrashed ? { soulCoreTrashed: true as const } : {}), ...(paidOriginalCost ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }
+    const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const, ...(opts?.takeover !== undefined ? { takeover: opts.takeover } : {}), ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}), ...(soulTrashed ? { soulCoreTrashed: true as const } : {}), ...(paidOriginalCost ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }
     if (opts?.then && !state.winner) {
         const thenFrame = {
             kind: "action" as const,
@@ -976,7 +999,7 @@ export function summonFreeFromHandIndex(
             resolveAction(state, owner, inst, opts.then, opts.thenTargetInstanceId, card.colors, card.type, undefined, undefined, card.cardId, undefined, undefined, inst.instanceId)
             if (!state.winner) {
                 if (state.pendingChoice) pushResumeFrames(state, [seqFrame])
-                else fireSummonSequence(state, owner, inst, false, paidWithSoulCore, undefined, soulTrashed, undefined, paidOriginalCost)
+                else fireSummonSequence(state, owner, inst, false, paidWithSoulCore, undefined, soulTrashed, undefined, paidOriginalCost, undefined, undefined, opts?.takeover)
             }
         }
         return
@@ -984,7 +1007,7 @@ export function summonFreeFromHandIndex(
     if (state.pendingChoice) {
         pushResumeFrames(state, [seqFrame])
     } else {
-        fireSummonSequence(state, owner, inst, false, paidWithSoulCore, undefined, soulTrashed, undefined, paidOriginalCost)
+        fireSummonSequence(state, owner, inst, false, paidWithSoulCore, undefined, soulTrashed, undefined, paidOriginalCost, undefined, undefined, opts?.takeover)
     }
 }
 
@@ -1331,7 +1354,11 @@ export function summonFreeFromKourinOrigin(
 ): "done" | "pending" | "failed" {
     const player = state.players[owner]
     const host = battlers(player).find((s) => s.instanceId === hostInstanceId)
-    if (!host || !(host.kourinOrigins ?? []).includes(cardId)) return "failed"
+    // 置くコアの選択でホストのコアをすべて使ってホストが消滅した再開（progress.placeCores あり）では、
+    // ホストごとトラッシュへ移った直後の煌臨元カードを取り出して召喚を完了させる（BS43-X03 Q7038）
+    const fromHost = host !== undefined && (host.kourinOrigins ?? []).includes(cardId)
+    const fromTrashAfterDeplete = !fromHost && progress.placeCores !== undefined && player.trashCards.lastIndexOf(cardId) >= 0
+    if (!fromHost && !fromTrashAfterDeplete) return "failed"
     const denial = summonDenial(state, { pid: owner, cardId, from: "kourinOrigin", cause: "effect" })
     if (denial) {
         log(state, `${sourceName}：${denial}：${getCard(cardId).name}を召喚できなかった。`)
@@ -1355,10 +1382,15 @@ export function summonFreeFromKourinOrigin(
         return "failed"
     }
     // 下から抜けてから場へ出す
-    const origins = host.kourinOrigins!
-    const idx = progress.originIndex !== undefined && origins[progress.originIndex] === cardId ? progress.originIndex : origins.indexOf(cardId)
-    origins.splice(idx, 1)
-    if (origins.length === 0) delete host.kourinOrigins
+    if (fromHost) {
+        const origins = host.kourinOrigins!
+        const idx = progress.originIndex !== undefined && origins[progress.originIndex] === cardId ? progress.originIndex : origins.indexOf(cardId)
+        origins.splice(idx, 1)
+        if (origins.length === 0) delete host.kourinOrigins
+    } else {
+        // 召喚はトラッシュへ移る前から始まっているので、トラッシュで効果を受けない保護は掛からない
+        takeFromTrash(state, owner, player.trashCards.lastIndexOf(cardId), "rule")
+    }
     refreshLevelAsOverrides(state)
     const paid = payFreeSummonSurchargeKeeping(state, owner, card, false, maintain - (progress.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player) ? 1 : 0))
     const placedFromField = paid?.placedFromField ?? 0

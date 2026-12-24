@@ -229,7 +229,7 @@ export function placeCoresPoolCandidates(
 ): CardInstance[] | typeof SELF_REQUIRED {
     const { state, owner, self } = ctx
     const player = state.players[owner]
-    const pool = action.anyField ? [...battlers(player), ...player.field.nexuses] : action.anySide ? [...player.field.spirits, ...state.players[opponentOf(owner)].field.spirits] : action.to === "spirit" ? fieldCandidates(player, action.filter) : player.field.nexuses
+    const pool = action.anyField ? [...battlers(player), ...player.field.nexuses] : action.anySide ? (action.to === "nexus" ? [...player.field.nexuses, ...state.players[opponentOf(owner)].field.nexuses] : [...player.field.spirits, ...state.players[opponentOf(owner)].field.spirits]) : action.to === "spirit" ? fieldCandidates(player, action.filter) : player.field.nexuses
     const resolvedFilter = normalizeFilter(ctx, action)
     if (resolvedFilter === SELF_REQUIRED) return SELF_REQUIRED
     return pool.filter((inst) => matchesTarget(state, owner, inst, resolvedFilter, self?.instanceId) && !coreIntakeRefused(inst, self?.instanceId))
@@ -388,7 +388,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
 }
 
 // BS24-013（kind:"voidCoreRedirect"）：コアを置く側から見た相手が、効果でボイドからコアを置くとき、
-// 置き先をこのスピリット（または to:"ownLife" なら持ち主のライフ：BS42-052）に差し替える。
+// 置き先をこのスピリット／このネクサス（BS43-081。または to:"ownLife" なら持ち主のライフ：BS42-052）に差し替える。
 // 変更であって防止ではないので、コアを置く側の耐性・【重装甲】は絡まない（Q4652・Q6748）
 function voidCoreRedirectTotal(ctx: ActionCtx, action: PlaceCoresAction): number {
     const { state, owner, self, srcType } = ctx
@@ -426,7 +426,7 @@ function voidCoreRedirectTotal(ctx: ActionCtx, action: PlaceCoresAction): number
 function voidCoreRedirectAction(ctx: ActionCtx, action: PlaceCoresAction): PlaceCoresAction | null {
     const { state, owner } = ctx
     const foePid = opponentOf(owner)
-    for (const inst of battlers(state.players[foePid])) {
+    for (const inst of [...battlers(state.players[foePid]), ...state.players[foePid].field.nexuses]) {
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "voidCoreRedirect") continue
             if (!entryActive(state, foePid, inst, effect, currentLevel(inst).level)) continue
@@ -443,7 +443,7 @@ function voidCoreRedirectAction(ctx: ActionCtx, action: PlaceCoresAction): Place
                 return { ...rest, to: "life", count: total, redirectLifePid: foePid }
             }
             const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, targets: _tg, ...rest } = action
-            return { ...rest, to: "spirit", anySide: true, filter: { onlyInstanceId: inst.instanceId }, target: "one" }
+            return { ...rest, to: getCard(inst.cardId).type === "nexus" ? "nexus" : "spirit", anySide: true, filter: { onlyInstanceId: inst.instanceId }, target: "one" }
         }
     }
     return null
@@ -563,7 +563,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             // 自身のコアを動かす（from:"self"）ときは、自身への移動は何も起こらないので候補から外す
             const open = candidates.filter((c) => !action.excludeIds?.includes(c.instanceId) && !(action.from === "self" && c === self))
             // バースト等が渡すきっかけの対象（相手のアタッカー・破壊済みの個体）は自分の置き先の指定ではないので無視する
-            const givenTarget = targetInstanceId && [...(action.anyField ? battlers(player) : fieldCandidates(player, action.filter)), ...player.field.nexuses, ...(action.anySide ? state.players[opponentOf(owner)].field.spirits : [])].some((c) => c.instanceId === targetInstanceId) ? targetInstanceId : undefined
+            const givenTarget = targetInstanceId && [...(action.anyField ? battlers(player) : fieldCandidates(player, action.filter)), ...player.field.nexuses, ...(action.anySide ? (action.to === "nexus" ? state.players[opponentOf(owner)].field.nexuses : state.players[opponentOf(owner)].field.spirits) : [])].some((c) => c.instanceId === targetInstanceId) ? targetInstanceId : undefined
             if (givenTarget) {
                 const found = open.find((c) => c.instanceId === givenTarget)
                 if (!found) {

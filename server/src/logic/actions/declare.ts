@@ -2,6 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { getAllFamilies, requestChoice } from "../EffectModules"
 import { cardNameIs, instBaseCost, instColors } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -47,34 +48,43 @@ function cardValuesOf(what: DeclareAction["what"], cardId: string): Value[] {
     return [card.cost]
 }
 
-// 系統の自由指定（from/options なし）：自分の全カードに含まれるブレイヴの系統を多い順に先頭へ並べ、
-// 先頭最大8個を leadOptions として渡す（どの場所にあるかは混ぜて数えるため非公開情報は漏れない）
-function orderFamiliesByOwnBraves(state: GameState, pid: PlayerId, all: string[]): { ordered: string[]; leadOptions: number } {
+// 系統の自由指定（from/options なし）：action.lead の指定に従い、自分の場のスピリットの系統または
+// 自分の全カードに含まれるブレイヴの系統を多い順に先頭へ並べ、先頭最大8個を leadOptions として渡す
+// （ownBraves はどの場所にあるかを混ぜて数えるため非公開情報は漏れない）
+function orderFamiliesForChoice(state: GameState, pid: PlayerId, all: string[], lead: "ownSpirits" | "ownBraves"): { ordered: string[]; leadOptions: number } {
     const p = state.players[pid]
-    const ownCardIds: string[] = [
-        ...p.deck,
-        ...p.hand,
-        ...p.tegamoto,
-        ...p.trashCards,
-        ...p.field.spirits.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
-        ...p.field.ultimates.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
-        ...p.field.nexuses.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
-        ...p.field.combinedBraves.map((i) => i.cardId),
-        ...p.field.magics.map((i) => i.cardId),
-        ...(p.burst !== null ? [p.burst] : []),
-        ...(state.revealedCards?.pid === pid ? state.revealedCards.cardIds : []),
-    ]
     const counts = new Map<string, number>()
-    for (const id of ownCardIds) {
-        const card = getCard(id)
-        if (card.type !== "brave") continue
-        for (const f of card.family) counts.set(f, (counts.get(f) ?? 0) + 1)
+    if (lead === "ownSpirits") {
+        for (const inst of p.field.spirits) {
+            for (const f of getCard(inst.cardId).family) counts.set(f, (counts.get(f) ?? 0) + 1)
+        }
+    } else if (lead === "ownBraves") {
+        const ownCardIds: string[] = [
+            ...p.deck,
+            ...p.hand,
+            ...p.tegamoto,
+            ...p.trashCards,
+            ...p.field.spirits.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
+            ...p.field.ultimates.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
+            ...p.field.nexuses.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
+            ...p.field.combinedBraves.map((i) => i.cardId),
+            ...p.field.magics.map((i) => i.cardId),
+            ...(p.burst !== null ? [p.burst] : []),
+            ...(state.revealedCards?.pid === pid ? state.revealedCards.cardIds : []),
+        ]
+        for (const id of ownCardIds) {
+            const card = getCard(id)
+            if (card.type !== "brave") continue
+            for (const f of card.family) counts.set(f, (counts.get(f) ?? 0) + 1)
+        }
+    } else {
+        unknownCondition("declare.lead", lead)
     }
-    const braveFamilies = all
+    const leadFamilies = all
         .filter((f) => (counts.get(f) ?? 0) > 0)
         .sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
     const rest = all.filter((f) => (counts.get(f) ?? 0) === 0)
-    return { ordered: [...braveFamilies, ...rest], leadOptions: Math.min(braveFamilies.length, 8) }
+    return { ordered: [...leadFamilies, ...rest], leadOptions: Math.min(leadFamilies.length, 8) }
 }
 
 // 候補の中で pool に最も多く現れる値（同数は候補の並び順で先）。非対話（テスト・AI）の自動選択
@@ -165,7 +175,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
             const what = { color: "色", cardType: "カード種類", family: "系統", name: "カード名", level: "Lv", count: "枚数" }[action.what as string] ?? "コスト"
             const familyOrder =
                 action.what === "family" && !action.from && !action.options
-                    ? orderFamiliesByOwnBraves(state, next, candidates as string[])
+                    ? orderFamiliesForChoice(state, next, candidates as string[], action.lead)
                     : null
             requestChoice(
                 state,

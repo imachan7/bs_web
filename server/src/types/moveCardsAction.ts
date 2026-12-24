@@ -103,7 +103,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // pay は配置・使用の枝だけ（召喚の枝の "free" は召喚以外の枝に書けない）
     // random は手札→デッキ下の裏向きランダム戻し専用（BS42-X04-2）
     | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; pay?: never; random?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
-    | { from: "trash"; dest: "excluded"; keyword?: never; pay?: never; random?: never } // トラッシュのカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・Q5943〜Q5946）
+    | { from: "trash" | "hand" | "tegamoto"; dest: "excluded"; keyword?: never; pay?: never; random?: never } // トラッシュ/手札/手元のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2）
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "placeNexus"

@@ -372,6 +372,10 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "byOpponentSpirit": true,
         "filter": {
           "family": "詩姫"

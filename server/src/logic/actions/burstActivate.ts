@@ -2,7 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
-import { activateBurstCard, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst } from "../keywords/burst"
+import { activateBurstCard, burstCardIgnoresEffects, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst } from "../keywords/burst"
 import { withBurstColor } from "../fieldEventTriggers"
 import { sourceAtLevels } from "../levelRecheck"
 import { matchesPick } from "./revealAction"
@@ -46,9 +46,10 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
     // （pushResumeFrames は積んだ順に実行されるので、後から積んだ then が後になる）
     const runThen = (activatedCardId: string, trackId?: string): void => {
         if (action.then === undefined) return
-        // 起導の後続（「そのバースト発動後、〜」）は、発生源が場にいて発揮できるLvのときだけ（Q952・Q954）。
+        // 起導・煌起導の後続（「そのバースト発動後、〜」）は、発生源が場にいて発揮できるLvのときだけ（Q952・Q954）。
+        // 煌起導（BS43-039）は起導扱いしない（Q6948）ので via は付けないが、後続のLv判定は同じ。
         // バースト発動自体は止めない。選択待ちが残れば再開フレームに判定を添えて運ぶ
-        const guard = action.via === "kido" && action.thenLevels !== undefined ? (self ? { instanceId: self.instanceId, levels: action.thenLevels } : null) : undefined
+        const guard = action.thenLevels !== undefined ? (self ? { instanceId: self.instanceId, levels: action.thenLevels } : null) : undefined
         if (guard === null) {
             clearKidoBurstRemovedCount(state, trackId)
             return
@@ -127,6 +128,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
                         prompt: `${sourceName}：発動する相手のバーストを選んでください`,
                         candidates: [],
                         options: candidates.map((id) => getCard(id).name),
+                        optionCards: candidates.map((cardId) => ({ cardId, zone: "burst" as const })),
                         optional: true,
                         action,
                         selfInstanceId: self ? self.instanceId : null,
@@ -238,7 +240,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
     }
     const cardId = state.players[owner].burst
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は pay が値に置き換え済み
-    if (cardId === null || !getCard(cardId).effects.some((e) => e.kind === "burst") || !matchesPick(cardId, action.filter)) {
+    if (cardId === null || burstCardIgnoresEffects(cardId) || !getCard(cardId).effects.some((e) => e.kind === "burst") || !matchesPick(cardId, action.filter)) {
         log(state, `${sourceName}：発動できるバーストがなかった。`)
         return
     }

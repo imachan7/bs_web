@@ -6,8 +6,7 @@ import type {
     CardInstance,
     PlayerId,
     ResolvedTargetFilter,
-    SelfRelativeBpFilter,
-} from "../../server/src/type"
+    SelfRelativeBpFilter, EffectDef } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -16,6 +15,7 @@ import { instanceHasSoulCore } from "./soulCore"
 import { instIsKourin } from "./kourin"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { isImajinBrave } from "./imajin"
+import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
 import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
@@ -54,11 +54,21 @@ export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("
     return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
 }
 
-// アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節があるものだけ。
-// cost: { discardSelf: true } の手札使用効果はアクセルではない。場の個体（matchesTarget）と
+// アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節（【チェンジ】を除く）があるものだけ。
+// cost: { discardSelf: true } の手札使用効果や【チェンジ】はアクセルではない。場の個体（matchesTarget）と
 // ゾーンのカード（matchesPick）・手元置きの出来事（redirectUsedMagic）の判定はここ1か所
 export function cardHasAccel(cardData: CardData): boolean {
-    return cardData.effects.some((e) => e.kind === "handActivated" && "pay" in e.cost)
+    return cardData.effects.some((e) => e.kind === "handActivated" && "pay" in e.cost && e.action.type !== "change")
+}
+
+// 【チェンジ】の節か。コストを払って手札から使うが【アクセル】ではない（CB04 Q13063）
+export function isChangeEntry(e: EffectDef): boolean {
+    return e.kind === "handActivated" && e.action.type === "change"
+}
+
+// 【チェンジ】を持つカードか（SD42。CB04 Q13063：【アクセル】とは別枠）
+export function cardHasChange(cardData: CardData): boolean {
+    return cardData.effects.some(isChangeEntry)
 }
 
 // バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
@@ -80,6 +90,12 @@ export function battlePartnerMatchesKinds(inst: CardInstance, kinds?: ("spirit" 
 }
 
 // 対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める
+// 並びの中で最も高い（低い）コスト。扱われているコスト（合体・増減・alsoCost 込み）で見る。空なら undefined
+export function costEdge(pool: CardInstance[], highest: boolean): number | undefined {
+    const costs = pool.flatMap(instAllCosts)
+    return costs.length === 0 ? undefined : highest ? Math.max(...costs) : Math.min(...costs)
+}
+
 export function fieldCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
     const kinds = filterKinds(filter, player.id)
     return [...(kinds.includes("spirit") ? player.field.spirits : []), ...(kinds.includes("ultimate") ? player.field.ultimates : [])]
@@ -241,6 +257,7 @@ export function matchesTarget(
     if (filter.hasSoulCore !== undefined && instanceHasSoulCore(board, inst) !== filter.hasSoulCore) return false
     // 【煌臨中】/【煌臨中】ではない（F2。Q1041・Q1042）。判定は kourin.ts の instIsKourin のみ
     if (filter.kourin !== undefined && instIsKourin(inst) !== filter.kourin) return false
+    if (filter.onKourinFiredThisTurn !== undefined && (inst.onKourinFiredTurn === board.turn) !== filter.onKourinFiredThisTurn) return false
     // 真界放状態（26系《真界放》のLv2に現在いるか。コアの内訳は問わない）
     if (filter.shinkaiho !== undefined && instInShinkaihoState(inst) !== filter.shinkaiho) return false
     // 召喚経路（26系「【Fチェンジ】で召喚されているか」等。CardInstance.summonedByと突合。未記録の個体はどの値とも一致しない）
@@ -305,6 +322,16 @@ export function matchesTarget(
     if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return false
     if (filter.instanceIn !== undefined && !filter.instanceIn.includes(inst.instanceId)) return false
     if (filter.instanceIds !== undefined && !filter.instanceIds.includes(inst.instanceId)) return false
+    // highestCost／lowestCost（BS35-X06-3・BS38-059-1・BS43-060-1）：
+    // 同じ陣営の有効候補（破壊/消滅待機を除く）の扱われているコスト（合体・増減・alsoCost 込み）の最大値・最小値と一致するか
+    if (filter.highestCost || filter.lowestCost) {
+        const { highestCost: _hc, lowestCost: _lc, ...baseFilter } = filter
+        const pool = fieldCandidates(board.players[ownerPid], baseFilter).filter(
+            (s) => !isTrashWaiting(s) && matchesTarget(board, ownerPid, s, baseFilter, selfInstanceId),
+        )
+        const edge = costEdge(pool, filter.highestCost === true)
+        if (edge === undefined || !instAllCosts(inst).includes(edge)) return false
+    }
     return true
 }
 

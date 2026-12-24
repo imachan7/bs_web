@@ -3,6 +3,7 @@
 // 合体分離の公式回答 2026-12-08（#885）
 import type { GameState } from "../type"
 import { refreshLevelAsOverrides } from "./state/continuous"
+import { enforceCoreCaps } from "./coreCap"
 import { sweepLevelCostDepletion } from "./EffectModules"
 import { separateBravesLostCondition, separateBravesOverLimit } from "./braveConditionGate"
 
@@ -14,6 +15,8 @@ export function settleRuleProcessing(state: GameState): void {
     delete state.currentEffectSource
     try {
         refreshLevelAsOverrides(state)
+        enforceCoreCaps(state)
+        if (state.winner || state.pendingChoice) return
         sweepLevelCostDepletion(state)
         separateBravesLostCondition(state)
         separateBravesOverLimit(state)

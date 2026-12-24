@@ -3,6 +3,7 @@
 import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { GameAction } from "./gameAction"
+import type { SummonEffectRef } from "./summonEffectRef"
 import type { FieldEvent } from "./fieldEvent"
 
 // バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
@@ -23,7 +24,7 @@ export type PresentedHandCard = { cardId: string; count: number }
 export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
-    zone?: "hand" | "trash"
+    zone?: "hand" | "trash" | "tegamoto"
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
@@ -114,6 +115,7 @@ export type DeclaredBurst = {
     lifeDamagerId?: string
     members?: BurstDestroyedMember[]
     eventCount?: number // opponentHandAdded：増えた枚数。適用の直前に placeCores.countCounter:"burstEventCount" の count へ置き換える
+    maxEventCount?: number // opponentHandAdded：1度に増えた最大枚数（別々の効果で1枚ずつ増えた分は足さない Q7058。withBurstEventCount が burstEventCountAtLeast を真偽へ解決する）
     lifeReduced: number // 自分のライフ減少後バーストで減ったライフの数（それ以外・ignoreCondition は 0）。適用の直前に withLifeReducedCount で展開する（BS40-088）
     destroyedBp?: number // 破壊後バーストの出来事で破壊されたスピリットの BP（同時破壊は最大値）。destroyedMinBp を適用時に見るため値で運ぶ
     summonSourceType?: CardType // opponentSummonEffectResolved：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。適用の直前に if 条件へ解決する。F6）
@@ -150,6 +152,9 @@ export type CostPayDecline = {
 // requestChoice 経由でセットし、GameAction "resolveChoice" で消費される。
 // queue は、選択待ち中に中断された「同一トリガー内の残りエントリ」を直列化したもの
 // （fireTrigger / resolveMagic のエントリループが積む。selfInstanceId から self を復元して再開する）。
+// 選択肢に並べるカードの置き場（札の見出しに出す）
+export type OptionCardZone = "hand" | "trash" | "tegamoto" | "field" | "kourinOrigin" | "burst"
+
 export interface PendingChoice {
     pid: PlayerId // 選択するプレイヤー
     recordScope?: string
@@ -165,13 +170,14 @@ export interface PendingChoice {
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
     options?: string[] // kind:"option" のとき選択肢ラベル一覧（表示ラベル＝そのまま値として使う）
     leadOptions?: number // kind:"option" で候補が多いとき、最初に出す先頭の件数（残りは「ほかの候補から選ぶ」で絞り込み一覧に切り替える）。相手視点ではマスクする
-    optionCards?: { cardId: string; zone: "hand" | "trash" | "tegamoto" | "field" }[] // kind:"option" で置き場つきカード選択のとき、options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
+    optionCards?: { cardId: string; zone: OptionCardZone }[] // 選択肢がカードのときは必ず付ける（名前だけでは効果が分からない）。options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
     cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
     cardOwner?: PlayerId // kind:"card" のとき必須：ゾーンの持ち主（今回は常に pid 自身のゾーン＝pidと同値）
     cardIndices?: number[] // kind:"card" のとき必須：cardZone配列内の選択可能インデックス
     // （cardZone:"reveal" のときは GameState.revealedCards.cardIds のインデックス）
     cardIds?: string[] // cardZone:"deck" のとき cardIndices に対応するカード（viewFor が選ぶ本人の view にだけ付ける。相手には渡らない）
     orderPick?: { keys: string[]; cardIds: string[] } // デッキへ戻す順番の選択（#1784）。keys は instanceId か手札・公開ゾーン・デッキの位置を文字列にしたもの、cardIds は表示用で keys と同じ並び。この欄の有無が画面の並べ替え欄の唯一の合図で、答えは resolveChoice の order で1回に全部返す。cardIds が空文字のものは伏せたバーストで、画面は裏面と「バースト」の名前だけ出す。相手視点ではマスクする（手札・デッキの中身が漏れるため）
+    keepZonePick?: { handIndices: number[]; selectedHandIndices: number[]; tegamotoIndices: number[]; selectedTegamotoIndices: number[]; ownerPid: PlayerId } // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札（裏向き・カードIDは送らない Q7046）・手元を選ぶ欄。相手視点ではマスクする
     optional: boolean // true ならスキップ（選ばない）可
     selectedCardIndices?: number[] // kind:"card" のトグル選択で「いま選ばれている」手札のインデックス（cardIndices にも入れておき、もう一度選ぶと外れる。相手視点ではマスクする）
     selectedIds?: string[] // kind:"target" のトグル選択で「いま選ばれている」候補（クライアントが選択済みとして描く）。
@@ -202,7 +208,7 @@ export interface PendingChoice {
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
-        source: { from: "field"; instanceId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string }
+        source: { from: "field"; instanceId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string } | { from: "handKourin"; cardId: string; effectId: string } // handKourin＝手札のこのカードを《煌臨》で重ねて無効にする（BS43-RVX06-2。選択肢は重ねる先ごと）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
         soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
@@ -416,6 +422,15 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
+        spiritCoreToVoidTollIndex?: number // 疲労でなくスピリットのコアをボイドへ（blockCost spiritCoreToVoid。BS43-X02）。blockSpiritCoreToVoidTolls の何個目の支払いか
+    }
+    coreCapSoulPick?: {
+        // 継続効果 coreCap（【虚空域】BS43-X02）で上限を超えたスピリットに[ソウルコア]が乗っているとき、
+        // [ソウルコア]を残すかリザーブに置くかを持ち主に聞く待ち。**action は解決しない**。
+        // 回答後に超過コアをリザーブへ戻し、settleRuleProcessing の続きを実行する
+        ownerPid: PlayerId
+        instanceId: string
+        max: number
     }
     summonConditionExhaustPick?: {
         // 召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるかの選択待ち
@@ -430,6 +445,13 @@ export interface PendingChoice {
         // **action は解決しない**。承諾なら lifeTollPaid:true を付けて同じ召喚操作をやり直し、
         // 辞退なら手札に残したままコストを払わず終了する
         resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
+    }
+    summonTakeover?: {
+        // 相手の『召喚時』効果を手札のカードで引き取るかの確認待ち（P17-17。logic/summonEffectTakeover.ts）。
+        // **action は解決しない**。断ったら original（止めていた元の効果）をそのまま解決する
+        cardId: string
+        ref: SummonEffectRef
+        original: Extract<ResumeFrame, { kind: "action" }>
     }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
@@ -851,7 +873,7 @@ export type ResumeFrame =
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先
               thenDrawFixed?: number // destroy.thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」。BS14-010）
-              addToSelf?: { bp?: number; symbols: SymbolMark[]; selfInstanceId: string } // destroy.addToSelf（bp は "bpAndSymbols" のときだけ）：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
+              addToSelf?: { bp?: number; symbols: (SymbolMark | { anyOf: Color[] })[]; selfInstanceId: string } // destroy.addToSelf（bp は "bpAndSymbols" のときだけ）：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
           }
       }
     | {
@@ -975,6 +997,7 @@ export type ResumeFrame =
           queue: string[] // これから召喚する影武者の cardId（handIndex は持たず使う直前に引き直す）
           currentTargetId?: string // 直前に召喚したスピリットの instanceId（次の影武者の条件判定と最終的な付け替え先）
           beforeSpiritIds?: string[] // 直前の召喚前の holder の field.spirits の instanceId 一覧
+          kourinSource?: { instanceId: string; effectId: string } // 【煌空蝉】（summonFrom:"kourinOrigin"）の発生源。召喚後も Lv2 以上で有効かを判定する（Q7038）
           effectId?: string
           burst?: { pid: PlayerId; cardId: string }
           flashEffect?: true
@@ -996,6 +1019,7 @@ export type KagemushaResume = {
     stage: "choose" | "addMore" | "order" | "freePay"
     fieldOptions?: { label: string; instanceId: string }[]
     handOptions?: { label: string; cardId: string }[]
+    kourinOptions?: { label: string; sourceInstanceId: string; effectId: string; cardId: string; originIndex: number }[]
     freePay?: {
         cardId: string
         nexusOptions: { label: string; instanceId: string }[]

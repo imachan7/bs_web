@@ -191,6 +191,7 @@ export function braveCombinableWithHost(board: Board, pid: PlayerId, host: CardI
 export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
     const c = activeConstraints(board, pid, host).find((c) => c.type === "combineLimit")
     const imajinLR = c !== undefined && c.type === "combineLimit" && c.imajinLeftAndRight === true
+    const imajinAndNormal = c !== undefined && c.type === "combineLimit" && c.imajinAndNormal === true
     // 異魔神と合体しているスピリットは他のブレイヴと合体できず、他ブレイヴと合体中も異魔神とは合体できない（Q577）。
     // ただし imajinLeftAndRight（BS38-RVX01）を持つホストは、異魔神ブレイヴ同士のみ左右1つずつ計2つまで合体できる（2026-12-20 ユーザー確認）
     const heldIds = (host.braveRefs ?? []).map((r) => r.instanceId)
@@ -198,16 +199,20 @@ export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInst
     const holdingImajin =
         heldIds.length > 0 &&
         board.players[pid].field.combinedBraves.some((b) => heldIds.includes(b.instanceId) && isImajinBrave(b.cardId))
-    if (heldIds.length > 0 && (incomingImajin || holdingImajin)) {
+    if (imajinAndNormal) {
+        if (incomingImajin && holdingImajin) return false
+    } else if (heldIds.length > 0 && (incomingImajin || holdingImajin)) {
         if (!imajinLR || !incomingImajin || !holdingImajin) return false
         if (hostAvailableImajinSlots(host).length === 0) return false
     }
     const n = braveSlotsUsed(board, pid, host)
-    const normalLimit = c && c.type === "combineLimit" && c.imajinLeftAndRight !== true ? c : undefined
+    const normalLimit = c && c.type === "combineLimit" && c.imajinLeftAndRight !== true && c.imajinAndNormal !== true ? c : undefined
     if (normalLimit && normalLimit.extraSlotSymbolless && n >= 1 && card(braveCardId).symbol.length > 0) return false
     let limit = combineLimitFor(board, pid, host)
     // imajinLeftAndRight の追加枠は異魔神ブレイヴ専用（通常ブレイヴ同士の2つ目には使えない）
     if (imajinLR && n >= 1 && !incomingImajin) limit -= 1
+    // imajinAndNormal は種類ごとに1つ。異魔神の枠が空いていても、異魔神でないブレイヴ同士の2つ目には使えない
+    if (imajinAndNormal && !incomingImajin && !holdingImajin) limit -= 1
     // braveColors 付きの上限（P14-X01）：2つ目以降の枠は、合体中のブレイヴも新しいブレイヴも指定色のときだけ（Q17918「いいえ、できません。」）
     if (normalLimit && normalLimit.braveColors !== undefined && n >= 1) {
         const ids = (host.braveRefs ?? []).map((r) => r.instanceId)

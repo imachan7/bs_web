@@ -24,6 +24,7 @@ export type ActivatedCondition =
     | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
     | { selfRested: true }
+    | { selfRefreshableByEffect: true } // 疲労状態で、効果で回復できるときだけ（BS43-033【煌飛翔】Q6926。判定は shared/rules/cantRefresh.ts の refreshByEffectDenial）
     | { summonedBy: string }
     | { braveBothSlots: TargetFilter }
 
@@ -79,6 +80,10 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "burstSetImmunity" // セットしているこのカードは一切の効果を受けない（BS43-071。Q7010・Q7012・Q7013・Q7015・Q7016）。判定は shared/rules/level.ts の isBurstSetImmune
+      }
+    | {
+          id: string
           kind: "triggerCounterSummon" // スピリット／ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（ブレイヴは直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
           keyword?: Keyword
           guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする
@@ -107,6 +112,7 @@ export type EffectDef =
     | {
           id: string
           kind: "handActivated" // 手札にあるこのカードを使う効果
+          keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【チェンジ】等。spiritHasLabeledKeyword が参照）
           timing: "flash" | "main" | "onOpponentMagicUse" // main＝自分のメインステップ・バトル外／onOpponentMagicUse＝相手がマジックを使用した効果発揮前の割り込み（BS37-X03）
           phase?: Phase // 指定時、このステップ中のみ使用できる
           turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）
@@ -201,7 +207,9 @@ export type EffectDef =
           soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）
-          window: { phase: Phase; turn: "own" | "opponent" | "both" }
+          window:
+              | { phase: Phase | "any"; turn: "own" | "opponent" | "both"; timing: "flash" | "stepStart" }
+              | { phase: "main"; turn: "own"; timing: "main" } // timing はフラッシュ／ステップ開始時（BS43-010）／メイン（P17-06）。phase:"any"＝ステップを問わない（『自分のターン』BS43-X01）。省略しない（#2007 u08）
           soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
           alsoFromTegamoto?: true // 手元からでも《煌臨》できる（F-R6。BS42-013-2）
       }
@@ -223,6 +231,13 @@ export type EffectDef =
           keyword?: Keyword // 【煌封印】のラベル
           levels: number[] | null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // 効果文のステップ（『自分のアタックステップ』）
+      }
+    | {
+          id: string
+          kind: "kourinSoulByHandDiscard" // このスピリットに《煌臨》でカードを重ねるとき、手札discardCount枚を破棄することで[ソウルコア]をトラッシュに置いたものとして扱える（BS43-002。トラッシュにあってもよい Q6876）。置く直前に持ち主が払い方を選ぶ（logic/keywords/kourin.ts の stackKourin）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // 効果文のステップ（『自分のアタックステップ』）
+          discardCount: number
       }
     | {
           id: string
@@ -259,6 +274,7 @@ export type EffectDef =
           id: string
           kind: "activated"
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
+          oncePerGameByKeyword?: Keyword // 「この効果はゲーム中に1回しか使えない」のキーワード単位・プレイヤーごとの回数制限（【EXドライブ】Q18059・Q18060）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ起動できる（BS40-X01。entryActive が判定）
@@ -334,6 +350,7 @@ export type EffectDef =
           kind: "kyoshuAlternativePayGrant"
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          forKeywords: ("kyoshu" | "daikyoshu" | "chokyoshu")[] // 代替できる効果名（【強襲】だけ／「効果名に『強襲』を含む」＝大・超も。Q7115）
           cost: EffectAction // 代替の支払い
           payLabel: string // 支払い方の選択肢に出す文言
       }
@@ -383,3 +400,4 @@ export type MagicCondition =
     | { ownUltimateCountAtLeast: number } // 自分のフィールドのアルティメット数がこれ以上のときのみ実行（指定するだけの節は対象を取る効果として数えられないので、使用の可否はここで見る）
     | { ownBurstSet: true } // 自分のバーストがセットされているときのみ実行（BS28-073・075・076。#910）
     | { ownAttackerBeforeBlockHasFamily: string } // ブロック宣言前のフラッシュで、指定系統を持つ自分のスピリットがアタックしているときのみ使用可（Q27609・Q1583）
+    | { ownTegamotoCostGroupCounts: { family: string; counts: number[] } } // 自分の手元に、異なるコストごとに指定系統のカードが counts 枚以上ずつ揃っているか（BS43-094）

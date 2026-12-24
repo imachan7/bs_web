@@ -14,6 +14,7 @@ import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
 import { magicEffectsOf, matchesTarget } from "../../../../shared/rules"
 import { kourinOriginPositioned } from "../../../../shared/rules/kourinOrigin"
+import { kourinOriginFlashMagicCandidates } from "../../../../shared/rules/kourinOriginMagic"
 import { ifCondMet } from "../ifCond"
 import { removeCoresKyokaBonus, removeCoresTargetCandidateCount } from "../actions/removeCores"
 import { countedAmount } from "../counted"
@@ -276,4 +277,10 @@ export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardDa
         if (prev === undefined) delete state.currentEffectSource
         else state.currentEffectSource = prev
     }
+}
+
+// 煌臨元のマジックを破棄して発揮する効果（BS43-057-3）で選べるカード。
+// いま発揮して効果を解決できるものだけ（対象が要るのに1体もいないマジックは候補に出さない）
+export function kourinOriginResolvableMagicCandidates(state: GameState, pid: PlayerId, source: CardInstance): string[] {
+    return kourinOriginFlashMagicCandidates(state, pid, source).filter((id) => !magicTargetMissing(state, pid, getCard(id), "flash"))
 }

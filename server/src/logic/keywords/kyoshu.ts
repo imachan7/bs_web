@@ -3,7 +3,7 @@ import { combinedGateOk, entryActive } from "../../../../shared/rules/effectStop
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard } from "../GameState"
-import { bravesOf, effectActiveAtLevel, battlers, hostKindOf, timedKeywords } from "../../../../shared/rules"
+import { bravesOf, countSymbols, effectActiveAtLevel, effectSources, battlers, hostKindOf, timedKeywords } from "../../../../shared/rules"
 import { continuousKeywordGrantCount } from "../EffectModules"
 
 // 持ち主のフィールドに kyoshuOnBlock（BS07蹴撃の戦場跡Lv2）が有効な発生源があるか。
@@ -66,12 +66,15 @@ export function setKyoshuUsed(state: GameState, self: CardInstance, keyword: Kyo
 export function kyoshuAlternativePays(
     state: GameState,
     ownerPid: PlayerId,
+    keyword: "kyoshu" | "daikyoshu" | "chokyoshu",
 ): { source: CardInstance; effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "kyoshuAlternativePayGrant" }> }[] {
     const out: ReturnType<typeof kyoshuAlternativePays> = []
     for (const source of battlers(state.players[ownerPid])) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "kyoshuAlternativePayGrant") continue
+            // 付与が対象にする効果名の範囲（BS43-RV028 は【超強襲】まで。Q7115）
+            if (!effect.forKeywords.includes(keyword)) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             const pt = effect.phaseTurn
             if (pt && (state.phase !== pt.phase || (pt.turn !== "both" && (pt.turn === "own") !== (state.turnPlayer === ownerPid)))) continue
@@ -80,4 +83,21 @@ export function kyoshuAlternativePays(
         }
     }
     return out
+}
+
+// このスピリットの【大強襲】で破棄する枚数への加算（kind:"daikyoshuMillBonus"。BS43-RV031-3）。
+// funsaiBonusTotal と同じく effectSources 経由で貸与にも対応する
+export function daikyoshuMillBonusTotal(state: GameState, ownerPid: PlayerId, spirit: CardInstance): number {
+    let total = 0
+    for (const source of effectSources(state, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "daikyoshuMillBonus") continue
+            if (source.instanceId !== spirit.instanceId) continue
+            if (!entryActive(state, ownerPid, source, effect, level)) continue
+            noteCoverage(effect, "daikyoshuMillBonus")
+            total += countSymbols(state.players[ownerPid], [effect.amountPerSymbolColor])
+        }
+    }
+    return total
 }
