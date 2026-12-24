@@ -73,3 +73,13 @@ export function handAccelUseDenial(board: Board, pid: PlayerId, cardData: CardDa
     }
     return null
 }
+
+// 【アクセル】1コスト以上支払い必須（kind:"accelNeedsCost"。BS43-018）。
+// 支払うコスト（軽減・コスト変更・無償化を反映した後）が0なら使えない。
+// 画面（handUsageOptions・trashAccelOptions）とサーバー（validateUseHandAbility・accelUse）の唯一の判定元
+export function accelNeedsCostDenial(cardData: CardData, effectiveCost: number): string | null {
+    const needs = cardData.effects.find((e) => e.kind === "accelNeedsCost")
+    if (!needs || effectiveCost >= 1) return null
+    noteCoverage(needs, "accelNeedsCost")
+    return "1コスト以上支払わなければ【アクセル】を使用できません"
+}

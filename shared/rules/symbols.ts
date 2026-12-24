@@ -16,18 +16,26 @@ import { spiritHasFamily } from "./keywordState"
 
 // ---- シンボル ----
 
-// 手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列。
-// BS37-060・061（Q6046・Q6047・Q6049・Q6050）：他のカード・自身の手元召喚の軽減やフィールドシンボル参照に含める
-export function tegamotoFieldSymbols(player: BoardPlayer): SymbolMark[] {
-    const syms: SymbolMark[] = []
+// 手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列（1シンボル＝満たせる色の集合）。
+// BS37-060・061（Q6046・Q6047・Q6049・Q6050）・BS43-062（alsoColors、Q6991・Q6992）：
+// 他のカード・自身の手元召喚の軽減やフィールドシンボル参照に含める
+export function tegamotoFieldSymbolUnits(player: BoardPlayer): SymbolMark[][] {
+    const units: SymbolMark[][] = []
     for (const cardId of player.tegamoto) {
         const data = card(cardId)
         const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
         if (!effect) continue
         noteCoverage(effect, "tegamotoSymbolAsField")
-        syms.push(...data.symbol)
+        const also = effect.alsoColors ?? []
+        for (const sym of data.symbol) {
+            units.push(also.length > 0 ? [...new Set<SymbolMark>([sym, ...also])] : [sym])
+        }
     }
-    return syms
+    return units
+}
+
+export function tegamotoFieldSymbols(player: BoardPlayer): SymbolMark[] {
+    return tegamotoFieldSymbolUnits(player).flat()
 }
 
 // 極は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
@@ -311,8 +319,9 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         }
         if (matched && !fixed && inst.timedExtraSymbols) count += inst.timedExtraSymbols
     }
-    for (const sym of tegamotoFieldSymbols(player)) {
-        if (colors.includes(sym)) count++
+    for (const unit of tegamotoFieldSymbolUnits(player)) {
+        if (skipGranted && unit.length > 1) continue
+        if (unit.some((sym) => colors.includes(sym))) count++
     }
     return count
 }
@@ -343,6 +352,9 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
         if (granted.length === 0 && ultimateAs.length === 0) continue
         units.push(...symbolUnitsForInstance(inst, forSummon, summonedCard))
     }
+    for (const unit of tegamotoFieldSymbolUnits(player)) {
+        if (unit.length > 1) units.push(unit)
+    }
     return units
 }
 
@@ -352,7 +364,10 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
 // 自分のフィールドのカードと、フィールドのものとして扱う手元のシンボル（tegamotoSymbolAsField）
 export function ownSymbolColorUnits(player: BoardPlayer): Color[][] {
     const units = symbolColorUnitsOf([...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses])
-    for (const sym of onlyColors(tegamotoFieldSymbols(player))) units.push([sym])
+    for (const unit of tegamotoFieldSymbolUnits(player)) {
+        const c = onlyColors(unit)
+        if (c.length > 0) units.push(c)
+    }
     return units
 }
 
