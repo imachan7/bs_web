@@ -1,5 +1,5 @@
 // カードを選んで動かす統合の器（旧 toHand／toDeck ほか「選ぶ＋送る」の type をここへ寄せる）
-import { handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { battlers } from "../../../../shared/rules/level"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { costSpendableField } from "../coreGate"
@@ -1337,6 +1337,44 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     const zonePid = action.side === "opponent" ? opp : owner
     const player = state.players[zonePid]
+    // random 指定（手札→デッキ下。BS42-X04-2）：内容を見ないで無作為に選びデッキの下へ戻す（自己耐性カードは公開して手札に残す）
+    if (!isSummonMove(action) && action.random === true && action.from === "hand" && action.dest === "deckBottom") {
+        const count = typeof action.count === "number" ? action.count : player.hand.length
+        if (count <= 0 || player.hand.length === 0) {
+            recordMoved(state, [])
+            if (player.hand.length === 0) log(state, `${sourceName}：${player.name}の手札がなかった。`)
+            return
+        }
+        const pool = player.hand.map((_, j) => j)
+        const pickedIdx: number[] = []
+        for (let i = 0; i < count && pool.length > 0; i++) {
+            const k = Math.floor(Math.random() * pool.length)
+            pickedIdx.push(pool.splice(k, 1)[0]!)
+        }
+        const movedIds: string[] = []
+        const revealedImmune: string[] = []
+        for (const pick of pickedIdx.sort((a, b) => b - a)) {
+            const cardId = player.hand[pick]
+            if (cardId === undefined) continue
+            if (zonePid !== owner && handCardSelfImmune(state, zonePid, cardId)) {
+                revealedImmune.push(cardId)
+                continue
+            }
+            player.hand.splice(pick, 1)
+            player.deck.push(cardId)
+            movedIds.push(cardId)
+        }
+        if (revealedImmune.length > 0) {
+            const names = revealedImmune.map((id) => getCard(id).name).join("・")
+            log(state, `${sourceName}：内容を見ないで選んだカード「${names}」は効果を受けないため公開して手札に残った。`)
+        }
+        recordMoved(state, movedIds)
+        if (movedIds.length > 0) {
+            log(state, `${sourceName}：${player.name}の手札${movedIds.length}枚を内容を見ないでデッキの下に戻した。`)
+            queueHandReduced(state, zonePid, movedIds.length)
+        }
+        return
+    }
     const zone = zoneOf(player, effectiveFrom(action))
     const picked: number[] = "picked" in action ? (action.picked ?? []) : []
     // 選び途中の位置を載せて入り直す。picked はそれ以外の枝だけの欄。summonOrPlace は
