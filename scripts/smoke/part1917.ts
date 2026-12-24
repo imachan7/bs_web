@@ -295,7 +295,7 @@ console.log("=== 4. BS42-034（e1 バースト【旋風：2】＋召喚 / e2 Lv2
     assert(handleAction(s4, "p2", { type: "block", instanceId: blocker4.instanceId }) !== null, "034-e2: 重疲労状態のスピリットでは払えない")
     heavy.heavyRested = false // 疲労状態に戻すと候補になる
     assert(handleAction(s4, "p2", { type: "block", instanceId: blocker4.instanceId }) === null, "034-e2: 疲労状態のスピリットを重疲労させてブロックできる")
-    assert(heavy.heavyRested, "034-e2: 疲労状態から重疲労になった")
+    assert(heavy.heavyRested === true, "034-e2: 疲労状態から重疲労になった")
 
     // 剣獣以外のアタックでは要らない
     const s5 = game("034-nonkenju")
@@ -528,7 +528,7 @@ console.log("=== 11. BS42-X06（e1 アタックステップ開始時 ソウル�
     const other = put(s, "p1", VANILLA, 1)
     s.players.p1.hand = [BLUE_KOURIN, BLUE_KOURIN]
     fireStepTriggers(s, "attack")
-    assert(s.players.p1.soulCore.zone === "trash", "X06-e1: 自分の[ソウルコア]をトラッシュに置く")
+    assert(s.players.p1.soulCore?.zone === "trash", "X06-e1: 自分の[ソウルコア]をトラッシュに置く")
 
     // 海賊以外のアタックでは出ない
     assert(handleAction(s, "p1", { type: "attack", instanceId: other.instanceId }) === null, "海賊以外アタック")
