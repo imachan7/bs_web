@@ -235,13 +235,12 @@ function hasLethalPotential(view: GameView, me: PlayerId, readyBattlers: CardIns
         const sym = instanceSymbolCount(b)
         const card = getCard(b.cardId)
         const canMultiAttack =
-            card.effects.some((e) => e.kind === "keyword" && e.keyword === "kyoshu") ||
+            spiritHasKeywordOrLabel(view, me, b, "kyoshu") ||
             card.effects.some((e) => e.kind === "triggered" && e.trigger === "onAttack" && anyNode(e.action, (x) => x.type === "refresh"))
         const maxSlots = canMultiAttack ? 1 + Math.max(1, nexusCount) : 1
         maxSymbols += (sym + 1) * maxSlots
         if (
             spiritHasKeywordOrLabel(view, me, b, "funsai") ||
-            card.effects.some((e) => e.kind === "keyword" && e.keyword === "funsai") ||
             card.effects.some((e) => e.kind === "triggered" && e.trigger === "onAttack" && anyNode(e.action, (x) => x.type === "discard" && x.from === "deck" && x.side === "opponent"))
         ) {
             hasMill = true

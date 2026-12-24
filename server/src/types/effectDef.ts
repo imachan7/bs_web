@@ -350,6 +350,7 @@ export type EffectDef =
           kind: "kyoshuAlternativePayGrant"
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          forKeywords: ("kyoshu" | "daikyoshu" | "chokyoshu")[] // 代替できる効果名（【強襲】だけ／「効果名に『強襲』を含む」＝大・超も。Q7115）
           cost: EffectAction // 代替の支払い
           payLabel: string // 支払い方の選択肢に出す文言
       }
