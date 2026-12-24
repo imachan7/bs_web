@@ -789,7 +789,7 @@ function returnAllTargetsToHand(
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) return false
                 if (isResisted(state, pid, s, attemptOf(ctx, "bounce", "area"))) return false
                 return true
-            })) list.push({ pid, s, instanceId: s.instanceId })
+            }, filter)) list.push({ pid, s, instanceId: s.instanceId })
         }
         const settled = settleList(ctx, source, list, attemptOf(ctx, "bounce", "area"))
         if (settled === null) return
@@ -870,8 +870,8 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeBurst && !ordered.includes(burstId)) {
             const burstCardId = state.players[targetPid].burst
             if (burstCardId !== null) {
-                if (targetPid !== owner && burstCardIgnoresEffects(burstCardId)) {
-                    if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバーストは相手の効果を受けないためデッキの下に戻らなかった。`)
+                if (burstCardIgnoresEffects(burstCardId)) {
+                    if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバースト「${getCard(burstCardId).name}」は効果を受けないためデッキの下に戻らなかった。`)
                 } else {
                     remainingIds.push(burstId)
                 }

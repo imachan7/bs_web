@@ -2,7 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
-import { activateBurstCard, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst } from "../keywords/burst"
+import { activateBurstCard, burstCardIgnoresEffects, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst } from "../keywords/burst"
 import { withBurstColor } from "../fieldEventTriggers"
 import { sourceAtLevels } from "../levelRecheck"
 import { matchesPick } from "./revealAction"
@@ -238,7 +238,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
     }
     const cardId = state.players[owner].burst
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は pay が値に置き換え済み
-    if (cardId === null || !getCard(cardId).effects.some((e) => e.kind === "burst") || !matchesPick(cardId, action.filter)) {
+    if (cardId === null || burstCardIgnoresEffects(cardId) || !getCard(cardId).effects.some((e) => e.kind === "burst") || !matchesPick(cardId, action.filter)) {
         log(state, `${sourceName}：発動できるバーストがなかった。`)
         return
     }

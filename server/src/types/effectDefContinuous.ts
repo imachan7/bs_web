@@ -1256,6 +1256,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "lifeLossReveal" // 相手によって自分のライフが減るとき、デッキ上1枚をオープンし、pick に合えば自分のライフは減らない。オープンしたカードは手札に加える（BS43-086-2。Q22840：重複しない）
+          levels: number[]
+          pick: CardPick
+          noStack: true
+      }
+    | {
+          id: string
           kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
           alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
       }
