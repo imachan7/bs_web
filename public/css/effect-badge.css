@@ -104,6 +104,28 @@
     border: 1px solid #9fd2ff;
 }
 
+/* 《煌臨》：赤いギザギザの札。条件は右に続く黒い帯に黄色で書く */
+.kwb-kourin {
+    position: relative;
+    z-index: 0;
+    color: #fff;
+    padding: 0 .55em;
+    text-shadow: 0 0 2px #5a0006, 0 1px 1px #5a0006;
+}
+.kwb-kourin::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -.12em 0;
+    background: linear-gradient(#f0343c, #b80d18);
+    clip-path: polygon(0 22%, 9% 12%, 14% 0, 28% 9%, 42% 0, 56% 9%, 70% 0, 84% 10%, 93% 2%, 95% 20%, 100% 34%, 95% 50%, 100% 66%, 95% 80%, 94% 98%, 84% 90%, 70% 100%, 56% 91%, 42% 100%, 28% 91%, 14% 100%, 9% 88%, 0 78%, 6% 64%, 0 50%, 6% 36%);
+}
+.kwb-kourin-cond {
+    background: #000;
+    color: #ffe100;
+    border: 1px solid #5c5c5c;
+}
+
 /* 【アクセル】の軽減シンボル（文字と同じ高さで並べる） */
 .effect-sym {
     width: 1.15em;

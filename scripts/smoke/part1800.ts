@@ -97,4 +97,16 @@ console.log("=== 4. 【アクセル】は札・コスト・軽減シンボルに
     assert(left.length === 0, `文字のまま残るカードは無い（${left.map((c) => c.cardId).join()}）`)
 }
 
+console.log("=== 《》で書かれる《煌臨》《封印》系 ===")
+{
+    const shape = (t: string) => effectLineSegments(t).flat().map((x) => (x.badge !== undefined ? `<${x.badge}:${x.text}>` : x.text)).join("")
+    assert(shape("フラッシュ《煌臨：赤＆コスト5以上》『お互い") === "フラッシュ<kourin:煌臨><kourin-cond:赤＆コスト5以上>『お互い", "《煌臨：条件》は札と条件の2つ")
+    assert(shape("《煌臨》を持つ") === "<kourin:煌臨>を持つ", "条件の無い《煌臨》は札だけ")
+    assert(shape("【煌臨中】Lv2") === "<keyword:煌臨中>Lv2", "【煌臨中】はふつうの札")
+    assert(shape("《封印時》Lv1") === "<seal:封印時>Lv1" && shape("《封印中》") === "<seal:封印中>", "《封印時》《封印中》は封印の札")
+    assert(shape("《赤シンボル》を《コスト3以上＆Lv1以上》にできる") === "《赤シンボル》を《コスト3以上＆Lv1以上》にできる", "ほかの《》は文字のまま")
+    const left = loadAllCards().filter((c) => /《(煌臨|[^》]*封印)/.test(effectLineSegments(c.effect ?? "").flat().filter((x) => x.badge === undefined).map((x) => x.text).join("")))
+    assert(left.length === 0, `全カードで文字のまま残る《煌臨》《封印》は無い（${left.map((c) => c.cardId).join()}）`)
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1800）")
