@@ -118,3 +118,5 @@
 - 029・031 の「歌マジックがN枚以上あるとき」は、条件を書く `condition` の型に枚数条件が無いため、同文面の BSC28-025-e2 と同じ `if` の形で書いた
 - 004 の「自分のネクサスを戻したとき」は、戻した側を記録する軸が無いため `chooseActionMode viableOnly` の2択で書いた。自分のネクサスと相手のネクサスの両方があるとき、どちらを戻すかの選択として出る
 - 013 の「デッキの上か下」は `chooseActionMode viableOnly` の2択で書いた
+
+- **F31-10 は足さなかった**（実装 2026-12-25）：CP02 は `triggered onDestroy`＋`pay`（`placeCores` トラッシュ→リザーブ）→`remainOnFieldSelf` で書けた

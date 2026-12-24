@@ -60,7 +60,7 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToSelf } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToSelf, runReviveThen } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -451,7 +451,7 @@ export function applyReviveConfirm(
     if (!inst) return // 確認を出したあとに場から居なくなっていたら何もしない
     // 保留したときと同じ判定経路を、対象のエントリだけに絞って**確定モード**で通す
     // （forced 指定時は optional の保留分岐に入らない）。コストが払えない等で成立しなければ破壊する
-    if (!tryReviveOnDestroy(state, entry.pid, inst, entry.context, { effectId: entry.effectId, skipConfirm: true })) {
+    if (!tryReviveOnDestroy(state, entry.pid, inst, entry.context, { effectId: entry.effectId, skipConfirm: true, ...(entry.sourceInstanceId !== undefined ? { sourceInstanceId: entry.sourceInstanceId } : {}) })) {
         log(state, `${getCard(inst.cardId).name}：条件を満たさないため発動しなかった。`)
         declineReviveConfirm(state, entry)
         return
@@ -558,7 +558,7 @@ export function finishReviveAfterSummon(
         state,
         `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で破壊される代わりに${action.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った。`,
     )
-    if (effect?.then) resolveAction(state, ownerPid, inst, effect.then)
+    runReviveThen(state, ownerPid, inst, effect, action.sourceInstanceId)
 }
 
 // pickMany の発生源が、この個体を戻す候補にできるか（revivePickMany.ts が使う。判定は破壊時の走査と同じ）
@@ -1813,7 +1813,7 @@ function tryReviveOnDestroy(
         // BS41-RV009-3（Q6619）：相手の効果による消滅のときはフィールドに残れず、then だけを解決する
         if (effect.thenOnlyOnVanishByOpponent === true && context?.vanishedByOpponent === true) {
             log(state, `${player.name}の${name}は、消滅のためフィールドに残れなかったが、${sourceName}の効果を解決する。`)
-            if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
+            runReviveThen(state, ownerPid, inst, effect, source.instanceId)
             return false
         }
         const redirected = applyRevived(effect.revived)
@@ -1823,7 +1823,7 @@ function tryReviveOnDestroy(
         )
         applyKourinStackAfterRevive(effect)
         // then（BS19-X05「フィールドに残り、1枚ドローする」）：復活の直後に解決する
-        if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
+        runReviveThen(state, ownerPid, inst, effect, source.instanceId)
         return true
     }
 
@@ -1894,7 +1894,7 @@ function tryReviveOnDestroy(
             if (effect.returnOnly) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!vanishGate(effect)) continue
-            if (forced && effect.id !== forced.effectId) continue
+            if (forced && (effect.id !== forced.effectId || (forced.sourceInstanceId !== undefined && source.instanceId !== forced.sourceInstanceId))) continue
             if (sourcePid === ownerPid ? effect.scope !== "ownAll" && effect.scope !== "chosenInstance" : effect.scope !== "opponentAll") continue
             // chosenInstance（BS21-077）：targetChoiceLendThisTurn で選んだ1体だけ
             if (effect.scope === "chosenInstance" && source.lentChoiceInstanceId !== inst.instanceId) continue
@@ -1966,7 +1966,7 @@ function tryReviveOnDestroy(
                 `${player.name}の${name}は、${getCard(source.cardId).name}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
             )
             // then は scope:"self\" と同じく復活の直後に解決する（SD15-X01「手札に戻る。その後、1枚ドローする」）
-            if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
+            runReviveThen(state, ownerPid, inst, effect, source.instanceId)
             return true
         }
     }
@@ -1989,7 +1989,7 @@ function tryReviveOnDestroy(
                     state,
                     `${player.name}の${getCard(inst.cardId).name}は、${getCard(forced.sourceCardId).name}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
                 )
-                if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
+                runReviveThen(state, ownerPid, inst, effect, forced.sourceInstanceId)
                 return true
             }
         }
