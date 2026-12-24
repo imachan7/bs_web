@@ -9,7 +9,7 @@ import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan } from "./paying"
 import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
-import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
@@ -125,6 +125,7 @@ export function sendPlay(
     mode?: SummonMode, // 召喚の方式（#1756）
     preludeTargets?: SummonPreludeTarget[], // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）
     extraDiscardHandIndices?: number[], // kind:"summonExtraDiscard"（X13-12）：召喚の追加コストで破棄する手札
+    reserveOneCorePay?: boolean, // BS42-095：リザーブのコア1個をトラッシュに置いて配置
 ): void {
     const tg = fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -154,7 +155,7 @@ export function sendPlay(
             ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
         })
     } else if (effectiveType === "nexus") {
-        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
+        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
     } else if (effectiveType === "magic") {
         // **マジックのときだけ** castMagic を送る。かつてここは「それ以外はすべて castMagic」
         // という取りこぼしの受け皿になっており、ブレイヴが追加されたときに
@@ -189,7 +190,7 @@ export function magicRequiresSoulCore(v: GameView, card: CardData, requestedTimi
 }
 
 // トラッシュ一覧の「召喚」ボタンから支払い画面を開く（F8：BS31-088-2 の summonFromTrash）
-export function startTrashSummon(trashIndex: number): void {
+export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): void {
     if (!view || view.pendingChoice) return
     if (!view.trashSummonable?.includes(trashIndex)) return
     const cardId = view.players[view.you].trashCards[trashIndex]
@@ -204,10 +205,29 @@ export function startTrashSummon(trashIndex: number): void {
     ui.magicConfirm = null
     ui.soulSwapSelect = null
     ui.combineBrave = null
+    const card = master(cardId)
+    const isFreeFlashTrash =
+        view.isFlashTiming &&
+        card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
+    // 手札の破棄で払う召喚（SD41-002）：支払いの欄を開く前に、破棄する手札を選ぶ（手札から出すときと同じ選び方）
+    const discardPlan = summonExtraDiscardPlan(view, card, null, isFreeFlashTrash)
+    if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
+        ui.extraDiscardPick = {
+            handIndex: -1, // 召喚するカードはトラッシュにある
+            cardId,
+            eligible: discardPlan.eligible,
+            count: discardPlan.count,
+            picked: [],
+            resume: (picked) => startTrashSummon(trashIndex, picked),
+        }
+        rerender()
+        return
+    }
     ui.paying = {
         handIndex: trashIndex,
         fromTrash: true,
-        requiresSoulCore: true,
+        ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
+        ...(isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
         assigned: {},
         discardHandIndices: [],
         millPay: 0,
@@ -328,7 +348,14 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         reserveOnlySummon !== true &&
         !actAsMagic &&
         payAssistCandidates(view, view.you, { cardId: card.cardId, flash: mode?.kind === "soku" || isSokuHandSummon(view, view.you, card.cardId) }).length > 0
-    const altAvailable = millPayable > 0 || (handDiscardPayable > 0 && discardPay === undefined) || payOffAvailable || preludeAvailable || millDeckMax > 0 || shinsokuAssistAvailable
+    const reserveOneCorePayable =
+        reserveOnlySummon !== true &&
+        !actAsMagic &&
+        card.type === "nexus" &&
+        canPayNexusCostByReserveOneCore(view, view.you) &&
+        reserve >= 1 &&
+        cost > 1
+    const altAvailable = millPayable > 0 || reserveOneCorePayable || (handDiscardPayable > 0 && discardPay === undefined) || payOffAvailable || preludeAvailable || millDeckMax > 0 || shinsokuAssistAvailable
     // 案B-inside: reserveには[ソウルコア]が含まれる。auto即送信は通常コアで足りるときだけにして、
     // [ソウルコア]を使うかどうかは支払いモードのトグルでプレイヤーが選ぶ（2026-10-05確定）
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
@@ -380,7 +407,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     const oppReserveAllowance = reserveOnlySummon !== true && !actAsMagic && !isSoulSoku && altSummonNexusInstanceIds === undefined && isSummonableCardType(card.type) ? oppReservePayAllowance(view, view.you, card) : 0
     // kind:"summonExtraDiscard"（X13-12）：破棄する手札を選ぶ余地があれば、支払いの欄を開く前に選ばせる
     // （欄を開いた後だと、スマホでは欄が手札を隠して押せない）
-    const discardPlan = actAsMagic ? null : summonExtraDiscardPlan(view, card, fromTegamoto === true ? null : handIndex)
+    const discardPlan = actAsMagic ? null : summonExtraDiscardPlan(view, card, fromTegamoto === true ? null : handIndex, mode?.kind === "flashSummon")
     if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
         ui.targeting = null
         ui.braveSummonSelect = null

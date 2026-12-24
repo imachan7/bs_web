@@ -318,6 +318,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     accelActivated: () => true,
     // accelRepeatAfter：アクセルのもう1度発揮の内部専用（handAbility.ts）
     accelRepeatAfter: () => true,
+    // addOpenedToHand：オープンされたカードの任意手札回収の内部専用（revealAction.ts）
+    addOpenedToHand: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）

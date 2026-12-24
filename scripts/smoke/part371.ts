@@ -37,6 +37,9 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     noDraw: "p2",
     noBurstSetForPid: "p2",
     noFuuinForPid: "p2",
+    redirectAttackLifeDamageToOpponent: "p1",
+    nexusDeployByReserveOneCoreForPid: "p1",
+    spiritEffectLifeLossBonusForPid: "p1",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {
