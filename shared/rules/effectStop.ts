@@ -22,6 +22,8 @@ import type { CardData } from "../../server/src/type"
 // （止める側の有効判定が entryActive 経由でここへ戻ってくる形を作らないため、
 // 発生源の Lv・合体・【煌臨中】は effectActiveOnBoard で見る）
 let checkingEffectStop = false
+// effectStop を持つカードか（entryActive のたびに全発生源の effects を走査しないための控え）
+const hasEffectStopCache = new Map<string, boolean>()
 export function effectStoppedFor(
     board: Board,
     ownerPid: PlayerId,
@@ -34,7 +36,8 @@ export function effectStoppedFor(
         for (const stopperPid of ["p1", "p2"] as PlayerId[]) {
             const player = board.players[stopperPid]
             const sources = [
-                ...battlers(player),
+                ...player.field.spirits,
+                ...player.field.ultimates,
                 ...player.field.nexuses,
                 ...player.field.combinedBraves,
                 ...player.turnVirtualInstances,
@@ -44,13 +47,17 @@ export function effectStoppedFor(
             ]
             for (const source of sources) {
                 if (targetInst !== undefined && source.instanceId === targetInst.instanceId) continue
-                // effectStop を持たない発生源が大半なので、重い判定より先に kind で絞る
-                const stopEffects = card(source.cardId).effects.filter((e) => e.kind === "effectStop")
-                if (stopEffects.length === 0) continue
+                let has = hasEffectStopCache.get(source.cardId)
+                if (has === undefined) {
+                    has = card(source.cardId).effects.some((e) => e.kind === "effectStop")
+                    hasEffectStopCache.set(source.cardId, has)
+                }
+                if (!has) continue
                 if (instEffectsSuppressed(source)) continue
                 if (nexusEffectsStopped(board, stopperPid, source)) continue
                 const level = currentLevel(source).level
-                for (const effect of stopEffects) {
+                for (const effect of card(source.cardId).effects) {
+                    if (effect.kind !== "effectStop") continue
                     if (!effectActiveOnBoard(board, stopperPid, source, effect, level)) continue
                     const stop = effect.stop
                     if (stop.side === "both") {
