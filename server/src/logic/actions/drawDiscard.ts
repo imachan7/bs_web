@@ -60,7 +60,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
             return
         }
         // nth は1枚だけ（デッキの nth 枚目）。count は見ない
-        const count =
+        let count =
             action.nth !== undefined
                 ? 1
                 : action.fillTo !== undefined && action.side !== "opponent"
@@ -71,6 +71,33 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         if (action.countCounter !== undefined && count === 0) {
             log(state, `${sourceName}：カウントが0のためドローしなかった。`)
             return
+        }
+        // upTo：0〜count の好きな枚数を選んで引く（P17-EXG01。revealAction の任意枚数選択と同じ option 形式）
+        if (action.upTo === true && action.drawDoublePaid === undefined) {
+            const max = Math.min(count, state.players[drawer].deck.length)
+            if (max <= 0) {
+                log(state, `${sourceName}：ドローできるカードがないためドローしなかった。`)
+                recordDrawn(state, 0)
+                return
+            }
+            if (state.interactiveTargets) {
+                if (ctx.chosenOption === undefined) {
+                    const options = Array.from({ length: max + 1 }, (_, i) => `${i}枚`)
+                    requestChoice(state, drawer, `${sourceName}：何枚ドローしますか？（0〜${max}枚）`, [], false, action, self, "option", options)
+                    return
+                }
+                const picked = Number.parseInt(ctx.chosenOption, 10)
+                count = Number.isFinite(picked) ? Math.max(0, Math.min(max, picked)) : max
+                if (count === 0) {
+                    log(state, `${sourceName}：ドローしなかった。`)
+                    recordDrawn(state, 0)
+                    return
+                }
+                const { upTo: _u, countCounter: _cc, ...fixed } = action
+                action = { ...fixed, count }
+            } else {
+                count = max
+            }
         }
         // F59（BSC24-X02-1）：条件成立後の任意ドロー（破壊不発時のみドロー確認を出す等）
         if (action.optional === true && !action.confirmed && state.interactiveTargets) {
@@ -633,7 +660,10 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
     const target = state.players[targetPid]
     if (action.downTo !== undefined) {
         const n = target.hand.length - action.downTo
-        if (n <= 0) log(state, `${sourceName}：${target.name}の手札は${action.downTo}枚以下のため発動しなかった。`)
+        if (n <= 0) {
+            log(state, `${sourceName}：${target.name}の手札は${action.downTo}枚以下のため発動しなかった。`)
+            recordMoved(state, [])
+        }
         // downTo は ownHandDiscardMod で減らさない（印をつけて入り直す）
         else { const { downTo: _, ...rest } = action; ctx.resolve({ ...rest, count: n, handDiscardModApplied: true }) }
         return

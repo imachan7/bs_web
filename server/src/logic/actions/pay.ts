@@ -128,7 +128,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel",
+    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "excludeDeckAndTrash",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -811,6 +811,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     swapLifeSoulCoreWithSelfCore: "ライフの[ソウルコア]と入れ替えられるコアがない",
     discardUnder: "このスピリットの下のカードが足りない",
     moveKourinOrigin: "このスピリットの煌臨元カードが足りない",
+    excludeDeckAndTrash: "デッキの枚数が足りない",
     destroyBlockerAfterBattle: "破壊できるブロックしたスピリットがいない",
     return: "デッキに戻すカードがない",
     returnToBurst: "バーストとしてセットできない",
@@ -1502,6 +1503,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
             : action.cost.type === "revealOpen"
             ? `${sourceName}：デッキをオープンしますか？`
+            : action.cost.type === "excludeDeckAndTrash"
+            ? `${sourceName}：デッキ${Math.max(0, state.players[owner].deck.length - action.cost.deckRemaining)}枚・トラッシュ${state.players[owner].trashCards.length}枚をゲームから除外します。発動しますか？`
             : action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all"
             ? `${sourceName}：相手の手札をすべて破棄しますか？`
             : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)

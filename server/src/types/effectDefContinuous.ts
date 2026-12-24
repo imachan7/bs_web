@@ -1349,6 +1349,7 @@ export type EffectDefContinuous =
           | {
                 restriction: "oncePerTurnAll" // お互い、ターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：手札耐性では防げない Q12118）
                 alsoAccel: boolean // true＝マジックと【アクセル】を合わせてターンに1回（BSC30-005）／false＝マジックだけ（BS03-079・BS04-074・BS11-045）
+                countsBurst: boolean // true＝マジックのバースト効果の発揮も1回に数え、1回使用後は発揮できない（Q3029・Q3030：BS03-079・BS04-074・BS11-045）／false＝バーストは数えない（Q19924：BSC30-005）
             }
           | {
                 restriction:
@@ -1365,6 +1366,7 @@ export type EffectDefContinuous =
                     | "noSpiritCoresOpponent" // 相手は、マジックのコストを支払うときスピリット上のコアでは支払えない
                     | "colorBanAll" // お互い、colors のいずれかの色のマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
                 alsoAccel?: never
+                countsBurst?: never
             }
       ))
     | {

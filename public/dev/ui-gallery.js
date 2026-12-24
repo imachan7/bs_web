@@ -5959,6 +5959,48 @@ const SCENES = [
       c.notes.push("相手バースト表向き表示 OK")
     },
   },
+  // P17 u03（EXG01〜06）：【EXドライブ】発動時の除外枚数確認画面
+  {
+    id: "exDriveConfirm",
+    name: "44a P17-EXG01 極限龍神エクストリームドラゴン（【EXドライブ】除外枚数確認）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        deck: Array.from({ length: 12 }, () => "BS01-002"),
+        trashCards: ["BS01-117", "BS01-101"],
+        field: {
+          spirits: [{ cardId: "P17-EXG01", cores: 3 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "SD06-001", cores: 2 },
+            { cardId: "BS01-002", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="SD06-001"].clickable', 1500)
+      await sleep(400)
+      const directBtn = c.A.querySelector('#my-spirits .card[data-card-id="P17-EXG01"] .activate-badge')
+      if (directBtn) {
+        directBtn.click()
+      } else {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="P17-EXG01"]', 2000)
+        await press(c.A, "起動")
+      }
+      await waitSel(c.A, "#choice-options button", 3000)
+      const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
+      if (!prompt.includes("デッキ4枚・トラッシュ2枚をゲームから除外します")) throw new Error(`EXドライブ確認文が想定外: ${prompt}`)
+      c.notes.push(`EXドライブ確認表示 OK: ${prompt}`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

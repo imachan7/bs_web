@@ -76,6 +76,8 @@ export const KEYWORD_REGISTRY = {
     doubleDrive: { label: "ダブルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "左右に神皇が合体しているときの効果", color: "#C9A227", style: "speed" } },
     // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
     ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
+    // P17-EXG01〜06（Q18056〜Q18096）。挙動は activated（oncePerGameByKeyword:"exDrive"＋pay excludeDeckAndTrash）
+    exDrive: { label: "EXドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "デッキとトラッシュを除外して発揮", color: "#D9662F", style: "soul" } },
     // 26系。activated（main）の keyword ラベル（summonedBy:"fchange"）
     fchange: { label: "Fチェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "フラッシュ交代", color: "#D4A64A", style: "speed" } },
     // 挙動は triggered（onAttack/onBlock）の sequence（revealOpen→moveCards exhausted summonedBy:"friend"。#1557）
