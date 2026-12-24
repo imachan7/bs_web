@@ -443,10 +443,15 @@ export function fireTrigger(
             selfInstance.waiting.firedOpponentLeaveTrigger = true
         }
     }
+    const markOnKourinFired = (): void => {
+        if (event === "onKourin") selfInstance.onKourinFiredTurn = state.turn
+    }
     const resolveEntry = (entry: { effect: EffectDef; src: CardInstance }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
         // 相手による消滅/破壊時効果を発揮し始める入口で1回だけ印を付ける（SD34-011 Lv2・Q24203）
         markOpponentLeaveFired(effect)
+        // 『このスピリットの煌臨時』効果の解決に入る時点で1回だけ発揮ターンを記録する（LM17-02 等）
+        markOnKourinFired()
         // ターン1回の消費は**発揮する直前**に記録する（解決中に中断が入っても再発揮させない）。
         // 実際には発揮しなかったとき（コストを払えず不発／確認を断った）は下で巻き戻す
         // （RULES_BATSPI_WIKI.md。2026-09-16 ユーザー確定）
@@ -533,6 +538,7 @@ export function fireTrigger(
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
     // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
     const resolveGranted = (g: { action: EffectAction; grantId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
+        markOnKourinFired()
         const gAct = withStackedOnto(event === "onAttack" ? stampOnAttackMill(g.action) : g.action, stackedOnto)
         if (g.grantId === undefined) {
             resolveAction(state, owner, selfInstance, gAct, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)

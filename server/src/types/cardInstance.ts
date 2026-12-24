@@ -37,6 +37,8 @@ export interface CardInstance {
     underCount?: number // GameView 専用の写し（相手視点）。ロジック側では読まない
     // 《煌臨》で重ねられた煌臨元カード（BS39-XX01・XX02。先頭が一番上）。公開情報（Q1068）なので GameView で隠さない。裏向きの underCards とは分ける
     kourinOrigins?: string[]
+    // この個体が『このスピリットの煌臨時』効果を発揮したターン（LM17-02 等。《煌臨》で重ね直しても同一個体として引き継ぐ）
+    onKourinFiredTurn?: number
     // chooseActionMode の個体単位「ゲームに1回」使用済みキー（BS43-RVXX01-e3。《煌臨》で重ねても同一個体として引き継ぐ。Q7136〜Q7138）
     usedOncePerGameModes?: string[]
     // 【分身】の個体が裏向きで置かれた元のカードの cardId（Q790）。持ち主にだけ見せる。場を離れるとこのカードが表向きでトラッシュへ行く
