@@ -9,6 +9,7 @@ export type EffectDefCost =
           levels: number[] | null
           color: Color | "ultimate" | "summoned" | Color[] // Color[]＝追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）。"ultimate"＝【スピリットソウル：究極】（BS39-017）
           count?: number
+          mode?: "replace" | "alsoColors" // 省略時は追加。replace＝このカードの元のシンボルを color×count に置き換える（BS42-038）。alsoColors＝このカードの元のシンボル1つずつを color の色としても扱う（総数は増えない。BS42-081）
           team?: string
           minCost?: number
           pick?: CardPick // 召喚するカードの絞り込み（cardType/family/cost/color/nameIncludes/team。shared/rules/level.ts の cardMatchesSummonPick）

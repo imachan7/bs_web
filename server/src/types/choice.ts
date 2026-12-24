@@ -27,6 +27,7 @@ export type HandFreeSummonInfo = {
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
+    destroyBraveInstanceId?: string
     attackerInstanceId?: string
     returnAttackerAsCost?: true
     returnCostPaid?: true
@@ -163,6 +164,8 @@ export interface PendingChoice {
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
     options?: string[] // kind:"option" のとき選択肢ラベル一覧（表示ラベル＝そのまま値として使う）
+    leadOptions?: number // kind:"option" で候補が多いとき、最初に出す先頭の件数（残りは「ほかの候補から選ぶ」で絞り込み一覧に切り替える）。相手視点ではマスクする
+    optionCards?: { cardId: string; zone: "hand" | "trash" | "tegamoto" }[] // kind:"option" で置き場つきカード選択のとき、options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
     cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
     cardOwner?: PlayerId // kind:"card" のとき必須：ゾーンの持ち主（今回は常に pid 自身のゾーン＝pidと同値）
     cardIndices?: number[] // kind:"card" のとき必須：cardZone配列内の選択可能インデックス
@@ -411,6 +414,7 @@ export interface PendingChoice {
         blockerPid: PlayerId
         blockerInstanceId: string
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
+        heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
     }
     summonConditionExhaustPick?: {

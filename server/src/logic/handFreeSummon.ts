@@ -1,5 +1,5 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { cardNameIs, handCardBanned, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardNameIs, handCardBanned, hostsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId, ResumeFrame } from "../type"
@@ -14,6 +14,8 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "./summon"
 import { returnSpiritToHand } from "./bounce"
+import { destroyCombinedBrave } from "./brave"
+import { destroySpirit } from "./removal"
 import { withCoresGainedCount } from "./eventCards"
 import type { FieldEventExtraItem, LifeLossCause } from "./fieldEventTriggers"
 import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
@@ -367,12 +369,65 @@ function continueZoneFreeSummonCandidates(state: GameState, candidates: ZoneCand
     applyHandFreeSummon(state, { ...head, ...(rest.length > 0 ? { remainingZoneCandidates: rest } : {}) })
 }
 
+function findAliveBraveOnField(state: GameState, braveOwnerPid: PlayerId, braveInstanceId: string):
+    | { kind: "spirit"; inst: CardInstance }
+    | { kind: "combined"; inst: CardInstance; host: CardInstance }
+    | null {
+    const p = state.players[braveOwnerPid]
+    const sp = p.field.spirits.find((s) => s.instanceId === braveInstanceId && s.waiting === undefined)
+    if (sp) return { kind: "spirit", inst: sp }
+    const cb = p.field.combinedBraves.find((b) => b.instanceId === braveInstanceId && b.waiting === undefined)
+    if (cb) {
+        const host = hostsOf(p, cb)[0]
+        if (host) return { kind: "combined", inst: cb, host }
+    }
+    return null
+}
+
 function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyResult {
     const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : state.players[info.pid].hand
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) {
         declineHandFreeSummon(state, info)
         return "failed"
+    }
+    // 相手のブレイヴを破壊して召喚する（BS42-069-1・Q6769〜Q6775）：破壊が成立しなければ召喚しない
+    if (info.destroyBraveInstanceId !== undefined && info.returnCostPaid !== true) {
+        const oppPid = opponentOf(info.pid)
+        const found = findAliveBraveOnField(state, oppPid, info.destroyBraveInstanceId)
+        if (!found) {
+            declineHandFreeSummon(state, info)
+            return "failed"
+        }
+        const card = getCard(info.cardId)
+        const ctx = { sourcePid: info.pid, sourceColors: card.colors, sourceType: card.type, sourceCardId: info.cardId }
+        if (found.kind === "spirit") {
+            const ok = destroySpirit(state, oppPid, found.inst.instanceId, "destroy", ctx)
+            if (!ok) {
+                declineHandFreeSummon(state, info)
+                return "failed"
+            }
+        } else {
+            destroyCombinedBrave(state, oppPid, found.host, found.inst, ctx)
+            if (findAliveBraveOnField(state, oppPid, info.destroyBraveInstanceId) !== null) {
+                declineHandFreeSummon(state, info)
+                return "failed"
+            }
+        }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: info.pid,
+                action: { type: "attackEndedZoneFreeSummonInternal", stage: "afterReturn", info: { ...info, returnCostPaid: true } },
+            }])
+            return "summoned"
+        }
+        if (findAliveBraveOnField(state, oppPid, info.destroyBraveInstanceId) !== null) {
+            declineHandFreeSummon(state, info)
+            return "failed"
+        }
+        info = { ...info, returnCostPaid: true }
     }
     if (info.returnAttackerAsCost && info.returnCostPaid !== true && info.attackerInstanceId !== undefined) {
         const attacker = findBattler(state.players[info.pid], info.attackerInstanceId)
@@ -410,6 +465,10 @@ function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyRe
 // 選択待ちの解決でアタッカーが場に残っていたら（「残る」等）召喚は捨てて残り候補へ進む
 export function resumeHandFreeSummonAfterReturn(state: GameState, info: HandFreeSummonInfo): void {
     if (info.attackerInstanceId !== undefined && findBattler(state.players[info.pid], info.attackerInstanceId) !== undefined) {
+        declineHandFreeSummon(state, info)
+        return
+    }
+    if (info.destroyBraveInstanceId !== undefined && findAliveBraveOnField(state, opponentOf(info.pid), info.destroyBraveInstanceId) !== null) {
         declineHandFreeSummon(state, info)
         return
     }
@@ -681,18 +740,20 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
 
 // 相手がブレイヴを召喚したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-XX01・Q6643〜Q6647）。
 // 召喚されたブレイヴの『召喚時』と同じ列に混ぜ、ターンプレイヤーが解決順を決める
-export function opponentBraveSummonedHandItems(state: GameState, oppPid: PlayerId): CollectedTrigger[] {
+export function opponentBraveSummonedHandItems(state: GameState, oppPid: PlayerId, braveInst?: CardInstance, braveFamilies?: string[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[oppPid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, oppPid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentBraveSummoned")
-        if (!effect || effect.kind !== "freeSummonFromHand") continue
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentBraveSummoned") continue
+        if (effect.excludeFamily !== undefined && braveFamilies?.includes(effect.excludeFamily)) continue
+        const destroyBraveInstanceId = effect.destroysEventBrave && braveInst !== undefined ? braveInst.instanceId : undefined
         noteCoverage(effect, "freeSummonFromHand")
         items.push({
             key: `handFreeSummonOnOppBrave:${oppPid}:${cardId}`,
             label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-            frame: { kind: "action", selfInstanceId: null, actorPid: oppPid, action: { type: "resolveHandFreeSummon", pid: oppPid, cardId } },
-            run: () => resolveHandFreeSummon(state, oppPid, cardId),
+            frame: { kind: "action", selfInstanceId: null, actorPid: oppPid, action: { type: "resolveHandFreeSummon", pid: oppPid, cardId, ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}) } },
+            run: () => resolveHandFreeSummon(state, oppPid, cardId, undefined, undefined, undefined, "hand", destroyBraveInstanceId),
         })
     }
     return items
@@ -855,6 +916,7 @@ export function resolveHandFreeSummon(
     then?: EffectAction,
     thenTargetInstanceId?: string,
     zone: "hand" | "trash" = "hand",
+    destroyBraveInstanceId?: string,
 ): void {
     if (state.pendingChoice || state.winner) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
@@ -862,6 +924,8 @@ export function resolveHandFreeSummon(
     const zoneList = zone === "trash" ? state.players[pid].trashCards : state.players[pid].hand
     const index = zoneList.indexOf(cardId)
     if (index === -1) return
+    // 相手のブレイヴを破壊して召喚する形（BS42-069-1・Q6769）：対象のブレイヴが既に場に無い／破壊待機中なら不発
+    if (destroyBraveInstanceId !== undefined && findAliveBraveOnField(state, opponentOf(pid), destroyBraveInstanceId) === null) return
     const card = getCard(cardId)
     const combineHosts = cost === undefined && card.type === "brave" ? braveCombineCandidates(state, pid, cardId) : []
     const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, pid, card)
@@ -875,15 +939,24 @@ export function resolveHandFreeSummon(
         suspend(state, {
             pid,
             kind: "option",
-            prompt: cost !== undefined ? `${card.name}：${zoneLabel}からコスト${cost}として召喚しますか？` : `${card.name}：${zoneLabel}からコストを支払わずに召喚しますか？`,
+            prompt:
+                destroyBraveInstanceId !== undefined
+                    ? `${card.name}：相手のブレイヴを破壊して${zoneLabel}からコストを支払わずに召喚しますか？`
+                    : cost !== undefined
+                      ? `${card.name}：${zoneLabel}からコスト${cost}として召喚しますか？`
+                      : `${card.name}：${zoneLabel}からコストを支払わずに召喚しますか？`,
             candidates: [],
             options: ["召喚する"],
             optional: true,
             confirm: true,
-            handFreeSummon: { pid, cardId, zone, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) },
+            handFreeSummon: { pid, cardId, zone, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}), ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}) },
             action: { type: "noop" },
             selfInstanceId: null,
         })
+        return
+    }
+    if (destroyBraveInstanceId !== undefined) {
+        applyZoneCandidate(state, { pid, cardId, zone, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}), destroyBraveInstanceId })
         return
     }
     if (zone === "trash") {

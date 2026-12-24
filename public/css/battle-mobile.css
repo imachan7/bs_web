@@ -63,7 +63,6 @@
         background: var(--bg-panel); border: 1px solid #555; border-radius: 8px; box-shadow: none;
     }
     #center-info-area > #btn-status-menu::before { content: "≡"; font-size: 20px; line-height: 1; }
-    #center-info-area { padding-right: 52px; }
     #status-bar.menu-open #status-menu {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -93,8 +92,9 @@
     #status-menu .display-settings label { min-height: 40px; margin-right: 16px; }
     #status-bar.menu-open #status-menu { max-height: calc(100dvh - 16px - env(safe-area-inset-bottom)); overflow-y: auto; }
     /* 中央の帯は高さを固定する。文字（対象選択の案内・選択肢のボタン）で伸びると上下の場がずれて画面が揺れた（2026-11-24 ユーザー指摘）。
-       入りきらない分は帯の上下へはみ出して場の上に重ねる（flex の中央寄せなので上下に均等に出る）。重ねたとき場が透けないよう中身に背景を付ける */
-    #center-info-area { height: 28px; min-height: 0; padding: 0 8px; gap: 2px; box-sizing: border-box; position: relative; z-index: 110; overflow: visible; }
+       入りきらない分は帯の上下へはみ出して場の上に重ねる（flex の中央寄せなので上下に均等に出る）。重ねたとき場が透けないよう中身に背景を付ける。
+       右端の ≡（幅44px＋右4px）に案内の文が隠れないよう右に52px空ける */
+    #center-info-area { height: 28px; min-height: 0; padding: 0 52px 0 8px; gap: 2px; box-sizing: border-box; position: relative; z-index: 110; overflow: visible; }
     /* 盤面は overflow: hidden なので、中央の帯からはみ出した案内が場の端で切れていた */
     #board { overflow: visible; }
     /* 案内は「何が起きたか」を太字、「何をすればよいか」を小さく1行にする（ui/infoPanels.ts）。効果の発動は絵を出さず、効果文は2行まで（光っている場のカードで分かる） */
@@ -495,6 +495,31 @@
     #choice-options > button[data-skip-choice].skip-half:last-child { grid-column: auto; }
     /* 同時誘発の解決順の札は、絵と効果文が入るので2列に割らず横幅いっぱいに縦に並べる */
     #choice-options > button.trigger-order-card { grid-column: 1 / -1; }
+    /* 候補が多い選択肢（leadOptions・カード選択）：一覧だけを中で縦スクロールさせ、検索欄と下端の決定/戻るボタンは常時表示。
+       高さは画面の38%までに抑え、中央の案内文と自分の場のカードが隠れないようにする */
+    #action-buttons-container:has(#choice-options.has-choice-scroll:not(.hidden)) {
+        display: flex;
+        flex-direction: column;
+        max-height: 38dvh;
+        overflow: hidden;
+    }
+    #action-buttons:has(#choice-options.has-choice-scroll:not(.hidden)) {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        flex: 1 1 auto;
+    }
+    #choice-options.has-choice-scroll:not(.hidden) {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-height: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+    }
+    #choice-options .choice-scroll-list > button,
+    #choice-options .choice-footer > button { min-height: 44px; }
+    #choice-options .choice-filter-input { min-height: 44px; font-size: 16px; }
     /* 召喚・配置の支払い（①コスト／②置くコア）。シート全体を1つの項目として横幅いっぱいに置き、中は自前で並べる。ボタンは44px以上、はみ出すときはシートの中でスクロール */
     /* 支払いのシートは中で別にスクロールさせない（外の欄と二重にスクロールし、下端に固定した 召喚／配置 のボタンが外の欄の外に隠れた）。
        外の欄（#action-buttons-container）を少し高くして、その中でスクロールさせる。押し方の説明文は画面の文字で分かるので出さない */

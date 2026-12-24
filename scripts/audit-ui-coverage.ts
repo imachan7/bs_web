@@ -105,7 +105,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     pid: "client", recordScope: "internal", waitingEvent: "internal", effectId: "client",
     burst: "client", flashEffect: "internal", confirmTargetInstanceId: "internal",
     sourceCardId: "client", effectSource: "client", kind: "client", prompt: "client",
-    candidates: "client", options: "client", cardZone: "client", cardOwner: "generic",
+    candidates: "client", options: "client", leadOptions: "client", optionCards: "client", cardZone: "client", cardOwner: "generic",
     cardIndices: "client", cardIds: "client", orderPick: "client", optional: "client",
     selectedCardIndices: "client", selectedIds: "client", counter: "client",
     skipLabel: "client", stepper: "client", resolveOnSkip: "internal",

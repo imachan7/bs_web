@@ -475,6 +475,7 @@ function stepAdd(step: AddStepState): void {
                         prompt: `${sourceName}：煌臨元カードとして追加するカードを選んでください`,
                         candidates: [],
                         options: cands.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${c.zone === "hand" ? "手札" : "トラッシュ"}）`),
+                        optionCards: cands.map((c) => ({ cardId: c.cardId, zone: c.zone })),
                         optional: canStop,
                         ...(canStop ? { resolveOnSkip: true as const, skipLabel: doneCount > 0 ? "これで決める" : "追加しない" } : {}),
                         action: {

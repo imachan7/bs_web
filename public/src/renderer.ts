@@ -16,6 +16,7 @@ import { holdDeferredStat, setDeferredStatsListener } from "./ui/deferredStats"
 import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
+import { OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, type ChoiceFilterUi } from "./ui/choiceList"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
@@ -183,7 +184,7 @@ export function activatableAbilities(
     return sharedActivatableAbilities(view, you, inst)
 }
 
-export interface UiState {
+export interface UiState extends ChoiceFilterUi {
     // コアの支払い方式。"manual" だとリザーブで足りても支払いモードへ入り、確定ボタンを押すまで送信しない
     payMode: "auto" | "manual"
     targeting: { handIndex: number; side: TargetSide } | null
@@ -967,15 +968,20 @@ export function render(view: GameView, ui: UiState): void {
                     myPendingChoice.cardZone === "tegamoto" ||
                     myPendingChoice.cardZone === "reveal" ||
                     myPendingChoice.cardZone === "deck")))
-    const appendInlineSkip = (): void => {
-        if (!choiceOptionsHasSkip || !myPendingChoice) return
+    const makeInlineSkip = (): HTMLButtonElement | null => {
+        if (!choiceOptionsHasSkip || !myPendingChoice) return null
         const skip = document.createElement("button")
         skip.dataset.skipChoice = "1"
         skip.dataset.btnRole = "ghost"
+        skip.textContent = myPendingChoice.skipLabel ?? declineLabelOf(myPendingChoice)
+        return skip
+    }
+    const appendInlineSkip = (): void => {
+        const skip = makeInlineSkip()
+        if (!skip) return
         // スマホの2列グリッドで、選択肢ボタン＋断るボタンが偶数個なら断るボタンも半幅にして等幅に並べる
         // （「発動する」半幅・「発動しない」全幅の不揃いを直す。奇数個なら従来どおり全幅で最後の行に置く）
         if ((choiceOptionsEl.querySelectorAll(":scope > button").length + 1) % 2 === 0) skip.classList.add("skip-half")
-        skip.textContent = myPendingChoice.skipLabel ?? declineLabelOf(myPendingChoice)
         choiceOptionsEl.appendChild(skip)
     }
     // シートや選択肢の欄の中に断るボタンを出すときは、外の「選ばない」は出さない（二重になる）
@@ -994,6 +1000,7 @@ export function render(view: GameView, ui: UiState): void {
     // （cardZone:"hand"は手札のカード自体をクリックさせるためここには描画しない）
     const choiceOptionsEl = $("choice-options")
     choiceOptionsEl.innerHTML = ""
+    choiceOptionsEl.classList.remove("has-choice-scroll")
     if (ui.paying?.step !== undefined) {
         // 召喚・配置の支払い（2段）。選択肢の列に、①コスト／②置くコアの画面を組む
         renderPayStageSheet(view, ui.paying, choiceOptionsEl)
@@ -1068,6 +1075,14 @@ export function render(view: GameView, ui: UiState): void {
         choiceOptionsEl.append(stepperRow(minus, readout, plus), confirm)
         appendInlineSkip()
         show("choice-options", true)
+    } else if (
+        myPendingChoice &&
+        myPendingChoice.kind === "option" &&
+        myPendingChoice.leadOptions !== undefined &&
+        (myPendingChoice.options?.length ?? 0) > myPendingChoice.leadOptions
+    ) {
+        renderLeadOptionsChoice(choiceOptionsEl, myPendingChoice, ui, makeInlineSkip(), (t) => effectInlineHtml(t, escapeHtml))
+        show("choice-options", true)
     } else if (myPendingChoice && myPendingChoice.kind === "option") {
         // バーストのあとにコストを払って発揮するかの確認では、発揮する効果の中身を一緒に出す（払うか決めるのに要る。2026-11-25 ユーザー指摘）
         const thenPay = myPendingChoice.burstThenPay
@@ -1085,51 +1100,27 @@ export function render(view: GameView, ui: UiState): void {
                 : `コスト${thenPay.cost}：リザーブのコアは${reserve}個。足りない${thenPay.cost - reserve}個は場のコアから払います`
             choiceOptionsEl.appendChild(pay)
         }
-        for (const [i, opt] of (myPendingChoice.options ?? []).entries()) {
-            const b = document.createElement("button")
-            b.dataset.option = opt
-            // 同時誘発の解決順（triggerOrder）は、カード名だけではどの効果か分からないので
-            // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
-            const src = myPendingChoice.triggerOrder?.cards?.[i]
-            if (src) appendTriggerOrderCard(b, src, view.you)
-            else b.innerHTML = effectInlineHtml(opt, escapeHtml)
-            choiceOptionsEl.appendChild(b)
+        if (myPendingChoice.optionCards && myPendingChoice.optionCards.length > 0) {
+            renderOptionCardsChoice(choiceOptionsEl, myPendingChoice, makeInlineSkip(), (b, cardId, zone) => appendTriggerOrderCard(b, { cardId, zone }, view.you), (t) => effectInlineHtml(t, escapeHtml))
+            show("choice-options", true)
+        } else {
+            for (const [i, opt] of (myPendingChoice.options ?? []).entries()) {
+                const b = document.createElement("button")
+                b.dataset.option = opt
+                // 同時誘発の解決順（triggerOrder）は、カード名だけではどの効果か分からないので
+                // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
+                const src = myPendingChoice.triggerOrder?.cards?.[i]
+                if (src) appendTriggerOrderCard(b, src, view.you)
+                else b.innerHTML = effectInlineHtml(opt, escapeHtml)
+                choiceOptionsEl.appendChild(b)
+            }
+            appendInlineSkip()
+            show("choice-options", true)
         }
-        appendInlineSkip()
-        show("choice-options", true)
-    } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "trash" || myPendingChoice.cardZone === "tegamoto")) {
-        // 相手のトラッシュから選ぶ効果もあるので、選ぶ人でなくゾーンの持ち主のカードを並べる
+    } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "trash" || myPendingChoice.cardZone === "tegamoto" || myPendingChoice.cardZone === "reveal" || myPendingChoice.cardZone === "deck")) {
         const owner = view.players[myPendingChoice.cardOwner ?? view.you]
-        const zoneCards = myPendingChoice.cardZone === "tegamoto" ? owner.tegamoto : owner.trashCards
-        for (const idx of myPendingChoice.cardIndices ?? []) {
-            const cardId = zoneCards[idx]
-            if (cardId === undefined) continue
-            const b = document.createElement("button")
-            b.dataset.cardIndex = String(idx)
-            b.textContent = master(cardId).name
-            b.classList.add("tip-card")
-            b.dataset.cardId = cardId
-            choiceOptionsEl.appendChild(b)
-        }
-        appendInlineSkip()
-        show("choice-options", true)
-    } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "reveal" || myPendingChoice.cardZone === "deck")) {
-        // 公開ゾーン（デッキから「オープン」したカード）とデッキ全体からの選択。トラッシュと同じボタンUIで並べる。
-        // デッキの中身は cardIds（cardIndices と同じ並び）で選ぶ本人にだけ届く
-        const revealed = view.revealedCards?.cardIds ?? []
-        const deckIds = myPendingChoice.cardIds
-        for (const [pos, idx] of (myPendingChoice.cardIndices ?? []).entries()) {
-            const cardId = myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx]
-            if (cardId === undefined) continue
-            const card = master(cardId)
-            const b = document.createElement("button")
-            b.dataset.cardIndex = String(idx)
-            b.textContent = `${card.name}（${CARD_TYPE_LABELS[card.type]}）`
-            b.classList.add("tip-card")
-            b.dataset.cardId = cardId
-            choiceOptionsEl.appendChild(b)
-        }
-        appendInlineSkip()
+        const zoneCards = myPendingChoice.cardZone === "tegamoto" ? owner.tegamoto : myPendingChoice.cardZone === "trash" ? owner.trashCards : myPendingChoice.cardZone === "reveal" ? (view.revealedCards?.cardIds ?? []) : null
+        renderZoneCardsChoice(choiceOptionsEl, myPendingChoice, zoneCards, makeInlineSkip(), (b, cardId) => appendTriggerOrderCard(b, { cardId }, view.you))
         show("choice-options", true)
     } else if (ui.extraDiscardPick?.optional === true) {
         renderHandPickBar(ui.extraDiscardPick.picked.length, ui.extraDiscardPick.count, choiceOptionsEl)
@@ -1824,8 +1815,12 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
     return extractEffectExcerptByHeading(card, processLabel, heading)
 }
 
-// 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文
-function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId }, you: PlayerId): void {
+// 同時誘発の解決順・カード選択の札：左にカードの絵、右にカード名（太字）とその効果の文
+function appendTriggerOrderCard(
+    b: HTMLButtonElement,
+    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" },
+    you: PlayerId,
+): void {
     const card = master(src.cardId)
     b.classList.add("trigger-order-card", "tip-card")
     b.dataset.cardId = src.cardId
@@ -1850,6 +1845,11 @@ function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; eff
         owner.className = `trigger-order-owner${isOpp ? " is-opp" : ""}`
         owner.textContent = isOpp ? "相手" : "自分"
         name.append(owner, document.createTextNode(card.name))
+    } else if (src.zone !== undefined) {
+        const zoneBadge = document.createElement("span")
+        zoneBadge.className = "trigger-order-owner"
+        zoneBadge.textContent = OPTION_CARD_ZONE_LABELS[src.zone]
+        name.append(document.createTextNode(card.name), zoneBadge)
     } else {
         name.textContent = card.name
     }

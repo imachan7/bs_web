@@ -365,7 +365,7 @@ export function moveCardCandidatesShared(
         return nameNeedles.some((n) => (from === "trash" ? trashCardNameMatches(id, n, board) : card(id).name.includes(n)) || granted.includes(n))
     }
     const zoneCardCost = (id: string): number =>
-        from === "hand" || from === "trash" ? zoneCardCostAs(board, zonePid, card(id), from) ?? card(id).cost : card(id).cost
+        from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCostAs(board, zonePid, card(id), from) ?? card(id).cost : card(id).cost
     const fchangeAsCostMatches = (id: string): boolean => {
         if (!(action.dest === "summon" || action.dest === "summonOrPlace") || action.summonedBy !== "fchange") return false
         const asCost = fchangeCostAs(board, zonePid, id)
@@ -378,7 +378,7 @@ export function moveCardCandidatesShared(
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id }) =>
-                (matchesPick(id, pickRest, from === "hand" || from === "trash" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid) ||
+                (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid) ||
                     fchangeAsCostMatches(id)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnFieldShared(board, owner, id)) &&
@@ -388,7 +388,7 @@ export function moveCardCandidatesShared(
                         {
                             pid: owner,
                             cardId: id,
-                            from: from === "hand" ? "hand" : from === "deck" ? "deck" : "trash",
+                            from: from === "hand" ? "hand" : from === "deck" ? "deck" : from === "tegamoto" ? "tegamoto" : "trash",
                             cause: "effect",
                             mayCombine: true,
                             ...(action.pay === "cost" ? { paid: true as const } : {}),

@@ -20,7 +20,7 @@ import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat
 import { bindGrantSourceToAction, type GrantSourceRef } from "./keywords/souha"
 import type {
     CardInstance, EffectAction, EffectDef, GameState, PlayerId,
-    ResolvedTargetFilter, ResumeFrame, TimedContent,
+    ResolvedTargetFilter, ResumeFrame, StackedOntoInfo, TimedContent,
     TriggerEvent
 } from "../type"
 import {
@@ -135,6 +135,7 @@ import { triggeredConditionMet } from "./triggeredCondition"
 import type { CollectedTrigger } from "./blockDeclared"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { derivedHoldId, holdDerived } from "./derivedSettle"
+import { withStackedOnto } from "./eventCards"
 export { resolveMagic } from "./magic/cast"
 export { findMagicNegateSource, applyMagicNegateChoice, declineMagicNegateChoice } from "./magic/negate"
 export { bothSidesPids, findBothSidesRedirectSource, bothSidesRedirectKeepPid, applyBothSidesRedirectToCandidates, BOTH_SIDES_REDIRECT_OPTIONS, applyMagicSideChoice } from "./magic/redirect"
@@ -285,6 +286,7 @@ export function fireTrigger(
     soulCoreAtLeave?: boolean, // onDestroy／onVanish：破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1）
     paidOriginalCost?: boolean, // onSummon：軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01）
     asAttackEffect?: boolean, // fireEffect(trigger:"onSummon", asAttackEffect:true)：『アタック時』効果として発揮する（Q6658。召喚時封じに掛からない）
+    stackedOnto?: StackedOntoInfo, // onKourin限定：重ねる直前の重ね先の情報（IfCond.stackedOnto を適用直前に真偽へ解決する。BS42-036-2 等）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -462,7 +464,7 @@ export function fireTrigger(
         }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
-                return wrapKeywordResolution(stamped, effect.keyword, selfInstance)
+                return wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance)
             }
             // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
             // interactiveTargets=false（テスト）では従来どおり常に発動する
@@ -511,7 +513,7 @@ export function fireTrigger(
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
-        const raw = wrapKeywordResolution(stamped, effect.keyword, selfInstance)
+        const raw = wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance)
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
@@ -531,7 +533,7 @@ export function fireTrigger(
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
     // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
     const resolveGranted = (g: { action: EffectAction; grantId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
-        const gAct = event === "onAttack" ? stampOnAttackMill(g.action) : g.action
+        const gAct = withStackedOnto(event === "onAttack" ? stampOnAttackMill(g.action) : g.action, stackedOnto)
         if (g.grantId === undefined) {
             resolveAction(state, owner, selfInstance, gAct, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)
             return
@@ -562,7 +564,7 @@ export function fireTrigger(
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
-            action: event === "onAttack" ? stampOnAttackMill(g.action) : g.action,
+            action: withStackedOnto(event === "onAttack" ? stampOnAttackMill(g.action) : g.action, stackedOnto),
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             ...(startedDestroyWaiting ? { requiresPendingDestructionOf: selfInstance.instanceId } : {}),

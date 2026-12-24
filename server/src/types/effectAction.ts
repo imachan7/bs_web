@@ -40,7 +40,7 @@ import type { IfCond } from "./ifCond"
 import type { AccelAction } from "./effectActionAccel"
 export type { CardPick } from "./cardPick"
 export type { KourinAddHost, KourinOriginAddSource, KourinOriginCount, KourinOriginDest, KourinOriginHost, KourinOriginSource, MoveKourinOriginAction, MoveKourinOriginAddAction, MoveKourinOriginFromOriginAction } from "./kourinOrigin"
-export type { IfCond } from "./ifCond"
+export type { IfCond, StackedOntoInfo } from "./ifCond"
 
 // removeCores.emptiedSoFar＝1体ずつ選ぶ再入までに0個にした体数（入口で記録をこの値から数え直す。以前は入口で0に戻して過少に数えた。#437 R8-4）
 
@@ -72,7 +72,7 @@ export type UTriggerProgress = {
 export type PlaceCoresTo = "reserve" | "trash" | "life" | "spirit" | "nexus" | "deckSide" | "deckSideToReserve" | "self"
 export type PlaceCoresGatherFrom = "reserve" | "trash" | "self" | "field" | "ownSpirits" | "life"
 
-export type PlaceCoresCommon = { type: "placeCores"; soulChoiceTarget?: Runtime<string>; ifSoulCorePlaced?: EffectAction; andThen?: Runtime<EffectAction>; eventTargetId?: Runtime<string>; target?: "self" | "one" | "all"; anyField?: true; anySide?: true; targets?: number; targetsCounter?: Runtime<EffectCounter>; filter?: TargetFilter; fromInstanceId?: Runtime<string>; countCounter?: EffectCounter; countMax?: number; upTo?: true; fillTo?: number; downTo?: number; upToLevel?: number; orReserve?: true; excludeIds?: Runtime<string[]>; upToTargetId?: Runtime<string>; spread?: true; spreadRemaining?: Runtime<number>; spreadChosen?: Runtime<string[]>; gathered?: Runtime<number>; gatherNeed?: Runtime<number>; lifeTaken?: Runtime<true>; lifeTakenCount?: Runtime<number>; gatherPick?: Runtime<string>; gatherLifeCount?: Runtime<number>; noOwnBurst?: true; replacedFromVoid?: Runtime<true>; seimeiChecked?: Runtime<true>; excludeUltimate?: true; maxLife?: number }
+export type PlaceCoresCommon = { type: "placeCores"; soulChoiceTarget?: Runtime<string>; ifSoulCorePlaced?: EffectAction; andThen?: Runtime<EffectAction>; eventTargetId?: Runtime<string>; target?: "self" | "one" | "all"; anyField?: true; anySide?: true; targets?: number; targetsCounter?: Runtime<EffectCounter>; filter?: TargetFilter; fromInstanceId?: Runtime<string>; countCounter?: EffectCounter; countMax?: number; upTo?: true; fillTo?: number; downTo?: number; upToLevel?: number; orReserve?: true; excludeIds?: Runtime<string[]>; upToTargetId?: Runtime<string>; spread?: true; spreadRemaining?: Runtime<number>; spreadChosen?: Runtime<string[]>; gathered?: Runtime<number>; gatherNeed?: Runtime<number>; lifeTaken?: Runtime<true>; lifeTakenCount?: Runtime<number>; gatherPick?: Runtime<string>; gatherLifeCount?: Runtime<number>; noOwnBurst?: true; replacedFromVoid?: Runtime<true>; redirectLifePid?: Runtime<PlayerId>; seimeiChecked?: Runtime<true>; excludeUltimate?: true; maxLife?: number }
 // placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 // excludeSoulCore＝トラッシュ/リザーブ等から置くときに[ソウルコア]を除く（F26。BS40-009。void/destroyed には書けないようこの枝だけに置く）
 export type PlaceCoresGatherAction = PlaceCoresCommon & { from: PlaceCoresGatherFrom | PlaceCoresGatherFrom[]; to: PlaceCoresTo; count: number | "all" | "any"; excludeSoulCore?: true }

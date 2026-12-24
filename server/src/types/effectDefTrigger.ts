@@ -408,6 +408,8 @@ export type EffectDefTrigger =
           kind: "freeSummonFromHand"
           levels: null
           event: "opponentBraveSummoned"
+          excludeFamily?: string // 指定した系統を持つブレイヴの召喚では誘発しない（BS42-069「神銃」を持たないブレイヴ）
+          destroysEventBrave?: true // 召喚されたそのブレイヴを破壊してからこのカードを無償召喚する（既に場に無ければ不発＝Q6769。BS42-069）
           keywordActivatedFilter?: never
           zones?: never
           attackerFilter?: never
@@ -659,6 +661,7 @@ export type EffectDefTrigger =
           // returnThisToHand＝強制で手札に戻る（BS25-080。Uトリガーで置かれた経路でも同じく手札へ）
           thenAction?: never
           thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
           optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
           alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
@@ -673,6 +676,20 @@ export type EffectDefTrigger =
           then?: never
           thenAction: EffectAction
           thenSummonThisSpiritFree?: true // thenAction 解決後に自身を任意で無償召喚する（BS35-044-1。Q5813：thenAction を行わなくても召喚できる）
+          thenReturnThisToHand?: never // 自身の行き先は召喚と手札で両立しないため判別共用体で分離
+          alsoByOpponentUTrigger?: true
+          thenProtectDeckThisTurn?: true
+      }
+    | {
+          id: string
+          kind: "onMilledFromDeck" // thenAction＋thenReturnThisToHand 枝（BS42-093-1：相手スピリット1体を手札に戻し、このカードを手札に加えることができる）。全体が任意で確認は1回だけ
+          levels: null
+          by: "opponentEffect" | "opponentSpiritEffect" | "opponentUTriggerOnly" | "anyEffect" | "ownEffect"
+          sourceName?: string
+          then?: never
+          thenAction: EffectAction
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand: true // thenAction 解決後にこのカードをトラッシュから手札に加える（相手スピリットがいなくても加える）
           alsoByOpponentUTrigger?: true
           thenProtectDeckThisTurn?: true
       }

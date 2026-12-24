@@ -63,8 +63,10 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先をこのスピリットに変更する（BS24-013。Q4648〜Q4653）
+          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先を変更する（省略時はこのスピリット＝BS24-013 Q4648〜Q4653、to:"ownLife" はこのカードの持ち主のライフ＝BS42-052 Q6746〜Q6749）
           levels: number[] | null
+          to?: "ownLife"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
