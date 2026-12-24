@@ -52,6 +52,7 @@ const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreSte
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
+    "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",
     "BSC20-006": "「ことで」は flashSummonFromTrash（トラッシュにあるカード自身のフラッシュ召喚）で、払うかは summonFromTrash アクションを選んだ時点で決まる（N1。BS31-088 と同じ）",
     "BSC18-039": "「ことで」は globalConstraint onstageReturnSubstitute で、払う時点で「ネクサスを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
@@ -77,6 +78,8 @@ const VERIFIED: Record<string, string> = {
     "BSC24-024": "BS22-X03 と同じ（【分身】）",
     "BS25-023": "「重ねることで」は bunshinStack アクションが「重ねますか？」の確認（断れる）を必ず出す。重ねる分身がいなければ聞かない",
     "BS25-069": "uTriggerPlacedCostBonus の payUnderCard は uTrigger.ts の段1.5（placedPay）がヒット判定の前に「下のカード1枚を破棄しますか？」の確認（断れる）を札ごとに出す（Q22593）。下のカードが無ければ聞かない",
+    "BS42-095": "nexusDeployByReserveOneCoreForPid はプレイヤーがネクサス配置時に reserveOneCorePay: true を選んだときだけリザーブ1コアをトラッシュに置いて配置する（RuleValidator.validateSetNexus が検証する）",
+    "SD41-002": "flashSummonFromHand の discardHandCost: 2 はプレイヤーがフラッシュ召喚を選んだときに手札2枚破棄を検証・実行する（summonExtraDiscardPlan / validateTrashSummon）",
 }
 
 function countGates(node: unknown): number {

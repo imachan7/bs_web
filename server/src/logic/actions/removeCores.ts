@@ -42,7 +42,7 @@ import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -83,13 +83,22 @@ type CountSpec = number | "all" | "toLowerLevel"
 // 【強化】（紫）でリザーブに置くコアが+1個になる条件。行き先がリザーブ（既定）で、スピリットから
 // 取る数値 count のときだけ（ライフのコア・行き先リザーブ以外・downTo／「1個残して残りすべて」は除く：Q759・Q761）。
 // from にライフが混ざる全体にも足さない（ライフのコアには効かないので、混在を個別に増やすのは複雑すぎる）
-export function removeCoresKyokaBonus(state: GameState, owner: PlayerId, action: RemoveCoresAction, srcType: CardType | undefined, targetPid?: PlayerId): number {
+export function removeCoresKyokaBonus(
+    state: GameState,
+    owner: PlayerId,
+    action: RemoveCoresAction,
+    srcType: CardType | undefined,
+    targetPid?: PlayerId,
+    sourceInst?: CardInstance | null,
+    sourceCardId?: string,
+): number {
     if (action.kyokaSettled === true) return 0
     const from = action.from
     if ((action.to ?? "reserve") !== "reserve") return 0
     // Q765：行き先が変わるのは相手のスピリットから取るときだけ。陣営を書かない除去は対象が決まってから見る（2026-11-16 ユーザー指示）
     const takesOpponentsCore = targetPid !== undefined ? targetPid === opponentOf(owner) : action.side !== "own" && action.side !== "any"
-    if (takesOpponentsCore && coresToOpponentReserveGoToTrash(state, opponentOf(owner), srcType)) return 0
+    const redirectSource = { pid: owner, ...(sourceInst !== undefined ? { inst: sourceInst } : {}), ...(sourceCardId !== undefined ? { cardId: sourceCardId } : {}) }
+    if (takesOpponentsCore && coresToOpponentReserveGoToTrash(state, opponentOf(owner), srcType, redirectSource)) return 0
     // ponytail: すべてのスピリットから取る除去は Q760（追加の1個は1体からだけ）の分け方が要る。該当カードが出たら足す
     if (action.target === "all") return 0
     if (action.side === "own") return 0 // 自分のスピリットのコアを置くのは「相手へのコアシュート」ではない
@@ -104,7 +113,7 @@ function resolvedCount(ctx: ActionCtx, action: RemoveCoresAction, targetPid?: Pl
     if (action.count === "any") return 0 // removeCoresHandler が数を決めてから入れ直すので、ここには来ない
     if (typeof action.count !== "number") return action.count
     const base = action.countCounter === undefined ? action.count : countedAmount(ctx.state, ctx.owner, ctx.self, action.count, action.countCounter, ctx.srcType)
-    return base + removeCoresKyokaBonus(ctx.state, ctx.owner, action, ctx.srcType, targetPid)
+    return base + removeCoresKyokaBonus(ctx.state, ctx.owner, action, ctx.srcType, targetPid, ctx.self, ctx.sourceCardId)
 }
 
 // 個体（スピリット／ネクサス）1体から取れる量。leaveAtLeast は個体上限、toLowerLevel は1つ下のLvのコア数まで
@@ -1434,7 +1443,8 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     const excludeSoul = action.soulCore !== undefined && "exclude" in action.soulCore
     // downTo なしの count 個は相手のライフから直接取る（BS22-X05 の聖命の置き換え）
     const rawWanted = typeof action.downTo === "number" ? player.life - action.downTo : (action.count as number)
-    const wanted = excludeSoul ? Math.min(rawWanted, normalLifeOf(state, opp)) : rawWanted
+    const bonus = !action.lifeTriggersByCaller && rawWanted > 0 ? spiritEffectLifeLossBonus(state, owner, srcType) : 0
+    const wanted = excludeSoul ? Math.min(rawWanted + bonus, normalLifeOf(state, opp)) : rawWanted + bonus
     const n = lifeLossAllowed(state, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
     if (wanted <= 0) {
         log(state, `${sourceName}：${player.name}のライフ${excludeSoul ? "に[ソウルコア]以外のコアがなかった" : `はすでに${String(action.downTo)}個以下だった`}。`)

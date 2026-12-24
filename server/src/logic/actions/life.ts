@@ -1,6 +1,6 @@
 // ライフを減らすアクション（ライフを増やすのは placeCores の to:"life"）
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
@@ -11,14 +11,15 @@ import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
 const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ctx, action) => {
     const { state, opp, sourceName } = ctx
     const target = state.players[opp]
+    const totalCount = action.count > 0 ? action.count + spiritEffectLifeLossBonus(state, ctx.owner, ctx.srcType) : action.count
     const calcAllowed = (amount: number): number =>
         lifeLossAllowed(state, { pid: opp, amount, cause: "effect", actorPid: ctx.owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
-    const allowed = calcAllowed(Math.min(action.count, target.life))
+    const allowed = calcAllowed(Math.min(totalCount, target.life))
     if (allowed <= 0) {
         log(state, `${sourceName}：${target.name}のライフが無いため発動しなかった。`)
         return
     }
-    const plannedLoss = calcAllowed(action.count)
+    const plannedLoss = calcAllowed(totalCount)
     const guard = tegamotoLifeDamageGuardDecision(state, ctx.owner, opp, action, ctx.self, sourceName, ctx.chosenOption, plannedLoss)
     if (guard.kind === "asked" || guard.kind === "guarded") return
     if (guard.kind === "usedMagic") {

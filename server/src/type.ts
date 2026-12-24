@@ -361,6 +361,7 @@ export interface BattleState {
     directedCoTargetInstanceId?: string // 2体まで指定する指定アタック（真・連刃等）の2体目
     directedMinLevel?: number // 指定アタック発揮後にLvがこれを下回ったらブロック確定前に無効になる（Q5726）
     directedOpponentLeftEffectId?: string // 指定アタックがブロック成立したときに battleOpponentLeftTrigger へ渡す効果ID
+    directedByEffectIds?: string[] // 指定アタックを付与した canDirectAttack の効果ID一覧（BS42-RV002-2：その効果による指定アタックのバトル終了時のみ発火）
     directedOpponents?: string[] // 指定アタックで成立したバトル相手（スワップがあれば後継も含む）
     battleOpponentLeftTrigger?: { sourceInstanceId: string; effectId: string } // このバトルで消滅/破壊されたバトル相手1体につき解決する効果の発生源と効果ID
     skipBpCompare?: true // 器AV：バトル解決時にBP比較（とその結果の破壊）自体を飛ばす。outcomeが"none"になり、勝敗判定・onBattleWin/onBattleLose・fireBattleWonTriggersは発火しない。【呪撃】・endBattleDestroy等のBP比較に依らない処理はそのまま動く（BS13-082ペガサスフラップ）
@@ -471,6 +472,9 @@ export type PlayerRuleDef =
     | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
     | { type: "noBurstSetForPid" } // このプレイヤーはバーストを新たにセットできない（F11。BS40-CP03。セット済みのバーストはそのまま。Q6482。判定は shared/rules/setBurst.ts と setBurstFromHand ハンドラ）
     | { type: "noFuuinForPid" } // このプレイヤーは《封印》できない（F33。BS40-XX02。期間はゲーム中＝timedEffect duration:"game"。今ライフにある[ソウルコア]はそのまま。Q6462。判定は logic/keywords/fuuinGate.ts の fuuinDenial 1か所）
+    | { type: "redirectAttackLifeDamageToOpponent"; attackerBraveSymbols: number } // このプレイヤーが、シンボル数が attackerBraveSymbols 個のブレイヴと合体している相手のスピリットのアタックによってライフを減らすとき、自分のライフを減らすかわりに相手のライフを減らす（F-Wh2。BS42-092）
+    | { type: "nexusDeployByReserveOneCoreForPid" } // このターンの間、自分の手札のネクサスカードをメインステップの配置で、自分のリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できる（F-B5。BS42-095。Q25551〜Q25553）
+    | { type: "spiritEffectLifeLossBonusForPid"; amount: number } // このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +amount 個する（F-R8。BS42-CP01-3）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----
@@ -531,6 +535,9 @@ export interface GameView {
     you: PlayerId
     timedEffects: TimedRecord[] // 公開情報
     extraMainStep?: true // BS15-X04 Lv2 の追加メインステップ中（「アタックステップへ」ボタンを出さない）
+    gx08ExtraMain?: true // GX08 の追加メインステップ中（入れ替わりターンでもこの直後は追加アタックステップへ進む）
+    inExtraAttackStep?: true // 追加アタックステップ中（入れ替わりターンでもこの直後はエンドステップへ進む）
+    swappedStepsPid?: PlayerId | null // 【煌革命】（BS42-X05）でリフレッシュステップとアタックステップが入れ替わっているプレイヤー（公開情報）
     endTurnBlockedReason?: string // 自分のターンで validateEndTurn が拒否する理由（終了ボタンを disabled で出し、理由を近くに出す。#926）
     secondMainStep?: true // 第2メインステップ中（「アタックステップへ」ボタンを出さず、メインのフェーズ表示を「第2メイン」に切り替える）
     endStepLocks: EndStepLock[] // 公開情報。両者に配信する（画面にカウンターとして出す）

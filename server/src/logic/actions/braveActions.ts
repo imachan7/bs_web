@@ -9,6 +9,7 @@ import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveBy
 import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, hostAvailableImajinSlots, hostsOf, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { detachImajinOneSideByEffect, flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineLimitFor, combineOwnBraveCandidates } from "../../../../shared/summon"
+import { isCombineBanned } from "../../../../shared/rules/combineBan"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, recordDestroyedCount, recordTargets } from "../record"
@@ -233,6 +234,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
                     b.instanceId !== host.instanceId &&
                     !attached.has(b.instanceId) &&
                     canCombineBraveCount(state, owner, host, b.cardId) &&
+                    !isCombineBanned(state, owner, host, b.cardId, b, false) &&
                     matchesBraveCondition(state, owner, host, b.cardId) &&
                     (b.braveCombined === true || canBeTargeted(state, b)),
             )

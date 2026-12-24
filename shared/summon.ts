@@ -10,6 +10,7 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, extraCombineCountAllowed } from "./rules/braveExtraCombine"
+import { isCombineBanned } from "./rules/combineBan"
 import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
@@ -28,8 +29,13 @@ export function isSummonableCardType(type: CardData["type"]): type is "spirit" |
 //   ・自分のフィールドのスピリットで、まだブレイヴが合体していない
 //   ・そのブレイヴの合体条件を満たす
 // 空配列なら合体先が無い（＝スピリット状態でしか召喚できない）
-export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined; braveInstanceId?: string | undefined }): string[] {
+export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined; braveInstanceId?: string | undefined; fromHand?: boolean | undefined }): string[] {
     if (card(braveCardId).type !== "brave") return []
+    const field = board.players[pid].field
+    const braveInst =
+        opts?.braveInstanceId !== undefined
+            ? (field.spirits.find((sp) => sp.instanceId === opts.braveInstanceId) ?? field.combinedBraves.find((b) => b.instanceId === opts.braveInstanceId))
+            : undefined
     const imajinFree =
         isImajinBrave(braveCardId) && opts?.braveInstanceId !== undefined
             ? imajinFreeSlots(board.players[pid], opts.braveInstanceId)
@@ -42,6 +48,8 @@ export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId:
         .filter((host) => canCombineBraveCount(board, pid, host, braveCardId))
         // 「このスピリットは合体できない」（BS11-X02 滅神星龍ダークヴルム・ノヴァ）
         .filter((host) => !activeConstraints(board, pid, host).some((c) => c.type === "cantCombine"))
+        // 場全体の合体禁止（combineBan：BS42-004 異魔神／SD41-RVX01 相手スピリットすべて）
+        .filter((host) => !isCombineBanned(board, pid, host, braveCardId, braveInst, opts?.braveInstanceId === undefined && opts?.fromHand !== false))
         .filter((host) =>
             isImajinBrave(braveCardId)
                 ? matchingImajinSlots(board, pid, host, braveCardId, hostAvailableImajinSlots(host, imajinFree ?? ["left", "right"])).length > 0
@@ -109,6 +117,7 @@ export function braveExchangePlan(board: Board, pid: PlayerId, braveInstanceId: 
     if (fromHosts.some((sp) => sp.instanceId === to.instanceId)) return null
     const has = (sp: CardInstance, type: string) => activeConstraints(board, pid, sp).some((c) => c.type === type)
     if (has(from, "cantSeparate") || has(to, "cantCombine") || card(to.cardId).type === "brave") return null
+    if (isCombineBanned(board, pid, to, brave.cardId, brave, false)) return null
     const slotFor = (mode: "move" | "swap"): BraveExchangePlan["slot"] | null => {
         if (!isImajinBrave(brave.cardId)) return "single"
         const origin = refsOf(from).find((r) => r.instanceId === braveInstanceId)?.slot

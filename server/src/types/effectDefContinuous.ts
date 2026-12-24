@@ -63,8 +63,10 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先をこのスピリットに変更する（BS24-013。Q4648〜Q4653）
+          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先を変更する（省略時はこのスピリット＝BS24-013 Q4648〜Q4653、to:"ownLife" はこのカードの持ち主のライフ＝BS42-052 Q6746〜Q6749）
           levels: number[] | null
+          to?: "ownLife"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
@@ -434,6 +436,7 @@ export type EffectDefContinuous =
           kind: "keywordGrant" // 持ち主のfamilyFilter一致スピリットすべてに付与
           levels: number[] | null
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（entryActive が判定。BS42-042-3）
           onlyWhileSpiritState?: true // whileCombinedの逆。combinedBravesは合体中もeffectSourcesに含まれ続けるため、付けない継続付与は既定では合体後も効き続ける
           keyword: GrantableKeyword // 参照専用キーワードは付与しても発揮しないので型で書けなくする（#1274。分類は KEYWORD_GRANT_FORMS）
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // keyword:"kyoka" のとき、与える【強化】の種類（kyokaBonus が付与分を数える）
@@ -816,6 +819,7 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
           ignoreSuperArmor?: true // 対象の「BP破壊効果」は【超装甲】では防げない（BS34-002-2・Q5627・Q5628）
           sourceColor?: Color // 発生源（効果を発揮するスピリット）がこの色を持つときだけ（P16-10-1「自分の赤のスピリットの」）。省略時は色を問わない（既存のエントリの意味は変えない）
+          whileInTegamoto?: true // 手元にある間だけ効き、場では効かない（entryActive が inTegamoto と排他に判定。BS42-001・008）
           condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } // entryActive が読む
       }
     | {
@@ -993,6 +997,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "drawEffectBonus" // 指定系統の自分のスピリットの効果による1回のドロー枚数を+amountする（ドローステップは対象外。BS42-020-2。Q6709）
+          levels: number[] | null
+          amount: number
+          sourceType: "spirit"
+          sourceFamily: string
+      }
+    | {
+          id: string
           kind: "keywordRepeat" // キーワード（【フレンド】【増食】）の解決後、もう1度だけ発揮する（§4.2 D。logic/keywords/keywordRepeat.ts）
           levels: number[] | null
           keyword: Keyword
@@ -1001,6 +1013,13 @@ export type EffectDefContinuous =
           optional?: true // 「もう1度だけ発揮できる」
           noStack?: true // 「この効果は重複しない」：同じ効果（同じエントリid）が複数あっても1回だけ
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "voidCoreEffectRepeat" // 〔重複不可〕自分の指定色の効果でボイドからコアが増えたとき、その効果発揮後、同じ効果をもう1度だけ発揮できる（BS42-XX02-2。BS42_PARTS.md §8.1。logic/voidCoreEffectRepeat.ts）
+          levels: number[] | null
+          phaseTurn: { turn: "own" }
+          color: Color
       }
     | {
           id: string
@@ -1297,7 +1316,8 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "ownMagicColorless" // 自分が使用する指定色のマジックの色を無いものとして扱う
+          kind: "ownMagicColorless" // 自分が使用する指定色のマジック／【アクセル】の色を無いものとして扱う（BS15-015・P14-21・BS42-026-2）
+          target: "magic" | "accel" // どちらに効くかは必ず書く（BS42_PARTS.md §1）
           levels: number[] | null
           color?: Color // 省略＝すべての色
           whileBattling?: true // selfInBattleと同じ判定だが、フィールドに名前がある方が読みやすいため別名
@@ -1318,11 +1338,20 @@ export type EffectDefContinuous =
           id: string
           kind: "effectTax" // cost（相手視点で解決する）を支払わなければ効果を発揮できない（blocksUse 指定時はカードを使用できない）
           levels: number[] | null
-          on: "magic" | "burst" | "deckMill" // deckMill＝このカードの持ち主のデッキを破棄する効果（破棄する側が払う。084）
+          on: "magic" | "burst" | "deckMill" | "accel" | "magicOrAccel" // deckMill＝このカードの持ち主のデッキを破棄する効果（破棄する側が払う。084）
           cost: EffectAction
+          whileKourinCost?: EffectAction // 発生源（合体中はホスト）が【煌臨中】のときに cost の代わりに要求する代価（BS42-077-2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // turnは発生源の持ち主から見る
+          whileCombined?: WhileCombined
+          heading?: "attack" // 『このスピリットのアタック時』：発生源（合体中はホスト）がアタックしている間だけ有効
           condition?: AuraCondition // 発生源が有効になる盤面条件（BS35-X02-1：自分の合体スピリットがアタックしている間）
-          blocksUse?: true // 払えなければ使用自体を禁止し、使用宣言後は任意に断れない（BS35-X02-1）
+          blocksUse?: true // 払えなければ使用自体を禁止し、使用宣言後は任意に断れない（BS35-X02-1・BS42-077-2）
+      }
+    | {
+          id: string
+          kind: "handAccelGrant" // 発生源の持ち主の手札にある【アクセル】の記述を持たない pick に合うカードすべてに、この発生源が持つ【アクセル】を与える（BS42-XX01-3）
+          levels: number[] | null
+          pick: CardPick
       }
     | {
           id: string

@@ -1,7 +1,9 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { isWaiting } from "../../shared/rules/waiting"
+import { nextStep } from "../../shared/rules/stepOrder"
+import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
-import type { HandUsageOption } from "../../shared/rules/handUsage"
+import { hasUsableTrashAccel, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
 import { summonPayOffOptions } from "../../shared/summonPayOff"
@@ -16,7 +18,7 @@ import { holdDeferredStat, setDeferredStatsListener } from "./ui/deferredStats"
 import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
-import { OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, type ChoiceFilterUi } from "./ui/choiceList"
+import { isZoneCardsChoice, OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, zoneCardsForChoice, type ChoiceFilterUi } from "./ui/choiceList"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
@@ -233,7 +235,7 @@ export interface UiState extends ChoiceFilterUi {
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
     combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string; selfSwapHostId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側。selfSwapHostId＝片方だけ合体中の異魔神で、自身をもう一度押すと左右入れ替えになるホスト
     // 《煌臨》の相手選択モード（KOURIN.md）：煌臨元のスピリットを選ぶ状態
-    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[] } | null
+    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[]; fromTegamoto?: true } | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -864,18 +866,7 @@ export function render(view: GameView, ui: UiState): void {
     const turnInfo = $("turn-info")
     turnInfo.textContent = `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
     turnInfo.dataset.turn = myTurn ? "mine" : "opp"
-    document.querySelectorAll(".phase-step").forEach(el => {
-        el.classList.remove("active")
-        if ((el as HTMLElement).dataset.phase === view.phase) {
-            el.classList.add("active")
-        }
-    })
-    // 第2メインステップはアタックの後の専用チップで示す（phaseは"main"を使い回すため、
-    // activeだけをメインチップから第2メインチップへ付け替える）
-    if (view.secondMainStep) {
-        document.querySelector('.phase-step[data-phase="main"]')?.classList.remove("active")
-        document.querySelector('.phase-step[data-phase="second-main"]')?.classList.add("active")
-    }
+    renderPhaseBar(view)
 
     // フラッシュ状態の表示（ボーダーとパルス）
     const board = $("board")
@@ -907,7 +898,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // 「お互い、アタックステップは行えず」（ルナティックシール）。サーバーも同じ判定で弾く
     // 先攻1ターン目と第2メインステップにはアタックステップが無い
-    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && !view.extraMainStep && !view.secondMainStep && view.turn > 1)
+    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && nextStep(view) === "attack")
     // ターン終了ボタンは「必ずアタック」で拒否される間も disabled で出したままにし、
     // サーバーからの理由（validateEndTurn の戻り値そのまま）を近くに一言出す（#926）。
     // title 属性だけにしない（スマホには hover が無い）。
@@ -915,6 +906,8 @@ export function render(view: GameView, ui: UiState): void {
     const showEndTurn = myTurn && !view.battle && (view.phase === "main" || view.phase === "attack") && !pendingChoiceActive
     show("btn-end-turn", showEndTurn)
     const endTurnButton = $("btn-end-turn") as HTMLButtonElement
+    // 入れ替わりターンのアタックステップを終える操作は同じボタンを使い、名前だけ「メインへ」にする
+    endTurnButton.textContent = view.phase === "attack" && nextStep(view) === "main" ? "メインへ" : "ターン終了"
     endTurnButton.disabled = endTurnBlockedReason !== null
     // スマホでは理由をボタンの下に足さない（#930 レビュー。375×553 で下端が切れた）。
     // 短い理由を data 属性に入れ、表示は battle-mobile.css の :disabled::after が担う（(a) 案）。
@@ -1117,10 +1110,8 @@ export function render(view: GameView, ui: UiState): void {
             appendInlineSkip()
             show("choice-options", true)
         }
-    } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "trash" || myPendingChoice.cardZone === "tegamoto" || myPendingChoice.cardZone === "reveal" || myPendingChoice.cardZone === "deck")) {
-        const owner = view.players[myPendingChoice.cardOwner ?? view.you]
-        const zoneCards = myPendingChoice.cardZone === "tegamoto" ? owner.tegamoto : myPendingChoice.cardZone === "trash" ? owner.trashCards : myPendingChoice.cardZone === "reveal" ? (view.revealedCards?.cardIds ?? []) : null
-        renderZoneCardsChoice(choiceOptionsEl, myPendingChoice, zoneCards, makeInlineSkip(), (b, cardId) => appendTriggerOrderCard(b, { cardId }, view.you))
+    } else if (myPendingChoice && isZoneCardsChoice(myPendingChoice, view.you)) {
+        renderZoneCardsChoice(choiceOptionsEl, myPendingChoice, zoneCardsForChoice(view, myPendingChoice), makeInlineSkip(), (b, cardId) => appendTriggerOrderCard(b, { cardId }, view.you))
         show("choice-options", true)
     } else if (ui.extraDiscardPick?.optional === true) {
         renderHandPickBar(ui.extraDiscardPick.picked.length, ui.extraDiscardPick.count, choiceOptionsEl)
@@ -1353,13 +1344,11 @@ export function render(view: GameView, ui: UiState): void {
                 : ui.paying.forBlock !== undefined
                 ? `ブロックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : `コアの支払い：残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
-        if (alt.kind === "mill") {
-            // 配置コストはコアかデッキ破棄のどちらか一方（併用不可）なので、枚数ではなく方法を選ぶ
+        if (alt.kind === "mill" || alt.kind === "reserveOneCore") {
             const on = alt.used > 0
-            $("targeting-info").innerHTML =
-                `${base}／配置コストの払い方：` +
-                `<button data-altpay="toggle">${on ? "☑" : "☐"} デッキを上から${alt.max}枚破棄して払う</button>` +
-                (on ? "（コアは置くコアぶんだけ必要です）" : "")
+            const btn = alt.kind === "mill" ? `デッキを上から${alt.max}枚破棄して払う` : "リザーブのコア1個をトラッシュに置いて配置する"
+            const note = alt.kind === "mill" ? "（コアは置くコアぶんだけ必要です）" : "（コストはリザーブ1個だけ必要です）"
+            $("targeting-info").innerHTML = `${base}／配置コストの払い方：<button data-altpay="toggle">${on ? "☑" : "☐"} ${btn}</button>${on ? note : ""}`
         } else {
             $("targeting-info").textContent = base
         }
@@ -1452,7 +1441,7 @@ export function render(view: GameView, ui: UiState): void {
         const { count, picked, cardId, optional } = ui.extraDiscardPick
         $("targeting-info").textContent = optional === true
             ? `${master(cardId).name}の召喚：破棄してコストに充てる手札を選んでください（${picked.length}/${count}枚・0枚可）`
-            : `${master(cardId).name}の召喚：追加コストで破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
+            : `${master(cardId).name}の召喚：破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
     } else if (ui.awakenSoulPick !== null) {
         const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenSoulPick!.instanceId)
         const awakenName = awakenInst ? master(awakenInst.cardId).name : ""
@@ -1564,7 +1553,7 @@ export function render(view: GameView, ui: UiState): void {
     // 自分のトラッシュのEXシンボル枚数（《継召》の素材）。黄色バッジでボタン右下に、色ごとの内訳も並べる
     const myTrashExCount = view.players[you].trashCards.filter((id) => master(id).symbolEx === true).length
     const trashBtn = $("btn-toggle-trash")
-    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0)
+    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, you))
     const exBadge = trashBtn.querySelector<HTMLDivElement>(".count-badge.ex-badge")
     if (myTrashExCount > 0) {
         const badge = exBadge ?? document.createElement("div")
@@ -1818,7 +1807,7 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
 // 同時誘発の解決順・カード選択の札：左にカードの絵、右にカード名（太字）とその効果の文
 function appendTriggerOrderCard(
     b: HTMLButtonElement,
-    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" },
+    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" | "field" },
     you: PlayerId,
 ): void {
     const card = master(src.cardId)

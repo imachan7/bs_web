@@ -103,6 +103,8 @@ export const KEYWORD_REGISTRY = {
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
+    // BS42-CP04〜09。挙動は step（attack/own・selfHasSoulCore）の kourinByEffect（soul:"asPrinted"・condition:"asPrinted"。Q6855〜Q6875）
+    kiseki: { label: "輝跡", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアがあれば手札から煌臨", color: "#E6A635", style: "radiance" } },
     // BS41-CP02。挙動は triggered（onAttack）の keyword ラベル。条件は ownTrashOnlySymbolColor＋ownTrashColorSymbolsAtLeast（Q6662）
     kisekiOugiChi: { label: "輝石奥義・地", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュが指定色シンボルのみで発揮", color: "#5E9E47", style: "radiance" } },
     // BS40-CP01〜03。挙動は triggered（onAttack）の keyword ラベル。条件は ownFieldOnlySymbolColor＋ownColorSymbolsAtLeast（KOURIN.md §6 F10）
@@ -116,8 +118,12 @@ export const KEYWORD_REGISTRY = {
     kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     // BS40（BS40-X01）。【覚醒】とは別枠（Q6443。KEYWORD_INCLUDES に入れない）。挙動は activated の pay(moveSoulCore)
     koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
+    // SD41-X01。挙動は triggered（onKourin）の moveCards（from:"trash", dest:"summon", pay:"free", picksOptional:true, picks: コスト0/1/3/6/9。Q16916）
+    koureijutsu: { label: "煌霊術", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュからコスト別に無償召喚", color: "#8A4FBF", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
     kourin: { label: "煌臨", grant: "labelOnly" },
+    // BS42-X05。挙動は activated（flashBattle・whileKourin）の pay(moveCards sameCost:4) → swapOpponentSteps（Q6817・Q6818）
+    kourinKakumei: { label: "煌革命", grant: "labelOnly", labeled: true, vfx: { caption: "相手のリフレッシュとアタックを入れ替え", color: "#D93B3B", style: "awaken" } },
     // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
     kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
     // BS41-045。挙動は constraintGrant（whileKourin・回復状態の【煌臨中】スピリットすべてに相手の効果耐性）
@@ -137,6 +143,8 @@ export const KEYWORD_REGISTRY = {
     meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
     // 保持は Lv 条件のみで判定し selfHasSoulCore を読まない（2026-12-14 ユーザー回答）
     mugenba: { label: "無限刃", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアの刃", color: "#D4A64A", style: "batto" } },
+    // SD40-X01。挙動は triggered（onAttack）の directAttack（battleOpponentLeftEffectId）＋battleWon（perBattleOpponentLeft。Q16896〜Q16899）
+    mugenEn: { label: "無限焔", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック撃破でライフ貫通＆回復", color: "#D9432F", style: "clash" } },
     // 挙動は pay のコスト lineUp＋keywords/myUnit.ts
     myUnit: { label: "マイユニット", grant: "labelOnly", labeled: true, vfx: { caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" } },
     // 起動効果（activated の attackInstead）に付ける
@@ -206,6 +214,10 @@ export const KEYWORD_REGISTRY = {
     triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
     // BS28。挙動は keywords/burst.ts
     uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
+    // BS42-X03 ほか。挙動は globalConstraint の keyword ラベル。条件は ownCardsOnlyColor（Q6804〜Q6810）
+    yamiOugiJigoku: { label: "闇奥義・地獄", grant: "labelOnly", labeled: true, vfx: { caption: "指定色カードのみで相手を封じる", color: "#4E8F56", style: "curse" } },
+    // BS42-X02。挙動は triggered の keyword ラベル。条件は ownCardsOnlyColor（field+tegamoto）
+    yamiOugiTengoku: { label: "闇奥義・天獄", grant: "labelOnly", labeled: true, vfx: { caption: "紫のカードのみでライフを奪う", color: "#7B4BA8", style: "curse" } },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
     // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）

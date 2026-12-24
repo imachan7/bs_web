@@ -27,6 +27,7 @@ export type HandFreeSummonInfo = {
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
+    destroyBraveInstanceId?: string
     attackerInstanceId?: string
     returnAttackerAsCost?: true
     returnCostPaid?: true
@@ -164,7 +165,7 @@ export interface PendingChoice {
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
     options?: string[] // kind:"option" のとき選択肢ラベル一覧（表示ラベル＝そのまま値として使う）
     leadOptions?: number // kind:"option" で候補が多いとき、最初に出す先頭の件数（残りは「ほかの候補から選ぶ」で絞り込み一覧に切り替える）。相手視点ではマスクする
-    optionCards?: { cardId: string; zone: "hand" | "trash" | "tegamoto" }[] // kind:"option" で置き場つきカード選択のとき、options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
+    optionCards?: { cardId: string; zone: "hand" | "trash" | "tegamoto" | "field" }[] // kind:"option" で置き場つきカード選択のとき、options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
     cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
     cardOwner?: PlayerId // kind:"card" のとき必須：ゾーンの持ち主（今回は常に pid 自身のゾーン＝pidと同値）
     cardIndices?: number[] // kind:"card" のとき必須：cardZone配列内の選択可能インデックス
@@ -209,7 +210,7 @@ export interface PendingChoice {
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
-        accel?: { effectId: string; magicUseId: string; summonInsteadOfTegamoto?: true; repeatSourceId?: string } // 【アクセル】使用への割り込み無効化（BS41-RV008-3。Q6617）
+        accel?: { effectId: string; magicUseId: string; summonInsteadOfTegamoto?: true; repeatSourceId?: string; passFlash?: true } // 【アクセル】使用への割り込み無効化（BS41-RV008-3。Q6617）
     }
     actionTaxNegate?: {
         // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち。action は解決しない（N4）
@@ -413,6 +414,7 @@ export interface PendingChoice {
         blockerPid: PlayerId
         blockerInstanceId: string
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
+        heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
     }
     summonConditionExhaustPick?: {
@@ -421,6 +423,12 @@ export interface PendingChoice {
         // resume はクライアントから届いた召喚操作そのもの。答え（選んだ発生源）を
         // conditionExhaustSourceId に載せて同じ操作をやり直す。引数を写して並べ直す形に
         // しない（召喚に欄が増えたとき足し忘れても型検査で気づけず黙って抜けるため）
+        resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
+    }
+    summonLifeTollConfirm?: {
+        // globalConstraint "lifeToll"（gate:"summon"：SD40-001）の支払い確認待ち。
+        // **action は解決しない**。承諾なら lifeTollPaid:true を付けて同じ召喚操作をやり直し、
+        // 辞退なら手札に残したままコストを払わず終了する
         resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
     }
     blockLifeSoulPick?: {
@@ -869,7 +877,7 @@ export type ResumeFrame =
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"; byOpponent?: true }[]
           index: number
       }
     | {
@@ -951,6 +959,7 @@ export type ResumeFrame =
           attackerSnapshot: CardInstance
           dealt: number
           lifeTriggers: boolean // 「ライフが減ったとき」系を発火するか（ライフ0で敗北が決まったときは発火しない）
+          loserPid?: PlayerId // ライフを減らされた側（省略時は defenderPid。BS42-092 の相手への振り替え時は attackerPid）
           // lifeDamageReplace の確認・解決の続き。ライフが lifeBefore より減っていれば置換が成立、減っていなければ通常のライフ減少をする
           // noLifeReduction＝ライフを動かさない置換（F12①）。実行したかは executed（確認の答え・非対話の解決が明示的に載せる）だけで見る
           settle?: { lifeBefore: number; noLifeReduction?: true; executed?: boolean }

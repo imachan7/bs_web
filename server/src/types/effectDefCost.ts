@@ -9,6 +9,7 @@ export type EffectDefCost =
           levels: number[] | null
           color: Color | "ultimate" | "summoned" | Color[] // Color[]＝追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）。"ultimate"＝【スピリットソウル：究極】（BS39-017）
           count?: number
+          mode?: "replace" | "alsoColors" // 省略時は追加。replace＝このカードの元のシンボルを color×count に置き換える（BS42-038）。alsoColors＝このカードの元のシンボル1つずつを color の色としても扱う（総数は増えない。BS42-081）
           team?: string
           minCost?: number
           pick?: CardPick // 召喚するカードの絞り込み（cardType/family/cost/color/nameIncludes/team。shared/rules/level.ts の cardMatchesSummonPick）
@@ -357,9 +358,10 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "selfCostAs" // 手札・場・トラッシュ・デッキ/オープン・手元・バーストの全ゾーンで、このカード自身のコストを counter の値として扱う（BS41-CP04-1）。合体時のブレイヴのコスト加算は通常どおり
+          kind: "selfCostAs" // 手札・場・トラッシュ・デッキ/オープン・手元・バーストの全ゾーンで、このカード自身のコストを counter の値として扱う（BS41-CP04-1・SD41-RVX01-1）。合体時のブレイヴのコスト加算は通常どおり
           levels: null
-          counter: "ownLife"
+          counter: "ownLife" | { fixed: number }
+          condition?: { anyBraveOnField: true } // お互いの場にブレイヴ（合体中・スピリット状態とも）がある間だけ有効（SD41-RVX01-1）
       }
     | {
           id: string
@@ -404,11 +406,26 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "accelCostMod" // 発生源の持ち主の手札の【アクセル】の総コストを delta だけ変える（軽減シンボルの前。BS37-077-2）
+          kind: "accelCostMod" // 発生源の持ち主の手札の【アクセル】のコストを変える（delta＝総コスト増減、replace＝総コストと軽減シンボルをまとめて置き換える。BS37-077-2・BS42-X02-2）
           levels: number[] | null
+          mode: "delta"
           delta: number
+          cardColor?: Color // 指定時はこの色を持つカードの【アクセル】にのみ適用
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
           heading?: "attack" // 『このスピリットのアタック時』：発生源（合体中はホスト）がアタックしている間だけ有効
+      }
+    | {
+          id: string
+          kind: "accelCostMod"
+          levels: number[] | null
+          mode: "replace"
+          cost: number
+          reduction: Color[]
+          cardColor?: Color // 指定時はこの色を持つカードの【アクセル】にのみ適用
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          whileCombined?: WhileCombined
+          heading?: "attack"
       }
     | {
           id: string

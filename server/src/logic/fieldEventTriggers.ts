@@ -5,6 +5,7 @@ import { levelStillMet } from "./levelRecheck"
 import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
+import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
@@ -342,6 +343,8 @@ export function fireFieldEventTriggers(
         // event: "ownKeywordActivated" 限定：発揮されたキーワード（【増幅】/【水流】等のラベルID）
         // event: "ownKeywordResolved" でも同じ欄で解決したキーワードを運ぶ（keywordActivatedFilter が読む。#1567）
         keyword?: Keyword
+        // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードの cardId（cardPick と summon/moveCards.onlyEventCard が読む。BS42_PARTS.md §1）
+        keywordCardId?: string
         // event: "ownKeywordResolved" 限定：その解決でスピリットが召喚されたか（summonedOnly が読む。#1567）
         keywordSummoned?: boolean
         // event: "ownKeywordResolved" 限定：その解決で相手のライフが減ったか（lifeNotReduced が読む。BS37-X01）
@@ -476,6 +479,10 @@ export function fireFieldEventTriggers(
             // ownOnly（BS06冥騎士アンドラー／冥府の深淵）：発生源の持ち主（pid）のスピリットがアタックしたときのみ
             // （selfOverride.pidが発生源の持ち主と一致するときだけ通す。「自分のスピリットが」の限定）
             if (effect.ownOnly && selfOverride?.pid !== pid) continue
+            if (effect.directedByEffectId !== undefined) {
+                if (!state.battle?.directedByEffectIds?.includes(effect.directedByEffectId)) continue
+                if (selfOverride?.inst.instanceId !== state.battle.attackerInstanceId) continue
+            }
             // subjectSide：**イベントの主体がどちら側か**で絞る（turn＝誰のターンか、とは別軸）。
             // 「**相手の**スピリットが疲労したとき」のように、any…系のイベントで
             // 主体の陣営だけを条件にしたいときに使う（SD01-028 呪われし神殿Lv2）
@@ -774,6 +781,10 @@ export function fireFieldEventTriggers(
             // event: "ownKeywordActivated" 限定：発揮されたキーワードで絞る（「自分のスピリットが【増幅】を
             // 発揮した時」＝keywordActivatedFilter:"zofuku"。イベントpayloadのkeywordと突合）
             if (effect.keywordActivatedFilter !== undefined && eventInfo?.keyword !== effect.keywordActivatedFilter) {
+                continue
+            }
+            // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードを印刷の色・系統等で絞る（Q6714）
+            if (effect.cardPick !== undefined && (eventInfo?.keywordCardId === undefined || !matchesPick(eventInfo.keywordCardId, effect.cardPick, undefined, inst.cardId, state, pid))) {
                 continue
             }
             if (effect.rensaColor !== undefined && eventInfo?.rensaColor !== effect.rensaColor) continue
@@ -1389,7 +1400,7 @@ export function fireQueuedHandGained(state: GameState): void {
 }
 
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
-// 通常の配置（GameEngine.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
+// 通常の配置（setNexus.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
 // いずれからも呼ぶ。ネクサスを1つ置くたびに1回発火する（「配置されるたび」）
 export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId): void {
     if (state.winner) return
@@ -1404,7 +1415,7 @@ export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId): void 
 // 経路ごとに2行書くと同じ呼び忘れが再発するので、配置の経路はすべてこの1本を通す。
 // **破壊されたネクサスの復活（destroy.ts）とスピリット化の解除（PhaseManager）は「配置」ではない**ので、
 // ここは通さず notifyNexusDeployed だけを呼ぶ（2026-08-28 ユーザー判断）
-export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, fromHand?: boolean, paidWithSoulCore?: boolean): void {
+export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false): void {
     // ネクサスの『このネクサスの配置時』は `onDeploy`。スピリットの『召喚時』（onSummon）とは
     // **別のカテゴリ**なので分けている（SEMANTICS_AUDIT.md §3.17）。
     // `fireSummonTrigger` を通さないのは、そこで見ている noSummonTriggerByCost（コストの低い
@@ -1416,6 +1427,30 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
         notifyNexusDeployed(state, ownerPid)
         return
     }
+    const level = currentLevel(inst).level
+    const hasActiveDeploy =
+        !instNonContinuousEffectsSuppressed(inst) &&
+        getCard(inst.cardId).effects.some(
+            (e) =>
+                e.kind === "triggered" &&
+                e.trigger === "onDeploy" &&
+                effectActiveOnBoard(state, ownerPid, inst, e, level) &&
+                (!e.fromHandOnly || fromHand === true),
+        )
+    if (!skipLifeToll && hasActiveDeploy) {
+        const resumeAction: EffectAction = {
+            type: "nexusDeployLifeTollResume",
+            instanceId: inst.instanceId,
+            ...(fromHand === true ? { fromHand: true as const } : {}),
+            ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+        }
+        const gate = checkSummonEffectLifeToll(state, ownerPid, inst, true, resumeAction)
+        if (gate === "blocked") {
+            notifyNexusDeployed(state, ownerPid)
+            return
+        }
+        if (gate === "suspended") return
+    }
     fireTrigger(state, ownerPid, inst, "onDeploy", undefined, undefined, undefined, undefined, fromHand === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
     notifyNexusDeployed(state, ownerPid)
 }
@@ -1424,7 +1459,7 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[]; keywordCardId?: string } | undefined,
     handGainerPid?: PlayerId,
 ): EffectAction {
     const bound = withBurstCost(withHandGainerPid(withBurstColor(withEffectOwnerPid(
@@ -1445,7 +1480,10 @@ function bindEventAction(
     if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
     // その【増食】でトラッシュに置かれたカードすべて（BS36-X05。#1567）
     const trashed = eventInfo?.keywordTrashedCardIds
-    return trashed === undefined ? action : withEventCards(action, trashed)
+    if (trashed !== undefined) return withEventCards(action, trashed)
+    // 使用した【アクセル】のカード自身（BS42-023-3）
+    const kwCard = eventInfo?.keywordCardId
+    return kwCard === undefined ? action : withEventCards(action, [kwCard])
 }
 
 // anyHandAdded（N3・BS35-X06-2）限定：手札が増えた側の pid を、discard(from:"hand", side:"both") の

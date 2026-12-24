@@ -90,4 +90,19 @@ export type IfCond =
     | { uTriggerHitCard: CardPick }
     | { burstSummonSourceType: CardType }
     | { burstActivatedVia: "kido" }
+    | { lifeReducedAtLeast: number } // ライフ減少の出来事で減ったライフがN以上（withLifeReducedCount が適用の直前に真偽へ解決。BS42-046-1）
+    | { stackedOnto: { kind: "spirit" | "brave"; family?: string; nameContains?: string } } // 『煌臨時』（『召喚/煌臨時』含む）：重ねる直前の重ね先の種類・系統（付与含む）・カード名が合うか。重ね先の情報は煌臨時誘発の引数で運び、withStackedOnto が適用の直前に真偽へ解決する（召喚時は偽。BS42-036-2・045-2・RV005-2）
+    | { ownTegamotoSameCostAtLeast: number } // 自分の手元にコストが同じカードがN枚以上ある（BS42-054-1）
     | { burstColor: Color } // burstColor＝発動したバーストのカードがその色を含む（BS33-025-2。ownBurstActivated／opponentBurstActivated の発火時に eventInfo.burstColors で渡し、bindEventAction が真偽に解決する。解決前の誤用は偽）。このスピリット（合体スピリットならブレイヴ込み）がその色のシンボルを持つとき。uTriggerHitCost＝ヒットした札のコストの条件（【クリティカルヒット】。uTrigger の withUTriggerHits が置く時点で allOf:[]／anyOf:[] の真偽に解決する）。uTriggerHitCard＝ヒットした札の絞り込み（BS28-082。withCounterHitCost が置く時点で allOf:[]／anyOf:[] の真偽に解決する。ヒットした札が分からない再入は偽）
+
+// 《煌臨》で重ねる直前の重ね先の情報。state の一時欄には置かず、煌臨時誘発の引数と
+// 内部アクション（選択待ち・同時誘発の列をまたぐ再開）で運ぶ。kind は重ね先カードの
+// 種類そのまま（スピリット状態のブレイヴは "brave"、合体ホストは "spirit"、
+// アルティメット／ネクサスへ重ねたときは stackedOnto のどちらの kind にも合わない）。
+// families は付与された系統も含む。names は印刷名と「〜として扱う」名
+export type StackedOntoInfo = {
+    kind: CardType
+    cardId: string
+    families: string[]
+    names: string[]
+}

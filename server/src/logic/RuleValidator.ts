@@ -2,8 +2,9 @@
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { braveKindRules } from "../../../shared/rules/braveKind"
 import { isEndStepLocked } from "../../../shared/rules/endStepLock"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
-import { magicUseTaxDenial } from "./effectTax"
+import { accelUseTaxDenial, magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
 import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
@@ -38,16 +39,18 @@ import {
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handAccelUseDenial, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { isCombineBanned } from "../../../shared/rules/combineBan"
+import { accelOf, cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handAccelUseDenial, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
     canCastMagicBySoulCoreOnly,
     canPayNexusCostByMill,
+    canPayNexusCostByReserveOneCore,
     canPaySummonCostByHandDiscard,
     effectiveCost,
     exTrashReductionCandidateIndices,
@@ -252,6 +255,7 @@ export function validateSummon(
         if (getCard(host.cardId).type === "brave") return "スピリット状態のブレイヴにはブレイヴを合体できません"
         if (!canCombineBraveCount(state, pid, host, cardId)) return "そのスピリットには既にブレイヴが合体しています"
         if (activeConstraints(state, pid, host).some((c) => c.type === "cantCombine")) return "そのスピリットは合体できません"
+        if (isCombineBanned(state, pid, host, cardId, undefined, fromTegamoto !== true)) return "効果により、合体できません"
         const condOk = isImajinBrave(cardId)
             ? matchingImajinSlots(state, pid, host, cardId, hostAvailableImajinSlots(host)).length > 0
             : matchesBraveCondition(state, pid, host, cardId)
@@ -483,7 +487,9 @@ export function validateSummon(
             return "1コスト以上支払わなければ召喚できません"
         }
     }
-    const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices)
+    const flashEntryForDiscard = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, flashZone) : undefined
+    const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
+    const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     if ("error" in extraPlan) return extraPlan.error
     // レベル指定時はそのレベルのコア数を置く（省略時はLv1）。
     // ダイレクトブレイヴは合体状態のLv1が0コアなので、置くコアの検証も要らない（§5.3）
@@ -646,6 +652,7 @@ export function validateSetNexus(
     paySoulCoreFromReserve?: boolean,
     placeSoulCoreFromReserve?: boolean,
     cores?: number,
+    reserveOneCorePay?: boolean,
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
@@ -663,6 +670,14 @@ export function validateSetNexus(
     const placeError = validateSummonLevel(card, level) ?? validateSummonCores(state, pid, card, cores)
     if (placeError) return placeError
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
+    // BS42-095 トランプオブパイレーツ：リザーブのコア1個をトラッシュに置くことでコストを支払わずに配置
+    if (reserveOneCorePay === true) {
+        if (!canPayNexusCostByReserveOneCore(state, pid)) return "リザーブのコア1個でコストを支払わずに配置できる効果がありません"
+        if (millPay !== undefined && millPay > 0) return "デッキ破棄による支払いとは併用できません"
+        if (player.reserve < 1) return "リザーブにコアがありません"
+        const fieldAssigned = (paySources ?? []).reduce((s, p) => s + p.count, 0)
+        if (fieldAssigned > maintain) return "コスト分のコア1個はリザーブからトラッシュに置く必要があります"
+    }
     // 配置コストを「コスト1につきデッキ1枚破棄」で払える（置くコアは不可）。
     // **コア払いとの併用はできない**ので、配置の時点でどちらか一方に決める（millPay は 0 か実効コスト）
     if (millPay !== undefined && millPay > 0 && !canPayNexusCostByMill(state, pid)) {
@@ -672,7 +687,7 @@ export function validateSetNexus(
         return `配置コストはコアとデッキ破棄のどちらか一方で支払います（デッキで払うなら${cost}枚）`
     }
     if (millPay !== undefined && millPay > player.deck.length) return "デッキの残り枚数が足りません"
-    const millPaid = nexusMillPayAmount(state, pid, cost, maintain, paySources, millPay)
+    const millPaid = reserveOneCorePay === true ? 0 : nexusMillPayAmount(state, pid, cost, maintain, paySources, millPay)
     // [ソウルコア]の使い方の排他と維持コアとして置けるか（2026-10-06）
     if (paySoulCoreFromReserve === true && placeSoulCoreFromReserve === true) {
         return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
@@ -685,10 +700,11 @@ export function validateSetNexus(
         return "このネクサスはコアを置かないため[ソウルコア]を維持コアにできません"
     }
     // フィールドのコアはコストにも「置くコア」にも充当できる（need = cost + maintain）
-    const payError = validatePaySources(state, pid, cost + maintain - millPaid, paySources, paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const costNeed = reserveOneCorePay === true ? 1 : cost - millPaid
+    const payError = validatePaySources(state, pid, costNeed + maintain, paySources, paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
     if (payError) {
         const label = millPaid > 0 ? "置くコア" : "コスト+置くコア"
-        return payError === "コアが足りません" ? `コアが足りません（${label}で${cost + maintain - millPaid}個必要）` : payError
+        return payError === "コアが足りません" ? `コアが足りません（${label}で${costNeed + maintain}個必要）` : payError
     }
     return null
 }
@@ -784,23 +800,27 @@ export function validateUseHandAbility(
     effectId: string,
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
+    fromTrash?: boolean,
 ): string | null {
     const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
-    const banned = handCardBanned(state, pid, cardId)
-    if (banned) return banned
+    const zone = fromTrash ? "trash" : "hand"
+    const cardId = fromTrash ? player.trashCards[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : "手札にカードがありません"
+    if (!fromTrash) {
+        const banned = handCardBanned(state, pid, cardId)
+        if (banned) return banned
+    }
     const card = getCard(cardId)
-    const accelDenial = handAccelUseDenial(state, pid, card)
+    const accelDenial = handAccelUseDenial(state, pid, card, zone)
     if (accelDenial) return accelDenial
-    const effect = zoneSpiritEffectsDisabled(state, cardId) ? undefined : card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
+    const effect =
+        accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
+        (!fromTrash && !zoneSpiritEffectsDisabled(state, cardId)
+            ? card.effects.find((e) => e.kind === "handActivated" && !("pay" in e.cost) && e.id === effectId)
+            : undefined)
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
-    if (effect.phase !== undefined && state.phase !== effect.phase) {
-        return "このステップでは使用できません"
-    }
-    if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) {
-        return "このターンでは使用できません"
-    }
+    if (effect.phase !== undefined && state.phase !== effect.phase) return "このステップでは使用できません"
+    if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) return "このターンでは使用できません"
     if (effect.timing !== "flash" && effect.timing !== "main" && effect.timing !== "onOpponentMagicUse") {
         const exhaustive: never = effect.timing
         throw new Error(`未対応の handActivated timing: ${String(exhaustive)}`)
@@ -808,17 +828,13 @@ export function validateUseHandAbility(
     // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
     const timingError = handAbilityTimingError(state, pid, effect.timing, card.type, cardId)
     if (timingError) return timingError
-    if ("discardSelf" in effect.cost) {
-        if (!canDiscardHand(state, pid)) return "手札を破棄できません"
-    } else if ("pay" in effect.cost) {
-        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
-        const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
-        if (payError) return payError
-    } else {
-        const exhaustive: never = effect.cost
-        throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
+    if ("discardSelf" in effect.cost) return canDiscardHand(state, pid) ? null : "手札を破棄できません"
+    if ("pay" in effect.cost) {
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone)
+        return accelUseTaxDenial(state, pid, !fromTrash) ?? validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve) ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
     }
-    return null
+    const exhaustive: never = effect.cost
+    throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
 }
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
@@ -1070,7 +1086,7 @@ export function validateCastMagic(
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
         : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve)
     if (payError) return payError
-    return null
+    return reserveTaxPayDenial(state, pid, "magic", !fromTegamoto, magicCost, paySources, useSoulCoreOnly)
 }
 
 // メインステップの任意合体（docs/design/BRAVE.md §6.4）。
@@ -1546,7 +1562,7 @@ export function validateBlock(
     let fieldCoreToll = 0
     for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
         if (c.type !== "blockCost") continue
-        if (c.cost === "destroyOwnSpirit") continue
+        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit") continue
         if (c.cost === "reserveCoreToTrash") {
             timedReserveToll += c.count
             continue
@@ -1570,6 +1586,15 @@ export function validateBlock(
         const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
         if (pools.some((pool) => pool.length === 0) || union.size < destroyTolls.length) {
             return destroyTolls.length === 1 ? "破壊できるスピリットがいないためブロックできません" : `破壊できるスピリットが${String(destroyTolls.length)}体いないためブロックできません`
+        }
+    }
+    // heavyExhaustOwnSpirit も発生源ごとに別の1体を重疲労させるので、候補の合計が数に足りなければブロックできない
+    const heavyTolls = blockHeavyExhaustTolls(state, costAttacker)
+    if (heavyTolls.length > 0) {
+        const pools = heavyTolls.map((rec) => blockHeavyExhaustCandidates(state, pid, instanceId, rec))
+        const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
+        if (pools.some((pool) => pool.length === 0) || union.size < heavyTolls.length) {
+            return heavyTolls.length === 1 ? "重疲労させるスピリットがいないためブロックできません" : `重疲労させるスピリットが${String(heavyTolls.length)}体いないためブロックできません`
         }
     }
     const selfToll = blockSelfCoreToll(state, pid, inst)
@@ -1706,9 +1731,9 @@ export function validateEndTurn(state: GameState, pid: PlayerId): string | null 
         return "ターンを終了できるステップではありません"
     }
     if (state.battle) return "バトルの解決中です"
-    // BS15-X04 の追加メインステップの後にアタックステップは無い
+    // BS15-X04 の追加メインステップ・第2メインステップ・入れ替わりターンのメインステップの後にアタックステップは無いため、mustAttack はターン終了を妨げない
+    if (state.phase === "main" && nextStep(state) !== "attack") return null
     if (state.extraMainStep) return null
-    // 第2メインステップの後にもアタックステップは無いため、mustAttack はターン終了を妨げない
     if (state.secondMainStep) return null
 
     // 先攻1ターン目はアタック自体が禁止のため、mustAttack はターン終了を妨げない
@@ -1777,7 +1802,7 @@ function hasLegalBlocker(
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk)) return false
+            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
         return true
@@ -1846,6 +1871,7 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
         blockReserveToTrashCount(state, opponentOf(pid), attacker) === 0 &&
         blockFieldCoreTollCount(state, attacker) === 0 &&
         !blockExhaustSpiritRequired(state, opponentOf(pid), attacker) &&
+        !blockHeavyExhaustRequired(state, attacker) &&
         !blockSpiritCoreRequired(state, opponentOf(pid), attacker)
     const affected = !tollFree
         ? []
@@ -1926,6 +1952,7 @@ export function blockerDesignateOffer(
         blockReserveToTrashCount(state, attackerPid, attacker) > 0 ||
         blockFieldCoreTollCount(state, attacker) > 0 ||
         blockExhaustSpiritRequired(state, attackerPid, attacker) ||
+        blockHeavyExhaustRequired(state, attacker) ||
         blockSpiritCoreRequired(state, attackerPid, attacker) ||
         blockDestroyTolls(state, attacker).length > 0
     ) {

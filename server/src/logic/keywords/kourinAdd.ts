@@ -258,7 +258,7 @@ function finishAdd(state: GameState, movedCardIds: string[], destHostIds: string
 }
 
 function requiredCount(source: MoveKourinOriginAddAction["source"]): { kind: "exact" | "upTo" | "all" | "any"; max: number; min: number } {
-    if (source.from === "self") return { kind: "exact", max: 1, min: 1 }
+    if (source.from === "self" || source.from === "eventTarget") return { kind: "exact", max: 1, min: 1 }
     const c = source.count
     if (c.kind === "exact") return { kind: "exact", max: c.count, min: c.count }
     if (c.kind === "upTo") return { kind: "upTo", max: c.count, min: 0 }
@@ -266,9 +266,24 @@ function requiredCount(source: MoveKourinOriginAddAction["source"]): { kind: "ex
     return { kind: "any", max: Number.POSITIVE_INFINITY, min: 0 }
 }
 
-function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddAction, remainingMilledIds: string[] | undefined): boolean {
+function findEventTargetOnField(
+    state: GameState,
+    owner: PlayerId,
+    eventTargetId: string | undefined,
+): { inst: CardInstance; cardKind: "spirit" | "nexus" } | null {
+    if (eventTargetId === undefined) return null
+    const player = state.players[owner]
+    const s = player.field.spirits.find((x) => x.instanceId === eventTargetId)
+    if (s) return { inst: s, cardKind: "spirit" }
+    const n = player.field.nexuses.find((x) => x.instanceId === eventTargetId)
+    if (n) return { inst: n, cardKind: "nexus" }
+    return null
+}
+
+function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddAction, remainingMilledIds: string[] | undefined, eventTargetId?: string): boolean {
     const { source, dest } = action
     if (source.from === "self") return findSelfOnField(ctx.state, ctx.owner, ctx.self) !== null
+    if (source.from === "eventTarget") return findEventTargetOnField(ctx.state, ctx.owner, eventTargetId) !== null
     if (source.from === "field") {
         const cands = fieldSourceCandidates(ctx, source, dest, undefined)
         return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
@@ -301,19 +316,24 @@ function stepAdd(step: AddStepState): void {
 
     // 1. choose ホストの決定（1回だけ先に選ぶ）
     if (typeof action.dest.host === "object" && "choose" in action.dest.host && hostInstanceId === undefined) {
-        if (!hasAnySourceBeforeHost(ctx, action, remainingMilledIds)) {
+        if (!hasAnySourceBeforeHost(ctx, action, remainingMilledIds, eventTargetId)) {
             finishAdd(state, movedCardIds, destHostIds, req.kind === "exact" || action.asCost === true)
             return
         }
-        const excludeId = action.source.from === "self" ? self?.instanceId : undefined
+        const excludeId =
+            action.source.from === "self"
+                ? self?.instanceId
+                : action.source.from === "eventTarget"
+                  ? eventTargetId
+                  : undefined
         const hosts = kourinAddHostCandidates(state, owner, self, action.dest.host.choose, excludeId, srcType, srcInstanceId)
         if (hosts.length === 0) {
             finishAdd(state, movedCardIds, destHostIds, req.kind === "exact" || action.asCost === true)
             return
         }
         const canSkip = action.optional === true
-        // 自分自身を足すときは、この選択が「追加しない」を選べる唯一の場所なので、1体でも聞く
-        if (state.interactiveTargets && (hosts.length >= 2 || (canSkip && action.source.from === "self"))) {
+        // 自分自身・イベント対象を足すときは、この選択が「追加しない」を選べる唯一の場所なので、1体でも聞く
+        if (state.interactiveTargets && (hosts.length >= 2 || (canSkip && (action.source.from === "self" || action.source.from === "eventTarget")))) {
             suspend(state, {
                 pid: owner,
                 kind: "target",
@@ -356,6 +376,13 @@ function stepAdd(step: AddStepState): void {
                 return
             }
             picked = { kind: "field", instanceId: selfCand.inst.instanceId, cardKind: selfCand.cardKind }
+        } else if (action.source.from === "eventTarget") {
+            const evCand = findEventTargetOnField(state, owner, eventTargetId)
+            if (!evCand || (fixedHost !== null && fixedHost.instanceId === evCand.inst.instanceId)) {
+                finishAdd(state, movedCardIds, destHostIds, true)
+                return
+            }
+            picked = { kind: "field", instanceId: evCand.inst.instanceId, cardKind: evCand.cardKind }
         } else if (action.source.from === "field") {
             const cands = fieldSourceCandidates(ctx, action.source, action.dest, fixedHost?.instanceId)
             if (cands.length === 0) {
@@ -366,7 +393,7 @@ function stepAdd(step: AddStepState): void {
                 finishAdd(state, movedCardIds, destHostIds, true)
                 return
             }
-            const canStop = req.kind === "any" || req.kind === "upTo"
+            const canStop = req.kind === "any" || req.kind === "upTo" || action.optional === true
             if (state.interactiveTargets && (canStop || cands.length > need)) {
                 suspend(state, {
                     pid: owner,
@@ -374,7 +401,7 @@ function stepAdd(step: AddStepState): void {
                     prompt: `${sourceName}：煌臨元カードとして追加するカードを選んでください`,
                     candidates: cands.map((c) => c.inst.instanceId),
                     optional: canStop,
-                    ...(canStop ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
+                    ...(canStop ? { resolveOnSkip: true as const, skipLabel: doneCount > 0 ? "これで決める" : "追加しない" } : {}),
                     action: {
                         type: "moveKourinOriginAddInternal",
                         action,
@@ -443,7 +470,7 @@ function stepAdd(step: AddStepState): void {
                 finishAdd(state, movedCardIds, destHostIds, true)
                 return
             }
-            const canStop = req.kind === "any" || req.kind === "upTo"
+            const canStop = req.kind === "any" || req.kind === "upTo" || action.optional === true
             if (state.interactiveTargets && (canStop || cands.length > need)) {
                 if (action.source.from.length === 1) {
                     const zone = action.source.from[0]!
@@ -455,7 +482,7 @@ function stepAdd(step: AddStepState): void {
                         cardZone: zone,
                         cardIndices: cands.map((c) => c.index),
                         optional: canStop,
-                        ...(canStop ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
+                        ...(canStop ? { resolveOnSkip: true as const, skipLabel: doneCount > 0 ? "これで決める" : "追加しない" } : {}),
                         action: {
                             type: "moveKourinOriginAddInternal",
                             action,
@@ -477,7 +504,7 @@ function stepAdd(step: AddStepState): void {
                         options: cands.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${c.zone === "hand" ? "手札" : "トラッシュ"}）`),
                         optionCards: cands.map((c) => ({ cardId: c.cardId, zone: c.zone })),
                         optional: canStop,
-                        ...(canStop ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
+                        ...(canStop ? { resolveOnSkip: true as const, skipLabel: doneCount > 0 ? "これで決める" : "追加しない" } : {}),
                         action: {
                             type: "moveKourinOriginAddInternal",
                             action,

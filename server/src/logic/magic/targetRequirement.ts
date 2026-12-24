@@ -32,7 +32,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const dependsOnPrev = (a: EffectAction): boolean =>
             (a.type === "timedEffect" && a.target === "lastBuffed") || (a.type === "destroy" && a.filter?.maxCostAsLast === true) || (a.type === "pay" && a.then.type === "timedEffect" && a.then.target === "lastBuffed")
             // 「この効果で破壊したスピリットのコスト1につき破棄」（BS31-113）は前半で破壊できなければ0枚で何も起きない
-            || (a.type === "discard" && a.countCounter !== undefined && (a.countCounter === "lastCost" || (typeof a.countCounter === "object" && "lastCost" in a.countCounter)))
+            || (a.type === "discard" && a.side !== "either" && a.countCounter !== undefined && (a.countCounter === "lastCost" || (typeof a.countCounter === "object" && "lastCost" in a.countCounter)))
             // 直前の対象を参照する絞り込み（BS31-103-1 の同名など）は、前半が対象を取れなければ何も起きない
             || ((a.type === "if" ? a.then : a).type === "refresh" && ((a.type === "if" ? a.then : a) as Extract<EffectAction, { type: "refresh" }>).filter?.sameNameAsLastTarget === true)
         // 自分のブレイヴを破壊できなければ、後半（剣使がいれば手札に戻る）が出せても使えない（BS23-075。2026-11-08 ユーザー確認）
@@ -110,7 +110,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     // 煌臨元カードを動かすマジック（BS40-091 セイクリッドウィング）：対象に取れる【煌臨中】スピリットの該当煌臨元カードが1枚もなければ使用できない（Q6456）
     if (action.type === "moveKourinOrigin") {
         if (action.source.from !== "kourinOrigin") {
-            if (action.source.from !== "self" && (action.source.count.kind === "any" || action.source.count.kind === "upTo")) return false
+            if (action.source.from !== "self" && action.source.from !== "eventTarget" && (action.source.count.kind === "any" || action.source.count.kind === "upTo")) return false
             return null
         }
         return kourinOriginPositioned(state, pid, null, undefined, action.source, action.dest, "magic", undefined).length === 0
@@ -217,7 +217,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     if (action.type === "exhaust" || (action.type === "refresh" && action.target !== "self") || action.type === "placeCores") return anyStateMissing(state, pid, action, card)
     if (!ONE_TARGET_TYPES.has(action.type)) return null
     // ネクサスを戻すマジックは、戻せるネクサスが無ければ「すべて」でも使用できない（2026-10-29 ユーザー確認）
-    if (action.type === "return" && action.nexus === "only") {
+    if (action.type === "return" && action.to !== "tegamoto" && action.nexus === "only") {
         const both = action.anySide || (action.to === "hand" && action.side === "both")
         const sides: PlayerId[] = both ? [pid, opponentOf(pid)] : [opponentOf(pid)]
         return sides.every((side) => state.players[side].field.nexuses.length === 0)

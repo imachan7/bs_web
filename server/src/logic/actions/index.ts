@@ -60,6 +60,7 @@ import soulDrive from "../keywords/soulDrive"
 import fuuin from "../keywords/fuuin"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
+import accelUse from "../keywords/accelUse"
 import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
 import ikkidachi from "../keywords/ikkidachi"
@@ -79,8 +80,12 @@ import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
 import moveCoresFromSpirit from "./moveCoresFromSpirit"
 import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
+import lifeTollResume from "./lifeTollResume"
+import voidCoreEffectRepeat from "../voidCoreEffectRepeat"
 
 const ACTION_HANDLERS: ActionRegistry = {
+    ...voidCoreEffectRepeat,
+    ...lifeTollResume,
     ...battleFlow,
     ...consecutiveAttack,
     ...braveActions,
@@ -137,6 +142,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fuuin,
     ...keywordResolved,
     ...accel,
+    ...accelUse,
     ...keywordRepeat,
     ...onstage,
     ...ikkidachi,

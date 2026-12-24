@@ -33,6 +33,7 @@ export type CardPick = {
     distinctColors?: true
     distinctNames?: true
     sameName?: true
+    sameCost?: true
     nameExcludes?: string
     vanilla?: true
     keisho?: true

@@ -1,0 +1,1190 @@
+[
+  {
+    "cardId": "SD40-001",
+    "name": "焔三忍 邪心のサイゾー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "邪神",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2･Lv3\nお互い、系統：「神皇」/「十冠」/「異魔神」を持つスピリットカード/ブレイヴカードを召喚するとき、1枚につき、ライフのコア1個をボイドに置かなければ召喚できない。\nこの効果でバーストは発動できない。\nLv2･Lv3\nこのスピリットは相手の効果を受けないが、アタック/ブロックできず、シンボルを失う。",
+    "effects": [
+      {
+        "id": "SD40-001-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "SD40-001-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "lifeToll",
+          "gate": "summon",
+          "count": 1,
+          "pick": {
+            "cardType": [
+              "spirit",
+              "brave"
+            ],
+            "family": [
+              "神皇",
+              "十冠",
+              "異魔神"
+            ]
+          },
+          "noBurst": true
+        }
+      },
+      {
+        "id": "SD40-001-e3a",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "SD40-001-e3b",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "SD40-001-e3c",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantBlock"
+        }
+      },
+      {
+        "id": "SD40-001-e3d",
+        "kind": "symbolFix",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "count": 0
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-002",
+    "name": "焔三忍 発破のカヤク",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nブレイヴの「BP+」を無視して、BP5000以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。",
+    "effects": [
+      {
+        "id": "SD40-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000,
+              "bpIgnoresBraves": true
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SD40-002-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-003",
+    "name": "焔三忍 大手裏剣のイザヨイ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\nシンボル2つ以上の相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『このスピリットの召喚/破壊時』\n自分の手札にある系統：「忍風」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "SD40-003-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "minSymbols": 2,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD40-003-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "pick": {
+            "cardType": "spirit",
+            "family": "忍風"
+          }
+        }
+      },
+      {
+        "id": "SD40-003-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "pick": {
+            "cardType": "spirit",
+            "family": "忍風"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-004",
+    "name": "甲蛾忍バラキリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ『お互いのアタックステップ』\n自分の手元にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nフラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n疲労状態の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "SD40-004-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "SD40-004-e2",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOnly"
+      },
+      {
+        "id": "SD40-004-e3",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "rested": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-005",
+    "name": "風魔カキツブリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n【アクセル】を持つ自分のスピリットか、[ソウルコア]が置かれている系統：「忍風」を持つ自分のスピリットがアタックしたとき、疲労状態の相手のスピリット/アルティメット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "SD40-005-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectSide": "own",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "anyOf": [
+            {
+              "hasAccel": true
+            },
+            {
+              "family": "忍風",
+              "hasSoulCore": true
+            }
+          ]
+        },
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-006",
+    "name": "風魔イカルガ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のスピリットに置く。\nさらに、このスピリットが効果で召喚されていたら、系統：「忍風」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "SD40-006-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "SD40-006-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedByEffect": "any"
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "忍風"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-007",
+    "name": "異牙忍タチカゲ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のスピリットに置く。\nLv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。",
+    "effects": [
+      {
+        "id": "SD40-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD40-007-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-008",
+    "name": "忍刀・裏炎陽",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "剣刃",
+      "忍風"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト3(赤1緑1)】\n(この効果は手札から使用できる)\n自分のデッキを上から2枚オープンする。\nその中の系統：「忍風」を持つスピリットカード/ブレイヴカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1『このブレイヴの召喚時』\n【超装甲】を持つ相手のスピリット1体を破壊する。\nまたは、相手のネクサス1つを破壊する。\n合体条件：コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "SD40-008-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "red",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "sequence",
+              "keepScope": true,
+              "actions": [
+                {
+                  "type": "revealOpen",
+                  "count": 2
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": 1,
+                  "dest": "hand",
+                  "pick": {
+                    "cardType": [
+                      "spirit",
+                      "brave"
+                    ],
+                    "family": "忍風"
+                  }
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "trash"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD40-008-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "【超装甲】を持つ相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "keyword": "superArmor"
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手のネクサス1つを破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "nexus": "only",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-X01",
+    "name": "忍頭領ソウルドラゴン・焔影",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【無限焔】『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nバトルしているそのスピリットが消滅/破壊されたとき、このスピリットのシンボル1つにつき、相手のライフのコア1個を相手のリザーブに置き、このスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローし、相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "SD40-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "mugenEn",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "any"
+          },
+          "maxTargets": 1,
+          "allowRested": true,
+          "kinds": [
+            "spirit"
+          ],
+          "battleOpponentLeftEffectId": "SD40-X01-e2"
+        }
+      },
+      {
+        "id": "SD40-X01-e2",
+        "kind": "battleWon",
+        "role": "attacker",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfOnly": true,
+        "perBattleOpponentLeft": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lifeCrush",
+              "dest": "reserve",
+              "count": 1,
+              "countCounter": "selfSymbols"
+            },
+            {
+              "type": "refresh",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD40-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD40-X01-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-X02",
+    "name": "四十四代目異牙忍頭首シシノビ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "皇獣",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nBP12000以下の相手のスピリット4体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、自分のデッキを上から2枚オープンできる。\nその中の系統：「忍風」を持つスピリットカード/ブレイヴカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは手札に加える。",
+    "effects": [
+      {
+        "id": "SD40-X02-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 4,
+              "filter": {
+                "maxBp": 12000
+              },
+              "suppressOnDestroy": true,
+              "suppressOwnEffects": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD40-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "SD40-X02-e2",
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 2
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "pay": "free",
+                "count": "all",
+                "upTo": true,
+                "pick": {
+                  "cardType": [
+                    "spirit",
+                    "brave"
+                  ],
+                  "family": "忍風"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "hand"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD40-X02-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "SD40-X02-e2",
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 2
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "pay": "free",
+                "count": "all",
+                "upTo": true,
+                "pick": {
+                  "cardType": [
+                    "spirit",
+                    "brave"
+                  ],
+                  "family": "忍風"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "hand"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-X03",
+    "name": "三十三代目風魔頭首ヤタガライ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ：\n【アクセル：コスト6(緑3赤1)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット3体を疲労させ、疲労した対象1体につき、自分のスピリット1体を回復させる。\nこの効果発揮後、このカードは手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "SD40-X03-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "SD40-X03-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "green",
+            "green",
+            "green",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "refresh",
+              "count": 1,
+              "countCounter": "lastTargetCount",
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD40-X03-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2
+        }
+      }
+    ]
+  }
+]

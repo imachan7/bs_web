@@ -867,7 +867,7 @@ function checkFilterAxes(
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
                         !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
-                } else if (src["from"] === "self") {
+                } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
                 } else if (src["from"] === "field") {
                     const kinds = src["kinds"]
@@ -902,7 +902,7 @@ function checkFilterAxes(
                 (typeof cardSpec === "object" && cardSpec !== null &&
                     Array.isArray((cardSpec as Record<string, unknown>)["from"]) &&
                     ((cardSpec as Record<string, unknown>)["from"] as unknown[]).length > 0 &&
-                    ((cardSpec as Record<string, unknown>)["from"] as unknown[]).every((z) => z === "hand" || z === "trash") &&
+                    ((cardSpec as Record<string, unknown>)["from"] as unknown[]).every((z) => z === "hand" || z === "trash" || z === "tegamoto") &&
                     typeof (cardSpec as Record<string, unknown>)["pick"] === "object" &&
                     (cardSpec as Record<string, unknown>)["pick"] !== null)
             const validTarget =
@@ -921,8 +921,8 @@ function checkFilterAxes(
             }
         }
         for (const [key, value] of Object.entries(obj)) {
-            // moveKourinOrigin の source は煌臨元カードの移動の器（TargetFilter ではない）なので照らさない
-            if (obj["type"] === "moveKourinOrigin" && key === "source") {
+            // moveKourinOrigin・coresToOpponentReserveGoToTrash の source は TargetFilter ではないので照らさない
+            if ((obj["type"] === "moveKourinOrigin" || obj["type"] === "coresToOpponentReserveGoToTrash") && key === "source") {
                 walk(value, effectId)
                 continue
             }

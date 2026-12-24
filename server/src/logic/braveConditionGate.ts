@@ -6,6 +6,7 @@ import { braveCompositeOf, refreshLevelAsOverrides } from "./state/continuous"
 import { braveSlotsUsed } from "../../../shared/rules/braveExtraCombine"
 import { combineLimitFor } from "../../../shared/summon"
 import { detachBraveByOwnerChoice } from "./brave"
+import { isExistingCombineBanned } from "../../../shared/rules/combineBan"
 import { cantSpiritStateBrave } from "../../../shared/rules/constraints"
 import { leaveField } from "./leaveField"
 import { getCard, log } from "./GameState"
@@ -41,7 +42,9 @@ function separateOnce(state: GameState): void {
             const extra = braveExtraMinCostFor(state, pid, host)
             const resisted = extra !== null && boardResistanceAgainst(state, pid, host, { op: "other", scope: "area", actorPid: extra.sourceOwner, sourceType: "spirit" }) !== null
             const braves = bravesOf(player, host)
-            const lost = braves.filter((brave) => !matchesWithout(state, pid, host, braves, brave, resisted))
+            const lost = braves.filter(
+                (brave) => isExistingCombineBanned(state, pid, host, brave) || !matchesWithout(state, pid, host, braves, brave, resisted),
+            )
             for (const brave of lost) {
                 detachBraveByOwnerChoice(state, pid, host, brave)
                 if (state.pendingChoice) return

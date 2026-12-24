@@ -61,6 +61,7 @@ import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
+import { useAccelViable } from "../keywords/accelUse"
 import {
     canPayResolveShared,
     effectCostDiscountNexusShared,
@@ -75,6 +76,9 @@ import type { Board } from "../../../../shared/board"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
+    if (action.side === "either") {
+        return state.players[owner].tegamoto.length + state.players[opponentOf(owner)].tegamoto.length >= action.count
+    }
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {
@@ -123,7 +127,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis",
+    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -272,6 +276,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     endAttackStepAfterBattle: () => true,
     // 「このターン終了後、『自分のターン』をもう1回行う」は予約するだけなので、いつでも成立する（BS41-X01【連覇】）
     extraTurnAfterThis: () => true,
+    // 「次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う」（BS42-X05-3）
+    swapOpponentSteps: () => true,
     // バトルをただちに終了させる：バトル中のときだけ成立する（BSC22-094-1）
     endBattle: (state) => state.battle !== null,
     // peekOpponentHand：相手の手札が1枚以上あるか
@@ -314,6 +320,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     accelActivated: () => true,
     // accelRepeatAfter：アクセルのもう1度発揮の内部専用（handAbility.ts）
     accelRepeatAfter: () => true,
+    // addOpenedToHand：オープンされたカードの任意手札回収の内部専用（revealAction.ts）
+    addOpenedToHand: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
@@ -330,6 +338,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     keywordRepeatWrap: () => true,
     keywordRepeatAfter: () => true,
     keywordRepeatFire: () => true,
+    // voidCoreEffectRepeatInternal：内部専用（ボイドからのコア増加によるもう1度の判定）
+    voidCoreEffectRepeatInternal: () => true,
     // destroyBrave：side:"own" は発生源（self＝ホスト）に cardId のブレイヴが合体していれば支払える。
     // 相手側（省略形）は hostKinds・filter・耐性を満たす破壊可能な合体ブレイヴがあるか
     destroyBrave: (state, owner, self, action, srcColors, srcType) => {
@@ -483,6 +493,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     return: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "return") return false
+        if (action.to === "tegamoto") {
+            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "tegamoto", true) === null
+        }
         if (action.to !== "hand") {
             if (action.to === "deckBottom" && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "deckBottom", true) === null
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
@@ -514,7 +527,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             const spirits = state.players[action.side === "own" ? owner : opponentOf(owner)].field.spirits.length
             return achievable >= min && (action.targets === undefined || spirits >= action.targets)
         }
-        const need = (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType) : action.count) + removeCoresKyokaBonus(state, owner, action, srcType)
+        const need = (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType) : action.count) + removeCoresKyokaBonus(state, owner, action, srcType, undefined, self, self?.cardId)
         return achievable >= need
     },
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
@@ -704,6 +717,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // kourinByEffect：1通り以上《煌臨》できるカードと重ね先の組がある（BS41 u09）
     kourinByEffect: (state, owner, self, action, _srcColors, _srcType, eventTarget) =>
         action.type === "kourinByEffect" && kourinByEffectViable(state, owner, self, action, eventTarget),
+    // useAccel：効果で発揮・使用できる【アクセル】が1つ以上ある（BS42-X05-2）
+    useAccel: (state, owner, self, action) =>
+        action.type === "useAccel" && useAccelViable(state, owner, self, action),
 }
 
 // cost が「好きなだけ」のとき払える最大数（それ以外は undefined）
@@ -806,6 +822,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     openBothSummon: "お互いのデッキにオープンできるカードがない",
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
     kourinByEffect: "《煌臨》できるカード・対象がいない",
+    useAccel: "発揮できる【アクセル】がない",
 }
 
 // 成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null

@@ -1,8 +1,9 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { cardNameIs, handCardBanned, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardNameIs, handCardBanned, hostsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
+import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId, ResumeFrame } from "../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, Keyword, KourinMode, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
 import { findBattler, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "./GameState"
@@ -14,10 +15,13 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "./summon"
 import { returnSpiritToHand } from "./bounce"
+import { destroyCombinedBrave } from "./brave"
+import { destroySpirit } from "./removal"
 import { withCoresGainedCount } from "./eventCards"
 import type { FieldEventExtraItem, LifeLossCause } from "./fieldEventTriggers"
 import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
+import { doKourinByMode } from "./keywords/kourin"
 
 // 相手の効果でボイドからコアが増えたとき、手札の「コストを支払わずに召喚できる」すべて（Q5531・Q5537・Q27214）
 export function coresGainedFromVoidHandItems(state: GameState, pid: PlayerId, gained: number): FieldEventExtraItem[] {
@@ -367,12 +371,65 @@ function continueZoneFreeSummonCandidates(state: GameState, candidates: ZoneCand
     applyHandFreeSummon(state, { ...head, ...(rest.length > 0 ? { remainingZoneCandidates: rest } : {}) })
 }
 
+function findAliveBraveOnField(state: GameState, braveOwnerPid: PlayerId, braveInstanceId: string):
+    | { kind: "spirit"; inst: CardInstance }
+    | { kind: "combined"; inst: CardInstance; host: CardInstance }
+    | null {
+    const p = state.players[braveOwnerPid]
+    const sp = p.field.spirits.find((s) => s.instanceId === braveInstanceId && s.waiting === undefined)
+    if (sp) return { kind: "spirit", inst: sp }
+    const cb = p.field.combinedBraves.find((b) => b.instanceId === braveInstanceId && b.waiting === undefined)
+    if (cb) {
+        const host = hostsOf(p, cb)[0]
+        if (host) return { kind: "combined", inst: cb, host }
+    }
+    return null
+}
+
 function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyResult {
     const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : state.players[info.pid].hand
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) {
         declineHandFreeSummon(state, info)
         return "failed"
+    }
+    // 相手のブレイヴを破壊して召喚する（BS42-069-1・Q6769〜Q6775）：破壊が成立しなければ召喚しない
+    if (info.destroyBraveInstanceId !== undefined && info.returnCostPaid !== true) {
+        const oppPid = opponentOf(info.pid)
+        const found = findAliveBraveOnField(state, oppPid, info.destroyBraveInstanceId)
+        if (!found) {
+            declineHandFreeSummon(state, info)
+            return "failed"
+        }
+        const card = getCard(info.cardId)
+        const ctx = { sourcePid: info.pid, sourceColors: card.colors, sourceType: card.type, sourceCardId: info.cardId }
+        if (found.kind === "spirit") {
+            const ok = destroySpirit(state, oppPid, found.inst.instanceId, "destroy", ctx)
+            if (!ok) {
+                declineHandFreeSummon(state, info)
+                return "failed"
+            }
+        } else {
+            destroyCombinedBrave(state, oppPid, found.host, found.inst, ctx)
+            if (findAliveBraveOnField(state, oppPid, info.destroyBraveInstanceId) !== null) {
+                declineHandFreeSummon(state, info)
+                return "failed"
+            }
+        }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: info.pid,
+                action: { type: "attackEndedZoneFreeSummonInternal", stage: "afterReturn", info: { ...info, returnCostPaid: true } },
+            }])
+            return "summoned"
+        }
+        if (findAliveBraveOnField(state, oppPid, info.destroyBraveInstanceId) !== null) {
+            declineHandFreeSummon(state, info)
+            return "failed"
+        }
+        info = { ...info, returnCostPaid: true }
     }
     if (info.returnAttackerAsCost && info.returnCostPaid !== true && info.attackerInstanceId !== undefined) {
         const attacker = findBattler(state.players[info.pid], info.attackerInstanceId)
@@ -410,6 +467,10 @@ function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyRe
 // 選択待ちの解決でアタッカーが場に残っていたら（「残る」等）召喚は捨てて残り候補へ進む
 export function resumeHandFreeSummonAfterReturn(state: GameState, info: HandFreeSummonInfo): void {
     if (info.attackerInstanceId !== undefined && findBattler(state.players[info.pid], info.attackerInstanceId) !== undefined) {
+        declineHandFreeSummon(state, info)
+        return
+    }
+    if (info.destroyBraveInstanceId !== undefined && findAliveBraveOnField(state, opponentOf(info.pid), info.destroyBraveInstanceId) !== null) {
         declineHandFreeSummon(state, info)
         return
     }
@@ -647,6 +708,8 @@ export function ownSummonedHandItems(
 // fieldEvent ownKourinStacked の extraItems として『煌臨時』と同じ列に混ぜる
 export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stacked: CardInstance): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
+    // uniqueByName（「この効果は重複しない」。BS42-RV003）：同名を既に列へ入れたら2枚目以降は聞かない
+    const queuedUniqueNames = new Set<string>()
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
         const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
         for (const cardId of cards) {
@@ -657,6 +720,11 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownKourinStacked") continue
             if (!effect.zones.includes(zone)) continue
             if (!matchesTarget(state, pid, stacked, effect.subjectFilter)) continue
+            if (effect.uniqueByName) {
+                const name = getCard(cardId).name
+                if (queuedUniqueNames.has(name)) continue
+                queuedUniqueNames.add(name)
+            }
             noteCoverage(effect, "freeSummonFromHand")
             items.push({
                 key: `handFreeSummonOnKourin:${zone}:${pid}:${cardId}`,
@@ -674,18 +742,108 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
 
 // 相手がブレイヴを召喚したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-XX01・Q6643〜Q6647）。
 // 召喚されたブレイヴの『召喚時』と同じ列に混ぜ、ターンプレイヤーが解決順を決める
-export function opponentBraveSummonedHandItems(state: GameState, oppPid: PlayerId): CollectedTrigger[] {
+// 自分のブレイヴが召喚されたとき、手札の「その合体スピリットかブレイヴに《煌臨》で重ねられる」すべて（BS42-X03-2。Q6803・Q6812）。
+// 召喚されたブレイヴの『召喚時』と同じ列に混ぜる。手札に複数枚あれば1枚ずつ列に並び、1枚目が重ねた後に2枚目も重ねられる
+export function ownBraveSummonedHandKourinItems(
+    state: GameState,
+    pid: PlayerId,
+    braveInst: CardInstance,
+    braveFamilies: string[],
+): CollectedTrigger[] {
+    const player = state.players[pid]
+    const isCombined = player.field.combinedBraves.some((b) => b.instanceId === braveInst.instanceId)
+    const targetInstanceId = isCombined ? hostsOf(player, braveInst)[0]?.instanceId : braveInst.instanceId
+    if (targetInstanceId === undefined) return []
+    const items: CollectedTrigger[] = []
+    for (const cardId of player.hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find(
+            (e) => e.kind === "kourinFromHandOnEvent" && e.event === "ownBraveSummoned",
+        )
+        if (!effect || effect.kind !== "kourinFromHandOnEvent") continue
+        const reqFams = Array.isArray(effect.braveFamily) ? effect.braveFamily : [effect.braveFamily]
+        if (!reqFams.some((f) => braveFamilies.includes(f))) continue
+        if (typeof kourinCheckCard(state, pid, cardId, effect.mode, targetInstanceId) === "string") continue
+        items.push({
+            key: `handKourinOnBrave:${pid}:${cardId}:${items.length}`,
+            label: `${getCard(cardId).name}（手札からの《煌臨》）`,
+            frame: {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: pid,
+                action: { type: "resolveHandKourin", pid, cardId, effectId: effect.id, targetInstanceId, mode: effect.mode },
+            },
+            run: () => resolveHandKourin(state, pid, cardId, effect.id, targetInstanceId, effect.mode),
+        })
+    }
+    return items
+}
+
+export function resolveHandKourin(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    effectId: string,
+    targetInstanceId: string,
+    mode: KourinMode,
+): void {
+    const player = state.players[pid]
+    if (!player.hand.includes(cardId)) return
+    const checked = kourinCheckCard(state, pid, cardId, mode, targetInstanceId)
+    if (typeof checked === "string") return
+    const target = checked.candidates.find((s) => s.instanceId === targetInstanceId)
+    if (!target) return
+    const effect = getCard(cardId).effects.find((e) => e.kind === "kourinFromHandOnEvent" && e.id === effectId)
+    if (!effect) return
+    if (state.interactiveTargets) {
+        suspend(state, {
+            pid,
+            kind: "option",
+            prompt: `${getCard(cardId).name}を${getCard(target.cardId).name}に《煌臨》しますか？`,
+            candidates: [],
+            options: ["煌臨する", "煌臨しない"],
+            optional: false,
+            action: { type: "resolveHandKourin", pid, cardId, effectId, targetInstanceId, mode },
+            selfInstanceId: null,
+        })
+        return
+    }
+    noteCoverage(effect, "kourinFromHandOnEvent")
+    doKourinByMode(state, pid, cardId, targetInstanceId, mode, () => {})
+}
+
+export const resolveHandKourinHandler: ActionHandler<"resolveHandKourin"> = (ctx, action) => {
+    const { state, chosenOption } = ctx
+    if (chosenOption === undefined) {
+        resolveHandKourin(state, action.pid, action.cardId, action.effectId, action.targetInstanceId, action.mode)
+        return
+    }
+    if (chosenOption !== "煌臨する") {
+        log(state, `${getCard(action.cardId).name}は《煌臨》しなかった。`)
+        return
+    }
+    const player = state.players[action.pid]
+    if (!player.hand.includes(action.cardId)) return
+    if (typeof kourinCheckCard(state, action.pid, action.cardId, action.mode, action.targetInstanceId) === "string") return
+    const effect = getCard(action.cardId).effects.find((e) => e.kind === "kourinFromHandOnEvent" && e.id === action.effectId)
+    if (effect) noteCoverage(effect, "kourinFromHandOnEvent")
+    doKourinByMode(state, action.pid, action.cardId, action.targetInstanceId, action.mode, () => {})
+}
+
+export function opponentBraveSummonedHandItems(state: GameState, oppPid: PlayerId, braveInst?: CardInstance, braveFamilies?: string[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[oppPid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, oppPid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentBraveSummoned")
-        if (!effect || effect.kind !== "freeSummonFromHand") continue
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentBraveSummoned") continue
+        if (effect.excludeFamily !== undefined && braveFamilies?.includes(effect.excludeFamily)) continue
+        const destroyBraveInstanceId = effect.destroysEventBrave && braveInst !== undefined ? braveInst.instanceId : undefined
         noteCoverage(effect, "freeSummonFromHand")
         items.push({
             key: `handFreeSummonOnOppBrave:${oppPid}:${cardId}`,
             label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-            frame: { kind: "action", selfInstanceId: null, actorPid: oppPid, action: { type: "resolveHandFreeSummon", pid: oppPid, cardId } },
-            run: () => resolveHandFreeSummon(state, oppPid, cardId),
+            frame: { kind: "action", selfInstanceId: null, actorPid: oppPid, action: { type: "resolveHandFreeSummon", pid: oppPid, cardId, ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}) } },
+            run: () => resolveHandFreeSummon(state, oppPid, cardId, undefined, undefined, undefined, "hand", destroyBraveInstanceId),
         })
     }
     return items
@@ -848,6 +1006,7 @@ export function resolveHandFreeSummon(
     then?: EffectAction,
     thenTargetInstanceId?: string,
     zone: "hand" | "trash" = "hand",
+    destroyBraveInstanceId?: string,
 ): void {
     if (state.pendingChoice || state.winner) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
@@ -855,6 +1014,8 @@ export function resolveHandFreeSummon(
     const zoneList = zone === "trash" ? state.players[pid].trashCards : state.players[pid].hand
     const index = zoneList.indexOf(cardId)
     if (index === -1) return
+    // 相手のブレイヴを破壊して召喚する形（BS42-069-1・Q6769）：対象のブレイヴが既に場に無い／破壊待機中なら不発
+    if (destroyBraveInstanceId !== undefined && findAliveBraveOnField(state, opponentOf(pid), destroyBraveInstanceId) === null) return
     const card = getCard(cardId)
     const combineHosts = cost === undefined && card.type === "brave" ? braveCombineCandidates(state, pid, cardId) : []
     const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, pid, card)
@@ -868,15 +1029,24 @@ export function resolveHandFreeSummon(
         suspend(state, {
             pid,
             kind: "option",
-            prompt: cost !== undefined ? `${card.name}：${zoneLabel}からコスト${cost}として召喚しますか？` : `${card.name}：${zoneLabel}からコストを支払わずに召喚しますか？`,
+            prompt:
+                destroyBraveInstanceId !== undefined
+                    ? `${card.name}：相手のブレイヴを破壊して${zoneLabel}からコストを支払わずに召喚しますか？`
+                    : cost !== undefined
+                      ? `${card.name}：${zoneLabel}からコスト${cost}として召喚しますか？`
+                      : `${card.name}：${zoneLabel}からコストを支払わずに召喚しますか？`,
             candidates: [],
             options: ["召喚する"],
             optional: true,
             confirm: true,
-            handFreeSummon: { pid, cardId, zone, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) },
+            handFreeSummon: { pid, cardId, zone, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}), ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}) },
             action: { type: "noop" },
             selfInstanceId: null,
         })
+        return
+    }
+    if (destroyBraveInstanceId !== undefined) {
+        applyZoneCandidate(state, { pid, cardId, zone, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}), destroyBraveInstanceId })
         return
     }
     if (zone === "trash") {

@@ -110,6 +110,7 @@ export type EffectDefTrigger =
               | { opponentBurstSet: boolean } // 相手がバーストをセットしている間だけ（false はしていない間）
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
+              | { ownCardsOnlyColor: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number } } // 自分の指定ゾーンのカードがすべて color を持ち、合計 atLeast 枚以上（【闇奥義・天獄】。BS42-X02-3）
               | { ownFieldOnlySymbolColor: Color; ownColorSymbolsAtLeast: { color: Color; count: number } } // 【輝石奥義・天】（F10。BS40-CP01〜03）：自分のフィールドのシンボルが指定色だけで、その色のシンボルが count 個以上。2つは必ず一緒に書く（片方だけは書けない）。別色としても扱うシンボル・究極シンボルがあると不成立（Q6468・Q6469）
               | { ownTrashOnlySymbolColor: Color; ownTrashColorSymbolsAtLeast: { color: Color; count: number } } // 【輝石奥義・地】（BS41-CP02）：自分のトラッシュのカードに印刷されたシンボルが指定色だけで、その色のシンボルが count 個以上。2つは必ず一緒に書く（片方だけは書けない）。他色シンボル・究極シンボルがあると不成立（Q6662）。シンボルの無いカードは妨げにならない
               | { ownFieldOnlySelfAndNamed: { nameContains: string } } // 自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけ（LM16-D04-2）
@@ -399,7 +400,7 @@ export type EffectDefTrigger =
           magicPick?: never
           then?: never
           reviveDestroyedIfName?: never
-          uniqueByName?: never
+          uniqueByName?: true
       }
     | {
           // 「手札にあるこのスピリットカードは、相手がブレイヴを召喚したとき、コストを支払わずに召喚できる」（BS41-XX01。Q6643〜Q6647）。
@@ -408,6 +409,8 @@ export type EffectDefTrigger =
           kind: "freeSummonFromHand"
           levels: null
           event: "opponentBraveSummoned"
+          excludeFamily?: string // 指定した系統を持つブレイヴの召喚では誘発しない（BS42-069「神銃」を持たないブレイヴ）
+          destroysEventBrave?: true // 召喚されたそのブレイヴを破壊してからこのカードを無償召喚する（既に場に無ければ不発＝Q6769。BS42-069）
           keywordActivatedFilter?: never
           zones?: never
           attackerFilter?: never
@@ -500,6 +503,7 @@ export type EffectDefTrigger =
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
           oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う。SD36-X02）
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】のときだけ発火（entryActive が読む。BS42-061-e4）
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき
           action: EffectAction
           phase?: Phase // このステップでのみ発火
@@ -612,6 +616,7 @@ export type EffectDefTrigger =
           magicCostEquals?: number // opponentMagicUsed 限定
           magicTiming?: "main" | "flash" // opponentMagicUsed 限定
           magicPick?: CardPick // ownMagicUsed 限定。eventInfo.magicCardId で判定
+          cardPick?: CardPick // ownKeywordActivated（keyword:"accel" 等）限定。使ったカードの番号（eventInfo.keywordCardId）を印刷の色・系統等で絞る（BS42-012・023・086。Q6714）
           magicHasEndAttackStep?: true // opponentMagicUsed 限定。使ったマジックの効果に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるときだけ発揮（BS25-011。Q4747）
           hitCardPick?: CardPick // ownUTriggerHit 限定。ヒットした札のうち1枚でも合えば発揮（ダブルヒットでも1回。eventInfo.uTriggerHitCardIds で判定）
           placedPick?: CardPick // opponentUTriggerPlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
@@ -638,8 +643,17 @@ export type EffectDefTrigger =
           nameIncludes?: string[] // ownTensho 限定。eventInfo.names（【転召】の犠牲になったスピリットのカード名）で判定。ほかのイベントは subjectFilter.nameContains
           targetSameLevelAsSelf?: true // targetInstanceIdのLvがイベント対象（selfOverride）のLvと同じときのみ。TargetFilter に主体と同じLvを表す軸が無いので partnerFilter へは寄せていない
           ownOnly?: true // anySpiritAttacked 限定
+          directedByEffectId?: string // ownSpiritBattleEnded 限定：この効果IDによる指定アタックのバトル終了時のみ発火（BS42-RV002-2）
           optional?: true // 「〜できる」＝任意
           uniqueByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）。battleWon の同名軸と同じ意味
+      }
+    | {
+          id: string
+          kind: "kourinFromHandOnEvent" // 手札にあるこのカード自身の効果：特定の出来事で条件を満たす対象に《煌臨》で重ねられる（BS42-X03-2。Q6803・Q6812）
+          levels: null
+          event: "ownBraveSummoned"
+          braveFamily: FamilyFilter
+          mode: KourinMode
       }
     | {
           id: string
@@ -659,6 +673,7 @@ export type EffectDefTrigger =
           // returnThisToHand＝強制で手札に戻る（BS25-080。Uトリガーで置かれた経路でも同じく手札へ）
           thenAction?: never
           thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
           optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
           alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
@@ -673,6 +688,20 @@ export type EffectDefTrigger =
           then?: never
           thenAction: EffectAction
           thenSummonThisSpiritFree?: true // thenAction 解決後に自身を任意で無償召喚する（BS35-044-1。Q5813：thenAction を行わなくても召喚できる）
+          thenReturnThisToHand?: never // 自身の行き先は召喚と手札で両立しないため判別共用体で分離
+          alsoByOpponentUTrigger?: true
+          thenProtectDeckThisTurn?: true
+      }
+    | {
+          id: string
+          kind: "onMilledFromDeck" // thenAction＋thenReturnThisToHand 枝（BS42-093-1：相手スピリット1体を手札に戻し、このカードを手札に加えることができる）。全体が任意で確認は1回だけ
+          levels: null
+          by: "opponentEffect" | "opponentSpiritEffect" | "opponentUTriggerOnly" | "anyEffect" | "ownEffect"
+          sourceName?: string
+          then?: never
+          thenAction: EffectAction
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand: true // thenAction 解決後にこのカードをトラッシュから手札に加える（相手スピリットがいなくても加える）
           alsoByOpponentUTrigger?: true
           thenProtectDeckThisTurn?: true
       }
@@ -743,6 +772,12 @@ export type EffectDefTrigger =
                 timing: "withLifeCrush" // その効果のライフ減少と同時に解決する（ライフ減少が無い経路では公開ゾーンの移動直前に解決）
                 action: EffectAction
             }
+          | {
+                by: "anyDeckOpen" // お互いのどの効果でデッキからオープンされたときでも（F-SD2。SD40-004-1・SD40-X03-1。Q16887・Q16906）
+                timing: "immediate"
+                dest: "hand"
+                optional: true
+            }
       ))
     | {
           id: string
@@ -776,7 +811,7 @@ export type EffectDefTrigger =
               refreshedAtDestroy?: boolean // 破壊された時点で回復状態のときのみ（BS24-033）
           }
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 発動できるステップ条件
-          revived: { rested: boolean } | { keepState: true } | { toHand: true; braveStay?: "rested" | "refreshed" } | { handOrDeckTop: true; braveStay?: "rested" | "refreshed" } | { toBurst: true } // keepState＝破壊時の疲労・回復の状態のまま場に残す（BSC05-011 Lv3「同じ状態で」。待機を解くのは stayOnFieldRevived）。handOrDeckTop＝toHand と同じく場に残らず（コアはリザーブへ）、行き先を持ち主が手札かデッキの上から選ぶ（非対話は手札。選択は handleAction の末尾で出す＝pendingReviveDestinations。braveStay も toHand と同じ）。toBurst の Q3469（解決中は発動不可）は未実装（簡略化）
+          revived: { rested: boolean } | { keepState: true } | { toHand: true; braveStay?: "rested" | "refreshed" } | { handOrDeckTop: true; braveStay?: "rested" | "refreshed" } | { toBurst: true } | { toTegamoto: true } // keepState＝破壊時の疲労・回復の状態のまま場に残す（BSC05-011 Lv3「同じ状態で」。待機を解くのは stayOnFieldRevived）。handOrDeckTop＝toHand と同じく場に残らず（コアはリザーブへ）、行き先を持ち主が手札かデッキの上から選ぶ（非対話は手札。選択は handleAction の末尾で出す＝pendingReviveDestinations。braveStay も toHand と同じ）。toBurst の Q3469（解決中は発動不可）は未実装（簡略化）。toTegamoto＝トラッシュではなくオープンして手元に置く（BS42-087-1。Q22819・Q22820）
           then?: EffectAction // 復活が成立した後に解決するアクション（BS19-X05「フィールドに残り、1枚ドローする」）
           // false＝回復／true＝疲労。toHand＝場に残らず手札へ（コアはリザーブへ）。braveStay 指定時は合体していたブレイヴを確認なしで指定状態のまま残す。省略時は detachBravesOnLeave へ
           cost?: {
@@ -800,7 +835,7 @@ export type EffectDefTrigger =
               exhaustOwnOne?: ResolvedTargetFilter // 疲労させる1体をこの絞り込みで選ぶ。対話モードでは持ち主が選ぶ（候補1体なら選ばせない。2026-11-05 ユーザー確認）。非対話は実効BP最小を自動選択
               exhaustOpponentOne?: ResolvedTargetFilter // 疲労させる1体を相手のフィールドからこの絞り込みで選ぶ（BS24-040）。耐性で疲労させられなければ支払い不可＝不発
               returnOpponentOne?: ResolvedTargetFilter // 手札に戻す1体を相手のフィールドからこの絞り込みで選ぶ（BS41-CP07）。耐性等で戻せなければ支払い不可＝不発
-              destroyOwnNexusOne?: true // 破壊する1つ。対話モードでは持ち主が選ぶ（候補1つなら選ばせない。2026-11-05 ユーザー確認）。非対話は先頭を自動選択
+              destroyOwnNexusOne?: true | { nameContains: string } // 破壊する1つ。対話モードでは持ち主が選ぶ（候補1つなら選ばせない。2026-11-05 ユーザー確認）。非対話は先頭を自動選択。nameContains 指定時はその文字列をカード名に含むネクサスのみ（BS42-065-2）
               ownLifeOneToVoid?: boolean // リザーブへは戻らない。ライフ0なら不発。結果0になればそのまま勝敗が決まる
               ownLifeOneToReserve?: boolean // 自分のライフのコア1個を自分のリザーブへ。ライフ0なら不発
               millSelfCount?: number // 自分のデッキを上からこの枚数だけ無条件に破棄
@@ -820,7 +855,7 @@ export type EffectDefTrigger =
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
-              kourinStack?: KourinMode // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052「[ソウルコア]をトラッシュに置かずに、このスピリットに《煌臨》でカードを重ねることで、同じ状態でフィールドに残る」）。その回の重ね方を全部書く（KOURIN.md §4.5）。重ねるカードは持ち主が選び、条件は無視できない（Q6415）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
+              kourinStack?: KourinMode & { pick?: CardPick } // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052、BS42-025-2）。その回の重ね方を全部書く（KOURIN.md §4.5）。pick は重ねるカードへの絞り込み（省略時は制限なし）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
               drawOwn?: number // 自分のデッキからN枚ドローすることがコスト（BS41-073-2）。デッキがN枚未満またはドローできない効果を受けているときは払えない
           }
           oncePerTurn?: boolean // 発生源1つにつきターン1回
@@ -1008,5 +1043,5 @@ export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string>> 
 
 // revived の軸（braveStay は toHand/handOrDeckTop の修飾）
 export const REVIVE_ON_DESTROY_REVIVED_AXES = [
-    "rested", "keepState", "toHand", "handOrDeckTop", "toBurst", "braveStay",
+    "rested", "keepState", "toHand", "handOrDeckTop", "toBurst", "toTegamoto", "braveStay",
 ] as const

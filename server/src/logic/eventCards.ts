@@ -1,9 +1,10 @@
 // 出来事で動いた札（破壊されたカード・Uトリガーで置かれたカード）を、moveCards.onlyEventCard の候補に運ぶ。
 // 札の一覧は action に入れて渡す（中断・フレームを挟んでも一緒に運ばれる）
-import type { BurstDestroyedCond, BurstDestroyedMember, CardType, EffectAction } from "../type"
+import type { BurstDestroyedCond, BurstDestroyedMember, CardType, EffectAction, IfCond, StackedOntoInfo } from "../type"
 
 export function withEventCards(a: EffectAction, ids: string[]): EffectAction {
     if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
+    if (a.type === "summon" && a.from === "hand" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
     if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
     if (a.type === "if") return { ...a, then: withEventCards(a.then, ids), ...(a.else ? { else: withEventCards(a.else, ids) } : {}) }
     if (a.type === "pay") return { ...a, then: withEventCards(a.then, ids) }
@@ -23,7 +24,8 @@ export function withBurstEventCount(a: EffectAction, n: number | undefined): Eff
     return a
 }
 
-// 「減ったライフ1つにつき〜」。減った数は eventInfo に載せて運び、適用の直前に count へ掛け合わせて書き換える。
+// 「減ったライフ1つにつき〜」「自分のライフがN以上減っていたとき」。減った数は eventInfo に載せて運び、
+// 適用の直前に count へ掛け合わせて書き換え、if.cond の lifeReducedAtLeast を真偽へ解決する。
 // countCounter:"lifeReducedThisEvent" を持つ action 一般が対象（draw＝BS24-090、placeCores＝LM16-05-2）。
 // ドローは1回でN枚（draw() を N 回呼ぶと opponentDrewByEffect・ownDrew がN回発揮される。Q22566）
 export function withLifeReducedCount(a: EffectAction, n: number | undefined): EffectAction {
@@ -34,9 +36,74 @@ export function withLifeReducedCount(a: EffectAction, n: number | undefined): Ef
         return { ...rest, count: unit * n } as EffectAction
     }
     if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
-    if (a.type === "if") return { ...a, then: withLifeReducedCount(a.then, n), ...(a.else ? { else: withLifeReducedCount(a.else, n) } : {}) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("lifeReducedAtLeast" in cond) return n >= cond.lifeReducedAtLeast ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withLifeReducedCount(a.then, n), ...(a.else ? { else: withLifeReducedCount(a.else, n) } : {}) }
+    }
     if (a.type === "pay") return { ...a, then: withLifeReducedCount(a.then, n) }
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withLifeReducedCount(x, n)) })) }
+    return a
+}
+
+// 「系統：「神銃」を持つスピリット状態のブレイヴに《煌臨》していたとき」（BS42-036-2 等）。
+// 重ねる直前の重ね先の情報は煌臨時誘発の引数で運び、適用の直前に if.cond の stackedOnto を
+// 真偽へ解決する（lifeReducedAtLeast 方式。state に一時欄を作らない）。info が無い発揮
+// （『召喚時』側・煌臨でない誘発）では条件不一致＝偽。降りる範囲は
+// sequence／simultaneous／if／pay（cost・then）／chooseActionMode
+export function withStackedOnto(a: EffectAction, info: StackedOntoInfo | undefined): EffectAction {
+    const resolveCond = (cond: IfCond): IfCond => {
+        if ("stackedOnto" in cond) {
+            const want = cond.stackedOnto
+            const hit =
+                info !== undefined &&
+                info.kind === want.kind &&
+                (want.family === undefined || info.families.includes(want.family)) &&
+                (want.nameContains === undefined || info.names.some((n) => n.includes(want.nameContains!)))
+            return hit ? { allOf: [] } : { anyOf: [] }
+        }
+        if ("allOf" in cond) {
+            const subs = cond.allOf.map(resolveCond)
+            return subs.every((s, i) => s === cond.allOf[i]) ? cond : { allOf: subs }
+        }
+        if ("anyOf" in cond) {
+            const subs = cond.anyOf.map(resolveCond)
+            return subs.every((s, i) => s === cond.anyOf[i]) ? cond : { anyOf: subs }
+        }
+        return cond
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") {
+        const actions = a.actions.map((x) => withStackedOnto(x, info))
+        return actions.every((x, i) => x === a.actions[i]) ? a : { ...a, actions }
+    }
+    if (a.type === "if") {
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        const then = withStackedOnto(a.then, info)
+        const els = a.else ? withStackedOnto(a.else, info) : a.else
+        return cond === a.cond && then === a.then && els === a.else
+            ? a
+            : { ...a, ...(cond !== undefined ? { cond } : {}), then, ...(els ? { else: els } : {}) }
+    }
+    if (a.type === "pay") {
+        const cost = withStackedOnto(a.cost, info)
+        const then = withStackedOnto(a.then, info)
+        return cost === a.cost && then === a.then ? a : { ...a, cost, then }
+    }
+    if (a.type === "chooseActionMode") {
+        const modes = a.modes.map((m) => {
+            const actions = m.actions.map((x) => withStackedOnto(x, info))
+            const cond = m.cond !== undefined ? resolveCond(m.cond) : m.cond
+            return actions.every((x, i) => x === m.actions[i]) && cond === m.cond
+                ? m
+                : { ...m, actions, ...(cond !== undefined ? { cond } : {}) }
+        })
+        return modes.every((m, i) => m === a.modes[i]) ? a : { ...a, modes }
+    }
     return a
 }
 
@@ -74,7 +141,7 @@ export function withBoundCount(a: EffectAction, n: number): EffectAction {
 // if の中の discard にも届く（同じ出来事の中だけで使う）
 export function withEventSubjectCost(a: EffectAction, n: number | undefined): EffectAction {
     if (n === undefined) return a
-    if (a.type === "discard" && a.countCounter === "eventSubjectCost") {
+    if (a.type === "discard" && a.side !== "either" && a.countCounter === "eventSubjectCost") {
         const { countCounter: _c, ...rest } = a
         return { ...rest, count: n }
     }

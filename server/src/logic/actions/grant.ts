@@ -700,7 +700,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         log(state, `${sourceName}：${player.name}は使用した${card.name}を手元に置いた。`)
         // アクセルの効果発揮後（#1514）：手元に置かれたときだけ出来事を起こす。「〜することで」を
         // 断った場合はこのアクション自体に到達しないので出ない（Q1006）。マジックの手元置きでも出ない
-        if (cardHasAccel(card)) ctx.resolve({ type: "accelActivated" })
+        if (cardHasAccel(card)) ctx.resolve({ type: "accelActivated", cardId: entry.cardId })
         return
     }
     // to === "summonFree"（BS32-X05-2）：使ったそのカードだけを無償召喚する。

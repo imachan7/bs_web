@@ -11,7 +11,7 @@ import type {
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { battlers, cardMatchesSummonPick } from "./level"
+import { battlers, cardMatchesSummonPick, instColors } from "./level"
 import { spiritHasFamily } from "./keywordState"
 
 // ---- シンボル ----
@@ -199,6 +199,50 @@ export function countTrashColorSymbols(board: Board, pid: PlayerId, color: Color
     return count
 }
 
+// 【闇奥義・地獄】ほか（BS42-X03-3・Q6804〜Q6810）：指定した自分の領域（field / tegamoto / trash）の
+// カードが指定色のみ（無色扱いは阻害せず枚数にも数えない・合体ブレイヴは個別に数え、煌臨元とセット中バーストは数えない）で
+// 合計 atLeast 枚以上あるか
+export function ownCardsOnlyColor(
+    board: Board,
+    pid: PlayerId,
+    spec: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number },
+): boolean {
+    const p = board.players[pid]
+    let count = 0
+    for (const zone of spec.zones) {
+        if (zone === "field") {
+            const fieldCards = [
+                ...p.field.spirits,
+                ...p.field.ultimates,
+                ...p.field.nexuses,
+                ...p.field.combinedBraves,
+                ...p.field.magics,
+            ]
+            for (const inst of fieldCards) {
+                const colors = instColors(inst)
+                if (colors.length === 0) continue
+                if (colors.some((c) => c !== spec.color)) return false
+                count++
+            }
+        } else if (zone === "tegamoto") {
+            for (const cardId of p.tegamoto) {
+                const colors = card(cardId).colors
+                if (colors.length === 0) continue
+                if (colors.some((c) => c !== spec.color)) return false
+                count++
+            }
+        } else {
+            for (const cardId of p.trashCards) {
+                const colors = card(cardId).colors
+                if (colors.length === 0) continue
+                if (colors.some((c) => c !== spec.color)) return false
+                count++
+            }
+        }
+    }
+    return count >= spec.atLeast
+}
+
 // 画面用：シンボル1つずつを「数えられる色の集合」で返す。「◯色としても扱う」を持つ個体のシンボルは
 // 元の色と付与色のどれとしても数える（flexibleSymbolUnits と同じ規則。2026-08-20 ユーザー確認）
 export function instanceSymbolUnits(inst: CardInstance): Color[][] {
@@ -238,10 +282,12 @@ export function instanceSymbolCount(inst: CardInstance): number {
 // forSummon: 召喚の軽減計算から呼ばれたか。true のときだけ
 // symbolsForSummonReduction（BS11-039 天使ティアエル＝召喚の軽減の間だけ黄3つ）を使う。
 // summonedCard は召喚中のカード（pick つきの刻印の照合用。BS30-068-1）
-export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon = false, skipGranted = false, summonedCard?: CardData): number {
+// excludeInstanceIds は symbolWhenSummoning の mode:"replace"／"alsoColors" で別途数える個体（BS42-038・081）
+export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon = false, skipGranted = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): number {
     let count = 0
     const all = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]
     for (const inst of all) {
+        if (excludeInstanceIds?.has(inst.instanceId)) continue
         // 待機状態（破壊・消滅・戻す）のシンボルも軽減に使える（待機状態の統一。PENDING_STATE.md §1）
         // colorless（器S）：色とシンボルを無いものとして扱う個体は軽減の数からまるごと飛ばす
         // （BS13-011/015/052。docs/design/BS13_PLAN.md §1 #10）
@@ -271,21 +317,31 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
     return count
 }
 
+// 1個体が持つシンボルを1つずつ「満たせる色の集合」にして返す（symbolWhenSummoning の alsoColors 用。BS42-081）
+export function symbolUnitsForInstance(inst: CardInstance, forSummon = false, summonedCard?: CardData): SymbolMark[][] {
+    if (inst.colorless) return []
+    const granted = grantedColorsOf(inst)
+    const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
+    const { symbols, fixed } = symbolsOf(inst, forSummon, summonedCard)
+    const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
+    const unit = (sym: SymbolMark): SymbolMark[] => (sym === "ultimate" ? [sym, ...ultimateAs] : [sym, ...granted])
+    const units: SymbolMark[][] = []
+    for (const sym of symbols) units.push(unit(sym))
+    if (symbols.length > 0) for (let i = 0; i < extra; i++) units.push(unit(symbols[0]!))
+    return units
+}
+
 // 軽減計算用：「◯色としても扱う」を持つ個体のシンボルを、1つずつ「満たせる色の集合」にして返す。
 // 1つのシンボルで軽減シンボル複数は満たせないので、countSymbols(skipGranted) と対にして、どの色に当てるかは呼び出し側が最適に割り当てる
-export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summonedCard?: CardData): SymbolMark[][] {
+export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): SymbolMark[][] {
     const units: SymbolMark[][] = []
     for (const inst of [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]) {
+        if (excludeInstanceIds?.has(inst.instanceId)) continue
         if (inst.colorless) continue
         const granted = grantedColorsOf(inst)
         const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
         if (granted.length === 0 && ultimateAs.length === 0) continue
-        const { symbols, fixed } = symbolsOf(inst, forSummon, summonedCard)
-        const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
-        // 極のシンボルは colorAs 系の付与では極のまま（極の枠にしか使えない）。ultimateSymbolAs だけが色としても数える
-        const unit = (sym: SymbolMark): SymbolMark[] => (sym === "ultimate" ? [sym, ...ultimateAs] : [sym, ...granted])
-        for (const sym of symbols) units.push(unit(sym))
-        if (symbols.length > 0) for (let i = 0; i < extra; i++) units.push(unit(symbols[0]!))
+        units.push(...symbolUnitsForInstance(inst, forSummon, summonedCard))
     }
     return units
 }

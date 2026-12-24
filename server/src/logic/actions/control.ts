@@ -38,7 +38,8 @@ import { endBattleNow } from "../battleResolve"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
-import { toAttackPhase } from "../PhaseManager"
+import { endTurn, toAttackPhase } from "../PhaseManager"
+import { nextStep } from "../../../../shared/rules/stepOrder"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
@@ -46,6 +47,7 @@ import { askSummonCores } from "../summonCores"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
+import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -1168,7 +1170,8 @@ const forceEndMainStepHandler: ActionHandler<"forceEndMainStep"> = (ctx, action)
     } else {
         log(state, `${sourceName}：${state.players[state.turnPlayer].name}のメインステップを終了させた。`)
     }
-    toAttackPhase(state)
+    if (nextStep(state) === "attack") toAttackPhase(state)
+    else endTurn(state)
 }
 
 // バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
@@ -1295,6 +1298,24 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             return
         }
     }
+    // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：ライフのコアをボイドに置くか確認
+    if (action.placeCores === undefined) {
+        const lifeRes = askEffectSummonLifeTollChoice(
+            state,
+            owner,
+            card,
+            "burst",
+            (lifeTollChoice) => ({ ...action, lifeTollChoice }),
+            ctx.self ? ctx.self.instanceId : null,
+            action.lifeTollChoice,
+            ctx.chosenOption,
+        )
+        if (lifeRes === "suspended") {
+            if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
+            return
+        }
+        if (lifeRes === "decline") return
+    }
     // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
     if (action.placeCores === undefined) {
         const asked = askEffectUltimateSummonTollChoice(
@@ -1363,6 +1384,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
+    if (!paySummonLifeToll(state, owner, cardId, { from: "burst", cause: "effect" })) return
     payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
     const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
     // immediate 節の召喚はキーワードの召喚ではないので arrived だけ書く（発生源から除く分。Q5952）

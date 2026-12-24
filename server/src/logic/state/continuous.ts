@@ -14,6 +14,7 @@ import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
+import { resolveSelfCostAs } from "../../../../shared/rules/selfCostAs"
 import { matchesPick } from "../actions/revealAction"
 import {
     checkAuraCondition,
@@ -535,8 +536,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind !== "selfCostAs") continue
                 if (!entryActive(state, pid, inst, effect, level)) continue
+                const v = resolveSelfCostAs(state, pid, effect)
+                if (v === undefined) continue
                 noteCoverage(effect, "selfCostAs")
-                if (effect.counter === "ownLife") inst.costAsContinuous = state.players[pid].life
+                inst.costAsContinuous = v
             }
         }
     }
@@ -1566,16 +1569,18 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
-    // アタックしている間の無色（kind:"colorlessGrant"）。Lvを読むので、levelAs の上書きを組んだ後に判定する。
+    // 常時無色・アタック/バトル中の無色（kind:"colorlessGrant"）。Lvを読むので、levelAs の上書きを組んだ後に判定する。
     // 宣言の時点から立つよう、アタック宣言の直後にもこの関数が呼ばれている（GameEngine）
     const attackerId = state.battle?.attackerInstanceId
     const blockerId = state.battle?.blockerInstanceId
-    if (attackerId !== undefined) {
-        for (const pid of ["p1", "p2"] as PlayerId[]) {
-            for (const inst of battlers(state.players[pid])) {
-                if (inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
-                if (inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const inst of battlers(state.players[pid])) {
+            if (colorlessWhenAttacking(state, pid, inst, "always")) {
+                inst.colorless = true
+                continue
             }
+            if (attackerId !== undefined && inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
+            if (blockerId !== undefined && inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
         }
     }
     // お互いの異魔神ブレイヴのシンボルを0にする制約（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。

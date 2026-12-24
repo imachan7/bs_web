@@ -6,6 +6,7 @@ import { attachCardArt, preserveImages } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
 import { paySourceSplitOf } from "./paying"
 import { reservePayableNow } from "./payStages"
+import { hasUsableTrashAccel } from "../../../shared/rules/handUsage"
 import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
 import {
     battlers,
@@ -26,6 +27,7 @@ import {
 import {
     blockExhaustSpiritRequired,
     blockFieldCoreTollCount,
+    blockHeavyExhaustRequired,
     blockSpiritCoreRequired,
     blockPayCost,
     blockReserveToTrashCount,
@@ -66,6 +68,7 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
         blockFieldCoreTollCount(view, attacker) > 0 ||
         blockReserveToTrashCount(view, attackerPid, attacker) > 0 ||
         blockExhaustSpiritRequired(view, attackerPid, attacker) ||
+        blockHeavyExhaustRequired(view, attacker) ||
         blockSpiritCoreRequired(view, attackerPid, attacker)
     ) {
         return null
@@ -248,7 +251,7 @@ export function renderInfo(
         if (cls === "deck-n") markMillCount(span, "deck", pid, displayDeck, "デッキ ", "枚")
         if (cls === "trash-n") {
             markMillCount(span, "trash", pid, displayTrash, "トラッシュ ", "枚")
-            if (isSelf && (view.trashSummonable?.length ?? 0) > 0) span.classList.add("usable")
+            if (isSelf && ((view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid))) span.classList.add("usable")
         }
         next.appendChild(span)
     }

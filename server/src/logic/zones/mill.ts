@@ -561,6 +561,38 @@ export function resolveMilledFromDeck(
             // カードはトラッシュに残したまま。解決の時点は段2・全員の判定の後（呼び出し側のまま）
             if (effect.thenAction !== undefined) {
                 noteCoverage(effect, "onMilledFromDeck")
+                if (effect.thenReturnThisToHand) {
+                    // BS42-093-1：「相手のスピリット1体を手札に戻し、このマジックカードを
+                    // 手札に加えることができる」＝全体が任意で、確認は1回だけ。相手
+                    // スピリットがいなくてもこのカードは手札に加える（thenAction が
+                    // 空振りしても sequence の続きで手札へ移す）。対象選択で中断したら
+                    // sequence の継続で手札行きが後から解決する
+                    const whole = {
+                        type: "sequence" as const,
+                        actions: [
+                            effect.thenAction,
+                            { type: "moveCards" as const, from: "trash" as const, dest: "hand" as const, count: 1, onlyCardIds: [cardId] },
+                        ],
+                    }
+                    if (state.interactiveTargets) {
+                        suspend(state, {
+                            pid,
+                            kind: "option",
+                            prompt: `${getCard(cardId).name}の効果を発動しますか？`,
+                            candidates: [],
+                            options: ["発動する"],
+                            optional: true,
+                            confirm: true,
+                            action: whole,
+                            selfInstanceId: null,
+                            sourceCardId: cardId,
+                            effectSource: { type: getCard(cardId).type, colors: getCard(cardId).colors },
+                        })
+                    } else {
+                        resolveAction(state, pid, null, whole, undefined, getCard(cardId).colors, getCard(cardId).type, undefined, undefined, cardId)
+                    }
+                    break
+                }
                 resolveAction(state, pid, null, effect.thenAction, undefined, getCard(cardId).colors, "spirit", undefined, undefined, cardId)
                 if (effect.thenSummonThisSpiritFree) {
                     if (state.pendingChoice) {

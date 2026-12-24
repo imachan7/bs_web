@@ -43,7 +43,7 @@ import { checkNexusDeplete, destroySpirit, destroyNexus, tryFreeSummonOnHandDisc
 import { returnSpiritToHand } from "./bounce"
 import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
-import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
+import { cardNameContains, fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
 import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
 import { unpayableLine } from "./actions/pay"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
@@ -798,18 +798,21 @@ function tryReviveOnDestroy(
     // （applyRevived の後）に doKourinByMode で行うので、ここでは選んだ1枚を運ぶだけ
     let kourinStackCardId: string | undefined
 
-    // cost.kourinStack で重ねられる手札の添字一覧。条件は無視できず（Q6415）、
+    // cost.kourinStack で重ねられる手札の添字一覧。条件は無視できず（Q6415。BS42-025 は mode.condition:"ignore"）、
     // [ソウルコア]の扱いもその回の重ね方どおりに判定する（KOURIN.md §4）
     const kourinStackCandidates = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
     ): number[] => {
         const mode = effect.cost?.kourinStack
         if (!mode) return []
-        return player.hand.flatMap((id, i) =>
-            typeof kourinCheckCard(state, ownerPid, id, mode, inst.instanceId, { allowWaitingTarget: true }) === "string"
+        return player.hand.flatMap((id, i) => {
+            if (mode.pick && !matchesPick(id, mode.pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid)) {
+                return []
+            }
+            return typeof kourinCheckCard(state, ownerPid, id, mode, inst.instanceId, { allowWaitingTarget: true }) === "string"
                 ? []
-                : [i],
-        )
+                : [i]
+        })
     }
 
     const applyCost = (
@@ -1224,7 +1227,8 @@ function tryReviveOnDestroy(
         // 破壊する1つは持ち主が選ぶ（対話モードかつ候補2つ以上。2026-11-05 ユーザー確認）。非対話は先頭。
         // 破壊は destroyNexus の通常処理で行う（破壊待機を経てコミットされる。相手の破壊耐性があれば支払い不可＝不発）
         if (effect.cost?.destroyOwnNexusOne) {
-            const candidates = player.field.nexuses.filter((n) => !isTrashWaiting(n))
+            const spec = effect.cost.destroyOwnNexusOne
+            const candidates = player.field.nexuses.filter((n) => !isTrashWaiting(n) && (spec === true || cardNameContains(n, spec.nameContains)))
             if (candidates.length === 0) return false
             const picked = pickCostTarget(
                 effect, source, candidates,
@@ -1233,7 +1237,7 @@ function tryReviveOnDestroy(
             )
             if (picked === "pending") return "pending"
             if (picked === undefined) return false
-            return destroyNexus(state, ownerPid, picked.instanceId)
+            return destroyNexus(state, ownerPid, picked.instanceId, { sourcePid: ownerPid })
         }
         if (effect.cost?.opponentHandDiscardRandomOne) {
             // BS30-035：相手の手札1枚を内容を見ないで選んで破棄することがコスト（ランダム。SEMANTICS_AUDIT.md §3.14）
@@ -1513,7 +1517,11 @@ function tryReviveOnDestroy(
             return has ? null : "疲労させられる相手のスピリットがいない"
         }
         if (cost.returnOpponentOne) return returnOppCandidates(effect, source).length > 0 ? null : "手札に戻せる相手のスピリット/アルティメットがいない"
-        if (cost.destroyOwnNexusOne) return player.field.nexuses.length === 0 ? "破壊できる自分のネクサスがない" : null
+        if (cost.destroyOwnNexusOne) {
+            const spec = cost.destroyOwnNexusOne
+            const has = player.field.nexuses.some((n) => !isTrashWaiting(n) && (spec === true || cardNameContains(n, spec.nameContains)))
+            return has ? null : "破壊できる自分のネクサスがない"
+        }
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
@@ -1635,6 +1643,15 @@ function tryReviveOnDestroy(
                 // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残さないなら手札へ（§6.3.2。行き先を後で選ぶ handOrDeckTop はトラッシュのまま）
                 detachBravesOnLeave(state, ownerPid, inst, false, "toHand" in revived ? "hand" : "trash")
             }
+        } else if ("toTegamoto" in revived) {
+            // BS42-087-1：破壊されたとき、トラッシュではなくオープンして手元に置く（コアはリザーブ、合体ブレイヴは残すか手元へ。Q22819・Q22820）
+            removeFromField(state, ownerPid, inst)
+            trashUnderCards(state, ownerPid, inst)
+            const kourinOrigins = takeKourinOrigins(inst)
+            soulCoreLeavesField(player, inst)
+            player.reserve += inst.cores
+            player.tegamoto.push(inst.cardId, ...kourinOrigins)
+            detachBravesOnLeave(state, ownerPid, inst, false, "tegamoto")
         } else {
             stayOnFieldRevived(state, ownerPid, inst, "keepState" in revived ? inst.isRested === true : revived.rested)
         }
@@ -1642,7 +1659,7 @@ function tryReviveOnDestroy(
     }
 
     const revivedLabel = (revived: Revived, redirected = false): string =>
-        redirected ? "デッキの一番下に戻った" : "toBurst" in revived ? "バーストとしてセットされた" : "toHand" in revived || "handOrDeckTop" in revived ? "手札に戻った" : "keepState" in revived ? "破壊時の状態のまま自分のフィールドに戻った" : `${revived.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った`
+        redirected ? "デッキの一番下に戻った" : "toBurst" in revived ? "バーストとしてセットされた" : "toTegamoto" in revived ? "オープンして手元に置かれた" : "toHand" in revived || "handOrDeckTop" in revived ? "手札に戻った" : "keepState" in revived ? "破壊時の状態のまま自分のフィールドに戻った" : `${revived.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った`
 
     // 持ち主のフィールド（スピリット）に指定カード名を持つ個体が1体以上いるか
     // （BS05プリンセス・スノーホワイト：自分のフィールドに[ドワッフー・セブン]がいるとき）
@@ -1906,6 +1923,7 @@ function tryReviveOnDestroy(
             // BS07ブラックリチュアル：場に留める（手札へ戻す）前に破壊時効果を先に発揮させる
             noteCoverage(effect, "reviveOnDestroy")
             const redirected = applyRevived(effect.revived)
+            applyKourinStackAfterRevive(effect)
             log(
                 state,
                 `${player.name}の${name}は、${getCard(source.cardId).name}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,

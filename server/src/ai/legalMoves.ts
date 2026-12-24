@@ -7,6 +7,7 @@
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { isImajinBrave } from "../../../shared/rules/imajin"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { validateAwaken } from "../logic/keywords/awaken"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
@@ -449,6 +450,13 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, true))) {
+                moves.push({
+                    action: { type: "setNexus", handIndex, level: o.level, reserveOneCorePay: true, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                    reason: `${card.name}をリザーブ1コアでLv${o.level}配置`,
+                    ...(o.added ? { added: true as const } : {}),
+                })
+            }
         }
         if (isMagicCard(card, "hand", state, pid)) {
             // 対象を取らない形で通るならそれを使う（対象が要る効果は解決中に選択待ちが立つ）。
@@ -729,7 +737,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
         ...burstMoves(state, pid),
     ]
     // 第2メインステップ中と先攻1ターン目にはアタックステップが無い（サーバーに弾られるので候補に出さない）
-    if (!state.extraMainStep && state.secondMainStep !== true && state.turn !== 1) moves.push({ action: { type: "nextPhase" }, reason: "アタックステップへ進む" })
+    if (nextStep(state) === "attack") moves.push({ action: { type: "nextPhase" }, reason: "アタックステップへ進む" })
     if (validateEndTurn(state, pid) === null) {
         moves.push({ action: { type: "endTurn" }, reason: "ターンを終了する" })
     }
@@ -800,24 +808,26 @@ function awakenMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
-// 《煌臨》の候補を列挙する。維持コアが足りなくなって自滅する相手は選ばない
+// 《煌臨》の候補を列挙する（手札＋手元）。維持コアが足りなくなって自滅する相手は選ばない
 function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    const seen = new Set<string>()
-    const hand = state.players[pid].hand
-    for (let handIndex = 0; handIndex < hand.length; handIndex++) {
-        const cardId = hand[handIndex]!
-        if (seen.has(cardId)) continue
-        seen.add(cardId)
-        const checked = kourinCheck(state, pid, handIndex)
-        if (typeof checked === "string") continue
-        const cardName = getCard(cardId).name
-        for (const cand of checked.candidates) {
-            if (kourinWouldDeplete(state, pid, cardId, cand, { from: "hand", soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
-            moves.push({
-                action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
-                reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
-            })
+    for (const from of ["hand", "tegamoto"] as const) {
+        const seen = new Set<string>()
+        const zone = from === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
+        for (let handIndex = 0; handIndex < zone.length; handIndex++) {
+            const cardId = zone[handIndex]!
+            if (seen.has(cardId)) continue
+            seen.add(cardId)
+            const checked = kourinCheck(state, pid, handIndex, undefined, from)
+            if (typeof checked === "string") continue
+            const cardName = getCard(cardId).name
+            for (const cand of checked.candidates) {
+                if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
+                moves.push({
+                    action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId, ...(from === "tegamoto" ? { fromTegamoto: true as const } : {}) },
+                    reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
+                })
+            }
         }
     }
     return moves

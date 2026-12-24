@@ -314,6 +314,15 @@ export function reportMutationAfterSuspend(label: string): void {
     }
 }
 
+// part を1本だけ動かしたときは、上のランナーの報告が無いので、終わるときに残りを出す（全体を回したときは空）
+if (process.env.BS_DEBUG_CHECKS === "1") {
+    process.on("exit", () => {
+        const before = invariantViolations
+        reportMutationAfterSuspend("終了時")
+        if (invariantViolations > before) process.exitCode = 1
+    })
+}
+
 function checkInvariants(state: GameState, before: number, label: string): void {
     reportMutationAfterSuspend(label)
     reportLostLookups(label)

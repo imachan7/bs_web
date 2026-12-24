@@ -1,7 +1,8 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
 import { setBattler } from "./battler"
-import { blockDestroyTolls, blockSpiritCoreTolls } from "../../../shared/block"
+import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
+import { heavyExhaustBlockToll, payBlockHeavyExhaustTolls } from "./blockHeavyExhaustToll"
 import { soulCorePaymentError } from "../../../shared/cost"
 import { isDestroyWaiting, isReturnWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
@@ -18,6 +19,7 @@ import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeF
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { instColors } from "../../../shared/rules"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTurn, executeExtraStepCandidate, extraStepKey, runExtraStep, toAttackPhase } from "./PhaseManager"
@@ -67,6 +69,7 @@ import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
+import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
@@ -390,6 +393,22 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // globalConstraint "lifeToll"（gate:"summon"：SD40-001）の支払い確認待ち。
+    // 承諾なら lifeTollPaid:true を付けて同じ召喚操作をやり直し、辞退なら手札に残したまま終了
+    if (pending.summonLifeTollConfirm) {
+        if (option === undefined || !pending.options?.includes(option)) return "選択できない選択肢です"
+        const resume = pending.summonLifeTollConfirm.resume
+        state.pendingChoice = null
+        if (option !== LIFE_TOLL_OPT_PAY) {
+            log(state, `${state.players[pending.pid].name}はライフのコアをボイドに置かなかったため召喚しなかった。`)
+            return finishChoiceResolution(state, pending.pid)
+        }
+        const error = doPlayerSummonAction(state, pending.pid, { ...resume, lifeTollPaid: true })
+        if (error) return error
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // 召喚条件を疲労で無視する発生源の選択待ち（SD36-005）。action は解決せず、
     // 答え（選んだ発生源）を操作に載せて、元の召喚操作と同じ経路でやり直す
     if (pending.summonConditionExhaustPick) {
@@ -405,7 +424,7 @@ function resolveChoiceInner(
     // ブロックのコスト（blockExhaustSpirit）で疲労させるスピリットの選択待ち。action は解決しない
     if (pending.blockExhaustPick) {
         if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
-        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex } = pending.blockExhaustPick
+        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex, heavyTollIndex } = pending.blockExhaustPick
         const chosen = findBattler(state.players[blockerPid], instanceId)
         state.pendingChoice = null
         if (!state.battle || !chosen) return null
@@ -413,9 +432,13 @@ function resolveChoiceInner(
             const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
             if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)
             payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, spiritCoreTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+        } else if (heavyTollIndex !== undefined) {
+            const rec = blockHeavyExhaustTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[heavyTollIndex]
+            if (rec) heavyExhaustBlockToll(state, blockerPid, chosen, rec)
+            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, heavyTollIndex + 1, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)))
         } else if (destroyTollIndex === undefined) {
             exhaustBlockToll(state, blockerPid, chosen)
-            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)))
         } else {
             const rec = blockDestroyTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
             if (rec) destroyBlockToll(state, blockerPid, chosen, rec)
@@ -991,9 +1014,11 @@ function resolveChoiceInner(
         }
         if (state.winner) return null
         if (!entry.atAttackStart) {
-            // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）
+            // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）。
+            // 入れ替わりターン（nextStep === "refresh"）は使われてもアタックステップへ進まず endTurn へ
             if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
-            else toAttackPhase(state)
+            else if (nextStep(state) === "attack") toAttackPhase(state)
+            else endTurn(state)
         }
         return finishChoiceResolution(state, pending.pid)
     }

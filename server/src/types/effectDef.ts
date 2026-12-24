@@ -111,6 +111,7 @@ export type EffectDef =
           phase?: Phase // 指定時、このステップ中のみ使用できる
           turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）
           cost: { discardSelf: true } | { pay: number; reduction: Color[] } // pay＝【アクセル：コストN(軽減)】のNと軽減
+          alsoFromTrash?: true // トラッシュからでも使用できる（BS42-XX01-1）
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
           action: EffectAction
       }
@@ -161,12 +162,13 @@ export type EffectDef =
     | {
           id: string
           kind: "flashSummonFromHand"
-          from?: "hand" | "tegamoto"
+          from?: "hand" | "tegamoto" | "handOrTrash" // "handOrTrash" は手札とトラッシュの両方からフラッシュ召喚できる（F-SD4。SD41-002）
           keyword?: Keyword
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: FlashSummonCondition
           payment: "free" // コストを支払わずに召喚する（余分コスト summonSurcharge は払う・上に置くコアは通常どおり。BS35-033・確定規則133行）
+          discardHandCost?: number // 自分の手札をこの枚数破棄することを召喚コストとする（手札から使うときは自身以外の枚数。F-SD4。SD41-002）
           then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name"
@@ -200,6 +202,8 @@ export type EffectDef =
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）
           window: { phase: Phase; turn: "own" | "opponent" | "both" }
+          soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
+          alsoFromTegamoto?: true // 手元からでも《煌臨》できる（F-R6。BS42-013-2）
       }
     | {
           id: string
@@ -225,6 +229,12 @@ export type EffectDef =
           kind: "soutenCombine" // 【装填】：スピリット状態のこのブレイヴに《煌臨》したとき、煌臨元カードになったこのブレイヴを、重ねたスピリットに合体できる（任意・合体条件要。Q1111〜Q1118。KOURIN.md §7.3）。スピリット状態のこのブレイヴに重ねる許可は kourinOntoGrant（onto:"self"）で別に書く
           keyword?: Keyword // 【装填】のラベル
           levels: number[] | null
+      }
+    | {
+          id: string
+          kind: "kourinOriginFreeSummon" // 重ねた直後・『煌臨時』の前に、煌臨元カードになったこのカードをコストを支払わずに召喚できる（BS42-X01-2。Q6793・KOURIN.md §7.3）。レベルと whileSelfAttacking は重ねる直前の状態で判定する
+          levels: number[]
+          whileSelfAttacking?: true // アタックしている間に重ねられたときだけ発揮（BS42-X01-2）
       }
     | {
           id: string

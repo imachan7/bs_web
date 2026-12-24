@@ -8,6 +8,7 @@ import { millForSummonCost } from "../summonMillCost"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { resolveAskedSummonConditionExhaustChoice } from "../summonGate"
 import { resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
+import { LIFE_TOLL_OPT_PAY } from "../lifeToll"
 import type { EffectAction } from "../../type"
 
 const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> = (ctx, action) => {
@@ -30,11 +31,14 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         action.ultimateTollChoice?.askingIndex !== undefined && zoneCard !== undefined
             ? resolveAskedEffectUltimateSummonTollChoice(state, owner, getCard(zoneCard), action.ultimateTollChoice, ctx.targetInstanceId)
             : action.ultimateTollChoice
+    if (action.lifeTollChoice === "asked" && ctx.chosenOption !== LIFE_TOLL_OPT_PAY) return
+    const lifeTollChoice = action.lifeTollChoice === "asked" ? ("paid" as const) : action.lifeTollChoice
     const opts = {
         surchargeBatch: true as const,
         ...(braveChoice !== undefined ? { braveChoice } : {}),
         ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}),
         ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}),
+        ...(lifeTollChoice !== undefined ? { lifeTollChoice } : {}),
         ...(action.paidAsIf !== undefined ? { paidAsIf: action.paidAsIf } : {}),
         ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
         ...(action.sourceKeep !== undefined ? { sourceKeep: action.sourceKeep } : {}),

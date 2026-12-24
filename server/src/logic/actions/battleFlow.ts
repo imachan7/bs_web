@@ -1,6 +1,7 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { canTakeBattleRole, setBattler } from "../battler"
+import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -11,7 +12,7 @@ import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
@@ -23,7 +24,8 @@ import { resolveFunsai } from "../keywords/funsai"
 import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import type { CardInstance, EffectAction } from "../../type"
 import { clearBattle, createInstance, currentLevel, draw, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
-import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
+import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
+import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
@@ -147,6 +149,14 @@ const extraTurnStepsHandler: ActionHandler<"extraTurnSteps"> = (ctx) => {
     }
     state.extraTurnStepsPending = true
     log(state, `${sourceName}：このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う。`)
+}
+
+// 【煌革命】（BS42-X05）：次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う（Q6817・Q6818）
+const swapOpponentStepsHandler: ActionHandler<"swapOpponentSteps"> = (ctx) => {
+    const { state, owner, sourceName } = ctx
+    const target = opponentOf(owner)
+    state.swappedStepsPid = target
+    log(state, `${sourceName}：次の【煌革命】までの間、${state.players[target].name}はリフレッシュステップとアタックステップを入れ替えて行う。`)
 }
 
 const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
@@ -297,7 +307,8 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         // 相手のライフのコアをリザーブへ（doTakeLife と同様の処理）。ライフ0以下で勝敗が決まる
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）
-        const count = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax) : action.count
+        const baseCount = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax) : action.count
+        const count = baseCount > 0 ? baseCount + spiritEffectLifeLossBonus(state, owner, srcType) : 0
         const finishNoCrush = (): void => {
             if (resolveOpenedWithLifeCrush(ctx)) {
                 if (action.ifNotReduced) {
@@ -1492,6 +1503,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
             if (action.battleOpponentLeftEffectId !== undefined) {
                 battle.directedOpponentLeftEffectId = action.battleOpponentLeftEffectId
                 noteHeldKeyword(state, owner, self, "shinRenjin")
+                noteHeldKeyword(state, owner, self, "mugenEn")
             }
             delete battle.renjin
             const names = validTargets.map((t) => getCard(t.cardId).name).join("・")
@@ -1626,23 +1638,34 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
     const oppPlayer = state.players[opp]
     const types = action.types ?? ["spirit", "brave", "nexus"]
     const op = action.mode === "destroy" ? "destroy" : "bounce"
-    const resistanceTargetOf = (c: CardInstance, braves: CardInstance[]): CardInstance =>
-        braves.some((b) => b.instanceId === c.instanceId)
-            ? (battlers(oppPlayer).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === c.instanceId)) ?? c)
-            : c
-    const collect = (): { candidates: CardInstance[]; spirits: CardInstance[]; braves: CardInstance[] } => {
+    const resistanceTargetsOf = (c: CardInstance, braves: CardInstance[]): CardInstance[] => {
+        if (!braves.some((b) => b.instanceId === c.instanceId)) return [c]
+        const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === c.instanceId))
+        return hosts.length > 0 ? hosts : [c]
+    }
+    const resistanceFor = (c: CardInstance, braves: CardInstance[], scope: "targeted" | "area", probing: boolean) => {
+        for (const h of resistanceTargetsOf(c, braves)) {
+            const r = resistanceAgainst(state, opp, h, probing ? { ...attemptOf(ctx, op, scope), probing: true } : attemptOf(ctx, op, scope))
+            if (r !== null) return r
+        }
+        return null
+    }
+    const collect = (scope: "targeted" | "area"): { candidates: CardInstance[]; spirits: CardInstance[]; braves: CardInstance[]; nexuses: CardInstance[] } => {
         // types:["brave"]のみ（"spirit"を含まない）指定時は、field.spiritsのうち**ブレイヴカードだけ**
         // （スピリット状態のブレイヴ）を候補に含める。"spirit"も指定されていれば従来どおり全スピリットが
         // 候補になる（ブレイヴ型も自然に含まれるので二重管理にはならない。BS13-X06巨人勇者ペルセウス：
         // 「相手のスピリット状態のブレイヴ1体か、相手の合体スピリットのブレイヴ1つを破壊する」＝types:["brave"]のみ）。
         // "combinedBrave"は合体中のブレイヴだけを候補にする（BS41-015）
-        const spirits = types.includes("spirit")
-            ? targetableSpirits(state, opp)
-            : types.includes("brave")
-              ? targetableSpirits(state, opp, (sp) => getCard(sp.cardId).type === "brave")
-              : []
-        const braves = types.includes("brave") || types.includes("combinedBrave") ? oppPlayer.field.combinedBraves : []
-        const nexuses = types.includes("nexus") ? targetableNexuses(state, opp) : []
+        const imajinMatch = (c: CardInstance): boolean => action.imajinOnly !== true || isImajinBrave(c.cardId)
+        const spirits = (
+            types.includes("spirit")
+                ? targetableSpirits(state, opp)
+                : types.includes("brave")
+                  ? targetableSpirits(state, opp, (sp) => getCard(sp.cardId).type === "brave")
+                  : []
+        ).filter(imajinMatch)
+        const braves = (types.includes("brave") || types.includes("combinedBrave") ? oppPlayer.field.combinedBraves : []).filter(imajinMatch)
+        const nexuses = types.includes("nexus") && action.imajinOnly !== true ? targetableNexuses(state, opp) : []
         let candidates: CardInstance[] = [...spirits, ...braves, ...nexuses]
         // maxBpFromSelf（BS12-003鎧竜人ガストン）：selfの実効BP以下のみ（ネクサスはBPが無いので対象外になる）
         if (action.maxBpFromSelf && self) {
@@ -1653,14 +1676,14 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
             )
         }
         // 【装甲】・「相手の効果を受けない」などで届かないものは候補にしない（2026-11-11 監査で発見。候補列挙では支払いを伴う耐性を聞かない）。
-        // 合体中のブレイヴへの効果はホストの耐性を見る（CONFIRMED_RULES 233行目）
-        candidates = candidates.filter((c) => resistanceAgainst(state, opp, resistanceTargetOf(c, braves), { ...attemptOf(ctx, op, "targeted"), probing: true }) === null)
+        // 合体中のブレイヴへの効果はホストの耐性を見る（CONFIRMED_RULES 233行目。左右合体中の異魔神は片方のホストでも耐性を持てば防ぐ）
+        candidates = candidates.filter((c) => resistanceFor(c, braves, scope, true) === null)
         // 破壊待機状態のカードは、そこからさらに破壊されない（TIMING_CHART §1.5）
         if (op === "destroy") candidates = candidates.filter((c) => !isTrashWaiting(c))
-        return { candidates, spirits, braves }
+        return { candidates, spirits, braves, nexuses }
     }
-    const removeOne = (chosen: CardInstance, spirits: CardInstance[], braves: CardInstance[]): void => {
-        const resisted = resistanceAgainst(state, opp, resistanceTargetOf(chosen, braves), attemptOf(ctx, op, "targeted"))
+    const removeOne = (chosen: CardInstance, spirits: CardInstance[], braves: CardInstance[], scope: "targeted" | "area" = "targeted"): void => {
+        const resisted = resistanceFor(chosen, braves, scope, false)
         if (resisted) {
             log(state, `${sourceName}：${getCard(chosen.cardId).name}は${resisted.label}により効果を受けない。`)
             return
@@ -1686,8 +1709,58 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
         if (action.mode === "destroy") {
             const ok = destroyNexus(state, opp, chosen.instanceId, destroyContext)
             if (ok) recordDestroyedCount(state, lastDestroyedCountOf(state) + 1)
-        } else if (action.mode === "toDeckBottom") returnNexusToDeckBottom(state, opp, chosen.instanceId)
-        else returnNexusToHand(state, opp, chosen.instanceId)
+        } else {
+            const toDeck = action.mode === "toDeckBottom"
+            if (hasOwnNexusBounceProtection(state, opp, chosen, destroyContext, toDeck ? "deck" : "hand")) {
+                log(state, `${getCard(chosen.cardId).name}は${sourceName}の効果で${toDeck ? "デッキ" : "手札"}に戻らなかった。`)
+                return
+            }
+            if (toDeck) returnNexusToDeckBottom(state, opp, chosen.instanceId)
+            else returnNexusToHand(state, opp, chosen.instanceId)
+        }
+    }
+    if (action.all === true) {
+        const { candidates, spirits, braves } = collect("area")
+        if (candidates.length === 0) {
+            log(state, `${sourceName}：対象がいなかった。`)
+            return
+        }
+        if (action.mode === "destroy") {
+            const spiritIds = new Set(spirits.map((s) => s.instanceId))
+            const braveIds = new Set(braves.map((b) => b.instanceId))
+            const passedBraves: { host: CardInstance; brave: CardInstance }[] = []
+            const passedSpirits: CardInstance[] = []
+            const passedNexuses: CardInstance[] = []
+            for (const c of candidates) {
+                const resisted = resistanceFor(c, braves, "area", false)
+                if (resisted) {
+                    log(state, `${sourceName}：${getCard(c.cardId).name}は${resisted.label}により効果を受けない。`)
+                    continue
+                }
+                if (spiritIds.has(c.instanceId)) passedSpirits.push(c)
+                else if (braveIds.has(c.instanceId)) {
+                    const host = battlers(oppPlayer).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === c.instanceId))
+                    if (host) passedBraves.push({ host, brave: c })
+                } else {
+                    passedNexuses.push(c)
+                }
+            }
+            if (passedBraves.length > 0) destroyCombinedBraves(state, opp, passedBraves, destroyContext)
+            for (const sp of passedSpirits) {
+                const ok = destroySpirit(state, opp, sp.instanceId, "destroy", destroyContext)
+                if (ok) recordDestroyedCount(state, lastDestroyedCountOf(state) + 1)
+            }
+            for (const nx of passedNexuses) {
+                const ok = destroyNexus(state, opp, nx.instanceId, destroyContext)
+                if (ok) recordDestroyedCount(state, lastDestroyedCountOf(state) + 1)
+            }
+            return
+        }
+        for (const c of candidates) {
+            if (state.winner) return
+            removeOne(c, spirits, braves, "area")
+        }
+        return
     }
     // count/countCounter（器：BS13-X06巨人勇者ペルセウス「自分のネクサス1つにつき」）：
     // countCounter指定時はcount(??1)×EffectCounterの値、無指定なら1回。0なら不発（候補が尽きたぶんは不発＝COST_MODEL.mdの「あるだけ処理」）
@@ -1699,7 +1772,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
         log(state, `${sourceName}：カウントが0のため発動しなかった。`)
         return
     }
-    const { candidates, spirits, braves } = collect()
+    const { candidates, spirits, braves } = collect("targeted")
     if (candidates.length === 0) {
         log(state, `${sourceName}：対象がいなかった。`)
         return
@@ -1737,7 +1810,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
     removeOne(chosen, spirits, braves)
     for (let i = 1; i < resolvedCount; i++) {
         if (state.winner) return
-        const next = collect()
+        const next = collect("targeted")
         if (next.candidates.length === 0) {
             log(state, `${sourceName}：対象がいなかった。`)
             return
@@ -1806,6 +1879,7 @@ const renjinHandler: ActionHandler<"renjin"> = (ctx, action) => {
         delete state.battle.directedCoTargetInstanceId
         delete state.battle.directedMinLevel
         delete state.battle.directedOpponentLeftEffectId
+        delete state.battle.directedByEffectIds
         delete state.battle.directedSeq
     }
     log(state, `${sourceName}：【連刃】相手は可能なら2体でブロックする。`)
@@ -1896,6 +1970,7 @@ const handlers = {
     skipBpCompare: skipBpCompareHandler,
     extraAttackStep: extraAttackStepHandler,
     extraTurnSteps: extraTurnStepsHandler,
+    swapOpponentSteps: swapOpponentStepsHandler,
     endAttackStep: endAttackStepHandler,
     endTurn: endTurnHandler,
     endAttackStepAfterBattle: endAttackStepAfterBattleHandler,

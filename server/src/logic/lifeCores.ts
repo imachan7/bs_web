@@ -2,9 +2,15 @@
 // ライフからコアを外す入口はここ1つ。ライフに[ソウルコア]があるときの扱いは
 // 公式 Q988（【封印】で自分の[ソウルコア]を自分のライフに置く）・Q990・Q991・Q22727・Q22728 で決まる。
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
-import { activeConstraints, hasGlobalConstraint } from "../../../shared/rules"
+import { activeConstraints, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
 import { stampSoulCorePlaced } from "./soulCore"
 import { requestChoice } from "./targeting"
+
+// F-R8（BS42-CP01-3）：このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +N 個する
+export function spiritEffectLifeLossBonus(state: GameState, actorPid: PlayerId, srcType: CardType | undefined): number {
+    if (srcType !== "spirit") return 0
+    return timedPlayerRules(state, actorPid).reduce((sum, rule) => sum + (rule.type === "spiritEffectLifeLossBonusForPid" ? rule.amount : 0), 0)
+}
 
 // 継続効果（BS35-073 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）へ振り替える（Q22727・Q22728）
 export function opponentLifeDamageToVoid(state: GameState, victimPid: PlayerId): boolean {

@@ -496,8 +496,8 @@ function exhaustAllTargets(ctx: ActionCtx, action: ExhaustNum): void {
 
 // 対話時はスピリットとネクサスを同じ候補一覧に並べて使用者が1つずつ選ぶ（2026-09-27 ユーザー決定）。
 // ネクサスには疲労の耐性を持つカードが無いので耐性判定をしない
-// 自分のネクサス1つを疲労させるコスト（pay の cost 用。count は 1 のみ対応）。
-// 2つ以上あるとき対話中は持ち主が選ぶ。非対話はコア数最少（同数はフィールドの先頭側）
+// 自分のネクサスを疲労させるコスト（pay の cost 用。BS42-070「自分のネクサス2つを疲労させることで」）。
+// 候補が count より多いとき対話中は持ち主が選ぶ。非対話はコア数最少（同数はフィールドの先頭側）
 function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
     const { state, owner, self, sourceName, srcType, targetInstanceId } = ctx
     if (!canExhaustNexus(state, owner)) {
@@ -514,17 +514,25 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
         log(state, `${sourceName}：疲労させられる自分のネクサスがなかった。`)
         return
     }
-    let nexus = candidates.length === 1 ? candidates[0] : undefined
-    if (nexus === undefined && targetInstanceId !== undefined) nexus = candidates.find((n) => n.instanceId === targetInstanceId)
-    if (nexus === undefined && state.interactiveTargets) {
-        requestChoice(state, owner, `${sourceName}：疲労させる自分のネクサスを選んでください`, candidates.map((n) => n.instanceId), false, action, self)
-        return
+    const count = Math.min(action.count, candidates.length)
+    let ids: string[] | null
+    if (count === 1 && candidates.length > 1 && targetInstanceId !== undefined && candidates.some((n) => n.instanceId === targetInstanceId)) {
+        ids = [targetInstanceId]
+    } else if (state.interactiveTargets && candidates.length > count) {
+        ids = pickTargets(ctx, action, { candidates: candidates.map((n) => n.instanceId), count, upTo: action.upTo === true, prompt: `${sourceName}：疲労させる自分のネクサスを選んでください`, verb: "疲労させる" })
+        if (ids === null) return
+    } else {
+        ids = [...candidates].sort((a, b) => a.cores - b.cores).slice(0, count).map((n) => n.instanceId)
     }
-    if (nexus === undefined) nexus = [...candidates].sort((a, b) => a.cores - b.cores)[0]
-    if (!nexus) return
-    exhaustNexus(state, owner, nexus, { kind: "cost", actorPid: owner, sourceType: srcType, sourceInstanceId: self?.instanceId, ...(action.viaKyoshu ? { kyoshu: true as const } : {}) })
-    log(state, exhaustLog(sourceName, getCard(nexus.cardId).name, false))
-    recordTargets(state, [nexus.instanceId])
+    const exhausted: string[] = []
+    for (const id of ids) {
+        const nexus = candidates.find((n) => n.instanceId === id)
+        if (!nexus || nexus.isRested) continue
+        exhaustNexus(state, owner, nexus, { kind: "cost", actorPid: owner, sourceType: srcType, sourceInstanceId: self?.instanceId, ...(action.viaKyoshu ? { kyoshu: true as const } : {}) })
+        log(state, exhaustLog(sourceName, getCard(nexus.cardId).name, false))
+        exhausted.push(nexus.instanceId)
+    }
+    recordTargets(state, exhausted)
 }
 
 function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {

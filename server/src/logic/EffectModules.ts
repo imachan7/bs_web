@@ -18,6 +18,7 @@ import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
 import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
 import { tryOfferMillInterruptForAction } from "./millInterrupt"
+import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeWrapVoidCoreEffectRepeat, noteVoidCoreGained } from "./voidCoreEffectRepeat"
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type {
@@ -1452,6 +1453,35 @@ export function drawDoubleMultiplier(state: GameState, owner: PlayerId, opts?: {
     return 1
 }
 
+// 効果ドロー加算（kind:"drawEffectBonus"。BS42-020-2・Q6709）：
+// 指定系統の自分のスピリットの効果による1回のドローの枚数を+amountする（ドローステップは drawHandler を通らないため対象外）。
+// 複数体いればそれぞれ加算する
+export function drawEffectBonusFor(
+    state: GameState,
+    owner: PlayerId,
+    opts: { srcType?: CardType; srcPid?: PlayerId; srcInst?: CardInstance | null; srcCardId?: string },
+): number {
+    if (opts.srcPid !== owner) return 0
+    let total = 0
+    for (const source of effectSources(state, owner)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "drawEffectBonus") continue
+            if (!entryActive(state, owner, source, effect, level)) continue
+            if (opts.srcType !== effect.sourceType) continue
+            if (opts.srcInst !== undefined && opts.srcInst !== null) {
+                if (!matchesFamilyFilter(state, owner, opts.srcInst, effect.sourceFamily)) continue
+            } else {
+                const cid = opts.srcCardId ?? state.currentEffectSource?.cardId
+                if (cid === undefined || !getCard(cid).family.includes(effect.sourceFamily)) continue
+            }
+            noteCoverage(effect, "drawEffectBonus")
+            total += effect.amount
+        }
+    }
+    return total
+}
+
 // drawDouble の払い（BS24-094「このネクサスを疲労させることで」）：ドローの直前に持ち主が払うかを聞く。
 // 答えは draw アクションの drawDoublePaid に溜めて再入する（removeCores の floorPayAnswers と同じ形）。
 // 非対話は自動で払う（coreFloorByPay と同じ）。疲労済み・待機状態なら払えない
@@ -1503,7 +1533,7 @@ function hasCorePlacedWatcher(state: GameState): boolean {
             }
         }
     }
-    return false
+    return hasVoidCoreEffectRepeatCard(state)
 }
 
 function snapshotCorePlaces(state: GameState): CorePlaces {
@@ -1571,6 +1601,7 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
     let handDelivered = false
     for (const { pid, gained, lifeUp, places, info } of entries) {
         if (gained > 0) {
+            noteVoidCoreGained(state, pid)
             let excess = places.reduce((a, p) => a + p.n, 0) - gained
             for (let i = places.length - 1; i >= 0 && excess > 0; i--) {
                 const cut = Math.min(excess, places[i]!.n)
@@ -1621,6 +1652,8 @@ export function resolveAction(
     paySoulCoreFromReserve?: boolean,
     // magicBeforeOpponentMill（BS41-092）の確認を済ませた再開フレームから来たとき true（二重確認を防ぐ）
     millInterruptChecked?: true,
+    // voidCoreEffectRepeat（BS42-XX02-2）の2回目の解決で true（さらに包まない）
+    skipVoidCoreRepeat?: true,
 ): void {
     // 相手の「デッキ破棄効果」発揮前に手札から使用できるマジック（BS41-092）。一番外側の入口で1回だけ聞く
     if (
@@ -1661,7 +1694,8 @@ export function resolveAction(
     const opp = opponentOf(owner)
     // 効果の id。一番外側の効果が発行し、入れ子はそれを引き継ぐ。中断からの再開は resumeEffectId で同じ効果の続きになる
     // （derivedSettle：効果の中で待機に入ったカードの列は、この id の効果が終わってから解決する）
-    const effectId = state.currentEffectSource?.effectId ?? state.resumeEffectId ?? randomId()
+    const prevResumeEffectId = state.resumeEffectId
+    const effectId = state.currentEffectSource?.effectId ?? prevResumeEffectId ?? randomId()
     if (state.currentEffectSource === undefined) delete state.resumeEffectId
     interruptOtherEffectDrawStreaks(state, effectId)
     const sourceName = self ? getCard(selfIsSource ? self.cardId : sourceCardId!).name : "効果"
@@ -1703,6 +1737,25 @@ export function resolveAction(
     const activeUsedVia =
         usedVia ??
         (outerEffectSource?.pid === owner && self === null && srcCardId === outerEffectSource.cardId ? outerEffectSource.usedVia : undefined)
+    if (isOutermostEffect && skipVoidCoreRepeat !== true) {
+        const isResume = prevResumeEffectId !== undefined && !(srcType === "magic" && state.holdDerivedFor === prevResumeEffectId)
+        const wrapped = maybeWrapVoidCoreEffectRepeat({
+            state,
+            owner,
+            self,
+            action,
+            effectId,
+            targetInstanceId,
+            sourceColors,
+            sourceType: srcType,
+            sourceCardId: srcCardId,
+            sourceInstanceId: srcInstanceId,
+            inBurst,
+            usedVia: activeUsedVia,
+            isResume,
+        })
+        if (wrapped !== null) action = wrapped
+    }
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
@@ -1796,8 +1849,14 @@ export function resolveAction(
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
-    // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない
-    const coreSnapshot = isOutermostEffect && hasCorePlacedWatcher(state) ? snapshotCorePlaces(state) : undefined
+    // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。
+    // voidCoreEffectRepeatInternal(wrap) は直下の子 resolveAction で取り、その出口の fireCoreGainEvents が包みへ報告する
+    const takeCoreSnapshot =
+        hasCorePlacedWatcher(state) &&
+        (isOutermostEffect
+            ? !(action.type === "voidCoreEffectRepeatInternal" && action.stage === "wrap")
+            : consumeVoidCoreWrapSnapshotCapture() || (action.type === "voidCoreEffectRepeatInternal" && action.stage === "fire"))
+    const coreSnapshot = takeCoreSnapshot ? snapshotCorePlaces(state) : undefined
     handler(ctx, action)
     // 「その後」の次の手は、前の手で変わった盤面の継続効果を見る（発生源が場を離れた・条件の体数が変わった等）。
     // 更新点（合体・召喚・期限つき効果の記録）を通らない変化もあるので、手ごとに組み直す（2026-11-03 ユーザーと決定）

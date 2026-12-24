@@ -307,8 +307,12 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
     for (const { host, brave } of passed) {
         // [ソウルコア]が置かれていたかは参照を切る前に控える（ホスト経由の解決が要る。BS31-021-1 と同じ控え）
         const soulCoreAtLeave = instanceHasSoulCore(state, brave)
-        host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-        if (host.braveRefs.length === 0) delete host.braveRefs
+        // 左右合体中の異魔神ブレイヴは両側のホストから参照を外す（片側だけだと残りのホストに壊れた参照が残る）
+        for (const h of battlers(player)) {
+            if (!(h.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) continue
+            h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+            if (h.braveRefs.length === 0) delete h.braveRefs
+        }
         delete brave.braveCombined
         // 効果の中なら、列と確定は効果の出口（derivedSettle）。待機に入れる（スピリットとの参照・合体の印は今切る）
         const effectId = context?.effectId ?? state.currentEffectSource?.effectId
@@ -741,7 +745,7 @@ export function declineBraveKeep(state: GameState, info: { pid: PlayerId; instan
     sendUnkeptBrave(state, entry, "残さず")
 }
 
-const DEST_LABEL: Record<Exclude<BraveLeaveDest, object>, string> = { trash: "トラッシュ", hand: "手札", deckTop: "デッキの上", deckBottom: "デッキの下" }
+const DEST_LABEL: Record<Exclude<BraveLeaveDest, object>, string> = { trash: "トラッシュ", hand: "手札", deckTop: "デッキの上", deckBottom: "デッキの下", tegamoto: "手元" }
 
 // 残さないブレイヴを、合体していたスピリットと同じ領域へ置く（デッキならホストのすぐ隣。BRAVE.md §6.3.2）
 function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardInstance; dest?: BraveLeaveDest; wasAttacker?: boolean; wasBlocker?: boolean; hostInstanceId?: string; keptIds?: string[] }, how: string): void {
@@ -762,6 +766,9 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
         player.hand.push(cardId)
         log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
         notifyHandGained(state, entry.pid, 1)
+    } else if (dest === "tegamoto") {
+        player.tegamoto.push(cardId)
+        log(state, `${player.name}の${getCard(cardId).name}は、${how}オープンして${DEST_LABEL[dest]}に置かれた。`)
     } else if (dest === "deckTop") {
         const at = Math.min(1, player.deck.length)
         player.deck.splice(at, 0, cardId)

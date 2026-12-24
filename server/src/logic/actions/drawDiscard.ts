@@ -1,4 +1,5 @@
 // ドローと手札破棄アクションのハンドラ（noop を含む）
+import { matchesPick } from "../../../../shared/rules/cardPick"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -9,7 +10,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
-import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
+import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, drawEffectBonusFor, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
@@ -116,14 +117,23 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         const burstForbiddenFor = ctx.suppressOpponentBurst === true ? opp : undefined
         const extraTypes = state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined
         const fromBottom = action.from === "bottom"
+        const drawBonusFor = (pid: PlayerId): number =>
+            action.nth === undefined && count > 0
+                ? drawEffectBonusFor(state, pid, {
+                      ...(srcType !== undefined ? { srcType } : {}),
+                      srcPid: owner,
+                      srcInst: self,
+                      ...(ctx.sourceCardId !== undefined ? { srcCardId: ctx.sourceCardId } : {}),
+                  })
+                : 0
         if (action.side === "both") {
             const pids = bothSidesPids(state, srcType, true)
             for (const pid of [owner, opp]) {
                 if (!pids.includes(pid)) continue
-                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
+                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}) + drawBonusFor(pid), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
             }
         } else {
-            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
+            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }) + drawBonusFor(drawer), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
         }
         // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ。相手が引いた分は0）
         recordDrawn(state, drawer === owner ? state.players[owner].hand.length - handBefore : 0)
@@ -131,6 +141,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
 }
 
 type DiscardAction = Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>
+type StandardDiscardAction = Exclude<DiscardAction, { side: "either" }>
 
 // Q6425・Q6449・Q6450・Q6452：手札にある個別耐性カード（BS40-X04）は相手の効果で破棄されず、公開して手札に残る
 const isHandCardSelfImmune = (state: GameState, owner: PlayerId, targetPid: PlayerId, cardId: string): boolean =>
@@ -145,7 +156,7 @@ function revealSelfImmuneHandCards(state: GameState, targetPid: PlayerId, source
 // from:"handAndTegamoto"＋downTo（BS24-112）：手札と手元を合わせた枚数が downTo になるまで破棄する。
 // 選ぶのは破棄される側（Q25282：手札/手元の配分はそのプレイヤーが自由）。手札が効果を受けない状態なら
 // 手元からだけ破棄する（Q25283）。1枚破棄するごとに同じアクションで再入し、残り枚数はその都度数え直す
-function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): void {
+function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAction): void {
     const { state, owner, opp, self, srcType, sourceName, chosenOption } = ctx
     const targetPid = action.side === "own" ? owner : opp
     const target = state.players[targetPid]
@@ -235,7 +246,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): vo
 
 // side:"both" は自分→相手の順に各自が自分で選ぶ。自分側が選択待ちに入ったら相手側は再開スタックへ回す
 // （外側から積むので、自分の残り枚数のフレームより後に実行される）
-function discardBothHands(ctx: ActionCtx, action: DiscardAction): void {
+function discardBothHands(ctx: ActionCtx, action: StandardDiscardAction): void {
     const { state, owner, opp, self, srcType } = ctx
     const pids = bothSidesPids(state, srcType)
     for (const pid of [owner, opp]) {
@@ -378,8 +389,65 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
 }
 
+// 自分か相手の手元から1枚を選んで破棄する（BS42-035-2）。選ぶのは常に効果の持ち主
+function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { side: "either" }>): void {
+    const { state, owner, opp, self, sourceName, chosenOption } = ctx
+    if (chosenOption !== undefined) {
+        const targetPid: PlayerId = chosenOption.startsWith("自分：") ? owner : opp
+        const cardName = chosenOption.slice(3)
+        const target = state.players[targetPid]
+        const idx = target.tegamoto.findIndex((id) => getCard(id).name === cardName)
+        if (idx >= 0) {
+            const [cardId] = target.tegamoto.splice(idx, 1)
+            if (cardId !== undefined) {
+                target.trashCards.push(cardId)
+                recordMoved(state, [cardId])
+                log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
+                return
+            }
+        }
+        recordMoved(state, [])
+        return
+    }
+    const oppCards = state.players[opp].tegamoto.map((id, idx) => ({ pid: opp, id, idx, label: `相手：${getCard(id).name}` }))
+    const ownCards = state.players[owner].tegamoto.map((id, idx) => ({ pid: owner, id, idx, label: `自分：${getCard(id).name}` }))
+    const all = [...oppCards, ...ownCards]
+    if (all.length === 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：自分・相手ともに手元にカードがなかった。`)
+        return
+    }
+    if (state.interactiveTargets && all.length >= 2) {
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：破棄する手元のカードを選んでください`,
+            [],
+            false,
+            action,
+            self,
+            "option",
+            all.map((e) => e.label),
+        )
+        return
+    }
+    // 非対話（または候補1枚）：相手の手元を優先し、同じ側の中ではコスト最大（決定的簡略化）
+    const sortedOpp = [...oppCards].sort((a, b) => getCard(b.id).cost - getCard(a.id).cost)
+    const sortedOwn = [...ownCards].sort((a, b) => getCard(b.id).cost - getCard(a.id).cost)
+    const picked = sortedOpp[0] ?? sortedOwn[0]!
+    const target = state.players[picked.pid]
+    target.tegamoto.splice(picked.idx, 1)
+    target.trashCards.push(picked.id)
+    recordMoved(state, [picked.id])
+    log(state, `${sourceName}：${target.name}の手元「${getCard(picked.id).name}」を破棄した。`)
+}
+
 const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     if (action.from === "deck") return discardFromDeck(ctx, action)
+    if (action.from === "tegamoto" && action.side === "either") {
+        discardTegamotoEither(ctx, action)
+        return
+    }
     const { state, owner, opp, self, srcType, srcColors, sourceName } = ctx
     // countCounter は枚数に直してから入り直す（side:"both" の各自にも同じ枚数）
     if (action.countCounter !== undefined) {
@@ -538,7 +606,7 @@ function discardHandDownToOrLess(
     }
 }
 
-function discardHand(ctx: ActionCtx, action: DiscardAction): void {
+function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
     if (action.downToOrLess !== undefined) {
         discardHandDownToOrLess(ctx, action)
         return
@@ -706,7 +774,8 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
         // cardTypeFilter（BS08関将龍皇ドラグロン：相手の手札を見てスピリットカード1枚を破棄）：
         // このカード種別のカードだけを候補にする。該当がなければ不発
         const matchesType = (cardId: string): boolean =>
-            action.cardTypeFilter === undefined || cardIsType(state, targetPid, getCard(cardId), action.cardTypeFilter)
+            (action.cardTypeFilter === undefined || cardIsType(state, targetPid, getCard(cardId), action.cardTypeFilter)) &&
+            (action.pick === undefined || matchesPick(cardId, action.pick, undefined, undefined, state, targetPid))
         // random 指定時は**誰も選ばない**。効果文「自分は、相手の手札1枚を内容を見ないで破棄する」は
         // 自分も相手も中身を見ないので、選択式にすると相手が不要牌を差し出せてしまう
         // （髑髏騎士ズ・ガイン／巨猫ブリンクス。2026-08-17 ユーザー確認）。

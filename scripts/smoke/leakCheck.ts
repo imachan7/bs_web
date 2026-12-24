@@ -40,6 +40,8 @@ export const ALLOWED_LEAK_PATHS: readonly AllowedLeakRule[] = [
     { role: "選ぶ人", path: "pendingChoice.action.ownCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で両者のデッキトップをすでに表向きに公開済みのカード" },
     { role: "選ぶ人", path: "pendingChoice.action.oppCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で両者のデッキトップをすでに表向きに公開済みのカード" },
     { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で公開済みカードの支払い対象" },
+    { role: "選ぶ人", path: "pendingChoice.action.cardId", actionType: "revealApplyOne", reason: "配置・召喚が決まったカードのコア数を選ぶ待ちで、選ぶ本人にだけ渡る（BS42-063 の手札ネクサス配置。相手視点は maskPendingChoiceForOpponent で action ごと落とす）" },
+    { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "revealApplyOne", reason: "同上（配置・召喚するカードの支払い対象。相手視点には effectCostPay ごと届かない）" },
 ]
 
 const other = (p: PlayerId): PlayerId => (p === "p1" ? "p2" : "p1")
@@ -68,7 +70,8 @@ function hiddenFor(s: GameState, v: PlayerId): Set<string> {
     ]
     for (const p of [me, op]) {
         for (const z of Object.values(p.field)) {
-            for (const i of z as { cardId: string; underCards?: string[] }[]) vis.push(i.cardId)
+            // 煌臨元カードは表向きに重なっている公開情報（同じ番号が手札・デッキにあっても漏れではない）
+            for (const i of z as { cardId: string; underCards?: string[]; kourinOrigins?: string[] }[]) vis.push(i.cardId, ...(i.kourinOrigins ?? []))
         }
     }
     for (const u of me.field.spirits.flatMap((x) => x.underCards ?? [])) vis.push(u)

@@ -6,6 +6,7 @@ import { card } from "../cardDb"
 import {
     canCastMagicBySoulCoreOnly,
     canPayNexusCostByMill,
+    canPayNexusCostByReserveOneCore,
     canPaySummonCostByHandDiscard,
     cantSummonByCostDenial,
     currentSummonCost,
@@ -33,6 +34,7 @@ import {
     magicUseTiming,
 } from "../magicTiming"
 import {
+    accelOf,
     battlers,
     canAltSummonFromHand,
     canDiscardHand,
@@ -141,10 +143,12 @@ export interface HandUsageContext {
 export type HandUseDenialOp =
     | { kind: "summon"; mode: SummonMode; optionalCost?: number }
     | { kind: "magic"; timing: "main" | "flash" }
+    | { kind: "handAbility"; effectId: string }
 
-// viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions が共用するキー
-export function handUseDenialKey(zone: "hand" | "tegamoto", index: number, op: HandUseDenialOp): string {
+// viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions / trashAccelOptions が共用するキー
+export function handUseDenialKey(zone: "hand" | "tegamoto" | "trash", index: number, op: HandUseDenialOp): string {
     if (op.kind === "magic") return `${zone}:${index}:magic:${op.timing}`
+    if (op.kind === "handAbility") return `${zone}:${index}:handAbility:${op.effectId}`
     const modePart = op.mode.kind === "flashSummon" ? `flashSummon:${op.mode.effectId}` : op.mode.kind
     return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}`
 }
@@ -265,11 +269,15 @@ function buildSummonOption(
         reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
             ? minCostWithMill
             : 0
+    const nexusReserveOneCoreMax =
+        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByReserveOneCore(board, pid) && reserve >= 1
+            ? Math.max(0, minCostWithMill - 1)
+            : 0
     const assistMax =
         reserveOnlyLabel === undefined && !isSoulSoku
             ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
             : 0
-    const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + nexusMillMax + assistMax)
+    const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + Math.max(nexusMillMax, nexusReserveOneCoreMax) + assistMax)
     // リザーブ固定（#1756）は通常コアだけで足りるときだけ使える（[ソウルコア]は通常召喚側で選ぶ）
     const usable =
         denial === null &&
@@ -453,13 +461,15 @@ export function handUsageOptions(
         )
     }
 
-    // 3. 手札から使う効果（kind:"handActivated"。アクセル・ミーアバット等）
-    const handAbility = zoneSpiritEffectsDisabled(board, cardId)
-        ? undefined
-        : m.effects.find((e) => e.kind === "handActivated")
-    if (handAbility && handAbility.kind === "handActivated") {
+    // 3. 手札から使う効果（kind:"handActivated"。印刷アクセル＋handAccelGrant 付与分＋ミーアバット等）
+    const nonAccelAbilities = zoneSpiritEffectsDisabled(board, cardId)
+        ? []
+        : m.effects.filter((e) => e.kind === "handActivated" && !("pay" in e.cost))
+    const handAbilities = [...accelOf(board, pid, cardId, "hand"), ...nonAccelAbilities]
+    for (const handAbility of handAbilities) {
+        if (handAbility.kind !== "handActivated") continue
         const banDenial = handCardBanned(board, pid, cardId)
-        const accelDenial = handAccelUseDenial(board, pid, m)
+        const accelDenial = "pay" in handAbility.cost ? handAccelUseDenial(board, pid, m, "hand") : null
         const phaseDenial =
             handAbility.phase !== undefined && board.phase !== handAbility.phase
                 ? "このステップでは使用できません"
@@ -472,8 +482,10 @@ export function handUsageOptions(
         const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
         const discardDenial =
             "discardSelf" in handAbility.cost && !canDiscardHand(board, pid) ? "手札を破棄できません" : null
-        const denial = pendingDenial ?? banDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial
-        const label = cardHasAccel(m) ? "アクセルを使う" : "効果を使う"
+        const serverDenial =
+            board.handUseDenials?.[handUseDenialKey("hand", handIndex, { kind: "handAbility", effectId: handAbility.id })] ?? null
+        const denial = pendingDenial ?? banDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial ?? serverDenial
+        const label = "pay" in handAbility.cost ? "アクセルを使う" : "効果を使う"
         if ("pay" in handAbility.cost) {
             const abilityCost = handAbilityEffectiveCost(
                 board,
@@ -481,6 +493,7 @@ export function handUsageOptions(
                 handAbility.cost.pay,
                 handAbility.cost.reduction,
                 m,
+                "hand",
             )
             const usable = denial === null && reserve >= abilityCost
             const usableField = denial === null && !usable && reserve + fieldCores >= abilityCost
@@ -611,6 +624,96 @@ export function tegamotoUsageOptions(
         )
     }
 
+    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：alsoFromTegamoto:true を持つカードだけ）
+    const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : m.effects.find((e) => e.kind === "kourin" && e.alsoFromTegamoto === true)
+    if (kourinEff && kourinEff.kind === "kourin") {
+        const checked = kourinCheck(board, pid, tegamotoIndex, undefined, "tegamoto")
+        const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
+        const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
+        options.push({
+            kind: "kourin",
+            label: "煌臨",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            candidateIds,
+            action: { type: "kourin", handIndex: tegamotoIndex, targetInstanceId: candidateIds[0] ?? "", fromTegamoto: true },
+        })
+    }
+
     return options
+}
+
+// トラッシュから直接使える【アクセル】（alsoFromTrash:true。BS42-XX01-1）の選択肢一覧。
+// 手札の handUsageOptions と同じ判定・同じ文言（"アクセルを使う"）で返す
+export function trashAccelOptions(
+    board: Board,
+    pid: PlayerId,
+    trashIndex: number,
+    ctx?: HandUsageContext,
+): Extract<HandUsageOption, { kind: "handAbility" }>[] {
+    const player = board.players[pid]
+    const cardId = player.trashCards[trashIndex]
+    if (!cardId) return []
+    const accels = accelOf(board, pid, cardId, "trash")
+    if (accels.length === 0) return []
+    const m = card(cardId)
+    const reserve = player.reserve
+    const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "hand")
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+    const options: Extract<HandUsageOption, { kind: "handAbility" }>[] = []
+    for (const handAbility of accels) {
+        if (!("pay" in handAbility.cost)) continue
+        const accelDenial = handAccelUseDenial(board, pid, m, "trash")
+        const phaseDenial =
+            handAbility.phase !== undefined && board.phase !== handAbility.phase
+                ? "このステップでは使用できません"
+                : null
+        const turnDenial =
+            (handAbility.turn === "own" && board.turnPlayer !== pid) ||
+            (handAbility.turn === "opponent" && board.turnPlayer === pid)
+                ? "このターンでは使用できません"
+                : null
+        const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
+        const serverDenial =
+            board.handUseDenials?.[handUseDenialKey("trash", trashIndex, { kind: "handAbility", effectId: handAbility.id })] ?? null
+        const denial = pendingDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? serverDenial
+        const abilityCost = handAbilityEffectiveCost(
+            board,
+            pid,
+            handAbility.cost.pay,
+            handAbility.cost.reduction,
+            m,
+            "trash",
+        )
+        const usable = denial === null && reserve >= abilityCost
+        const usableField = denial === null && !usable && reserve + fieldCores >= abilityCost
+        options.push({
+            kind: "handAbility",
+            effectId: handAbility.id,
+            label: "アクセルを使う",
+            denial,
+            usable,
+            usableField,
+            cost: abilityCost,
+            need: abilityCost,
+            minNeed: abilityCost,
+            action: { type: "useHandAbility", handIndex: trashIndex, effectId: handAbility.id, fromTrash: true },
+        })
+    }
+    return options
+}
+
+export function hasUsableTrashAccel(board: Board, pid: PlayerId, ctx?: HandUsageContext): boolean {
+    const trash = board.players[pid].trashCards
+    for (let i = 0; i < trash.length; i++) {
+        if (trashAccelOptions(board, pid, i, ctx).some((o) => o.usable || o.usableField)) return true
+    }
+    return false
 }
 

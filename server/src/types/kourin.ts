@@ -76,7 +76,7 @@ export interface KourinTargetCostAs {
 // timing は常に "byEffect"（ステップ・フラッシュのタイミングを問わない）。
 // 重ねる処理本体は doKourinByMode へ渡し、条件・移動の二重実装を作らない
 export type KourinByEffectCardSource =
-    | { from: ("hand" | "trash")[]; pick: CardPick }
+    | { from: ("hand" | "trash" | "tegamoto")[]; pick: CardPick }
     | "thisCard"
 
 export type KourinByEffectTarget =

@@ -115,6 +115,7 @@ export const ACTIVATED_PAY_TYPES = [
     "magicFreeUseFromHandOrTegamoto",
     "endBattle",
     "extraTurnAfterThis",
+    "swapOpponentSteps",
     "negateOpponentEffectsOnOwnOne",
     "returnToBurst",
     "sequence",
@@ -164,6 +165,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return true
         case "discard":
             if (action.from === "deck") return false
+            if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
@@ -249,6 +251,9 @@ function discardPayableShared(
     srcType: CardType | undefined,
     ctx?: PayJudgeContext,
 ): boolean {
+    if (action.side === "either") {
+        return board.players[owner].tegamoto.length + board.players[opponentOf(owner)].tegamoto.length >= action.count
+    }
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {
@@ -361,7 +366,7 @@ export function moveCardCandidatesShared(
         return nameNeedles.some((n) => (from === "trash" ? trashCardNameMatches(id, n, board) : card(id).name.includes(n)) || granted.includes(n))
     }
     const zoneCardCost = (id: string): number =>
-        from === "hand" || from === "trash" ? zoneCardCostAs(board, zonePid, card(id), from) ?? card(id).cost : card(id).cost
+        from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCostAs(board, zonePid, card(id), from) ?? card(id).cost : card(id).cost
     const fchangeAsCostMatches = (id: string): boolean => {
         if (!(action.dest === "summon" || action.dest === "summonOrPlace") || action.summonedBy !== "fchange") return false
         const asCost = fchangeCostAs(board, zonePid, id)
@@ -374,7 +379,7 @@ export function moveCardCandidatesShared(
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id }) =>
-                (matchesPick(id, pickRest, from === "hand" || from === "trash" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid) ||
+                (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid) ||
                     fchangeAsCostMatches(id)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnFieldShared(board, owner, id)) &&
@@ -384,7 +389,7 @@ export function moveCardCandidatesShared(
                         {
                             pid: owner,
                             cardId: id,
-                            from: from === "hand" ? "hand" : from === "deck" ? "deck" : "trash",
+                            from: from === "hand" ? "hand" : from === "deck" ? "deck" : from === "tegamoto" ? "tegamoto" : "trash",
                             cause: "effect",
                             mayCombine: true,
                             ...(action.pay === "cost" ? { paid: true as const } : {}),
@@ -418,7 +423,7 @@ export function moveCardsPayableShared(
     if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) {
         return action.count === "all"
     }
-    if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
+    if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if (
         (action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") &&
         action.dest === "hand" &&
@@ -427,14 +432,23 @@ export function moveCardsPayableShared(
     ) {
         return false
     }
+    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, zonePid))
+    const primaryCands =
+        action.from === "fieldMagic"
+            ? []
+            : handAllowed
+              ? moveCardCandidatesShared(board, owner, action, undefined, self?.cardId, ctx)
+              : []
+    const alsoCands =
+        action.alsoFrom !== undefined && action.from !== "fieldMagic"
+            ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom }, undefined, self?.cardId, ctx)
+            : []
     const found =
         action.from === "fieldMagic"
             ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length +
               (action.alsoFrom === "trash" ? moveCardCandidatesShared(board, owner, { ...action, from: "trash" }, undefined, undefined, ctx).length : 0)
-            : moveCardCandidatesShared(board, owner, action, undefined, undefined, ctx).length +
-              (action.alsoFrom !== undefined
-                  ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom }, undefined, undefined, ctx).length
-                  : 0)
+            : primaryCands.length + alsoCands.length
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
         return found >= 1
     }
@@ -444,12 +458,30 @@ export function moveCardsPayableShared(
             : typeof action.count === "number"
               ? action.count
               : 1
-    if (action.from === "hand" && action.dest === "trash") {
-        const pid = action.side === "opponent" ? opponentOf(owner) : owner
-        const effective = need - (pid === owner ? ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource) : 0)
-        return effective > 0 && found >= effective
+    const effectiveNeed =
+        action.from === "hand" && action.dest === "trash"
+            ? need - (zonePid === owner ? ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource) : 0)
+            : need
+    if (action.from === "hand" && action.dest === "trash" && effectiveNeed <= 0) return false
+    if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
+        const p = board.players[zonePid]
+        const primaryZone = zoneCardsOf(p, effectiveFrom(action))
+        const alsoZone = action.alsoFrom !== undefined ? zoneCardsOf(p, action.alsoFrom) : []
+        const counts = new Map<number, number>()
+        for (const j of primaryCands) {
+            const c = card(primaryZone[j]!).cost
+            counts.set(c, (counts.get(c) ?? 0) + 1)
+        }
+        for (const j of alsoCands) {
+            const c = card(alsoZone[j]!).cost
+            counts.set(c, (counts.get(c) ?? 0) + 1)
+        }
+        for (const n of counts.values()) {
+            if (n >= effectiveNeed) return true
+        }
+        return false
     }
-    return found >= need
+    return found >= effectiveNeed
 }
 
 // ---- placeCores ----
@@ -665,12 +697,14 @@ export function removeCoresKyokaBonusShared(
     owner: PlayerId,
     action: RemoveCoresActionShared,
     srcType: CardType | undefined,
+    sourceInst?: CardInstance | null,
 ): number {
     if (action.kyokaSettled === true) return 0
     const from = action.from
     if ((action.to ?? "reserve") !== "reserve") return 0
     const takesOpponentsCore = action.side !== "own" && action.side !== "any"
-    if (takesOpponentsCore && coresToOpponentReserveGoToTrash(board, opponentOf(owner), srcType)) return 0
+    const redirectSource = { pid: owner, ...(sourceInst !== undefined ? { inst: sourceInst } : {}), ...(sourceInst ? { cardId: sourceInst.cardId } : {}) }
+    if (takesOpponentsCore && coresToOpponentReserveGoToTrash(board, opponentOf(owner), srcType, redirectSource)) return 0
     if (action.target === "all") return 0
     if (action.side === "own") return 0
     if (!takesSpiritsShared(from) || from.includes("life")) return 0
@@ -1051,6 +1085,13 @@ export function canPayResolveShared(
             return action.count === "any" || destroyCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (action.count ?? 1)
         }
         case "return": {
+            if (action.to === "tegamoto") {
+                return (
+                    self !== null &&
+                    battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
+                    bounceDenial(board, owner, self, "tegamoto", true, ctx?.effectSource) === null
+                )
+            }
             if (action.to !== "hand") {
                 if (action.to === "deckBottom" && action.target === "self") {
                     return (
@@ -1100,7 +1141,7 @@ export function canPayResolveShared(
             }
             const need =
                 (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count) +
-                removeCoresKyokaBonusShared(board, owner, action, srcType)
+                removeCoresKyokaBonusShared(board, owner, action, srcType, self)
             return achievable >= need
         }
         case "exhaust": {
@@ -1194,6 +1235,8 @@ export function canPayResolveShared(
         case "endBattle":
             return board.battle !== null
         case "extraTurnAfterThis":
+            return true
+        case "swapOpponentSteps":
             return true
         case "negateOpponentEffectsOnOwnOne":
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
