@@ -375,6 +375,13 @@ console.log("=== 8. BS42-094（e1 神銃ブレイヴ無償召喚→そのコス�
     assert(braveOut, "094-e1: 神銃ブレイヴをコストを支払わずに召喚")
     assert(!s.players.p2.field.spirits.includes(opp4), "094-e1: そのブレイヴのコスト（4）以下の相手スピリットを破壊")
     assert(s.players.p2.field.spirits.includes(opp8), "094-e1: コスト8は破壊しない")
+
+    const s2 = game("094-no-brave")
+    s2.players.p1.hand = [C094]
+    const low = put(s2, "p2", VANILLA, 1) // コスト1
+    openOwnFlash(s2)
+    act(s2, "p1", { type: "castMagic", handIndex: 0 })
+    assert(s2.players.p2.field.spirits.includes(low), "094-e1: ブレイヴを召喚していなければ破壊しない")
 }
 
 console.log("=== 9. BS42-CP03（e1 煌封印 / e2 破壊されず条件無視 / e4 輝石奥義・地） ===")
