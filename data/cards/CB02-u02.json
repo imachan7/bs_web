@@ -2747,7 +2747,7 @@
           "cost": {
             "type": "removeCores",
             "from": [
-              "spirit",
+              "field",
               "reserve"
             ],
             "to": "trash",
@@ -2758,7 +2758,8 @@
                 "spirit",
                 "ultimate"
               ]
-            }
+            },
+            "side": "opponent"
           },
           "then": {
             "type": "refresh",
@@ -3099,8 +3100,7 @@
                   "spirit",
                   "ultimate"
                 ],
-                "lastBpBuffTarget": true,
-                "maxBp": 0
+                "lastTarget": true
               }
             }
           ]

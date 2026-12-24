@@ -888,6 +888,14 @@ function alive(s: GameState, inst: ReturnType<typeof put>): boolean {
     assert(handleAction(s, "p1", { type: "attack", instanceId: host.instanceId }) === null, "X03 アタック")
     assert(s.players.p2.trashCores === trash0 + 2, "X03-e3: 相手コア2個をトラッシュへ")
     assert(!host.isRested, "X03-e3: コア2個を置いたので回復")
+
+    // 相手の場がアルティメットだけ・リザーブ0個でも、アルティメットのコアを取れる
+    const s2 = game("p1", "attack")
+    const me2 = put(s2, "p1", CX03, 5)
+    const ult = put(s2, "p2", D_ULTIMATE, 5)
+    s2.players.p2.reserve = 0
+    assert(handleAction(s2, "p1", { type: "attack", instanceId: me2.instanceId }) === null, "X03 相手がアルティメットだけでアタック")
+    assert(ult.cores === 3 && !me2.isRested, `X03-e3: アルティメットのコア2個を置いて回復（cores=${ult.cores}）`)
 }
 
 // ============================================================================
