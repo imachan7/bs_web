@@ -44,7 +44,10 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
-        "byOpponent": true,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "filter": {
           "color": "purple",
           "kinds": [

@@ -1054,12 +1054,16 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         const resolvedFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
         // 候補の置き場（kinds）を列挙にも渡すための filter。SELF_REQUIRED は filterOk がすべて弾くので undefined でよい
         const poolFilter = resolvedFilter !== undefined && resolvedFilter !== SELF_REQUIRED ? resolvedFilter : undefined
+        // excludeTarget（BS43-RV025）：誘発から渡ってくる targetInstanceId（＝アタックした自分の合体スピリット等）は
+        // 戻す対象ではなく除外する対象（to:"hand" の excludeTarget と同じ）
+        const excludedId = action.to === "deckBottom" && action.excludeTarget ? targetInstanceId : undefined
         const filterOk = (pid: PlayerId, s: CardInstance): boolean =>
+            s.instanceId !== excludedId &&
             action.excludeIds?.includes(s.instanceId) !== true &&
             (resolvedFilter === undefined ||
                 (resolvedFilter !== SELF_REQUIRED && matchesTarget(state, pid, s, resolvedFilter, self?.instanceId)))
         // 明示された1体（誘発が渡す対象・クライアントが先に選んだ対象）
-        if (targetInstanceId !== undefined && !action.choosing && !action.picked) {
+        if (targetInstanceId !== undefined && !(action.to === "deckBottom" && action.excludeTarget) && !action.choosing && !action.picked) {
             const found0 = findSpiritAny(state, targetInstanceId)
             if (!found0) {
                 log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
@@ -1107,7 +1111,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         }
         let ids: string[] | null
         if (state.interactiveTargets) {
-            ids = pickTargets(ctx, action, {
+            const actionForPick = action.to === "deckBottom" && action.excludeTarget ? (({ excludeTarget: _et, ...rest }) => rest)(action) : action
+            ids = pickTargets(ctx, actionForPick, {
                 candidates: pool.map((sp) => sp.instanceId),
                 count,
                 upTo: action.upTo === true || anyCount,

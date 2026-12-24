@@ -99,6 +99,25 @@ function bindEventSubjectFamilyPick(action: EffectAction, families: string[]): E
     return undefined
 }
 
+// removeOneOfAnyType の sameColorAsEventSubject をイベント主体の色集合（colors 配列）に置き換えた action を返す（BS43-078-1）
+function bindEventSubjectColorFilter(action: EffectAction, colors: Color[]): EffectAction | undefined {
+    if (action.type === "removeOneOfAnyType" && action.sameColorAsEventSubject) {
+        const { sameColorAsEventSubject: _s, ...rest } = action
+        return { ...rest, colors }
+    }
+    if (action.type === "sequence") {
+        let changed = false
+        const actions = action.actions.map((a) => {
+            const bound = bindEventSubjectColorFilter(a, colors)
+            if (bound === undefined) return a
+            changed = true
+            return bound
+        })
+        return changed ? { ...action, actions } : undefined
+    }
+    return undefined
+}
+
 function treeHasEndAttackStep(node: unknown): boolean {
     if (Array.isArray(node)) return node.some(treeHasEndAttackStep)
     if (!node || typeof node !== "object") return false
@@ -949,7 +968,10 @@ export function fireFieldEventTriggers(
             const actionAfterTeam = teamBound ?? actionAfterCost
             const subjectFamilies = eventInfo?.families ?? (selfOverride !== undefined ? instFamilies(selfOverride.inst) : [])
             const familyBound = bindEventSubjectFamilyPick(actionAfterTeam, subjectFamilies)
-            const boundEffect = familyBound !== undefined || teamBound !== undefined || costBound !== undefined ? { ...effect, action: familyBound ?? actionAfterTeam } : effect
+            const actionAfterFamily = familyBound ?? actionAfterTeam
+            const subjectColors = selfOverride !== undefined ? instColors(selfOverride.inst) : []
+            const colorBound = bindEventSubjectColorFilter(actionAfterFamily, subjectColors)
+            const boundEffect = colorBound !== undefined || familyBound !== undefined || teamBound !== undefined || costBound !== undefined ? { ...effect, action: colorBound ?? actionAfterFamily } : effect
             firing.push({ inst, effect: bindEntry(boundEffect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }
