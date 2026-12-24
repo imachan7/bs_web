@@ -1576,10 +1576,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             log(state, `${player.name}は手札${names}を破棄した。`)
             return
         }
-        // N4（BS36-X03-2・Q5943〜Q5946）：dest:"excluded"＝トラッシュのカードをゲームから除外（公開ゾーン excludedCards へ）
+        // N4（BS36-X03-2・Q5943〜Q5946・BS43-XX01）：dest:"excluded"＝指定領域のカードをゲームから除外（公開ゾーン excludedCards へ）
         if (action.dest === "excluded") {
             player.excludedCards.push(...movedIds)
-            log(state, `${player.name}はトラッシュの${names}をゲームから除外した。`)
+            log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の${names}をゲームから除外した。`)
             return
         }
         // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く。手元は手札ではないので、手札行きの

@@ -5,7 +5,7 @@ import { battleBlockerIds } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { countSpiritsWeighted, instanceSymbolCount, instHasColor, opponentFieldColorCount, spiritHasFamily } from "./rules"
-import { ownFieldSymbolColors } from "./cost"
+import { ownFieldSymbolColors, zoneCardCostAs } from "./cost"
 import { unknownConditionReason } from "./unknownCondition"
 
 // 満たしていれば null、満たしていなければ理由の文を返す
@@ -94,6 +94,20 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     // 数え方は shared/cost.ts の ownFieldSymbolColors に一本化してある（軽減計算とそろえるため。2026-08-20）
     if ("ownFieldSymbolColorsAtLeast" in cond) {
         return ownFieldSymbolColors(board, owner).size >= cond.ownFieldSymbolColorsAtLeast ? null : `シンボルの色が${cond.ownFieldSymbolColorsAtLeast}色未満`
+    }
+    if ("ownTegamotoCostGroupCounts" in cond) {
+        const { family, counts } = cond.ownTegamotoCostGroupCounts
+        const byCost = new Map<number, number>()
+        for (const id of board.players[owner].tegamoto) {
+            const c = card(id)
+            if (!c.family.includes(family)) continue
+            const cost = zoneCardCostAs(board, owner, c, "tegamoto") ?? c.cost
+            byCost.set(cost, (byCost.get(cost) ?? 0) + 1)
+        }
+        const sizes = [...byCost.values()].sort((a, b) => b - a)
+        const needed = [...counts].sort((a, b) => b - a)
+        const ok = sizes.length >= needed.length && needed.every((req, i) => (sizes[i] ?? 0) >= req)
+        return ok ? null : `手元に系統「${family}」の異なるコストの組（${needed.join("枚・")}枚）が揃っていない`
     }
     const _exhaustive: never = cond
     return unknownConditionReason("magic", _exhaustive)

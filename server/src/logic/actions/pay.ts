@@ -125,7 +125,7 @@ export const PAYABLE_TYPES = [
     "moveCards", "destroyBlockerAfterBattle",
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
-    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
+    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel",
@@ -540,6 +540,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return achievable >= need
     },
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
+    skipBpCompare: (state) => state.battle !== null,
     // 「ドローするかわりに〜できる」の、ドローしない側（BSC29-011）。まだドローしていないドローステップでだけ成り立つ
     skipDrawStep: (state) => state.phase === "draw" && state.drawStepSkipped !== true,
     // 【連刃】：自分のアタック中で、まだブロックが確定していないときだけ成立（BS31-X01）
@@ -821,6 +822,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     summon: "バーストのカードを召喚できない",
     lifeCrush: "相手のライフを減らせない",
     treatAsUnblocked: "ブロックしたスピリットがいない",
+    skipBpCompare: "バトル中ではない",
     skipDrawStep: "ドローをやめられない",
     renjin: "【連刃】を発揮できるアタック中ではない",
     directAttack: "指定アタックできる相手がいない",

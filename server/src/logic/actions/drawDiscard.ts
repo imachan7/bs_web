@@ -281,9 +281,9 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
     // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
     // 相手の効果を受けないバーストは戻せない（Q11483）
     if (dest === "hand") {
-        if (discarderPid !== pid && burstCardIgnoresEffects(cardId)) {
+        if (burstCardIgnoresEffects(cardId)) {
             recordMoved(state, [])
-            log(state, `${sourceName}：${player.name}のバーストは相手の効果を受けないため手札に戻らなかった。`)
+            log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
             return
         }
         player.burst = null
@@ -292,6 +292,12 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
         player.hand.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
+        return
+    }
+    // BS43-071：セットしているこのカードは一切の効果を受けない（Q7010・Q7013：自分の効果も相手の効果も受けず、表にして確認させた後、再び裏向きでセットする）
+    if (burstCardIgnoresEffects(cardId)) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
         return
     }
     // BS39-RV006《封印中》：セットしているこのカードは相手によって破棄されない（Q6321：表にして効果を発揮し、裏向きのセットに戻す＝名前をログに出してセットのまま）

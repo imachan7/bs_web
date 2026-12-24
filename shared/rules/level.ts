@@ -204,9 +204,18 @@ export function isTrashCardProtected(cardId: string, board?: Board, trashOwnerPi
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
 // isTrashCardProtectedと同じくカード静的なデータだけで判定する
-// セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity"。BS39-RV006《封印中》Q6321）。
+// セットしているこのカードが一切の効果を受けないか（kind:"burstSetImmunity"。BS43-071 Q7010〜Q7016）。
+// 破棄・手札戻し・デッキ戻し・内容を見る・発動禁止など、セット中のバーストを触る全処理がここを通る。
+export function isBurstSetImmune(cardId: string): boolean {
+    const found = card(cardId).effects.find((e) => e.kind === "burstSetImmunity")
+    if (found) noteCoverage(found, "burstSetImmunity")
+    return found !== undefined
+}
+
+// セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。
 // isTrashCardProtected と同じくカード静的なデータ＋盤面の[ソウルコア]の場所だけで判定する（場の個体ではないため）
 export function isBurstSetDiscardImmune(board: Board, pid: PlayerId, cardId: string): boolean {
+    if (isBurstSetImmune(cardId)) return true
     const found = card(cardId).effects.find((e) => e.kind === "burstSetDiscardImmunity")
     if (!found || found.kind !== "burstSetDiscardImmunity") return false
     if (found.condition !== undefined && !soulCoreInZone(board, pid, found.condition.soulCoreIn)) return false
