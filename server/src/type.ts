@@ -361,6 +361,7 @@ export interface BattleState {
     directedCoTargetInstanceId?: string // 2体まで指定する指定アタック（真・連刃等）の2体目
     directedMinLevel?: number // 指定アタック発揮後にLvがこれを下回ったらブロック確定前に無効になる（Q5726）
     directedOpponentLeftEffectId?: string // 指定アタックがブロック成立したときに battleOpponentLeftTrigger へ渡す効果ID
+    directedByEffectIds?: string[] // 指定アタックを付与した canDirectAttack の効果ID一覧（BS42-RV002-2：その効果による指定アタックのバトル終了時のみ発火）
     directedOpponents?: string[] // 指定アタックで成立したバトル相手（スワップがあれば後継も含む）
     battleOpponentLeftTrigger?: { sourceInstanceId: string; effectId: string } // このバトルで消滅/破壊されたバトル相手1体につき解決する効果の発生源と効果ID
     skipBpCompare?: true // 器AV：バトル解決時にBP比較（とその結果の破壊）自体を飛ばす。outcomeが"none"になり、勝敗判定・onBattleWin/onBattleLose・fireBattleWonTriggersは発火しない。【呪撃】・endBattleDestroy等のBP比較に依らない処理はそのまま動く（BS13-082ペガサスフラップ）

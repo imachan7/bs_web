@@ -36,6 +36,7 @@ export { hasArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHe
 export interface ConstraintWithSource {
     constraint: ConstraintDef
     sourceInstanceId: string
+    effectId?: string
     // constraintGrant の alsoJumetsugekiCost（Q4730：この制約の持ち主が【呪滅撃】のコストで置くライフのコアもボイドへ）を
     // 付与元の効果から写した印。lifeDamageToVoid の付与だけが付き得る
     alsoJumetsugekiCost?: true
@@ -165,7 +166,7 @@ export function activeConstraintsWithSource(
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
             if (!combinedBraveColorsOk(board.players[pid], source, effect.combinedBraveColors)) continue
             noteCoverage(effect, "constraintGrant")
-            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
+            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, effectId: effect.id, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
         }
     }
     // target:"opponentAll"（N9）：発生源の持ち主から見て相手の側（pid）に効く制約。
@@ -337,6 +338,7 @@ export function hasGlobalConstraint(
                 // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
                 if (effect.whileSelfAttacking === true && !selfIsAttacking(board, pid, inst)) continue
+                if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, inst)) && !checkAuraCondition(board, pid, effect.condition, inst, card(inst.cardId).type)) continue
                 if (match && !match(effect, pid, inst)) continue
                 noteCoverage(effect, "globalConstraint")
                 return true

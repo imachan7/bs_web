@@ -338,6 +338,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                         refreshLevelAsOverrides(s)
                     }
                 }
+                if (entry["whileKourin"] === true) {
+                    sourceInst.kourinOrigins = [foe.cardId]
+                    refreshLevelAsOverrides(s)
+                }
             }
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
             // action 内／condition の selfHasSoulCore（発生源にソウルコアが置かれている間〜。BS31-CP01-1）と、
@@ -565,9 +569,31 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                   ? { cause: entry["exhaustedBy"] as never }
                   : placedInfo)
             const causeInfo1 = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
-            // ownKeywordActivated は発揮したキーワードを渡す（keywordActivatedFilter の絞り込み。BS33-021-2 ソウルドライブ）
+            // ownKeywordActivated は発揮したキーワードを渡す（keywordActivatedFilter の絞り込み。BS33-021-2 ソウルドライブ）。
+            // cardPick がある節（BS42-012・023・086）は条件に合うカードIDも keywordCardId に渡す
+            const kwCardPick = entry["cardPick"] as { color?: string | string[]; family?: string | string[]; cardType?: string | string[] } | undefined
+            const kwNeedsSpirit = entryActJson.includes('"onlyEventCard":true') && entryActJson.includes('"type":"summon"')
+            const kwCardId = kwCardPick !== undefined
+                ? CARDS.find((c) => {
+                    const cols = kwCardPick.color === undefined ? null : Array.isArray(kwCardPick.color) ? kwCardPick.color : [kwCardPick.color]
+                    const fams = kwCardPick.family === undefined ? null : Array.isArray(kwCardPick.family) ? kwCardPick.family : [kwCardPick.family]
+                    const types = kwCardPick.cardType === undefined ? null : Array.isArray(kwCardPick.cardType) ? kwCardPick.cardType : [kwCardPick.cardType]
+                    return (
+                        (!kwNeedsSpirit || c.type === "spirit") &&
+                        (cols === null || cols.some((col) => (c.colors ?? []).includes(col))) &&
+                        (fams === null || fams.some((f) => (c.family ?? []).includes(f))) &&
+                        (types === null || types.includes(c.type ?? ""))
+                    )
+                })?.cardId
+                : undefined
+            if (kwCardId !== undefined && entryActJson.includes('"onlyFrom":"tegamoto"')) {
+                s.players.p1.tegamoto.push(kwCardId)
+            }
+            if (entryActJson.includes('"from":"tegamoto"') && s.players.p1.tegamoto.length === 0) {
+                s.players.p1.tegamoto.push(foe.cardId)
+            }
             const keywordInfo = entry["keywordActivatedFilter"] !== undefined && entry["keywordActivatedFilter"] !== "myUnit"
-                ? { keyword: entry["keywordActivatedFilter"] as never }
+                ? { keyword: entry["keywordActivatedFilter"] as never, ...(kwCardId !== undefined ? { keywordCardId: kwCardId } : {}) }
                 : undefined
             // ownBurstActivated／opponentBurstActivated の burstColor（条件・if の両方。BS33-025-2）と
             // burstActivatedVia（BS34-065-1）、maxCostAsBurstEvent（BS38-044-2。F17）は発動したバーストの情報を渡す

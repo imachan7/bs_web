@@ -1,0 +1,592 @@
+[
+  {
+    "cardId": "BS42-025",
+    "name": "虚神将テロスドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "神将",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n系統：「虚神」/「神将」を持つ自分のスピリット1体につき、相手のスピリットのコア1個を相手のリザーブに置く。\nLv2･Lv3\n系統：「神将」を持つ自分のスピリットは、相手によって破壊されたとき、手札にある系統：「虚神」を持つカード1枚を、条件を無視して、そのスピリット1体に《煌臨》で重ねられる。\nこの効果で《煌臨》したスピリットは同じ状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS42-025-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "family": [
+                "虚神",
+                "神将"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS42-025-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": "神将"
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "keepState": true
+        },
+        "optional": true,
+        "cost": {
+          "kourinStack": {
+            "from": "hand",
+            "soul": "asPrinted",
+            "condition": "ignore",
+            "timing": "byEffect",
+            "pick": {
+              "family": "虚神"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-X01",
+    "name": "煌星龍王メビウスドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP15000以下の相手のスピリット/アルティメット1体を破壊し、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札/手元にある系統：「星竜」を持つカード1枚を、[ソウルコア]をトラッシュに置かずに、このスピリットに《煌臨》で重ねられる。\nこのスピリットに《煌臨》したとき、この煌臨元カードを、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BS42-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 15000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand",
+              "tegamoto"
+            ],
+            "pick": {
+              "family": "星竜"
+            }
+          },
+          "target": "self",
+          "soul": "keep",
+          "condition": "asPrinted"
+        }
+      },
+      {
+        "id": "BS42-X01-e3",
+        "kind": "kourinOriginFreeSummon",
+        "levels": [
+          2,
+          3
+        ],
+        "whileSelfAttacking": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-X03",
+    "name": "闇輝石六将 百刀武神ゴクマザン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "誕晶神",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n手札にあるこのカードは、系統：「神銃」を持つ自分のブレイヴが召喚されたとき、[ソウルコア]をトラッシュに置かずに、その合体スピリットかブレイヴに《煌臨》で重ねられる。\nLv2【闇奥義・地獄】『相手のターン』\n自分のフィールドとトラッシュが【緑のカードのみ＆5枚以上】のとき、相手のスピリットすべては回復できず、コアは0個にならない。",
+    "effects": [
+      {
+        "id": "BS42-X03-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS42-X03-e2",
+        "kind": "kourinFromHandOnEvent",
+        "levels": null,
+        "event": "ownBraveSummoned",
+        "braveFamily": "神銃",
+        "mode": {
+          "from": "hand",
+          "soul": "keep",
+          "condition": "asPrinted",
+          "timing": "byEffect"
+        }
+      },
+      {
+        "id": "BS42-X03-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "turn": "opponent",
+        "keyword": "yamiOugiJigoku",
+        "condition": {
+          "ownCardsOnlyColor": {
+            "zones": [
+              "field",
+              "trash"
+            ],
+            "color": "green",
+            "atLeast": 5
+          }
+        },
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "target": {}
+        }
+      },
+      {
+        "id": "BS42-X03-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "turn": "opponent",
+        "keyword": "yamiOugiJigoku",
+        "condition": {
+          "ownCardsOnlyColor": {
+            "zones": [
+              "field",
+              "trash"
+            ],
+            "color": "green",
+            "atLeast": 5
+          }
+        },
+        "constraint": {
+          "type": "coresProtected",
+          "side": "opponent",
+          "leaveAtLeast": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD41-007",
+    "name": "魔界皇龍ダークヴルム・レガリア",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "星竜",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤/紫＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカードをコスト3/4の自分のスピリットに《煌臨》するとき、[ソウルコア]をトラッシュに置かずに《煌臨》できる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nコア1個の相手のスピリット/アルティメットすべてを破壊し、破壊したスピリット/アルティメット1体につき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD41-007-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": [
+            "red",
+            "purple"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "soulWhen": {
+          "onto": {
+            "cost": {
+              "min": 3,
+              "max": 4
+            }
+          },
+          "soul": "keep"
+        }
+      },
+      {
+        "id": "SD41-007-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "filter": {
+            "cores": 1,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "drawPerDestroyed": 1
+        }
+      },
+      {
+        "id": "SD41-007-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "filter": {
+            "cores": 1,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "drawPerDestroyed": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-RV002",
+    "name": "龍星皇メテオヴルム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：星竜＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「星竜」を持つ自分のスピリットすべては、相手のスピリット1体を指定してアタックできる。\nバトル終了時、その自分のスピリットを、《煌臨》を持つ自分のスピリットの下に煌臨元カードとして追加できる。\n【煌臨中】\nLv2･Lv3『自分のアタックステップ』\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS42-RV002-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "星竜",
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS42-RV002-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "filter": {
+          "family": "星竜"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      },
+      {
+        "id": "BS42-RV002-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleEnded",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "directedByEffectId": "BS42-RV002-e2",
+        "action": {
+          "type": "moveKourinOrigin",
+          "source": {
+            "from": "eventTarget"
+          },
+          "dest": {
+            "to": "kourinOrigin",
+            "host": {
+              "choose": {
+                "keyword": "kourin"
+              }
+            }
+          },
+          "optional": true
+        }
+      },
+      {
+        "id": "BS42-RV002-e4",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "nexus",
+            "magic",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  }
+]

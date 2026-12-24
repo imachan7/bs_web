@@ -20,7 +20,7 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
 import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
-import { withBounceBraveCantRemain } from "../bounce"
+import { returnSpiritToTegamoto, withBounceBraveCantRemain } from "../bounce"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kourin"
@@ -1363,9 +1363,44 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
         return
 }
 
+function returnSelfToTegamoto(ctx: ActionCtx): void {
+    const { state, owner, self, sourceName } = ctx
+    if (!self) return
+    const player = state.players[owner]
+    // 破壊・消滅待機中（BS42-051-2）：待機を解いて手元へ移す（コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
+    if (isTrashWaiting(self)) {
+        const left = leaveField(state, owner, self, false)
+        delete self.waiting
+        const kourinOrigins = takeKourinOrigins(self)
+        player.tegamoto.push(self.cardId, ...kourinOrigins)
+        log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
+        recordMoved(state, [self.cardId])
+        // 合体ブレイヴの行き先は選択待ちになるので、本体を移し終えてから聞く
+        if (left) detachBravesOnLeave(state, owner, self, false, "tegamoto")
+        return
+    }
+    // 場に健在な個体（効果による手元置き）：通常の戻す手順（markBounce → flushBounces）を通す
+    if (battlers(player).some((s) => s.instanceId === self.instanceId)) {
+        if (returnSpiritToTegamoto(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
+        return
+    }
+    const idx = player.trashCards.lastIndexOf(self.cardId)
+    if (idx >= 0 && takeFromTrash(state, owner, idx, "effect") !== null) {
+        player.tegamoto.push(self.cardId)
+        log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
+        recordMoved(state, [self.cardId])
+    }
+}
+
 const handlers = {
     return: (ctx, action) =>
-        action.to === "hand" ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action)) : action.to === "deckTop" ? returnToDeckTopHandler(ctx, action) : returnToDeckBottomHandler(ctx, action),
+        action.to === "hand"
+            ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action))
+            : action.to === "deckTop"
+              ? returnToDeckTopHandler(ctx, action)
+              : action.to === "tegamoto"
+                ? returnSelfToTegamoto(ctx)
+                : returnToDeckBottomHandler(ctx, action),
     returnToHandEachHeavyArmorColor: returnToHandEachHeavyArmorColorHandler,
     returnToBurst: returnToBurstHandler,
 } satisfies Partial<ActionRegistry>

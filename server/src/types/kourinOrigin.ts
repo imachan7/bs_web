@@ -38,6 +38,7 @@ export type KourinOriginSource = {
 // 煌臨元カード以外の取り元（KOURIN.md §7.1）。行き先は dest.to:"kourinOrigin" だけに型で絞る
 export type KourinOriginAddSource =
     | { from: "self" } // 場にいる発生源自身（破壊・消滅の待機中でもよい）
+    | { from: "eventTarget" } // fieldEvent の対象個体（BS42-RV002-2：指定アタックのバトル終了時にそのスピリットを追加）
     | { from: "field"; kinds: ("spirit" | "nexus")[]; filter: ResolvedTargetFilter; count: KourinOriginCount }
     | { from: ("hand" | "trash")[]; pick: CardPick; count: KourinOriginCount }
     | { from: "revealed"; pick: CardPick; count: KourinOriginCount } // オープンしたカードから（BS41-033）
