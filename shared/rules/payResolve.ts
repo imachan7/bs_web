@@ -122,6 +122,7 @@ export const ACTIVATED_PAY_TYPES = [
     "returnToBurst",
     "sequence",
     "fireEffect",
+    "lifeCrush",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -181,7 +182,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             // 召喚の可否（summonDenial・維持コア）はサーバー判定。共有では trash/hand/kourinOrigin 行きだけ。
             // 足す形（BS43-008）は手札・トラッシュ・場・自身・イベント対象からだけ共有で判定する
             if (action.source.from === "kourinOrigin") {
-                return action.dest.to !== "summonFree" && !pickUnsupported(action.source.pick)
+                // summonFree（BS43-X01-3）も候補の有無は共有で判定できる（召喚可否の細部はサーバー）
+                return !pickUnsupported(action.source.pick)
             }
             return action.dest.to === "kourinOrigin" &&
                 action.source.from !== "revealed" && action.source.from !== "milled" &&
@@ -1056,6 +1058,11 @@ export function canPayResolveShared(
                 card(src.cardId).effects.some((e) =>
                     e.kind === "triggered" && e.trigger === action.trigger && entryActive(board, owner, src, e, level)))
         }
+        case "lifeCrush": {
+            const opp = opponentOf(owner)
+            return board.players[opp].life >= 1 &&
+                lifeLossAllowed(board, { pid: opp, amount: 1, cause: "effect", actorPid: owner, sourceInstance: self ?? undefined }) >= 1
+        }
         case "draw": {
             const count =
                 action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : action.count
@@ -1187,6 +1194,11 @@ export function canPayResolveShared(
                         battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
                         bounceDenial(board, owner, self, "deckBottom", true, ctx?.effectSource) === null
                     )
+                }
+                // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）。クライアント側はセット有無だけ見える
+                if (action.to === "deckBottom" && action.target === "opponentBurst") {
+                    const oppPlayer = board.players[opponentOf(owner)] as { burst?: string | null; burstSet?: boolean }
+                    return "you" in board ? oppPlayer.burstSet === true : oppPlayer.burst !== null && oppPlayer.burst !== undefined
                 }
                 return returnToDeckTopCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (typeof action.count === "number" ? action.count : 1)
             }

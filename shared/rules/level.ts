@@ -26,7 +26,7 @@ import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHas
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
-import { combinedGateOk, effectActiveOnBoard } from "./effectStop"
+import { combinedGateOk, effectActiveOnBoard, effectStoppedFor } from "./effectStop"
 
 // ---- キーワード ----
 
@@ -312,7 +312,7 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         // （targetLevels指定時はそのLvのネクサスだけ。BS16-041）。
         // さらに「**疲労状態の**ネクサスすべての効果は発揮されない」（BS10-074 きぐるみクマッター）は両陣営に効く
         ...player.field.nexuses.filter(
-            (n) => !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested),
+            (n) => !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
         ),
         // **合体中のブレイヴ**（BRAVE.md §4）。これで aura / constraint / keywordGrant / fieldEvent /
         // reviveOnDestroy / mustBlockGrant など走査すべてが【合体中】効果に対応する。
@@ -326,7 +326,7 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         ...player.turnVirtualInstances, // 実在しないが効果を出す発生源：このターン限定（マジックが貸した継続効果）
         ...player.battleVirtualInstances, // 同上のこのバトル限定版（lendSelfThisBattle。clearBattle で消える）
         ...player.gameVirtualInstances, // 同上のこのゲーム限定版（lendSelfThisGame。消えない）
-        ...player.field.magics, // 場に残るマジック（BS19-099 等。中身の継続効果・fieldEvent がこの行だけで効く。手札/トラッシュでは発生源でない
+        ...player.field.magics.filter((m) => !effectStoppedFor(board, pid, card(m.cardId), m)), // 場に残るマジック（BS19-099 等。中身の継続効果・fieldEvent がこの行だけで効く。手札/トラッシュでは発生源でない
         // 手元にある間だけ働く継続効果（whileInTegamoto:true。BS38-RV012 等）。entryActive が inTegamoto と排他に判定するため場の効果とは混ざらない
         ...tegamotoSources,
     ]
@@ -336,7 +336,7 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
 // 場の配列を直接走査するので、その入口はこちらで止める（BS15-034 の雪の結晶樹のステップ効果など）
 export function nexusEffectsStopped(board: Board, pid: PlayerId, inst: CardInstance): boolean {
     if (!board.players[pid].field.nexuses.includes(inst)) return false
-    return nexusEffectsDisabledFor(board, pid, inst) || (restedNexusEffectsDisabled(board) && inst.isRested)
+    return nexusEffectsDisabledFor(board, pid, inst) || (restedNexusEffectsDisabled(board) && inst.isRested) || effectStoppedFor(board, pid, card(inst.cardId), inst)
 }
 
 // 「このバトルの間、疲労状態のネクサスすべての効果は発揮されない」（期間つき効果。BS10-074 きぐるみクマッター）。
@@ -591,6 +591,7 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
             if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
+            if (effect.whileKourin === true && (src.kourinOrigins?.length ?? 0) === 0) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
             const candidates = effect.subjectFilter?.kinds ? battlers(player) : player.field.spirits
@@ -980,6 +981,7 @@ function matchesBraveConditionDef(
         if (t.maxCost !== undefined && hostCost > t.maxCost) return false
         if (t.minSymbols !== undefined && instanceSymbolCount(host) < t.minSymbols) return false
         if (t.symbolColor !== undefined && !instanceSymbolColors(host).includes(t.symbolColor)) return false
+        if (t.color !== undefined && !instColors(host).includes(t.color)) return false
         if (t.cardName !== undefined && !cardNameContains(host, t.cardName)) return false
         // 「合体条件：効果の記述を持たない」（BS10 の18枚中6枚）。
         // 継続付与の「バニラとしても扱う」（BS04スイッチヒッター）も見る instIsVanilla を通す

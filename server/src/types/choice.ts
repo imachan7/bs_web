@@ -204,7 +204,7 @@ export interface PendingChoice {
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
-        source: { from: "field"; instanceId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string }
+        source: { from: "field"; instanceId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string } | { from: "handKourin"; cardId: string; effectId: string } // handKourin＝手札のこのカードを《煌臨》で重ねて無効にする（BS43-RVX06-2。選択肢は重ねる先ごと）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
         soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）

@@ -1,7 +1,7 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
-import { burstActivationBlockedFor, markSummonEffectResolved } from "../keywords/burst"
+import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
@@ -502,6 +502,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         if (action.to !== "hand") {
             if (action.to === "deckBottom" && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "deckBottom", true) === null
+            // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）：バーストが無ければ払えない
+            if (action.to === "deckBottom" && action.target === "opponentBurst") {
+                const burstCardId = state.players[opponentOf(owner)].burst
+                return burstCardId !== null && !burstCardIgnoresEffects(burstCardId)
+            }
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
             return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (typeof action.count === "number" ? action.count : 1)
         }
@@ -1341,7 +1346,7 @@ export function markPays(action: EffectAction, fields: { confirmed?: true; onceR
         if (v !== null && typeof v === "object") {
             const out: Record<string, unknown> = {}
             for (const [k, x] of Object.entries(v)) out[k] = walk(x)
-            if (out.type === "pay" && (out.tax === undefined || out.confirmed === true)) {
+            if (out.type === "pay" && ((out.tax === undefined && out.confirmAtResolve !== true) || out.confirmed === true)) {
                 if (!(skipRevealOpenConfirmed && (out.cost as { type?: string } | undefined)?.type === "revealOpen")) Object.assign(out, fields)
             }
             return out
@@ -1488,13 +1493,15 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             fizzle(unpaidLine(pre.reason))
             return
         }
-        // 税は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
-        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax ? { confirmed: true as const } : {}) }
+        // 税・confirmAtResolve は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
+        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve ? { confirmed: true as const } : {}) }
         const prompt = action.tax
             ? `${action.tax.source}：${action.tax.phrase}なければ、${action.tax.target}の効果を発揮できません。${action.tax.verb}ますか？`
             // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
             : action.cost.type === "revealOpen"
             ? `${sourceName}：デッキをオープンしますか？`
+            : action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all"
+            ? `${sourceName}：相手の手札をすべて破棄しますか？`
             : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)
             ? `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`

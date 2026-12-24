@@ -84,8 +84,13 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
 
 function discardHand(state: GameState, pid: PlayerId, indices: number[]): void {
     const player = state.players[pid]
-    for (const i of [...indices].sort((a, b) => b - a)) player.trashCards.push(player.hand.splice(i, 1)[0]!)
-    if (indices.length > 0) notifyHandDiscardedByEffect(state, pid, indices.length)
+    const discarded: string[] = []
+    for (const i of [...indices].sort((a, b) => b - a)) {
+        const cardId = player.hand.splice(i, 1)[0]!
+        player.trashCards.push(cardId)
+        discarded.push(cardId)
+    }
+    if (discarded.length > 0) notifyHandDiscardedByEffect(state, pid, discarded)
 }
 
 function record(state: GameState, offer: { pid: PlayerId; source: CardInstance; effect: ReviveEffect }, bodies: string[], withLog = true): void {

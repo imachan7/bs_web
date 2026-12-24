@@ -735,6 +735,7 @@
               },
               "then": {
                 "type": "pay",
+                "confirmAtResolve": true,
                 "cost": {
                   "type": "discard",
                   "from": "hand",

@@ -10,10 +10,13 @@ import { summonPayPlan } from "./coreGate"
 import { isMagicCard, magicEffectsOf } from "./magicAs"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
+import { effectStoppedFor } from "./effectStop"
 
 export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(board, pid, cardData.cardId)
     if (onlyBy) return onlyBy
+    // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
+    if (effectStoppedFor(board, pid, cardData)) return "効果により、このマジックの効果は発揮されません"
     const player = board.players[pid]
     if (timedMagicLocked(board, pid, fromHand, cardData.cardId)) return "効果により、このバトルの間マジックを使用できません"
     const banKind = magicUseBanKind(board, pid, cardData.colors, cardData.cost, fromHand)

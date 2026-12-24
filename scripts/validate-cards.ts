@@ -1334,9 +1334,10 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
 }
 
 
-// 起導（BS32）の検査。
+// 起導（BS32）・煌起導（BS43-039。起導扱いはしない Q6948）の検査。
 // - via:"kido" はセット中のSバーストを発動させる形（from:"set"）だけ。then を持つときは
 //   thenLevels（後続が発揮できる発生源のLv）がエントリの levels と一致すること（Q952・Q954）。
+//   煌起導は via を付けず thenLevels だけ書く（後続のLv判定は同じ）。
 // - if の条件 burstActivatedVia は、バースト効果の解決前に withBurstActivatedVia が降りる範囲
 //   （burst エントリの action の sequence／simultaneous／if／chooseActionMode の中）だけに書ける。
 //   範囲外（pay の then 等）に書くと起導で発動しても黙って偽になるので落とす
@@ -1347,8 +1348,8 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
             if (Array.isArray(node)) { for (const x of node) walkActivate(x); return }
             const obj = node as Record<string, unknown>
             if (obj["type"] === "activateBurstIgnoringCondition" && ("via" in obj || "thenLevels" in obj)) {
-                if (obj["via"] !== "kido") add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition に thenLevels があるのに via:"kido" が無い`)
-                if (obj["from"] !== "set") add(c.cardId, `${e.id ?? e.kind} の via:"kido" は from:"set" だけ（セット中のSバーストだけ発動できる。Q950）`)
+                if ("via" in obj && obj["via"] !== "kido") add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition の via は "kido" だけ`)
+                if (obj["from"] !== "set") add(c.cardId, `${e.id ?? e.kind} の via:"kido"／thenLevels は from:"set" だけ（セット中のSバーストだけ発動できる。Q950）`)
                 if ("then" in obj) {
                     const levels = Array.isArray(e.levels) ? e.levels : null
                     const thenLevels = obj["thenLevels"]
@@ -2111,7 +2112,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     const keys = Object.keys(t as Record<string, unknown>)
                     if (keys.length === 0) add(id, `${label} の項が空`)
                     for (const k of keys) {
-                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
                     }
                 }
             }

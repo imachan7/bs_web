@@ -332,6 +332,30 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
+          // 「手札/手元にあるこのカードは、自分のカード名：「◯◯」がアタックしたとき、コストを支払わずに召喚できる」（BS43-RVX05-1）。
+          // アタック宣言の列に並ぶ。アタックしたスピリットの名前（完全一致）と誘発するゾーンは必須
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSpiritAttacked"
+          attackerName: string
+          zones: ("hand" | "tegamoto")[]
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
           // 「手札にあるこのスピリットカードは、自分の◯のバースト発動後、コストを支払わずに召喚できる」（BS38-030。Q6129）。
           // 色を絞らないときは "any" を明示し、省略による既定値を作らない
           id: string
@@ -516,13 +540,14 @@ export type EffectDefTrigger =
           colorFilter?: Color // ownNexusDestroyed 限定（主体が selfOverride を持たず eventColors で渡す）。ほかのイベントは subjectFilter.color
           sourceColorFilter?: Color // 「相手のこの色の〜の効果によって」起きたときだけ（currentEffectSource で判定）。colorFilter はイベント対象、こちらは効果の発生源の色
           sourceTypes?: CardType[] // event:"ownLifeDamaged"＝ライフを減らしたアタッカー（アタック）または効果の発生源の種別の絞り込み（SD22-012）。event:"opponentHandAdded"＝「相手のスピリット/マジックの効果で相手の手札が増えた」の発生源種別の絞り込み（currentEffectSource で判定。効果によらない増加＝ドローステップ等では発火しない。BS19-088）。event:"opponentSpiritExhaustedByOwnSpiritEffect"＝疲労させた効果の種別（eventInfo.causeType で判定。省略時はスピリット/ブレイヴの効果だけ）
-          bySelfEffectOnly?: true // event:"opponentSpiritBpReachedZero"・"opponentDeckMilled"・"opponentSpiritExhaustedByOwnSpiritEffect"・"ownFunsaiMilled"。発生源自身（合体中なら合体スピリット全体）の効果で起きたときだけ発火（出来事に渡した原因の発生源instanceIdで判定。原因が渡されない出来事では発火しない）
+          bySelfEffectOnly?: true // event:"opponentSpiritBpReachedZero"・"opponentDeckMilled"・"opponentSpiritExhaustedByOwnSpiritEffect"・"ownFunsaiMilled"・"ownHandDiscardedByEffect"（BS43-064-2「このスピリットの効果で…破棄したとき」）。発生源自身（合体中なら合体スピリット全体）の効果で起きたときだけ発火（出来事に渡した原因の発生源instanceIdで判定。原因が渡されない出来事では発火しない）
           byOwnEffectOnly?: true // event:"opponentDeckMilled" 限定。自分の効果による相手のデッキ破棄のときだけ発火（相手自身の自爆破棄では発火しない。BS31-068-2）
           byAnyEffectOnly?: true // event:"opponentHandAdded" 限定。自分・相手いずれかの効果による手札増加のときだけ発火（ドローステップ等の効果によらない増加では発火しない。sourceTypes 併用時は自分の効果も含める。BSC20-010）
           handCountAtLeast?: number // event:"anyHandAdded" 限定。手札が増えた後の手札枚数がこの値以上のときだけ発火（eventInfo.handCountAfter で判定。N3・BS35-X06）
           millSourceFilter?: ResolvedTargetFilter // event:"opponentDeckMilled" 限定。破棄を起こした自分のフィールド個体（合体中ブレイヴならホスト）が絞り込みに合うときだけ発火（kinds 省略時はスピリットのみ。BS31-096-2 / BS31-X06-2）
           millSourceOnAttackOnly?: true // event:"opponentDeckMilled" 限定。破棄を起こした効果が『このスピリットのアタック時』（【粉砕】を含む）のときだけ発火（BS31-X06-2）
           milledPick?: CardPick // event:"opponentDeckMilled" 限定。その破棄でトラッシュに置かれたカードの中に pick に合うカードが1枚以上あるときだけ発火（BS31-068-2 / BS31-096-2）
+          discardedPick?: CardPick // event:"ownHandDiscardedByEffect" 限定。その破棄でトラッシュに置かれた手札のカードの中に pick に合うカードが1枚以上あるときだけ発火（BS43-064-2。milledPick と同型）
           ignoreEventTarget?: true // resolveActionにtargetInstanceIdを渡さない
           selfMode?: "source" // self にイベント対象でなく発生源インスタンス自身を渡す
           bpReachedAt?: number // ownSpiritBpReached 限定。前回BP < この値 <= 今回BP のときだけ
@@ -658,6 +683,34 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "kourinFromHandOnEvent" // 自分の【アクセル】の効果発揮後、条件を満たす自分のスピリットに《煌臨》で重ねられる（BS43-019-2。Q6902。【チェンジ】は【アクセル】ではないので出ない）
+          levels: null
+          event: "ownAccelResolved"
+          mode: KourinMode
+      }
+    | {
+          id: string
+          kind: "kourinFromHandOnEvent" // 絞り込みに合う自分のスピリットがアタックしたとき、そのスピリットだけに《煌臨》で重ねられる（BS43-033-2）
+          levels: null
+          event: "ownSpiritAttacked"
+          attackerFilter: ResolvedTargetFilter
+          mode: KourinMode
+      }
+    | {
+          id: string
+          kind: "kourinFromHandOnEvent" // 相手がマジックカードを使用したとき、効果発揮前に自分のスピリットに《煌臨》で重ね、そうしたらそのマジックを無効にする（BS43-RVX06-2。無効の手順は magicNegate と同じ割り込み口）
+          levels: null
+          event: "opponentMagicUsed"
+          mode: KourinMode
+      }
+    | {
+          id: string
+          kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：相手の効果でスピリットが召喚されたとき、コストを支払わずに使用できる（BS43-090-1。召喚された側の『召喚時』と同じ列。Q25554）
+          levels: null
+          event: "opponentEffectSpiritSummoned"
+      }
+    | {
+          id: string
           kind: "milledMagicToTegamoto" // デッキが相手の効果で破棄されるとき、中のマジックをトラッシュでなく手元(tegamoto)へ置き手札同様に使用できるようにする
           levels: number[] | null
       }
@@ -779,9 +832,9 @@ export type EffectDefTrigger =
                 action: EffectAction
             }
           | {
-                by: "anyDeckOpen" // お互いのどの効果でデッキからオープンされたときでも（F-SD2。SD40-004-1・SD40-X03-1。Q16887・Q16906）
+                by: "anyDeckOpen" // お互いのどの効果でデッキからオープンされたときでも（F-SD2。SD40-004-1・SD40-X03-1。Q16887・Q16906。dest:"placeNexus"＝ネクサスをコストを支払わずに配置できる。BS43-083-1）
                 timing: "immediate"
-                dest: "hand"
+                dest: "hand" | "placeNexus"
                 optional: true
             }
       ))
@@ -968,6 +1021,7 @@ export type EffectDefTrigger =
           whileKourin: true
           by: "opponentEffect" | "any"
           optional: boolean
+          then: "summonAll" | "deployNexusOne" // summonAll＝煌臨元すべてを無償召喚／deployNexusOne＝煌臨元のネクサスカード1枚を無償配置（BS43-041-3。Q6952）。省略で既定にしない
       }
     | {
           id: string

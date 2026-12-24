@@ -31,6 +31,7 @@ import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { attackInsteadDenial } from "./onstage"
+import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
@@ -426,6 +427,8 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         })
     }
     if (action.type === "timedEffect") return timedTargetsExist(board, pid, source, action)
+    // 煌臨元のマジックを破棄することで発揮する効果（BS43-057-3）。破棄できるカードが無ければ起動できない（COST_MODEL §1）
+    if (action.type === "castKourinOriginMagic") return kourinOriginFlashMagicCandidates(board, pid, source).length > 0
     if (action.type === "grantKeywordToHandCard") {
         return (board.players[pid].hand ?? []).some((id) => {
             const c = card(id)
@@ -571,7 +574,7 @@ function activatableAbilityOf(
             (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") ||
                 braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
         ) continue
-        if ((e.cost !== undefined || e.action.type === "pay") && !activatedActionResolvable(board, pid, source, e.action)) continue
+        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic") && !activatedActionResolvable(board, pid, source, e.action)) continue
         // requireCandidate（validateActivateAbility と同じ深さ。sequence/if の中だけ）
         {
             const deep: EffectAction[] = []
