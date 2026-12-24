@@ -1,5 +1,5 @@
 // 期間つき効果の中身 TimedContent（timedEffects に積む記録の種類）
-import type { EffectAction } from "./effectAction"
+import type { EffectAction, Runtime } from "./effectAction"
 import { TargetFilter } from "./targetFilter"
 import { EffectCounter } from "./effectCounter"
 import type { CantRefreshDef } from "./cantRefresh"
@@ -43,6 +43,7 @@ export type TimedContent =
     | { type: "noBpCompareDestroy" } // BP比べでは破壊されない（期間は battle。バトルは成立し、相手側の破壊判定は通常どおり。26RBS03-036）
     | { type: "levelCostUp"; amount: number; nexus?: true } // 「このターンの間、相手のスピリットすべてのLvコストを+N」。nexus＝スピリットでなくネクサスすべてに掛ける（記録の当たり判定は constraints.ts timedRecordsOn）。levelCostMod（継続）の期間つき版。「すべて」の記録としてスピリットに当たり【装甲】で防げる（Q19854）。判定は continuous.ts applyTimedCopies と summonLevelCostBonus
     | { type: "indestructible" } // 破壊されない（期間は battle。BP比べ・効果のどちらの破壊も、自分の効果による破壊も防ぐ。Q19092：BS24-071のUトリガーが自身のバトル終了時の破壊を防ぐ）
+    | { type: "effectIndestructible"; by: "opponent" | "any" } // 効果で破壊されない（期間つき。by は必須で既定なし。BP比べ・コストの破壊は防がない。判定は destroyDenial の cause:"effect" の所だけ。BS41-067）
     | { type: "swapBattleBp" } // このバトルのBP比較で、バトルしている2体のBPを入れ替える（期間は battle のみ。使用者がバトルに参加していないと不発。compareBy があればそちらが優先）
     | { type: "invertBattleWinner" } // このバトルの解決で値が高い方が破壊される（期間は battle のみ。装甲では防げない）
     | { type: "symbolAdd"; color?: SymbolMark; count?: number; countCounter?: EffectCounter; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）。countCounter＝置く時点で countedAmount で数えて count に固定する一般の EffectCounter（"uTriggerHits" は uTrigger の withUTriggerHits が先に解決する。BS28-X03／"lastDestroyedSymbols"＝直前に破壊した個体のシンボル数 BS34-X06-2／{ownSpirits:{family}}＝系統の体数 BS39-RVX01）
@@ -56,8 +57,9 @@ export type TimedContent =
     | { type: "color"; color?: Color } // color を省くと使う人が色を選ぶ（対象を選ぶ→色を選ぶ、の2段階）
     | { type: "level"; set?: number; up?: number; upTo?: true; upCounter?: "uTriggerHits"; max?: true; min?: true; requireLevelExists?: true; nexus?: true } // upTo＝「Nつまで上のものとして扱う」（BS19-113。対話時は1〜min(up, maxLv-cur)から選ぶ）。upCounter＝uTrigger の withUTriggerHits がヒットした札の数へ解決する（BS28-X08）。min＝そのカードの最低Lv（BS29-051。Q19339）。nexus＝スピリットでなくネクサスすべてに掛ける（all:true 専用。BS02-073）
     | { type: "bpAs"; levels: number[]; amount: number } // Lv◯BP を amount として扱う（ブレイヴの合体時BP+ は含めて置き換わり、BP+ は上に乗る。RULES_BATSPI_WIKI §5.1）
+    | { type: "bpSet"; amount: number; priorAuras?: Runtime<{ instanceId: string; effectId: string }[]>; priorBraveIds?: Runtime<string[]> } // Lvを指定せず BP を amount にする（解決時点で働いていたBP+・常時オーラ・合体ブレイヴBP+は乗らず、後から乗る分は加算される。RULES_BATSPI_WIKI §5.1）
     | { type: "countAs"; count: number; sourceTypes?: CardType[] } // 記録を出した側の効果で数えるとき count 体分として数える。sourceTypes＝数える側の発生源の種別の限定
-    | { type: "immune"; against?: ImmuneSource[] } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ
+    | { type: "immune"; against?: ImmuneSource[]; whileAttacking?: true } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ。whileAttacking＝その個体が今のアタッカーの間だけ有効
     | { type: "untargetableByOpponentMagic" } // 相手のマジックの効果では指定されない（constraint 同名の期間つき版。範囲効果は届く。26RBS01-119）
     | { type: "lifeCap"; max: number } // このスピリットがこのターンに記録を出した側のライフを減らせるのは合計maxまで（アタック・効果の両方。lifeDealtThisTurn で判定。2026-10-11 ユーザー確認：26RBS03-079）
     | { type: "noLifeDamage"; includeEffects?: true; forOpponent?: true } // このスピリットのアタックでは、記録を出した側（forOpponent 時は相手側）のライフが減らない。includeEffects＝そのスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）

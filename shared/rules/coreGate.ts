@@ -25,6 +25,12 @@ export type CoreRemovalAttempt = {
     extraSourceTypes?: CardType[] | undefined
     pierce?: "all"
     toReserve?: true
+    soulMode?: "normalOnly" | "soulOnly" | "any"
+}
+
+export type CoreRemovalCapacity = {
+    normal: number
+    soul: boolean
 }
 
 export function normalReserveOf(player: BoardPlayer): number {
@@ -128,22 +134,25 @@ function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {
     return true
 }
 
-function ruleFloor(r: CoresProtectedRule, a: CoreRemovalAttempt): number | null {
-    if (!ruleBlocks(r, a)) return null
-    return r.leaveAtLeast ?? a.target.cores
-}
-
 function isInCurrentBattle(board: Board, inst: CardInstance): boolean {
     return board.battle !== null && (board.battle.attackerInstanceId === inst.instanceId || board.battle.blockerInstanceId === inst.instanceId)
 }
 
-function protectionFloor(board: Board, a: CoreRemovalAttempt, numericOnly: boolean): number | null {
+function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: boolean): { allFloor: number | null; normalFloor: number | null } {
     const { ownerPid, target } = a
-    let floor: number | null = null
+    const normalHave = normalCoresOn(board.players[ownerPid], target)
+    let allFloor: number | null = null
+    let normalFloor: number | null = null
     const see = (r: CoresProtectedRule) => {
         if (numericOnly && r.leaveAtLeast === undefined) return
-        const f = ruleFloor(r, a)
-        if (f !== null && (floor === null || f > floor)) floor = f
+        if (!ruleBlocks(r, a)) return
+        if (r.exceptSoulCore === true) {
+            const f = r.leaveAtLeast ?? normalHave
+            if (normalFloor === null || f > normalFloor) normalFloor = f
+            return
+        }
+        const f = r.leaveAtLeast ?? target.cores
+        if (allFloor === null || f > allFloor) allFloor = f
     }
     for (const c of activeConstraints(board, ownerPid, target)) {
         if (c.type === "coresProtected") see(c)
@@ -153,11 +162,14 @@ function protectionFloor(board: Board, a: CoreRemovalAttempt, numericOnly: boole
             if (c.type === "coresProtected") see(c)
         }
     }
+    const targetIsNexus = board.players[ownerPid].field.nexuses.some((n) => n.instanceId === target.instanceId)
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, sourcePid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coresProtected") continue
+                // globalConstraint の coresProtected はスピリット/アルティメット対象（ネクサスは守らない）
+                if (targetIsNexus) continue
                 const c = effect.constraint
                 if (!entryActive(board, sourcePid, inst, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
@@ -168,41 +180,66 @@ function protectionFloor(board: Board, a: CoreRemovalAttempt, numericOnly: boole
                 if (c.battle === "participants" && !isInCurrentBattle(board, target)) continue
                 if (c.filter !== undefined && !matchesTarget(board, sourcePid, target, c.filter, inst.instanceId)) continue
                 if (numericOnly && c.leaveAtLeast === undefined) continue
-                if (ruleFloor(c, a) === null) continue
+                if (!ruleBlocks(c, a)) continue
                 noteCoverage(effect, "globalConstraint")
                 see(c)
             }
         }
     }
-    return floor
+    return { allFloor, normalFloor }
 }
 
 export function coreProtectionFloor(board: Board, a: CoreRemovalAttempt): number | null {
-    return protectionFloor(board, a, false)
+    const { allFloor, normalFloor } = protectionFloors(board, a, false)
+    if (a.soulMode === "soulOnly") return allFloor
+    if (allFloor !== null) return allFloor
+    return normalFloor
 }
 
 export function coreProtectionLeaveFloor(board: Board, a: CoreRemovalAttempt): number {
-    return protectionFloor(board, a, true) ?? 0
+    return protectionFloors(board, a, true).allFloor ?? 0
 }
 
 export function coreProtectedBy(board: Board, a: CoreRemovalAttempt): boolean {
     return coreProtectionFloor(board, a) !== null
 }
 
-export function coreRemovalAllowed(board: Board, a: CoreRemovalAttempt, effectSource?: EffectSourceContext): number {
+function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: EffectSourceContext): { normal: number; soul: boolean; total: number } {
     if (a.extraSourceTypes === undefined && a.sourceType !== undefined && effectSource?.type === a.sourceType && effectSource.extraSourceTypes !== undefined) {
         a = { ...a, extraSourceTypes: effectSource.extraSourceTypes }
     }
     const { ownerPid, target, cause, actorPid } = a
-    const have = Math.min(a.amount, target.cores)
-    if (a.pierce === "all" && cause === "effect") return have
-    let allowed = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))
-    const floor = coreProtectionFloor(board, a)
-    if (floor !== null) allowed = Math.min(allowed, Math.max(0, target.cores - floor))
-    if (cause !== "effect" && card(target.cardId).type === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {
-        allowed = Math.min(allowed, Math.max(0, target.cores - 1))
+    const player = board.players[ownerPid]
+    const hasSoul = soulCoreOnInstance(player, target.instanceId)
+    const normalHave = normalCoresOn(player, target)
+    const have = Math.max(0, Math.min(a.amount, target.cores))
+    if (have === 0) return { normal: 0, soul: false, total: 0 }
+    if (a.pierce === "all" && cause === "effect") {
+        return { normal: Math.min(have, normalHave), soul: hasSoul, total: have }
     }
-    return allowed
+    let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))
+    const { allFloor, normalFloor } = protectionFloors(board, a, false)
+    if (allFloor !== null) totalCap = Math.min(totalCap, Math.max(0, target.cores - allFloor))
+    if (cause !== "effect" && card(target.cardId).type === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {
+        totalCap = Math.min(totalCap, Math.max(0, target.cores - 1))
+    }
+    const normalCapByRule = normalFloor !== null ? Math.max(0, normalHave - normalFloor) : normalHave
+    const normal = Math.min(totalCap, normalHave, normalCapByRule)
+    const soul = hasSoul && totalCap >= 1
+    const total = Math.min(totalCap, normal + (soul ? 1 : 0))
+    return { normal, soul, total }
+}
+
+export function coreRemovalCapacity(board: Board, a: CoreRemovalAttempt, effectSource?: EffectSourceContext): CoreRemovalCapacity {
+    const { normal, soul } = coreRemovalBounds(board, a, effectSource)
+    return { normal, soul }
+}
+
+export function coreRemovalAllowed(board: Board, a: CoreRemovalAttempt, effectSource?: EffectSourceContext): number {
+    const bounds = coreRemovalBounds(board, a, effectSource)
+    if (a.soulMode === "normalOnly") return bounds.normal
+    if (a.soulMode === "soulOnly") return bounds.soul ? Math.min(a.amount, 1) : 0
+    return bounds.total
 }
 
 export function costRemovalAllowedOn(board: Board, pid: PlayerId, inst: CardInstance): number {
@@ -210,7 +247,7 @@ export function costRemovalAllowedOn(board: Board, pid: PlayerId, inst: CardInst
 }
 
 export function costSpendableOn(board: Board, pid: PlayerId, inst: CardInstance): number {
-    return Math.min(normalCoresOn(board.players[pid], inst), costRemovalAllowedOn(board, pid, inst))
+    return coreRemovalCapacity(board, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid }).normal
 }
 
 export function costSpendableField(board: Board, pid: PlayerId): number {
@@ -230,11 +267,11 @@ export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel
     const fieldInsts = [...player.field.nexuses, ...[...battlerList].sort((a, b) => b.cores - a.cores)]
     for (const inst of fieldInsts) {
         if (rest <= 0) break
-        const allowed = coreRemovalAllowed(board, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid })
+        const normalAllowed = coreRemovalCapacity(board, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid }).normal
         const keepFloor = keepAlive === "current" ? instLevels(inst).reduce((m, l) => (l.cores <= inst.cores ? Math.max(m, l.cores) : m), 0) : instMinLevelCores(inst)
         const spare = keepAlive !== undefined && !isTrashWaiting(inst) ? inst.cores - keepFloor : keepLevel1 && battlerList.some((s) => s.instanceId === inst.instanceId) && !isTrashWaiting(inst) ? inst.cores - instMinLevelCores(inst) : Infinity
         const sourceCap = sourceKeep !== undefined && inst.instanceId === sourceKeep.instanceId ? Math.max(0, inst.cores - sourceKeep.keepCores) : Infinity
-        const take = Math.min(rest, normalCoresOn(player, inst), spare, allowed, sourceCap)
+        const take = Math.min(rest, normalAllowed, spare, sourceCap)
         if (take <= 0) continue
         paySources.push({ instanceId: inst.instanceId, count: take })
         rest -= take
@@ -249,10 +286,10 @@ export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel
         const host = fieldInsts.find((i) => i.instanceId === hostId)
         if (host) {
             const taken = paySources.find((src) => src.instanceId === hostId)?.count ?? 0
-            const allowed = coreRemovalAllowed(board, { ownerPid: pid, target: host, amount: host.cores, cause: "cost", actorPid: pid })
+            const bounds = coreRemovalBounds(board, { ownerPid: pid, target: host, amount: host.cores, cause: "cost", actorPid: pid })
             const keepFloor = keepAlive === "current" ? instLevels(host).reduce((m, l) => (l.cores <= host.cores ? Math.max(m, l.cores) : m), 0) : instMinLevelCores(host)
             const keepOk = (isTrashWaiting(host) || (keepAlive === undefined && !(keepLevel1 && battlerList.some((s) => s.instanceId === host.instanceId))) || host.cores - (taken + 1) >= keepFloor) && (sourceKeep === undefined || hostId !== sourceKeep.instanceId || host.cores - (taken + 1) >= sourceKeep.keepCores)
-            if (keepOk && taken + 1 <= allowed) {
+            if (keepOk && bounds.soul && taken + 1 <= bounds.total) {
                 const existing = paySources.find((src) => src.instanceId === hostId)
                 if (existing) {
                     existing.count += 1
@@ -283,7 +320,8 @@ export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserve
         const scId = player.soulCore.instanceId
         // [ソウルコア]が発生源の上にあるとき、それを取る取り方は下限を割るなら使えない
         const scInst = [...battlers(player), ...player.field.nexuses].find((i) => i.instanceId === scId)
-        if (sourceKeep !== undefined && scId === sourceKeep.instanceId && (scInst === undefined || scInst.cores - 1 < sourceKeep.keepCores)) return null
+        if (!scInst || !coreRemovalCapacity(board, { ownerPid: pid, target: scInst, amount: 1, cause: "cost", actorPid: pid }).soul) return null
+        if (sourceKeep !== undefined && scId === sourceKeep.instanceId && scInst.cores - 1 < sourceKeep.keepCores) return null
         const base = costPayPlan(board, pid, need, sourceKeep)
         if (!base) return null
         const hit = base.paySources.find((p) => p.instanceId === scId)

@@ -4,7 +4,7 @@ import { takeFromTrash } from "./trash"
 import { onDeckRemoveTop } from "./deckFaceUp"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import { recordMoved } from "../record"
+import { recordDeferredMilled, recordMoved } from "../record"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
@@ -28,7 +28,7 @@ function capCoversType(types: CardType[] | undefined, sourceType: CardType | und
     return types === undefined || sourceType === undefined || effectSourceTypeMatches(types, sourceType, extraSourceTypes)
 }
 
-export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardType, extraSourceTypes?: CardType[]): number {
+export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardType, extraSourceTypes?: CardType[], incomingCount?: number): number {
     let cap = Infinity
     const sources = effectSources(state, pid)
     for (const source of sources) {
@@ -40,6 +40,7 @@ export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardTyp
             if (effect.constraint.type !== "millCap") continue
             if (!entryActive(state, pid, source, effect, level)) continue
             if (!capCoversType(effect.constraint.sourceTypes, sourceType, extraSourceTypes)) continue
+            if (effect.constraint.whenAtLeast !== undefined && (incomingCount === undefined || incomingCount < effect.constraint.whenAtLeast)) continue
             noteCoverage(effect, "globalConstraint")
             cap = Math.min(cap, effect.constraint.maxCount)
         }
@@ -54,6 +55,7 @@ export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardTyp
             if (effect.constraint.type !== "millCap" || effect.constraint.bothSides !== true) continue
             if (!entryActive(state, opponentOf(pid), source, effect, level)) continue
             if (!capCoversType(effect.constraint.sourceTypes, sourceType, extraSourceTypes)) continue
+            if (effect.constraint.whenAtLeast !== undefined && (incomingCount === undefined || incomingCount < effect.constraint.whenAtLeast)) continue
             cap = Math.min(cap, effect.constraint.maxCount)
         }
     }
@@ -129,7 +131,7 @@ export function millAllowed(state: GameState, a: { pid: PlayerId; count: number;
     const byOpponent = a.actorPid !== undefined && a.actorPid !== a.pid
     if (millBlockReason(state, a.pid, byOpponent)) return 0
     let n = a.count
-    if (byOpponent) n = Math.min(n, millCapFor(state, a.pid, a.sourceType, a.extraSourceTypes), millCapPerTurnRemaining(state, a.pid, a.sourceType, a.extraSourceTypes), ...recordedMillCaps(state, a.pid, a.sourceType, a.extraSourceTypes).map((r) => r.maxCount - (r.used ?? 0)))
+    if (byOpponent) n = Math.min(n, millCapFor(state, a.pid, a.sourceType, a.extraSourceTypes, a.count), millCapPerTurnRemaining(state, a.pid, a.sourceType, a.extraSourceTypes), ...recordedMillCaps(state, a.pid, a.sourceType, a.extraSourceTypes).map((r) => r.maxCount - (r.used ?? 0)))
     return Math.max(0, Math.min(n, mutualMillCapRemainingFor(state, a.pid)))
 }
 
@@ -180,7 +182,7 @@ export function millDeck(
     // skipNegate: kind:"deckMillNegate" の確認で「無効にしない」が選ばれたあとの破棄。
     // 再び確認待ちへ積んで無限に確認を出すのを防ぐ（destroySpirit の skipRevive と同型）
     // until：このカードを破棄したところで止める（「〜が出るまで破棄する」）
-    options?: { skipNegate?: true; until?: (cardId: string) => boolean },
+    options?: { skipNegate?: true; until?: (cardId: string) => boolean; deferMilledTriggers?: true },
 ): number {
     // 破棄できずに抜ける経路でも「破棄したなら」が前の効果の記録を拾わないよう、先に空にする
     recordMoved(state, [])
@@ -286,7 +288,10 @@ export function millDeck(
     }
     // 破棄されたカード自身の『デッキから破棄されたとき』（kind:"onMilledFromDeck"）。
     // 上のフィールド誘発の**後**に処理する（破棄そのものは先に確定させる）
-    if (milled.length > 0 && !state.winner) {
+    if (milled.length > 0 && !state.winner && options?.deferMilledTriggers === true) {
+        // 破棄されたカード自身の効果は後続の resolveDeferredMilled まで後回し（SD39-X01 Q16872）
+        recordDeferredMilled(state, { pid, cardIds: [...milled], byOpponent, ...(cause?.sourceType !== undefined ? { sourceType: cause.sourceType } : {}), ...(cause?.extraSourceTypes !== undefined ? { extraSourceTypes: cause.extraSourceTypes } : {}) })
+    } else if (milled.length > 0 && !state.winner) {
         resolveMilledFromDeck(state, pid, milled, cause, undefined, byOpponent)
         // 破棄されたマジックを手元へ（BS06混迷する魔法実験場Lv2）。
         // カード自身の効果（onMilledFromDeck）の方が優先なので、その解決の**後**に残りを拾う

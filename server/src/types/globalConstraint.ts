@@ -1,9 +1,12 @@
 // 場全体に掛かる制約 GlobalConstraintDef（kind:"globalConstraint" の constraint の種類）
 import type { EffectAction } from "./effectAction";
+import type { CardPick } from "./cardPick";
 import type { CantRefreshDef } from "./cantRefresh";
 import type { LifeGuardDef } from "./lifeGuard";
 import type { CoresProtectedRule } from "./coresProtected";
 import { Phase, Color, CardType, FamilyFilter, TriggerEvent, Keyword, BurstEvent, ResolvedTargetFilter, ImmuneSource } from "../type";
+
+export type HandGainFrom = "deck" | "trash" | "revealed" | "field" | "tegamoto" | "fieldMagic" | "other"
 
 // kind: "constraint" は発生源自身への制約だが、こちらは発生源の持ち主に関係なく両陣営のスピリット／ネクサスすべてに効く
 // （RuleValidator.hasGlobalConstraint 経由）。片側限定の型は「発生源の持ち主」「相手」と明記してある。
@@ -31,7 +34,8 @@ export type GlobalConstraintDef =
     | { type: "noDeckMill"; side?: "both" | "own"; by?: "any" | "opponent"; whileSourceDeployedTurnOnly?: true } // デッキが破棄されない。side は発生源から見た陣営（既定 both、own＝持ち主だけ）。by:"opponent" は相手の効果による破棄だけ止め、既定の any は自分の効果・コスト支払いも止める。ステップ限定はエントリの phase（判定は deckMillBlockedByRule）。mill・【粉砕】は0枚、デッキ破棄コストは払えない扱い。オープンしてからトラッシュへ置く処理は止めない（2026-10-23 ユーザー確認）。whileSourceDeployedTurnOnly は発生源が場に出たターンだけ（BS08-064）
     | { type: "noHandDiscardByEffect" } // 両陣営とも、効果では手札を破棄できない（canDiscardHand の関門で止める＝「手札を破棄することで」のコストも払えなくなる。破棄する効果自体は発揮するが1枚も破棄されない）
     | { type: "noOwnBurstDiscard" } // 発生源の持ち主のバーストは破棄されない（F28。CP14-X22-3。自分の効果・相手の効果のどちらでも。判定は drawDiscard の discardBurstOf。手札に戻す処理は破棄ではないので止めない。ステップ限定はエントリの phase/turn）
-    | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: ("deck" | "trash" | "revealed" | "field" | "other")[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
+    | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: HandGainFrom[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
+    | { type: "noHandGainWhileHandAtLeast"; handAtLeast: number; from: HandGainFrom[] } // 発生源の持ち主の相手の手札が handAtLeast 枚以上の間、相手は from に含まれる出所からカードを手札に加えられない（ドローステップの通常ドローも含む。BS41-XX02-1。Q6648〜Q6652）
     | { type: "noVoidCoreGainByEffect"; exceptSourceColors?: Color[] } // コアステップのルール処理は対象外。創界神・創界石ネクサスは未実装のため除外分岐なし（Q609・Q1384）
     | { type: "burstAltEventFromOpponentSummon"; alsoOn?: "ownLifeDamaged" | "ownSpiritDestroyed" } // 発生源の持ち主だけ：バースト条件が opponentSummonEffectResolved のバーストは alsoOn の事象でも発動できる（省略は ownLifeDamaged。ownSpiritDestroyed のときは「相手による」の判定を通す）
     | {
@@ -67,7 +71,8 @@ export type GlobalConstraintDef =
     | { type: "maxSpiritsOnField"; max: number } // 両陣営とも、フィールドのスピリットが max 体以上のときは召喚できない（メインステップの通常召喚のみ）
     | { type: "levelCantAct"; levels: number[] } // currentLevel がこのリストに含まれるスピリットは、アタックもブロックもできない（両陣営）
     | { type: "costCantAct"; maxCost?: number; costs?: number[] } // コストが maxCost 以下のスピリットは、アタックもブロックもできない（両陣営。shared/rules.ts の costCantAct が参照）。costs＝maxCost の代わりに完全一致するコストのみ対象
-    | { type: "millCap"; maxCount: number; perTurn?: boolean; mutual?: true; bothSides?: true; sourceTypes?: CardType[]; total?: true; used?: number } // 発生源の持ち主のデッキは、相手の効果によるミルで maxCount 枚を超えて破棄されない
+    | { type: "filterCantAct"; side: "opponent"; filter: ResolvedTargetFilter } // 発生源の持ち主から見た相手の、filter に合うスピリット/アルティメットはアタックもブロックもできない（BS41-RV009-2。読む場所は shared/rules/constraints.ts の instCostCantAct のみ。常時効果の耐性判定 continuousEffectReaches を通す。phase/turn はエントリ直下を見る）
+    | { type: "millCap"; maxCount: number; perTurn?: boolean; mutual?: true; bothSides?: true; sourceTypes?: CardType[]; total?: true; used?: number; whenAtLeast?: number } // 発生源の持ち主のデッキは、相手の効果によるミルで maxCount 枚を超えて破棄されない（whenAtLeast 指定時は1度に破棄しようとしている枚数がその数以上のときだけ働く）
       // （発生源の持ち主のみに効く。EffectModules.millCapFor が effectSources 経由で判定＝lendSelfThisTurn で貸与可。
       // perTurn 省略時は1回のミルにつき maxCount 枚まで。perTurn:true はターン累計（GameState.millCountThisTurn）
       // mutual 指定時は「相手の効果によるミルだけ」という既定を外れ、お互いのデッキを発生源の持ち主自身の効果によるミルも含めて
@@ -93,10 +98,10 @@ export type GlobalConstraintDef =
     | { type: "opponentSummonCostIncrease"; amount: number; maxCost?: number; keywordExclude?: Keyword } // 発生源の持ち主の相手は、
     // 条件を満たすスピリットカードを召喚するときコストを amount だけ余分に支払う
     // （maxCost＝カード記載コストがこれ以下のもの限定／keywordExclude＝そのキーワードを持たないもの限定）
-    | ({ type: "noSummonTriggerByCost"; maxCost?: number; side?: "opponent"; excludeUltimate?: true; excludeBrave?: true } & (
+    | ({ type: "noSummonTriggerByCost"; maxCost?: number; side?: "opponent"; excludeUltimate?: true; excludeBrave?: true; hasFamilyOtherThan?: string } & (
           | { includeNexusDeploy?: true; nexusMaxCost?: never }
           | { nexusMaxCost: number; includeNexusDeploy?: never }
-      )) // お互い、コストが maxCost 以下のスピリットの『このスピリットの召喚時』効果は発揮されない（召喚時トリガーの発火直前に判定して落とす）。maxCost 省略時はコストを問わずすべて。エントリの phase / turn を書けばその区間だけ有効。side:"opponent" 指定時は発生源の持ち主から見た相手のスピリット/ブレイヴだけが対象（既定は両陣営）。includeNexusDeploy＝『このネクサスの配置時』効果もコストを問わず止める（BS27-075）。nexusMaxCost＝コストが nexusMaxCost 以下のネクサスの『このネクサスの配置時』効果を止める（BS39-RV019。includeNexusDeploy とは排他）。excludeUltimate＝アルティメットの『召喚時』は止めない。excludeBrave＝ブレイヴの『召喚時』は止めない
+      )) // お互い、コストが maxCost 以下のスピリットの『このスピリットの召喚時』効果は発揮されない（召喚時トリガーの発火直前に判定して落とす）。maxCost 省略時はコストを問わずすべて。エントリの phase / turn を書けばその区間だけ有効。side:"opponent" 指定時は発生源の持ち主から見た相手のスピリット/ブレイヴだけが対象（既定は両陣営）。includeNexusDeploy＝『このネクサスの配置時』効果もコストを問わず止める（BS27-075）。nexusMaxCost＝コストが nexusMaxCost 以下のネクサスの『このネクサスの配置時』効果を止める（BS39-RV019。includeNexusDeploy とは排他）。excludeUltimate＝アルティメットの『召喚時』は止めない。excludeBrave＝ブレイヴの『召喚時』は止めない。hasFamilyOtherThan＝その系統以外の系統を1つでも持つスピリットだけを止める（併有も止まる Q24218。付与・書き換え・系統なし扱い込み。ブレイヴ・アルティメット・ネクサス配置時は止めない。maxCost とは AND。SD39-012）
     | { type: "coreGainCap"; max: number; sourceTypes?: ("spirit" | "brave" | "nexus" | "magic" | "ultimate")[]; from: ("void" | "trash")[]; to: ("life" | "field" | "reserve")[]; side?: "opponent" | "both" } // side:"both" で発生源の持ち主にも掛かる（省略時は相手だけ）。max:0 はコアが1個も増えない（ボイド→ライフも対象。2026-10-23確認）。発生源の持ち主の相手が、sourceTypes の効果で自分の from から自分の to へ置くコアは、ターンに合計 max 個まで（coreGainCap.ts。置けたぶんだけ置く）。sourceTypes 省略時は原因を問わない（効果によらない動きも含む。エントリの phase / turn でステップを絞る。BS21-013）
     | { type: "noReductionGrantToHand"; sourceTypes: CardType[] } // お互い、sourceTypes の種別のカードの効果では、手札のカードに軽減シンボルを増やせない（付与だけ止める。印刷の軽減・軽減そのものは止めない。2026-10-23 ユーザー確認）
     | { type: "noVoidToLife" } // お互い、ボイドからライフにコアを置けない（placeCores の void→life を落とす。【聖命】も止まる）
@@ -115,7 +120,7 @@ export type GlobalConstraintDef =
     | { type: "summonLimitByEffectForOpponent"; limit: number; from: ("hand" | "tegamoto")[]; kinds: ("spirit" | "ultimate")[] } // summonLimitByCostForOpponent の兄弟：コストでなく効果の記述を持つ（isVanillaCard が false）カードでターンに limit 枚までしか召喚できない。from（手札/手元）と kinds（スピリット/アルティメット）は必須
     | { type: "voidCoreBlockedOutsideCoreStep" } // お互い、コアステップ以外でボイドからフィールド/リザーブにコアを置けない（ライフ・トラッシュへは対象外）。
     // ボイドから直接置く各アクションが冒頭で coreGainCap.ts の coreGainBlocked を呼ぶ（コアステップ自身の `player.reserve += 1` はガード不要）
-    | { type: "noFreeSummonByEffect"; kinds: ("spirit" | "brave")[] } // お互い、効果/バースト効果による無償の召喚ができない（kinds で対象種別を指定。P040 は ["brave"]、PX13-04 は ["spirit"]）。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" かつ !paid の対象種別を弾く
+    | { type: "noFreeSummonByEffect"; kinds: ("spirit" | "brave")[]; burst: "banned" | "allowed" } // お互い、効果による無償の召喚ができない（kinds で対象種別を指定。burst:"banned"＝バースト効果も止める（P040・PX13-04）、burst:"allowed"＝バースト効果以外を止める（BS41-069））。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" かつ !paid の対象種別を弾く
     | { type: "noSummonByEffect"; spiritOnly?: true } // お互い、スピリット/ブレイヴ/ネクサス/マジックの効果でスピリット/ブレイヴを召喚できない（通常の doSummon 経由は対象外。主語なし）。
     // エントリの phase を書けばその区間だけ有効。summonByEffectBlocked が判定し、
     // summonFreeFromHandIndex/summonFreeFromTrashIndex/summonRevealedFree（効果による召喚の共通経路）の冒頭で弾く
@@ -151,3 +156,7 @@ export type GlobalConstraintDef =
     | { type: "redirectToHandOnOpponentLeaveTrigger" } // 『相手によるこのスピリットの消滅/破壊時』効果（『相手による消滅時』『相手による破壊時』含む）を発揮した自分のスピリットすべては、自分のトラッシュではなく手札に戻す（バウンス耐性貫通・破壊後バースト不発。SD34-011 Lv2。Q24202〜Q24204）
     | { type: "noBurstMagicThenPay" } // お互い、マジックのバースト効果でメイン/フラッシュ効果を発揮できない（thenPay・burstMagicFreeEffect の両方を止める。バースト効果本体や通常のマジック使用は止めない。BS39-018）
     | { type: "effectUltimateSummonToll"; maxCost: number } // N7：お互い、効果でアルティメットカードを召喚するとき、コスト maxCost 以下の持ち主のアルティメット1体をデッキの下に戻さなければ召喚できない（BS39-045 持国天将シュトラ）
+    | { type: "destroyedByOwnEffectSuppressed" } // 発生源の持ち主の効果で破壊した相手のスピリット/アルティメットの効果は発揮されない（BS41-072-1。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）
+    | { type: "ownFlashFirst" } // 発生源の持ち主のアタックステップ中、フラッシュタイミングは発生源の持ち主（アタック側）から先に行う（BS41-X05-2。Q6635。phase:"attack"・turn:"own" で区間を絞る）
+    | { type: "imajinSymbolsZero" } // お互い、異魔神ブレイヴのシンボルは0になる（BS41-081-1。isImajinBrave で判定。スピリット状態・合体中とも。合体中の異魔神は合体先スピリットが1体でもこの効果を受けないなら0にならない：Q22809・Q22810・Q22811）
+    | { type: "cantSummonPick"; side: "both" | "opponent"; pick: CardPick } // side:"both"＝お互い、side:"opponent"＝相手は pick に合うカードを召喚できない（効果による召喚も含む。BS41-081-1。判定は shared/rules/summonGate.ts の summonDenial）

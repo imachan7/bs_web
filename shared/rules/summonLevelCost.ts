@@ -31,10 +31,16 @@ export function levelCostModCostIn(costIn: number[] | undefined, costs: number[]
     return costIn === undefined || costs.some((c) => costIn.includes(c))
 }
 
+function levelCostModMatchesCardKind(effectKinds: ("spirit" | "ultimate")[] | undefined, cardType: CardData["type"]): boolean {
+    const kinds = effectKinds ?? ["spirit"]
+    if (cardType === "ultimate") return kinds.includes("ultimate")
+    return (cardType === "spirit" || cardType === "brave") && kinds.includes("spirit")
+}
+
 export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: CardData): number {
     // ブレイヴ単体は field.spirits に載るのでスピリット扱い
     const nexus = cardData.type === "nexus"
-    if (cardData.type !== "spirit" && cardData.type !== "brave" && !nexus) return 0
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate" && !nexus) return 0
     let sum = 0
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
@@ -46,19 +52,24 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
                 // costIn（BS32-X02-2）：これから出すカードは印刷コストで見る（場に出た後は continuous.ts が instAllCosts で見る）
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
-                const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
+                const hitsPid =
+                    effect.target === "opponentNexusesAll"
+                        ? owner !== pid && nexus
+                        : !nexus && levelCostModMatchesCardKind(effect.kinds, cardData.type) && (effect.target === "opponentAll" ? owner !== pid : owner === pid)
                 if (hitsPid && effect.amount !== undefined && effect.targetLevels === "all") sum += effect.amount
             }
         }
     }
     // 期間つき（levelCostUp）。これから出すスピリットの【装甲】は、同じ判定（continuousEffectReaches）に仮の個体を通して見る。
     // 簡略化：他の継続効果が付与する装甲（armorColorsGranted）は仮の個体に載らないので防げない
-    for (const r of board.timedEffects) {
-        if (r.target.kind !== "rule" || (r.target.pid !== undefined && r.target.pid !== pid)) continue
-        for (const c of r.content) {
-            if (c.type !== "levelCostUp" || (c.nexus === true) !== nexus) continue
-            if (!nexus && !continuousEffectReaches(board, pid, provisionalInstance(cardData), { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })) continue
-            sum += c.amount
+    if (cardData.type !== "ultimate") {
+        for (const r of board.timedEffects) {
+            if (r.target.kind !== "rule" || (r.target.pid !== undefined && r.target.pid !== pid)) continue
+            for (const c of r.content) {
+                if (c.type !== "levelCostUp" || (c.nexus === true) !== nexus) continue
+                if (!nexus && !continuousEffectReaches(board, pid, provisionalInstance(cardData), { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })) continue
+                sum += c.amount
+            }
         }
     }
     return sum
@@ -69,7 +80,7 @@ function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData)
     const bonus: Record<number, number> = {}
     const min: Record<number, number> = {}
     const nexus = cardData.type === "nexus"
-    if (cardData.type !== "spirit" && cardData.type !== "brave" && !nexus) return { bonus, min }
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate" && !nexus) return { bonus, min }
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
@@ -78,7 +89,10 @@ function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData)
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
-                const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
+                const hitsPid =
+                    effect.target === "opponentNexusesAll"
+                        ? owner !== pid && nexus
+                        : !nexus && levelCostModMatchesCardKind(effect.kinds, cardData.type) && (effect.target === "opponentAll" ? owner !== pid : owner === pid)
                 if (!hitsPid) continue
                 for (const lv of effect.targetLevels) {
                     bonus[lv] = (bonus[lv] ?? 0) + effect.amount
@@ -96,14 +110,15 @@ function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData)
 // これから出すカードに効くときの固定値。効かなければ undefined。
 // 場の個体への反映は continuous.ts（levelCostLv1LockContinuous）で、ここは召喚・配置で置く数の判定
 export function summonLv1Lock(board: Board, pid: PlayerId, cardData: CardData): number | undefined {
-    // スピリット状態のブレイヴも対象（Q19620）。アルティメット・ネクサスには効かない
-    if (cardData.type !== "spirit" && cardData.type !== "brave") return undefined
+    // スピリット状態のブレイヴも対象（Q19620）。ネクサスには効かない
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return undefined
     let lock: number | undefined
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "levelCostMod" || effect.setLv1 === undefined) continue
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
+                if (!levelCostModMatchesCardKind(effect.kinds, cardData.type)) continue
                 const hitsPid = effect.target === "opponentAll" ? owner !== pid : effect.target === "ownAll" ? owner === pid : false
                 if (!hitsPid) continue
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
@@ -126,13 +141,14 @@ export function summonMinCores(board: Board, pid: PlayerId, cardData: CardData):
 
 // 「Lv◯コストを◯にする」（P16-06-2）が、これから出すカードに効くときの値
 function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { level: number; value: number } | undefined {
-    if (cardData.type !== "spirit" && cardData.type !== "brave") return undefined
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return undefined
     let set: { level: number; value: number } | undefined
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "levelCostMod" || effect.setLevel === undefined) continue
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
+                if (!levelCostModMatchesCardKind(effect.kinds, cardData.type)) continue
                 if (effect.target === "opponentAll" ? owner === pid : effect.target === "ownAll" ? owner !== pid : true) continue
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue

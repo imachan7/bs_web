@@ -33,7 +33,7 @@ import {
     requestChoice,
     resistanceAgainst,
 } from "../EffectModules"
-import { coreProtectionLeaveFloor, coreRemovalAllowed } from "../coreGate"
+import { coreProtectionLeaveFloor, coreRemovalAllowed, coreRemovalCapacity } from "../coreGate"
 import type { CoreRemovalAttempt } from "../coreGate"
 import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effectiveBp, instBaseCost, matchesTarget, battlers, removableCoresAt } from "../../../../shared/rules"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
@@ -43,7 +43,7 @@ import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritLifeSource, takeLifeCores } from "../lifeCores"
-import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
+import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
@@ -232,15 +232,24 @@ function soulForSource(
               ? soulCoreInReserve(player)
               : soulCoreInTrash(player)
     if (!hasSoul) return false
-    const normal =
-        target.kind === "instance"
-            ? normalCoresOn(player, target.inst)
-            : target.kind === "reserve"
-              ? normalReserveOf(player)
-              : normalTrashOf(player)
-    // 全部取る・通常コアだけでは足りない数は必ず含むので聞かない（SOULCORE.md §5）。
-    // 同じ取り元で「残す」と答えた後でも、通常コアが尽きたら自動で含める
-    if (amount > normal) return true
+    if (target.kind === "instance") {
+        const cap = coreRemovalCapacity(ctx.state, {
+            ownerPid: pid,
+            target: target.inst,
+            amount: target.inst.cores,
+            cause: "effect",
+            actorPid: ctx.owner,
+            sourceType: ctx.srcType,
+            ...(to === "reserve" ? { toReserve: true as const } : {}),
+        })
+        if (!cap.soul) return false
+        if (amount > cap.normal) return true
+    } else {
+        const normal = target.kind === "reserve" ? normalReserveOf(player) : normalTrashOf(player)
+        // 全部取る・通常コアだけでは足りない数は必ず含むので聞かない（SOULCORE.md §5）。
+        // 同じ取り元で「残す」と答えた後でも、通常コアが尽きたら自動で含める
+        if (amount > normal) return true
+    }
     const key = target.kind === "instance" ? target.inst.instanceId : target.choiceId
     const answered = resume.soulAnswers?.[key]
     if (answered !== undefined) return answered
@@ -1354,6 +1363,12 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             state.effectFizzled = true
             return
         }
+        const guard = tegamotoLifeDamageGuardDecision(state, owner, owner, continueWith(ctx, action), self, sourceName, ctx.chosenOption, n)
+        if (guard.kind === "asked" || guard.kind === "guarded") return
+        if (guard.kind === "usedMagic") {
+            resolveLife({ ...ctx, chosenOption: undefined }, withoutGuardDecided(action))
+            return
+        }
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
         const rawDest = action.to ?? "trash"
         const dest = rawDest === "reserve" && lifeCoresRedirectToVoid(state, owner, null) ? "redirectedVoid" : rawDest
@@ -1429,8 +1444,12 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
         return
     }
-    const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, continueWith(ctx, action), self, sourceName, ctx.chosenOption)
+    const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, continueWith(ctx, action), self, sourceName, ctx.chosenOption, n)
     if (guard.kind === "asked" || guard.kind === "guarded") return
+    if (guard.kind === "usedMagic") {
+        resolveOpponentLifeDownTo({ ...ctx, chosenOption: undefined }, withoutGuardDecided(action))
+        return
+    }
     const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap
     const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
     const effectiveN = cap !== undefined ? Math.min(n, cap) : n

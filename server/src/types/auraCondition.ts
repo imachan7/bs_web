@@ -65,3 +65,4 @@ export type AuraCondition =
     | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC18-030-3・032-3【歌】。F18）
     | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たす間
     | { combinedWithSymbollessBrave: true } // 発生源自身がシンボルを持たないブレイヴと合体している間（BS36 F1）
+    | { selfMatches: ResolvedTargetFilter } // 発生源自身（合体しているブレイヴの効果なら合体先のスピリット）がフィルタを満たす間（F-W14。SD39-010-2・SD39-011-3）

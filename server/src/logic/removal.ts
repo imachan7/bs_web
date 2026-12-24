@@ -39,7 +39,6 @@ import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { currentRecordScope, recordDestroyedCount, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost } from "./record"
-import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
 import { isTokenCard } from "../../../shared/cardDb"
@@ -52,7 +51,8 @@ import { collectTosshinTriggers } from "./keywords/tosshin"
 import { awakenVanishHandItems, matchesLeftFieldHandCard, opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
-import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, nexusReviveSource, stayOnFieldRevived } from "./revive"
+import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, stayOnFieldRevived } from "./revive"
+import { nexusReviveSource } from "./nexusRevive"
 import {
     activeConstraints,
     auraAmount,
@@ -74,6 +74,7 @@ import {
     handSizeOf,
     hasFullEffectImmunity,
     hasGlobalConstraint,
+    globalConstraintWindowOpen,
     hasMagicImmunity,
     hasBounceImmunity,
     hasKeyword,
@@ -280,6 +281,21 @@ function enterDestroyWaiting(
         }
     }
 
+    const originalContext = context
+    if (
+        cause === "destroy" &&
+        context?.sourceType !== undefined &&
+        context.battle === undefined &&
+        context.bpCompare !== true &&
+        context.sourcePid !== undefined &&
+        context.sourcePid !== ownerPid &&
+        hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid) =>
+            sourcePid === context!.sourcePid && globalConstraintWindowOpen(state, effect, sourcePid),
+        )
+    ) {
+        context = { ...context, suppressOnDestroy: true as const, suppressOwnEffects: true as const }
+    }
+
     // 相手のスピリット/ブレイヴ/マジックの効果でコアが0個になったときは、維持コア割れ（deplete＝消滅・onDestroy不発火）ではなく
     // 最高Lvとして破壊される（onDestroy誘発あり）。誰の効果の解決中かは currentEffectSource で読む（EFFECT_SOURCE_CONTEXT.md）
     if (cause === "deplete" && inst.cores === 0) {
@@ -309,7 +325,7 @@ function enterDestroyWaiting(
             : undefined
     const waiting: WaitingState =
         cause === "deplete"
-            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
+            ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
             : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
@@ -319,7 +335,7 @@ function enterDestroyWaiting(
     // （2026-09-08 ユーザー確認。TIMING_CHART.md「『フィールドに残る／戻る』と『破壊時』」）。
     // 中断・再開の経路もすべて commitPendingDestruction を通るので、そこ1か所で拾える
     if (cause === "destroy" && !options?.skipRevive) {
-        if (destroyRecorder !== null && context !== undefined && destroyRecorder.context === context) {
+        if (destroyRecorder !== null && originalContext !== undefined && destroyRecorder.context === originalContext) {
             destroyRecorder.cardIds.push(inst.cardId)
             recordLeftCost(state, inst.cardId, instBaseCost(inst))
             if (instIsCombined(inst)) recordLeftCombined(state, true)
@@ -615,17 +631,16 @@ function suspendDestroyCommit(
     }])
 }
 
-// kind:"trashReturnOnOwnSpiritDestroyed"。同名は1ターン1回なので戻るのは1枚だけ。
+// kind:"trashReturnOnOwnSpiritDestroyed"。トラッシュに複数枚あれば1枚ずつ戻せる（任意）。
 // 「手札に戻せる」は任意なので持ち主に確認する（2026-10-11 ユーザー確認）。ほかの誘発の選択待ちより後に聞く
 function returnTrashOnOwnSpiritDestroyed(state: GameState, pid: PlayerId, families: string[]): void {
     const player = state.players[pid]
-    for (const cardId of player.trashCards) {
+    for (const cardId of [...player.trashCards]) {
         if (trashCardEffectsDisabled(state, cardId, pid)) continue
         const e = getCard(cardId).effects.find((x) => x.kind === "trashReturnOnOwnSpiritDestroyed")
         if (!e || e.kind !== "trashReturnOnOwnSpiritDestroyed" || !families.includes(e.familyFilter)) continue
-        if (isOnceNameUsed(state, pid, cardId, e.id)) continue
-        requestTrashReturn(state, pid, cardId, e.id)
-        return
+        noteCoverage(e, "trashReturnOnOwnSpiritDestroyed")
+        requestTrashReturn(state, pid, cardId)
     }
 }
 
@@ -663,6 +678,7 @@ function collectDestroyTriggers(
         ...(battlePartnerId !== undefined ? { battlePartnerId } : {}),
         vanilla: instIsVanilla(inst),
         vanishedByOpponent: inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true,
+        ...(inst.waiting?.kind === "vanish" ? { vanishEvent: inst.waiting.event } : {}),
         ...(byKagemushaEffect ? { byKagemushaEffect: true as const } : {}),
         byBattle,
         byBpCompare: destroyContextOf(inst)?.bpCompare === true,
@@ -1610,13 +1626,13 @@ export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerI
     // 破壊した/された側を問わず両陣営のフィールドから。バウンスはここを通らない
     fireFieldEventTriggers(state, ownerPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
     fireFieldEventTriggers(state, opponentOf(ownerPid), "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
-    const revive = suppressOwnEffects ? null : nexusReviveSource(state, ownerPid, inst)
+    const revive = suppressOwnEffects ? null : nexusReviveSource(state, ownerPid, inst, byOpponentEffect)
     const extraItems: FieldEventExtraItem[] = revive
         ? [
               {
                   key: `nexusRevive:${revive.source.instanceId}`,
                   label: `${getCard(revive.source.cardId).name}（フィールドに残す）`,
-                  action: { type: "applyNexusReviveOnDestroy", instanceId: inst.instanceId },
+                  action: { type: "applyNexusReviveOnDestroy", instanceId: inst.instanceId, byOpponentEffect },
                   selfInstanceId: inst.instanceId,
                   actorPid: ownerPid,
                   requiresPendingDestructionOf: inst.instanceId,

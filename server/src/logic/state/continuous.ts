@@ -82,7 +82,8 @@ export function consumeNextAttackTimedEffects(state: GameState, pid: PlayerId, i
 // 「すべて」の記録の照合は、期間つきの写しを含まない状態で行う（期間つきで青にした個体は、別の「青のスピリットすべて」の記録の照合では青に数えない）。
 // そう読むべきか割れるカードが出たら、ユーザーと相談して決める（2026-09-25 時点で該当カードなし）
 // against省略時は従来どおり全面免疫のboolean。against指定時は種別限定の側だけに積む（対象選択可否は崩さない）
-function grantImmune(inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]> }): void {
+function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]>; whileAttacking?: true }): void {
+    if (c.whileAttacking === true && state.battle?.attackerInstanceId !== inst.instanceId) return
     if (c.against === undefined) inst.immuneToOpponentThisTurn = true
     else inst.immuneAgainstThisTurn = [...(inst.immuneAgainstThisTurn ?? []), ...c.against]
 }
@@ -96,6 +97,7 @@ function applyTimedCopies(state: GameState): void {
             inst.tempBpBuff = 0
             delete inst.battleBpBuff
             delete inst.battleBpAs
+            delete inst.timedBpSet
             delete inst.colorless
             inst.immuneToOpponentThisTurn = false
             delete inst.immuneAgainstThisTurn
@@ -132,25 +134,39 @@ function applyTimedCopies(state: GameState): void {
         }
     }
     // 照合は写しを空にした状態で全員ぶん先に済ませる（写しを書きながら照合すると処理順で結果が変わるため）
-    const hits = all.map((inst) => [inst, timedContentsOn(state, inst)] as const)
-    for (const [inst, contents] of hits) {
+    const ownerOf = new Map<string, PlayerId>()
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const inst of [...battlers(state.players[pid]), ...state.players[pid].field.nexuses, ...state.players[pid].field.combinedBraves]) {
+            ownerOf.set(inst.instanceId, pid)
+        }
+    }
+    const hits = all.map((inst) => [inst, timedRecordsOn(state, inst)] as const)
+    for (const [inst, records] of hits) {
+        const instPid = ownerOf.get(inst.instanceId)
         // 記録順に処理する＝後から掛けた Lv が勝つ
-        for (const c of contents) {
-            if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
-            // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
-            if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
-            if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
-            else if (c.type === "symbolAdd") inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
-            if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
-            else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
-            if (c.type === "vanillaAs") inst.timedVanillaAs = true
-            if (c.type === "attackStepEffectsDisabled") (inst.timedAttackStepEffectsDisabled ??= []).push(c.turn)
-            if (c.type === "colorless") inst.colorless = true
-            if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
-            if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
-            else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
-            if (c.type === "levelCostUp") inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
-            // symbolSet は継続効果のシンボル増減・固定と合体ブレイヴを載せた後（applyTimedSymbolSets）で適用する（BS32-069-2）
+        for (const r of records) {
+            for (const c of r.content) {
+                if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
+                // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
+                if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
+                if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
+                else if (c.type === "symbolAdd") inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
+                if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
+                else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
+                if (c.type === "vanillaAs") inst.timedVanillaAs = true
+                if (c.type === "attackStepEffectsDisabled") (inst.timedAttackStepEffectsDisabled ??= []).push(c.turn)
+                if (c.type === "colorless") inst.colorless = true
+                if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
+                if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
+                else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
+                if (c.type === "levelCostUp") {
+                    inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
+                    if (instPid !== undefined && r.ownerPid !== instPid && c.amount > 0) {
+                        inst.levelCostOpponentMinBonusContinuous = (inst.levelCostOpponentMinBonusContinuous ?? 0) + c.amount
+                    }
+                }
+                // symbolSet は継続効果のシンボル増減・固定と合体ブレイヴを載せた後（applyTimedSymbolSets）で適用する（BS32-069-2）
+            }
         }
     }
     // 1体に掛けた記録を写す。BP+ は一定量だけ（「すべて」と「1体につき」の量は effectiveBp が読むたびに数え直す＝timedRuleBp）
@@ -160,13 +176,22 @@ function applyTimedCopies(state: GameState): void {
         if (!inst) continue
         if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === state.turn)) continue // N10
         for (const c of r.content) {
+            if (c.type === "bpSet") {
+                inst.tempBpBuff = 0
+                delete inst.battleBpBuff
+                inst.timedBpSet = {
+                    amount: c.amount,
+                    priorAuras: c.priorAuras ?? [],
+                    priorBraveIds: c.priorBraveIds ?? [],
+                }
+            }
             // whileEntry の記録は写さず effectiveBp が読む（発生源のエントリが有効かを読むたびに見るため）
             if (c.type === "bp" && c.amountCounter === undefined && r.whileEntry === undefined) {
                 if (r.until === "battle") inst.battleBpBuff = (inst.battleBpBuff ?? 0) + c.amount
                 else inst.tempBpBuff += c.amount
             }
             // 記録を出した側（ownerPid）が意味を持つ内容はここで写す（timedContentsOn では誰が出したかが消えるため）
-            if (c.type === "immune") grantImmune(inst, c)
+            if (c.type === "immune") grantImmune(state, inst, c)
             if (c.type === "untargetableByOpponentMagic") inst.untargetableByOpponentMagicTimed = true
             if (c.type === "countAs") inst.countAsThisTurn = { pid: r.ownerPid, count: c.count, ...(c.sourceTypes ? { sourceTypes: c.sourceTypes } : {}) }
             if (c.type === "noLifeDamage") {
@@ -188,7 +213,7 @@ function applyTimedCopies(state: GameState): void {
                 if (t.pid !== undefined && t.pid !== pid) continue
                 for (const inst of battlers(state.players[pid])) {
                     if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === state.turn)) continue // N10
-                    if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(inst, c)
+                    if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(state, inst, c)
                 }
             }
         }
@@ -254,7 +279,7 @@ export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardIn
         // ループの後（refreshLevelAsOverrides の末尾の組み直し）。braveCostAs（BS30-X08-3 の value:2 等）があればその値を足す
         composite.cost += braveCostAsFor(state, pid, brave, host) ?? instBaseCost(brave)
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
-        composite.symbols.push(...master.symbol)
+        if (!brave.symbolsZeroContinuous) composite.symbols.push(...master.symbol)
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
         for (const c of [...brave.timedColors, ...(brave.colorsAsContinuous ?? [])]) if (!composite.grantedColors.includes(c)) composite.grantedColors.push(c)
     }
@@ -453,7 +478,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.bpFixedContinuous
             delete inst.levelAsEffectsOnly
             delete inst.levelCostBonusContinuous
-            delete inst.levelCostBonusFromOpponentContinuous
+            delete inst.levelCostOpponentMinBonusContinuous
             delete inst.levelCostLv1LockContinuous
             delete inst.levelCostSetContinuous
             delete inst.levelCostBonusByLevelContinuous
@@ -465,6 +490,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
             delete inst.symbolsOverrideContinuous
+            delete inst.symbolsZeroContinuous
             delete inst.symbolsAddedContinuous
             delete inst.symbolsForSummonReduction
             delete inst.armorColorsGranted
@@ -499,6 +525,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         inst.levelAsContinuous = level
         delete inst.levelAsEffectsOnly
         levelAsWritten.add(inst.instanceId)
+    }
+    // selfCostAs（BS41-CP04-1）：場の個体の基礎コストを自身のライフ等に置き換える。
+    // costDelta の増減・場からの setTo より先に適用し、合体ブレイヴのコストは通常どおり instBaseCost で加算される
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+            const level = currentLevel(inst).level
+            for (const effect of getCard(inst.cardId).effects) {
+                if (effect.kind !== "selfCostAs") continue
+                if (!entryActive(state, pid, inst, effect, level)) continue
+                noteCoverage(effect, "selfCostAs")
+                if (effect.counter === "ownLife") inst.costAsContinuous = state.players[pid].life
+            }
+        }
     }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
@@ -819,7 +859,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.amount === undefined) return
                         if (effect.targetLevels === "all") {
                             target.levelCostBonusContinuous = (target.levelCostBonusContinuous ?? 0) + effect.amount
-                            if (fromOpponent && effect.amount > 0) target.levelCostBonusFromOpponentContinuous = true
+                            if (fromOpponent && effect.amount > 0) target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
                             return
                         }
                         if (!Array.isArray(effect.targetLevels) || effect.targetLevels.length === 0) {
@@ -833,7 +873,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                                 minMap[lv] = minMap[lv] === undefined ? effect.minCost : Math.max(minMap[lv]!, effect.minCost)
                             }
                         }
-                        if (fromOpponent && effect.amount > 0) target.levelCostBonusFromOpponentContinuous = true
+                        const minLv = getCard(target.cardId).levels[0]?.level
+                        if (fromOpponent && effect.amount > 0 && minLv !== undefined && effect.targetLevels.includes(minLv)) {
+                            target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
+                        }
                     }
                     if (effect.target === "opponentNexusesAll") {
                         // BS15-015吸血令嬢エサルフリーダ：相手のネクサスすべての「Lvコスト」を+amount
@@ -846,7 +889,12 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         continue
                     }
                     const targetPid = effect.target === "opponentAll" ? opponentOf(pid) : pid
-                    for (const spirit of state.players[targetPid].field.spirits) {
+                    const kinds = effect.kinds ?? ["spirit"]
+                    const targets = [
+                        ...(kinds.includes("spirit") ? state.players[targetPid].field.spirits : []),
+                        ...(kinds.includes("ultimate") ? state.players[targetPid].field.ultimates : []),
+                    ]
+                    for (const spirit of targets) {
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
                         // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
@@ -1528,6 +1576,42 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 if (inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
                 if (inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
             }
+        }
+    }
+    // お互いの異魔神ブレイヴのシンボルを0にする制約（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。
+    // スピリット状態・合体中とも判定し、合体中の異魔神は合体先スピリットが1体でも効果を受けないなら0にしない（Q22809〜Q22811）
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        for (const inst of [...field.spirits, ...field.combinedBraves]) {
+            if (!isImajinBrave(inst.cardId)) continue
+            const hosts = inst.braveCombined === true ? hostsOf(state.players[pid], inst) : [inst]
+            let zeroed = false
+            for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+                if (zeroed) break
+                for (const source of effectSources(state, sourcePid)) {
+                    if (zeroed) break
+                    const level = currentLevel(source).level
+                    for (const effect of getCard(source.cardId).effects) {
+                        if (effect.kind !== "globalConstraint" || effect.constraint.type !== "imajinSymbolsZero") continue
+                        if (!entryActive(state, sourcePid, source, effect, level)) continue
+                        if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                        if (effect.turn === "own" && sourcePid !== state.turnPlayer) continue
+                        if (effect.turn === "opponent" && sourcePid === state.turnPlayer) continue
+                        const src = {
+                            pid: sourcePid,
+                            type: getCard(source.cardId).type,
+                            colors: instColors(source),
+                            instanceId: source.instanceId,
+                            cardId: source.cardId,
+                        }
+                        if (!hosts.every((h) => continuousEffectReaches(state, pid, h, src))) continue
+                        noteCoverage(effect, "globalConstraint")
+                        zeroed = true
+                        break
+                    }
+                }
+            }
+            if (zeroed) inst.symbolsZeroContinuous = true
         }
     }
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）

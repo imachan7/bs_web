@@ -102,6 +102,7 @@ export type EffectDef =
           condition?: MagicCondition // 「〜とき、〜する」：使うことはでき、解決の時点で満たさなければこのエントリは発揮しない
           useCondition?: MagicCondition // 「この効果は〜ないと使えない」：使う前に見て、満たさなければ使用できない（解決の時点でも見る。2026-09-26 ユーザー確認）
           requiresSoulCorePayment?: true // 「コストの支払いに[ソウルコア]を使用していたら〜」：ソウルコアを使わない支払いでは何も起きないので、その支払い方では使用できない（BS31-101-2。判定は shared/cost.ts の soulCorePaymentError 1か所。#1138）
+          colorless?: true // このマジックカードの色を無いものとして扱う（BS41-086・Q25536。shared/cost.ts の magicEffectiveColors の1か所だけで読む。軽減やコストの計算には効かない）
       }
     | {
           id: string
@@ -218,6 +219,19 @@ export type EffectDef =
           keyword?: Keyword // 【煌封印】のラベル
           levels: number[] | null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // 効果文のステップ（『自分のアタックステップ』）
+      }
+    | {
+          id: string
+          kind: "soutenCombine" // 【装填】：スピリット状態のこのブレイヴに《煌臨》したとき、煌臨元カードになったこのブレイヴを、重ねたスピリットに合体できる（任意・合体条件要。Q1111〜Q1118。KOURIN.md §7.3）。スピリット状態のこのブレイヴに重ねる許可は kourinOntoGrant（onto:"self"）で別に書く
+          keyword?: Keyword // 【装填】のラベル
+          levels: number[] | null
+      }
+    | {
+          id: string
+          kind: "kourinConditionReplace" // 自分が《煌臨》で cardPick に合うカードを重ねるとき、条件（filter）を condition に書き換えられる（F-W5。BS41-RV007-1 等。KOURIN.md §4.3）。「できる」なので、もとの条件か書き換えた条件のどちらかに合えば重ねられる。重ねる先の種類・[ソウルコア]・重ねるカードの制限はそのまま
+          levels: number[] | null
+          cardPick: CardPick // 重ねるカードへの絞り込み（例：系統「虚神」のスピリットカード）
+          condition: TargetFilter // 書き換え後の《煌臨》条件
       }
     | {
           id: string

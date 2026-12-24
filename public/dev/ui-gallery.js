@@ -706,6 +706,26 @@ const SCENES = [
       if (!all.some((t) => t === "合体")) throw new Error("「合体」が出ない：" + all.join("｜"))
     },
   },
+  // 合体しているブレイヴを直接押して選ぶ（バルムンクショット SD39-014 の「好きなだけ分離」）。ふつうの合体も、左右に合体した異魔神も押せること
+  {
+    id: "bravePick", name: "16j 合体しているブレイヴを選ぶ（ふつうの合体・左右の異魔神）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["SD39-014", GRIP], field: { spirits: [
+        { cardId: "BS27-021", cores: 2, braves: [BRAVE2] },
+        { cardId: "BS27-021", cores: 2, braves: [{ cardId: "BS37-074", slot: "right", sharedKey: "imP" }] },
+        { cardId: "BS27-024", cores: 3, braves: [{ cardId: "BS37-074", slot: "left", sharedKey: "imP" }] },
+      ], nexuses: [] } }), opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await play(c, "SD39-014", "使用")
+      await pressOpt(c.A, "この支払いで確定", 900)
+      await clickSel(c.A, "#opp-spirits .card.targetable", 1200)
+      const picks = [...c.A.querySelectorAll("#my-spirits .targetable")].filter(vis)
+      c.notes.push(`押せるブレイヴ: ${picks.length}（2になるはず）`)
+      if (picks.length !== 2) throw new Error(`押せるブレイヴが ${picks.length}`)
+    },
+  },
   // 相手のアタックをブロックせずライフが減り、自分の伏せた烈光閃刃（【バースト：自分のライフ減少後】）が発動する。PC は左に大きくカードが出る
   {
     id: "burstFire", name: "15b バースト発動（相手のアタックでライフ減少）", turn: "opp", phase: "attack",
@@ -3196,6 +3216,10 @@ const SCENES = [
       }
     },
   },
+  { id: "kourinPickMixed", name: "36a 効果で煌臨するカードを手札・トラッシュから選ぶ", turn: "me", phase: "attack", board: () => ({ me: base({reserve:4,soulCore:"reserve",hand:["BS41-RV002", "BS41-RV004"],trashCards:["BS41-RV004", "BS41-RV006", "BS41-RV008"],field:{spirits:[{cardId:"BS41-021",cores:4},{cardId:FILL[0],cores:2}],nexuses:[]}}), opp: base({}) }), run: async (c) => { const own=async(id)=>{ if (isMobile(c)) { await clickSel(c.A, `#my-spirits .card[data-card-id="${id}"]`); await sleep(600) } else { await clickSel(c.A, `#my-spirits .card[data-card-id="${id}"]`,1200) } }; await own("BS41-021"); await pressOpt(c.A,"発動する",1300) } },
+  { id: "declareFamily", name: "36b 系統を1つ指定する（煌転装）", turn: "opp", phase: "attack", board: () => ({ me: base({reserve:6,soulCore:"reserve",hand:["SD39-X01"],deck:[GRIP,"SD39-010",GRIP,GRIP],field:{spirits:[{cardId:"SD39-009",cores:3},{cardId:FILL[0],cores:2}],nexuses:[]}}), opp: base({}) }), run: async (c) => { await clickSel(c.B,"#my-spirits .card.clickable",1200); await clickSel(c.A,`#hand .card[data-card-id="SD39-X01"]`); if(isMobile(c)) await press(c.A,"煌臨"); await clickSel(c.A,`#my-spirits .card[data-card-id="SD39-009"].targetable`,1500) } },
+  { id: "declareFamilyMore", name: "36d 系統の指定で「ほかの候補から選ぶ」を開く", turn: "opp", phase: "attack", board: () => ({ me: base({reserve:6,soulCore:"reserve",hand:["SD39-X01"],deck:[GRIP,"SD39-010",GRIP,GRIP],field:{spirits:[{cardId:"SD39-009",cores:3},{cardId:FILL[0],cores:2}],nexuses:[]}}), opp: base({}) }), run: async (c) => { await clickSel(c.B,"#my-spirits .card.clickable",1200); await clickSel(c.A,`#hand .card[data-card-id="SD39-X01"]`); if(isMobile(c)) await press(c.A,"煌臨"); await clickSel(c.A,`#my-spirits .card[data-card-id="SD39-009"].targetable`,1500); await press(c.A,"ほかの候補から選ぶ",700); const q=c.A.querySelector("#choice-options .choice-filter-input"); q.value="龍"; q.dispatchEvent(new (c.A.defaultView.Event)("input",{bubbles:true})); await sleep(500) } },
+  { id: "originPickTrash", name: "36c トラッシュから煌臨元カードを選ぶ", turn: "opp", phase: "attack", board: () => ({ me: base({reserve:6,soulCore:"reserve",hand:["BS41-023"],trashCards:["BS41-023","BS40-024","BS40-019","BS40-023",GRIP],field:{spirits:[{cardId:"BS41-018",cores:3},{cardId:"BS41-022",cores:3},{cardId:FILL[0],cores:2}],nexuses:[]}}), opp: base({}) }), run: async (c) => { await clickSel(c.B,"#my-spirits .card.clickable",1200); await clickSel(c.A,`#hand .card[data-card-id="BS41-023"]`); if(isMobile(c)) await press(c.A,"煌臨"); await clickSel(c.A,`#my-spirits .card.targetable`,1500); await pressOpt(c.A,"発動する",1300) } },
   {
     id: "deckShelfRow", name: "27 デッキビルダー：保存・読み込みボタンの1行配置と折り返し",
     board: standby,

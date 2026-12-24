@@ -296,10 +296,12 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     if (a.cause === "effect" && a.from === "trash" && trashFrozen(board, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
 
     if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
+        const isBurst = a.viaBurstAction === true || effectSource?.burst === true
         for (const p of both) {
             for (const { effect } of globalConstraintsOf(board, p, "noFreeSummonByEffect", true)) {
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (!effect.constraint.kinds.includes(card.type)) continue
+                if (effect.constraint.burst === "allowed" && isBurst) continue
                 noteCoverage(effect, "globalConstraint")
                 return card.type === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"
             }
@@ -314,6 +316,18 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     // コストで絞る召喚禁止（BS33-004-1）。通常・効果・バーストを問わず、現在のコストで判定する
     const byCost = cantSummonByCostDenial(board, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" ? a.from : "other", a.currentCost)
     if (byCost) return byCost
+
+    // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
+    for (const p of both) {
+        for (const { effect } of globalConstraintsOf(board, p, "cantSummonPick", true)) {
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
+            if (effect.constraint.side === "opponent" && p === a.pid) continue
+            if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, board, a.pid)) continue
+            noteCoverage(effect, "globalConstraint")
+            return "効果により、このカードは召喚できません"
+        }
+    }
 
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
     const combinesDirectly = a.braveTargetInstanceId !== undefined || (a.mayCombine === true && card.type === "brave" && braveCombineCandidates(board, a.pid, a.cardId).length > 0)
@@ -415,7 +429,7 @@ export function summonFromHandFreeCandidateMatches(
         if (!cardHasFamily(board, owner, candidate, selfFamily)) return false
     }
     if (action.familyFilter !== undefined && !cardHasFamily(board, owner, candidate, action.familyFilter)) return false
-    const candidateCost = zone === "hand" ? zoneCardCostAs(board, owner, candidate, "hand") ?? candidate.cost : candidate.cost
+    const candidateCost = zone === "hand" || zone === "trash" ? zoneCardCostAs(board, owner, candidate, zone) ?? candidate.cost : candidate.cost
     if (action.costFilter !== undefined) {
         const costFilter = action.costFilter
         const ok = (cost: number): boolean => (typeof costFilter === "number" ? cost === costFilter : matchesCostFilter(cost, costFilter))

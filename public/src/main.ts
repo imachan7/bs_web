@@ -1,6 +1,7 @@
 // サーバー通信、ユーザー操作の受付、状態購読
 import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/type"
 import { master, registerDebugCards, render, setCardDb, showToast, showWaiting, hideWaiting, toggleOrderPick, takeOrderPicks, type UiState } from "./renderer"
+import { matchesChoiceFilter } from "./ui/choiceList"
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, preloadCardArt, preserveImages } from "./cardArt"
@@ -133,7 +134,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, kourinSelect: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, kourinSelect: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, choiceMoreKey: null, choiceMoreOpen: false, choiceFilter: "", coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 type TrashTab = "mine" | "opp" | "myExcluded" | "oppExcluded"
 let activeTrashTab: TrashTab = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
@@ -1210,6 +1211,12 @@ async function init(): Promise<void> {
             rerender()
             return
         }
+        // 左右合体の異魔神ブリッジは data-instance-id を持たない。選択候補のときだけブレイヴ個体として渡す
+        const bridge = closestData(e, "data-brave-instance-id")
+        if (bridge && view?.pendingChoice?.candidates.includes(String(bridge.dataset.braveInstanceId))) {
+            onMySpiritClick(String(bridge.dataset.braveInstanceId))
+            return
+        }
         const el = closestData(e, "data-instance-id")
         if (el) onMySpiritClick(String(el.dataset.instanceId))
     })
@@ -1391,8 +1398,26 @@ async function init(): Promise<void> {
     })
     byId("btn-skip-choice").addEventListener("click", () => {
         ui.stepper = null
+        ui.choiceMoreKey = null
+        ui.choiceMoreOpen = false
+        ui.choiceFilter = ""
         ui.paying = null
         send({ type: "resolveChoice" })
+    })
+    byId("choice-options").addEventListener("input", (e) => {
+        const input = (e.target as HTMLElement).closest<HTMLInputElement>("input[data-choice-filter]")
+        if (!input) return
+        ui.choiceFilter = input.value
+        const list = byId("choice-options").querySelector<HTMLElement>("[data-choice-filter-list]")
+        if (!list) return
+        let shown = 0
+        for (const btn of list.querySelectorAll<HTMLButtonElement>("button[data-option]")) {
+            const match = matchesChoiceFilter(btn.dataset.option ?? "", ui.choiceFilter)
+            btn.hidden = !match
+            if (match) shown++
+        }
+        const empty = list.querySelector<HTMLElement>(".choice-filter-empty")
+        if (empty) empty.hidden = shown > 0
     })
     byId("choice-options").addEventListener("click", onPayStageClick)
     byId("choice-options").addEventListener("click", (e) => {
@@ -1479,8 +1504,19 @@ async function init(): Promise<void> {
         // 支払いのシートの中の「召喚しない」（#745）。外の「選ばない」と同じく、選択待ちを断る
         if (closestData(e, "data-skip-choice")) {
             ui.stepper = null
+            ui.choiceMoreKey = null
+            ui.choiceMoreOpen = false
+            ui.choiceFilter = ""
             ui.paying = null
             send({ type: "resolveChoice" })
+            return
+        }
+        // 候補が多い選択肢（PendingChoice.leadOptions）の「ほかの候補から選ぶ」／「戻る」
+        const moreEl = closestData(e, "data-choice-more")
+        if (moreEl) {
+            ui.choiceMoreOpen = moreEl.dataset.choiceMore === "open"
+            ui.choiceFilter = ""
+            rerender()
             return
         }
         // 増減式の選択（PendingChoice.stepper）の −／＋。表示を1つ動かして描き直すだけで、
@@ -1496,6 +1532,9 @@ async function init(): Promise<void> {
         const optionEl = closestData(e, "data-option")
         if (optionEl) {
             ui.stepper = null
+            ui.choiceMoreKey = null
+            ui.choiceMoreOpen = false
+            ui.choiceFilter = ""
             const option = String(optionEl.dataset.option)
             // 「ブレイヴを残す」（BRAVE.md §6.3）は、置くコアをフィールドからも選べるので支払いモードへ入る。
             // そのまま確定すればリザーブから払われる

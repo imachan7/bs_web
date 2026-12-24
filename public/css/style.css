@@ -1423,7 +1423,7 @@ button:active {
 
 /* 選べるカードは、カードの外側に少し離した水色の輪を明滅させる。選んだものは白い輪で止める。
    赤・緑の枠だと同じ色のカードの枠と見分けにくかった（2026-11-25 ユーザー指摘）。色だけでなく、離れた輪と明滅で区別する */
-.card.targetable, .spirit-zone .card.targetable {
+.card.targetable, .spirit-zone .card.targetable, .brave-combined.targetable {
     outline: 3px solid var(--target, #22d3ee);
     outline-offset: 2px;
     box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
@@ -2727,6 +2727,10 @@ button:active {
 #choice-options .trigger-order-owner.is-opp {
     background: #7A8680;
 }
+#choice-options .trigger-order-name > .trigger-order-owner:last-child:not(:first-child) {
+    margin-right: 0;
+    margin-left: 6px;
+}
 #choice-options .trigger-order-target {
     font-size: 12.5px;
     font-weight: 800;
@@ -2740,6 +2744,63 @@ button:active {
     /* 効果文は長くなりうるので4行ぶんの高さでスクロールさせる */
     max-height: 5.6em;
     overflow-y: auto;
+}
+
+/* ---- 候補が多い選択肢（leadOptions・カード選択）：一覧だけを縦スクロールし、検索欄と下端ボタンは常時表示 ---- */
+#choice-options.has-choice-scroll:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+}
+#choice-options .choice-scroll-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+#choice-options .choice-scroll-list.is-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    align-content: start;
+}
+#choice-options .choice-scroll-list.is-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#choice-options .choice-scroll-list.is-cards > button {
+    flex: none; /* 縮むと札どうしが重なる（スマホで5枚のとき） */
+    width: 100%;
+    box-sizing: border-box;
+}
+#choice-options .choice-filter-input {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border-radius: 4px;
+    border: 1px solid #555;
+    background: rgba(15, 18, 24, 0.92);
+    color: var(--text-main);
+    font-size: 13px;
+}
+#choice-options .choice-filter-empty {
+    grid-column: 1 / -1;
+    padding: 12px 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+}
+#choice-options .choice-footer {
+    flex: none;
+    display: flex;
+    gap: 6px;
+}
+#choice-options .choice-footer > button {
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 /* ---- 増減式の選択（PendingChoice.stepper） ----

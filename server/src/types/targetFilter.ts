@@ -12,6 +12,7 @@ import { Color, FamilyFilter, EffectCounter, TriggerEvent, Keyword } from "../ty
 // （cards.json は無変更のまま。個別フィールドの削除は第2段階の別タスク）。
 export interface TargetFilter {
     maxBp?: number | "selfBp" | "subjectBp" // 実効BPがこれ以下。"selfBp"=発生源の実効BP以下（BS04七龍帝の玉座Lv2）。"subjectBp"=イベント主体の実効BP以下（fieldEvent の action の filter 専用。BS20-X03鳥武神シシグイ＝「アタックしたスピリットのBP以下の相手」）
+    bpIgnoresBraves?: true // maxBp と比べるとき、合体しているブレイヴの「BP+」を除いた BP で見る（BS41-X01-2）。上限は maxBp に書く（上限を引き上げる効果がそのまま掛かる）
     minBp?: number | "selfBp" // 実効BPがこれ以上。"selfBp"=発生源の実効BP以上（BS05火龍王ボルケノス：BP7000以上）
     orMinBp?: number // maxBp と併用：実効BPが maxBp 以下、または orMinBp 以上（26RBS02-045「5000以下か8000以上」）
     exactBp?: "selfBp" // 発生源と実効BPが同じものだけ（BS01プテラトマホーク）
@@ -53,6 +54,7 @@ export interface TargetFilter {
     imajinOnly?: true // 異魔神ブレイヴだけ（braveKind＝isImajinBrave で判定。系統を書き換えられても維持される。Q29235・BS38-RVX06）
     maxCores?: number // 実際に置かれているコア数がこれ以下（cores＝完全一致とは別軸。BS03水龍王リヴァイア：コアが3個以下）
     uncombined?: true // **合体していない**スピリットだけ（instIsCombined が false。BS11-X04 宝瓶神機アクア・エリシオン＝リフレッシュステップで1体しか回復できない対象）
+    heavyRested?: true // 重疲労状態
     notHeavyRested?: true // 重疲労状態ではない
     notAttacking?: true // 現在のバトルのアタッカーではない
     notBlocking?: true // 現在のバトルのブロッカーではない（バトル外では全員が該当）

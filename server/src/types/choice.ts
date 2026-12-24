@@ -130,7 +130,7 @@ export type DeclaredBurst = {
 // 相手視点では effectCostPay ごとマスクする（view.ts）
 export type CostPayDecline = {
     revertOnce?: { instanceId: string; effectId: string } // 「ターンに1回」の消費（pay の onceRevert）
-    kyoshu?: { instanceId: string; used: number } // 【強襲】の使用回数を支払い待ち前の値へ戻す
+    kyoshu?: { instanceId: string; used: number; keyword?: "kyoshu" | "daikyoshu" } // 【強襲】/【大強襲】の使用回数を支払い待ち前の値へ戻す
     assistNexusInstanceId?: string // 肩代わりで疲労させたネクサスを回復状態へ戻す
     restoreSummonEffectInstanceId?: string // markSummonEffectResolved で付けた resolved を外す発生源
     magicReturn?: {
@@ -163,6 +163,8 @@ export interface PendingChoice {
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
     options?: string[] // kind:"option" のとき選択肢ラベル一覧（表示ラベル＝そのまま値として使う）
+    leadOptions?: number // kind:"option" で候補が多いとき、最初に出す先頭の件数（残りは「ほかの候補から選ぶ」で絞り込み一覧に切り替える）。相手視点ではマスクする
+    optionCards?: { cardId: string; zone: "hand" | "trash" | "tegamoto" }[] // kind:"option" で置き場つきカード選択のとき、options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
     cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
     cardOwner?: PlayerId // kind:"card" のとき必須：ゾーンの持ち主（今回は常に pid 自身のゾーン＝pidと同値）
     cardIndices?: number[] // kind:"card" のとき必須：cardZone配列内の選択可能インデックス
@@ -207,6 +209,7 @@ export interface PendingChoice {
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
+        accel?: { effectId: string; magicUseId: string; summonInsteadOfTegamoto?: true; repeatSourceId?: string } // 【アクセル】使用への割り込み無効化（BS41-RV008-3。Q6617）
     }
     actionTaxNegate?: {
         // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち。action は解決しない（N4）
@@ -268,12 +271,23 @@ export interface PendingChoice {
         sourceInstanceId: string
         context?: DestroyContext
         costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; kourinOriginKey?: string }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
+        pickedCardIndices?: number[] // trashCardsToHand（count: number）・handDiscardMany で複数枚選ぶ途中の選択済みインデックス
     }
     reviveDestination?: {
         // 復活で手札に入ったカードの行き先の選択（action は解決しない）。options は["手札に残す","デッキの上に置く"]
         pid: PlayerId
         cardId: string
         bounceRedirect?: true // 手札を選ぶと opponentBounceToDeckBottom でデッキの下へ戻る（場を離れる前に判定して運ぶ）
+    }
+    bounceStayChoice?: {
+        // 手札・デッキに戻る予定の個体を、任意の reviveOnDestroy（alsoOnReturn＋optional）で残すかの確認（action は解決しない）
+        pid: PlayerId
+        instanceId: string
+        sourceInstanceId: string
+        sourceCardId: string
+        effectId: string
+        declined: string[] // この回の戻しで既に断った `${instanceId}:${sourceInstanceId}:${effectId}`
+        order?: string[]
     }
     bounceRedirectChoice?: {
         // 手札に戻る予定の個体をコスト支払い等でデッキの上/下へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）
@@ -740,6 +754,8 @@ export type ResumeFrame =
           treatOwnLifeAs?: number // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1。バースト自身のフレームだけ）
           burstTrackId?: string // 起導で発動したバースト効果の追跡 id（バースト自身のフレームだけ）
           clearBurstTrackId?: string // 起導の then フレームに付け、解決後・空振り時に state.kidoBurstRemovedCounts[id] を消す（BSC21-X01-2）
+          usedVia?: string // 割り込み再開時に元の使用経路（"burst" 等）を引き継ぐ
+          millInterruptChecked?: true // magicBeforeOpponentMill の確認を済ませた再開フレーム（同じ効果で二重に聞かない）
       }
     | {
           // 宣言のあとのバースト判定（アタック後バースト等。TIMING_CHART ＞１-3）。同時発揮の列が選択待ちで中断しても、
@@ -871,10 +887,11 @@ export type ResumeFrame =
           order?: string[] // 移す順（instanceId）。好きな順番でデッキに戻す効果
       }
     | {
-          // デッキの下へ振り替わった複数体の順番を聞く時点で別の選択待ちが立っていたときの続き。
-          // その答えの後に flushBounces を呼び直し、順番選択から始める（確定規則285行目）
+          // デッキの下へ振り替わった複数体の順番や、戻し時の任意残留を聞く時点で別の選択待ちが立っていたときの続き。
+          // その答えの後に flushBounces を呼び直す（確定規則285行目）
           kind: "bounceRedirectFlush"
           order?: string[] // 既に決まっている移す順（instanceId）
+          declined?: string[] // この回の戻しで既に断った任意残留の鍵
       }
     | {
           // ネクサスの破壊処理（＞６）の続き。誘発が中断したときに、

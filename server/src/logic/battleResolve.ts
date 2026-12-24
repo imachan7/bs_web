@@ -131,16 +131,32 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
         return
     }
 
-    // 相手によって自分のライフが減るときの置換ガード（BS35-X04：デッキ上6枚破棄でライフ減らない。Q5832）
-    if (defender.life > 0) {
-        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker)
+    settleAttackLifeDamage(state, attackerPid, attacker)
+}
+
+// 持ち主が使える守り方を聞いてから、アタックのぶんライフを減らす。
+// 手札のマジックを使ったら（BS41-091）、減る数と残りの守り方が変わるので、ここから聞き直す
+function settleAttackLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, guardsAsked = false): void {
+    const defenderPid = opponentOf(attackerPid)
+    const defender = state.players[defenderPid]
+    const limit = lifeDamageLimit(state, defenderPid, attacker)
+    if (limit.max === 0) {
+        log(state, `${defender.name}は${getCard(attacker.cardId).name}のアタックによるライフダメージを受けなかった（効果）。`)
+        finishUnblockedBattle(state, attackerPid, attacker)
+        return
+    }
+    if (!guardsAsked && defender.life > 0) {
+        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker, attackPlannedDamage(state, attackerPid, attacker, limit.max))
         if (guard === "asked") return
         if (guard === "guarded") {
             finishUnblockedBattle(state, attackerPid, attacker)
             return
         }
+        if (guard === "usedMagic") {
+            afterAttackGuardMagic(state, attackerPid, attacker)
+            return
+        }
     }
-
     // 持ち主の任意で、通常のライフ減少の代わりにコアを動かす（BS17-051・X06）。確認や解決が済んだら settle で続きを行う
     const replace = startLifeDamageReplace(state, attackerPid, attacker)
     if (replace) {
@@ -150,6 +166,23 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
     applyNormalLifeDamage(state, attackerPid, attacker, limit.max)
 }
 
+// マジックの解決が選択待ちで止まったら、その後に聞き直す
+function afterAttackGuardMagic(state: GameState, attackerPid: PlayerId, attacker: CardInstance): void {
+    if (state.winner) return
+    if (state.pendingChoice === null) {
+        settleAttackLifeDamage(state, attackerPid, attacker)
+        return
+    }
+    pushResumeFrames(state, [
+        { kind: "action", actorPid: attackerPid, selfInstanceId: null, action: { type: "applyAttackLifeDamageGuardInternal", attackerPid, attackerInstanceId: attacker.instanceId, askAgain: true } },
+    ])
+}
+
+function attackPlannedDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, max: number): number {
+    const bonus = activeConstraints(state, attackerPid, attacker).reduce((n, c) => n + (c.type === "lifeDamageBonus" && (!c.ifOwnEffectVanishedOpponentSpirit || state.oppSpiritRemovedByEffectThisTurn?.[attackerPid]?.includes("vanish")) && (!c.ifOwnTrashAtLeast || state.players[attackerPid].trashCards.filter((id) => matchesPick(id, c.ifOwnTrashAtLeast!.pick)).length >= c.ifOwnTrashAtLeast.count) ? c.amount : 0), 0)
+    return Math.min(instanceSymbolCount(attacker) + bonus, max)
+}
+
 function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, max: number): void {
     const defenderPid = opponentOf(attackerPid)
     const defender = state.players[defenderPid]
@@ -157,8 +190,7 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     // ライフのコアは通常リザーブへ、ただしアタッカーが lifeDamageToVoid をレベル有効で持つ場合はボイドへ（スライミーLv3）
     // ダメージはアタッカーのシンボル数。**上限があればそこで切り下げる**
     //（ブリザードウォール＝1しか減らない）。ライフの残りも超えられない
-    const bonus = activeConstraints(state, attackerPid, attacker).reduce((n, c) => n + (c.type === "lifeDamageBonus" && (!c.ifOwnEffectVanishedOpponentSpirit || state.oppSpiritRemovedByEffectThisTurn?.[attackerPid]?.includes("vanish")) && (!c.ifOwnTrashAtLeast || state.players[attackerPid].trashCards.filter((id) => matchesPick(id, c.ifOwnTrashAtLeast!.pick)).length >= c.ifOwnTrashAtLeast.count) ? c.amount : 0), 0)
-    const damage = Math.min(instanceSymbolCount(attacker) + bonus, max)
+    const damage = attackPlannedDamage(state, attackerPid, attacker, max)
     const want = Math.min(damage, defender.life)
     const timedTo = timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
     const toVoid = lifeCoresRedirectToVoid(state, defenderPid, { pid: attackerPid, inst: attacker }) || timedTo === "void"
@@ -255,17 +287,15 @@ export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAtta
         return
     }
     const defenderPid = opponentOf(action.attackerPid)
-    if (resolveAttackLifeDamageGuardChoice(ctx.state, defenderPid, ctx.chosenOption)) {
-        finishUnblockedBattle(ctx.state, action.attackerPid, attacker)
+    if (action.askAgain === true) {
+        settleAttackLifeDamage(ctx.state, action.attackerPid, attacker)
         return
     }
-    const limit = lifeDamageLimit(ctx.state, defenderPid, attacker)
-    const replace = startLifeDamageReplace(ctx.state, action.attackerPid, attacker)
-    if (replace) {
-        if (replace.immediate) resumeLifeDamageResolution(ctx.state, replace.frame)
-        return
-    }
-    applyNormalLifeDamage(ctx.state, action.attackerPid, attacker, limit.max)
+    const plannedLoss = attackPlannedDamage(ctx.state, action.attackerPid, attacker, lifeDamageLimit(ctx.state, defenderPid, attacker).max)
+    const res = resolveAttackLifeDamageGuardChoice(ctx.state, defenderPid, ctx.chosenOption, plannedLoss)
+    if (res === "guarded") finishUnblockedBattle(ctx.state, action.attackerPid, attacker)
+    else if (res === "usedMagic") afterAttackGuardMagic(ctx.state, action.attackerPid, attacker)
+    else settleAttackLifeDamage(ctx.state, action.attackerPid, attacker, true)
 }
 
 // ライフが dealt だけ減ったあとの共通処理（通常のライフ減少・置換のどちらも通る）
@@ -444,14 +474,19 @@ function destroyMarkedAtBattleEnd(state: GameState): void {
 // driveLifeDamageResolution の step5以降を流用する（『バトル終了時』誘発→atBattleEnd の予約→印の破壊と【光芒】→片付け。
 // 選択待ちが入っても続きが動くようにフレームで回す）
 function finishUnblockedBattle(state: GameState, attackerPid: PlayerId, attacker: CardInstance): void {
-    driveLifeDamageResolution(state, {
+    const frame: LifeDamageResolveFrame = {
         kind: "lifeDamageResolve",
         step: 5,
         attackerPid,
         attackerSnapshot: { ...attacker },
         dealt: 0,
         lifeTriggers: false,
-    })
+    }
+    if (state.pendingChoice !== null) {
+        pushResumeFrames(state, [frame])
+        return
+    }
+    driveLifeDamageResolution(state, frame)
 }
 
 // 指定アタック（canDirectAttack）で指定された相手スピリットを、正規のブロック宣言として

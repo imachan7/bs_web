@@ -12,6 +12,7 @@ import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
+import { setKyoshuUsed } from "./keywords/kyoshu"
 import { resolveAttackDeclared } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
@@ -23,10 +24,12 @@ import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTu
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations } from "./removal"
 import { flushBounces, flushBouncesAfterOrder } from "./bounce"
 import { applyBounceRedirectChoice } from "./bounceRedirectChoice"
+import { applyBounceStayChoice } from "./bounceStayChoice"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
-import { applyFushiSummon, applyNexusReviveConfirm, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
+import { applyFushiSummon, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
+import { applyNexusReviveConfirm } from "./nexusRevive"
 import {
     summonFreeFromTrashIndex,
     continueBurstActivation,
@@ -107,7 +110,7 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
     }
     if (decline.kyoshu) {
         const inst = findInstanceAnywhere(state, decline.kyoshu.instanceId)
-        if (inst) inst.kyoshuUsed = { turn: state.turn, count: decline.kyoshu.used }
+        if (inst) setKyoshuUsed(state, inst, decline.kyoshu.keyword ?? "kyoshu", decline.kyoshu.used)
     }
     if (decline.assistNexusInstanceId) {
         const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === decline.assistNexusInstanceId)
@@ -504,6 +507,14 @@ function resolveChoiceInner(
         } else {
             log(state, `${getCard(info.cardId).name}：トラッシュから召喚しなかった。`)
         }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 戻し待機中の任意の「フィールドに残る」（alsoOnReturn＋optional）の確認。action は解決しない
+    if (pending.bounceStayChoice) {
+        const err = applyBounceStayChoice(state, pending, option, flushBounces)
+        if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -1417,13 +1428,16 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         undefined,
         undefined,
         frame.sourceInstanceId,
-        undefined,
+        frame.usedVia,
         frame.paidWithSoulCore,
         frame.soulCoreAtLeave,
         undefined,
         frame.treatOwnLifeAs,
         undefined,
         frame.burstTrackId,
+        undefined,
+        undefined,
+        frame.millInterruptChecked,
     )
     if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
         delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]
@@ -1521,8 +1535,8 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
             continue
         }
         if (frame.kind === "bounceRedirectFlush") {
-            // 別の選択待ちの答えが終わった。振り替え分の順番選択から戻す待機を流し直す
-            flushBounces(state, frame.order)
+            // 別の選択待ちの答えが終わった。任意残留・振り替え分の順番選択から戻す待機を流し直す
+            flushBounces(state, frame.order, frame.declined)
             continue
         }
         if (frame.kind === "battleResolve") {

@@ -101,7 +101,8 @@ export function matchesTarget(
     if (!filterKinds(filter, ownerPid).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
     if (filter.maxBp !== undefined) {
         const limit = resolveBpBound(board, filter.maxBp, selfInstanceId)
-        if (limit === undefined || (effectiveBp(board, ownerPid, inst) > limit && !(filter.orMinBp !== undefined && effectiveBp(board, ownerPid, inst) >= filter.orMinBp))) return false
+        const bp = effectiveBp(board, ownerPid, inst, filter.bpIgnoresBraves ? { ignoreBraveBp: true } : undefined)
+        if (limit === undefined || (bp > limit && !(filter.orMinBp !== undefined && bp >= filter.orMinBp))) return false
     }
     if (filter.minBp !== undefined) {
         const limit = resolveBpBound(board, filter.minBp, selfInstanceId)
@@ -268,6 +269,7 @@ export function matchesTarget(
     if (filter.nameExcludes !== undefined && filter.nameExcludes.some((n) => cardNameIs(inst, n))) return false
     // 「アタックしている」（BS07桜の妖精オウカ）：現在のバトルのアタッカーだけ。バトル外では対象なし
     if (filter.attackingOnly && board.battle?.attackerInstanceId !== inst.instanceId) return false
+    if (filter.heavyRested && !inst.heavyRested) return false
     if (filter.notHeavyRested && inst.heavyRested) return false
     if (filter.notAttacking && board.battle?.attackerInstanceId === inst.instanceId) return false
     if (filter.notBlocking && battleBlockerIds(board.battle).includes(inst.instanceId)) return false

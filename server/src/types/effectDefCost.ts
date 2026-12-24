@@ -215,6 +215,7 @@ export type EffectDefCost =
           // Lv1のコストも上がるので、コアが足りなくなった個体は維持コア割れで消滅する（2026-08-14確認。BS09-017蛇凰神バァラル）
           levels: number[] | null
           target: "opponentAll" | "ownAll" | "opponentNexusesAll" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて
+          kinds?: ("spirit" | "ultimate")[] // 対象の種類（省くと ["spirit"]。target が opponentNexusesAll のときは無視。BS41-RV004-4 は ["spirit", "ultimate"]）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
           color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
           costIn?: number[] // 対象をこのコストのスピリットに限る（BS32-X02-2 の 0/2/4/7）。場の個体は instAllCosts、召喚・配置で置くコア数は印刷コストで見る（述語は shared/rules/summonLevelCost.ts の levelCostModCostIn 1か所）
@@ -353,6 +354,12 @@ export type EffectDefCost =
           levels: null // 使用コストの性質でレベルの概念が無いため常にnull
           color: Color // 「自分の◯シンボル」の色
           symbolAs?: { family: string; color: Color } // 指定系統を持つ自分のスピリット/ネクサスのシンボルを color としても数える（このマジックをソウルマジックで使用できるかの判定のときだけ。26RDB01-060）
+      }
+    | {
+          id: string
+          kind: "selfCostAs" // 手札・場・トラッシュ・デッキ/オープン・手元・バーストの全ゾーンで、このカード自身のコストを counter の値として扱う（BS41-CP04-1）。合体時のブレイヴのコスト加算は通常どおり
+          levels: null
+          counter: "ownLife"
       }
     | {
           id: string

@@ -5,7 +5,7 @@ import type { MonthDay } from "../../../shared/rules/dateRange"
 import { PlayerId, Phase, Color, CardType, Keyword, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, KourinThisTurnRecord, SummonThisTurnRecord } from "../type"
 
 // 合体スピリットが場を離れたとき、残さないブレイヴの行き先（合体していたスピリットと同じ領域）
-export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom"
+export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom" | { kind: "kourinOrigin"; hostInstanceId: string }
 
 // ゲーム全体の状態（サーバーで一元管理）
 export interface GameState {
@@ -188,7 +188,7 @@ export interface GameState {
     // **答えが返るまでエントリを消さない**ので、確認が別の中断に上書きされても保険の flush で拾い直せる
     // dest＝残さないときの行き先（合体していたスピリットと同じ領域。省略はトラッシュ。BRAVE.md §6.3.2）。picked＝持ち主が「これから決める」と選んだ項目
     // 使用中のマジック（効果と派生効果を解決し終えるまで、手札にもトラッシュにも無い。logic/magic/inUse.ts）。dest＝トラッシュ以外の行き先。id＝各使用の一意ID（同名2連発や割り込み使用を取り違えないため）。fieldInstanceId＝場に置かれたマジックの個体ID
-    magicsInUse?: { id: string; pid: PlayerId; cardId: string; dest?: "hand" | "field" | "tegamoto" | "summoned"; fieldInstanceId?: string }[]
+    magicsInUse?: { id: string; pid: PlayerId; cardId: string; dest?: "hand" | "field" | "tegamoto" | "summoned" | "deckBottom"; fieldInstanceId?: string }[]
     pendingBraveKeeps?: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; forced?: true; noKeep?: true; dest?: BraveLeaveDest; picked?: true; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] }[]
     // 破壊されたスピリットのコアの行き先待ち（destroyedCoresToSelf。BS20-X01）。ブレイヴを残す確認より先に決着させる。
     // options＝行き先の instanceId か "trash"/"void"/"reserve"。chooser＝選ぶプレイヤー（候補のみなら持ち主、トラッシュ/ボイド行きとの衝突ならターンプレイヤー）
@@ -260,6 +260,8 @@ export interface GameState {
     lastDestroyedLevel?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた個体の破壊直前のLv合計（logic/record.ts）
     lastDrawn?: Record<string, number> // 枠ごとの直前のドローで引いた枚数（logic/record.ts）
     lastTargets?: Record<string, string[]>
+    lastSummoned?: Record<string, string[]> // 枠ごとの直前に効果で召喚した個体の instanceId（logic/record.ts。kourinByEffect target:"lastSummoned" が読む。BS41-CP08）
+    deferredMilled?: Record<string, { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] }> // 枠ごとの、deferMilledTriggers で後回しにした『デッキから破棄されたとき』の対象（logic/record.ts。resolveDeferredMilled が読んで消す）
     enemyExhaustNotifiedPid?: PlayerId // opponentSpiritExhaustedByOwnSpiritEffect をその効果の持ち主についてすでに発火したか（効果1回の解決につき1回の印。選択待ちをまたいでも1回に数えるため ActionCtx でなく state に置く。一番外側の効果を解決し終えた時点で消す）
     coresEmptiedNotifiedPid?: PlayerId // opponentSpiritCoresEmptied の同じ印
     effectDrawnByUse?: { drawnByEffect: Record<string, Partial<Record<PlayerId, number>>> } // 効果の発揮ごとに各プレイヤーが引いた枚数（effectId ごと。opponentEffectDrawCap・BS29-068 の上限判定用。派生効果は別の effectId で数えるので、別の発揮のドローは混ざらない。一番外側の効果を解決し終えた時点でその効果の分を消す。バースト効果の分は burstFinish が読んでから消す。バースト→thenPay の合算は payMagicCostThenResolve が drawnSeed で引き継ぐ）

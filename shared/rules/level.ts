@@ -901,11 +901,12 @@ export function braveLevelOf(host: CardInstance, brave: CardInstance): number {
 
 // 合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、
 // braveComposite（レベルに依らない値のキャッシュ）には入れず、ここで都度引く
-export function braveBpBonus(board: Board, player: BoardPlayer, host: CardInstance): number {
+export function braveBpBonus(board: Board, player: BoardPlayer, host: CardInstance, excludeBraveIds?: readonly string[]): number {
     // BS14-090勇壮なる船上都市：両陣営の合体スピリットすべての「合体時BP+」を0にする
     if (braveBpBonusZeroFor(board, battlerOwnerOf(board, host))) return 0
     let total = 0
     for (const brave of bravesOf(player, host)) {
+        if (excludeBraveIds?.includes(brave.instanceId)) continue
         // braveCombined が載っていれば currentLevel が合体状態のレベル表を引く（instLevels）。
         // まだ載っていない（refreshLevelAsOverrides 前）ときのために braveLevelOf でも引けるようにしておく
         if (brave.braveCombined === true) {

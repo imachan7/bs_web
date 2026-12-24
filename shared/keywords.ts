@@ -62,6 +62,10 @@ export const KEYWORD_REGISTRY = {
     clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
     // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
     daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
+    // BS41-X06。挙動は triggered（onKourin）の moveKourinOrigin（field nexus→spread kourinOrigin）＋destroy
+    daikoukai: { label: "大煌海", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサスを煌臨元に追加し破壊", color: "#2F80C7", style: "awaken" } },
+    // BS41-CP09。【強襲】とは別枠（KEYWORD_INCLUDES に入れない）。回数上限・使用回数も【強襲】と別に数える
+    daikyoshu: { label: "大強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復・5枚破棄", color: "#D9662F", style: "assault" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
     dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
     // 挙動は globalConstraint（battleLockWhileBattling lock:"handCards"、braveBothSlots 神皇）と CP01 の consecutiveAttack。表示だけの印
@@ -99,17 +103,25 @@ export const KEYWORD_REGISTRY = {
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
+    // BS41-CP02。挙動は triggered（onAttack）の keyword ラベル。条件は ownTrashOnlySymbolColor＋ownTrashColorSymbolsAtLeast（Q6662）
+    kisekiOugiChi: { label: "輝石奥義・地", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュが指定色シンボルのみで発揮", color: "#5E9E47", style: "radiance" } },
     // BS40-CP01〜03。挙動は triggered（onAttack）の keyword ラベル。条件は ownFieldOnlySymbolColor＋ownColorSymbolsAtLeast（KOURIN.md §6 F10）
     kisekiOugiTen: { label: "輝石奥義・天", grant: "labelOnly", labeled: true, vfx: { caption: "指定色シンボルのみで発揮", color: "#C9A227", style: "radiance" } },
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
     // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）
     koufuuin: { label: "煌封印", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨のソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
+    // BS41-CP04。【激突】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は opponentMustBlock＋onBlocked の kourinByEffect
+    kouGekitotsu: { label: "煌激突", grant: "labelOnly", labeled: true, vfx: { caption: "ブロック強制＆ブロック時に煌臨", color: "#E8563A", style: "clash" } },
     // BS40（SD37）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は triggered の revealOpen＋lifeCrush
     kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     // BS40（BS40-X01）。【覚醒】とは別枠（Q6443。KEYWORD_INCLUDES に入れない）。挙動は activated の pay(moveSoulCore)
     koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
     kourin: { label: "煌臨", grant: "labelOnly" },
+    // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
+    kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
+    // BS41-045。挙動は constraintGrant（whileKourin・回復状態の【煌臨中】スピリットすべてに相手の効果耐性）
+    kouyousai: { label: "煌要塞", grant: "labelOnly", labeled: true, vfx: { caption: "回復中の煌臨スピリットに完全耐性", color: "#6A9EC7", style: "shield" } },
     // 数値の加算は keywords/kyoka.ts
     kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
     // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き
@@ -137,6 +149,8 @@ export const KEYWORD_REGISTRY = {
     reawaken: { label: "Re覚醒", grant: "labelOnly", vfx: { caption: "再覚醒", color: "#D95638", style: "awaken" } },
     // BS31-X01。挙動は triggered の pay→action:"renjin"
     renjin: { label: "連刃", grant: "labelOnly", vfx: { caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" } },
+    // BS41-X01。挙動は activated（flash・whileAttacking）の pay(moveKourinOrigin)→extraTurnAfterThis（sameTurn:"once"。Q6624〜Q6627）
+    renpa: { label: "連覇", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元破棄で追加ターン", color: "#D9432F", style: "awaken" } },
     // Q774・Q775：シンボルの有無を問わずその Lv で持つ
     rensa: { label: "連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "混色シンボル連動", color: "#D4A64A", style: "chain" } },
     // BS16-X03。【神速】とは別枠
@@ -172,6 +186,8 @@ export const KEYWORD_REGISTRY = {
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
     soulSoku: { label: "ソウル神速", grant: "labelOnly", vfx: { caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" } },
+    // SD39-011 ほか。挙動は kourinOntoGrant（onto:"self"）＋soutenCombine（keywords/souten.ts。Q1111〜Q1118。KOURIN.md §7.3）
+    souten: { label: "装填", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元から合体", color: "#5FA8D3", style: "awaken" } },
     // 印刷の【スピリットソウル】は kind:"symbolWhenSummoning" で表す（ここは付与分だけ。P16-13。読むのは cost.ts の activeSummoningSymbolEffects）
     spiritSoul: { label: "スピリットソウル", grant: "engine", vfx: { caption: "アルティメット召喚時にシンボル追加", color: "#E6A635", style: "soul" } },
     // 26系。起動効果（activated）の keyword ラベル

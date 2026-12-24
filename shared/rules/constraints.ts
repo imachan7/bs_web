@@ -12,7 +12,7 @@ import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
@@ -661,7 +661,27 @@ export function costCantAct(board: Board, cost: number): boolean {
 //  サーバーとクライアントの唯一の入口なので、新しい行動不可の軸はここへ足して両者を同時に揃える）
 export function instCostCantAct(board: Board, inst: CardInstance): boolean {
     if (instAllCosts(inst).some((cost) => costCantAct(board, cost))) return true
-    return levelCantAct(board, currentLevel(inst).level)
+    if (levelCantAct(board, currentLevel(inst).level)) return true
+    const instPid = battlerOwnerOf(board, inst)
+    if (instPid !== undefined) {
+        const opp = instPid === "p1" ? "p2" : "p1"
+        for (const source of effectSources(board, opp)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "filterCantAct") continue
+                if (!entryActive(board, opp, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === opp)) continue
+                if (!continuousEffectReaches(board, instPid, inst, { pid: opp, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
+                if (matchesTarget(board, instPid, inst, effect.constraint.filter)) {
+                    noteCoverage(effect, "globalConstraint")
+                    return true
+                }
+            }
+        }
+    }
+    return false
 }
 
 // 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上。includeUltimate が真のときだけアルティメットも制限対象（kinds に "ultimate" を含む発生源。BS29-038）
@@ -1137,6 +1157,11 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && pid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                // hasFamilyOtherThan（SD39-012）：その系統以外を持つスピリットだけ。ブレイヴ・アルティメット・配置時は止めない
+                if (effect.constraint.hasFamilyOtherThan !== undefined) {
+                    if (nexusDeploy || card(inst.cardId).type !== "spirit" || instOwnerPid === undefined) continue
+                    if (!hasFamilyOtherThan(board, instOwnerPid, inst, effect.constraint.hasFamilyOtherThan)) continue
+                }
                 if (nexusDeploy) {
                     const { nexusMaxCost } = effect.constraint
                     if (nexusMaxCost === undefined || costs.some((cost) => cost <= nexusMaxCost)) return true
@@ -1267,6 +1292,14 @@ export function hasDestroyImmunity(
     actorPid: PlayerId,
 ): boolean {
     return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType, undefined, actorPid)
+}
+
+// 期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
+// by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。actor 不明は守らない側に倒す
+export function hasTimedEffectDestroyImmunity(board: Board, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId | undefined): boolean {
+    return timedContentsOn(board, inst).some(
+        (c) => c.type === "effectIndestructible" && (c.by === "any" || (actorPid !== undefined && actorPid !== ownerPid)),
+    )
 }
 
 // hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）

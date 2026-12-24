@@ -593,14 +593,36 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
                 log(state, `${sourceName}：手札がないため破棄しなかった。`)
                 return
             }
-            const immuneIds = target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id))
-            const discardIds = target.hand.filter((id) => !isHandCardSelfImmune(state, owner, targetPid, id))
+            if (action.chooserIsSource) {
+                log(
+                    state,
+                    `${sourceName}：${target.name}の手札すべてを見た「${target.hand.map((id) => getCard(id).name).join("、")}」。`,
+                )
+            }
+            const matchesAllType = (cardId: string): boolean =>
+                action.cardTypeFilter === undefined || cardIsType(state, targetPid, getCard(cardId), action.cardTypeFilter)
+            const keptIds: string[] = []
+            const immuneIds: string[] = []
+            const discardIds: string[] = []
+            for (const id of target.hand) {
+                if (!matchesAllType(id)) {
+                    keptIds.push(id)
+                } else if (isHandCardSelfImmune(state, owner, targetPid, id)) {
+                    immuneIds.push(id)
+                    keptIds.push(id)
+                } else {
+                    discardIds.push(id)
+                }
+            }
             revealSelfImmuneHandCards(state, targetPid, sourceName, immuneIds)
             recordMoved(state, discardIds)
-            if (discardIds.length === 0) return
+            if (discardIds.length === 0) {
+                if (immuneIds.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
+                return
+            }
             target.trashCards.push(...discardIds)
-            target.hand = immuneIds
-            log(state, immuneIds.length === 0 ? `${target.name}は手札${discardIds.length}枚をすべて破棄した。` : `${target.name}は手札${discardIds.length}枚を破棄した。`)
+            target.hand = keptIds
+            log(state, keptIds.length === 0 ? `${target.name}は手札${discardIds.length}枚をすべて破棄した。` : `${target.name}は手札${discardIds.length}枚を破棄した。`)
             queueHandReduced(state, targetPid, discardIds.length)
             notifyHandDiscardedByEffect(state, targetPid, discardIds.length)
             for (const id of discardIds) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)

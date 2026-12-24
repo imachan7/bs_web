@@ -285,6 +285,12 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "soulCoreIn" in condition) return soulCoreInZone(board, sourcePid, condition.soulCoreIn)
     if (typeof condition === "object" && "braveBothSlots" in condition) return braveBothSlotsMet(board, sourcePid, sourceInst, condition.braveBothSlots)
     if (typeof condition === "object" && "combinedWithSymbollessBrave" in condition) return sourceInst !== undefined && isCombinedWithSymbollessBrave(board, sourcePid, sourceInst)
+    if (typeof condition === "object" && "selfMatches" in condition) {
+        if (sourceInst === undefined) return false
+        const hosts = hostsOf(player, sourceInst)
+        const targets = hosts.length > 0 ? hosts : [sourceInst]
+        return targets.some((t) => matchesTarget(board, sourcePid, t, condition.selfMatches))
+    }
     if (typeof condition === "object" && "firstBattleOfTurn" in condition) return board.attacksThisTurn === 1
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {
@@ -583,7 +589,7 @@ export function isBpBuffSuppressed(board: Board, effectOwnerPid: PlayerId): bool
 }
 
 // 常時のBP増減（オーラ）を1つずつ onAmount へ渡す。effectiveBp の合算と receivesBpPlus が同じ判定を通る
-function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number) => void, opts?: { duringIkkidachi?: true; duringBattleCompare?: true }): void {
+function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number, sourceKey: { instanceId: string; effectId: string }) => void, opts?: { duringIkkidachi?: true; duringBattleCompare?: true }): void {
     const uniqueSeen = new Set<string>()
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         // 古代闘技場Lv1：この陣営の「BPを+する」効果は発揮されない。オーラは1体ぶんずつ加算されるため、
@@ -616,7 +622,7 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
                 const amount = auraAmount(board, pid, effect.aura, inst, card(source.cardId).type, source, opts)
                 if (bpBuffSuppressed && amount > 0) continue
                 noteCoverage(effect, "aura")
-                onAmount(amount)
+                onAmount(amount, { instanceId: source.instanceId, effectId: effect.id })
             }
         }
     }
@@ -625,7 +631,7 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
 
 // 貸されたブレイヴの見出しつき常時効果（BS23-031 の lendFrom:"sourceBraves"）。「このスピリット」は貸された個体。
 // lendFrom:"self" は借り手自身のブレイヴなので、合体経由の通常の経路で効く
-function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number) => void, opts?: { duringIkkidachi?: true; duringBattleCompare?: true }): void {
+function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number, sourceKey: { instanceId: string; effectId: string }) => void, opts?: { duringIkkidachi?: true; duringBattleCompare?: true }): void {
     const player = board.players[ownerPid]
     const suppressed = isBpBuffSuppressed(board, ownerPid)
     for (const source of effectSources(board, ownerPid)) {
@@ -642,11 +648,20 @@ function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, on
                     const amount = auraAmount(board, ownerPid, effect.aura, inst, card(holder.cardId).type, inst, opts)
                     if (suppressed && amount > 0) continue
                     noteCoverage(grant, "effectGrant")
-                    onAmount(amount)
+                    onAmount(amount, { instanceId: holder.instanceId, effectId: effect.id })
                 }
             }
         }
     }
+}
+
+// その時点で対象に働いている常時BP増減（オーラ）の発生源一覧。bpSet の解決時に1回だけ控える
+export function activeBpAuraKeys(board: Board, ownerPid: PlayerId, inst: CardInstance): { instanceId: string; effectId: string }[] {
+    const keys: { instanceId: string; effectId: string }[] = []
+    eachBpAura(board, ownerPid, inst, (_amount, key) => {
+        keys.push(key)
+    })
+    return keys
 }
 
 // 実効BP：基礎BP（tempBpBuff加算済み）に、両陣営の常時BP修正（オーラ）を加算した値。
@@ -659,6 +674,20 @@ export function effectiveBp(
 ): number {
     // 発生源の実効BPへの完全固定（bpEqualizeFamily の fixed:true。Q5686：受けた側へのBP修正や合体BP+を上乗せしない）
     if (inst.bpFixedContinuous !== undefined) return Math.max(0, inst.bpFixedContinuous)
+    const bpSet = inst.timedBpSet
+    if (bpSet !== undefined) {
+        // Lv を指定しない「BPを◯にする」（RULES_BATSPI_WIKI §5.1）：解決前の BP+・オーラ・合体ブレイヴ BP+ は乗せず、後から乗る分だけ足す
+        let total =
+            bpSet.amount +
+            inst.tempBpBuff +
+            (inst.battleBpBuff ?? 0) +
+            (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst, bpSet.priorBraveIds))
+        eachBpAura(board, ownerPid, inst, (amount, key) => {
+            if (bpSet.priorAuras.some((p) => p.instanceId === key.instanceId && p.effectId === key.effectId)) return
+            total += amount
+        }, opts)
+        return Math.max(0, total + timedRuleBp(board, ownerPid, inst))
+    }
     // 「Lv◯BPを◯として扱う」は Lv の BP を置き換える：ブレイヴの合体時BP+ は含めて置き換わり（足さない）、
     // 効果による BP+ とオーラは掛かった前後を問わず上に乗る（Q3630・Q3632・Q18859。2026-09-25 ユーザー確認）。
     // 重なったら このバトル限定＞継続の同値化（百地ダイル）＞継続（X011）の順で1つだけ見る
@@ -708,7 +737,7 @@ export function timedRuleBp(board: Board, ownerPid: PlayerId, inst: CardInstance
     for (const r of board.timedEffects) {
         if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === board.turn)) continue // N10
         // BP を扱わない記録は照合しない（照合は実効BPを読むので、BP の条件つきのルール（シンボル喪失など）があると堂々巡りになる）
-        if (!r.content.some((x) => x.type === "bp")) continue
+        if (!r.content.some((x) => x.type === "bp" || x.type === "bpSet")) continue
         const t = r.target
         // 1体への一定量は写し（tempBpBuff・battleBpBuff）に入っているので、ここでは「1体につき」の量だけ
         const onInstance = t.kind === "instance" && t.instanceId === inst.instanceId
@@ -716,6 +745,10 @@ export function timedRuleBp(board: Board, ownerPid: PlayerId, inst: CardInstance
         if (!onInstance && !byRule) continue
         if (!whileEntryHolds(board, r)) continue
         for (const x of r.content) {
+            if (x.type === "bpSet") {
+                total = 0
+                continue
+            }
             // whileEntry の記録は一定量も写し（battleBpBuff）に入れず、ここで読む（有効かどうかを読むたびに見るため）
             if (x.type !== "bp" || (onInstance && x.amountCounter === undefined && r.whileEntry === undefined)) continue
             total += x.amountCounter === undefined ? x.amount : x.amount * countAuraCounter(board, r.ownerPid, x.amountCounter as AuraCounter, inst, r.sourceType)

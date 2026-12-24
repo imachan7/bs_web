@@ -16,7 +16,11 @@ function combinedBravesOf(board: Board, pid: PlayerId, host: CardInstance): Card
 
 function hostNameMatches(braveCardId: string, host: CardInstance): boolean {
     const def = extraDef(braveCardId)
-    return def !== undefined && def.kind === "braveExtraCombine" && def.hostName !== undefined && card(host.cardId).name === def.hostName
+    if (def === undefined || def.kind !== "braveExtraCombine") return false
+    const name = card(host.cardId).name
+    if (def.hostName !== undefined && name === def.hostName) return true
+    if (def.hostNameContains !== undefined && name.includes(def.hostNameContains)) return true
+    return false
 }
 
 // 追加枠を使っているブレイヴ（要求した名前のブレイヴが同じホストにいる、requireHostBraveName 型）
@@ -52,12 +56,15 @@ export function extraCombineAllowed(board: Board, pid: PlayerId, host: CardInsta
     return ok
 }
 
-// このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型）
+// このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型＋hostNameContains 型）
 export function extraCombineCountAllowed(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
     if (extraCombineAllowed(board, pid, host, braveCardId)) return true
     const def = extraDef(braveCardId)
-    if (def === undefined || def.kind !== "braveExtraCombine" || def.hostName === undefined) return false
-    const ok = card(host.cardId).name === def.hostName
+    if (def === undefined || def.kind !== "braveExtraCombine") return false
+    const name = card(host.cardId).name
+    const ok =
+        (def.hostName !== undefined && name === def.hostName) ||
+        (def.hostNameContains !== undefined && name.includes(def.hostNameContains))
     if (ok) noteCoverage(def, "braveExtraCombine")
     return ok
 }

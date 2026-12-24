@@ -12,7 +12,7 @@ import { COST_PAYMENT, heldEffectId, holdDerived } from "../derivedSettle"
 import { getCard, setWaitingEvent } from "../GameState"
 
 export type KourinOriginCountAsEffect = Extract<EffectDef, { kind: "kourinOriginEffect"; when: "discardingByHost" }>
-export type KourinOriginDiscardedEffect = Extract<EffectDef, { kind: "kourinOriginEffect"; when: "discardedByHost" }>
+export type KourinOriginDiscardedEffect = Extract<EffectDef, { kind: "kourinOriginEffect"; when: "discardedByHost" | "discardedByOwnEffect" }>
 
 // このカードに【煌臨中】のスピリット自身の効果か（別個体の効果・マジック/ネクサス効果・場を離れる同行は偽）
 function isHostSpiritEffect(host: CardInstance, self: CardInstance | null, srcType: CardType | undefined): boolean {
@@ -48,20 +48,31 @@ export function findKourinOriginCountAsEffect(
     return undefined
 }
 
-// 破棄された後に発揮する煌臨元カード自身の効果（BS40-RV004-1）を派生として積む。コストとしての破棄も含む
+// 破棄された後に発揮する煌臨元カード自身の効果（BS40-RV004-1・BS41-RV003-1）を派生として積む。コストとしての破棄も含む
 export function notifyKourinOriginDiscarded(
     state: GameState,
     hostOwnerPid: PlayerId,
     host: CardInstance,
     originCardId: string,
+    actorPid: PlayerId,
     self: CardInstance | null,
     srcType: CardType | undefined,
 ): void {
-    if (state.winner || !isHostSpiritEffect(host, self, srcType)) return
+    if (state.winner) return
+    const byHost = isHostSpiritEffect(host, self, srcType)
+    const byOwnEffect = actorPid === hostOwnerPid
+    if (!byHost && !byOwnEffect) return
     const card = getCard(originCardId)
     const items: CollectedTrigger[] = []
     for (const effect of card.effects) {
-        if (effect.kind !== "kourinOriginEffect" || effect.when !== "discardedByHost") continue
+        if (effect.kind !== "kourinOriginEffect") continue
+        if (effect.when === "discardedByHost") {
+            if (!byHost) continue
+        } else if (effect.when === "discardedByOwnEffect") {
+            if (!byOwnEffect) continue
+        } else {
+            continue
+        }
         if (!hostMatchesColors(host, effect.hostColors)) continue
         noteCoverage(effect, "kourinOriginEffect")
         const frame = {

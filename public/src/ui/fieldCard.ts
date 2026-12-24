@@ -344,7 +344,7 @@ function reconcileFieldZone(zone: HTMLElement, nextItems: HTMLElement[]): void {
     }
 }
 
-function imajinBridgeEl(brave: CardInstance): HTMLElement {
+function imajinBridgeEl(brave: CardInstance, candidate = false): HTMLElement {
     const bm = master(brave.cardId)
     const box = document.createElement("div")
     box.className = "brave-combined-box imajin-bridge"
@@ -352,6 +352,7 @@ function imajinBridgeEl(brave: CardInstance): HTMLElement {
     row.className = "brave-combined has-brave-art"
     row.dataset.braveInstanceId = brave.instanceId
     row.dataset.cardId = brave.cardId
+    if (candidate) row.classList.add("targetable", "clickable")
     row.title = `左右合体中: ${bm.name}`
     row.style.setProperty("--c-main", `var(--c-${bm.colors[0]})`)
     row.style.setProperty("--c-sub", `var(--c-${bm.colors[bm.colors.length > 1 ? 1 : 0]})`)
@@ -417,7 +418,7 @@ export function renderField(
             groupEl.dataset.imajinGroup = `imajin:${dual.brave.instanceId}`
             const leftEl = fieldCardEl(view, ui, dual.leftHost, isMine, pid, false, dualBraveIds)
             leftEl.classList.add("imajin-host-left")
-            const bridge = imajinBridgeEl(dual.brave)
+            const bridge = imajinBridgeEl(dual.brave, view.pendingChoice?.pid === view.you && (view.pendingChoice.candidates ?? []).includes(dual.brave.instanceId))
             leftEl.appendChild(bridge)
             const rightEl = fieldCardEl(view, ui, dual.rightHost, isMine, pid, false, dualBraveIds)
             // 左右合体中の任意分離・交換（§6.4）。PC・スマホとも左右それぞれのスピリットに「分離」「交換」を出し、
@@ -682,7 +683,9 @@ export function fieldCardEl(
     if (!isNexus) {
         const braves = bravesOf(view.players[ownerPid], inst).filter((b) => !suppressBraveIds?.has(b.instanceId))
         const canManipulateBrave = isMine && myTurn && view.phase === "main" && !view.battle && view.pendingChoice === null
-        if (braves.length >= 3) {
+        // 選択候補のブレイヴがいる間は、3つ以上でも1枚ずつの行で出す（候補を押せるように。SD39-014）
+        const braveCandidate = view.pendingChoice?.pid === view.you && braves.some((b) => (view.pendingChoice?.candidates ?? []).includes(b.instanceId))
+        if (braves.length >= 3 && !braveCandidate) {
             // 3つ以上合体：1枚の札にまとめてカードの幅に収め、隣のカードに重ねない（#985）。
             // 中身の一覧と分離・交換は PC は左側の .brave-ops とツールチップ、スマホは下の欄（cardDock）に出す
             el.classList.add("has-brave-stack")
@@ -746,6 +749,9 @@ export function fieldCardEl(
                 row.className = "brave-combined has-brave-art"
                 row.dataset.instanceId = brave.instanceId
                 row.dataset.cardId = brave.cardId
+                if (view.pendingChoice?.pid === view.you && (view.pendingChoice.candidates ?? []).includes(brave.instanceId)) {
+                    row.classList.add("targetable", "clickable")
+                }
                 const braveMaster = master(brave.cardId)
                 row.style.setProperty("--c-main", `var(--c-${braveMaster.colors[0]})`)
                 row.style.setProperty("--c-sub", `var(--c-${braveMaster.colors[braveMaster.colors.length > 1 ? 1 : 0]})`)

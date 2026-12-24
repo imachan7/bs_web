@@ -8220,6 +8220,7 @@
        "type": "atBattleEnd",
        "action": {
         "type": "returnLastUsedMagicToHand",
+        "dest": "hand",
         "explicitCardId": "BS24-103"
        }
       }
@@ -8954,7 +8955,8 @@
     "optional": false,
     "oncePerGameByName": true,
     "action": {
-     "type": "extraTurnAfterThis"
+     "type": "extraTurnAfterThis",
+     "sameTurn": "stack"
     }
    }
   ]

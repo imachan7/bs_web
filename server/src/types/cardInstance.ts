@@ -52,7 +52,7 @@ export interface CardInstance {
     summonedBy?: string
     // 召喚元ゾーン（Q5290・Q5294：デッキをオープンして直接召喚された場合も "deck"）
     summonedFrom?: SummonedFrom
-    // 効果で召喚されたとき、その効果を使ったプレイヤー（fireSummonSequence が最初の1回だけ書く。通常の手札からの召喚は未設定）。IfCond selfSummonedByOwnEffect が読む
+    // 効果で召喚されたとき、その効果を使ったプレイヤー（fireSummonSequence が最初の1回だけ書く。通常の手札からの召喚は未設定）。IfCond selfSummonedByEffect が読む
     summonedByEffectActor?: PlayerId
     // 召喚時効果を発揮しない召喚で出た。『〜で【転召】したとき』（ownTensho）は効果文で召喚時の一部なので、これも起こさない（2026-10-15）
     noOnSummon?: true
@@ -63,6 +63,7 @@ export interface CardInstance {
     bpEqualizeContinuous?: number // 継続的な「Lv1/Lv2/Lv3BPを、発生源のBPと同じとして扱う」（kind:"bpEqualizeFamily"）。扱いは bpAsContinuous と同じ
     bpFixedContinuous?: number // 継続的な BP 固定（kind:"bpEqualizeFamily" の fixed:true。受けた側への BP 修正・ブレイヴ BP+ を上乗せしない。Q5686）
     battleBpAs?: { levels: number[]; amount: number } // 期間つき効果の一覧（bpAs）から作り直す写し
+    timedBpSet?: { amount: number; priorAuras: { instanceId: string; effectId: string }[]; priorBraveIds: string[] } // 期間つき効果の一覧（bpSet）から作り直す写し
     timedSymbolsOverride?: Color[] // このバトルの間「シンボルを◯色◯つとして扱う」（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     timedUltimateSymbolCount?: number // 究極シンボルだけをこの数に固定する（symbolSet scope:"ultimate"。refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     negatedOpponentContinuous?: { turn: number; keys: string[] } // N10（BSC23-034-2）：無効化した時点で発揮されていた相手の継続効果（発生源instanceId:effectId）の記録。そのターン中だけその個体への適用を止める。continuousNegatedFor が読む
@@ -112,7 +113,7 @@ export interface CardInstance {
     waiting?: WaitingState
     coresAtDestruction?: number // 破壊直前に置かれていたコア数（destroySpiritが記録。漆黒鳥ヤタグロス）
     levelCostBonusContinuous?: number // 継続的な「Lvコストを+Nする」。各レベルに必要なコア数がこの数だけ増える（維持コア＝Lv1のコストも上がるので、下回った個体は消滅する）。EffectModules.refreshLevelAsOverridesが毎回再計算し、shared/rules.instLevels が反映する（BS09-017蛇凰神バァラルLv2-3。2026-08-14 ユーザー確認）
-    levelCostBonusFromOpponentContinuous?: boolean // 上の levelCostBonusContinuous に相手側の発生源が1つ以上寄与しているか（ネクサスのLvコスト上昇による消滅で「相手によって」を判定する。refreshLevelAsOverrides が毎回再計算する）
+    levelCostOpponentMinBonusContinuous?: number // 上の最低Lv維持コアに相手側の levelCostMod／levelCostUp が足した合計（維持コア割れ消滅が相手の効果によるものか判定する。Q6610・Q6611。refreshLevelAsOverrides が毎回再計算する）
     levelCostLv1LockContinuous?: number // 継続的な「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）。最低Lvのコストをこの値に固定し、levelCostBonusContinuous では変えない。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostSetContinuous?: { level: number; value: number } // 継続的な「Lv◯コストを◯にする」（P16-06-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostBonusByLevelContinuous?: Record<number, number> // 特定Lvだけの継続的なLvコスト増減の合計（F21。BS40-068-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
@@ -138,6 +139,7 @@ export interface CardInstance {
     teamsAsContinuous?: string[] // 継続的な「チーム：◯◯としても扱う」上書き。refreshLevelAsOverridesが毎回再計算する（grantTeams。BS28-038）
     symbolsForSummonReduction?: { symbols: Color[]; pick?: CardPick } | { designatedCount: number; pick: CardPick } // 「召喚の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル）。pick があるときは召喚中のカードが pick に合うときだけ固定し（BS30-068-1）、pick が無いときは従来どおりスピリットカードの召喚でのみ読む
     symbolsOverrideContinuous?: Color[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）
+    symbolsZeroContinuous?: true // 継続的な「シンボルは0になる」上書き（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。refreshLevelAsOverrides が毎回再計算し、symbolsOf と braveCompositeOf が読む
     symbolsAddedContinuous?: Color[] // 継続的な「シンボルを追加する」（kind:"symbolAddGrant"。BS12初出）。symbolsOverrideContinuousと異なり**加算**で、固定値が有る個体でも固定値+追加分になる。instanceSymbolCount / countSymbols の両方がこの配列の長さぶんを加算する
     alsoCostsWhenDestroyed?: number[] // 「破壊されたとき、このコストとしても扱う」値（kind:"alsoCostGrant" の whenDestroyedOnly。【不死】の引き金コスト判定だけが読む。BS11-064 闇の聖剣Lv1）
     alsoCostsContinuous?: number[] // 継続付与された「このコストとしても扱う」値（kind:"alsoCostGrant"。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、instHasCost / instMatchesCostFilter が参照する。道化師クラン）
@@ -150,7 +152,7 @@ export interface CardInstance {
     lentBuffTargetId?: string // 同じマジックの**直前の効果でBP増加した相手**のinstanceId。仮想発生源にのみ載り、
     // kind:"battleWon" の winnerIsLentBuffTarget が読む。効果文が「**そのスピリットが**、BPを比べ〜したとき」と
     // 前の文を指しているカード用（BS07ニードルショット）。GameState.lastBpBuffTargetId 経由で受け取る
-    kyoshuUsed?: { turn: number; count: number } // 【強襲】をこのターン何回使ったか（turnがstate.turnと一致する間だけ有効。BS07）
+    kyoshuUsed?: { turn: number; count: number; byKeyword?: Partial<Record<"kyoshu" | "daikyoshu", number>> } // 【強襲】/【大強襲】をこのターン何回使ったか（turnがstate.turnと一致する間だけ有効。count は【強襲】、byKeyword は【大強襲】などキーワード別に数える。BS07・BS41）
     timedSymbolsAdded?: SymbolMark[] // このターンの間の色・究極指定の追加シンボル（timedExtraSymbols と同じく写し。symbolAdd.color）
     timedExtraSymbols?: number // このターンの間の追加シンボル数（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     lifeDealtGuardedThisTurn?: Record<string, Partial<Record<PlayerId, number>>> // lifeGuard per:"sourceWhileActive" 用。キー＝その lifeGuard を持つ効果の id。ターン終了で消える

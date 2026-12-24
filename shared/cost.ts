@@ -649,6 +649,7 @@ export function findSokuFreeSummonSource(board: Board, pid: PlayerId): string | 
 // viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
 export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
     if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
+    if (!viaBurst && cardData.effects.some((e) => e.kind === "magic" && e.colorless)) return []
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -854,6 +855,23 @@ function zoneCardNameIs(board: Board, cardData: CardData, name: string): boolean
 // （2026-12-13 確定）ので、その場所のカードのコストを読む側はすべてここを通す。場の発生源から
 // 系統などで絞ったすべてと、自身形（scope:"self"。u07）の両方をここで読む。競合は「後から
 // 発揮した効果が優先」（Q5279・Q5280）：自身形はカードがその場所に入った時点でかかり始め、
+// すべてのゾーンで自身のコストを counter の値として扱う（BS41-CP04-1）。
+// 手札・トラッシュでのみ、スピリットカードの効果を封じる制約（zoneSpiritEffectsDisabled）に従う
+export function selfCostAsValue(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    zone?: "hand" | "tegamoto" | "trash" | "deck" | "burst",
+): number | undefined {
+    if ((zone === "hand" || zone === "trash") && zoneSpiritEffectsDisabled(board, cardData.cardId)) return undefined
+    for (const effect of cardData.effects) {
+        if (effect.kind !== "selfCostAs") continue
+        noteCoverage(effect, "selfCostAs")
+        if (effect.counter === "ownLife") return board.players[pid].life
+    }
+    return undefined
+}
+
 // 場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
 // 場の形があればそれを使い、無ければ自身形を使う（#1138 承認）。同時の場合のターンプレイヤー
 // 選択（Q5280）は未対応で場の形を採る（既知の制限）
@@ -866,6 +884,8 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
     const takeField = (v: number): void => {
         if (fieldResult === undefined || v < fieldResult) fieldResult = v
     }
+    const selfAs = selfCostAsValue(board, pid, cardData, zone)
+    if (selfAs !== undefined) takeSelf(selfAs)
     for (const effect of cardData.effects) {
         if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
         if (!effect.zones?.includes(zone)) continue
@@ -1053,6 +1073,11 @@ export function costSetOverride(
     for (const z of readZones) {
         const asZone = zoneCardCostAs(board, pid, cardData, z)
         if (asZone !== undefined && (result === undefined || asZone < result)) result = asZone
+    }
+    // デッキ・バースト等、上の readZones に乗らない出どころからの召喚でも selfCostAs を効かせる
+    if (readZones.length === 0) {
+        const selfAs = selfCostAsValue(board, pid, cardData, origin === "deck" ? "deck" : undefined)
+        if (selfAs !== undefined && (result === undefined || selfAs < result)) result = selfAs
     }
     return result
 }

@@ -24,16 +24,18 @@ export function hasKyoshuOnBlock(state: GameState, ownerPid: PlayerId): boolean 
     return false
 }
 
-// 【強襲：N】の上限回数。合体しているブレイヴ側にだけ書かれている場合（BS10バズーカ・アームズ）と、
+export type KyoshuKeyword = "kyoshu" | "daikyoshu"
+
+// 【強襲：N】/【大強襲：N】の上限回数。合体しているブレイヴ側にだけ書かれている場合（BS10バズーカ・アームズ）と、
 // 継続付与（keywordGrant）の両方を見て大きい方を採る。持たなければ 0
-export function kyoshuLimitOf(state: GameState, owner: PlayerId, self: CardInstance): number {
+export function kyoshuLimitOf(state: GameState, owner: PlayerId, self: CardInstance, keyword: KyoshuKeyword = "kyoshu"): number {
     let staticLimit = 0
     for (const src of [self, ...bravesOf(state.players[owner], self)]) {
         const srcLevel = currentLevel(src).level
         const entry = getCard(src.cardId).effects.find(
             (e) =>
                 e.kind === "keyword" &&
-                e.keyword === "kyoshu" &&
+                e.keyword === keyword &&
                 effectActiveAtLevel(e.levels, srcLevel) &&
                 // 右合体時・左合体時は、その側に合体しているホストだけ（SJ16-12）
                 (src === self || combinedGateOk(state, owner, src, e, self)) &&
@@ -42,12 +44,20 @@ export function kyoshuLimitOf(state: GameState, owner: PlayerId, self: CardInsta
         )
         if (entry && entry.kind === "keyword") staticLimit = Math.max(staticLimit, entry.count ?? 1)
     }
-    const timedLimit = Math.max(0, ...timedKeywords(state, self).filter((k) => k.keyword === "kyoshu").map((k) => k.count ?? 1))
-    return Math.max(staticLimit, timedLimit, continuousKeywordGrantCount(state, owner, self, "kyoshu"))
+    const timedLimit = Math.max(0, ...timedKeywords(state, self).filter((k) => k.keyword === keyword).map((k) => k.count ?? 1))
+    return Math.max(staticLimit, timedLimit, continuousKeywordGrantCount(state, owner, self, keyword))
 }
 
-export function kyoshuUsedOf(state: GameState, self: CardInstance): number {
-    return self.kyoshuUsed?.turn === state.turn ? self.kyoshuUsed.count : 0
+export function kyoshuUsedOf(state: GameState, self: CardInstance, keyword: KyoshuKeyword = "kyoshu"): number {
+    if (self.kyoshuUsed?.turn !== state.turn) return 0
+    return keyword === "kyoshu" ? self.kyoshuUsed.count : (self.kyoshuUsed.byKeyword?.[keyword] ?? 0)
+}
+
+export function setKyoshuUsed(state: GameState, self: CardInstance, keyword: KyoshuKeyword, count: number): void {
+    const rec = self.kyoshuUsed?.turn === state.turn ? self.kyoshuUsed : { turn: state.turn, count: 0 }
+    if (keyword === "kyoshu") rec.count = count
+    else (rec.byKeyword ??= {})[keyword] = count
+    self.kyoshuUsed = rec
 }
 
 // 【強襲】のコストの代替支払い（kind:"kyoshuAlternativePayGrant"）のうち今有効な付与。

@@ -5,13 +5,13 @@ import { targetableSpirits } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
 import { coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
 import { hasVoidCoreFromLife } from "../voidCoreReplace"
-import { coreProtectionFloor, coreProtectionLeaveFloor, coreRemovalAllowed } from "../coreGate"
+import { coreProtectionFloor, coreProtectionLeaveFloor, coreRemovalAllowed, planCoreRemovalTake } from "../coreGate"
 import { lastTargetsOf } from "../record"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardType, CardInstance, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { draw, getCard, instMinLevelCores, log, opponentOf } from "../GameState"
-import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
+import { moveSoulCore, normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
 import {
     isResisted,
     askPayToNegateIfNeeded,
@@ -56,11 +56,13 @@ function moveRichestSpiritCoresToTrash(state: GameState, pid: PlayerId, count: n
                 undefined,
             )
         if (!richest) break
-        const take = Math.min(remaining, coreRemovalAllowed(state, { ownerPid: pid, target: richest, amount: richest.cores, cause: "cost", actorPid: pid }))
-        richest.cores -= take
-        player.trashCores += take
-        remaining -= take
-        moved += take
+        const take = planCoreRemovalTake(state, { ownerPid: pid, target: richest, amount: remaining, cause: "cost", actorPid: pid })
+        if (take.total <= 0) break
+        if (take.soul) moveSoulCore(player, { zone: "trash" })
+        richest.cores -= take.normal
+        player.trashCores += take.normal
+        remaining -= take.total
+        moved += take.total
         if (wouldDeplete(state, pid, richest)) {
             destroySpirit(state, pid, richest.instanceId, "deplete")
         }
@@ -389,17 +391,18 @@ const moveCoresLeavingOneHandler: ActionHandler<"moveCoresLeavingOne"> = (ctx, a
         return
     }
     // 取り除けない系の禁止・下限（BS08聖なる柱状彫刻）は移動にも効くので、1個残す分と許される分の小さい方
-    const moved = Math.min(inst.cores - 1, coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "effect", actorPid: owner, sourceType: srcType }))
-    if (moved <= 0) {
+    const take = planCoreRemovalTake(state, { ownerPid: pid, target: inst, amount: Math.max(0, inst.cores - 1), cause: "effect", actorPid: owner, sourceType: srcType })
+    if (take.total <= 0) {
         log(state, `${sourceName}：${getCard(inst.cardId).name}のコアは動かせない。`)
         return
     }
-    inst.cores -= moved
-    dest.cores += moved
+    if (take.soul) moveSoulCore(state.players[pid], { zone: "instance", instanceId: dest.instanceId }, inst)
+    inst.cores -= take.normal
+    dest.cores += take.normal
     recordCorePlaced(state, dest, owner === pid)
     log(
         state,
-        `${sourceName}：${getCard(inst.cardId).name}のコア${moved}個を${getCard(dest.cardId).name}へ移した。（移し先は簡略化）`,
+        `${sourceName}：${getCard(inst.cardId).name}のコア${take.total}個を${getCard(dest.cardId).name}へ移した。（移し先は簡略化）`,
     )
 }
 

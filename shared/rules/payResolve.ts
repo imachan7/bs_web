@@ -114,6 +114,7 @@ export const ACTIVATED_PAY_TYPES = [
     "bpMinus",
     "magicFreeUseFromHandOrTegamoto",
     "endBattle",
+    "extraTurnAfterThis",
     "negateOpponentEffectsOnOwnOne",
     "returnToBurst",
     "sequence",
@@ -170,7 +171,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return true
         case "moveKourinOrigin":
             // 召喚の可否（summonDenial・維持コア）はサーバー判定。共有では trash/hand/kourinOrigin 行きだけ
-            return action.dest.to !== "summonFree" && !pickUnsupported(action.source.pick)
+            return action.source.from === "kourinOrigin" && action.dest.to !== "summonFree" && !pickUnsupported(action.source.pick)
         case "timedEffect":
             return action.target === undefined || action.target === "self" || action.target === "braveHost" || action.target === "event"
         case "bpMinus":
@@ -419,10 +420,10 @@ export function moveCardsPayableShared(
     }
     if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if (
-        (action.from === "trash" || action.from === "deck" || action.from === "tegamoto") &&
+        (action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") &&
         action.dest === "hand" &&
         action.alsoFrom === undefined &&
-        handGainDenial(board, { pid: owner, from: action.from === "tegamoto" ? "other" : action.from, cause: "effect", srcColors }, ctx?.effectSource)
+        handGainDenial(board, { pid: owner, from: action.from, cause: "effect", srcColors }, ctx?.effectSource)
     ) {
         return false
     }
@@ -945,13 +946,27 @@ export function canPayResolveShared(
             if (action.from === "deck") return false
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
         case "moveKourinOrigin":
-            return kourinOriginPayable(board, owner, self, ctx?.eventTarget, action.source, action.dest, srcType, self?.instanceId)
+            return action.source.from === "kourinOrigin" && kourinOriginPayable(board, owner, self, ctx?.eventTarget, action.source, action.dest, srcType, self?.instanceId)
         case "destroyBrave": {
             if (action.side === "own") {
                 return self !== null && bravesOf(board.players[owner], self).some((b) => b.cardId === action.cardId)
             }
-            const oppPlayer = board.players[opponentOf(owner)]
-            return battlers(oppPlayer).some((sp) => bravesOf(oppPlayer, sp).length > 0)
+            const braveFilter = action.filter as ResolvedTargetFilter | undefined
+            const kinds = action.hostKinds
+            const hasHost = (pid: PlayerId): boolean => {
+                const p = board.players[pid]
+                const hosts = kinds
+                    ? [
+                          ...(kinds.includes("spirit") ? p.field.spirits : []),
+                          ...(kinds.includes("ultimate") ? p.field.ultimates : []),
+                      ]
+                    : battlers(p)
+                return hosts.some((sp) =>
+                    bravesOf(p, sp).some((b) => braveFilter === undefined || matchesTarget(board, pid, b, braveFilter, self?.instanceId)),
+                )
+            }
+            const opp = opponentOf(owner)
+            return hasHost(opp) || (action.side === "both" && hasHost(owner))
         }
         case "sequence": {
             const open = action.actions.findIndex((a) => a.type === "revealOpen")
@@ -1178,6 +1193,8 @@ export function canPayResolveShared(
             return moveCoresFromSpiritPayableShared(board, owner, self, action, srcColors, srcType, ctx)
         case "endBattle":
             return board.battle !== null
+        case "extraTurnAfterThis":
+            return true
         case "negateOpponentEffectsOnOwnOne":
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":

@@ -1306,7 +1306,8 @@
           "type": "noFreeSummonByEffect",
           "kinds": [
             "spirit"
-          ]
+          ],
+          "burst": "banned"
         }
       },
       {
@@ -2051,11 +2052,12 @@
         },
         "optional": true,
         "cost": {
-          "trashCardsToHandAll": {
+          "trashCardsToHand": {
             "pick": {
               "cardType": "magic",
               "color": "yellow"
             },
+            "count": "all",
             "min": 1
           }
         }

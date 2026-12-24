@@ -2,6 +2,7 @@
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
+import { suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { battlers } from "../../../shared/rules"
@@ -16,10 +17,11 @@ import { isTokenCard } from "../../../shared/cardDb"
 import { leaveField } from "./leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { runKourinLeaveSummon } from "./keywords/kourinLeaveSummon"
-import { instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
+import { instAllCosts, instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { emitEvent } from "./EffectModules"
 import { returnByOpponentHandItems } from "./handFreeSummon"
+import { grantedFamilies } from "./removal"
 
 // **その場では移さず、バウンス待機状態にするだけ**（バトスピ Wiki「バウンスについて」）。
 // 「手札に戻ったとき」の誘発と実際の移動は、戻す効果の解決が終わってから
@@ -106,7 +108,7 @@ export function forgetBounceSource(instanceId: string): void {
 //
 // order（instanceId の列）を渡すと**その順に移す**。プレイヤーが決めた順番がデッキの並びに出る効果（好きな順番でデッキの下に戻す）で使う。
 // 列に無いものはフィールドの並び順で、そのあとに続く
-export function flushBounces(state: GameState, order?: string[]): void {
+export function flushBounces(state: GameState, order?: string[], declined?: string[]): void {
     // 効果の中では流さない。効果の出口（derivedSettle）が全部の待機をまとめて1本の列にする（DERIVED_AFTER_EFFECT §8）。
     // 移す順番は待機に控えておく
     if (state.currentEffectSource?.effectId !== undefined) {
@@ -138,7 +140,17 @@ export function flushBounces(state: GameState, order?: string[]): void {
     }
     const ranked = fresh.filter((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.rank !== undefined).sort((a, b) => (a.inst.waiting as { rank: number }).rank - (b.inst.waiting as { rank: number }).rank)
     if (order === undefined && ranked.length > 0) order = ranked.map((m) => m.inst.instanceId)
-    if (suspendBounceRedirectChoiceIfNeeded(state, fresh, order)) return
+    if (suspendBounceStayChoiceIfNeeded(state, fresh, order, declined)) return
+    const remaining = fresh.filter((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.resolving !== true)
+    if (remaining.length === 0) {
+        for (const pid of freshBursts) {
+            const bw = state.players[pid].burstWaiting
+            delete state.players[pid].burstWaiting
+            if (bw) returnBurstToDeckBottom(state, pid, bw.sourceName)
+        }
+        return
+    }
+    if (suspendBounceRedirectChoiceIfNeeded(state, remaining, order)) return
     // 振り替え分が2体以上ある組は、「戻ったとき」系の誘発より前に順番を聞く。
     // 1体だけ・非対話・勝敗決定後は聞かず、今の流れのまま（非対話は集めた順）。
     // 別の選択待ちが立っているときは上書きせず、再開スタックに積んでその答えの後に順番を聞く
@@ -147,7 +159,7 @@ export function flushBounces(state: GameState, order?: string[]): void {
     if (state.interactiveTargets && !state.winner) {
         const decided = new Set(order ?? [])
         const groups: { chooser: PlayerId; ownerPid: PlayerId; to: "deckTop" | "deckBottom"; ids: string[] }[] = []
-        for (const m of fresh) {
+        for (const m of remaining) {
             const w = m.inst.waiting
             if (w?.kind !== "return" || w.bounceRedirect !== true || w.rank !== undefined || decided.has(m.inst.instanceId)) continue
             const chooser = w.bounceOrderChooser ?? m.pid
@@ -172,8 +184,8 @@ export function flushBounces(state: GameState, order?: string[]): void {
         if (askGroups.length > 0) {
             const [first, ...rest] = askGroups
             suspendBounceRedirectOrder(state, {
-                freshIds: fresh.map((m) => m.inst.instanceId),
-                sequence: [...(order ?? []), ...fresh.map((m) => m.inst.instanceId).filter((id) => !decided.has(id))],
+                freshIds: remaining.map((m) => m.inst.instanceId),
+                sequence: [...(order ?? []), ...remaining.map((m) => m.inst.instanceId).filter((id) => !decided.has(id))],
                 groups: rest,
                 current: { chooser: first!.chooser, ownerPid: first!.ownerPid, to: first!.to, remaining: [...first!.ids], picked: [] },
                 completed: [],
@@ -181,7 +193,7 @@ export function flushBounces(state: GameState, order?: string[]): void {
             return
         }
     }
-    flushBouncesAfterOrder(state, fresh, order)
+    flushBouncesAfterOrder(state, remaining, order)
 }
 
 // flushBounces の後半：出来事の番号を付け、「戻ったとき」系の誘発を列で解決してから移す。
@@ -201,6 +213,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     // バーストは判定しない（skipBurst）。「手札に戻った後」のバーストは今のプールに無い。足すときは、移した後（moveReturned）で判定する
     const items: CollectedTrigger[] = []
     const handItemKeys = new Set<string>()
+    const returnLeaveKeys = new Set<string>()
     for (const m of fresh) {
         const w = m.inst.waiting
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
@@ -210,6 +223,25 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
             ? returnByOpponentHandItems(state, m.pid, m.inst, event).filter((i) => !handItemKeys.has(i.groupOnce ?? i.key) && (handItemKeys.add(i.groupOnce ?? i.key), true))
             : undefined
         if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, handItems, undefined, true, items)
+        // 「相手によって／相手の効果でフィールドを離れるとき」（fieldEvent.alsoOnReturnByOpponent。BS41-074-1・BS41-RV003-3）を戻りの誘発と同じ列に並べる
+        if (w.byOpponent === true && w.to !== "burst" && getCard(m.inst.cardId).type === "spirit") {
+            const leaveItems: CollectedTrigger[] = []
+            fireFieldEventTriggers(state, m.pid, "ownSpiritDestroyed", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, {
+                byOpponentEffect: true,
+                returnedByOpponent: true,
+                returnEvent: event,
+                families: grantedFamilies(state, m.pid, m.inst),
+                costs: instAllCosts(m.inst),
+            }, [m.inst], undefined, undefined, true, leaveItems)
+            for (const item of leaveItems) {
+                const gk = item.frame.kind === "action" ? item.frame.groupOnce : undefined
+                if (gk !== undefined) {
+                    if (returnLeaveKeys.has(gk)) continue
+                    returnLeaveKeys.add(gk)
+                }
+                items.push(item)
+            }
+        }
         if (w.to !== "hand") continue
         fireFieldEventTriggers(state, m.pid, "ownSpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true }, undefined, undefined, undefined, true, items)
         // 「**相手の**スピリットが手札に戻ったとき」を書けるように、両者のフィールド発生源にも配る（subjectSide で主体の陣営を絞る）
