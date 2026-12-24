@@ -461,7 +461,7 @@ console.log("=== 13. BSC30-X03-e2 『相手のエンドステップ』手札か�
     const opp1 = put(s, "p2", VANILLA, 1)
     put(s, "p2", NEXUS_A, 0)
     s.players.p1.hand = [X03]
-    fireStepTriggers(s, "end", "enter")
+    fireStepTriggers(s, "end", undefined, "enter")
     assert(s.pendingChoice !== null, "X03-e2: 相手エンドステップで確認が出る")
     assert(s.pendingChoice?.pid === "p1", "X03-e2: 選ぶのはX03の持ち主")
     const options = s.pendingChoice!.options ?? []
@@ -482,7 +482,7 @@ console.log("=== 14. BSC30-X03-e2 動かない場面：条件外／ソウルコ�
         s.phase = "end"
         put(s, "p1", hostCard, 1)
         s.players.p1.hand = [X03]
-        fireStepTriggers(s, "end", "enter")
+        fireStepTriggers(s, "end", undefined, "enter")
         assert(s.pendingChoice === null, `X03-e2: ${hostCard}だけでは煌臨条件を満たさず聞かれない（Q12157）`)
         assert(s.players.p1.hand.includes(X03), "X03-e2: 手札に残る")
     }
@@ -493,7 +493,7 @@ console.log("=== 14. BSC30-X03-e2 動かない場面：条件外／ソウルコ�
     s.phase = "end"
     put(s, "p1", WHITE5, 2)
     s.players.p1.hand = [X03]
-    fireStepTriggers(s, "end", "enter")
+    fireStepTriggers(s, "end", undefined, "enter")
     assert(s.pendingChoice === null, "X03-e2: [ソウルコア]がトラッシュでは聞かれない")
 
     const s2 = game("x03-own-end", true)
@@ -502,7 +502,7 @@ console.log("=== 14. BSC30-X03-e2 動かない場面：条件外／ソウルコ�
     s2.phase = "end"
     put(s2, "p1", WHITE5, 2)
     s2.players.p1.hand = [X03]
-    fireStepTriggers(s2, "end", "enter")
+    fireStepTriggers(s2, "end", undefined, "enter")
     assert(s2.pendingChoice === null, "X03-e2: 自分のエンドステップでは聞かれない")
 }
 
@@ -516,7 +516,7 @@ console.log("=== 15. BSC30-X03-e2 そのエンドステップで引いた分は�
     put(s, "p1", DRAW_NEXUS, 0) // 『相手のエンドステップ』ライフが減っていなければ2枚ドロー
     s.players.p1.deck = [X03, VANILLA, ...Array.from({ length: 38 }, () => VANILLA)]
     s.players.p1.hand = []
-    fireStepTriggers(s, "end", "enter")
+    fireStepTriggers(s, "end", undefined, "enter")
     assert(s.players.p1.hand.includes(X03), "X03-e2: エンドステップでX03を引いた")
     assert(s.pendingChoice === null, "X03-e2: 引いたばかりのX03は使えない（Q12160）")
     assert(s.players.p1.field.spirits[0]!.cardId === WHITE5, "X03-e2: 重なっていない")
@@ -531,7 +531,7 @@ console.log("=== 16. BSC30-X03-e4 相手エンドステップ：ネクサスす�
     const nA = put(s, "p2", NEXUS_A, 0)
     const nB = put(s, "p2", NEXUS_B, 0)
     const nC = put(s, "p2", NEXUS_C, 0)
-    fireStepTriggers(s, "end", "enter")
+    fireStepTriggers(s, "end", undefined, "enter")
     assert(s.pendingChoice?.orderPick !== undefined, "X03-e4: 戻す順番を聞く")
     // A→B→C の順に戻す（後から戻したものが上になるので、デッキの上から C・B・A）
     answer(s, "p1", { order: [nA.instanceId, nB.instanceId, nC.instanceId] })
@@ -547,7 +547,7 @@ console.log("=== 16. BSC30-X03-e4 相手エンドステップ：ネクサスす�
     s2.phase = "end"
     put(s2, "p1", X03, 2) // Lv2
     put(s2, "p2", NEXUS_A, 0)
-    fireStepTriggers(s2, "end", "enter")
+    fireStepTriggers(s2, "end", undefined, "enter")
     assert(s2.pendingChoice === null, "X03-e4: ネクサス1つでは順番を聞かない")
     assert(s2.players.p2.field.nexuses.length === 0 && s2.players.p2.deck[0] === NEXUS_A, "X03-e4: 1つでもデッキの上へ戻る（Lv2）")
 }
@@ -561,7 +561,7 @@ console.log("=== 17. BSC30-X03-e4 動かない場面：ライフが減ったタ�
     put(s, "p2", NEXUS_A, 0)
     // このターン自分のライフが減って、戻ってきた状態（Q12159：減った事実で判定）
     s.lifeLostThisTurn = { p1: true }
-    fireStepTriggers(s, "end", "enter")
+    fireStepTriggers(s, "end", undefined, "enter")
     assert(s.players.p2.field.nexuses.length === 1, "X03-e4: ライフが減ったターンは戻さない（Q12159）")
 
     // 青ネクサスをデッキに戻せなくする相手スピリットがいる場合、そのネクサスだけ残る
@@ -572,7 +572,7 @@ console.log("=== 17. BSC30-X03-e4 動かない場面：ライフが減ったタ�
     put(s2, "p2", "BS42-065", 1) // 龍皇海賊団 操舵のビッグマウス（青ネクサスはデッキに戻らない）
     const blueNexus = put(s2, "p2", "BS03-113", 0) // 力奪う凱旋門（青ネクサス）
     const redNexus = put(s2, "p2", NEXUS_A, 0)
-    fireStepTriggers(s2, "end", "enter")
+    fireStepTriggers(s2, "end", undefined, "enter")
     if (s2.pendingChoice?.orderPick) {
         answer(s2, "p1", { order: [...s2.pendingChoice.orderPick.keys] })
     }
