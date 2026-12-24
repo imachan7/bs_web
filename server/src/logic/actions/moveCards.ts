@@ -1307,6 +1307,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     prompt: `${sourceName}：${destLabel(action)}カードを選んでください${canStop ? "（選ばない場合は終了します）" : ""}`,
                     candidates: [],
                     options: entries.map((e, i) => `${i + 1}. ${getCard(e.cardId).name}（${zoneLabel(e.zone)}）`),
+                    optionCards: entries.flatMap((e) => (e.zone === "hand" || e.zone === "trash" || e.zone === "tegamoto" ? [{ cardId: e.cardId, zone: e.zone }] : [])),
                     optional: canStop || action.optional === true,
                     ...(canStop ? { resolveOnSkip: true as const } : {}),
                     action: { ...action, alsoFromCandidateKeys: entries.map((e) => `${e.zone}:${e.index}:${e.cardId}`), ...(canStop ? { asked: true as const } : {}) },
