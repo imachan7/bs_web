@@ -3488,6 +3488,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `renderCardDock`（fn）：盤面を描き直すたびに呼ぶ。描き直しでカードもボタンも作り直されるので、欄の中身も作り直す。
 - `installCardDock`（fn）
 
+## public/src/ui/choiceList.ts
+
+- `ChoiceFilterUi`（型）
+- `matchesChoiceFilter`（fn）
+- `renderLeadOptionsChoice`（fn）
+- `OPTION_CARD_ZONE_LABELS`（const）
+- `renderOptionCardsChoice`（fn）
+- `renderZoneCardsChoice`（fn）
+- `renderScrollableChoiceList`（fn）
+
 ## public/src/ui/coreAllocSheet.ts
 
 - `CoreAlloc`（型）：置き先ごとの数。選択が変わったら null に戻す

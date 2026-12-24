@@ -259,6 +259,7 @@ function promptCardOrProceed(
         prompt: `${sourceName}：《煌臨》するカードを選んでください`,
         candidates: [],
         options: deduped.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${c.from === "hand" ? "手札" : "トラッシュ"}）`),
+        optionCards: deduped.map((c) => ({ cardId: c.cardId, zone: c.from === "hand" ? ("hand" as const) : ("trash" as const) })),
         optional: canSkip,
         ...(canSkip ? { skipLabel: "煌臨しない" } : {}),
         action: {
