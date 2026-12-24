@@ -16,6 +16,8 @@ export type EffectBadgeKind =
     | "utrigger"
     | "condition"
     | "accel"
+    | "kourin" // 赤いギザギザの札
+    | "kourin-cond" // 《煌臨：条件》の条件（黒い帯に黄色の文字。札の右に続く）
 
 export type EffectSegment =
     | { text: string; note?: undefined; badge?: undefined; symbols?: undefined }
@@ -26,7 +28,8 @@ export type EffectSegment =
 const BURST_HEAD = /^【S?バースト/
 const NEXT_BLOCK = /^(Lv[1-5]|フラッシュ|メイン|【)/
 const SUMMON_OR_DEPLOY = /(召喚|配置)する/g
-const KEYWORD_BADGE = /【([^】]+)】/g
+// 《煌臨》《封印》系は《》で書かれる。《赤シンボル》などほかの《》は札にしない
+const KEYWORD_BADGE = /【([^】]+)】|《(煌臨)(?:[：:]([^》]+))?》|《([^》]*封印[^》]*)》/g
 const BRAVE_BADGE = /^(?:左|右)?合体[時中](?:\/(?:左|右)?合体[時中])*$/
 const UTRIGGER_BADGE = /^[WX]?Uトリガー$/
 
@@ -63,7 +66,13 @@ function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegme
     let last = 0
     for (const m of text.matchAll(KEYWORD_BADGE)) {
         if (m.index > last) out.push({ text: text.slice(last, m.index) })
-        const label = m[1]!
+        if (m[2] !== undefined) {
+            out.push({ text: m[2], badge: "kourin" })
+            if (m[3] !== undefined) out.push({ text: m[3], badge: "kourin-cond" })
+            last = m.index + m[0].length
+            continue
+        }
+        const label = m[1] ?? m[4]!
         // アクセルは実物の印刷と同じく、札は「アクセル」だけにして、コストと軽減シンボルをその後ろに並べる
         const accel = ACCEL_COST.exec(label)
         const symbols = accel ? accelReduction(accel[2]!, cardColors) : undefined

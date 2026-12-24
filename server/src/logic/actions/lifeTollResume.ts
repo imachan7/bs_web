@@ -34,6 +34,7 @@ const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResu
         action.paidWithSoulCore,
         action.paidOriginalCost,
         true,
+        action.takeover,
     )
 }
 

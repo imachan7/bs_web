@@ -1,5 +1,120 @@
 [
   {
+    "cardId": "LM17-01",
+    "name": "一月幼神ディアヌス・キッズ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "誕晶神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の《煌臨》を持つ赤のスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2･Lv3『自分のメインステップ』\n〔ターンに1回：同名〕自分の手札にある赤のスピリットカード1枚を、自分の赤のスピリットに《煌臨》できる。",
+    "effects": [
+      {
+        "id": "LM17-01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "keyword": "kourin",
+                "color": "red"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM17-01-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "color": "red"
+            }
+          },
+          "target": {
+            "choose": {
+              "color": "red"
+            }
+          },
+          "soul": "asPrinted",
+          "condition": "asPrinted"
+        }
+      }
+    ]
+  },
+  {
     "cardId": "LM17-02",
     "name": "七月幼帝ジュライア・キッズ",
     "type": "spirit",
@@ -112,6 +227,121 @@
               }
             }
           ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM17-03",
+    "name": "二月幼侯レギフ・ギウム・キッズ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "誕晶神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の《煌臨》を持つ紫のスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2･Lv3『自分のメインステップ』\n〔ターンに1回：同名〕自分の手札にある紫のスピリットカード1枚を、自分の紫のスピリットに《煌臨》できる。",
+    "effects": [
+      {
+        "id": "LM17-03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "keyword": "kourin",
+                "color": "purple"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM17-03-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "color": "purple"
+            }
+          },
+          "target": {
+            "choose": {
+              "color": "purple"
+            }
+          },
+          "soul": "asPrinted",
+          "condition": "asPrinted"
         }
       }
     ]
@@ -234,6 +464,121 @@
     ]
   },
   {
+    "cardId": "LM17-05",
+    "name": "八月幼皇アウグスター・キッズ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "誕晶神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の《煌臨》を持つ緑のスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2･Lv3『自分のメインステップ』\n〔ターンに1回：同名〕自分の手札にある緑のスピリットカード1枚を、自分の緑のスピリットに《煌臨》できる。",
+    "effects": [
+      {
+        "id": "LM17-05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "keyword": "kourin",
+                "color": "green"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM17-05-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "color": "green"
+            }
+          },
+          "target": {
+            "choose": {
+              "color": "green"
+            }
+          },
+          "soul": "asPrinted",
+          "condition": "asPrinted"
+        }
+      }
+    ]
+  },
+  {
     "cardId": "LM17-06",
     "name": "五月幼王ロビン・キッズ",
     "type": "spirit",
@@ -346,6 +691,121 @@
               }
             }
           ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM17-07",
+    "name": "四月幼化フール・バング・キッズ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "誕晶神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の《煌臨》を持つ白のスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2･Lv3『自分のメインステップ』\n〔ターンに1回：同名〕自分の手札にある白のスピリットカード1枚を、自分の白のスピリットに《煌臨》できる。",
+    "effects": [
+      {
+        "id": "LM17-07-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "keyword": "kourin",
+                "color": "white"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM17-07-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "color": "white"
+            }
+          },
+          "target": {
+            "choose": {
+              "color": "white"
+            }
+          },
+          "soul": "asPrinted",
+          "condition": "asPrinted"
         }
       }
     ]
@@ -468,6 +928,121 @@
     ]
   },
   {
+    "cardId": "LM17-09",
+    "name": "三月幼神マチルス・キッズ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "誕晶神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の《煌臨》を持つ黄のスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2･Lv3『自分のメインステップ』\n〔ターンに1回：同名〕自分の手札にある黄のスピリットカード1枚を、自分の黄のスピリットに《煌臨》できる。",
+    "effects": [
+      {
+        "id": "LM17-09-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "keyword": "kourin",
+                "color": "yellow"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM17-09-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "color": "yellow"
+            }
+          },
+          "target": {
+            "choose": {
+              "color": "yellow"
+            }
+          },
+          "soul": "asPrinted",
+          "condition": "asPrinted"
+        }
+      }
+    ]
+  },
+  {
     "cardId": "LM17-10",
     "name": "十一月幼姫 万霊カグラ・キッズ",
     "type": "spirit",
@@ -580,6 +1155,121 @@
               }
             }
           ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM17-11",
+    "name": "十二月幼神クロノデック・キッズ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "誕晶神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の《煌臨》を持つ青のスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2･Lv3『自分のメインステップ』\n〔ターンに1回：同名〕自分の手札にある青のスピリットカード1枚を、自分の青のスピリットに《煌臨》できる。",
+    "effects": [
+      {
+        "id": "LM17-11-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "keyword": "kourin",
+                "color": "blue"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM17-11-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "color": "blue"
+            }
+          },
+          "target": {
+            "choose": {
+              "color": "blue"
+            }
+          },
+          "soul": "asPrinted",
+          "condition": "asPrinted"
         }
       }
     ]

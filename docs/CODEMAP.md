@@ -1339,6 +1339,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `checkNoMutationAfterSuspend`（fn）：handleAction の出口から呼ぶ。中断中に盤面が変わっていたら記録する
 - `takeMutationAfterSuspend`（fn）：検査結果の取り出し（smoke のハーネスが集計に使う）
 - `pushResumeFrames`（fn）：中断した残りの処理を再開スタックへ積む。
+- `stampResumeFrame`（fn）：フレームに、いま解決中の効果の情報（バースト・効果 id・待機の出来事など）を写す。スタックでなく選択待ちに持たせるフレームも、これを通す
 - `pushSameEffectContinuation`（fn）：同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
 - `requestTrashReturn`（fn）：トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
 - `returnTrashCardToHand`（fn）：選択待ちをはさむ間にトラッシュから無くなっていたら何もしない
@@ -2897,6 +2898,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonExtraDiscardPlan`（fn）：summonExtraDiscard／flashSummonFromHand(discardHandCost)：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使…
 - `noteSummonExtraDiscard`（fn）
 
+## server/src/logic/summonEffectTakeover.ts
+
+- `stampSummonEffect`（fn）：unstamped＝載せる前の action。効果の通知（effectNotice）とボイドの効果の繰り返し（voidCoreEffectRepeat）は、カードデータの acti…
+- `TakeoverSource`（型）
+- `offerSummonEffectTakeover`（fn）：戻り値：このまま解決する action（載せてあった印は外す）。null＝割り込みを聞いている、または引き取られたので解決しない
+- `applySummonEffectTakeover`（fn）
+
 ## server/src/logic/summonExhaust.ts
 
 - `settleSummonExhaust`（fn）："suspended" は選択待ちが立って、続きを再開スタックへ積んだ（呼び出し側はそのまま戻る）
@@ -3229,7 +3237,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BurstFinishOrigin`（型）：burstFinish フレームの経路。宣言の適用（uHand・trash はスロットに触れない）と直接発動（エリア経由で後始末する）と
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
-- `PendingChoice`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
+- `OptionCardZone`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
+- `PendingChoice`（型）
 - `OpponentPendingChoice`（型）：待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。
 - `KagemushaResume`（型）：場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
@@ -3414,6 +3423,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonBurstAction`（型）
 - `SummonHandAction`（型）
 - `SummonAction`（型）
+
+## server/src/types/summonEffectRef.ts
+
+- `SummonEffectRef`（型）：『召喚時』効果1つの指し先（どのカードのどのエントリか）。相手の召喚時効果を引き取る割り込み（summonEffectTakeover）が action で運ぶ
 
 ## server/src/types/targetFilter.ts
 
@@ -4076,6 +4089,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activeAttackRibbonTimer`（const）
 - `activePhaseRibbonTimer`（const）
 - `activeKeywordBannerTimer`（const）
+
+## public/src/ui/vfx/keywordSource.ts
+
+- `keywordSourceName`（fn）：ログの文から、キーワードの演出に出すカード名を取り出す。
 
 ## public/src/ui/vfx/keywords.ts
 
