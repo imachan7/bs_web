@@ -390,7 +390,7 @@ const SCENES = [
     run: async (c) => { // B が打つ。B はスマホ幅なので手札を押して欄のボタン
       await clickSel(c.B, `#hand .card[data-card-id="${LAMP}"]`)
       await press(c.B, "メイン効果を使う"); await pressOpt(c.B, "この支払いで確定")
-      await press(c.B, "燃えさかる戦場（ネクサス）")
+      await press(c.B, "燃えさかる戦場")
       await pressOpt(c.B, "決定"); await pressOpt(c.B, "この支払いで確定"); await sleep(800)
     },
   },
