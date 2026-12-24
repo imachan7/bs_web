@@ -25,6 +25,7 @@ const C080 = "BS42-080" // 夜空漂う尖塔（紫・ネクサス・コスト3�
 const SAIZO = "SD40-001" // 焔三忍 邪心のサイゾー（赤・コスト2・忍風/邪神/武竜）
 const NOVA = "SD41-RVX01" // 滅神星龍ダークヴルム・ノヴァ（紫・コスト7・星竜/夜族/呪鬼）
 
+const CYCLONE = "BS03-120" // フレイムサイクロン（フラッシュ：BP5000以下のスピリット1体を破壊）
 const VAN = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 const VIPER = "BS01-038" // スケル・バイパー（紫・召喚時1ドロー）
 const MUMA = "BS01-029" // リブ・リーパー（紫・コスト2・無魔）
@@ -202,6 +203,22 @@ console.log("=== 2. BS42-009：煌臨・【煌臨中】耐性・lifeToll 4（noB
     s.players.p2.hand.push(POISON)
     act(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })
     assert(kourinInst!.cores === 2, "009-e3b: 【煌臨中】は相手の効果でコアを取り除かれない")
+
+    // 【煌臨中】なら相手の効果で破壊されない。煌臨していなければ破壊される
+    for (const stacked of [true, false]) {
+        const sd = fresh("p2", "main")
+        const target = putSp(sd, "p1", C009, 1) // Lv1 BP5000
+        if (stacked) target.kourinOrigins = [C003]
+        refreshLevelAsOverrides(sd)
+        sd.players.p2.hand.push(CYCLONE)
+        act(sd, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })
+        for (let i = 0; i < 4 && sd.pendingChoice; i++) {
+            const c = sd.pendingChoice
+            act(sd, c.pid, c.kind === "option" ? { type: "resolveChoice", option: c.options![0]! } : { type: "resolveChoice", instanceId: c.candidates[0]! })
+        }
+        const alive = sd.players.p1.field.spirits.some((sp) => sp.instanceId === target.instanceId)
+        assert(alive === stacked, `009-e3a: 【煌臨中】${stacked ? "は相手の効果で破壊されない" : "でなければ破壊される"}`)
+    }
 
     // 2b. lifeToll 4（noBurst: false）：ライフ4個ボイドで自分のライフ減少後バーストが発動可能
     const s2 = fresh("p1", "main", false)
