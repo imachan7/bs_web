@@ -221,6 +221,12 @@ console.log("=== 6. SD40-004 バラキリ & SD40-X03 ヤタガライ：オープ
     assert(s.pendingChoice?.kind === "option" && s.pendingChoice.prompt.includes("ヤタガライ"), "ヤタガライのオープン時手札選択が出た")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: "手札に加えない" }) === null, "ヤタガライは手札に加えない")
     assert(!s.players.p1.hand.includes(YATAGARAI), "ヤタガライは手札に加わらない")
+    // この節を持たないカードは、一緒にオープンしても手札に入らない
+    const sMix = game("sd40-open-mix")
+    sMix.players.p1.hand = []
+    sMix.players.p1.deck.unshift(COST1, BARAKIRI)
+    resolveAction(sMix, "p1", null, { type: "revealOpen", count: 2 })
+    assert(sMix.players.p1.hand.length === 1 && sMix.players.p1.hand[0] === BARAKIRI, "バラキリだけが手札に加わり、ほかのカードは入らない")
     const sy = game("sd40-open-yata", true)
     sy.players.p1.deck.unshift(YATAGARAI)
     resolveAction(sy, "p1", null, { type: "revealOpen", count: 1 })

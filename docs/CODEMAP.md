@@ -2241,6 +2241,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveKeywordRevealCostMod`（fn）：N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
 - `AddOpenedToHandAction`（型）
 - `offerAnyDeckOpenToHand`（fn）：デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）の
+- `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま手札に加えられるものだけ。addOpenedToHand の items は必ずこれで作る
 - `stepAnyDeckOpenToHand`（fn）
 
 ## server/src/logic/keywords/opponentDiscardedBurst.ts

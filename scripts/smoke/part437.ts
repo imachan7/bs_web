@@ -60,7 +60,7 @@ console.log("=== 1. opponentLifeLost：原因を問わない（バトルでな�
     )
     const battle = src("server/src/logic/battleResolve.ts")
     assert(
-        battle.includes("fireOpponentLifeLost(state, defenderPid,"),
+        battle.includes("fireOpponentLifeLost(state, loserPid,"),
         "battleResolve.ts（アタックによるライフ減少）が lifeReducedTriggers 経由で opponentLifeLost を発火する配線を持つ",
     )
 }

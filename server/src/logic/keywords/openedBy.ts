@@ -275,17 +275,22 @@ export type AddOpenedToHandAction = Extract<EffectAction, { type: "addOpenedToHa
 // 手札を増やせない間は聞かずにオープンされたまま残し、元の効果の続きへ進む。
 export function offerAnyDeckOpenToHand(
     ctx: ActionCtx,
-    rawItems: { pid: PlayerId; cardId: string }[],
+    opened: { pid: PlayerId; cardId: string }[],
     after?: AddOpenedToHandAction["after"],
 ): { suspended: boolean; added: { pid: PlayerId; cardId: string }[] } {
-    const { state } = ctx
-    const items = rawItems.filter(
+    const items = anyDeckOpenItems(ctx.state, opened)
+    if (items.length === 0) return { suspended: false, added: [] }
+    return stepAnyDeckOpenToHand(ctx, { type: "addOpenedToHand", items, cursor: 0, ...(after !== undefined ? { after } : {}) })
+}
+
+// オープンしたカードのうち、この節を持ち、いま手札に加えられるものだけ。addOpenedToHand の items は必ずこれで作る
+// （絞らずに渡すと、オープンしたカードが全部手札に入る）
+export function anyDeckOpenItems(state: GameState, opened: { pid: PlayerId; cardId: string }[]): { pid: PlayerId; cardId: string }[] {
+    return opened.filter(
         (item) =>
             openedByAnyDeckOpenEntries(item.cardId).length > 0 &&
             handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null,
     )
-    if (items.length === 0) return { suspended: false, added: [] }
-    return stepAnyDeckOpenToHand(ctx, { type: "addOpenedToHand", items, cursor: 0, ...(after !== undefined ? { after } : {}) })
 }
 
 export function stepAnyDeckOpenToHand(
