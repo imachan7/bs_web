@@ -17,6 +17,7 @@ import { accessLogMiddleware, logSocketJoin } from "./accessLog"
 import { registerAdmin } from "./admin"
 import { notePresence, onlineCount } from "./onlinePresence"
 import { MatchTickets } from "./matchTickets"
+import { canSpectate, createSpectate, findSpectated, passphraseTable, spectateAccessOf, spectateTables } from "./spectators"
 import { IMMUTABLE_CACHE, contentVersion, isCurrentVersion, isStaleWorkerRequest, scanAssetVersions, versionHtml } from "./assetVersions"
 import { registerDeckOgRoutes } from "./deckOgImage"
 import { ERA_REVISIONS, banlistForEra, parseRegulation } from "../../shared/rules/regulation"
@@ -120,6 +121,7 @@ const io = new Server(server)
 const roomManager = new RoomManager()
 const matchQueue = new MatchQueue()
 registerAdmin(app, io, roomManager, matchQueue)
+const spectate = createSpectate(io, roomManager)
 
 // Azure App Service 等のヘルスチェック用エンドポイント
 app.get("/health", (_req, res) => {
@@ -175,12 +177,15 @@ app.post("/api/match/wait", express.json({ limit: "16kb" }), (req, res) => {
               regulation: parsedRegulation.regulation,
           }
         : { regulation: parsedRegulation.regulation }
-    res.json(matchTickets.poll(body.ticket, pool, opts))
+    const result = matchTickets.poll(body.ticket, pool, opts)
+    // 同じ合言葉で対戦中の卓があれば、待ちは続けたまま観戦へ案内する（合言葉ルームは待ち合わせで入るので、join が満員になる前にここへ来る）
+    const table = "ticket" in result && pool.startsWith("room:") ? passphraseTable(roomManager.list(), pool.slice("room:".length)) : null
+    res.json(table ? { ...result, spectate: table.roomId } : result)
 })
 // ロビーの表示用（認証なし）。待ちの人数と公開ルームの一覧は接続を張らずに数秒おきに取れる
 app.get("/api/lobby", (req, res) => {
     notePresence(req.query["ref"])
-    res.json({ ...matchTickets.lobby(), playing: roomManager.playingCount, online: onlineCount(io) })
+    res.json({ ...matchTickets.lobby(), tables: spectateTables(roomManager.list()), playing: roomManager.playingCount, online: onlineCount(io) })
 })
 // sendBeacon（ページを閉じるとき）からも来る
 app.post("/api/match/cancel", express.json({ limit: "1kb" }), (req, res) => {
@@ -506,9 +511,10 @@ function broadcastState(room: Room): void {
     for (const pid of ["p1", "p2"] as const) {
         const player = room.players[pid]
         if (player?.connected) {
-            io.to(player.socketId).emit("state", viewFor(room.game, pid))
+            io.to(player.socketId).emit("state", viewFor(room.game, { kind: "player", pid }))
         }
     }
+    spectate.broadcast(room)
     if (room.ai) {
         // 二重起動は pumpAi 側が防ぐ（同じ GameState で走っている間は何もせず戻る）
         pumpAi(room.game, room.ai.pid, {
@@ -555,8 +561,9 @@ function tryMatch(): void {
         pair.forEach((entry, i) => {
             const socket = sockets[i]
             if (!socket) return
-            const result = roomManager.join(roomId, entry.socketId, entry.name, entry.deck, entry.playerRef, entry.regulation)
+            const result = roomManager.join(roomId, entry.socketId, entry.name, entry.deck, entry.playerRef, entry.regulation, { kind: "anyone" })
             if (!("room" in result)) return
+            spectate.leave(socket.id)
             socket.join(roomId)
             socket.emit("matchFound", { roomId })
             socket.emit("joined", { playerId: result.playerId, roomId })
@@ -578,12 +585,12 @@ const ROOM_IDLE_MS = Number(process.env.ROOM_IDLE_MS ?? 20 * 60 * 1000)
 // 人間が全員切れた対局を残しておく時間。全員が切れるとインスタンス自体が15分ほどで止まり部屋ごと消えるので、それより長くしても意味がない
 const RESUME_GRACE_MS = Number(process.env.RESUME_GRACE_MS ?? 15 * 60 * 1000)
 
-// 待機列に並んでいる・ルームで相手を待っている・決着前で相手も接続中の対局、のどれかなら対戦中
+// 待機列に並んでいる・ルームで相手を待っている・決着前で相手も接続中の対局（の観戦）、のどれかなら対戦中
 function isPlaying(socketId: string): boolean {
     if (matchQueue.has(socketId)) return true
-    const found = roomManager.findBySocket(socketId)
-    if (!found) return false
-    const { game, players } = found.room
+    const room = roomManager.findBySocket(socketId)?.room ?? findSpectated(roomManager.list(), socketId)
+    if (!room) return false
+    const { game, players } = room
     if (!game) return true
     if (game.winner) return false
     return (["p1", "p2"] as const).every((pid) => players[pid]?.connected === true)
@@ -611,6 +618,7 @@ setInterval(() => {
             io.sockets.sockets.get(player.socketId)?.disconnect(true)
         }
     }
+    spectate.sweep()
     roomManager.sweepAbandoned(now, RESUME_GRACE_MS)
 }, Math.min(60_000, IDLE_DISCONNECT_MS)).unref()
 
@@ -618,6 +626,8 @@ io.on("connection", (socket: Socket) => {
     socket.on("disconnect", () => idleSince.delete(socket.id))
     const givenRef: unknown = socket.handshake.auth?.["playerRef"]
     const playerRef = typeof givenRef === "string" && givenRef.length >= 16 && givenRef.length <= 64 ? givenRef : undefined
+
+    spectate.attach(socket, playerRef)
 
     // 接続が切れて繋ぎ直したクライアントが、決着前の対局の席に戻る
     socket.on("resume", () => {
@@ -631,6 +641,10 @@ io.on("connection", (socket: Socket) => {
         const other = found.room.players[found.playerId === "p1" ? "p2" : "p1"]
         if (other?.connected && !other.isAi) io.to(other.socketId).emit("opponentBack")
         broadcastState(found.room)
+        if (found.room.spectators.size > 0) {
+            spectate.notifySeat(found.room, found.playerId)
+            spectate.notice(found.room, `${found.room.players[found.playerId]!.name}が戻りました`)
+        }
     })
     socket.on(
         "join",
@@ -670,9 +684,11 @@ io.on("connection", (socket: Socket) => {
             }
             const deckSpec: DeckSpec = resolved.deck
 
-            const result = roomManager.join(roomId, socket.id, name, deckSpec, playerRef, regulation)
+            const access = spectateAccessOf(matchTickets.poolForRoom(roomId), roomId)
+            const result = roomManager.join(roomId, socket.id, name, deckSpec, playerRef, regulation, access)
             if ("error" in result) {
-                socket.emit("errorMessage", result.error)
+                if (result.full && canSpectate(result.full)) socket.emit("roomFull", { roomId, canSpectate: true })
+                else socket.emit("errorMessage", result.error)
                 return
             }
             // 2回目の「対戦ルームに入る」は参加の取り消し（同じ人が両方の席に座るのを防ぐ）。
@@ -693,6 +709,7 @@ io.on("connection", (socket: Socket) => {
                 socket.emit("matchCancelled", {})
                 broadcastQueueSize()
             }
+            spectate.leave(socket.id)
             socket.join(roomId)
             socket.emit("joined", { playerId, roomId })
 
@@ -798,6 +815,7 @@ io.on("connection", (socket: Socket) => {
                 socket.handshake.address,
                 "（AI戦）",
             )
+            spectate.leave(socket.id)
             const { room, playerId } = roomManager.createAiRoom(
                 socket.id,
                 name,
@@ -837,6 +855,7 @@ io.on("connection", (socket: Socket) => {
             if (otherPlayer?.connected) {
                 io.to(otherPlayer.socketId).emit("opponentLeft")
             }
+            if (!found.room.game?.winner) spectate.notice(found.room, `${found.room.players[found.playerId]!.name}の接続が切れました（しばらくは戻れます）`)
         }
     })
 })

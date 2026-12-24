@@ -137,7 +137,7 @@ console.log("=== 4. 伏せた相手バースト：中身が届かず、順番に
     assert(burstKey !== undefined, "バーストの key が含まれる")
     assert(!s.pendingChoice!.orderPick!.cardIds.includes(MAGIC), "orderPick.cardIds に伏せたバーストのIDが無い")
     assert(s.pendingChoice!.orderPick!.cardIds[keys.indexOf(burstKey!)] === "", "バーストの cardIds は空文字")
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     assert(!JSON.stringify(view).includes(MAGIC), "選ぶ人の viewFor にバーストのIDが無い")
     assert(
         handleAction(s, "p1", { type: "resolveChoice", order: [burstKey!, b.instanceId, a.instanceId] }) === null,

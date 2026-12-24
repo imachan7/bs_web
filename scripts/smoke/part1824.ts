@@ -165,7 +165,7 @@ console.log("=== 2. F10（BSC25-049-e1）：combineOwnBrave 異魔神空き枠�
     s.players.p1.hand.push(ASSEMBLE)
     const idx = s.players.p1.hand.length - 1
     const key = handUseDenialKey("hand", idx, { kind: "magic", timing: "flash" })
-    assert(viewFor(s, "p1").handUseDenials?.[key] === undefined, "疲労スピリットがいるので画面上も使用可能")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).handUseDenials?.[key] === undefined, "疲労スピリットがいるので画面上も使用可能")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: idx, timing: "flash" }) === null, "対話ありアッセンブルウィンド使用")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "合体先ホストの選択待ちが立つ")
     const cands = s.pendingChoice?.candidates ?? []
@@ -188,7 +188,7 @@ console.log("=== 2. F10（BSC25-049-e1）：combineOwnBrave 異魔神空き枠�
     s.players.p1.hand.push(ASSEMBLE)
     const idx = s.players.p1.hand.length - 1
     const key = handUseDenialKey("hand", idx, { kind: "magic", timing: "flash" })
-    assert(viewFor(s, "p1").handUseDenials?.[key] !== undefined, "回復状態のスピリットしかないので画面上も使用不可")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).handUseDenials?.[key] !== undefined, "回復状態のスピリットしかないので画面上も使用不可")
     const err = handleAction(s, "p1", { type: "castMagic", handIndex: idx, timing: "flash" })
     assert(err !== null, `回復状態のスピリットしかいないので使用不可: ${err ?? "null"}`)
 }

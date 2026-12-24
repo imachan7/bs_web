@@ -70,7 +70,7 @@ assert(!attacks(scene({ life: 5, units: [u(ROKU, 2), u(ROKU, 2)] }, { life: 5, u
 console.log("=== 7. アタックしか合法手が無いとき（強制アタック）は、計画で引いても手を返す ===")
 {
     const s = scene({ life: 5, units: [u(ROKU, 2), u(ROKU, 2)] }, { life: 5, units: [u(HERA, 3)] })
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     const onlyAttacks = enumerateLegalMoves(s, "p1").filter((m) => m.action.type === "attack")
     assert(onlyAttacks.length > 0 && planPick(view, "p1", onlyAttacks)?.action.type === "attack", "返り討ちの盤面でも、アタックだけなら null にせずアタックを返す（null だと対戦が止まる）")
 }

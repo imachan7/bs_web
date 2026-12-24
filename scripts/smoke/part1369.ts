@@ -103,16 +103,16 @@ console.log("=== F8-1. 動く場面（Lv2・自分のメイン・ソウルコア
     s.players.p1.trashCards = [ZANKI, VANILLA]
     s.players.p1.soulCore = { zone: "reserve" }
     refreshLevelAsOverrides(s)
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     assert(view.trashSummonable?.includes(0) === true, `一覧に呪鬼スピリットが入る（実際: ${JSON.stringify(view.trashSummonable)}）`)
     assert(view.trashSummonable?.includes(1) !== true, "呪鬼でないカードは一覧に入らない")
-    assert(viewFor(s, "p2").trashSummonable === undefined, "相手の画面には一覧が出ない")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).trashSummonable === undefined, "相手の画面には一覧が出ない")
     const err = act(s, "p1", { type: "summonFromTrash", trashIndex: 0, level: 1, cores: 1, paySoulCoreFromReserve: true })
     assert(err === null, `トラッシュから召喚できる（実際: ${String(err)}）`)
     assert(s.players.p1.field.spirits.some((i) => i.cardId === ZANKI), "式鬼神ザンキが場に出る")
     assert((s.players.p1.soulCore as { zone: string } | null)?.zone === "trash", "支払いに使ったソウルコアはトラッシュへ行く")
     assert(s.players.p1.trashCards.length === 1, "召喚したカードはトラッシュから出る")
-    assert(viewFor(s, "p1").trashSummonable === undefined, "ソウルコアがトラッシュにある間はもう召喚できない")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).trashSummonable === undefined, "ソウルコアがトラッシュにある間はもう召喚できない")
 }
 console.log("=== F8-2. 動かない場面（Lv1） ===")
 {
@@ -121,7 +121,7 @@ console.log("=== F8-2. 動かない場面（Lv1） ===")
     s.players.p1.trashCards = [ZANKI]
     s.players.p1.soulCore = { zone: "reserve" }
     refreshLevelAsOverrides(s)
-    assert(viewFor(s, "p1").trashSummonable === undefined, "Lv1では一覧に出ない")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).trashSummonable === undefined, "Lv1では一覧に出ない")
     const err = act(s, "p1", { type: "summonFromTrash", trashIndex: 0, level: 1, cores: 1, paySoulCoreFromReserve: true })
     assert(err !== null, "Lv1では召喚できない")
 }

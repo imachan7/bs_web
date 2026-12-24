@@ -26,7 +26,7 @@ const post = (event: string, payload?: unknown): void => self.postMessage({ even
 // 人間（p1）へ状態を送り、AI（p2）が打てる手を打ち切るまで進める（1手ごとに再びここへ戻る）
 function publish(): void {
     if (!game) return
-    post("state", viewFor(game, "p1"))
+    post("state", viewFor(game, { kind: "player", pid: "p1" }))
     pumpAi(game, "p2", {
         isActive: () => true,
         onStateChanged: publish,

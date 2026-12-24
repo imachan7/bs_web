@@ -73,7 +73,7 @@ console.log("=== 1a. N5 動く: 手動コア移動（通常コア）後はアタ
 
     const resNext = handleAction(s, "p1", { type: "nextPhase" })
     assert(resNext === null && s.phase === "attack", `アタックステップへ進める: ${resNext}`)
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     const viewMerat = view.players.p1.field.spirits.find((sp) => sp.instanceId === merat.instanceId)!
     assert(activeConstraints(view, "p1", viewMerat).some((c) => c.type === "cantAttack"), "クライアント向け view でも cantAttack が有効")
     const resAtk = handleAction(s, "p1", { type: "attack", instanceId: merat.instanceId })

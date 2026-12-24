@@ -41,7 +41,7 @@ console.log("=== ソウルコア1個だけのスピリットが、消滅しな�
     const deck = s.players.p1.deck.length
     assert(act(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "アタックする")
     const fire = { type: "resolveChoice", option: "発動する" } as const
-    assert(scoreSmartChoice(viewFor(s, "p1"), "p1", fire) < scoreSmartChoice(viewFor(s, "p1"), "p1", { type: "resolveChoice" }), "CPU は消滅する払い方を選ばない")
+    assert(scoreSmartChoice(viewFor(s, { kind: "player", pid: "p1" }), "p1", fire) < scoreSmartChoice(viewFor(s, { kind: "player", pid: "p1" }), "p1", { type: "resolveChoice" }), "CPU は消滅する払い方を選ばない")
     answer(s, "発動する")
     assert(s.players.p1.soulCore?.zone === "reserve", "ソウルコアはリザーブへ")
     assert(s.players.p1.field.spirits.length === 0 && s.players.p1.trashCards.includes(SHURIKABUTO), "自身は消滅してトラッシュへ")

@@ -43,8 +43,8 @@ console.log("=== 1. マジックの対象を選ぶ待ち：使用中のマジッ
     refreshLevelAsOverrides(s)
     assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "フレイムガストを使える")
     assert(s.pendingChoice?.kind === "target", "対象を選ぶ待ちが立つ")
-    assert(viewFor(s, "p1").pendingChoice?.sourceCardId === FLAMEGUST, "選ぶ本人の画面にはフレイムガストが届く")
-    assert(viewFor(s, "p2").pendingChoice?.sourceCardId === FLAMEGUST, "使用中のマジックは公開なので相手にも sourceCardId が届く")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).pendingChoice?.sourceCardId === FLAMEGUST, "選ぶ本人の画面にはフレイムガストが届く")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).pendingChoice?.sourceCardId === FLAMEGUST, "使用中のマジックは公開なので相手にも sourceCardId が届く")
 }
 
 console.log("=== 2. 【不死】の確認：トラッシュのカードは公開なので両者に届く ===")
@@ -65,8 +65,8 @@ console.log("=== 2. 【不死】の確認：トラッシュのカードは公開
     act(s, "p1", { type: "block", instanceId: blocker.instanceId })
     for (let i = 0; i < 5 && !s.pendingChoice; i++) act(s, s.priorityPlayer, { type: "pass" })
     assert(s.pendingChoice?.fushiSummon !== undefined, "【不死】の確認が出る")
-    assert(viewFor(s, "p1").pendingChoice?.sourceCardId === BELD, "選ぶ本人の画面にはベルドゴールが届く")
-    assert(viewFor(s, "p2").pendingChoice?.sourceCardId === BELD, "トラッシュのカードは公開なので相手にも sourceCardId が届く")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).pendingChoice?.sourceCardId === BELD, "選ぶ本人の画面にはベルドゴールが届く")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).pendingChoice?.sourceCardId === BELD, "トラッシュのカードは公開なので相手にも sourceCardId が届く")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part898）")

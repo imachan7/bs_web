@@ -168,7 +168,7 @@ console.log("=== 2. X05-3【煌革命】同コスト4枚破棄・条件・対話
     addSpirit(s, "p2", VANILLA, 1)
     assert(handleAction(s, "p1", { type: "attack", instanceId: hatter.instanceId }) === null, "アタック")
     assert(handleAction(s, "p2", { type: "pass" }) === null, "相手フラッシュパス")
-    assert(!activatableAbilities(viewFor(s, "p1"), "p1", hatter).some((e) => e.effectId === "BS42-X05-e3"), "コストが揃わない4枚では共有判定も不可")
+    assert(!activatableAbilities(viewFor(s, { kind: "player", pid: "p1" }), "p1", hatter).some((e) => e.effectId === "BS42-X05-e3"), "コストが揃わない4枚では共有判定も不可")
     const err = handleAction(s, "p1", { type: "activateAbility", instanceId: hatter.instanceId, effectId: "BS42-X05-e3" })
     assert(err !== null, "サーバーでも拒否される")
 }
@@ -181,7 +181,7 @@ console.log("=== 2. X05-3【煌革命】同コスト4枚破棄・条件・対話
     addSpirit(s, "p2", VANILLA, 1)
     assert(handleAction(s, "p1", { type: "attack", instanceId: hatter.instanceId }) === null, "アタック")
     assert(handleAction(s, "p2", { type: "pass" }) === null, "相手パス")
-    assert(activatableAbilities(viewFor(s, "p1"), "p1", hatter).some((e) => e.effectId === "BS42-X05-e3"), "同コスト4枚なら起動可")
+    assert(activatableAbilities(viewFor(s, { kind: "player", pid: "p1" }), "p1", hatter).some((e) => e.effectId === "BS42-X05-e3"), "同コスト4枚なら起動可")
     assert(handleAction(s, "p1", { type: "activateAbility", instanceId: hatter.instanceId, effectId: "BS42-X05-e3" }) === null, "起動")
     // 1枚目〜4枚目を選ぶ（コスト9の HATTER は1枚目の候補に含まれないこと）
     for (let step = 0; step < 4; step++) {
@@ -191,7 +191,7 @@ console.log("=== 2. X05-3【煌革命】同コスト4枚破棄・条件・対話
     }
     assert(s.pendingChoice === null, "4枚選び終えて完了")
     assert(s.swappedStepsPid === "p2", "p2 のステップが入れ替わる")
-    assert(viewFor(s, "p2").swappedStepsPid === "p2", "GameView にも反映")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).swappedStepsPid === "p2", "GameView にも反映")
     assert(s.players.p1.hand.length === 1 && s.players.p1.hand[0] === HATTER, "コスト9は手札に残る")
     assert(s.players.p1.tegamoto.length === 0, "手元の2枚も破棄された")
     assert(s.players.p1.trashCards.length === 4, "4枚トラッシュへ")
