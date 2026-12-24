@@ -1,0 +1,949 @@
+[
+  {
+    "cardId": "PB17-RVX01",
+    "name": "歌鳥の覇王ジーク・ヤマト・ペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "覇皇",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      },
+      {
+        "level": 4,
+        "cores": 7,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nこのターンの間、相手のスピリット/アルティメット1体をBP-15000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3･Lv4『自分のアタックステップ』\nカード名に「ペンタン」を含む自分のスピリットすべては、アタックするとき相手のスピリット/アルティメット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "PB17-RVX01-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 15000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB17-RVX01-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "ペンタン"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB17-RVX02",
+    "name": "超皇帝ジークペンタン・ノヴァ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "皇獣",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト5以上＆「ペンタン」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分の手札/トラッシュにある、カード名に「ペンタン」を含むスピリットカード/ブレイヴカードを、コストを支払わずに好きなだけ召喚する。\nLv2･Lv3『自分のアタックステップ』\nカード名に「ペンタン」を含む自分のスピリットすべては、Lv1の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "PB17-RVX02-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "ペンタン",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "PB17-RVX02-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": "all",
+          "upTo": true,
+          "optional": true,
+          "pick": {
+            "cardType": [
+              "spirit",
+              "brave"
+            ],
+            "nameIncludes": "ペンタン"
+          }
+        }
+      },
+      {
+        "id": "PB17-RVX02-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "ペンタン"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "level": [
+              1
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB17-RVX03",
+    "name": "シャイニング・ペンタン・オーバーレイ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "剣使",
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは系統：「異魔神」を持つブレイヴと、系統：「異魔神」を持たないブレイヴ1つずつと合体できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある系統：「歌鳥」を持つブレイヴカード1枚を、コストを支払わずに召喚することで、このスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのシンボル1つにつき、相手のスピリット1体をBP-6000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "PB17-RVX03-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 2,
+          "imajinAndNormal": true
+        }
+      },
+      {
+        "id": "PB17-RVX03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "count": 1,
+            "dest": "summon",
+            "pay": "free",
+            "pick": {
+              "cardType": "brave",
+              "family": "歌鳥"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "PB17-RVX03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 0,
+              "per": {
+                "counter": "selfSymbols",
+                "amount": 6000
+              },
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB17-X01",
+    "name": "歌酉の神皇ゲイル・ペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "神皇",
+      "歌鳥",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードがカード名に「ペンタン」を含むカードのとき、このスピリットは回復する。\nオープンしたカードは手札に加える。\nLv2『このスピリットのアタック時』\nカード名に「ペンタン」を含む自分のスピリット1体につき、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "PB17-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "keyword": "fuuin",
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "PB17-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "nameIncludes": "ペンタン"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand"
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB17-X01-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "counter": {
+            "ownNameIncludes": "ペンタン"
+          },
+          "amountPer": 5000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB17-X02",
+    "name": "天魔王ペンタン -ゴッド・ゼクスノ型-",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天魔王",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手のスピリット/マジックの効果を受けない。\n【六ペン連鎖：条件《ペンタン6体》】\nカード名に「ペンタン」を含む自分のスピリットが6体以上いる間、このスピリットのシンボルを[黄][黄][黄][黄][黄][黄](黄6つ)にする。\nLv2･Lv3『自分のアタックステップ』\nカード名に「ペンタン」を含む自分のスピリットがアタックしたとき、このターンの間、相手のスピリット1体をBP-6000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "PB17-X02-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "magic"
+          ]
+        }
+      },
+      {
+        "id": "PB17-X02-e2",
+        "kind": "symbolFix",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "color": "yellow",
+        "count": 6,
+        "condition": {
+          "ownSpiritNameCountAtLeast": {
+            "nameContains": "ペンタン",
+            "count": 6
+          }
+        }
+      },
+      {
+        "id": "PB17-X02-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "nameContains": "ペンタン"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 6000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB17-X03",
+    "name": "煌皇帝シン・ジークペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：歌鳥＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nBP10000以下の相手のスピリット1体を手札に戻すことができる。\nそうしたとき、このスピリットは回復する。\n【煌臨中】\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\n自分のトラッシュにある[ソウルコア]をこのスピリットに置くことで、自分の手札にあるカード名に「ペンタン」を含むスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "PB17-X03-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "歌鳥",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "PB17-X03-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "ask": true,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB17-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "ask": true,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB17-X03-e4",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "trash",
+            "to": "instance",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "ペンタン"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB17-X04",
+    "name": "ペンタン魔神",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n左右合体条件：コスト4以上\n【左合体時/右合体時】『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったスピリットを破壊する。\nさらに、このブレイヴの左右にカード名に「ペンタン」を含むスピリットが合体している間、このスピリットはLv2/Lv3の相手のスピリットからブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "PB17-X04-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "whileCombined": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB17-X04-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "condition": {
+          "braveBothSlots": {
+            "nameContains": "ペンタン"
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "level": [
+              2,
+              3
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB17-X05",
+    "name": "歌鳥銃ペンタンブラスター",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "神銃",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上\n【合体時】\nフラッシュ『このスピリットのアタック時』\nカード名に「ペンタン」を含む自分のスピリット1体を疲労させることで、相手のスピリット1体を手札に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "PB17-X05-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "PB17-X05-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "PB17-X05-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": null,
+        "whileCombined": true,
+        "condition": "selfAttacking",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "nameContains": "ペンタン"
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1
+          }
+        }
+      }
+    ]
+  }
+]

@@ -428,6 +428,236 @@
     ]
   },
   {
+    "cardId": "P17-06",
+    "name": "創造神ロロ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "創造神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 18000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "メイン《煌臨：「道化神」/「探索者」》『自分のメインステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nこのスピリットは赤/紫/緑/白/黄/青として扱うシンボル1つを得る。\nLv2･Lv3\nこのスピリット以外の【煌臨中】の自分のスピリットすべてに、赤/紫/緑/白/黄/青として扱うシンボル1つを追加する。\n【煌臨中】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "P17-06-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": [
+            "道化神",
+            "探索者"
+          ]
+        },
+        "window": {
+          "phase": "main",
+          "turn": "own",
+          "timing": "main"
+        }
+      },
+      {
+        "id": "P17-06-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "color": {
+          "anyOf": [
+            "red",
+            "purple",
+            "green",
+            "white",
+            "yellow",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "P17-06-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "kourin": true,
+          "excludeSelf": true
+        },
+        "color": {
+          "anyOf": [
+            "red",
+            "purple",
+            "green",
+            "white",
+            "yellow",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "P17-06-e4",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "whileKourin": true,
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-07",
+    "name": "生還者ティベリウス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "護将",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに《煌臨》で緑/青のカードを重ねるとき、このターンの間、相手は効果でスピリットカードを召喚できない。",
+    "effects": [
+      {
+        "id": "P17-07-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "P17-07-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "P17-07-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "stackedPick": {
+          "color": [
+            "green",
+            "blue"
+          ]
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "noSummonByEffectForPid",
+                "cardTypes": [
+                  "spirit"
+                ]
+              }
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
     "cardId": "P17-08",
     "name": "生還者カイトコブラ",
     "type": "spirit",
@@ -1419,6 +1649,95 @@
     ]
   },
   {
+    "cardId": "P17-17",
+    "name": "南海の守護神リンクウ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "相手のスピリット/ブレイヴが『このスピリット/ブレイヴの召喚時』効果を発揮するとき、その効果発揮前に手札にあるこのスピリットカードを召喚することで、その効果を無効にし、このスピリットの効果として発揮する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットのBP以下の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "P17-17-e1",
+        "kind": "summonEffectTakeover",
+        "levels": null,
+        "from": "hand",
+        "sourceTypes": [
+          "spirit",
+          "brave"
+        ]
+      },
+      {
+        "id": "P17-17-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "maxBpFromSelf": true
+        }
+      },
+      {
+        "id": "P17-17-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "maxBpFromSelf": true
+        }
+      }
+    ]
+  },
+  {
     "cardId": "P17-18",
     "name": "［放課後の約束］レイ・オーバ",
     "type": "spirit",
@@ -2071,13 +2390,13 @@
     ]
   },
   {
-    "cardId": "PX17-01",
-    "name": "煌雷帝エール・クレル",
+    "cardId": "P17-EXG01",
+    "name": "極限龍神エクストリームドラゴン",
     "type": "spirit",
     "colors": [
       "red"
     ],
-    "cost": 9,
+    "cost": 8,
     "reduction": [
       "red",
       "red",
@@ -2085,315 +2404,7 @@
       "red"
     ],
     "family": [
-      "龍帝",
-      "翼竜"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 9000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 12000
-      },
-      {
-        "level": 3,
-        "cores": 4,
-        "bp": 15000
-      }
-    ],
-    "symbol": [
-      "red",
-      "red"
-    ],
-    "flash": false,
-    "rarity": "PX",
-    "limited": false,
-    "effect": "フラッシュ《煌臨：赤＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nBP17000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。",
-    "effects": [
-      {
-        "id": "PX17-01-e1",
-        "kind": "kourin",
-        "levels": null,
-        "soul": "trash",
-        "onto": "spirit",
-        "filter": {
-          "color": "red",
-          "cost": {
-            "min": 6
-          }
-        },
-        "window": {
-          "phase": "attack",
-          "turn": "both",
-          "timing": "flash"
-        },
-        "soulWhen": {
-          "onto": {
-            "family": "誕晶神"
-          },
-          "soul": "keep"
-        }
-      },
-      {
-        "id": "PX17-01-e2",
-        "kind": "triggered",
-        "trigger": "onKourin",
-        "levels": [
-          1,
-          2,
-          3
-        ],
-        "optional": false,
-        "action": {
-          "type": "destroy",
-          "count": 1,
-          "filter": {
-            "maxBp": 17000
-          },
-          "suppressOwnEffects": true
-        }
-      }
-    ]
-  },
-  {
-    "cardId": "PX17-02",
-    "name": "煌陸帝フォン・ダシオン",
-    "type": "spirit",
-    "colors": [
-      "green"
-    ],
-    "cost": 9,
-    "reduction": [
-      "green",
-      "green",
-      "green",
-      "green"
-    ],
-    "family": [
-      "龍帝",
-      "樹魔"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 10000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 12000
-      },
-      {
-        "level": 3,
-        "cores": 5,
-        "bp": 17000
-      }
-    ],
-    "symbol": [
-      "green",
-      "green"
-    ],
-    "flash": false,
-    "rarity": "PX",
-    "limited": false,
-    "effect": "フラッシュ《煌臨：緑＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nBP4000以上の相手のスピリット/アルティメットすべてを疲労させる。",
-    "effects": [
-      {
-        "id": "PX17-02-e1",
-        "kind": "kourin",
-        "levels": null,
-        "soul": "trash",
-        "onto": "spirit",
-        "filter": {
-          "color": "green",
-          "cost": {
-            "min": 6
-          }
-        },
-        "window": {
-          "phase": "attack",
-          "turn": "both",
-          "timing": "flash"
-        },
-        "soulWhen": {
-          "onto": {
-            "family": "誕晶神"
-          },
-          "soul": "keep"
-        }
-      },
-      {
-        "id": "PX17-02-e2",
-        "kind": "triggered",
-        "trigger": "onKourin",
-        "levels": [
-          1,
-          2,
-          3
-        ],
-        "optional": false,
-        "action": {
-          "type": "exhaust",
-          "all": true,
-          "filter": {
-            "minBp": 4000,
-            "kinds": [
-              "spirit",
-              "ultimate"
-            ]
-          }
-        }
-      }
-    ]
-  },
-  {
-    "cardId": "PX17-03",
-    "name": "煌闇帝オプス・キュリテ",
-    "type": "spirit",
-    "colors": [
-      "purple"
-    ],
-    "cost": 9,
-    "reduction": [
-      "purple",
-      "purple",
-      "purple",
-      "purple"
-    ],
-    "family": [
-      "龍帝",
-      "魔神",
-      "死竜"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 9000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 12000
-      },
-      {
-        "level": 3,
-        "cores": 5,
-        "bp": 16000
-      }
-    ],
-    "symbol": [
-      "purple",
-      "purple"
-    ],
-    "flash": false,
-    "rarity": "PX",
-    "limited": false,
-    "effect": "フラッシュ《煌臨：紫＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの煌臨元カード8枚までを破棄できる。\nこの効果で破棄したカード2枚につき、相手のスピリット/アルティメット/ネクサスのコア1個をボイドに置く。",
-    "effects": [
-      {
-        "id": "PX17-03-e1",
-        "kind": "kourin",
-        "levels": null,
-        "soul": "trash",
-        "onto": "spirit",
-        "filter": {
-          "color": "purple",
-          "cost": {
-            "min": 6
-          }
-        },
-        "window": {
-          "phase": "attack",
-          "turn": "both",
-          "timing": "flash"
-        },
-        "soulWhen": {
-          "onto": {
-            "family": "誕晶神"
-          },
-          "soul": "keep"
-        }
-      },
-      {
-        "id": "PX17-03-e2",
-        "kind": "triggered",
-        "trigger": "onKourin",
-        "levels": [
-          1,
-          2,
-          3
-        ],
-        "optional": true,
-        "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "moveKourinOrigin",
-              "source": {
-                "from": "kourinOrigin",
-                "host": "self",
-                "pick": {},
-                "count": {
-                  "kind": "upTo",
-                  "count": 8
-                },
-                "position": "choose"
-              },
-              "dest": {
-                "to": "trash"
-              }
-            },
-            {
-              "type": "removeCores",
-              "from": [
-                "field",
-                "nexus"
-              ],
-              "side": "opponent",
-              "to": "void",
-              "target": "spread",
-              "count": 1,
-              "countCounter": {
-                "div": [
-                  "lastMoved",
-                  2
-                ]
-              },
-              "filter": {
-                "kinds": [
-                  "spirit",
-                  "ultimate"
-                ]
-              }
-            }
-          ]
-        }
-      }
-    ]
-  },
-  {
-    "cardId": "PX17-04",
-    "name": "煌光帝リュミエール",
-    "type": "spirit",
-    "colors": [
-      "yellow"
-    ],
-    "cost": 9,
-    "reduction": [
-      "yellow",
-      "yellow",
-      "yellow",
-      "yellow"
-    ],
-    "family": [
-      "龍帝",
-      "四道"
+      "極限"
     ],
     "levels": [
       {
@@ -2403,102 +2414,586 @@
       },
       {
         "level": 2,
-        "cores": 2,
-        "bp": 11000
+        "cores": 3,
+        "bp": 13000
       },
       {
         "level": 3,
-        "cores": 3,
-        "bp": 14000
+        "cores": 5,
+        "bp": 16000
       }
     ],
     "symbol": [
-      "yellow",
-      "yellow"
+      "red"
     ],
     "flash": false,
-    "rarity": "PX",
+    "rarity": "P",
     "limited": false,
-    "effect": "フラッシュ《煌臨：黄＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのターンの間、相手のスピリットすべてをLv1として扱い、Lv1の相手のスピリットすべてはブロックできない。",
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP20000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り8枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、BP30000以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果で破壊したスピリット/アルティメットと同じ数まで、自分はデッキから好きなだけドローする。\n【EXドライブ】はゲーム中に1回しか使えない。",
     "effects": [
       {
-        "id": "PX17-04-e1",
-        "kind": "kourin",
-        "levels": null,
-        "soul": "trash",
-        "onto": "spirit",
-        "filter": {
-          "color": "yellow",
-          "cost": {
-            "min": 6
-          }
-        },
-        "window": {
-          "phase": "attack",
-          "turn": "both",
-          "timing": "flash"
-        },
-        "soulWhen": {
-          "onto": {
-            "family": "誕晶神"
-          },
-          "soul": "keep"
-        }
-      },
-      {
-        "id": "PX17-04-e2",
+        "id": "P17-EXG01-e1",
         "kind": "triggered",
-        "trigger": "onKourin",
+        "trigger": "onSummon",
         "levels": [
           1,
           2,
           3
         ],
-        "optional": false,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "timedEffect",
-              "duration": "turn",
-              "side": "opponent",
-              "all": true,
-              "content": [
-                {
-                  "type": "level",
-                  "set": 1
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 20000
+          }
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG01-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 8
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 30000
                 }
-              ]
-            },
-            {
-              "type": "timedEffect",
-              "duration": "turn",
-              "side": "opponent",
-              "all": true,
-              "filter": {
-                "level": [
-                  1
-                ]
               },
-              "content": [
-                {
-                  "type": "cantBlock"
-                }
-              ]
-            }
-          ]
+              {
+                "type": "draw",
+                "count": 1,
+                "countCounter": "lastDestroyedCount",
+                "upTo": true
+              }
+            ]
+          }
         }
       }
     ]
   },
   {
-    "cardId": "PX17-06",
-    "name": "煌海帝クラン・マラン",
+    "cardId": "P17-EXG02",
+    "name": "極限伯爵プレーヌス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り3枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、自分は、相手の手札を2枚になるように内容を見ないで破棄する。\nこの効果で破棄したカード1枚につき、相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "draw",
+          "count": 2
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG02-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 3
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "downTo": 2,
+                "random": true
+              },
+              {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "to": "reserve",
+                "target": "spread",
+                "count": 1,
+                "countCounter": "lastMoved",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG03",
+    "name": "極限王虎ジウ・デアン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット/アルティメット3体を疲労させる。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り5枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、相手のスピリット/アルティメットを好きなだけ疲労させる。\nこのゲーム中、このとき疲労している相手のスピリット/アルティメットすべては回復できない。\nこの効果発揮後、相手のトラッシュにあるカードすべてをゲームから除外する。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "exhaust",
+          "count": 3,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG03-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 5
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "exhaust",
+                "count": "any",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "timedEffect",
+                "duration": "game",
+                "side": "opponent",
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "rested": true
+                },
+                "content": [
+                  {
+                    "type": "cantRefresh"
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "side": "opponent",
+                "dest": "excluded",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG04",
+    "name": "極限機神クライ・ノーティス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り3枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、相手のスピリット/アルティメット/ネクサスすべてを手札に戻す。\nこの効果で合体スピリット/合体アルティメットが手札に戻るとき、ブレイヴはフィールドに残せない。\nその後、ただちにバトルを終了させる。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG04-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent"
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG04-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 3
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "return",
+                "to": "hand",
+                "all": true,
+                "nexus": "also",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "braveCantRemain": true
+              },
+              {
+                "type": "endBattle"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG05",
+    "name": "極限聖霊アークレオー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-12000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り6枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、このターンの間、相手のスピリット/アルティメットすべてのシンボルを0にする。\nその後、自分のライフが5になるように、ボイドからコアを置く。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 12000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG05-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 6
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "content": [
+                  {
+                    "type": "symbolSet",
+                    "scope": "all",
+                    "count": 0
+                  }
+                ]
+              },
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 0,
+                "fillTo": 5
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG06",
+    "name": "極限巨人エクスドレモン",
     "type": "spirit",
     "colors": [
       "blue"
     ],
-    "cost": 9,
+    "cost": 8,
     "reduction": [
       "blue",
       "blue",
@@ -2506,8 +3001,7 @@
       "blue"
     ],
     "family": [
-      "龍帝",
-      "異合"
+      "極限"
     ],
     "levels": [
       {
@@ -2518,76 +3012,88 @@
       {
         "level": 2,
         "cores": 4,
+        "bp": 14000
+      },
+      {
+        "level": 3,
+        "cores": 5,
         "bp": 16000
       }
     ],
     "symbol": [
-      "blue",
       "blue"
     ],
     "flash": false,
-    "rarity": "PX",
+    "rarity": "P",
     "limited": false,
-    "effect": "フラッシュ《煌臨：青＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2『このスピリットの煌臨時』\nボイドからコア1個ずつを自分のネクサスすべてに置き、自分のネクサス1つにつき、コスト8以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n最もコストの高い相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り3枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、相手のデッキを上から10枚破棄する。\nこの効果でマジックカードが破棄されたとき、このターンを終了させる。\n【EXドライブ】はゲーム中に1回しか使えない。",
     "effects": [
       {
-        "id": "PX17-06-e1",
-        "kind": "kourin",
-        "levels": null,
-        "soul": "trash",
-        "onto": "spirit",
-        "filter": {
-          "color": "blue",
-          "cost": {
-            "min": 6
-          }
-        },
-        "window": {
-          "phase": "attack",
-          "turn": "both",
-          "timing": "flash"
-        },
-        "soulWhen": {
-          "onto": {
-            "family": "誕晶神"
-          },
-          "soul": "keep"
-        }
-      },
-      {
-        "id": "PX17-06-e2",
+        "id": "P17-EXG06-e1",
         "kind": "triggered",
-        "trigger": "onKourin",
+        "trigger": "onSummon",
         "levels": [
           1,
-          2
+          2,
+          3
         ],
-        "optional": false,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "placeCores",
-              "from": "void",
-              "to": "nexus",
-              "target": "all",
-              "count": 1
-            },
-            {
-              "type": "destroy",
-              "count": 1,
-              "countCounter": "ownNexuses",
-              "filter": {
-                "cost": {
-                  "max": 8
+          "type": "destroy",
+          "count": 1,
+          "highestCost": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG06-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 3
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 10
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "last": {
+                    "cardType": "magic"
+                  }
                 },
-                "kinds": [
-                  "spirit",
-                  "ultimate"
-                ]
+                "then": {
+                  "type": "endTurn"
+                }
               }
-            }
-          ]
+            ]
+          }
         }
       }
     ]

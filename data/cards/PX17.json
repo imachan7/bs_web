@@ -1,0 +1,631 @@
+[
+  {
+    "cardId": "PX17-01",
+    "name": "煌雷帝エール・クレル",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "龍帝",
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nBP17000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "PX17-01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "red",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "soulWhen": {
+          "onto": {
+            "family": "誕晶神"
+          },
+          "soul": "keep"
+        }
+      },
+      {
+        "id": "PX17-01-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 17000
+          },
+          "suppressOwnEffects": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX17-02",
+    "name": "煌陸帝フォン・ダシオン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 9,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "龍帝",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "green",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：緑＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nBP4000以上の相手のスピリット/アルティメットすべてを疲労させる。",
+    "effects": [
+      {
+        "id": "PX17-02-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "green",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "soulWhen": {
+          "onto": {
+            "family": "誕晶神"
+          },
+          "soul": "keep"
+        }
+      },
+      {
+        "id": "PX17-02-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "all": true,
+          "filter": {
+            "minBp": 4000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX17-03",
+    "name": "煌闇帝オプス・キュリテ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 9,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "龍帝",
+      "魔神",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：紫＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの煌臨元カード8枚までを破棄できる。\nこの効果で破棄したカード2枚につき、相手のスピリット/アルティメット/ネクサスのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "PX17-03-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "purple",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "soulWhen": {
+          "onto": {
+            "family": "誕晶神"
+          },
+          "soul": "keep"
+        }
+      },
+      {
+        "id": "PX17-03-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "kourinOrigin",
+                "host": "self",
+                "pick": {},
+                "count": {
+                  "kind": "upTo",
+                  "count": 8
+                },
+                "position": "choose"
+              },
+              "dest": {
+                "to": "trash"
+              }
+            },
+            {
+              "type": "removeCores",
+              "from": [
+                "field",
+                "nexus"
+              ],
+              "side": "opponent",
+              "to": "void",
+              "target": "spread",
+              "count": 1,
+              "countCounter": {
+                "div": [
+                  "lastMoved",
+                  2
+                ]
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX17-04",
+    "name": "煌光帝リュミエール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "龍帝",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：黄＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのターンの間、相手のスピリットすべてをLv1として扱い、Lv1の相手のスピリットすべてはブロックできない。",
+    "effects": [
+      {
+        "id": "PX17-04-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "yellow",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "soulWhen": {
+          "onto": {
+            "family": "誕晶神"
+          },
+          "soul": "keep"
+        }
+      },
+      {
+        "id": "PX17-04-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "opponent",
+              "all": true,
+              "content": [
+                {
+                  "type": "level",
+                  "set": 1
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "opponent",
+              "all": true,
+              "filter": {
+                "level": [
+                  1
+                ]
+              },
+              "content": [
+                {
+                  "type": "cantBlock"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX17-05",
+    "name": "煌空帝ル・シエル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "龍帝",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの煌臨元カード2枚までをデッキの下に戻すことで、戻したカード1枚につき、相手のスピリット1体を好きな順番でデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "PX17-05-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "soulWhen": {
+          "onto": {
+            "family": "誕晶神"
+          },
+          "soul": "keep"
+        }
+      },
+      {
+        "id": "PX17-05-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "upTo",
+                "count": 2
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "deckBottom",
+              "order": "choose"
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "countCounter": "lastMoved"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX17-06",
+    "name": "煌海帝クラン・マラン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "龍帝",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：青＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2『このスピリットの煌臨時』\nボイドからコア1個ずつを自分のネクサスすべてに置き、自分のネクサス1つにつき、コスト8以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "PX17-06-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "blue",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "soulWhen": {
+          "onto": {
+            "family": "誕晶神"
+          },
+          "soul": "keep"
+        }
+      },
+      {
+        "id": "PX17-06-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "nexus",
+              "target": "all",
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": "ownNexuses",
+              "filter": {
+                "cost": {
+                  "max": 8
+                },
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
