@@ -221,6 +221,11 @@ console.log("=== 6. SD40-004 バラキリ & SD40-X03 ヤタガライ：オープ
     assert(s.pendingChoice?.kind === "option" && s.pendingChoice.prompt.includes("ヤタガライ"), "ヤタガライのオープン時手札選択が出た")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: "手札に加えない" }) === null, "ヤタガライは手札に加えない")
     assert(!s.players.p1.hand.includes(YATAGARAI), "ヤタガライは手札に加わらない")
+    const sy = game("sd40-open-yata", true)
+    sy.players.p1.deck.unshift(YATAGARAI)
+    resolveAction(sy, "p1", null, { type: "revealOpen", count: 1 })
+    assert(handleAction(sy, "p1", { type: "resolveChoice", option: "手札に加える" }) === null, "ヤタガライを手札に加える")
+    assert(sy.players.p1.hand.includes(YATAGARAI) && !(sy.revealedCards?.cardIds ?? []).includes(YATAGARAI), "SD40-X03-e1: ヤタガライが手札に加わった")
 
     // SD40-004 アクセル（疲労スピリット1体バウンス→手元）＆手元からフラッシュ召喚
     const s2 = game("sd40-004-accel")

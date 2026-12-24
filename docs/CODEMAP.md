@@ -2638,6 +2638,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `paySelfCoreToVoidToll`（fn）
 
+## server/src/logic/setNexus.ts
+
+- `doSetNexus`（fn）
+
 ## server/src/logic/soulCore.ts
 
 - `soulCoreIsAt`（fn）：ソウルコアが loc にいるか。soulCore === null（この対戦でソウルコアなし）なら常に false
