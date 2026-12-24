@@ -94,6 +94,7 @@ function costModSum(
         if (effect.effectSummonOnly === true && !effectSummon) return 0
         if (effect.cardType !== undefined && !matchesType([effect.cardType])) return 0
         if (effect.cardTypes !== undefined && !matchesType(effect.cardTypes)) return 0
+        if (effect.magicAsSpiritOnly === true && !(cardData.type === "spirit" && cardData.effects.some((e) => e.kind === "magicAs"))) return 0
         if (effect.costIn !== undefined && !effect.costIn.includes(cardData.cost)) return 0
         if (effect.minOriginalCost !== undefined && cardData.cost < effect.minOriginalCost) return 0
         // side:"opponent"：発生源の持ち主（pid）から見て相手（usingPid !== pid）のカードのみ
@@ -126,8 +127,8 @@ function costModSum(
             const sourceLevel = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "costMod") continue
-                // mode:"set"（コスト置換）はcostSetOverride側、scope:"self" は手札の自身側が別途処理する
-                if (effect.mode === "set" || effect.scope === "self") continue
+                // mode:"set"／mode:"replace"（コスト置換）は専用側、scope:"self" は手札の自身側が別途処理する
+                if (effect.mode === "set" || effect.mode === "replace" || effect.scope === "self") continue
                 if (effect.lentOnly && !isVirtualSource(source)) continue
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
                 total += evalAdditive(pid, effect, source)
@@ -136,7 +137,7 @@ function costModSum(
     }
     if (zone === "hand") {
         for (const effect of cardData.effects) {
-            if (effect.kind !== "costMod" || effect.mode === "set" || effect.scope !== "self") continue
+            if (effect.kind !== "costMod" || effect.mode === "set" || effect.mode === "replace" || effect.scope !== "self") continue
             total += evalAdditive(usingPid, effect, null)
         }
     }
@@ -966,7 +967,17 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
     for (const source of effectSources(board, pid)) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope === "self") continue
+            if (effect.kind !== "costMod") continue
+            if (effect.mode === "replace") {
+                if (!effect.zones?.includes(zone)) continue
+                if (!entryActive(board, pid, source, effect, sourceLevel)) continue
+                if (effect.fromHandOnly && zone !== "hand") continue
+                if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
+                noteCoverage(effect, "costMod")
+                takeField(effect.cost)
+                continue
+            }
+            if (effect.mode !== "set" || effect.scope === "self") continue
             if (!effect.zones?.includes(zone)) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
@@ -1046,6 +1057,33 @@ function inPhaseTurn(board: Board, pid: PlayerId, t: { phase: string; turn: "own
     if (t.turn === "own") return board.turnPlayer === pid
     if (t.turn === "opponent") return board.turnPlayer !== pid
     return true
+}
+
+// コスト置換（kind:"costMod" の mode:"replace"：総コストと軽減シンボルをまとめて置き換える。BS43-RV025-1）
+function costReplaceOverride(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    fromHand = true,
+    origin?: "deck" | "trash" | "tegamoto",
+): { cost: number; reduction: Color[] } | undefined {
+    const zone = origin ?? (fromHand ? "hand" : "other")
+    let best: { cost: number; reduction: Color[] } | undefined
+    for (const source of effectSources(board, pid)) {
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "costMod" || effect.mode !== "replace") continue
+            if (!entryActive(board, pid, source, effect, sourceLevel)) continue
+            if (effect.fromHandOnly && !fromHand) continue
+            if (effect.zones !== undefined && (zone === "other" || !effect.zones.includes(zone))) continue
+            if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
+            noteCoverage(effect, "costMod")
+            if (best === undefined || effect.cost < best.cost) {
+                best = { cost: effect.cost, reduction: effect.reduction }
+            }
+        }
+    }
+    return best
 }
 
 // コスト置換（kind:"costMod"のmode:"set"）を求める。pid自身のeffectSources（フィールド＋
@@ -1435,7 +1473,8 @@ export function effectiveCost(
         return summonSurcharge(board, pid, cardData)
     }
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
-    const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand && origin === undefined))
+    const replaceOverride = costReplaceOverride(board, pid, cardData, fromHand, setOrigin)
+    const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo) ?? replaceOverride?.cost ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand && origin === undefined))
     // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
     const zone = zoneOrigin ?? (fromHand ? "hand" : "other")
     const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo, zone) : null
@@ -1459,10 +1498,11 @@ export function effectiveCost(
         const handColorOverride = timedPlayerRules(board, pid).find(
             (c) => c.type === "handReductionColorAsForPid" && cardIsType(board, pid, cardData, c.cardType),
         )
+        const printedReduction = replaceOverride?.reduction ?? cardData.reduction
         const baseReduction =
             handColorOverride?.type === "handReductionColorAsForPid"
-                ? cardData.reduction.map(() => handColorOverride.color)
-                : cardData.reduction
+                ? printedReduction.map(() => handColorOverride.color)
+                : printedReduction
         const grantedReduction = reductionGrantSymbols(board, pid, cardData, fromHand)
         // handReductionVoidForPid（BS19-078）と handReductionVoid（BS29-069「お互いの手札にある〜」）：
         // 該当カードの軽減シンボルを無いものとして扱う。印刷だけでなく、効果で付与された軽減シンボルも
@@ -1566,7 +1606,7 @@ export function isOriginalSummonCost(
     if (fromHand && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) return false
     const setOrigin = origin
     const flashCostAs = fromHand && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
-    if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
+    if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo) !== undefined || costReplaceOverride(board, pid, cardData, fromHand, setOrigin) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
     if (handCostDelta(board, pid, cardData, fromHand && origin === undefined) !== 0) return false
     const zone = origin ?? (fromHand ? "hand" : "other")
     if (costModTotal(board, pid, cardData, true, zone, false, effectSummon) !== 0) return false
@@ -1615,7 +1655,7 @@ export function currentSummonCost(
 ): number {
     const origin = from === "trash" || from === "deck" ? from : undefined
     const flashCostAs = from === "hand" ? flashSummonCostAs(board, pid, cardData) : undefined
-    const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData) ?? costSetOverride(board, pid, cardData, from === "hand", origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, from === "hand"))
+    const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData) ?? costReplaceOverride(board, pid, cardData, from === "hand", origin)?.cost ?? costSetOverride(board, pid, cardData, from === "hand", origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, from === "hand"))
     return Math.max(0, baseCost + costModTotal(board, pid, cardData, true, from, false) + ownFamilySpiritCostAdjust(board, pid, cardData, false))
 }
 

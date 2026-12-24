@@ -778,7 +778,10 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
-        "byOpponent": true,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "filter": {
           "nameContains": "デストロイア"
         }
@@ -1928,7 +1931,10 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
-        "byOpponent": true,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "filter": {
           "color": "green",
           "kinds": [
@@ -4270,7 +4276,10 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
-        "byOpponent": true,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "filter": {
           "nameContains": "ギドラ"
         }
