@@ -15,7 +15,7 @@ import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexu
 import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
-import { instBaseCost } from "../../../../shared/rules/level"
+import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
@@ -85,10 +85,22 @@ const RETURN_FIELD_COLORS: Color[] = ["red", "purple", "green", "white", "yellow
 // 非対話・候補1体はコスト最大から
 function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
-    // budget は静的な数値上限（by:"bp" の重みは実効BP、by:"cost" の重みは instBaseCost＝ブレイヴ込み・増減込み。
+    // budget は静的な数値上限（by:"bp" の重みは実効BP、by:"cost" の重みは instBaseCost＝ブレイヴ込み・増減込み、
+    // by:"costIgnoringBraves" は instCostWithoutBraves＝合体ブレイヴのコストを除く。
     // CONFIRMED_RULES「コストはスピリットとブレイヴの合計」「場にいたときのコスト（増減込み）」）、costBudget は EffectCounter で決まる値
-    const byBp = action.budget?.by === "bp"
-    const weightOf = (s: CardInstance): number => (byBp ? effectiveBp(state, opp, s) : instBaseCost(s))
+    const by = action.budget?.by ?? "cost"
+    const byBp = by === "bp"
+    const weightOf = (s: CardInstance): number => {
+        if (by === "bp") return effectiveBp(state, opp, s)
+        if (by === "cost") return instBaseCost(s)
+        if (by === "costIgnoringBraves") return instCostWithoutBraves(s)
+        const msg = `想定外の return.budget.by: ${String(by)}`
+        if (process.env.NODE_ENV === "production") {
+            log(state, msg)
+            return Infinity
+        }
+        throw new Error(msg)
+    }
     const unit = byBp ? "BP" : "コスト"
     const remaining =
         action.budgetLeft ??

@@ -874,6 +874,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonFromHandFreeCandidateMatches`（fn）
 - `summonZones`（fn）
 - `summonZoneCards`（fn）
+- `noFreeSummonForPidDenial`（fn）：F30-2（BSC30-002-1）：期間つきの「コストを支払わずに召喚できない」（noFreeSummonForPid）の判定。
 
 ## shared/rules/summonLevelCost.ts
 
