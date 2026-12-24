@@ -45,7 +45,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -255,7 +256,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {
@@ -384,7 +388,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {

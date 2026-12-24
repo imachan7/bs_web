@@ -280,12 +280,12 @@ function findEventTargetOnField(
     return null
 }
 
-function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddAction, remainingMilledIds: string[] | undefined, eventTargetId?: string): boolean {
+function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddAction, remainingMilledIds: string[] | undefined, eventTargetId?: string, fixedHostId?: string): boolean {
     const { source, dest } = action
     if (source.from === "self") return findSelfOnField(ctx.state, ctx.owner, ctx.self) !== null
     if (source.from === "eventTarget") return findEventTargetOnField(ctx.state, ctx.owner, eventTargetId) !== null
     if (source.from === "field") {
-        const cands = fieldSourceCandidates(ctx, source, dest, undefined)
+        const cands = fieldSourceCandidates(ctx, source, dest, fixedHostId)
         return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
     }
     if (source.from === "revealed") {
@@ -671,6 +671,38 @@ function stepAdd(step: AddStepState): void {
         destHostIds: nextHosts,
         remainingMilledIds,
     })
+}
+
+// pay の cost として足す形（BS43-008「手札のカードを煌臨元として追加することで」）が
+// 払えるか。取り元の候補が枚数ぶんあり、足す先（固定／選ぶ／配る）が実在するときだけ。
+// 判定は解決側（stepAdd）と同じ候補関数を読む（#2007 u08）
+export function moveKourinOriginAddPayable(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: MoveKourinOriginAddAction,
+    srcType: CardType | undefined,
+    srcInstanceId: string | undefined,
+    eventTargetId: string | undefined,
+): boolean {
+    const ctx = { state, owner, self, srcType, srcInstanceId, sourceName: "" } as ActionCtx
+    const hostSpec = action.dest.host
+    if (typeof hostSpec === "object" && "choose" in hostSpec) {
+        const excludeId = action.source.from === "self" ? self?.instanceId : action.source.from === "eventTarget" ? eventTargetId : undefined
+        if (kourinAddHostCandidates(state, owner, self, hostSpec.choose, excludeId, srcType, srcInstanceId).length === 0) return false
+        return hasAnySourceBeforeHost(ctx, action, undefined, eventTargetId)
+    }
+    if (typeof hostSpec === "object" && "spread" in hostSpec) {
+        const excludeId = action.source.from === "self" ? self?.instanceId : action.source.from === "eventTarget" ? eventTargetId : undefined
+        if (action.source.from !== "field" &&
+            kourinAddHostCandidates(state, owner, self, hostSpec.spread, excludeId, srcType, srcInstanceId).length === 0) return false
+        return hasAnySourceBeforeHost(ctx, action, undefined, eventTargetId)
+    }
+    const fixedHost = resolveFixedHost(ctx, hostSpec, eventTargetId, undefined)
+    if (!fixedHost) return false
+    if (action.source.from === "self" && self?.instanceId === fixedHost.instanceId) return false
+    if (action.source.from === "eventTarget" && eventTargetId === fixedHost.instanceId) return false
+    return hasAnySourceBeforeHost(ctx, action, undefined, eventTargetId, fixedHost.instanceId)
 }
 
 export function isMoveKourinOriginAdd(action: MoveKourinOriginAction): action is MoveKourinOriginAddAction {
