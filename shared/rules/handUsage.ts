@@ -35,6 +35,7 @@ import {
     magicUseTiming,
 } from "../magicTiming"
 import {
+    accelNeedsCostDenial,
     accelOf,
     battlers,
     canAltSummonFromHand,
@@ -496,13 +497,15 @@ export function handUsageOptions(
                 m,
                 "hand",
             )
-            const usable = denial === null && reserve >= abilityCost
-            const usableField = denial === null && !usable && reserve + fieldCores >= abilityCost
+            const costDenial = !isChangeEntry(handAbility) ? accelNeedsCostDenial(m, abilityCost) : null
+            const finalDenial = denial ?? costDenial
+            const usable = finalDenial === null && reserve >= abilityCost
+            const usableField = finalDenial === null && !usable && reserve + fieldCores >= abilityCost
             options.push({
                 kind: "handAbility",
                 effectId: handAbility.id,
                 label,
-                denial,
+                denial: finalDenial,
                 usable,
                 usableField,
                 cost: abilityCost,
@@ -692,13 +695,14 @@ export function trashAccelOptions(
             m,
             "trash",
         )
-        const usable = denial === null && reserve >= abilityCost
-        const usableField = denial === null && !usable && reserve + fieldCores >= abilityCost
+        const finalDenial = denial ?? accelNeedsCostDenial(m, abilityCost)
+        const usable = finalDenial === null && reserve >= abilityCost
+        const usableField = finalDenial === null && !usable && reserve + fieldCores >= abilityCost
         options.push({
             kind: "handAbility",
             effectId: handAbility.id,
             label: "アクセルを使う",
-            denial,
+            denial: finalDenial,
             usable,
             usableField,
             cost: abilityCost,

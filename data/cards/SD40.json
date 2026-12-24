@@ -1,5 +1,139 @@
 [
   {
+    "cardId": "SD40-001",
+    "name": "焔三忍 邪心のサイゾー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "邪神",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2･Lv3\nお互い、系統：「神皇」/「十冠」/「異魔神」を持つスピリットカード/ブレイヴカードを召喚するとき、1枚につき、ライフのコア1個をボイドに置かなければ召喚できない。\nこの効果でバーストは発動できない。\nLv2･Lv3\nこのスピリットは相手の効果を受けないが、アタック/ブロックできず、シンボルを失う。",
+    "effects": [
+      {
+        "id": "SD40-001-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "SD40-001-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "lifeToll",
+          "gate": "summon",
+          "count": 1,
+          "pick": {
+            "cardType": [
+              "spirit",
+              "brave"
+            ],
+            "family": [
+              "神皇",
+              "十冠",
+              "異魔神"
+            ]
+          },
+          "noBurst": true
+        }
+      },
+      {
+        "id": "SD40-001-e3a",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "SD40-001-e3b",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "SD40-001-e3c",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantBlock"
+        }
+      },
+      {
+        "id": "SD40-001-e3d",
+        "kind": "symbolFix",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "count": 0
+      }
+    ]
+  },
+  {
     "cardId": "SD40-002",
     "name": "焔三忍 発破のカヤク",
     "type": "spirit",
@@ -200,6 +334,99 @@
             "cardType": "spirit",
             "family": "忍風"
           }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-004",
+    "name": "甲蛾忍バラキリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ『お互いのアタックステップ』\n自分の手元にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nフラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n疲労状態の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "SD40-004-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "SD40-004-e2",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOnly"
+      },
+      {
+        "id": "SD40-004-e3",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "rested": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
         }
       }
     ]
@@ -559,6 +786,131 @@
     ]
   },
   {
+    "cardId": "SD40-X01",
+    "name": "忍頭領ソウルドラゴン・焔影",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【無限焔】『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nバトルしているそのスピリットが消滅/破壊されたとき、このスピリットのシンボル1つにつき、相手のライフのコア1個を相手のリザーブに置き、このスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローし、相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "SD40-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "mugenEn",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "any"
+          },
+          "maxTargets": 1,
+          "allowRested": true,
+          "kinds": [
+            "spirit"
+          ],
+          "battleOpponentLeftEffectId": "SD40-X01-e2"
+        }
+      },
+      {
+        "id": "SD40-X01-e2",
+        "kind": "battleWon",
+        "role": "attacker",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfOnly": true,
+        "perBattleOpponentLeft": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lifeCrush",
+              "dest": "reserve",
+              "count": 1,
+              "countCounter": "selfSymbols"
+            },
+            {
+              "type": "refresh",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD40-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD40-X01-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
+  },
+  {
     "cardId": "SD40-X02",
     "name": "四十四代目異牙忍頭首シシノビ",
     "type": "spirit",
@@ -725,503 +1077,112 @@
     ]
   },
   {
-    "cardId": "SD41-001",
-    "name": "デスリターナー",
+    "cardId": "SD40-X03",
+    "name": "三十三代目風魔頭首ヤタガライ",
     "type": "spirit",
     "colors": [
-      "purple"
+      "green"
     ],
-    "cost": 2,
+    "cost": 5,
     "reduction": [
-      "purple"
+      "green",
+      "green",
+      "green"
     ],
     "family": [
-      "呪鬼"
+      "忍風",
+      "爪鳥"
     ],
     "levels": [
       {
         "level": 1,
         "cores": 1,
-        "bp": 2000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 3000
-      }
-    ],
-    "symbol": [
-      "purple"
-    ],
-    "flash": false,
-    "rarity": "C",
-    "limited": false,
-    "effect": "【不死：0/3】『お互いのアタックステップ』\nトラッシュにあるこのスピリットカードは、コスト0/3の自分のスピリットが破壊されたとき召喚できる。",
-    "effects": [
-      {
-        "id": "SD41-001-e1",
-        "kind": "keyword",
-        "keyword": "fushi",
-        "levels": null,
-        "triggerCosts": [
-          0,
-          3
-        ]
-      }
-    ]
-  },
-  {
-    "cardId": "SD41-003",
-    "name": "スモッグハンド",
-    "type": "spirit",
-    "colors": [
-      "purple"
-    ],
-    "cost": 3,
-    "reduction": [
-      "purple",
-      "purple"
-    ],
-    "family": [
-      "霊獣"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 1000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 3000
-      },
-      {
-        "level": 3,
-        "cores": 5,
-        "bp": 4000
-      }
-    ],
-    "symbol": [
-      "purple"
-    ],
-    "flash": true,
-    "rarity": "C",
-    "limited": false,
-    "effect": "フラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n自分のトラッシュにある、コスト1以下の紫のスピリットカード1枚を、コストを支払わずに召喚する。\nこの効果発揮後、このカードはオープンして手元に置く。",
-    "effects": [
-      {
-        "id": "SD41-003-e1",
-        "kind": "handActivated",
-        "timing": "flash",
-        "cost": {
-          "pay": 3,
-          "reduction": [
-            "purple",
-            "purple"
-          ]
-        },
-        "asSpiritEffect": true,
-        "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "moveCards",
-              "from": "trash",
-              "dest": "summon",
-              "pay": "free",
-              "count": 1,
-              "pick": {
-                "cardType": "spirit",
-                "color": "purple",
-                "cost": {
-                  "max": 1
-                }
-              }
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "redirectUsedMagic",
-              "to": "tegamoto"
-            }
-          ]
-        }
-      }
-    ]
-  },
-  {
-    "cardId": "SD41-004",
-    "name": "魔界兵カースソーズマン",
-    "type": "spirit",
-    "colors": [
-      "purple"
-    ],
-    "cost": 3,
-    "reduction": [
-      "purple",
-      "purple"
-    ],
-    "family": [
-      "呪鬼"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 1000
-      },
-      {
-        "level": 2,
-        "cores": 2,
-        "bp": 2000
-      }
-    ],
-    "symbol": [
-      "purple"
-    ],
-    "flash": false,
-    "rarity": "C",
-    "limited": false,
-    "effect": "Lv2『このスピリットのアタック時』\n相手のスピリットのコア1個を、相手が相手のリザーブに置くことで、自分はデッキから1枚ドローする。",
-    "effects": [
-      {
-        "id": "SD41-004-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
-        "levels": [
-          2
-        ],
-        "optional": true,
-        "action": {
-          "type": "pay",
-          "cost": {
-            "type": "removeCores",
-            "from": [
-              "spirit"
-            ],
-            "to": "reserve",
-            "count": 1,
-            "chooser": "owner"
-          },
-          "then": {
-            "type": "draw",
-            "count": 1
-          }
-        }
-      }
-    ]
-  },
-  {
-    "cardId": "SD41-005",
-    "name": "ジャッガス",
-    "type": "spirit",
-    "colors": [
-      "purple"
-    ],
-    "cost": 4,
-    "reduction": [
-      "purple",
-      "purple"
-    ],
-    "family": [
-      "霊獣"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 3000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 4000
-      }
-    ],
-    "symbol": [
-      "purple"
-    ],
-    "flash": true,
-    "rarity": "C",
-    "limited": false,
-    "effect": "フラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n相手のスピリットのコア1個を相手のリザーブに置く。\nその後、1コスト支払うことで、相手のスピリット1体のコア2個を相手のリザーブに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。",
-    "effects": [
-      {
-        "id": "SD41-005-e1",
-        "kind": "handActivated",
-        "timing": "flash",
-        "cost": {
-          "pay": 4,
-          "reduction": [
-            "purple",
-            "purple"
-          ]
-        },
-        "asSpiritEffect": true,
-        "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "removeCores",
-              "side": "opponent",
-              "from": [
-                "spirit"
-              ],
-              "to": "reserve",
-              "target": "spread",
-              "count": 1
-            },
-            {
-              "type": "pay",
-              "cost": {
-                "type": "removeCores",
-                "side": "own",
-                "from": [
-                  "field",
-                  "reserve"
-                ],
-                "to": "trash",
-                "target": "spread",
-                "count": 1
-              },
-              "then": {
-                "type": "removeCores",
-                "side": "opponent",
-                "from": [
-                  "spirit"
-                ],
-                "to": "reserve",
-                "target": "one",
-                "count": 2
-              }
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "redirectUsedMagic",
-              "to": "tegamoto"
-            }
-          ]
-        }
-      },
-      {
-        "id": "SD41-005-e2",
-        "kind": "triggered",
-        "trigger": "onSummon",
-        "levels": [
-          1,
-          2
-        ],
-        "optional": false,
-        "action": {
-          "type": "draw",
-          "count": 1
-        }
-      }
-    ]
-  },
-  {
-    "cardId": "SD41-006",
-    "name": "魔界竜鬼ダークヴルム",
-    "type": "spirit",
-    "colors": [
-      "purple"
-    ],
-    "cost": 4,
-    "reduction": [
-      "red",
-      "purple",
-      "purple"
-    ],
-    "family": [
-      "星竜",
-      "呪鬼"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 3000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 4000
-      },
-      {
-        "level": 3,
-        "cores": 4,
         "bp": 5000
-      }
-    ],
-    "symbol": [
-      "purple"
-    ],
-    "flash": false,
-    "rarity": "R",
-    "limited": false,
-    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフのコア1個をトラッシュに置くことで、自分はデッキから2枚ドローする。\nこの効果で自分のバーストは発動できない。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/ネクサスのコア1個をリザーブに置く。",
-    "effects": [
-      {
-        "id": "SD41-006-e1",
-        "kind": "triggered",
-        "trigger": "onSummon",
-        "levels": [
-          1,
-          2,
-          3
-        ],
-        "optional": true,
-        "action": {
-          "type": "pay",
-          "cost": {
-            "type": "placeCores",
-            "from": "life",
-            "to": "trash",
-            "count": 1,
-            "noOwnBurst": true
-          },
-          "then": {
-            "type": "draw",
-            "count": 2
-          }
-        }
-      },
-      {
-        "id": "SD41-006-e2",
-        "kind": "triggered",
-        "trigger": "onAttack",
-        "levels": [
-          2,
-          3
-        ],
-        "optional": false,
-        "action": {
-          "type": "removeCores",
-          "side": "opponent",
-          "from": [
-            "spirit",
-            "nexus"
-          ],
-          "to": "reserve",
-          "target": "spread",
-          "count": 1
-        }
-      }
-    ]
-  },
-  {
-    "cardId": "SD41-X02",
-    "name": "魔界元帥ブルグハーツ",
-    "type": "spirit",
-    "colors": [
-      "purple"
-    ],
-    "cost": 12,
-    "reduction": [
-      "purple",
-      "purple",
-      "purple",
-      "purple",
-      "purple",
-      "purple"
-    ],
-    "family": [
-      "呪鬼"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 8000
       },
       {
         "level": 2,
         "cores": 3,
-        "bp": 12000
+        "bp": 10000
       }
     ],
     "symbol": [
-      "purple"
+      "green"
     ],
-    "flash": false,
+    "flash": true,
     "rarity": "X",
     "limited": false,
-    "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\nカード名に「魔界」を含まないスピリットすべてのコア2個ずつを持ち主のリザーブに置く。\n『自分のターン』で、このバーストが発動していたら、この効果で消滅したスピリット1体につき、ボイドからコア1個を自分のリザーブに置く。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n自分のトラッシュにあるカード10枚につき、このスピリットに紫のシンボル1つを追加する。",
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ：\n【アクセル：コスト6(緑3赤1)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット3体を疲労させ、疲労した対象1体につき、自分のスピリット1体を回復させる。\nこの効果発揮後、このカードは手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のスピリットに置く。",
     "effects": [
       {
-        "id": "SD41-X02-e1",
-        "kind": "burst",
-        "sBurst": true,
-        "event": "ownSpiritDestroyed",
-        "byOpponentEffectOnly": true,
-        "alsoOnVanishByOpponent": true,
+        "id": "SD40-X03-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "SD40-X03-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "green",
+            "green",
+            "green",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
         "action": {
           "type": "sequence",
           "actions": [
             {
-              "type": "removeCores",
-              "side": "both",
-              "from": [
-                "spirit"
-              ],
-              "to": "reserve",
-              "target": "all",
-              "count": 2,
+              "type": "exhaust",
+              "count": 3,
               "filter": {
-                "nameNotContains": "魔界"
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
               }
             },
             {
-              "type": "if",
-              "cond": {
-                "ownTurn": true
-              },
-              "then": {
-                "type": "placeCores",
-                "from": "void",
-                "to": "reserve",
-                "count": 1,
-                "countCounter": {
-                  "lastVanished": {
-                    "kinds": [
-                      "spirit"
-                    ]
-                  }
-                }
+              "type": "refresh",
+              "count": 1,
+              "countCounter": "lastTargetCount",
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
               }
             },
             {
               "type": "settleDerived"
             },
             {
-              "type": "summon",
-              "from": "burst"
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
             }
           ]
         }
       },
       {
-        "id": "SD41-X02-e2",
-        "kind": "symbolAddGrant",
+        "id": "SD40-X03-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
         "levels": [
+          1,
           2
         ],
-        "target": "self",
-        "filter": {
-          "attackingOnly": true
-        },
-        "color": "purple",
-        "counter": {
-          "div": [
-            {
-              "ownTrashCards": {}
-            },
-            10
-          ]
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2
         }
       }
     ]

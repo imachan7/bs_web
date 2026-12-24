@@ -170,6 +170,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AccelZone`（型）
 - `accelOf`（fn）：カードがこのゾーンで持っている【アクセル】（印刷分＋場からの handAccelGrant 付与分）を一元で返す。
 - `handAccelUseDenial`（fn）
+- `accelNeedsCostDenial`（fn）：【アクセル】1コスト以上支払い必須（kind:"accelNeedsCost"。BS43-018）。
 
 ## shared/rules/activatedCondition.ts
 
@@ -912,7 +913,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/symbols.ts
 
-- `tegamotoFieldSymbols`（fn）：手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列。
+- `tegamotoFieldSymbolUnits`（fn）：手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列（1シンボル＝満たせる色の集合）。
+- `tegamotoFieldSymbols`（fn）
 - `onlyColors`（fn）：極は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
 - `effectiveColorOverride`（fn）：置き換え継続効果（colorOverrideContinuous）と色の追加（colorsAsContinuous・timedColors）の優先を1か所で決める。
 - `reductionColorCount`（fn）：軽減シンボルの色数（6色のみを数え、究極シンボル等は色として数えない：Q22719）
@@ -2970,6 +2972,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `reverseHit`（fn）
 
+## server/src/logic/voidCoreEffectRepeat.ts
+
+- `consumeVoidCoreWrapSnapshotCapture`（fn）
+- `hasVoidCoreEffectRepeatCard`（fn）：場に kind:"voidCoreEffectRepeat" を持つカードがあるか（Lv は見ない。Q29692）。
+- `noteVoidCoreGained`（fn）：fireCoreGainEvents から呼ばれる：owner のコアがボイドから1個以上増えたことの報告
+- `VoidCoreWrapInput`（型）
+- `maybeWrapVoidCoreEffectRepeat`（fn）：一番外側の resolveAction の入口で呼ぶ。包む条件を満たせば voidCoreEffectRepeatInternal(stage:"wrap") を返す。
+
 ## server/src/logic/voidCoreReplace.ts
 
 - `hasVoidCoreFromLife`（fn）：場に有効な voidCoreFromLife があるか（お互い両方に効く）
@@ -3303,6 +3313,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/timedContent.ts
 
 - `TimedContent`（型）：期間つき継続効果（timedEffect）の内容。bp の amountCounter は、全体ルールでは計算のたびに数え直す（ダークパワーの Q&A）。
+
+## server/src/types/usedMagicDest.ts
+
+- `UsedMagicDestAction`（型）：F16（BS32-039-1・X05-2・BS38-X01・BS43-049・074）：直前に使用したマジック／【アクセル】カードの行き先を手元または無償召喚へ変える
 
 ## public/src/aiWorker/coverageRecorder.ts
 

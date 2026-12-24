@@ -1016,6 +1016,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "voidCoreEffectRepeat" // 〔重複不可〕自分の指定色の効果でボイドからコアが増えたとき、その効果発揮後、同じ効果をもう1度だけ発揮できる（BS42-XX02-2。BS42_PARTS.md §8.1。logic/voidCoreEffectRepeat.ts）
+          levels: number[] | null
+          phaseTurn: { turn: "own" }
+          color: Color
+      }
+    | {
+          id: string
           kind: "nameAsGrant" // 持ち主の対象スピリットに付与
           levels: number[] | null
           target: "ownAll" | "self" | "anyAll" // anyAll＝両陣営のスピリットすべて
@@ -1269,6 +1276,7 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
+          alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
       }
     | {
           id: string
@@ -1321,10 +1329,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "accelRepeatGrant" // 持ち主が使用した【アクセル】の効果発揮後、手元でもう1度だけ同じ効果を発揮できる（F31。BS40-RV010-2。Q6439・Q6440）
+          kind: "accelRepeatGrant" // 持ち主が使用した【アクセル】の効果発揮後、手元でもう1度だけ同じ効果を発揮できる（F31。BS40-RV010-2・BS43-056-3。Q6439・Q6440・Q6976〜Q6978）
           levels: number[] | null
-          condition: "selfInBattle"
-          oncePerBattle: true
+          condition: "selfInBattle" | "selfIsAttacking"
+          oncePerBattle: boolean // true＝バトルに1回（BS40-RV010-2）、false＝何度でも（BS43-056-3）
+          heading?: "attack" // 『このスピリットのアタック時』の見出し
       }
     | {
           id: string
