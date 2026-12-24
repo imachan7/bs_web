@@ -4289,6 +4289,7 @@
     "kind": "magicRestriction",
     "restriction": "oncePerTurnAll",
     "alsoAccel": false,
+    "countsBurst": true,
     "levels": [
      1,
      2

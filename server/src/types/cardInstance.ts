@@ -97,6 +97,7 @@ export interface CardInstance {
     attackedThisTurn?: boolean // このターンに既にアタックを宣言したか（GameEngineがアタック宣言時に立て、ターン終了でリセット）。globalConstraint "attackOncePerTurnBySymbolCount" だけが見る（BS13-068遥かなる衛星砲）
     magicFreeUseTurn?: number // BS11-X05 魔導双神ジェミナイズ Lv2-3用。magicFreeUseCount が最後に更新されたターン番号（一致しない間はcount実質0扱い＝ターンをまたいだ暗黙のリセット。magicNegateUsedTurnと同じ形）
     magicFreeUseCount?: number // 同上：magicFreeUseTurn === state.turn の間だけ有効な、そのターンに実際に無償使用した回数（「ターンに2回しか使えない」の実測カウント。confirmで断った・候補が無かった場合は増えない）
+    oncePerTurnMagicCount?: { turn: number; p1: number; p2: number } // magicRestriction:"oncePerTurnAll" の個体ごとの使用回数（Q1911・Q2055・Q3027：召喚後かつ効果有効中に使った回数だけを数える。turn が一致しない間は0扱い）
     triggeredUsedTurn?: Record<string, number> // kind:"triggered" の oncePerTurn 用。effectId -> 最後に発揮したターン番号（stepUsedTurnと同型。BS11-032 天王神獣スレイ・ウラノス）
     triggeredUsedCount?: Record<string, { turn: number; count: number }> // kind:"fieldEvent" の maxPerTurn 用。effectId -> そのターンに発揮した回数（BS19-X06「ターンに3回まで」）
     stepUsedTurn?: Record<string, number> // kind:"step" の oncePerTurn 用。effectId -> 最後に発揮したターン番号（activatedUsedTurnと同型。BS10-008 火星神龍アレス・ドラグーン）

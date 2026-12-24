@@ -1,6 +1,7 @@
 // smoke パート943（プロボケイションと「コストを支払わずに使用できる」も「使用」：使用の制限・使用回数の記録を受ける。#525・#526）
 import { assert, createGame, createInstance, getCard, handleAction, resolveAction, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
+import { recordMagicUsed } from "../../server/src/logic/record"
 
 const PROVOCATION = "BS15-079" // プロボケイション（相手のメインステップ終了時に使用できる）
 const FOXIN = "BS03-079" // 作戦参謀フォクシン：お互い、ターンに1回しかマジックの効果を使用できない
@@ -24,7 +25,7 @@ function provocation(seed: string, foxin: boolean): GameState {
     s.players.p2.field.spirits.push(createInstance(VANILLA, s.turn, 1))
     if (foxin) {
         s.players.p2.field.spirits.push(createInstance(FOXIN, s.turn, 1))
-        s.magicUsedThisTurn.p1 = 1
+        recordMagicUsed(s, "p1", DELIVERY)
     }
     return s
 }
@@ -54,7 +55,7 @@ console.log("=== #526 ジェミナイズ：コストを支払わない使用も�
     const gemini = createInstance(GEMINI, s.turn, 5)
     s.players.p1.field.spirits.push(gemini, createInstance(FOXIN, s.turn, 1))
     s.players.p1.hand = [DELIVERY]
-    s.magicUsedThisTurn.p1 = 1
+    recordMagicUsed(s, "p1", DELIVERY)
     resolveAction(s, "p1", gemini, { type: "magicFreeUseFromHandOrTegamoto" } as never)
     assert(s.players.p1.hand.includes(DELIVERY), "このターンすでに使っていれば使用できない")
     assert((s.magicUsedThisTurn.p1 ?? 0) === 1, "使用回数は増えない")

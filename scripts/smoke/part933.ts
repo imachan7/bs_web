@@ -2,6 +2,7 @@
 import { assert, createGame, createInstance, getCard, resolveAction, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
+import { recordMagicUsed } from "../../server/src/logic/record"
 
 const MIKAFAL = "BS08-X33" // 堕天使ミカファール：Lv2-3 アタック時、トラッシュの黄のマジック1枚を手札にあるときと同様に使用できる
 const PERYTON = "BS11-058" // 神弓鳥ペリュトーン：合体アタック時、デッキの上をオープンし、マジックならフラッシュ効果をコストを支払わずに即時に使用できる
@@ -46,7 +47,7 @@ console.log("=== #510 ミカファール：トラッシュからの使用も「�
     const mika = createInstance(MIKAFAL, s.turn, 2)
     s.players.p1.field.spirits.push(mika, createInstance(FOXIN, s.turn, 1))
     s.players.p1.trashCards = [DELIVERY]
-    s.magicUsedThisTurn.p1 = 1
+    recordMagicUsed(s, "p1", DELIVERY)
     resolveAction(s, "p1", mika, actionOf(MIKAFAL, "BS08-X33-e2"))
     assert(s.players.p1.hand.length === 0, "このターンすでに使っていれば使用できない（フォクシン）")
     assert(s.players.p1.trashCards.includes(DELIVERY), "カードはトラッシュに残る")
@@ -78,7 +79,7 @@ console.log("=== #511 ペリュトーン：オープンしたマジックの使�
 {
     const { s, host } = perytonGame("t933-pery-foxin")
     s.players.p1.field.spirits.push(createInstance(FOXIN, s.turn, 1))
-    s.magicUsedThisTurn.p1 = 1
+    recordMagicUsed(s, "p1", DELIVERY)
     resolveAction(s, "p1", host, actionOf(PERYTON, "BS11-058-e1"))
     assert(s.players.p1.hand.includes(DELIVERY), "使用できなければ「使用しない」として手札に加える")
     assert(s.players.p1.hand.length === 1, "効果は解決しない")
