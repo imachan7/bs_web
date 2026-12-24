@@ -122,7 +122,7 @@ function answerOption(s: GameState, pid: PlayerId, includes: string): void {
     const opt = s.pendingChoice?.options?.find((o) => o.includes(includes))
     assert(opt !== undefined, `選択肢に「${includes}」がある（${s.pendingChoice?.prompt} / ${s.pendingChoice?.options?.join(",")}）`)
     if (opt !== undefined) {
-        assert(handleAction(s, pid, { type: "resolveChoice", option: opt }) === null, `「${opt}」を選ぶ`)
+        assert(handleAction(s, pid, { type: "resolveChoice", option: opt! }) === null, `「${opt}」を選ぶ`)
     }
 }
 
@@ -175,7 +175,7 @@ console.log("=== 2. 002：アタック時BP+3000・ドロー／手札破棄で�
     handleAction(g, "p2", { type: "pass" })
     assert(handleAction(g, "p1", { type: "kourin", handIndex: 0, targetInstanceId: target.instanceId }) === null, "006を002に重ねる宣言")
     answerOption(g, "p1", getCard(RED5).name)
-    assert(target.cardId === C006 && target.kourinOrigins?.includes(C002), "002-e3: 手札破棄で重ねられた")
+    assert(target.cardId === C006 && target.kourinOrigins?.includes(C002) === true, "002-e3: 手札破棄で重ねられた")
     assert(g.players.p1.soulCore?.zone === "trash", "002-e3: ソウルコアはトラッシュのまま動かない")
     assert(g.players.p1.trashCards.includes(RED5), "002-e3: 選んだ手札が破棄された")
 
@@ -276,7 +276,7 @@ console.log("=== 7. 010：ステップ開始時煌臨・指定アタック・皇
     s.players.p1.hand = [C010]
     assert(handleAction(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     answerOption(s, "p1", "に重ねる")
-    assert(target.cardId === C010 && target.kourinOrigins?.includes(RED5), "010-e1: 自分のアタックステップ開始時に重ねられる")
+    assert(target.cardId === C010 && target.kourinOrigins?.includes(RED5) === true, "010-e1: 自分のアタックステップ開始時に重ねられる")
     assert(s.players.p1.soulCore?.zone === "trash", "010-e1: ソウルコアをトラッシュに置く")
 
     // 相手のアタックステップ開始時・2枚あれば1枚ずつ聞く・断れる
@@ -315,7 +315,7 @@ console.log("=== 7. 010：ステップ開始時煌臨・指定アタック・皇
     closeFlash(b)
     assert(b.players.p2.life === lifeBefore - 3, `010-e2: 煌臨元ぶん相手ライフが減る（${lifeBefore}→${b.players.p2.life}・元${me.kourinOrigins?.length}）`)
     assert(b.players.p2.reserve >= reserveBefore + 3, "010-e2: ライフのコアは相手のリザーブへ")
-    assert(me.kourinOrigins?.includes(KOUJU), "010-e3: 皇獣スピリットを煌臨元として追加")
+    assert(me.kourinOrigins?.includes(KOUJU) === true, "010-e3: 皇獣スピリットを煌臨元として追加")
 }
 
 console.log("=== 8. 085：相手の手札増加でドロー／ネクサスへ武装を条件無視 ===")
@@ -386,7 +386,7 @@ console.log("=== 10. RV017：自身を煌臨元へ／コスト6扱い ===")
     const me = put(s, "p1", RV017, 1)
     assert(handleAction(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "RV017がアタック")
     assert(!s.players.p1.field.spirits.some((x) => x.instanceId === me.instanceId), "RV017-e1: 自身が場から下へ入る")
-    assert(host.kourinOrigins?.includes(RV017), "RV017-e1: 煌臨持ちスピリットの下に追加")
+    assert(host.kourinOrigins?.includes(RV017) === true, "RV017-e1: 煌臨持ちスピリットの下に追加")
 
     const g = game("rv017-costas")
     const target = put(g, "p1", RV017, 4) // Lv3・コスト3
@@ -425,7 +425,7 @@ console.log("=== 11. RV002：最高Lv・疲労耐性・アタック中コスト5
     handleAction(b, "p2", { type: "pass" })
     assert(handleAction(b, "p1", { type: "kourin", handIndex: 0, targetInstanceId: atk.instanceId }) === null,
         "RV002-e3: アタック中は赤カードをコスト5として重ねられる")
-    assert(atk.kourinOrigins?.includes(RV002), "RV002-e3: 重ねられた")
+    assert(atk.kourinOrigins?.includes(RV002) === true, "RV002-e3: 重ねられた")
 }
 
 console.log("=== 12. 008：煌臨時破壊／手札追加コストで再発揮 ===")
@@ -457,14 +457,14 @@ console.log("=== 12. 008：煌臨時破壊／手札追加コストで再発揮 =
         const pc = g.pendingChoice
         if (pc.kind === "option") {
             const opt = pc.options?.find((o) => o.includes(getCard(RED5).name)) ?? pc.options?.[0]
-            handleAction(g, pc.pid, { type: "resolveChoice", option: opt })
+            handleAction(g, pc.pid, { type: "resolveChoice", option: opt! })
         } else if (pc.kind === "card") {
-            handleAction(g, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices?.[pc.cardIndices.length - 1] })
+            handleAction(g, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices![pc.cardIndices!.length - 1]! })
         } else {
-            handleAction(g, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0] })
+            handleAction(g, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
         }
     }
-    assert(me.kourinOrigins?.includes(RED5), "008-e3: 選んだ地竜が煌臨元として追加された")
+    assert(me.kourinOrigins?.includes(RED5) === true, "008-e3: 選んだ地竜が煌臨元として追加された")
     assert(!g.players.p2.field.spirits.some((x) => x.instanceId === big2.instanceId), "008-e3: 煌臨時効果が再発揮して破壊")
 
     const n = game("008-nohand")

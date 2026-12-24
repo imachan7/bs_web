@@ -1645,7 +1645,7 @@ export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerI
               {
                   key: `nexusRevive:${revive.source.instanceId}`,
                   label: `${getCard(revive.source.cardId).name}（フィールドに残す）`,
-                  action: { type: "applyNexusReviveOnDestroy", instanceId: inst.instanceId, byOpponentEffect },
+                  action: { type: "applyNexusReviveOnDestroy" as const, instanceId: inst.instanceId, byOpponentEffect },
                   selfInstanceId: inst.instanceId,
                   actorPid: ownerPid,
                   requiresPendingDestructionOf: inst.instanceId,
