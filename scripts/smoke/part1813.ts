@@ -24,7 +24,7 @@ const deck = { "BS01-001": 40 }
         action: { type: "noop" },
         selfInstanceId: null,
     })
-    const oppView = viewFor(s, "p1").pendingChoice as unknown as Record<string, unknown>
+    const oppView = viewFor(s, { kind: "player", pid: "p1" }).pendingChoice as unknown as Record<string, unknown>
     assert(oppView !== null, "相手視点にも選択待ち自体は届く")
     assert(oppView["sourceCardId"] === undefined, "手札の発生源 sourceCardId は相手に届かない")
     assert(oppView["handFreeSummon"] === undefined, "handFreeSummon は相手に届かない")
@@ -49,7 +49,7 @@ const deck = { "BS01-001": 40 }
         action: { type: "noop" },
         selfInstanceId: null,
     })
-    const oppView = viewFor(s, "p1").pendingChoice as unknown as Record<string, unknown>
+    const oppView = viewFor(s, { kind: "player", pid: "p1" }).pendingChoice as unknown as Record<string, unknown>
     assert(oppView["effectCostPay"] === undefined, "effectCostPay は相手に届かない")
     assert(oppView["sourceCardId"] === undefined, "手札の effectCostPay.sourceCardId は相手に届かない")
 }
@@ -70,7 +70,7 @@ const deck = { "BS01-001": 40 }
         action: { type: "noop" },
         selfInstanceId: sp.instanceId,
     })
-    const oppView = viewFor(s, "p1").pendingChoice as unknown as Record<string, unknown>
+    const oppView = viewFor(s, { kind: "player", pid: "p1" }).pendingChoice as unknown as Record<string, unknown>
     assert(oppView["sourceCardId"] === "BS01-001", "場の公開発生源は sourceCardId が届く")
     assert(oppView["selfInstanceId"] === sp.instanceId, "場の公開発生源は selfInstanceId が届く")
     const es = oppView["effectSource"] as Record<string, unknown> | undefined
@@ -99,12 +99,12 @@ const deck = { "BS01-001": 40 }
     }
     pushResumeFrames(s, [batch])
     resumeTriggerBatch(s, batch)
-    const chooserPc = viewFor(s, "p1").pendingChoice
+    const chooserPc = viewFor(s, { kind: "player", pid: "p1" }).pendingChoice
     assert(chooserPc !== null && chooserPc.triggerOrder !== undefined, "ターンプレイヤーに解決順が届く")
     assert(chooserPc!.options?.[1] === "2. 手札の効果", "相手の手札の項目は名前を出さず「手札の効果」になる")
     assert(chooserPc!.triggerOrder?.cards?.[1] === null, "相手の手札の項目は cards に cardId を出さない")
     assert(!JSON.stringify(chooserPc).includes("BSC18-026"), "選ぶ側の view に相手の手札の cardId が含まれない")
-    const waitingPc = viewFor(s, "p2").pendingChoice as unknown as Record<string, unknown>
+    const waitingPc = viewFor(s, { kind: "player", pid: "p2" }).pendingChoice as unknown as Record<string, unknown>
     assert(waitingPc["triggerOrder"] === undefined && waitingPc["options"] === undefined, "待つ側には triggerOrder も options も届かない")
     // 「2. 手札の効果」を選んで正常に進行できる
     const err = handleAction(s, "p1", { type: "resolveChoice", option: "2. 手札の効果" })

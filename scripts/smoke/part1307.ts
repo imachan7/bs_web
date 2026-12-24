@@ -117,8 +117,8 @@ console.log("=== 相手視点では coreSpread がマスクされる ===")
 {
     const s = setup("spread-progress-mask")
     resolveAction(s, "p1", createInstance(BLOODY_RAIN, s.turn, 1), bloodyRain)
-    assert(viewFor(s, "p2").pendingChoice?.coreSpread !== undefined, "選ぶ本人（p2）には進捗が届く")
-    assert(viewFor(s, "p1").pendingChoice?.coreSpread === undefined, "相手（p1）には進捗が届かない")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).pendingChoice?.coreSpread !== undefined, "選ぶ本人（p2）には進捗が届く")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).pendingChoice?.coreSpread === undefined, "相手（p1）には進捗が届かない")
 }
 
 console.log("=== 自動選択でソウルコアの確認が出たとき、再開アクションにここまでの内訳が残る（#928 レビュー指摘） ===")
@@ -162,7 +162,7 @@ console.log("=== 帯の数（取った数＋予定）は picked＋plan の合計
     const pc = s.pendingChoice
     assert(pc !== null && pc.pid === "p2", "選ぶのは p2")
     if (pc === null) throw new Error("spread の選択が出ていない")
-    const view = viewFor(s, "p2")
+    const view = viewFor(s, { kind: "player", pid: "p2" })
     const spiritId = s.players.p2.field.spirits[0]!.instanceId
     assert(spreadDoneCount(pc, null) === 0, "まだ何も取っていない")
     assert(spreadSourceInfo(view, spiritId)?.label === "ロクケラトプス", "行の名前はカード名だけ（位置なし）")
@@ -173,7 +173,7 @@ console.log("=== 帯の数（取った数＋予定）は picked＋plan の合計
     assert(pc2 !== null, "まだ1個残っている")
     if (pc2 === null) throw new Error("spread の選択が終わってしまった")
     assert(spreadDoneCount(pc2, null) === 1, "取った1個が picked に残る")
-    const plan2 = stepSpreadPlan(viewFor(s, "p2"), pc2, null, coreZoneChoiceId("reserve", "p2"), 1)
+    const plan2 = stepSpreadPlan(viewFor(s, { kind: "player", pid: "p2" }), pc2, null, coreZoneChoiceId("reserve", "p2"), 1)
     assert(spreadDoneCount(pc2, plan2) === 2, "リザーブに1個予定で合計 2")
 }
 

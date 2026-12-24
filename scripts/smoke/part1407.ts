@@ -92,7 +92,7 @@ console.log("=== 1. X05あり＋雪ガール：自身を選ぶと自身の効果
     assert(s.pendingChoice?.options?.[0]?.includes("アタックステップを終了する") === true, "自身の効果文が出る")
     assert(s.pendingChoice?.options?.[1]?.includes("アタック/ブロックできない") === true, "付与の効果文が出る")
     // 相手の画面には選択肢も使うカードも漏れない
-    const oppView = viewFor(s, "p2")
+    const oppView = viewFor(s, { kind: "player", pid: "p2" })
     assert(oppView.pendingChoice?.options === undefined, "相手画面に選択肢は出ない")
     assert(oppView.pendingChoice?.magicEntryChoice === undefined, "相手画面に継続情報は出ない")
     answerEntryChoice(s, 0)

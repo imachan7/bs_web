@@ -52,9 +52,9 @@ console.log("=== 1. 天守閣：相手のターンは、自分の緑のスピリ
     assert(costSpendableOn(s, "p1", green) === 0, `緑のスピリット（コア1）からは0個（実際: ${String(costSpendableOn(s, "p1", green))}）`)
     assert(costSpendableOn(s, "p1", red) === 1, "赤のスピリットは天守閣の対象外なので1個")
     assert(costSpendableOn(s, "p1", tenshu) === 2, "ネクサスは下限の対象外なので2個")
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     assert(v.costSpendable?.[green.instanceId] === 0 && v.costSpendable?.[tenshu.instanceId] === 2, "画面へも同じ数を渡す（GameView.costSpendable）")
-    assert(viewFor(s, "p2").costSpendable?.[green.instanceId] === undefined, "相手の画面には自分の場の数を渡さない")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).costSpendable?.[green.instanceId] === undefined, "相手の画面には自分の場の数を渡さない")
 }
 
 console.log("=== 2. 天守閣：自分のターンは下限が無いので、維持コアも払いに使える ===")
@@ -86,7 +86,7 @@ console.log("=== 4. 効果で手札から召喚できるかの判定も、使え
     assert(field === 0, `使える場のコアは0（実際: ${String(field)}）`)
     // RED はコスト1・維持1。場のコアを全部数えると1個あるので払えるように見えていた
     assert(!handSummonCostPayable(s, "p1", getCard(RED), 0, field), "使えるコアで数えると払えない")
-    assert(handSummonCostPayable(viewFor(s, "p1"), "p1", getCard(RED), 0) === false, "画面側（GameView）でも払えない")
+    assert(handSummonCostPayable(viewFor(s, { kind: "player", pid: "p1" }), "p1", getCard(RED), 0) === false, "画面側（GameView）でも払えない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1068）")

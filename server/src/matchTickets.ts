@@ -17,8 +17,8 @@ type Ticket = { pool: string; regulation: Regulation; seenAt: number; since: num
 
 export class MatchTickets {
     private tickets = new Map<string, Ticket>()
-    // 相手が決まった部屋の禁止・制限（socket で join してくる2人を部屋の選択で確かめるため。入室までの短い間だけ持つ）
-    private matchedRooms = new Map<string, { regulation: Regulation; at: number }>()
+    // 相手が決まった部屋の禁止・制限と待ち合わせの場所（socket で join してくる2人を部屋の選択で確かめ、誰が観戦できるかを決めるため。入室までの短い間だけ持つ）
+    private matchedRooms = new Map<string, { regulation: Regulation; pool: string; at: number }>()
 
     constructor(
         private readonly newRoomId: () => string,
@@ -44,6 +44,12 @@ export class MatchTickets {
     regulationForRoom(roomId: string): Regulation | null {
         this.sweep()
         return this.matchedRooms.get(roomId)?.regulation ?? null
+    }
+
+    // 相手が決まった部屋の待ち合わせの場所（待ち合わせを通っていない部屋は null）
+    poolForRoom(roomId: string): string | null {
+        this.sweep()
+        return this.matchedRooms.get(roomId)?.pool ?? null
     }
 
     // 問い合わせ1回。相手が決まっていれば roomId、まだなら自分の ticket と待ち人数（自分を含む）を返す。
@@ -83,7 +89,7 @@ export class MatchTickets {
         for (const [otherId, other] of this.tickets) {
             if (otherId === id || other.pool !== mine.pool || other.roomId !== undefined) continue
             const roomId = this.newRoomId()
-            this.matchedRooms.set(roomId, { regulation: other.regulation, at: t0 })
+            this.matchedRooms.set(roomId, { regulation: other.regulation, pool: other.pool, at: t0 })
             other.roomId = roomId // 相手は次の問い合わせで受け取る
             this.tickets.delete(id)
             return { roomId }

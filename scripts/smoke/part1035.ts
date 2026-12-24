@@ -70,7 +70,7 @@ console.log("=== 3. 採否：基準値＋MARGIN 以上のときだけ上書き =
     const vOwn = trialMove(cs, cp, own)!
     const vOpp = trialMove(cs, cp, opp)!
     assert(vOwn > vOpp, "自分にBPを足す選択のほうが試行値が高い")
-    const view = viewFor(cs, cp)
+    const view = viewFor(cs, { kind: "player", pid: cp })
     const old = pickBestMove(view, cp, moves)!
     const vOld = trialMove(cs, cp, old)!
     // 既定の対象はアタックだけなので、この場面のためだけに resolveChoice を足す
@@ -95,7 +95,7 @@ console.log("=== 4. 召喚して場に出す手は、何もしない手（nextPh
     const summon = moves.find((m) => m.action.type === "summon")!
     const idle = moves.find((m) => m.action.type === "nextPhase")!
     assert(summon !== undefined && idle !== undefined, "召喚と nextPhase が列挙される")
-    assert(trialMove(s, pid, summon)! > evaluateBoard(viewFor(s, pid), pid), "召喚して場に出すと、払った手札・コアより評価が上がる")
+    assert(trialMove(s, pid, summon)! > evaluateBoard(viewFor(s, { kind: "player", pid }), pid), "召喚して場に出すと、払った手札・コアより評価が上がる")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1035）")

@@ -107,14 +107,14 @@ console.log("=== 1. P17-06 F17-1: メインステップ《煌臨》の可否・�
     s.players.p1.hand = [LOLO, RED_KOURIN]
 
     // 自分メインステップ：P17-06 は探索者・道化神のみ対象で煌臨可能、フラッシュ煌臨は不可
-    const loloOpts = handUsageOptions(viewFor(s, "p1"), "p1", 0)
+    const loloOpts = handUsageOptions(viewFor(s, { kind: "player", pid: "p1" }), "p1", 0)
     const loloKourin = loloOpts.find((o) => o.kind === "kourin")
     assert(loloKourin !== undefined && loloKourin.usable, "メインステップで P17-06 の煌臨が使える")
     assert(loloKourin!.candidateIds.includes(edwick.instanceId), "探索者が候補に含まれる")
     assert(loloKourin!.candidateIds.includes(ginger.instanceId), "道化神が候補に含まれる")
     assert(!loloKourin!.candidateIds.includes(vanilla.instanceId), "非対象バニラは候補外")
 
-    const redKourinOpts = handUsageOptions(viewFor(s, "p1"), "p1", 1)
+    const redKourinOpts = handUsageOptions(viewFor(s, { kind: "player", pid: "p1" }), "p1", 1)
     const redKourinOpt = redKourinOpts.find((o) => o.kind === "kourin")
     assert(redKourinOpt !== undefined && !redKourinOpt.usable, "フラッシュ煌臨はメインステップでは使えない")
 
@@ -142,7 +142,7 @@ console.log("=== 1. P17-06 F17-1: メインステップ《煌臨》の可否・�
     s.players.p1.hand = [LOLO]
 
     // pendingChoice 中は不可
-    const pendingOpts = handUsageOptions(viewFor(s, "p1"), "p1", 0, { pendingChoice: true })
+    const pendingOpts = handUsageOptions(viewFor(s, { kind: "player", pid: "p1" }), "p1", 0, { pendingChoice: true })
     assert(!pendingOpts.find((o) => o.kind === "kourin")!.usable, "pendingChoice中は不可")
 
     // アタックステップ・フラッシュ（自分ターン）では不可

@@ -71,7 +71,7 @@ console.log("=== 5. viewFor はソウルコアの居場所を両者に配信す�
 {
     const s = createGame("soulcore-view", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
     enableSoulCore(s)
-    const myView = viewFor(s, "p1")
+    const myView = viewFor(s, { kind: "player", pid: "p1" })
     assert(myView.players.p1.soulCore !== null && myView.players.p1.soulCore.zone === "reserve", "自分のソウルコア居場所が見える")
     assert(myView.players.p2.soulCore !== null && myView.players.p2.soulCore.zone === "reserve", "相手のソウルコア居場所も見える（公開情報）")
 }

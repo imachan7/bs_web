@@ -11,6 +11,7 @@ import { PASSIVE_KEYWORDS, detectKeywordFromText, playKeywordVfx } from "./keywo
 import { VfxChainTone, cardElementById, centerInBoard, currentVfxMode, ensureLayers, primaryColorOf, resolveAceSpec } from "./queue"
 import { resolveLeaveOrigin } from "./removal"
 import { findSampleCard } from "./sync"
+import { sideWord } from "../spectate"
 
 // 6. アタック宣言・ブロック激突・ライフダメージ・効果発動タグ・フェーズ帯
 // ---------------------------------------------------------------------------
@@ -422,7 +423,7 @@ export function playEffectPlateVfx(
 
     const owner = document.createElement("span")
     owner.className = "pc-vfx-effect-plate-owner"
-    owner.textContent = isMine ? "あなたの効果" : "相手の効果"
+    owner.textContent = `${sideWord(isMine, "あなた")}の効果`
 
     head.append(badge, owner)
 
@@ -493,7 +494,7 @@ export function playRevealCardsVfx(cardIds: readonly string[], isMine: boolean):
 
     const head = document.createElement("div")
     head.className = "pc-vfx-reveal-head"
-    head.textContent = `${isMine ? "あなた" : "相手"}のカードオープン（${cardIds.length}枚）`
+    head.textContent = `${sideWord(isMine, "あなた")}のカードオープン（${cardIds.length}枚）`
 
     const row = document.createElement("div")
     row.className = "pc-vfx-reveal-row"
