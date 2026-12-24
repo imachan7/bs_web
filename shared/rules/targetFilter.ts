@@ -15,6 +15,7 @@ import { instanceHasSoulCore } from "./soulCore"
 import { instIsKourin } from "./kourin"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { isImajinBrave } from "./imajin"
+import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
 import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
@@ -314,6 +315,18 @@ export function matchesTarget(
     if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return false
     if (filter.instanceIn !== undefined && !filter.instanceIn.includes(inst.instanceId)) return false
     if (filter.instanceIds !== undefined && !filter.instanceIds.includes(inst.instanceId)) return false
+    // highestCost／lowestCost（BS35-X06-3・BS38-059-1・BS43-060-1）：
+    // 同じ陣営の有効候補（破壊/消滅待機を除く）の扱われているコスト（合体・増減・alsoCost 込み）の最大値・最小値と一致するか
+    if (filter.highestCost || filter.lowestCost) {
+        const { highestCost: _hc, lowestCost: _lc, ...baseFilter } = filter
+        const pool = fieldCandidates(board.players[ownerPid], baseFilter).filter(
+            (s) => !isTrashWaiting(s) && matchesTarget(board, ownerPid, s, baseFilter, selfInstanceId),
+        )
+        if (pool.length === 0) return false
+        const costs = pool.flatMap(instAllCosts)
+        const edge = filter.highestCost ? Math.max(...costs) : Math.min(...costs)
+        if (!instAllCosts(inst).includes(edge)) return false
+    }
     return true
 }
 

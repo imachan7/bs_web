@@ -2181,12 +2181,24 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             for (const m of JSON.stringify(e).matchAll(/"uTriggerHitting":(\{[^{}]*\})/g)) {
                 if (!/"kinds":\[[^\]]*"ultimate"/.test(m[1]!)) add(id, `uTriggerHitting の絞り込みに kinds:["ultimate"] が無い（${String(e.id)}）`)
             }
-            // freeSummonFromHand の ownLifeLost 枝は原因（cause）が必須で、他の event には書けない（#1868）
+            // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
             if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit") {
                 add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit"）が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {
-                add(id, `freeSummonFromHand の cause / phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed") {
+                const cObj = e.cause as { destroyed?: unknown; vanished?: unknown } | undefined
+                if (!cObj || (cObj.destroyed !== "any" && cObj.destroyed !== "opponent") || (cObj.vanished !== "none" && cObj.vanished !== "opponent")) {
+                    add(id, `freeSummonFromHand event:"ownSpiritDestroyed" の cause（{ destroyed, vanished }）が不正または未指定: ${String(e.id)}`)
+                }
+                if ((e as { byOpponent?: unknown }).byOpponent !== undefined) {
+                    add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponent は書けない（cause を使う）: ${String(e.id)}`)
+                }
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {
+                add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
+            }
+            if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
+                add(id, `freeSummonFromHand の phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
             }
             // kind:"keyword" は keyword 欄そのものが必須（値の検査は checkKeywordLabels が全 kind で見る）
             if (e.kind === "keyword" && !e.keyword) {

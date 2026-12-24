@@ -1,0 +1,1597 @@
+[
+  {
+    "cardId": "SD42-008",
+    "name": "ディケイドカブト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分の赤のスピリットが相手の効果で消滅/破壊されたとき、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローし、BP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD42-008-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "opponent"
+        },
+        "byOpponentEffectOnly": true,
+        "filter": {
+          "color": "red",
+          "kinds": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "SD42-008-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 5000
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-X06",
+    "name": "海賊艦隊キャプテン・ウォルラス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "獣頭",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手元にあるこのカードは、自分の青のスピリットが相手によって消滅/破壊されたとき、コストを支払わずに召喚できる。\nフラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\nコスト3以下の相手のスピリット/アルティメットすべてと、コスト5以上の相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2『このスピリットのアタック時』\n相手のバースト1つの内容を見て、スピリットカード/マジックカードのとき、そのバーストを破棄する。",
+    "effects": [
+      {
+        "id": "BS43-X06-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "zones": [
+          "tegamoto"
+        ],
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "opponent"
+        },
+        "filter": {
+          "color": "blue",
+          "kinds": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "BS43-X06-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "blue",
+            "blue",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "simultaneous",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "all": true,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "cost": {
+                      "max": 3
+                    }
+                  }
+                },
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "cost": {
+                      "min": 5
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-X06-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "peekOpponentBurst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": [
+                    "spirit",
+                    "magic"
+                  ]
+                }
+              },
+              "then": {
+                "type": "discard",
+                "from": "burst",
+                "side": "opponent"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV010",
+    "name": "ムシャツバメ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv3『お互いのアタックステップ』\nこのスピリットをコスト+4する。",
+    "effects": [
+      {
+        "id": "BS43-RV010-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BS43-RV010-e2",
+        "kind": "costDelta",
+        "levels": [
+          3
+        ],
+        "target": "self",
+        "amount": 4,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV025",
+    "name": "大天使アヴリエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分の手札のブレイヴカードすべてをコスト2[黄](軽減シンボル：黄)にする。\nLv1･Lv2･Lv3\n《煌臨》を持つ自分のスピリットすべては、系統：「神銃」を持つブレイヴ2つまでと合体できる。\n【合体時】Lv2･Lv3『自分のアタックステップ』\n自分の合体スピリットがアタックしたとき、そのスピリットのコスト以下の相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS43-RV025-e1",
+        "kind": "costMod",
+        "mode": "replace",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "cost": 2,
+        "reduction": [
+          "yellow"
+        ],
+        "cardTypeFilter": "brave",
+        "fromHandOnly": true,
+        "zones": [
+          "hand"
+        ]
+      },
+      {
+        "id": "BS43-RV025-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "keyword": "kourin"
+        },
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 2,
+          "braveFamilies": [
+            "神銃"
+          ]
+        }
+      },
+      {
+        "id": "BS43-RV025-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "whileCombined": true,
+        "subjectFilter": {
+          "combined": true
+        },
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "maxCostAsSelf": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-051",
+    "name": "天使ミラエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、系統：「天霊」を持つ自分のスピリットすべてをBP+1000し、自分はデッキから1枚ドローする。\nLv1･Lv2\n自分の手札にあるマジックカードとしても扱うスピリットカードすべてのコストを-1する。",
+    "effects": [
+      {
+        "id": "BS43-051-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS43-051-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "family": "天霊"
+              },
+              "duration": "turn",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 1000
+                }
+              ]
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-051-e3",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2
+        ],
+        "amount": -1,
+        "beforeReduction": true,
+        "side": "own",
+        "fromHandOnly": true,
+        "zones": [
+          "hand"
+        ],
+        "magicAsSpiritOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-054",
+    "name": "煌天使プルミエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：黄》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nコスト6以下の相手のスピリット1体を手札に戻す。\nさらに、系統：「天霊」を持つスピリットに《煌臨》していたとき、自分のトラッシュにあるスピリットカード1枚を手札に戻す。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\n自分の手札にあるマジックカード1枚を、フラッシュタイミングでコストを支払わずに使用できる。",
+    "effects": [
+      {
+        "id": "BS43-054-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "yellow"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS43-054-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "BS43-054-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "stackedOnto": {
+                  "kind": "spirit",
+                  "family": "天霊"
+                }
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "cardType": "spirit"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-054-e4",
+        "kind": "magicFreeGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "allMagicHand",
+        "condition": "selfIsAttacking",
+        "whileKourin": true,
+        "oncePerBattle": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RVX03",
+    "name": "魔界七将アスモディオス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：紫＆コスト5以上》『自分のアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリットすべてのコア2個ずつを相手のリザーブに置く。\nさらに、カード名に「魔界七将」を含むスピリットに《煌臨》していたとき、自分は、相手の手札2枚を内容を見ないで破棄する。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメットのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS43-RVX03-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "purple",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS43-RVX03-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "all",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "stackedOnto": {
+                  "kind": "spirit",
+                  "nameContains": "魔界七将"
+                }
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 2,
+                "random": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RVX03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "to": "void",
+          "target": "one",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RVXX01",
+    "name": "超神星龍ジークヴルム・ノヴァ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "XX,SAGA",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：星竜＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分のトラッシュのコアすべてをこのスピリットに置く。\nさらに、スピリットの「ヴルム」に《煌臨》していたとき、自分のライフが5になるように、ボイドからコアを置く。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\nBP合計20000まで相手のスピリットを好きなだけ破壊する。\nまたは、ゲームに1回、お互い、手札/手元のカードすべてを破棄する。",
+    "effects": [
+      {
+        "id": "BS43-RVXX01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "星竜",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS43-RVXX01-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "spirit",
+              "target": "self",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "stackedOnto": {
+                  "kind": "spirit",
+                  "nameContains": "ヴルム"
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 0,
+                "fillTo": 5
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RVXX01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP合計20000まで相手のスピリットを好きなだけ破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": "any",
+                  "budget": {
+                    "by": "bp",
+                    "amount": 20000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "ゲームに1回、お互い、手札/手元のカードすべてを破棄する",
+              "oncePerGameInstance": "BS43-RVXX01-e3-m2",
+              "actions": [
+                {
+                  "type": "discard",
+                  "from": "hand",
+                  "side": "both",
+                  "count": "all"
+                },
+                {
+                  "type": "discard",
+                  "from": "tegamoto",
+                  "side": "both",
+                  "count": "all"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RVX04",
+    "name": "大甲帝デスタウロス",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "green"
+    ],
+    "cost": 9,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "呪鬼",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\n相手のスピリット1体を疲労させる。\nその後、疲労状態の相手のスピリットすべてを破壊し、この効果で破壊したスピリット1体につき、ボイドからコア1個を自分のリザーブに置く。\nこの効果発揮後、自分のライフが3以下のとき、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のスピリットとライフのコア2個ずつをボイドに置く。",
+    "effects": [
+      {
+        "id": "BS43-RVX04-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1,
+              "countCounter": "lastDestroyedCount"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "then": {
+                "type": "summon",
+                "from": "burst"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RVX04-e2",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
+              "to": "void",
+              "target": "spread",
+              "count": 2
+            },
+            {
+              "type": "removeCores",
+              "from": [
+                "life"
+              ],
+              "to": "void",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-078",
+    "name": "六色の導き",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のカード名に「ジークフリード」を含むスピリットが《煌臨》したとき、そのスピリットと同じ色の相手のスピリット/アルティメット/ネクサス1つを破壊する。\nLv2『相手によるこのネクサスの破壊時』\n系統：「古竜」を持つ自分のスピリットがいるとき、このネクサスは疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS43-078-e1",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacked",
+        "levels": [
+          1,
+          2
+        ],
+        "stackedPick": {
+          "nameIncludes": "ジークフリード"
+        },
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "removeOneOfAnyType",
+          "mode": "destroy",
+          "types": [
+            "spirit",
+            "ultimate",
+            "nexus"
+          ],
+          "sameColorAsEventSubject": true
+        }
+      },
+      {
+        "id": "BS43-078-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "condition": {
+          "ownSpiritMatches": {
+            "family": "古竜"
+          }
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-060",
+    "name": "ジャイアントヒーロー ハイドラマン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n自分のライフは、最もコストの高い相手のスピリットのアタックではアタックごとに1しか減らない。",
+    "effects": [
+      {
+        "id": "BS43-060-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "attack",
+          "source": {
+            "highestCost": true
+          },
+          "max": 1,
+          "per": "attack"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV026",
+    "name": "豹人ベルセルカス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分のカード名：「神造巨兵オリハルコン・ゴレム」がアタックしている間、このスピリットのシンボルを青のシンボル3つにする。",
+    "effects": [
+      {
+        "id": "BS43-RV026-e1",
+        "kind": "symbolFix",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "ownSpiritNameAttacking": "神造巨兵オリハルコン・ゴレム"
+        },
+        "color": "blue",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-015",
+    "name": "魔界遺産ジェノ・レガシー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「魔界」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\nコスト3以下の相手のスピリットすべてのコア1個ずつを相手のリザーブに置く。\n【煌臨中】\nLv2『自分のアタックステップ』\nカード名に「魔界」を含む自分のスピリットがアタックしたとき、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS43-015-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "魔界"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS43-015-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "all",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "BS43-015-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "all",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "BS43-015-e4",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "whileKourin": true,
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "nameContains": "魔界"
+        },
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV004",
+    "name": "黒皇龍ダークヴルム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードを召喚するとき、自分のライフのコア1個を自分のトラッシュに置くことができる。\nそうしたとき、このカードのコストを-3する。\nこの効果で自分のバーストは発動できない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\n自分が系統：「星竜」を持つカードを《煌臨》するとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS43-RV004-e1",
+        "kind": "summonPrelude",
+        "scope": "self",
+        "levels": null,
+        "action": {
+          "type": "placeCores",
+          "from": "life",
+          "to": "trash",
+          "count": 1,
+          "upTo": true,
+          "noOwnBurst": true
+        },
+        "reduceBy": {
+          "kind": "fixed",
+          "amount": 3
+        }
+      },
+      {
+        "id": "BS43-RV004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      },
+      {
+        "id": "BS43-RV004-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "stackedPick": {
+          "family": "星竜"
+        },
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "life"
+          ],
+          "to": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV008",
+    "name": "冥将アマイモン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "white"
+    ],
+    "family": [
+      "冥主",
+      "神将"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n自分のデッキを上から、系統：「虚神」を持つスピリットカードが出るまでオープンできる(上限6枚)。\nそうしたとき、そのスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\n自分が《煌臨》で系統：「虚神」を持つスピリットカードを重ねるとき、条件を《コスト3以上＆Lv1以上》にできる。",
+    "effects": [
+      {
+        "id": "BS43-RV008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "untilMatch": {
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "虚神"
+                },
+                "count": 1,
+                "max": 6
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "family": "虚神"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RV008-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "untilMatch": {
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "虚神"
+                },
+                "count": 1,
+                "max": 6
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "family": "虚神"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RV008-e3",
+        "kind": "kourinConditionReplace",
+        "levels": [
+          2
+        ],
+        "cardPick": {
+          "cardType": "spirit",
+          "family": "虚神"
+        },
+        "condition": {
+          "cost": {
+            "min": 3
+          },
+          "minLevel": 1
+        }
+      }
+    ]
+  }
+]

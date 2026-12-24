@@ -403,17 +403,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 filter.minBp = highest
             }
         }
-        // highestCost／lowestCost（「最もコストの高い／低い相手のスピリット1体を破壊する」。BS35-X06-3・BS38-059-1）：
-        // 候補の扱われているコスト（合体ブレイヴ・増減・alsoCost 込み）の最大値・最小値を cost:{ min, max } へ解決する。
-        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る（Q19465）
-        if (filter !== SELF_REQUIRED && (action.filter?.highestCost || action.filter?.lowestCost)) {
-            const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
-            if (pool.length > 0) {
-                const costs = pool.flatMap(instAllCosts)
-                const edge = action.filter.highestCost ? Math.max(...costs) : Math.min(...costs)
-                filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
-            }
-        }
+        // highestCost／lowestCost は共通の matchesTarget（shared/rules/targetFilter.ts）で判定する（destroy と lifeGuard 共用。BS43-060）
         if (filter === SELF_REQUIRED) {
             log(state, `${sourceName}の破壊効果：BP参照元がいなかった。`)
             return

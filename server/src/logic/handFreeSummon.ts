@@ -13,7 +13,7 @@ import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
-import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "./summon"
+import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
 import { returnSpiritToHand } from "./bounce"
 import { destroyCombinedBrave } from "./brave"
 import { destroySpirit } from "./removal"
@@ -107,6 +107,7 @@ export function opponentVanishedByOwnEffectHandItems(
 // 破壊側（removal.ts）と戻る側（returnByOpponentHandItems）で同じ照合を使う
 export type LeftFieldHandCause =
     | { kind: "destroyed"; byOpponentEffect: boolean; byOpponentSpirit: boolean; byOpponentEffectOnly: boolean }
+    | { kind: "vanished"; byOpponentEffect: boolean }
     | { kind: "returnedByOpponent" }
 
 export function matchesLeftFieldHandCard(
@@ -115,21 +116,27 @@ export function matchesLeftFieldHandCard(
     cardId: string,
     left: CardInstance,
     cause: LeftFieldHandCause,
-    zone: "hand" | "trash" = "hand",
-): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
+    zone: "hand" | "trash" | "tegamoto" = "hand",
+): Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> | null {
     if (zoneSpiritEffectsDisabled(state, cardId)) return null
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return null
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return null
     const effect = getCard(cardId).effects.find(
-        (e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (cause.kind !== "returnedByOpponent" || e.alsoOnReturnByOpponent === true),
+        (e): e is Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> =>
+            e.kind === "freeSummonFromHand" &&
+            e.event === "ownSpiritDestroyed" &&
+            (cause.kind !== "returnedByOpponent" || e.alsoOnReturnByOpponent === true),
     )
-    if (!effect || effect.kind !== "freeSummonFromHand") return null
+    if (!effect) return null
     const zones = effect.zones ?? ["hand"]
     if (!zones.includes(zone)) return null
     if (cause.kind === "destroyed") {
-        if (effect.byOpponent && !cause.byOpponentEffect) return null
+        if (effect.cause.destroyed === "opponent" && !cause.byOpponentEffect) return null
         if (effect.byOpponentSpirit && !cause.byOpponentSpirit) return null
         if (effect.byOpponentEffectOnly && !cause.byOpponentEffectOnly) return null
+    } else if (cause.kind === "vanished") {
+        if (effect.cause.vanished === "none") return null
+        if (effect.cause.vanished === "opponent" && !cause.byOpponentEffect) return null
     }
     // この kind の filter は色・コストなど静的な軸だけ。self 相対のBP軸はここでは解決しないので除外する
     if (effect.filter) {
@@ -170,7 +177,7 @@ function matchesMagicUsedHandCard(
 ): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
     if (zoneSpiritEffectsDisabled(state, handCardId) || handCardBanned(state, pid, handCardId) !== null) return null
     const effect = getCard(handCardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownMagicUsed")
-    if (!effect || effect.kind !== "freeSummonFromHand") return null
+    if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownMagicUsed") return null
     if (effect.phase !== undefined && state.phase !== effect.phase) return null
     if (effect.turn === "own" && pid !== state.turnPlayer) return null
     if (effect.turn === "opponent" && pid === state.turnPlayer) return null
@@ -387,7 +394,7 @@ function findAliveBraveOnField(state: GameState, braveOwnerPid: PlayerId, braveI
 }
 
 function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyResult {
-    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : state.players[info.pid].hand
+    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : info.zone === "tegamoto" ? state.players[info.pid].tegamoto : state.players[info.pid].hand
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) {
         declineHandFreeSummon(state, info)
@@ -479,7 +486,7 @@ export function resumeHandFreeSummonAfterReturn(state: GameState, info: HandFree
 
 // 候補カードを実際に召喚する。召喚が成立したか（置き場からカードが減った／選択待ちが立った）を返す
 function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolean {
-    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : state.players[info.pid].hand
+    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : info.zone === "tegamoto" ? state.players[info.pid].tegamoto : state.players[info.pid].hand
     const before = zoneList.filter((id) => id === info.cardId).length
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) return false
@@ -489,6 +496,14 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
                 ? { payCost: true as const, costOverride: info.cost }
                 : undefined
         summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index, summonOpts)
+    } else if (info.zone === "tegamoto") {
+        const summonOpts =
+            info.cost !== undefined
+                ? { payCost: true as const, costOverride: info.cost, ...(info.then !== undefined ? { then: info.then } : {}), ...(info.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: info.thenTargetInstanceId } : {}) }
+                : info.then !== undefined
+                  ? { then: info.then, ...(info.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: info.thenTargetInstanceId } : {}) }
+                  : undefined
+        summonFreeFromTegamotoIndex(state, info.pid, getCard(info.cardId).name, index, undefined, summonOpts)
     } else if (info.cost !== undefined) {
         // 有償版（コスト◯として召喚できる。BS30-X02-1）：支払いは summonFreeFromHandIndex の payCost 経路
         summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost, ...(info.then !== undefined ? { then: info.then } : {}), ...(info.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: info.thenTargetInstanceId } : {}) })
@@ -601,7 +616,7 @@ export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, at
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownAttackEnded")
-            if (!effect || effect.kind !== "freeSummonFromHand") continue
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownAttackEnded") continue
             const zones = effect.zones ?? ["hand"]
             if (!zones.includes(zone)) continue
             if (effect.attackerFilter !== undefined && !matchesTarget(state, pid, attacker, effect.attackerFilter)) continue
@@ -1005,13 +1020,13 @@ export function resolveHandFreeSummon(
     cost?: number,
     then?: EffectAction,
     thenTargetInstanceId?: string,
-    zone: "hand" | "trash" = "hand",
+    zone: "hand" | "trash" | "tegamoto" = "hand",
     destroyBraveInstanceId?: string,
 ): void {
     if (state.pendingChoice || state.winner) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return
-    const zoneList = zone === "trash" ? state.players[pid].trashCards : state.players[pid].hand
+    const zoneList = zone === "trash" ? state.players[pid].trashCards : zone === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
     const index = zoneList.indexOf(cardId)
     if (index === -1) return
     // 相手のブレイヴを破壊して召喚する形（BS42-069-1・Q6769）：対象のブレイヴが既に場に無い／破壊待機中なら不発
@@ -1021,10 +1036,10 @@ export function resolveHandFreeSummon(
     const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, pid, card)
     if (cost !== undefined) {
         // 有償版：コスト◯として（軽減はさらに効く。Q5251）＋置くコア＋ボイドの通行料を賄えなければ確認自体を出さない
-        const need = effectiveCost(state, pid, card, false, [], false, true, false, zone === "trash" ? "trash" : undefined, cost) + summonMinCores(state, pid, card) + summonVoidToll(state, card, pid) + surchargeOwed(state, pid, card, false)
+        const need = effectiveCost(state, pid, card, false, [], false, true, false, zone === "trash" ? "trash" : zone === "tegamoto" ? "tegamoto" : undefined, cost) + summonMinCores(state, pid, card) + summonVoidToll(state, card, pid) + surchargeOwed(state, pid, card, false)
         if (summonPayPlan(state, pid, need) === null) return
     } else if (!canPayFreeSummonSurcharge(state, pid, card, minMaintain)) return
-    const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
+    const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : "手札"
     if (state.interactiveTargets) {
         suspend(state, {
             pid,
@@ -1058,6 +1073,17 @@ export function resolveHandFreeSummon(
                   ? { braveTargetInstanceId: directHost, braveChoice: { hostId: directHost } }
                   : undefined
         summonFreeFromTrashIndex(state, pid, card.name, index, summonOpts)
+        return
+    }
+    if (zone === "tegamoto") {
+        const directHost = combineHosts.length > 0 && !canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card)) ? combineHosts[0] : undefined
+        const summonOpts =
+            cost !== undefined
+                ? { payCost: true as const, costOverride: cost, ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) }
+                : then !== undefined || directHost !== undefined
+                  ? { ...(then !== undefined ? { then, ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) } : {}), ...(directHost !== undefined ? { braveTargetInstanceId: directHost, braveChoice: { hostId: directHost } } : {}) }
+                  : undefined
+        summonFreeFromTegamotoIndex(state, pid, card.name, index, undefined, summonOpts)
         return
     }
     if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost, ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) })

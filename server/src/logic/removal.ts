@@ -504,44 +504,49 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             })
         }
     }
-    // 手札/トラッシュの「自分のスピリットが破壊されたときコストを支払わずに召喚できる」も【不死】と同じ列に並ぶ
-    // （2026-11-05ユーザー確認・TIMING_CHART）。byOpponent は BP 比べの敗北も含む（byOpponentEffect の定義どおり）。
-    // byOpponentEffectOnly は相手の効果による破壊のみ（バトルの BP 比べは含まない。BSC25-016）
-    if (cause === "destroy") {
+    // 手札/トラッシュ/手元の「自分のスピリットが破壊/消滅されたときコストを支払わずに召喚できる」も【不死】と同じ列に並ぶ
+    // （2026-11-05ユーザー確認・TIMING_CHART）。cause.destroyed:"opponent" は BP 比べの敗北も含む（byOpponentEffect の定義どおり）。
+    // byOpponentEffectOnly は相手の効果による破壊のみ（バトルの BP 比べは含まない。BSC25-016・SD42-008）。
+    // cause.vanished:"opponent" は相手の効果による消滅（コア0）でも同じ列に並ぶ（SD42-008・BS43-X06）
+    if (cause === "destroy" || (cause === "deplete" && inst.waiting?.kind === "vanish")) {
         const seen: Record<string, number> = {}
         const byOppSpiritBattle = byBattle && context?.sourcePid !== ownerPid && context?.battle?.byUltimate !== true && context?.battleOpponent !== undefined
         const byOpponentEffectOnly = !byBattle && context?.bpCompare !== true && byOpponentEffectOf(context, ownerPid)
         const killerInstanceId = byBattle ? context?.battleOpponent?.instanceId : sourceInstanceId
-        const scanDestroyFreeSummon = (zone: "hand" | "trash", cards: readonly string[]): void => {
+        const leftCause =
+            cause === "destroy"
+                ? ({
+                      kind: "destroyed",
+                      byOpponentEffect,
+                      byOpponentSpirit: bySpiritEffect || byOppSpiritBattle,
+                      byOpponentEffectOnly,
+                  } as const)
+                : ({
+                      kind: "vanished",
+                      byOpponentEffect:
+                          byOpponentEffectOf(context, ownerPid) ||
+                          (inst.waiting?.kind === "vanish" &&
+                              (inst.waiting.byOpponent === true ||
+                                  (inst.waiting.coreRemoval !== undefined && inst.waiting.coreRemoval.actorPid !== ownerPid))),
+                  } as const)
+        const scanLeaveFreeSummon = (zone: "hand" | "trash" | "tegamoto", cards: readonly string[]): void => {
             for (let i = 0; i < cards.length; i++) {
                 const cardId = cards[i]
                 if (cardId === undefined) continue
-                const effect = matchesLeftFieldHandCard(
-                    state,
-                    ownerPid,
-                    cardId,
-                    inst,
-                    {
-                        kind: "destroyed",
-                        byOpponentEffect,
-                        byOpponentSpirit: bySpiritEffect || byOppSpiritBattle,
-                        byOpponentEffectOnly,
-                    },
-                    zone,
-                )
+                const effect = matchesLeftFieldHandCard(state, ownerPid, cardId, inst, leftCause, zone)
                 if (!effect) continue
                 noteCoverage(effect, "freeSummonFromHand")
                 const seenKey = `${zone}:${cardId}`
                 const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
                 const reviveOpt = effect.reviveDestroyedIfName
-                const revive = reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
+                const revive = cause === "destroy" && reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
                 const thenPart =
                     revive
                         ? { then: { type: "reviveDestroyedByHandSummonInternal" as const, targetInstanceId: inst.instanceId, rested: reviveOpt.rested, sourceName: getCard(cardId).name } }
                         : effect.then !== undefined
                           ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
                           : {}
-                const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
+                const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : "手札"
                 extraItems.push({
                     groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${zone}:${cardId}:${nth}`, // 1枚につき1回
                     key: `handFreeSummonOnDestroy:${ownerPid}:${zone}:${cardId}`,
@@ -550,17 +555,18 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                         type: "resolveHandFreeSummon",
                         pid: ownerPid,
                         cardId,
-                        ...(zone === "trash" ? { zone: "trash" as const } : {}),
+                        ...(zone !== "hand" ? { zone } : {}),
                         ...thenPart,
                     },
                     selfInstanceId: null,
                     actorPid: ownerPid,
-                    requiresPendingDestructionOf: inst.instanceId,
+                    ...(cause === "destroy" ? { requiresPendingDestructionOf: inst.instanceId } : {}),
                 })
             }
         }
-        scanDestroyFreeSummon("hand", player.hand)
-        scanDestroyFreeSummon("trash", player.trashCards)
+        scanLeaveFreeSummon("hand", player.hand)
+        scanLeaveFreeSummon("trash", player.trashCards)
+        scanLeaveFreeSummon("tegamoto", player.tegamoto)
     }
     if (cause === "deplete" && inst.waiting?.kind === "vanish" && inst.waiting.byAwaken === true) {
         extraItems.push(...awakenVanishHandItems(state, ownerPid, inst))
