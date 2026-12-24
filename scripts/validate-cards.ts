@@ -2111,7 +2111,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     const keys = Object.keys(t as Record<string, unknown>)
                     if (keys.length === 0) add(id, `${label} の項が空`)
                     for (const k of keys) {
-                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
                     }
                 }
             }

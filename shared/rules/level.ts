@@ -591,6 +591,7 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
             if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
+            if (effect.whileKourin === true && (src.kourinOrigins?.length ?? 0) === 0) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
             const candidates = effect.subjectFilter?.kinds ? battlers(player) : player.field.spirits
@@ -980,6 +981,7 @@ function matchesBraveConditionDef(
         if (t.maxCost !== undefined && hostCost > t.maxCost) return false
         if (t.minSymbols !== undefined && instanceSymbolCount(host) < t.minSymbols) return false
         if (t.symbolColor !== undefined && !instanceSymbolColors(host).includes(t.symbolColor)) return false
+        if (t.color !== undefined && !instColors(host).includes(t.color)) return false
         if (t.cardName !== undefined && !cardNameContains(host, t.cardName)) return false
         // 「合体条件：効果の記述を持たない」（BS10 の18枚中6枚）。
         // 継続付与の「バニラとしても扱う」（BS04スイッチヒッター）も見る instIsVanilla を通す
