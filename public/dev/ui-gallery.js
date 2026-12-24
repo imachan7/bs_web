@@ -4569,13 +4569,13 @@ const SCENES = [
     board: () => ({
       me: base({
         reserve: 6,
-        hand: ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
+        hand: ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
         field: { spirits: spirits(2, 0, 2), nexuses: [] },
       }),
       opp: base(),
     }),
     run: async (c) => {
-      const ids = ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
+      const ids = ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
       const W = c.A.defaultView
       // ヘッドレスでもホバーで本番の #effect-tooltip を組み立てさせる
       const origMatchMedia = W.matchMedia.bind(W)
@@ -4608,7 +4608,7 @@ const SCENES = [
       c.A.querySelector("#effect-tooltip")?.classList.add("hidden")
       c.A.body.appendChild(panel)
       await sleep(200)
-      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel"]
+      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel", "change", "change-cost", "kourin"]
       for (const k of kinds) {
         if (!panel.querySelector(`.kwb.kwb-${k}`)) throw new Error(`一覧に .kwb-${k} が出ていない`)
       }
@@ -4622,7 +4622,7 @@ const SCENES = [
           throw new Error(`札「${el.textContent.trim()}」が欄からはみ出している（札:${Math.round(er.left)}..${Math.round(er.right)} / 欄:${Math.round(br.left)}..${Math.round(br.right)}）`)
         }
       }
-      c.notes.push(`8種類すべての札（${kinds.join("・")}）表示・折り返し収まり OK`)
+      c.notes.push(`${kinds.length}種類すべての札（${kinds.join("・")}）表示・折り返し収まり OK`)
     },
   },
   // メインステップで神速封印の召喚を選べる（#1756）。方式の一覧から項目が出る
