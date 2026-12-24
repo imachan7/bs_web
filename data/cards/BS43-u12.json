@@ -1,0 +1,862 @@
+[
+  {
+    "cardId": "BS43-018",
+    "name": "紫骸旅団アルマゲイズ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "無魔",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリットカードの【アクセル】は、1コスト以上支払わなければ使えない。\nフラッシュ：\n【アクセル：コスト6(2)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット1体のコア1個をボイドに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック時』\nコアが3個以上の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS43-018-e1",
+        "kind": "accelNeedsCost",
+        "levels": null
+      },
+      {
+        "id": "BS43-018-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "to": "void",
+              "target": "one",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-018-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "minCores": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-025",
+    "name": "百刀衆ウマノオウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\n系統1つを指定する。\n指定した系統を持つ自分のスピリット2体を回復させる。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS43-025-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "green",
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "declare",
+              "what": "family",
+              "lead": "ownSpirits",
+              "then": {
+                "type": "refresh",
+                "count": 2,
+                "filter": {
+                  "declared": "match"
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-049",
+    "name": "不思議王国キングユニコーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "輝属",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\nこのターンの間、系統：「誕晶神」/「輝属」/「四道」を持つ自分のスピリットすべてはLv1の相手のスピリットからブロックされない。\nこの効果発揮後、このカードはオープンして手元に置く。\n系統：「誕晶神」を持つ自分のスピリットがいるとき、手元に置かずに、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BS43-049-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "filter": {
+                "family": [
+                  "誕晶神",
+                  "輝属",
+                  "四道"
+                ]
+              },
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "level": [
+                      1
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto",
+              "after": {
+                "kind": "summonInstead",
+                "require": {
+                  "ownFieldHas": {
+                    "family": "誕晶神"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-056",
+    "name": "不思議王国モックタートル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：四道》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのターンの間、相手のスピリット1体をBP-6000する。\nこの効果でBP0になったスピリットを破壊する。\nLv2･Lv3『このスピリットのアタック時』\n自分の【アクセル】の効果発揮後、同じ効果をもう1度、コストを支払わずに発揮できる。",
+    "effects": [
+      {
+        "id": "BS43-056-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "四道"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS43-056-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 6000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-056-e3",
+        "kind": "accelRepeatGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfIsAttacking",
+        "oncePerBattle": false,
+        "heading": "attack"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-062",
+    "name": "三つ首海賊団ルキ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の手元にあるこのスピリットカードのシンボルは、緑としても扱い、フィールドにあるものとしても扱う。\nフラッシュ：\n【アクセル：コスト3(青1緑1)】\n(この効果は手札から使用できる)\nコスト5以下の相手のスピリット1体を疲労させる。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS43-062-e1",
+        "kind": "tegamotoSymbolAsField",
+        "alsoColors": [
+          "green"
+        ]
+      },
+      {
+        "id": "BS43-062-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "blue",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 5
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-068",
+    "name": "龍皇海賊団 大砲のシロバンニ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\n自分の手札/トラッシュにある青のネクサスカード1枚ずつを、コストを支払わずに配置でき、配置したネクサス1つにつき、コスト7以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3【強襲：3】『このスピリットのアタック時』\nこのスピリットは、ターンに3回まで、自分のネクサス1つを疲労させることで回復する。",
+    "effects": [
+      {
+        "id": "BS43-068-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "blue",
+            "blue",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "upTo": true,
+              "dest": "placeNexus",
+              "pick": {
+                "cardType": "nexus",
+                "color": "blue"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "trash",
+                    "count": 1,
+                    "upTo": true,
+                    "dest": "placeNexus",
+                    "pick": {
+                      "cardType": "nexus",
+                      "color": "blue"
+                    }
+                  },
+                  {
+                    "type": "if",
+                    "cond": {
+                      "count": "lastMoved",
+                      "atLeast": 1
+                    },
+                    "then": {
+                      "type": "destroy",
+                      "count": 2,
+                      "filter": {
+                        "cost": {
+                          "max": 7
+                        }
+                      }
+                    },
+                    "else": {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "cost": {
+                          "max": 7
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "trash",
+                    "count": 1,
+                    "upTo": true,
+                    "dest": "placeNexus",
+                    "pick": {
+                      "cardType": "nexus",
+                      "color": "blue"
+                    }
+                  },
+                  {
+                    "type": "if",
+                    "cond": {
+                      "count": "lastMoved",
+                      "atLeast": 1
+                    },
+                    "then": {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "cost": {
+                          "max": 7
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-068-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 3,
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS43-068-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-074",
+    "name": "死骸銃ドラグヘッド",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "神銃",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\n相手のスピリットのコア2個を相手のリザーブに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\n自分の手札1枚を破棄することで、手元に置かずに、コストを支払わずに召喚する。\nLv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS43-074-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 2
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto",
+              "after": {
+                "kind": "summonInstead",
+                "require": {
+                  "discardHand": 1
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-074-e2",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "BS43-074-e3",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-077",
+    "name": "不思議銃パラソライカ",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "神銃",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのブレイヴカードは、自分の【アクセル】の効果発揮後、コストを支払わずに召喚できる。\nLv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\nLv1\nスピリット状態のこのブレイヴには黄のカードしか《煌臨》で重ねられない。\n合体条件：コスト6以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト6以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 6
+    },
+    "effects": [
+      {
+        "id": "BS43-077-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownKeywordActivated",
+        "keywordActivatedFilter": "accel"
+      },
+      {
+        "id": "BS43-077-e2",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "BS43-077-e3",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BS43-077-e4",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "restrictCard",
+          "filter": {
+            "color": "yellow"
+          }
+        }
+      }
+    ]
+  }
+]

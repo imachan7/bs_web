@@ -1,6 +1,7 @@
 // 付与系（キーワード／色／系統／レベル置換など）のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { battlers } from "../../../../shared/rules/level"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { requestActivationConfirm, targetableSpirits, targetableNexuses } from "../targeting"
@@ -10,7 +11,7 @@ import { coreRemovalAllowed } from "../coreGate"
 import { handGainDenial } from "../handGate"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, Color, EffectAction, GameState, PlayerId } from "../../type"
-import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, suspend } from "../GameState"
+import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import {
     bothSidesRedirectKeepPid,
     findSpiritAny,
@@ -29,12 +30,13 @@ import {
     recordTimed,
     recordPlayerRule,
 } from "../EffectModules"
-import { KEYWORDS, activeConstraints, cardHasAccel, cardHasFamily, effectiveBp, instBaseCost, instHasColor, instHasCost, instIsCombined, instIsVanilla, matchesTarget, spiritHasFamily, spiritHasKeyword } from "../../../../shared/rules"
+import { KEYWORDS, activeConstraints, canDiscardHand, cardHasAccel, cardHasFamily, effectiveBp, instBaseCost, instHasColor, instHasCost, instIsCombined, instIsVanilla, matchesTarget, spiritHasFamily, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { normalReserveOf, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
-import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex } from "../EffectModules"
+import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex, tryFreeSummonOnHandDiscard } from "../EffectModules"
+import { notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { recordTargets } from "../record"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { summonDenial } from "../../../../shared/rules/summonGate"
@@ -642,7 +644,7 @@ const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal
 // 手元へ置く（039-1）または無償召喚する（X05-2）。
 // すでに手札や別の領域へ移ったカードは追わない（2026-12-13 決定）。場に置かれるマジックも includeFieldPlaced で拾う（Q5430）
 const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenOption } = ctx
+    const { state, owner, self, sourceName, srcType, chosenOption, chosenCardIndex } = ctx
     if (action.magicUseId === undefined) {
         log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
         return
@@ -656,14 +658,33 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     const player = state.players[owner]
     const card = getCard(entry.cardId)
     if (action.to === "tegamoto") {
+        // 手元に置かずにコストを支払わずに召喚する共通手順（BS37-X05・BS43-049・BS43-074）
+        const summonInstead = (): void => {
+            const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
+            if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
+            if (state.magicsInUse?.length === 0) delete state.magicsInUse
+            player.trashCards.push(entry.cardId)
+            summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1)
+        }
+        const canSummonInstead = (): boolean => {
+            const minCores = summonMinCores(state, owner, card)
+            const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
+            return (
+                summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect" }) === null &&
+                availCores >= minCores
+            )
+        }
+        // 手札破棄の誘発効果で選択待ちになったあとの再開（BS43-074）：破棄は完了しているため召喚へ進む
+        if (action.summonNow === true && cardHasAccel(card) && !fromField) {
+            if (canSummonInstead()) {
+                summonInstead()
+                return
+            }
+        }
         // BS37-X05 ハヌマーリン：手札の【アクセル】を無償使用したとき、手元に置かずにコストを支払わずに召喚できる（任意）。
         // 召喚できない・召喚を断った場合は通常どおり手元に置く
         if (action.summonInsteadOfTegamoto === true && cardHasAccel(card) && !fromField) {
-            const minCores = summonMinCores(state, owner, card)
-            const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
-            const canSummon =
-                summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect" }) === null &&
-                availCores >= minCores
+            const canSummon = canSummonInstead()
             if (chosenOption === undefined && canSummon && state.interactiveTargets) {
                 requestChoice(
                     state,
@@ -679,12 +700,109 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 return
             }
             if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
-                const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
-                if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
-                if (state.magicsInUse?.length === 0) delete state.magicsInUse
-                player.trashCards.push(entry.cardId)
-                summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1)
+                summonInstead()
                 return
+            }
+        }
+        // BS43-049・074（F43-16）：【アクセル】発揮後、条件（ownFieldHas）またはコスト（discardHand）を満たせば
+        // 手元に置くかわりにコストを支払わずに召喚できる（条件を満たさない・断ったときは通常どおり手元に置く）
+        if (action.after?.kind === "summonInstead" && cardHasAccel(card) && !fromField) {
+            const req = action.after.require
+            if ("ownFieldHas" in req) {
+                const filter = normalizeFilter(ctx, { filter: req.ownFieldHas })
+                const condMet =
+                    filter !== SELF_REQUIRED &&
+                    [
+                        ...((filter.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []),
+                        ...((filter.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : []),
+                    ].some((inst) => matchesTarget(state, owner, inst, filter))
+                const canSummon = condMet && canSummonInstead()
+                if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：${card.name}を手元に置かずに、コストを支払わずに召喚しますか？`,
+                        [],
+                        false,
+                        action,
+                        self,
+                        "option",
+                        ["召喚する", "手元に置く"],
+                    )
+                    return
+                }
+                if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+                    summonInstead()
+                    return
+                }
+            } else if ("discardHand" in req) {
+                const discardAtAndSummon = (idx: number): void => {
+                    const discarded = player.hand.splice(idx, 1)[0]!
+                    player.trashCards.push(discarded)
+                    queueHandReduced(state, owner, 1)
+                    log(state, `${player.name}は手札の${getCard(discarded).name}を破棄し、${card.name}を手元に置かずに召喚する。`)
+                    notifyHandDiscardedByEffect(state, owner, 1)
+                    tryFreeSummonOnHandDiscard(state, owner, discarded, srcType, owner)
+                    if (state.pendingChoice) {
+                        pushSameEffectContinuation(state, [
+                            {
+                                kind: "action",
+                                selfInstanceId: self?.instanceId ?? null,
+                                actorPid: owner,
+                                action: { ...action, summonNow: true, magicUseId: entry.id },
+                            },
+                        ])
+                        return
+                    }
+                    summonInstead()
+                }
+                if (action.discardConfirmed === true) {
+                    if (chosenCardIndex !== undefined && player.hand[chosenCardIndex] !== undefined) {
+                        discardAtAndSummon(chosenCardIndex)
+                        return
+                    }
+                } else {
+                    const canPay = canDiscardHand(state, owner) && player.hand.length >= req.discardHand
+                    const canSummon = canPay && canSummonInstead()
+                    if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                        requestChoice(
+                            state,
+                            owner,
+                            `${sourceName}：手札${req.discardHand}枚を破棄して、${card.name}を手元に置かずにコストを支払わずに召喚しますか？`,
+                            [],
+                            false,
+                            action,
+                            self,
+                            "option",
+                            ["手札を破棄して召喚する", "手元に置く"],
+                        )
+                        return
+                    }
+                    if (chosenOption === "手札を破棄して召喚する") {
+                        if (state.interactiveTargets && player.hand.length >= 2) {
+                            requestCardChoice(
+                                state,
+                                owner,
+                                `${sourceName}：破棄する手札を1枚選んでください`,
+                                "hand",
+                                player.hand.map((_, i) => i),
+                                false,
+                                { ...action, discardConfirmed: true },
+                                self,
+                            )
+                            return
+                        }
+                        if (player.hand.length >= 1) {
+                            discardAtAndSummon(player.hand.length - 1)
+                            return
+                        }
+                    } else if (chosenOption === undefined && canSummon && !state.interactiveTargets) {
+                        discardAtAndSummon(player.hand.length - 1)
+                        return
+                    }
+                }
+            } else {
+                unknownCondition("redirectUsedMagic.after.require", req)
             }
         }
         if (fromField && entry.fieldInstanceId !== undefined) {

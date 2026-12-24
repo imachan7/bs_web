@@ -3,7 +3,7 @@ import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { getCard } from "./GameState"
-import { accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { handAbilityEffectiveCost } from "../../../shared/cost"
 import { handAbilityTimingError } from "../../../shared/magicTiming"
 import { validatePaySources } from "./RuleValidator"
@@ -47,6 +47,10 @@ export function validateUseHandAbility(
     if ("discardSelf" in effect.cost) return canDiscardHand(state, pid) ? null : "手札を破棄できません"
     if ("pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone)
+        if (!isChangeEntry(effect)) {
+            const needsCostError = accelNeedsCostDenial(card, cost)
+            if (needsCostError) return needsCostError
+        }
         const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
         // 【チェンジ】は【アクセル】ではないので、使用の代価は掛からない（CB04 Q13063）
         if (isChangeEntry(effect)) return payError

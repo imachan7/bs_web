@@ -3,7 +3,7 @@
 // 手札からの通常使用（doUseHandAbility）も効果からの使用／発揮（useAccel）も同じ手順を通す。
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
-import { accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PaySource, PlayerId } from "../../type"
@@ -217,8 +217,19 @@ export function runAccelUse(
         }
         accelFree = mode.from === "hand" ? findAccelFreeGrant(state, pid, card, "hand") : null
         cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, mode.from)
+        const needsCostError = accelNeedsCostDenial(card, cost)
+        if (needsCostError) {
+            log(state, `${card.name}：${needsCostError}`)
+            return
+        }
         payCostWithSoul(state, pid, cost, input.paySources, 0, input.paySoulCoreFromReserve)
-    } else if (mode.pay !== "free") {
+    } else if (mode.pay === "free") {
+        const needsCostError = accelNeedsCostDenial(card, 0)
+        if (needsCostError) {
+            log(state, `${card.name}：${needsCostError}`)
+            return
+        }
+    } else {
         unknownCondition("runAccelUse.pay", mode.pay)
         return
     }
@@ -431,6 +442,7 @@ function handOrFieldAccelCandidates(
             const id = player.hand[i]
             if (id === undefined) continue
             if (handAccelEntry(state, owner, id) === undefined) continue
+            if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) continue
             if (!matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId, state, owner)) continue
             out.push({ kind: "hand", index: i, cardId: id, key: `hand:${i}:${id}` })
         }
@@ -439,6 +451,7 @@ function handOrFieldAccelCandidates(
     // 煌臨元カード（kourinOrigins）は対象外（Q6820）
     for (const inst of [...player.field.spirits, ...player.field.combinedBraves]) {
         if (findOpenAccelEntry(inst.cardId) === undefined) continue
+        if (action.pay === "free" && accelNeedsCostDenial(getCard(inst.cardId), 0) !== null) continue
         if (!matchesPick(inst.cardId, action.pick, undefined, self?.cardId, state, owner)) continue
         out.push({ kind: "field", instanceId: inst.instanceId, cardId: inst.cardId, key: `field:${inst.instanceId}:${inst.cardId}` })
     }
@@ -454,6 +467,7 @@ export function useAccelViable(state: GameState, owner: PlayerId, self: CardInst
     return cards.some((id) => {
         if (action.from === "trash" && (isTrashCardProtected(id, state, owner) || trashCardEffectsDisabled(state, id, owner))) return false
         if (findOpenAccelEntry(id) === undefined) return false
+        if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) return false
         const costOverride = action.from === "trash" ? zoneCardCostAs(state, owner, getCard(id), "trash") : undefined
         return matchesPick(id, action.pick, costOverride, self?.cardId, state, owner)
     })
@@ -550,6 +564,7 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
         if (id === undefined) continue
         if (from === "trash" && (isTrashCardProtected(id, state, owner) || trashCardEffectsDisabled(state, id, owner))) continue
         if (findOpenAccelEntry(id) === undefined) continue
+        if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) continue
         const costOverride = from === "trash" ? zoneCardCostAs(state, owner, getCard(id), "trash") : undefined
         if (!matchesPick(id, action.pick, costOverride, self?.cardId, state, owner)) continue
         candidateIndices.push(i)

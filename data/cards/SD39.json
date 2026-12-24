@@ -1302,6 +1302,7 @@
           "type": "declare",
           "optional": true,
           "what": "family",
+          "lead": "ownBraves",
           "then": {
             "type": "sequence",
             "actions": [
