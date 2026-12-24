@@ -198,7 +198,7 @@ console.log("=== 3. BS43-083: オープンで無償配置・忍風BP+2000・Lv2�
     assert(s.pendingChoice?.kind === "option", "配置するか聞かれる")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: "配置する" }) === null, "配置する")
     if (s.pendingChoice?.options?.some((o) => o.startsWith("コア0個"))) {
-        assert(handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options.find((o) => o.startsWith("コア0個")) }) === null, "置くコア0個を選ぶ")
+        assert(handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options.find((o) => o.startsWith("コア0個"))! }) === null, "置くコア0個を選ぶ")
     }
     assert(s.players.p1.field.nexuses.some((x) => x.cardId === C083), "コストを支払わずに配置できた")
     assert(s.players.p1.reserve === reserve0, "配置コストは払っていない")
@@ -289,9 +289,9 @@ console.log("=== 5. BS43-039: 煌臨・煌起導・煌臨中アタック時 ==="
             const opt = pc.options.find((o) => o.includes("セット")) ?? pc.options[0]!
             assert(handleAction(s, pc.pid, { type: "resolveChoice", option: opt }) === null, `選択「${opt}」`)
         } else if (pc.kind === "card" && pc.cardIndices?.length) {
-            assert(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices[0] }) === null, "セットするバーストを選ぶ")
+            assert(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices[0]! }) === null, "セットするバーストを選ぶ")
         } else if (pc.candidates?.length) {
-            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0] }) === null, "候補を選ぶ")
+            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! }) === null, "候補を選ぶ")
         } else break
     }
     assert(host.cardId === C039, "煌臨して重なった")
@@ -347,9 +347,9 @@ console.log("=== 7. BS43-064: アタック時ドロー破棄・系統破棄で�
         if (idx >= 0 && pc.kind === "card") {
             assert(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: idx }) === null, "異合のスピリットカードを破棄する")
         } else if (pc.options) {
-            assert(handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options[0] }) === null, "選択に答える")
+            assert(handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options[0]! }) === null, "選択に答える")
         } else if (pc.candidates?.length) {
-            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0] }) === null, "候補を選ぶ")
+            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! }) === null, "候補を選ぶ")
         } else break
     }
     assert(s.players.p1.trashCards.includes(C059), "系統を持つスピリットカードを破棄した")
@@ -449,7 +449,7 @@ console.log("=== 11. BS43-CP03 輝石奥義・地: マジック無償使用で�
             const opt = pc.options.find((o) => o.includes("マジック") || o.includes("使用")) ?? pc.options[0]!
             assert(handleAction(s, pc.pid, { type: "resolveChoice", option: opt }) === null, `選択「${opt}」`)
         } else if (pc.candidates?.length) {
-            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0] }) === null, "候補を選ぶ")
+            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! }) === null, "候補を選ぶ")
         } else break
     }
     assert(s.players.p1.trashCards.includes(FLASH_MAGIC), "マジックをコストを支払わずに使用した")
@@ -483,7 +483,7 @@ console.log("=== 12. BS43-RV028: 赤シンボル追加・強襲代替支払い =
             const opt = pc.options.find((o) => o.includes("ディノゾール")) ?? pc.options[0]!
             assert(handleAction(s2, pc.pid, { type: "resolveChoice", option: opt }) === null, `支払い方「${opt}」`)
         } else if (pc.candidates?.length) {
-            assert(handleAction(s2, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0] }) === null, "候補を選ぶ")
+            assert(handleAction(s2, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! }) === null, "候補を選ぶ")
         } else break
     }
     assert(alt.isRested && !kyoshu.isRested, "ネクサスが無くても自身を疲労させて強襲を払える")
