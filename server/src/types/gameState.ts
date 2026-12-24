@@ -32,7 +32,11 @@ export interface GameState {
     secondMainDone?: true // このターンに第2メインステップを既に行った（BS10-008 の追加アタックステップの後には第2メインをもう行わない。ターン終了でリセット）
     gameRestartCount?: number // restartGame の実行回数。0超＝使用済み（どちらのプレイヤーが使っても）。再開で消さない。stepTriggers・endTurn が「この誘発の解決中に再開したか」を前後の比較で見る
     extraTurnStepsPending?: true // GX08：アタックステップ終了後にコア〜アタックの各ステップを1回ずつ行う予約（PhaseManager.endTurn が消費。ターン終了で消える）
+    gx08ExtraMain?: true // GX08 の追加メインステップ中（入れ替わりターンでもこの直後は追加アタックステップへ進む。toAttackPhase・ターン終了でリセット）
     extraAttackStepPending?: true // **アタックステップとエンドステップをもう1回ずつ行う**（BS10-008 火星神龍アレス・ドラグーン）。
+    inExtraAttackStep?: true // extraAttackStepPending で入った追加アタックステップ中（入れ替わりターンでもメイン・リフレッシュを挟まずエンドへ進む）
+    afterAttackResumeMain?: true // 入れ替わりターンのアタックステップ終了後、追加ステップ解決後に本来のメインステップへ戻る印
+    swappedStepsPid: PlayerId | null // 【煌革命】（BS42-X05）：リフレッシュステップとアタックステップを入れ替えて行うプレイヤー（次の【煌革命】まで持続。ゲーム再開で null。Q6817・Q6818）
     endTurnPending?: true // 効果で今のターンをただちに終了させる予約（BS37-X06 維持神ヴィシューテン）。派生効果・宣言済みバースト・ドローステップの通常ドローまで待ってからエンドステップ無しで終了する（Q6077〜Q6079・Q6081）
     // PhaseManager.endTurn が「エンドステップの誘発を解決した直後・一時状態のリセット群の前」でこれを見て、
     // ターンプレイヤーを交代せずアタックステップへ戻す。**一度使ったら消す**（同じターンに何度も戻らないため）。

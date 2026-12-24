@@ -8,6 +8,7 @@ import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
@@ -126,6 +127,12 @@ function isSkipStepsRecord(r: TimedRecord, pid: PlayerId): boolean {
     return r.until === "nextRefresh" && r.target.kind === "player" && r.target.pid === pid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipSteps")
 }
 
+// skipMainStep（BS18-054・BS28-065）は入れ替わりターンではリフレッシュより先にメインが来るため、
+// refreshStepCore 経由ではなくメインステップ冒頭で直接判定して消費する
+function isSkipMainStepRecord(r: TimedRecord, pid: PlayerId): boolean {
+    return r.until === "nextRefresh" && r.target.kind === "player" && r.target.pid === pid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipMainStep")
+}
+
 // リフレッシュステップの本体（N4・BS25-033-3）。ターンプレイヤーの通常の回復と、
 // 「相手のリフレッシュステップに自分も行う」の追加の回復（BS25-033-3）で共有する。
 // withStepRecords=false の追加の回復では「次のリフレッシュステップで」の記録（寿命 nextRefresh）を
@@ -135,7 +142,6 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     const player = state.players[pid]
     // 「次のリフレッシュステップで」の記録（寿命 nextRefresh）は、このステップで読んで使い切る
     const nextRefresh = withStepRecords ? consumeNextRefreshRecords(state, pid) : []
-    if (nextRefresh.some((r) => r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipMainStep"))) state.skipMainStepNow = true
     if (player.trashCores > 0) {
         const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
         if (refreshTrashCoreReturnBlocked(state, pid)) caps.push(0)
@@ -311,12 +317,26 @@ function turnStartSegments(state: GameState): (() => void)[] {
         },
         // メインステップ
         () => {
-            const skipMain = state.skipMainStepNow === true || stepSkippedByRule(state, pid, "main")
-            state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, pid))
+            const skipMainByRecord = !state.extraMainStep && state.timedEffects.some((r) => isSkipMainStepRecord(r, pid))
+            if (skipMainByRecord) state.timedEffects = state.timedEffects.filter((r) => !isSkipMainStepRecord(r, pid))
+            const skipMain = state.skipMainStepNow === true || skipMainByRecord || stepSkippedByRule(state, pid, "main")
+            const afterMain = nextStep({ ...state, phase: "main" })
+            // 入れ替わりターンではメインの後にリフレッシュが控えるため skipSteps はリフレッシュ後まで残す。
+            // 通常ターンではメインの時点でリフレッシュが済んでいるので、ここで使い切って消す（part1429）
+            if (afterMain !== "refresh") {
+                state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, pid))
+            }
             if (skipMain) {
                 delete state.skipMainStepNow
                 log(state, `${player.name}はメインステップを行えない。`)
-                toAttackPhase(state)
+                if (afterMain === "attack") {
+                    if (isEndStepLocked(state, "attackStep")) endTurn(state)
+                    else toAttackPhase(state)
+                } else if (afterMain === "refresh") {
+                    driveTurnStart(state, REFRESH_BEFORE_SEGMENT)
+                } else if (afterMain === "end") {
+                    endTurn(state)
+                }
                 return
             }
             state.phase = "main"
@@ -344,32 +364,71 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
         return
     }
     const segments = turnStartSegments(state)
-    const last = until ?? segments.length - 1
-    for (let i = fromIndex; i <= last; i++) {
-        if (
-            i === CORE_REPEAT_SEGMENT &&
-            !stepSkippedByRule(state, state.turnPlayer, "core") &&
-            tryRepeatCoreStep(state, state.turnPlayer)
-        ) {
-            i = CORE_BEFORE_SEGMENT - 1
-            continue
-        }
-        segments[i]!()
+    const runSegment = (index: number): boolean => {
+        segments[index]!()
         while (!state.winner && !state.pendingChoice && applyDeclaredBursts(state) > 0) {}
-        if (state.winner) return
+        if (state.winner) return false
         if (state.pendingChoice) {
             pushResumeFrames(state, [
                 {
                     kind: "turnStart",
-                    step: i + 1,
+                    step: index + 1,
                     ...(until !== undefined ? { until } : {}),
                     ...(afterExtraStep !== undefined ? { afterExtraStep } : {}),
                 },
             ])
-            return
+            return false
         }
-        if (i !== DRAW_BEFORE_SEGMENT && canEndTurnNow()) {
+        if (index !== DRAW_BEFORE_SEGMENT && canEndTurnNow()) {
             endTurnSkippingEndStep(state)
+            return false
+        }
+        return true
+    }
+    if (until !== undefined) {
+        for (let i = fromIndex; i <= until; i++) {
+            if (
+                i === CORE_REPEAT_SEGMENT &&
+                !stepSkippedByRule(state, state.turnPlayer, "core") &&
+                tryRepeatCoreStep(state, state.turnPlayer)
+            ) {
+                i = CORE_BEFORE_SEGMENT - 1
+                continue
+            }
+            if (!runSegment(i)) return
+        }
+    } else if (fromIndex <= MAIN_SEGMENT) {
+        let step: TurnStartStep = stepOfSegment(fromIndex)
+        let startIdx = fromIndex
+        for (;;) {
+            const [, stepEnd] = STEP_SEGMENT_RANGE[step]
+            for (let i = startIdx; i <= stepEnd; i++) {
+                if (
+                    i === CORE_REPEAT_SEGMENT &&
+                    !stepSkippedByRule(state, state.turnPlayer, "core") &&
+                    tryRepeatCoreStep(state, state.turnPlayer)
+                ) {
+                    i = CORE_BEFORE_SEGMENT - 1
+                    continue
+                }
+                if (!runSegment(i)) return
+            }
+            if (step === "main") break
+            const next = nextStep({ ...state, phase: step })
+            if (next === "core" || next === "draw" || next === "refresh" || next === "main") {
+                step = next
+                startIdx = STEP_SEGMENT_RANGE[next][0]
+                continue
+            }
+            if (next === "attack" && isEndStepLocked(state, "attackStep")) {
+                log(state, `${state.players[state.turnPlayer].name}は効果によりアタックステップを行えない。`)
+                step = "main"
+                startIdx = STEP_SEGMENT_RANGE.main[0]
+                continue
+            }
+            refreshLevelAsOverrides(state)
+            if (next === "attack") toAttackPhase(state)
+            else if (next === "end") endTurn(state, "afterAttackEnd")
             return
         }
     }
@@ -391,6 +450,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
 }
 
 // turnStartSegments の区間番号（BS15-X04 の追加ステップ・BS40-042 の2回目コアステップで使う）
+type TurnStartStep = "start" | "core" | "draw" | "refresh" | "main"
 const CORE_BEFORE_SEGMENT = 1
 const CORE_REPEAT_SEGMENT = 4
 const DRAW_BEFORE_SEGMENT = 5
@@ -398,6 +458,20 @@ const DRAW_GAIN_SEGMENT = 6
 const REFRESH_BEFORE_SEGMENT = 7
 const REFRESH_END_SEGMENT = 9
 const MAIN_SEGMENT = 10
+const STEP_SEGMENT_RANGE: Record<TurnStartStep, readonly [number, number]> = {
+    start: [0, 0],
+    core: [CORE_BEFORE_SEGMENT, CORE_REPEAT_SEGMENT],
+    draw: [DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT],
+    refresh: [REFRESH_BEFORE_SEGMENT, REFRESH_END_SEGMENT],
+    main: [MAIN_SEGMENT, MAIN_SEGMENT],
+}
+function stepOfSegment(index: number): TurnStartStep {
+    if (index === 0) return "start"
+    if (index <= CORE_REPEAT_SEGMENT) return "core"
+    if (index <= DRAW_GAIN_SEGMENT) return "draw"
+    if (index <= REFRESH_END_SEGMENT) return "refresh"
+    return "main"
+}
 const EXTRA_STEP_SEGMENTS = { ドローステップ: [DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT], リフレッシュステップ: [REFRESH_BEFORE_SEGMENT, REFRESH_END_SEGMENT], メインステップ: [MAIN_SEGMENT, MAIN_SEGMENT] } as const
 export const EXTRA_STEP_OPTIONS = Object.keys(EXTRA_STEP_SEGMENTS) as (keyof typeof EXTRA_STEP_SEGMENTS)[]
 
@@ -621,6 +695,7 @@ export function toAttackPhase(state: GameState): void {
     // 既に第2メインを行った後の再アタックステップ（BS10-008 アレス・ドラグーン）の後には第2メインを挟まない。
     // 旧カードの対戦には第2メインステップが無いので立てない（2026-10-15 ユーザー決定。standard 版から持ち込んだ仕組みは入口だけ閉じる）
     if (SECOND_MAIN_STEP && state.secondMainDone !== true) state.oweSecondMain = true
+    delete state.gx08ExtraMain
     endStepScoped(state)
     state.phase = "attack"
     // 「次の『相手のアタックステップ』開始時まで」は、記録を置いた側の相手がアタックステップに入った時点で切れる
@@ -642,12 +717,26 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     if (from === "afterAutoAttackEnter" && !state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
     const at = from === "afterAutoAttackEnter" ? 0 : END_TURN_STAGES.indexOf(from)
     if (at < 1) {
+        // 入れ替わりターンで BS15-X04 の追加メインステップを終えた：本来のメインステップへ進む
+        if (state.phase === "main" && state.extraMainStep === true && state.afterAttackResumeMain === true) {
+            endStepScoped(state)
+            delete state.extraMainStep
+            delete state.afterAttackResumeMain
+            driveTurnStart(state, MAIN_SEGMENT)
+            return
+        }
+        // 入れ替わりターンのメインステップ終了：リフレッシュステップ → エンドステップへ進む
+        if (state.phase === "main" && nextStep(state) === "refresh") {
+            endStepScoped(state)
+            driveTurnStart(state, REFRESH_BEFORE_SEGMENT)
+            return
+        }
         // アタックする／しないに関わらず、アタックステップは必ず経由する（2026-09-17 ユーザー確認。smoke part343）。
         // メインステップから直接ターンを終了したときも、ここでアタックステップへ入って開始時の誘発を出してから
         // 終了時の誘発へ進む。「アタックステップは行えず」（BS10-108 ルナティックシール）のときだけ経由しない。
         // 開始時の誘発が選択待ちになったら、選択の解決後にこの関数をやり直す（そのときは phase が "attack"）
         // 第2メインステップ中と先攻1ターン目はアタックステップを経由しない（第2メイン→エンド、1ターン目はメイン→エンド）
-        if (state.phase === "main" && !state.extraMainStep && state.secondMainStep !== true && state.turn !== 1 && !isEndStepLocked(state, "attackStep")) {
+        if (state.phase === "main" && nextStep(state) === "attack" && !isEndStepLocked(state, "attackStep")) {
             toAttackPhase(state)
             if (state.winner) return
             if (state.pendingChoice) {
@@ -675,16 +764,23 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // アタックステップ終了後の効果（extraStepAfterAttackStep 等）より先にアタックステップを終え、
         // アタックステップ限定の効果（BS34-036 等）を無効にする（Q5681）
         const fromAttack = state.phase === "attack"
+        const afterAttack = fromAttack ? nextStep(state) : null
         if (fromAttack) {
-            state.phase = "end"
+            delete state.inExtraAttackStep
+            state.phase = afterAttack === "main" ? "main" : "end"
             refreshLevelAsOverrides(state)
+        }
+        if (fromAttack && afterAttack === "main") {
+            state.afterAttackResumeMain = true
         }
 
         // GX08：アタックステップ終了後に、コア〜メインを順に行い、メインの後にもう1回アタックステップを行う。
-        // 追加のメインは通常のメイン（runExtraStep と違い extraMainStep を立てないので、アタックステップへ進める）。
-        // 戻ってきた2回目のアタックステップの後は予約が無いので、そのままエンドステップへ進む
+        // 入れ替わりターンでも効果文の順（コア→ドロー→リフレッシュ→メイン→アタック）に行い、
+        // そのアタック終了後に本来のメイン→リフレッシュ→エンドへ戻る
         if (fromAttack && state.extraTurnStepsPending === true) {
             delete state.extraTurnStepsPending
+            delete state.afterAttackResumeMain
+            state.gx08ExtraMain = true
             state.endAttackStepAfterBattle = false
             delete state.endAttackStepCondCheck
             log(state, `${state.players[state.turnPlayer].name}はコア・ドロー・リフレッシュ・メイン・アタックの各ステップを、もう1回ずつ行う。`)
@@ -697,6 +793,13 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // 複数候補があればターンプレイヤーが解決順を選び、1つを断ったりリフレッシュ後に戻ったときも残り候補を確認する
         if (fromAttack) {
             if (runExtraStepAfterAttack(state, [])) return
+        }
+
+        // 入れ替わりターンのアタックステップ（および直後の追加ステップ）を終えたら本来のメインステップへ進む
+        if (state.afterAttackResumeMain === true) {
+            delete state.afterAttackResumeMain
+            driveTurnStart(state, MAIN_SEGMENT)
+            return
         }
 
         // 第2メインステップ（公式ルール。2026-10-06）: アタックステップの後にもう一度メインステップを行う。
@@ -775,6 +878,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             state.endAttackStepAfterBattle = false
             delete state.endAttackStepCondCheck
             log(state, `${state.players[state.turnPlayer].name}はアタックステップとエンドステップを、もう1回ずつ行う。`)
+            state.inExtraAttackStep = true
             toAttackPhase(state)
             return
         }
@@ -815,11 +919,14 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     delete state.endTurnPending
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
-    // 「次のリフレッシュステップで」等の記録だけはターンをまたいで残す
-    state.timedEffects = state.timedEffects.filter((r) => r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || (r.until === "nextOpponentTurn" && r.ownerPid === state.turnPlayer))
+    // 「次のリフレッシュステップで」等の記録だけはターンをまたいで残す（ただしこのターンプレイヤーの skipSteps はターン終了で消費）
+    state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, state.turnPlayer) && (r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || (r.until === "nextOpponentTurn" && r.ownerPid === state.turnPlayer)))
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
     delete state.extraMainStep
+    delete state.gx08ExtraMain
+    delete state.inExtraAttackStep
+    delete state.afterAttackResumeMain
     delete state.secondMainStep
     delete state.oweSecondMain
     delete state.extraTurnStepsPending
@@ -863,6 +970,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     if (state.extraAttackStepPending === true) {
         delete state.extraAttackStepPending
         log(state, `${state.players[state.turnPlayer].name}はアタックステップとエンドステップを、もう1回ずつ行う。`)
+        state.inExtraAttackStep = true
         toAttackPhase(state)
         return
     }
@@ -934,7 +1042,8 @@ function consumeNextRefreshRecords(state: GameState, pid: PlayerId): TimedRecord
     const anyField = new Set((["p1", "p2"] as PlayerId[]).flatMap((p) => [...battlers(state.players[p]), ...state.players[p].field.nexuses].map((i) => i.instanceId)))
     const mine = (r: TimedRecord): boolean =>
         r.until === "nextRefresh" &&
-        !isSkipStepsRecord(r, pid) &&
+        !(isSkipStepsRecord(r, pid) && r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipSteps" && c.rule.steps.includes("main"))) &&
+        !isSkipMainStepRecord(r, pid) &&
         ((r.target.kind === "player" && r.target.pid === pid) || (r.target.kind === "rule" && r.target.pid === pid) || (r.target.kind === "instance" && (onField.has(r.target.instanceId) || !anyField.has(r.target.instanceId))))
     const used = state.timedEffects.filter(mine)
     state.timedEffects = state.timedEffects.filter((r) => !mine(r))

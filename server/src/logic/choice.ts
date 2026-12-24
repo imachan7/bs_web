@@ -19,6 +19,7 @@ import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeF
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { instColors } from "../../../shared/rules"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTurn, executeExtraStepCandidate, extraStepKey, runExtraStep, toAttackPhase } from "./PhaseManager"
@@ -1013,9 +1014,11 @@ function resolveChoiceInner(
         }
         if (state.winner) return null
         if (!entry.atAttackStart) {
-            // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）
+            // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）。
+            // 入れ替わりターン（nextStep === "refresh"）は使われてもアタックステップへ進まず endTurn へ
             if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
-            else toAttackPhase(state)
+            else if (nextStep(state) === "attack") toAttackPhase(state)
+            else endTurn(state)
         }
         return finishChoiceResolution(state, pending.pid)
     }

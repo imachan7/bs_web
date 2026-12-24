@@ -36,6 +36,7 @@ import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, KourinByE
 
 export type InternalAction =
  | { type: "handSwapWithFieldInternal"; handIndex: number; effectId: string } // 内部専用。kind:"handSwapWithField" で候補スピリットが2体以上のとき、対象選択（pendingChoice）から再開する（logic/handSwap.ts）
+ | { type: "changeSwapInternal"; cardId: string; swap: { filter: import("../type").ResolvedTargetFilter; state: "refreshed" }; magicUseId: string; decided?: true } // 内部専用。【チェンジ】の then と派生効果の解決後、入れ替え対象を選ぶ／破棄する手順（logic/keywords/change.ts）
  | { type: "kourinAfterSeparateInternal"; targetInstanceId: string; fromLife: boolean; originCardId?: string; stackedOnto?: StackedOntoInfo; originFreeSummonEffectId?: string } // 内部専用。《煌臨》の合体条件見直し・異魔神分離で選択待ちになったあと、維持コア確認→重ねた直後の煌臨元効果→onKourin→ライフ減少後を再開する（logic/keywords/kourin.ts）
  | { type: "kourinPostStackOriginInternal"; targetInstanceId: string; originCardId: string; fromLife: boolean; stackedOnto?: StackedOntoInfo; originFreeSummonEffectId?: string; stage?: "ask" | "summon"; braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true } // 内部専用。【装填】など「重ねた直後・煌臨時の前」に働く煌臨元カード自身の効果の選択・無償召喚から再開する（logic/keywords/souten.ts。Q1115・Q6793・KOURIN.md §7.3）
  | { type: "kourinAfterPostStackInternal"; targetInstanceId: string; fromLife: boolean; stackedOnto?: StackedOntoInfo; summonedOriginInstanceId?: string } // 内部専用。「重ねた直後・煌臨時の前」の煌臨元カード自身の効果が終わったあと、onKourin（召喚した煌臨元の誘発があれば同じ列にまとめる：Q6793）→ライフ減少後を再開する（logic/keywords/kourin.ts）
@@ -53,6 +54,7 @@ export type InternalAction =
  | { type: "applyAttackLifeDamageInternal"; attackerPid: PlayerId; attackerInstanceId: string; damage: number; dest: "reserve" | "trash" | "redirectedVoid"; victimPid?: PlayerId } // 内部専用。アタックによるライフ減少で[ソウルコア]を含めるかの選択待ちから再開する（battleResolve.ts。Q990・Q22728）
  | { type: "applyAttackLifeDamageGuardInternal"; attackerPid: PlayerId; attackerInstanceId: string; askAgain?: true } // 内部専用。アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちから再開する（battleResolve.ts）
  | { type: "accelActivated"; cardId: string } // 内部専用。アクセルのカードが手元に置かれた直後に redirectUsedMagic ハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"accel"、keywordCardId:cardId）を発火する（keywords/accel.ts。#1514・BS42_PARTS.md §1）
+ | { type: "returnFieldAccelToTegamoto"; instanceId: string; cardId: string; fireActivated?: true } // 内部専用。フィールドの【アクセル】を発揮した後にそのスピリット/ブレイヴを手元へ置く（BS42-X05-2・Q6819）
  | { type: "accelRepeatAfter"; cardId: string; effectId: string; sourceInstanceId: string; confirmed?: true } // 内部専用。【アクセル】の効果発揮後に手元でもう1度だけ同じ効果を発揮するかの確認と解決（F31。BS40-RV010-2。Q6439・Q6440）
  | { type: "resolveCoreStepReplace"; sourceInstanceId: string; effectId: string } // 内部専用。コアステップのコア増加を置き換える効果の選択待ちから再開する（N4。BS40-042-3）
  | { type: "keywordResolvedWrap"; keyword: Keyword; instanceId: string; action: EffectAction; record?: Runtime<KeywordResolvedRecord> } // 内部専用。【フレンド】【増食】のエントリの解決を包み、keywordResolvedAfter を末尾に付ける（§4.2 F。logic/keywords/keywordResolved.ts）。record は解決で起きたことの記録で、包みが作って内側の revealOpen／moveCards と末尾の keywordResolvedAfter に同じ参照を渡す。確認を断れば包んだ列ごと解決されないので、出来事は起きない（2026-12-19 ユーザー確認）

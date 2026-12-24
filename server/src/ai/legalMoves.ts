@@ -7,6 +7,7 @@
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { isImajinBrave } from "../../../shared/rules/imajin"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { validateAwaken } from "../logic/keywords/awaken"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
@@ -736,7 +737,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
         ...burstMoves(state, pid),
     ]
     // 第2メインステップ中と先攻1ターン目にはアタックステップが無い（サーバーに弾られるので候補に出さない）
-    if (!state.extraMainStep && state.secondMainStep !== true && state.turn !== 1) moves.push({ action: { type: "nextPhase" }, reason: "アタックステップへ進む" })
+    if (nextStep(state) === "attack") moves.push({ action: { type: "nextPhase" }, reason: "アタックステップへ進む" })
     if (validateEndTurn(state, pid) === null) {
         moves.push({ action: { type: "endTurn" }, reason: "ターンを終了する" })
     }

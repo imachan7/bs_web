@@ -5,6 +5,7 @@ import { applyImagePool, takeImagePool, type ImagePool } from "../cardArt"
 import { deferredStatOffset } from "./deferredStats"
 import { markMillCount } from "./millCount"
 import { coreZoneChoiceId, canAwakenFromReserve } from "../../../shared/rules"
+import { hasUsableTrashAccel } from "../../../shared/rules/handUsage"
 import { plannedOf } from "./coreSpreadDock"
 import { paySourceSplitOf } from "./paying"
 import { reservePayableNow, soulCoreSelectableOn, syncPayDelta } from "./payStages"
@@ -152,7 +153,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     const trash = slotOf("trash", side, "トラッシュ", "")
     if (trash) {
         trash.classList.add("mat-trash")
-        if (isSelf && (view.trashSummonable?.length ?? 0) > 0) trash.classList.add("usable")
+        if (isSelf && ((view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid))) trash.classList.add("usable")
         const cards = document.createElement("div")
         cards.className = "mat-half"
         markMillCount(cards, "trash", pid, displayTrash, "カード ", "枚")

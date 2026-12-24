@@ -4,7 +4,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireOpponentLifeLost } from "./lifeReducedTriggers"
-import { lifeCoresRedirectToVoid, needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
+import { lifeCoresRedirectDest, needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { attackLifeDamageGuardDecision, resolveAttackLifeDamageGuardChoice } from "./tegamotoLifeGuard"
 import { requestChoice } from "./targeting"
 import type { ActionHandler } from "./actions/types"
@@ -206,8 +206,9 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     const damage = attackPlannedDamage(state, attackerPid, attacker, max)
     const want = Math.min(damage, victim.life)
     const timedTo = redirected ? undefined : timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
-    const toVoid = !redirected && (lifeCoresRedirectToVoid(state, defenderPid, { pid: attackerPid, inst: attacker }) || timedTo === "void")
-    const toTrash = !redirected && !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
+    const redirectedDest = redirected ? null : lifeCoresRedirectDest(state, defenderPid, { pid: attackerPid, inst: attacker })
+    const toVoid = !redirected && (redirectedDest === "redirectedVoid" || timedTo === "void")
+    const toTrash = !redirected && !toVoid && (redirectedDest === "trash" || timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
     const dest: "reserve" | "trash" | "redirectedVoid" = toVoid ? "redirectedVoid" : toTrash ? "trash" : "reserve"
     if (needsLifeSoulChoice(state, victimPid, want, dest)) {
         const sourceName = getCard(attacker.cardId).name
