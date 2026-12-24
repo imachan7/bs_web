@@ -13,7 +13,7 @@ import { currentLevel, effectSources } from "./level"
 import { cardHasAccel, isChangeEntry } from "./targetFilter"
 
 export type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
-export type AccelZone = "hand" | "trash" | "revealed" | "opponentTrash" | "field"
+export type AccelZone = "hand" | "trash" | "revealed" | "opponentTrash" | "field" | "tegamoto"
 
 // カードがこのゾーンで持っている【アクセル】（印刷分＋場からの handAccelGrant 付与分）を一元で返す。
 // trash では alsoFromTrash: true のみ返す（BS42-XX01-1）。hand では印刷【アクセル】を持たないカードに限り handAccelGrant を付与する（BS42-XX01-3）

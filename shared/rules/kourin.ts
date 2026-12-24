@@ -13,7 +13,7 @@ import type {
 import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
-import { checkHandFlashTimingError } from "../magicTiming"
+import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
 import { handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
@@ -328,9 +328,9 @@ export function kourinCheckCard(
         if (mode.from === "tegamoto" && effect.alsoFromTegamoto !== true) {
             return "このカードは手元から煌臨できません"
         }
-        // ステップ開始時（BS43-010）はフラッシュでは重ねられず、通常の《煌臨》は
+        // ステップ開始時（BS43-010）はフラッシュ・メインでは重ねられず、通常の《煌臨》は
         // ステップ開始時の誘発では重ねられない。入口が違えば候補にしない（#2007 u08）
-        if (mode.timing === "asPrinted" && effect.window.timing !== "flash") {
+        if (mode.timing === "asPrinted" && effect.window.timing !== "flash" && effect.window.timing !== "main") {
             return "このカードはフラッシュでは煌臨できません"
         }
         if (mode.timing === "stepStart" && effect.window.timing !== "stepStart") {
@@ -344,12 +344,17 @@ export function kourinCheckCard(
             return "このターンでは煌臨できません"
         }
         if (mode.timing === "asPrinted" && (mode.from === "hand" || mode.from === "tegamoto")) {
-            // 『自分のターン』（phase:"any"）は自分のメインステップでも重ねられる（BS43-X01）。
-            // バトル中でなければフラッシュタイミングの優先権は要らない（handActivated の flash と同じ扱い）
-            const ownMain = effect.window.phase === "any" && !board.battle && board.phase === "main" && board.turnPlayer === pid
-            if (!ownMain) {
-                const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
-                if (flashErr) return flashErr
+            if (effect.window.timing === "main") {
+                const mainErr = checkMainTimingError(board, pid)
+                if (mainErr) return mainErr
+            } else {
+                // 『自分のターン』（phase:"any"）は自分のメインステップでも重ねられる（BS43-X01）。
+                // バトル中でなければフラッシュタイミングの優先権は要らない（handActivated の flash と同じ扱い）
+                const ownMain = effect.window.phase === "any" && !board.battle && board.phase === "main" && board.turnPlayer === pid
+                if (!ownMain) {
+                    const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
+                    if (flashErr) return flashErr
+                }
             }
         }
     }

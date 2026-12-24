@@ -4,7 +4,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
 import { currentLevel, getCard, log, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
-import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, instanceSymbolMarks, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
+import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
@@ -26,7 +26,10 @@ type Content = TimedEffect["content"][number]
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
 const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "levelCostUp"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
-const symbolLabel = (s: SymbolMark): string => (s === "ultimate" ? "究極" : COLOR_LABELS[s])
+const symbolLabel = (s: SymbolMark | { anyOf: Color[] }): string =>
+    typeof s !== "string"
+        ? s.anyOf.length === 6 ? "6色" : s.anyOf.map((c) => COLOR_LABELS[c]).join("/")
+        : s === "ultimate" ? "究極" : COLOR_LABELS[s]
 
 // 効果の期間つき記録は、発生源（種別・色）を必ず持たせる。相手の「すべて」の記録を【装甲】などで防ぐ判定（timedRecordsOn）が読むため
 // （以前は多くの記録が持たず、色が分からないので防げなかった：バキュームシンボル。2026-11-12）
@@ -1067,12 +1070,16 @@ function placeSymbolAddFromOwn(ctx: Parameters<ActionHandler<"timedEffect">>[0],
         return
     }
     const filter = content.filter as unknown as ResolvedTargetFilter
-    const counts = new Map<SymbolMark, number>()
+    const counts = new Map<string, { color: SymbolMark | { anyOf: Color[] }; count: number }>()
     let total = 0
     for (const sp of fieldCandidates(state.players[owner], filter)) {
         if (!matchesTarget(state, owner, sp, filter, self.instanceId)) continue
-        for (const sym of instanceSymbolMarks(sp)) {
-            counts.set(sym, (counts.get(sym) ?? 0) + 1)
+        for (const unit of symbolUnitsForInstance(sp)) {
+            const sym = symbolUnitToEntry(unit)
+            const key = typeof sym === "string" ? sym : sym.anyOf.join(",")
+            const prev = counts.get(key)
+            if (prev) prev.count++
+            else counts.set(key, { color: sym, count: 1 })
             total++
         }
     }
@@ -1080,7 +1087,7 @@ function placeSymbolAddFromOwn(ctx: Parameters<ActionHandler<"timedEffect">>[0],
         log(state, `${sourceName}：追加するシンボルが無かった。`)
         return
     }
-    const entries: Content[] = [...counts].map(([color, count]) => ({ type: "symbolAdd", color, count }))
+    const entries: Content[] = [...counts.values()].map(({ color, count }) => ({ type: "symbolAdd", color, count }))
     recordFrom(ctx, { content: entries, target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
     const untilLabel = action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"
     log(state, `${sourceName}：${getCard(self.cardId).name}は、${untilLabel}シンボル${total}つを得た。`)

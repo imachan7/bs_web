@@ -1,0 +1,467 @@
+[
+  {
+    "cardId": "P17-06",
+    "name": "創造神ロロ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "創造神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 18000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "メイン《煌臨：「道化神」/「探索者」》『自分のメインステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nこのスピリットは赤/紫/緑/白/黄/青として扱うシンボル1つを得る。\nLv2･Lv3\nこのスピリット以外の【煌臨中】の自分のスピリットすべてに、赤/紫/緑/白/黄/青として扱うシンボル1つを追加する。\n【煌臨中】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "P17-06-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": [
+            "道化神",
+            "探索者"
+          ]
+        },
+        "window": {
+          "phase": "main",
+          "turn": "own",
+          "timing": "main"
+        }
+      },
+      {
+        "id": "P17-06-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "color": {
+          "anyOf": [
+            "red",
+            "purple",
+            "green",
+            "white",
+            "yellow",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "P17-06-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "kourin": true,
+          "excludeSelf": true
+        },
+        "color": {
+          "anyOf": [
+            "red",
+            "purple",
+            "green",
+            "white",
+            "yellow",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "P17-06-e4",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "whileKourin": true,
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-07",
+    "name": "生還者ティベリウス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "護将",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに《煌臨》で緑/青のカードを重ねるとき、このターンの間、相手は効果でスピリットカードを召喚できない。",
+    "effects": [
+      {
+        "id": "P17-07-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "P17-07-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "P17-07-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "stackedPick": {
+          "color": [
+            "green",
+            "blue"
+          ]
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "noSummonByEffectForPid",
+                "cardTypes": [
+                  "spirit"
+                ]
+              }
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX17-05",
+    "name": "煌空帝ル・シエル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "龍帝",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのスピリットカードは、自分の[ソウルコア]をトラッシュに置かずに、系統：「誕晶神」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの煌臨元カード2枚までをデッキの下に戻すことで、戻したカード1枚につき、相手のスピリット1体を好きな順番でデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "PX17-05-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "soulWhen": {
+          "onto": {
+            "family": "誕晶神"
+          },
+          "soul": "keep"
+        }
+      },
+      {
+        "id": "PX17-05-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "upTo",
+                "count": 2
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "deckBottom",
+              "order": "choose"
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "countCounter": "lastMoved"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ17-10",
+    "name": "紫骸旅団 黒竜サイファードラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：【アクセル】を持つ》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの煌臨元カード1枚をオープンして手元に置く。\nこの効果でオープンしたカードの【アクセル】を、コストを支払わずに発揮できる。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、自分の手元のカード1枚を破棄することで、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SJ17-10-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "hasAccel": true
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "SJ17-10-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "kourinOrigin",
+                "host": "self",
+                "pick": {},
+                "count": {
+                  "kind": "exact",
+                  "count": 1
+                },
+                "position": "choose"
+              },
+              "dest": {
+                "to": "tegamoto"
+              }
+            },
+            {
+              "type": "useAccel",
+              "from": "tegamoto",
+              "as": "resolve",
+              "pay": "free",
+              "after": "stay",
+              "lastMovedOnly": true,
+              "optional": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ17-10-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "action": {
+            "type": "pay",
+            "cost": {
+              "type": "moveCards",
+              "from": "tegamoto",
+              "dest": "trash",
+              "count": 1
+            },
+            "then": {
+              "type": "lifeCrush",
+              "count": 1,
+              "dest": "reserve"
+            }
+          }
+        }
+      }
+    ]
+  }
+]
