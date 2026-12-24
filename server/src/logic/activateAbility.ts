@@ -16,6 +16,21 @@ import { passFlashPriority } from "./GameEngine"
 export function revertActivatedUse(state: GameState, inst: CardInstance, effectId: string): void {
     revertOnceUsed(state, inst, effectId, "activatedUsedTurn")
     revertOncePerBattleUsed(state, inst, effectId)
+    const effect = getCard(inst.cardId).effects.find((e) => e.kind === "activated" && e.id === effectId)
+    if (effect?.kind === "activated" && effect.oncePerGameByKeyword !== undefined) {
+        const ownerPid: PlayerId | undefined = (["p1", "p2"] as const).find((p) => {
+            const f = state.players[p].field
+            return [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves].some((x) => x.instanceId === inst.instanceId)
+        })
+        if (ownerPid !== undefined) {
+            const used = state.players[ownerPid].usedOncePerGameKeywords
+            if (used) {
+                const next = used.filter((k) => k !== effect.oncePerGameByKeyword)
+                if (next.length === 0) delete state.players[ownerPid].usedOncePerGameKeywords
+                else state.players[ownerPid].usedOncePerGameKeywords = next
+            }
+        }
+    }
 }
 
 // 起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う。
@@ -216,6 +231,11 @@ export function doActivateAbility(
     if (effect.oncePerBattle) {
         markOncePerBattleUsed(state, inst, effect.id)
     }
+    // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
+    if (effect.oncePerGameByKeyword !== undefined) {
+        const list = player.usedOncePerGameKeywords ?? (player.usedOncePerGameKeywords = [])
+        if (!list.includes(effect.oncePerGameByKeyword)) list.push(effect.oncePerGameByKeyword)
+    }
     noteCoverage(effect, "activated")
 
     // 対象を見てからやめられる起動能力か（いまは summon{from:"hand"}.cancelable）。「起動 → 対象を選ぶ → やめる」を効果を発揮しなかった扱いにする軸
@@ -246,10 +266,13 @@ export function doActivateAbility(
         if (prevFlash) state.flashEffect = true
         else delete state.flashEffect
     }
+    // 効果の途中で出る確認を断っても使用済みのまま。戻すのは、先頭のコストで「発動しますか？」と聞く形だけ
+    const confirmsFirst = effect.action.type === "pay" && effect.action.confirmAtResolve === true
+    const hasOnceRevert = Boolean(effect.oncePerTurn || effect.oncePerBattle || effect.oncePerGameByKeyword !== undefined)
     if (effect.oncePerTurn && cancelable && state.effectFizzled) {
         revertActivatedUse(state, inst, effectId)
-    } else if (effect.oncePerTurn && state.pendingChoice && (cancelable || (state.pendingChoice.effectCostPay && state.pendingChoice.optional === true))) {
-        // 効果コストの支払い待ちを断ったときも「ターンに1回」を戻す（#1118）
+    } else if (hasOnceRevert && state.pendingChoice && (cancelable || (state.pendingChoice.effectCostPay && state.pendingChoice.optional === true) || (confirmsFirst && state.pendingChoice.confirm === true && state.pendingChoice.optional === true))) {
+        // 効果コストの支払い待ち・発動確認を断ったときも使用回数を戻す（#1118・【EXドライブ】）
         state.pendingChoice.revertActivated = { instanceId, effectId }
     }
     delete state.effectFizzled
