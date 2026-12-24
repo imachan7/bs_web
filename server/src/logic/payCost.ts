@@ -113,7 +113,13 @@ export function payAutoPlan(
     plan: { paySources: PaySource[]; soulFromReserve: boolean },
     soulForCost = false,
 ): { placedFromField: number; soulMaintain: boolean; soulTrashed: boolean } {
-    const soulMaintain = !soulForCost && plan.soulFromReserve && maintain >= 1
-    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost, plan.paySources, maintain, soulMaintain ? false : plan.soulFromReserve)
-    return { placedFromField, soulMaintain, soulTrashed }
+    // 計画がフィールドの[ソウルコア]を使うときも、置くコアがあれば維持コアに回す（リザーブのときと同じ。自動の計画は印を必ず includeSoulCore で付ける）。
+    // payCost がいったんリザーブへ移すので、置くコアに数えたうちの1個はリザーブの[ソウルコア]として返す
+    const soulFromField = !soulForCost && maintain >= 1 && plan.paySources.some((s) => s.includeSoulCore === true)
+    const paySources = soulFromField
+        ? plan.paySources.map(({ includeSoulCore, ...s }) => (includeSoulCore === true ? { ...s, soulCoreToMaintain: true as const } : s))
+        : plan.paySources
+    const soulMaintain = soulFromField || (!soulForCost && plan.soulFromReserve && maintain >= 1)
+    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost, paySources, maintain, soulMaintain ? false : plan.soulFromReserve)
+    return { placedFromField: placedFromField - (soulFromField ? 1 : 0), soulMaintain, soulTrashed }
 }
