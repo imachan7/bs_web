@@ -19,7 +19,7 @@ import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
 import { recordTimed } from "./state/continuous"
 import { unblockableReason } from "../../../shared/block"
 import {
@@ -183,20 +183,33 @@ function attackPlannedDamage(state: GameState, attackerPid: PlayerId, attacker: 
     return Math.min(instanceSymbolCount(attacker) + bonus, max)
 }
 
+// BS42-092 コープバリア：シンボル数一致のブレイヴと合体したスピリットのアタックによるライフ減少を相手（アタッカー側）へ肩代わりさせる
+function redirectAttackLifeDamageToAttacker(state: GameState, defenderPid: PlayerId, attackerPid: PlayerId, attacker: CardInstance): boolean {
+    if (getCard(attacker.cardId).type !== "spirit") return false
+    const rules = timedPlayerRules(state, defenderPid)
+    if (!rules.some((r) => r.type === "redirectAttackLifeDamageToOpponent")) return false
+    const braves = bravesOf(state.players[attackerPid], attacker)
+    return rules.some(
+        (r) => r.type === "redirectAttackLifeDamageToOpponent" && braves.some((b) => instanceSymbolCount(b) === r.attackerBraveSymbols),
+    )
+}
+
 function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, max: number): void {
     const defenderPid = opponentOf(attackerPid)
-    const defender = state.players[defenderPid]
+    const redirected = redirectAttackLifeDamageToAttacker(state, defenderPid, attackerPid, attacker)
+    const victimPid = redirected ? attackerPid : defenderPid
+    const victim = state.players[victimPid]
     // ダメージ = アタックスピリットのシンボル数（instanceSymbolCount。tempExtraSymbols＝ダブルハート等も加味）。
     // ライフのコアは通常リザーブへ、ただしアタッカーが lifeDamageToVoid をレベル有効で持つ場合はボイドへ（スライミーLv3）
     // ダメージはアタッカーのシンボル数。**上限があればそこで切り下げる**
     //（ブリザードウォール＝1しか減らない）。ライフの残りも超えられない
     const damage = attackPlannedDamage(state, attackerPid, attacker, max)
-    const want = Math.min(damage, defender.life)
-    const timedTo = timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
-    const toVoid = lifeCoresRedirectToVoid(state, defenderPid, { pid: attackerPid, inst: attacker }) || timedTo === "void"
-    const toTrash = !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
+    const want = Math.min(damage, victim.life)
+    const timedTo = redirected ? undefined : timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
+    const toVoid = !redirected && (lifeCoresRedirectToVoid(state, defenderPid, { pid: attackerPid, inst: attacker }) || timedTo === "void")
+    const toTrash = !redirected && !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
     const dest: "reserve" | "trash" | "redirectedVoid" = toVoid ? "redirectedVoid" : toTrash ? "trash" : "reserve"
-    if (needsLifeSoulChoice(state, defenderPid, want, dest)) {
+    if (needsLifeSoulChoice(state, victimPid, want, dest)) {
         const sourceName = getCard(attacker.cardId).name
         const options =
             dest === "redirectedVoid"
@@ -208,15 +221,15 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
             `${sourceName}：ライフからコアを外す際、[ソウルコア]を含めますか？`,
             [],
             false,
-            { type: "applyAttackLifeDamageInternal", attackerPid, attackerInstanceId: attacker.instanceId, damage: want, dest },
+            { type: "applyAttackLifeDamageInternal", attackerPid, attackerInstanceId: attacker.instanceId, damage: want, dest, ...(redirected ? { victimPid } : {}) },
             attacker,
             "option",
             options,
-            defenderPid,
+            victimPid,
         )
         return
     }
-    finishNormalLifeDamage(state, attackerPid, attacker, want, dest, false)
+    finishNormalLifeDamage(state, attackerPid, attacker, want, dest, false, redirected ? victimPid : undefined)
 }
 
 function finishNormalLifeDamage(
@@ -226,44 +239,49 @@ function finishNormalLifeDamage(
     want: number,
     dest: "reserve" | "trash" | "redirectedVoid",
     soulFromLife: boolean,
+    victimPid?: PlayerId,
 ): void {
     const defenderPid = opponentOf(attackerPid)
-    const defender = state.players[defenderPid]
-    const { taken: dealt, soulTaken } = takeLifeCores(state, defenderPid, want, dest, { soulFromLife })
-    recordLifeLoss(state, defenderPid, dealt, attacker, "attack", attackerPid)
+    const actualVictimPid = victimPid ?? defenderPid
+    const redirected = actualVictimPid !== defenderPid
+    const victim = state.players[actualVictimPid]
+    const { taken: dealt, soulTaken } = takeLifeCores(state, actualVictimPid, want, dest, { soulFromLife })
+    recordLifeLoss(state, actualVictimPid, dealt, attacker, redirected ? "effect" : "attack", redirected ? defenderPid : attackerPid)
     if (dest === "redirectedVoid") {
-        if (soulTaken) defender.reserve += 1
+        if (soulTaken) victim.reserve += 1
         const voidCount = dealt - (soulTaken ? 1 : 0)
         if (soulTaken && voidCount > 0) {
             log(
                 state,
-                `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）。[ソウルコア]はリザーブに置かれ、コア${voidCount}個はボイドへ消えた。`,
+                `${victim.name}はライフで受けた。ライフ-${dealt}（残り${victim.life}）。[ソウルコア]はリザーブに置かれ、コア${voidCount}個はボイドへ消えた。`,
             )
         } else if (soulTaken) {
             log(
                 state,
-                `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）。[ソウルコア]はボイドに置けないためリザーブに置かれた。`,
+                `${victim.name}はライフで受けた。ライフ-${dealt}（残り${victim.life}）。[ソウルコア]はボイドに置けないためリザーブに置かれた。`,
             )
         } else {
             log(
                 state,
-                `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）。コアはボイドへ消えた。`,
+                `${victim.name}はライフで受けた。ライフ-${dealt}（残り${victim.life}）。コアはボイドへ消えた。`,
             )
         }
     } else if (dest === "trash") {
-        defender.trashCores += dealt
+        victim.trashCores += dealt
         log(
             state,
-            `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）。コアはトラッシュに置かれた。`,
+            `${victim.name}はライフで受けた。ライフ-${dealt}（残り${victim.life}）。コアはトラッシュに置かれた。`,
         )
     } else {
-        defender.reserve += dealt
+        victim.reserve += dealt
         log(
             state,
-            `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）`,
+            redirected
+                ? `効果によりかわりに${victim.name}のライフが減った。ライフ-${dealt}（残り${victim.life}）`
+                : `${victim.name}はライフで受けた。ライフ-${dealt}（残り${victim.life}）`,
         )
     }
-    afterLifeDamage(state, attackerPid, attacker, dealt)
+    afterLifeDamage(state, attackerPid, attacker, dealt, redirected ? actualVictimPid : undefined)
 }
 
 // アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
@@ -275,7 +293,7 @@ export const applyAttackLifeDamageInternalHandler: ActionHandler<"applyAttackLif
         return
     }
     const soulFromLife = ctx.chosenOption?.includes("[ソウルコア]を含める") === true
-    finishNormalLifeDamage(ctx.state, action.attackerPid, attacker, action.damage, action.dest, soulFromLife)
+    finishNormalLifeDamage(ctx.state, action.attackerPid, attacker, action.damage, action.dest, soulFromLife, action.victimPid)
 }
 
 // アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちからの再開専用
@@ -299,16 +317,17 @@ export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAtta
 }
 
 // ライフが dealt だけ減ったあとの共通処理（通常のライフ減少・置換のどちらも通る）
-function afterLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, dealt: number): void {
+function afterLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, dealt: number, victimPid?: PlayerId): void {
     const defenderPid = opponentOf(attackerPid)
-    const defender = state.players[defenderPid]
-    if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: defenderPid, amount: dealt })
+    const loserPid = victimPid ?? defenderPid
+    const loser = state.players[loserPid]
+    if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: loserPid, amount: dealt })
     // event:"ownLifeDamaged"のバースト用の器（080）：このバトルでライフを減らしたスピリットを記録する
-    if (dealt > 0 && state.battle) (state.battle.lifeDamagers ??= []).push(attacker.instanceId)
+    if (dealt > 0 && state.battle && loserPid === defenderPid) (state.battle.lifeDamagers ??= []).push(attacker.instanceId)
 
     let lifeTriggers = false
-    if (defender.life <= 0) {
-        if (settleLifeZero(state, defenderPid) !== "lost" && dealt > 0 && !state.winner) lifeTriggers = true
+    if (loser.life <= 0) {
+        if (settleLifeZero(state, loserPid) !== "lost" && dealt > 0 && !state.winner) lifeTriggers = true
     } else if (dealt > 0) {
         lifeTriggers = true
     }
@@ -319,6 +338,7 @@ function afterLifeDamage(state: GameState, attackerPid: PlayerId, attacker: Card
         attackerSnapshot: { ...attacker },
         dealt,
         lifeTriggers,
+        ...(loserPid !== defenderPid ? { loserPid } : {}),
     })
 }
 
@@ -404,23 +424,28 @@ function settleLifeDamageReplace(state: GameState, frame: LifeDamageResolveFrame
 function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: number): void {
     const attackerPid = f.attackerPid
     const defenderPid = opponentOf(attackerPid)
+    const loserPid = f.loserPid ?? defenderPid
+    const redirected = loserPid !== defenderPid
     const attacker = findBattler(state.players[attackerPid], f.attackerSnapshot.instanceId) ?? f.attackerSnapshot
+    const lossCause = redirected
+        ? { pid: defenderPid, kind: "effect" as const, sourceType: "magic" as const }
+        : { pid: attackerPid, kind: "attack" as const, sourceType: getCard(attacker.cardId).type }
     if (step === 0) {
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。
         // targetInstanceIdにアタッカーを渡す（BS08竜騎集う円卓：BP5000以下のアタックによって減らされたとき、そのスピリットを破壊する）
-        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack", sourceType: getCard(attacker.cardId).type } }, undefined, undefined, undefined, true)
-        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack", sourceType: getCard(attacker.cardId).type } })
+        if (f.lifeTriggers) fireFieldEventTriggers(state, loserPid, "ownLifeDamaged", undefined, undefined, redirected ? undefined : attacker.instanceId, undefined, { causeType: lossCause.sourceType, lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, true)
+        if (f.lifeTriggers) fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, lifeLossCause: lossCause })
     } else if (step === 1) {
         // 相手側は ownLifeLost の段（step 0）のあとの段で1回だけ（並びは従来どおり。#1895）
-        if (f.lifeTriggers) fireOpponentLifeLost(state, defenderPid, { lifeReduced: f.dealt, lifeLossCause: { pid: attackerPid, kind: "attack", sourceType: getCard(attacker.cardId).type } })
+        if (f.lifeTriggers) fireOpponentLifeLost(state, loserPid, { lifeReduced: f.dealt, lifeLossCause: lossCause })
     } else if (step === 3) {
         // トリガー誘発「このスピリットのアタックによって相手のライフを減らしたとき」（老賢樹トレントン）。
         // アタッカー側で発火。勝敗が決まっていても発火して問題ない（コア獲得のみのため）
-        if (f.dealt > 0) fireTrigger(state, attackerPid, attacker, "onLifeDealt", "attacker")
+        if (!redirected && f.dealt > 0) fireTrigger(state, attackerPid, attacker, "onLifeDealt", "attacker")
     } else if (step === 4) {
         // フィールドイベント誘発「自分のスピリットのアタックによって相手のライフを減らしたとき」
         // （BS06-X22魔界七将ベルゼビート）。selfにはライフを減らしたスピリット（アタッカー）を渡す
-        if (f.dealt > 0 && !state.winner) {
+        if (!redirected && f.dealt > 0 && !state.winner) {
             fireFieldEventTriggers(state, attackerPid, "ownSpiritDealtLife", { pid: attackerPid, inst: attacker }, instColors(attacker))
             // byAttack の印：ownSpiritReducedLife の byAttackOnly（BS29-X05）はこのアタックによる減少だけを見る
             if (!state.winner) fireFieldEventTriggers(state, attackerPid, "ownSpiritReducedLife", { pid: attackerPid, inst: attacker }, instColors(attacker), undefined, undefined, { byAttack: true })

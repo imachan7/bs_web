@@ -11,6 +11,8 @@ import { cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/
 import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
 import { currentLevel, getCard, log, resolveInOrder, suspend } from "../GameState"
+import { notifyHandGained, requestChoice } from "../EffectModules"
+import { handGainDenial } from "../handGate"
 import { checkNexusDeplete } from "../nexusVanish"
 import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
@@ -20,6 +22,7 @@ export type OpenedByEntry = Extract<EffectDef, { kind: "openedBy" }>
 export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
 export type OpenedByKeywordLabelEntry = Extract<OpenedByEntry, { keywordLabelContains: string }>
 export type OpenedBySourceEntry = Extract<OpenedByEntry, { sourceName: string }>
+export type OpenedByAnyDeckOpenEntry = Extract<OpenedByEntry, { by: "anyDeckOpen" }>
 
 // キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 // source＝発揮したスピリット（sameTeam・sourceOnly の判定に使う。無ければその条件は不成立に倒す）
@@ -64,6 +67,13 @@ export function openedByKeywordLabelEntries(cardId: string, keyword: Keyword): O
     return getCard(cardId).effects.filter(
         (e): e is OpenedByKeywordLabelEntry =>
             e.kind === "openedBy" && "keywordLabelContains" in e && label.includes(e.keywordLabelContains),
+    )
+}
+
+// オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q16906）
+export function openedByAnyDeckOpenEntries(cardId: string): OpenedByAnyDeckOpenEntry[] {
+    return getCard(cardId).effects.filter(
+        (e): e is OpenedByAnyDeckOpenEntry => e.kind === "openedBy" && "by" in e && e.by === "anyDeckOpen",
     )
 }
 
@@ -256,3 +266,94 @@ export function resolveKeywordRevealCostMod(
     }
     return finish(baseAction, false)
 }
+
+export type AddOpenedToHandAction = Extract<EffectAction, { type: "addOpenedToHand" }>
+
+// デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）の
+// 判定・手札増減不可チェック・確認・手札加算を1か所にまとめた共通関数。
+// revealOpen / openBothCompareCost / openBothSummon はここを呼ぶだけ。
+// 手札を増やせない間は聞かずにオープンされたまま残し、元の効果の続きへ進む。
+export function offerAnyDeckOpenToHand(
+    ctx: ActionCtx,
+    rawItems: { pid: PlayerId; cardId: string }[],
+    after?: AddOpenedToHandAction["after"],
+): { suspended: boolean; added: { pid: PlayerId; cardId: string }[] } {
+    const { state } = ctx
+    const items = rawItems.filter(
+        (item) =>
+            openedByAnyDeckOpenEntries(item.cardId).length > 0 &&
+            handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null,
+    )
+    if (items.length === 0) return { suspended: false, added: [] }
+    return stepAnyDeckOpenToHand(ctx, { type: "addOpenedToHand", items, cursor: 0, ...(after !== undefined ? { after } : {}) })
+}
+
+export function stepAnyDeckOpenToHand(
+    ctx: ActionCtx,
+    action: AddOpenedToHandAction,
+): { suspended: boolean; added: { pid: PlayerId; cardId: string }[] } {
+    const { state, owner, self, chosenOption } = ctx
+    const added = [...(action.added ?? [])]
+    const zone = state.revealedCards
+    const isFromRevealed = action.after === undefined
+
+    const moveOneToHand = (pid: PlayerId, cardId: string): boolean => {
+        if (handGainDenial(state, { pid, from: "deck", cause: "effect" }) !== null) {
+            log(state, `${getCard(cardId).name}：手札を増やせないため、オープンされたまま残った。`)
+            return false
+        }
+        if (isFromRevealed) {
+            if (!zone) return false
+            const idx = zone.cardIds.indexOf(cardId)
+            if (idx < 0) return false
+            zone.cardIds.splice(idx, 1)
+        }
+        const entry = openedByAnyDeckOpenEntries(cardId)[0]
+        if (entry !== undefined) noteCoverage(entry, "openedBy")
+        const zonePlayer = state.players[pid]
+        zonePlayer.hand.push(cardId)
+        notifyHandGained(state, pid, 1, owner)
+        log(state, `${zonePlayer.name}はオープンされた${getCard(cardId).name}を手札に加えた。`)
+        added.push({ pid, cardId })
+        return true
+    }
+
+    if (action.cursor > 0 && chosenOption === "手札に加える") {
+        const prev = action.items[action.cursor - 1]
+        if (prev !== undefined) moveOneToHand(prev.pid, prev.cardId)
+    }
+
+    for (let i = action.cursor; i < action.items.length; i++) {
+        const item = action.items[i]!
+        if (isFromRevealed && (!zone || !zone.cardIds.includes(item.cardId))) continue
+        // 手札を増やせない間は聞かずにオープンされたまま元の効果の続きへ進む
+        if (handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) !== null) {
+            log(state, `${getCard(item.cardId).name}：手札を増やせないため、オープンされたまま残った。`)
+            continue
+        }
+        if (state.interactiveTargets) {
+            requestChoice(
+                state,
+                owner,
+                `${getCard(item.cardId).name}：オープンされたこのカードを手札に加えますか？`,
+                [],
+                false,
+                {
+                    type: "addOpenedToHand",
+                    items: action.items,
+                    cursor: i + 1,
+                    ...(added.length > 0 ? { added } : {}),
+                    ...(action.after !== undefined ? { after: action.after } : {}),
+                },
+                self ?? null,
+                "option",
+                ["手札に加える", "手札に加えない"],
+                item.pid,
+            )
+            return { suspended: true, added }
+        }
+        moveOneToHand(item.pid, item.cardId)
+    }
+    return { suspended: false, added }
+}
+

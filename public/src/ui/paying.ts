@@ -3,7 +3,7 @@ import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summo
 import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCores, summonPreludeSpecs, validateSummonPreludeTargets, type SummonPreludeSpec, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
+import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
@@ -71,7 +71,11 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamoto === true ? "tegamoto" : undefined
     const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
-    const cost = paying.altSummonNexusInstanceIds
+    const isFreeFlashTrash =
+        fromTrash &&
+        view.isFlashTiming &&
+        card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
+    const cost = paying.altSummonNexusInstanceIds || isFreeFlashTrash
         ? 0
         : isSoulSoku
           ? 1 + summonSurcharge(view, view.you, card)
@@ -221,6 +225,7 @@ export interface PayingState {
     discardHandIndices: number[] // 破棄する手札のindex（BS08ビクティム。スピリット召喚のみ）
     extraDiscardHandIndices?: number[] // kind:"summonExtraDiscard"（X13-12）の追加コストで破棄する手札のindex
     millPay: number // デッキ破棄で払う枚数（BS04栄光の表彰台。ネクサス配置のみ）
+    reserveOneCorePay?: boolean // BS42-095：リザーブのコア1個をトラッシュに置いて配置（ネクサス配置のみ）
     // kind:"payAssistByExhaust"（BS16-021）：疲労させて召喚コストの一部を肩代わりする自分のスピリット
     // （【神速】召喚のみ。任意で選ぶ。省略/空配列＝使わない）
     shinsokuAssistInstanceIds?: string[]
@@ -252,7 +257,7 @@ export interface PayingState {
 // この支払いで使える代替コストの種類と上限。
 // kind が null なら代替コストは使えない（＝従来どおりコアだけで払う）
 export interface AltPayInfo {
-    kind: "handDiscard" | "mill" | null
+    kind: "handDiscard" | "mill" | "reserveOneCore" | null
     used: number
     max: number
 }
@@ -344,6 +349,9 @@ export function payingAltPay(view: GameView, paying: PayingState): AltPayInfo {
         // 召喚するカード自身は破棄に使えないので手札枚数から1枚引く
         const max = Math.min(cost, Math.max(0, handSizeOf(player) - 1))
         return { kind: "handDiscard", used: paying.discardHandIndices.length, max }
+    }
+    if (card.type === "nexus" && canPayNexusCostByReserveOneCore(view, view.you) && player.reserve >= 1 && cost > 1) {
+        return { kind: "reserveOneCore", used: paying.reserveOneCorePay === true ? cost - 1 : 0, max: cost - 1 }
     }
     if (card.type === "nexus" && canPayNexusCostByMill(view, view.you)) {
         // 配置コストは**コア払いと併用できない**ので、選べるのは「全額デッキ破棄」か「使わない」の二択。

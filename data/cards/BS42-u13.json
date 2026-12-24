@@ -1,0 +1,754 @@
+[
+  {
+    "cardId": "BS42-092",
+    "name": "コープバリア",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のスピリット1体を回復させる。\nこのターンの間、シンボルが2つのブレイヴと合体している相手のスピリットのアタックによって自分のライフが減るとき、自分のライフを減らすかわりに、相手のライフを減らす。\nこの効果は、『相手のアタックステップ』でしか使えない。",
+    "effects": [
+      {
+        "id": "BS42-092-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "ownTurnForbidden": true,
+        "mainForbidden": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "redirectAttackLifeDamageToOpponent",
+                    "attackerBraveSymbols": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-095",
+    "name": "トランプオブパイレーツ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\nこのターンの間、自分の手札にあるネクサスカードは、自分のリザーブのコア1個を自分のトラッシュに置くことで、コストを支払わずに配置できる。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BS42-095-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "nexusDeployByReserveOneCoreForPid"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-095-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-CP01",
+    "name": "輝石十二晶 一月原初神ディアヌス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "誕晶神",
+      "神皇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【煌封印】『自分のアタックステップ』\nこのスピリットに《煌臨》でカードを重ねるとき、自分の[ソウルコア]をトラッシュに置くかわりに、自分のライフに置ける。\nLv1･Lv2･Lv3\nこのスピリットは効果で破壊されず、煌臨元になるとき条件を無視できる。\nLv1･Lv2･Lv3【輝石奥義・地】『このスピリットのアタック時』\n自分のトラッシュが【赤シンボルのみ＆3つ以上】のとき、このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを+1個する。",
+    "effects": [
+      {
+        "id": "BS42-CP01-e1",
+        "kind": "kourinSoulToLife",
+        "keyword": "koufuuin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS42-CP01-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "any"
+      },
+      {
+        "id": "BS42-CP01-e3",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "grant": {
+          "onto": "ignoreCondition"
+        }
+      },
+      {
+        "id": "BS42-CP01-e4",
+        "kind": "triggered",
+        "keyword": "kisekiOugiChi",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownTrashOnlySymbolColor": "red",
+          "ownTrashColorSymbolsAtLeast": {
+            "color": "red",
+            "count": 3
+          }
+        },
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "spiritEffectLifeLossBonusForPid",
+                "amount": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-004",
+    "name": "甲蛾忍バラキリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ『お互いのアタックステップ』\n自分の手元にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nフラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n疲労状態の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "SD40-004-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "SD40-004-e2",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOnly"
+      },
+      {
+        "id": "SD40-004-e3",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "rested": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-X01",
+    "name": "忍頭領ソウルドラゴン・焔影",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【無限焔】『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nバトルしているそのスピリットが消滅/破壊されたとき、このスピリットのシンボル1つにつき、相手のライフのコア1個を相手のリザーブに置き、このスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローし、相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "SD40-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "mugenEn",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "any"
+          },
+          "maxTargets": 1,
+          "allowRested": true,
+          "kinds": [
+            "spirit"
+          ],
+          "battleOpponentLeftEffectId": "SD40-X01-e2"
+        }
+      },
+      {
+        "id": "SD40-X01-e2",
+        "kind": "battleWon",
+        "role": "attacker",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfOnly": true,
+        "perBattleOpponentLeft": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lifeCrush",
+              "dest": "reserve",
+              "count": 1,
+              "countCounter": "selfSymbols"
+            },
+            {
+              "type": "refresh",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD40-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD40-X01-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD40-X03",
+    "name": "三十三代目風魔頭首ヤタガライ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ：\n【アクセル：コスト6(緑3赤1)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット3体を疲労させ、疲労した対象1体につき、自分のスピリット1体を回復させる。\nこの効果発揮後、このカードは手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "SD40-X03-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "SD40-X03-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "green",
+            "green",
+            "green",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "refresh",
+              "count": 1,
+              "countCounter": "lastTargetCount",
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD40-X03-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD41-002",
+    "name": "魔界霧竜ミストヴルム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "霊獣",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n〔ターンに1回：同名〕手札/トラッシュにあるこのカードは、自分の手札2枚を破棄することで、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "SD41-002-e1",
+        "kind": "flashSummonFromHand",
+        "from": "handOrTrash",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "free",
+        "discardHandCost": 2,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      }
+    ]
+  },
+  {
+    "cardId": "SD41-X01",
+    "name": "魔界幻龍ジークフリード・ネクロ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "古竜",
+      "星竜",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【煌霊術】『このスピリットの煌臨時』\n自分のトラッシュにある、コスト0/1/3/6/9のスピリットカード1枚ずつを、コストを支払わずに召喚できる。\nLv2･Lv3『自分のアタックステップ』\n系統：「古竜」/「星竜」/「呪鬼」を持つ自分のスピリットがアタックしたとき、相手は、相手のスピリット1体を破壊しなければブロックできない。",
+    "effects": [
+      {
+        "id": "SD41-X01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "SD41-X01-e2",
+        "kind": "triggered",
+        "keyword": "koureijutsu",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": 5,
+          "picksOptional": true,
+          "picks": [
+            {
+              "cardType": "spirit",
+              "cost": 0
+            },
+            {
+              "cardType": "spirit",
+              "cost": 1
+            },
+            {
+              "cardType": "spirit",
+              "cost": 3
+            },
+            {
+              "cardType": "spirit",
+              "cost": 6
+            },
+            {
+              "cardType": "spirit",
+              "cost": 9
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD41-X01-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": [
+            "古竜",
+            "星竜",
+            "呪鬼"
+          ]
+        },
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "destroyOwnSpirit",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -405,6 +405,11 @@ export function hasMagicColorBan(board: Board, cardData: CardData, handUser?: Pl
     return false
 }
 
+// BS42-095 トランプオブパイレーツ：このターン、手札のネクサスをリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できるか
+export function canPayNexusCostByReserveOneCore(board: Board, pid: PlayerId): boolean {
+    return timedPlayerRules(board, pid).some((r) => r.type === "nexusDeployByReserveOneCoreForPid")
+}
+
 // 栄光の表彰台Lv1（kind:"nexusCostMillPay"）：ネクサスの配置コストを
 // 「コスト1につきデッキを上から1枚破棄」で支払える発生源が場にあるか。
 // **デッキの残り枚数による上限は呼び出し側でかける**（Board にデッキ枚数が無いため。

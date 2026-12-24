@@ -14,7 +14,8 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { openedByEntries, openedBySourceEntries } from "../keywords/openedBy"
+import { offerAnyDeckOpenToHand, openedByEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
+import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
@@ -733,6 +734,12 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
             postOpen.push({ action: { type: "declareOpenedSummon", candidates: declareCandidates, cursor: 0, declared: [] } })
         }
     }
+    // デッキからオープンされたときに手札に加えられる任意効果（SD40-004 甲蛾忍バラキリ、SD40-X03 三十三代目風魔頭首ヤタガライ）
+    if (from !== "burst" && !state.pendingChoice) {
+        postOpen.push({
+            action: { type: "addOpenedToHand", items: revealed.map((cardId) => ({ pid: srcPid, cardId })), cursor: 0 },
+        })
+    }
     if (postOpen.length > 0) {
         resolveInOrder(state, postOpen, {
             resolve: (item) => ctx.resolve(item.action, { sourceColors: ctx.srcColors, sourceType: ctx.srcType, ...(item.sourceCardId !== undefined ? { sourceCardId: item.sourceCardId } : {}) }),
@@ -812,42 +819,96 @@ const openBothCompareCostHandler: ActionHandler<"openBothCompareCost"> = (ctx, a
     onDeckRemoveTop(own, 1)
     onDeckRemoveTop(foe, 1)
     log(state, `${own.name}はデッキの上から${getCard(ownCardId).name}を、${foe.name}はデッキの上から${getCard(oppCardId).name}をオープンした。`)
-    pushResumeFrames(state, [
-        { kind: "action", selfInstanceId: null, actorPid: owner, action: { type: "returnOpenedToDeckBottom", ownCardId, oppCardId } },
-    ])
-    if (getCard(ownCardId).cost >= getCard(oppCardId).cost) {
+    // コストはオープンした時点の値で比べる（SD40-004/X03 で手札へ移っても比較は続ける）
+    const after = {
+        type: "openBothCompareCost" as const,
+        ownCardId,
+        oppCardId,
+        ownCost: getCard(ownCardId).cost,
+        oppCost: getCard(oppCardId).cost,
+        then: action.then,
+    }
+    const { suspended, added } = offerAnyDeckOpenToHand(
+        ctx,
+        [{ pid: owner, cardId: ownCardId }, { pid: opp, cardId: oppCardId }],
+        after,
+    )
+    if (suspended) return
+    finishOpenBothCompareCost(ctx, after, added)
+}
+
+function finishOpenBothCompareCost(
+    ctx: ActionCtx,
+    after: { type: "openBothCompareCost"; ownCardId: string; oppCardId: string; ownCost: number; oppCost: number; then: EffectAction },
+    added: { pid: PlayerId; cardId: string }[],
+): void {
+    const { state, owner, opp, sourceName } = ctx
+    const skipOwn = added.some((a) => a.pid === owner && a.cardId === after.ownCardId)
+    const skipOpp = added.some((a) => a.pid === opp && a.cardId === after.oppCardId)
+    const returnFrame =
+        !skipOwn || !skipOpp
+            ? {
+                  type: "returnOpenedToDeckBottom" as const,
+                  ownCardId: after.ownCardId,
+                  oppCardId: after.oppCardId,
+                  ...(skipOwn ? { skipOwn: true as const } : {}),
+                  ...(skipOpp ? { skipOpp: true as const } : {}),
+              }
+            : null
+    if (returnFrame !== null) {
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: returnFrame }])
+    }
+    if (after.ownCost >= after.oppCost) {
         // opts なし：self=null・色・種別はマジック（081）のものを引き継ぐ
-        ctx.resolve(action.then)
+        ctx.resolve(after.then)
     } else {
         log(state, `${sourceName}：オープンした自分のカードのコストが相手より低かったため、BPは変わらなかった。`)
     }
-    if (!state.pendingChoice) {
+    if (!state.pendingChoice && returnFrame !== null) {
         // 再開スタックは選択の解決後にしか消化されないため、then が中断しなかった場合は
         // ここでフレームを外して直接戻す（積んだままにすると開いた2枚がデッキから消えたままになり、
         // カード総数の不変条件が崩れる）。中断した場合は積んだままにし、選択の解決後の
         // drainResumeStack が戻す（pushResumeFrames はフレームを複製することがあるため、参照
         // ではなく action の中身で探す）
         const idx = state.resumeStack.findIndex(
-            (f) => f.kind === "action" && f.action.type === "returnOpenedToDeckBottom" && f.action.ownCardId === ownCardId && f.action.oppCardId === oppCardId,
+            (f) => f.kind === "action" && f.action.type === "returnOpenedToDeckBottom" && f.action.ownCardId === after.ownCardId && f.action.oppCardId === after.oppCardId,
         )
         if (idx >= 0) {
             state.resumeStack.splice(idx, 1)
-            returnOpenedToDeckBottom(state, owner, opp, ownCardId, oppCardId)
+            returnOpenedToDeckBottom(state, owner, opp, after.ownCardId, after.oppCardId, skipOwn, skipOpp)
         }
     }
 }
 
-// 開いた2枚をそれぞれの持ち主のデッキの下へ戻す（ハンドラと同期戻しの共通処理）
-function returnOpenedToDeckBottom(state: GameState, owner: PlayerId, opp: PlayerId, ownCardId: string, oppCardId: string): void {
-    state.players[owner].deck.push(ownCardId)
-    state.players[opp].deck.push(oppCardId)
-    log(state, `${getCard(ownCardId).name}と${getCard(oppCardId).name}を、それぞれの持ち主のデッキの下に戻した。`)
+// 開いたカードをそれぞれの持ち主のデッキの下へ戻す（手札に加えた分は除く）
+function returnOpenedToDeckBottom(state: GameState, owner: PlayerId, opp: PlayerId, ownCardId: string, oppCardId: string, skipOwn = false, skipOpp = false): void {
+    const returned: string[] = []
+    if (!skipOwn) {
+        state.players[owner].deck.push(ownCardId)
+        returned.push(getCard(ownCardId).name)
+    }
+    if (!skipOpp) {
+        state.players[opp].deck.push(oppCardId)
+        returned.push(getCard(oppCardId).name)
+    }
+    if (returned.length > 0) log(state, `${returned.join("と")}を、それぞれの持ち主のデッキの下に戻した。`)
 }
 
-// openBothCompareCost の再開フレーム：開いた2枚をそれぞれの持ち主のデッキの下へ戻す
+// openBothCompareCost の再開フレーム：開いた2枚（手札に加えた分を除く）をそれぞれの持ち主のデッキの下へ戻す
 const returnOpenedToDeckBottomHandler: ActionHandler<"returnOpenedToDeckBottom"> = (ctx, action) => {
     const { state, owner, opp } = ctx
-    returnOpenedToDeckBottom(state, owner, opp, action.ownCardId, action.oppCardId)
+    returnOpenedToDeckBottom(state, owner, opp, action.ownCardId, action.oppCardId, action.skipOwn === true, action.skipOpp === true)
+}
+
+// デッキからオープンされたカードを手札に加える任意効果（SD40-004・SD40-X03）
+const addOpenedToHandHandler: ActionHandler<"addOpenedToHand"> = (ctx, action) => {
+    const { suspended, added } = stepAnyDeckOpenToHand(ctx, action)
+    if (suspended || action.after === undefined) return
+    if (action.after.type === "openBothCompareCost") {
+        finishOpenBothCompareCost(ctx, action.after, added)
+    } else if (action.after.type === "openBothSummon") {
+        startOpenBothSummonAfter(ctx, action.after, added)
+    }
 }
 
 const handlers = {
@@ -856,6 +917,7 @@ const handlers = {
     revealRest: revealRestHandler,
     revealFinishSummon: revealFinishSummonHandler,
     declareOpenedSummon: declareOpenedSummonHandler,
+    addOpenedToHand: addOpenedToHandHandler,
     openBothCompareCost: openBothCompareCostHandler,
     returnOpenedToDeckBottom: returnOpenedToDeckBottomHandler,
 } satisfies Partial<ActionRegistry>

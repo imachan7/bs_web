@@ -58,6 +58,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
 - `hasMagicCostLock`（fn）：コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
 - `hasMagicColorBan`（fn）：色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
+- `canPayNexusCostByReserveOneCore`（fn）：BS42-095 トランプオブパイレーツ：このターン、手札のネクサスをリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できるか
 - `canPayNexusCostByMill`（fn）：栄光の表彰台Lv1（kind:"nexusCostMillPay"）：ネクサスの配置コストを
 - `canPaySummonCostByHandDiscard`（fn）：BS08ビクティム（kind:"summonCostHandDiscardPay"）：スピリットの召喚コストを
 - `hasMagicFreeGrant`（fn）：マジック無償化（kind: "magicFreeGrant"）の判定。使用者pid自身のフィールドに、
@@ -1477,6 +1478,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `moveCoresFromSpiritPayable`（fn）：pay の成立判定用：移し元の候補のうち、必要個数のコアを動かせ、かつ同じフィールドに他の移し先スピリットがいるものが1体以上あるか（N2・BSC21-005）
 
+## server/src/logic/actions/openBothSummon.ts
+
+- `startOpenBothSummonAfter`（fn）
+
 ## server/src/logic/actions/pay.ts
 
 - `PAYABLE_TYPES`（const）：判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
@@ -2218,14 +2223,19 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OpenedByKeywordEntry`（型）
 - `OpenedByKeywordLabelEntry`（型）
 - `OpenedBySourceEntry`（型）
+- `OpenedByAnyDeckOpenEntry`（型）
 - `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 - `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
 - `openedBySourceEntries`（fn）：オープンしたカードが持つ openedBy のうち、発生源のカード名（namesAs を含む）・持ち主の条件を満たすもの（BS38-002・006。Q6095・Q6105）
 - `openedByKeywordLabelEntries`（fn）：オープンしたカードが持つ openedBy のうち、キーワード効果名に指定語を含むもの（BS40-005。Q6362）
+- `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `KeywordRevealCostModResult`（型）
 - `resolveKeywordRevealCostMod`（fn）：N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
+- `AddOpenedToHandAction`（型）
+- `offerAnyDeckOpenToHand`（fn）：デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）の
+- `stepAnyDeckOpenToHand`（fn）
 
 ## server/src/logic/keywords/opponentDiscardedBurst.ts
 
@@ -2305,6 +2315,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/lifeCores.ts
 
+- `spiritEffectLifeLossBonus`（fn）：F-R8（BS42-CP01-3）：このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +N 個する
 - `opponentLifeDamageToVoid`（fn）：継続効果（BS35-073 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）へ振り替える（Q22727・Q22728）
 - `lifeCoresRedirectToVoid`（fn）：相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
 - `spiritLifeSource`（fn）：効果の発生源がスピリットのときだけ、lifeCoresRedirectToVoid の source にする
@@ -2735,7 +2746,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeSummonCostSetOnce`（fn）：召喚の宣言で対象が決まる（Q4458）ので、該当するカードを召喚した時点で使い切る
 - `consumeSummonPayByNexusExhaust`（fn）：ネクサスを疲労させて払ったら、その1枚で使い切る（Q25255）
 - `consumeHandCostDelta`（fn）
-- `summonExtraDiscardPlan`（fn）：summonExtraDiscard：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使うカードは除く）。
+- `summonExtraDiscardPlan`（fn）：summonExtraDiscard／flashSummonFromHand(discardHandCost)：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使…
 - `noteSummonExtraDiscard`（fn）
 
 ## server/src/logic/summonExhaust.ts

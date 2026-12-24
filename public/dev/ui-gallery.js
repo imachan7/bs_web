@@ -5499,6 +5499,93 @@ const SCENES = [
       c.notes.push("対象なしマジックは光らず、押すと使えない理由が出る")
     },
   },
+  // BS42 u13 点検場面
+  {
+    id: "sd41_002_trash",
+    name: "37a SD41-002 相手アタックのフラッシュでトラッシュから選び手札2枚破棄",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        hand: [GRIP, FILL[0], FILL[1]],
+        trashCards: ["SD41-002", "BS01-002"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base({
+        reserve: 3,
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content .trash-summon-btn")
+      await clickSel(c.A, "#trash-content .trash-summon-btn", 500)
+      await waitSel(c.A, "#hand .card.targetable")
+    },
+  },
+  {
+    id: "sd41_002_hand",
+    name: "37b SD41-002 手札から使うとき破棄する手札2枚を選ぶ",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        hand: ["SD41-002", GRIP, FILL[0], FILL[1]],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base({
+        reserve: 3,
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, '#hand .card[data-card-id="SD41-002"]')
+      await play(c, "SD41-002", "召喚")
+      await waitSel(c.A, "#hand .card.targetable")
+    },
+  },
+  {
+    id: "bs42_095_nexus",
+    name: "37c BS42-095 メイン効果後にネクサス配置の払い方を選ぶ",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        hand: ["BS42-095", NEXUS],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS42-095"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "決定")
+      await waitSel(c.A, `#hand .card[data-card-id="${NEXUS}"]`)
+      await play(c, NEXUS, "配置")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+    },
+  },
+  {
+    id: "sd40_004_open",
+    name: "37d SD40-004 オープンされたカードを手札に加えるか確認（絵が見える）",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        hand: [LAMP],
+        deck: ["SD40-004", GRIP, GRIP, GRIP],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await lampToOpen(c)
+      await find(c.A, "手札に加える", "#choice-options button")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

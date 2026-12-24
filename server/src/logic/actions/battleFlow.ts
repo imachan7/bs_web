@@ -12,7 +12,7 @@ import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
@@ -299,7 +299,8 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         // 相手のライフのコアをリザーブへ（doTakeLife と同様の処理）。ライフ0以下で勝敗が決まる
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）
-        const count = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax) : action.count
+        const baseCount = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax) : action.count
+        const count = baseCount > 0 ? baseCount + spiritEffectLifeLossBonus(state, owner, srcType) : 0
         const finishNoCrush = (): void => {
             if (resolveOpenedWithLifeCrush(ctx)) {
                 if (action.ifNotReduced) {
@@ -1494,6 +1495,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
             if (action.battleOpponentLeftEffectId !== undefined) {
                 battle.directedOpponentLeftEffectId = action.battleOpponentLeftEffectId
                 noteHeldKeyword(state, owner, self, "shinRenjin")
+                noteHeldKeyword(state, owner, self, "mugenEn")
             }
             delete battle.renjin
             const names = validTargets.map((t) => getCard(t.cardId).name).join("・")

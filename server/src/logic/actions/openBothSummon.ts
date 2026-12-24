@@ -18,6 +18,7 @@ import { isOnFieldAnyZone } from "../../../../shared/rules"
 import { heldEffectId } from "../derivedSettle"
 import { settleRuleProcessing } from "../ruleProcessing"
 import { matchesPick } from "./revealAction"
+import { offerAnyDeckOpenToHand } from "../keywords/openedBy"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { attachBrave } from "../brave"
@@ -40,13 +41,38 @@ const openBothSummonHandler: ActionHandler<"openBothSummon"> = (ctx, action) => 
     log(state, `${own.name}はデッキの上から${getCard(ownCardId).name}を、${foe.name}はデッキの上から${getCard(oppCardId).name}をオープンした。`)
     emitEvent(state, { type: "reveal", pid: owner, cardIds: [ownCardId] })
     emitEvent(state, { type: "reveal", pid: opp, cardIds: [oppCardId] })
+    const after = {
+        type: "openBothSummon" as const,
+        oppCardId,
+        ownCardId,
+        ...(action.pick ? { pick: action.pick } : {}),
+    }
+    const { suspended, added } = offerAnyDeckOpenToHand(
+        ctx,
+        [{ pid: opp, cardId: oppCardId }, { pid: owner, cardId: ownCardId }],
+        after,
+    )
+    if (suspended) return
+    startOpenBothSummonAfter(ctx, after, added)
+}
+
+export function startOpenBothSummonAfter(
+    ctx: ActionCtx,
+    after: { type: "openBothSummon"; oppCardId: string; ownCardId: string; pick?: CardPick },
+    added: { pid: PlayerId; cardId: string }[],
+): void {
+    const { owner, opp } = ctx
+    const oppAdded = added.some((a) => a.pid === opp && a.cardId === after.oppCardId)
+    const ownAdded = added.some((a) => a.pid === owner && a.cardId === after.ownCardId)
     openBothSummonStepHandler(ctx, {
         type: "openBothSummonStep",
         effectOwner: owner,
         phase: "opp",
-        oppCardId,
-        ownCardId,
-        ...(action.pick ? { pick: action.pick } : {}),
+        oppCardId: after.oppCardId,
+        ownCardId: after.ownCardId,
+        ...(oppAdded ? { oppAdded: true as const } : {}),
+        ...(ownAdded ? { ownAdded: true as const } : {}),
+        ...(after.pick ? { pick: after.pick } : {}),
         summoned: [],
     })
 }
@@ -68,6 +94,8 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
                   phase: "own",
                   oppCardId: action.oppCardId,
                   ownCardId: action.ownCardId,
+                  ...(action.oppAdded ? { oppAdded: true as const } : {}),
+                  ...(action.ownAdded ? { ownAdded: true as const } : {}),
                   ...(action.pick ? { pick: action.pick } : {}),
                   summoned,
               }
@@ -77,6 +105,12 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
         const next = nextAction(summoned)
         if (next.type === "openBothSummonStep") openBothSummonStepHandler(ctx, next)
         else openBothSummonFinishHandler(ctx, next)
+    }
+
+    // 「デッキからオープンされたこのカードは、手札に加えられる」で既に手札へ移ったカードは対象から外れる
+    if ((action.phase === "opp" && action.oppAdded) || (action.phase === "own" && action.ownAdded)) {
+        advance(action.summoned)
+        return
     }
 
     const returnToDeckBottom = (): void => {

@@ -405,7 +405,7 @@ function dispatchAction(
         case "setBurst":
             return doSetBurst(state, pid, action.handIndex)
         case "setNexus":
-            return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores)
+            return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
         case "castMagic":
             return doCastMagic(
                 state,
@@ -805,8 +805,10 @@ export function doSummon(
     }
     const soulSokuFromReserve = isSoulSoku && soulCoreInReserve(player)
     const soulSokuBase = isSoulSoku ? 1 : 0
-    // summonExtraDiscard の破棄対象も、抜く前のインデックスで確定させる
-    const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices)
+    // summonExtraDiscard／flashSummonFromHand(discardHandCost) の破棄対象も、抜く前のインデックスで確定させる
+    const flashEntryForDiscard = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, flashZone) : undefined
+    const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
+    const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     const extraIds = "indices" in extraPlan ? extraPlan.indices.map((i) => player.hand[i]!) : []
     const payPlan = planSummonPayment(state, pid, {
         card,
@@ -1097,8 +1099,9 @@ function doSetNexus(
     paySoulCoreFromReserve?: boolean, // リザーブの[ソウルコア]を配置コスト支払い1個ぶんとして使う
     placeSoulCoreFromReserve?: boolean, // リザーブの[ソウルコア]を維持コアとして配置したネクサスに置く
     cores?: number,
+    reserveOneCorePay?: boolean, // BS42-095：リザーブのコア1個をトラッシュに置いてコストを支払わずに配置
 ): string | null {
-    const error = validateSetNexus(state, pid, handIndex, paySources, level, millPay, paySoulCoreFromReserve, placeSoulCoreFromReserve, cores)
+    const error = validateSetNexus(state, pid, handIndex, paySources, level, millPay, paySoulCoreFromReserve, placeSoulCoreFromReserve, cores, reserveOneCorePay)
     if (error) return error
 
     const player = state.players[pid]
@@ -1110,12 +1113,13 @@ function doSetNexus(
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
 
     // 配置コストをデッキ破棄で支払う場合（コア払いとの併用はできないので全額かゼロ。枚数は validateSetNexus と同じ関数で出す）
-    const millPaid = nexusMillPayAmount(state, pid, cost, maintain, paySources, millPay)
+    const millPaid = reserveOneCorePay === true ? 0 : nexusMillPayAmount(state, pid, cost, maintain, paySources, millPay)
     if (millPaid > 0) {
         millDeck(state, pid, millPaid)
         log(state, `${player.name}は配置コスト${millPaid}を、デッキ${millPaid}枚の破棄で支払った。`)
     }
-    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - millPaid, paySources, maintain, paySoulCoreFromReserve)
+    const payCost = reserveOneCorePay === true ? 1 : cost - millPaid
+    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, payCost, paySources, maintain, paySoulCoreFromReserve)
     // [ソウルコア]を維持コアとして置く（2026-10-06）
     const soulFromFieldToMaintainNexus = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     // 自動配置（paySources未指定）も維持コアはソウルコア優先（doSummonと同じ・#1096）

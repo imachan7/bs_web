@@ -1353,13 +1353,11 @@ export function render(view: GameView, ui: UiState): void {
                 : ui.paying.forBlock !== undefined
                 ? `ブロックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : `コアの支払い：残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
-        if (alt.kind === "mill") {
-            // 配置コストはコアかデッキ破棄のどちらか一方（併用不可）なので、枚数ではなく方法を選ぶ
+        if (alt.kind === "mill" || alt.kind === "reserveOneCore") {
             const on = alt.used > 0
-            $("targeting-info").innerHTML =
-                `${base}／配置コストの払い方：` +
-                `<button data-altpay="toggle">${on ? "☑" : "☐"} デッキを上から${alt.max}枚破棄して払う</button>` +
-                (on ? "（コアは置くコアぶんだけ必要です）" : "")
+            const btn = alt.kind === "mill" ? `デッキを上から${alt.max}枚破棄して払う` : "リザーブのコア1個をトラッシュに置いて配置する"
+            const note = alt.kind === "mill" ? "（コアは置くコアぶんだけ必要です）" : "（コストはリザーブ1個だけ必要です）"
+            $("targeting-info").innerHTML = `${base}／配置コストの払い方：<button data-altpay="toggle">${on ? "☑" : "☐"} ${btn}</button>${on ? note : ""}`
         } else {
             $("targeting-info").textContent = base
         }
