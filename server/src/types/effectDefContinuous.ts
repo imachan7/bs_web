@@ -1505,3 +1505,12 @@ export type EffectDefContinuous =
           kind: "alsoRefreshAtOpponentRefreshStep" // 『相手のリフレッシュステップ』自分もリフレッシュステップを行う（BS25-033-3）。トラッシュのコアのリザーブ戻しと全回復を行うが、『自分のリフレッシュステップ』に書かれた効果は発揮しない（Q4794）
           levels: number[] | null
       }
+    | {
+          id: string
+          kind: "coreCap" // 対象スピリット上のコア個数上限（【虚空域】BS43-X02。Q7025〜Q7026・Q7032・Q30234）。settleRuleProcessing で超過分を持ち主のリザーブへ戻す
+          keyword?: Keyword
+          levels: number[] | null
+          side: "opponent"
+          filter: ResolvedTargetFilter
+          max: number
+      }
