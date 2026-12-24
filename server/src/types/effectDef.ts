@@ -247,6 +247,20 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "gainTrashTriggers" // 自分のトラッシュの pick に合うカードが持つ『〜時』（trigger）効果すべてを、この個体が得る。得た効果はこの個体の効果（色・種別・Lv はこの個体）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pick: CardPick
+          trigger: "onAttack"
+      }
+    | {
+          id: string
+          kind: "initSelfDeckSideCores" // 召喚するとき、ボイドからコア count 個をこの個体のデッキの横（CardInstance.deckSideCores）に置く。召喚の一部なので、効果の無効・Lv では止まらない
+          levels: null
+          count: number
+      }
+    | {
+          id: string
           kind: "kourinOriginFreeSummon" // 重ねた直後・『煌臨時』の前に、煌臨元カードになったこのカードをコストを支払わずに召喚できる（BS42-X01-2。Q6793・KOURIN.md §7.3）。レベルと whileSelfAttacking は重ねる直前の状態で判定する
           levels: number[]
           whileSelfAttacking?: true // アタックしている間に重ねられたときだけ発揮（BS42-X01-2）

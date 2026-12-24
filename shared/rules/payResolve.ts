@@ -173,6 +173,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return "trigger" in action && action.ofSelf === true && action.filter === undefined && action.count === undefined
         case "discard":
             if (action.from === "deck") return false
+            // discardPayableShared は pick を見ない。絞り込みつきの破棄は moveCards（hand→trash）で書く
+            if ("pick" in action && action.pick !== undefined) return false
             if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い

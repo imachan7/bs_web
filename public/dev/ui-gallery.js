@@ -6081,6 +6081,29 @@ const SCENES = [
       c.notes.push(`FC1-1 手札グループ公開選択 OK（選択中:${selected} / 押せる候補:${targetables}）`)
     },
   },
+  // CB01-X04：個体ごとのデッキ横のコアの数（札は毒刃・煌臨元と同じ置き場所）
+  {
+    id: "selfDeckSideCores",
+    name: "48a CB01-X04 初代ウルトラマン（デッキの横のコアの残り）",
+    turn: "me",
+    phase: "main",
+    board: () => {
+      const row = [
+        { cardId: "CB01-X04", cores: 1, deckSideCores: 3 },
+        { cardId: "CB01-X04", cores: 3, deckSideCores: 1, isRested: true },
+        { cardId: FILL[0], cores: 2 },
+      ]
+      return { me: base({ field: { spirits: row, nexuses: [] } }), opp: base({ field: { spirits: row, nexuses: [] } }) }
+    },
+    run: async (c) => {
+      for (const side of ["my", "opp"]) {
+        await waitSel(c.A, `#${side}-spirits .card[data-card-id="CB01-X04"] .state-badge`)
+        const texts = [...c.A.querySelectorAll(`#${side}-spirits .card[data-card-id="CB01-X04"] .state-badge`)].map((b) => b.textContent)
+        if (texts.join() !== "デッキ横3,デッキ横1") throw new Error(`${side}：デッキ横のコアの札が想定外: ${texts.join()}`)
+      }
+      c.notes.push("デッキ横のコアの札 OK（自分・相手とも3個と1個）")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

@@ -1200,7 +1200,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
                 context: {
                     sourcePid: attackerPid,
                     sourceType: "spirit" as const,
-                    battle: { attackerColors: f.attackerColors, attackerLevel: f.attackerLevel },
+                    battle: { attackerColors: f.attackerColors, attackerLevel: f.attackerLevel, jugekiBy: f.attackerInstanceId },
                 },
             })))
             return
@@ -1231,7 +1231,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
                         context: {
                             sourcePid: defenderPid,
                             sourceType: "spirit",
-                            battle: { attackerColors: pair.colors, attackerLevel: pair.instanceId === f.blockerInstanceId ? f.blockerLevel : (f.coBlockerLevel ?? f.blockerLevel) },
+                            battle: { attackerColors: pair.colors, attackerLevel: pair.instanceId === f.blockerInstanceId ? f.blockerLevel : (f.coBlockerLevel ?? f.blockerLevel), jugekiBy: pair.instanceId },
                         },
                     },
                 ])

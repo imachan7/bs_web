@@ -97,7 +97,7 @@ export function fireEffectHasCandidate(state: GameState, owner: PlayerId, action
     )
 }
 
-function groupEffects(entries: Triggered[]): { ids: string[]; label: string }[] {
+export function groupEffects(entries: Triggered[]): { ids: string[]; label: string }[] {
     const groups = new Map<string, { ids: string[]; label: string }>()
     for (const e of entries) {
         const key = JSON.stringify([e.levels, e.condition ?? null, e.optional ?? false, e.whileCombined ?? false])
