@@ -1,5 +1,6 @@
 // 誘発の発火とマジックの解決（EffectModules.ts から分割。2026-08-10）
 import { bindEntry } from "./entryBinding"
+import { gainedTrashTriggers } from "./gainedTriggers"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { stampSummonEffect } from "./summonEffectTakeover"
 import { levelStillMet } from "./levelRecheck"
@@ -423,8 +424,9 @@ export function fireTrigger(
     // レベル判定だけはブレイヴ側の合体状態のレベル表を引く必要があるので、発生源を持ち回る
     if (event === "onAttack" || (event === "onBlock" && (rewrites.attackToBlock || rewrites.combinedAttackToBlock))) delete selfInstance.combinedAttackRepeated
     // cardId：src のカードに無いエントリを借りているときの、エントリの載っているカード
-    const entries: { effect: EffectDef; src: CardInstance; cardId?: string }[] = [
+    const entries: { effect: EffectDef; src: CardInstance; cardId?: string; gainId?: string }[] = [
         ...card.effects.map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance })),
+        ...(asCard !== undefined || onlyEffectIds !== undefined ? [] : gainedTrashTriggers(state, owner, selfInstance, event, level)),
         ...(asCard !== undefined ? [] : [
             ...bravesOf(state.players[owner], selfInstance),
             ...state.players[owner].battleVirtualInstances.filter((b) => b.lentImajinHostId === selfInstance.instanceId),
@@ -518,7 +520,7 @@ export function fireTrigger(
     // 後で解決するエントリのフレーム。並べ替えの列（collect）と、選択待ちで中断した残り（下のループ）の両方がこれを使う
     // （#437 F3：以前は残りを効果の中身だけのフレームで積み、発動確認・誰の効果か・対象・ターン1回の記録・対象の付け替えが落ちた）。
     // 「ターンに1回」はフレームを作る時点で消費済みにする（run 経由の markOnceUsed は冪等。断った／不発なら pay の onceRevert が戻す）
-    const entryFrame = (entry: { effect: EffectDef; src: CardInstance; cardId?: string }): ResumeFrame => {
+    const entryFrame = (entry: { effect: EffectDef; src: CardInstance; cardId?: string; gainId?: string }): ResumeFrame => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
         const onceTarget = entry.src.lentImajinHostId !== undefined ? selfInstance : entry.src
         markOpponentLeaveFired(effect)
@@ -538,7 +540,7 @@ export function fireTrigger(
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             ...(startedDestroyWaiting ? { requiresPendingDestructionOf: selfInstance.instanceId } : {}),
-            levelRecheck: { instanceId: entry.src.instanceId, effectId: effect.id },
+            levelRecheck: { instanceId: entry.src.instanceId, effectId: entry.gainId ?? effect.id },
             // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
             sourceCardId: entry.src.cardId,
             sourceInstanceId: entry.src.instanceId,
@@ -610,7 +612,7 @@ export function fireTrigger(
                 sourceInstanceId: entry.src.instanceId,
                 label: brave ? `${state.players[owner].name}の${getCard(entry.src.cardId).name}` : label,
                 run: () => resolveEntry(entry),
-                skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.effect.id }),
+                skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.gainId ?? entry.effect.id }),
                 frame: entryFrame(entry),
             })
         }
@@ -903,7 +905,7 @@ export function notifySpiritCoresRemovedByOpponent(
 
 // 『このスピリットのアタック時』から解決するアクション木の中のデッキ破棄に fromOnAttack を貼る
 // （F21：pendingChoice で中断・再開しても印がアクションに残るよう state ではなく木に持たせる）
-function stampOnAttackMill(a: EffectAction): EffectAction {
+export function stampOnAttackMill(a: EffectAction): EffectAction {
     if (a.type === "discard" && a.from === "deck") return { ...a, fromOnAttack: true }
     if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampOnAttackMill) }
     if (a.type === "if") {

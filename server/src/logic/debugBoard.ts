@@ -20,6 +20,7 @@ export interface DebugInstance {
     isRested?: boolean
     kourinOrigins?: string[] // 煌臨元カード（先頭が一番上）
     underCards?: string[] // 下に裏向きで置いたカード（【毒刃】など）
+    deckSideCores?: number // この個体のデッキの横のコア（CB01-X04）
     braves?: DebugBraveSpec[] // 合体させるブレイヴ（スピリット・アルティメット。attachBrave を通すので合体時の誘発も起きる）
 }
 
@@ -78,6 +79,7 @@ function toInstances(specs: DebugInstance[] | undefined, turn: number): CardInst
         if (spec.isRested) inst.isRested = true
         if (spec.kourinOrigins) inst.kourinOrigins = [...spec.kourinOrigins]
         if (spec.underCards) inst.underCards = [...spec.underCards]
+        if (spec.deckSideCores !== undefined) inst.deckSideCores = spec.deckSideCores
         return inst
     })
 }

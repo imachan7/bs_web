@@ -78,6 +78,7 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
         decline,
         announceBurstMagicEffect: opts.announceBurstMagicEffect,
     })) {
+        state.pendingChoice!.sourceCardId = cardId
         state.pendingChoice!.effectSource = { type: "magic", colors, ...(usedVia !== undefined ? { usedVia } : {}) }
         return
     }

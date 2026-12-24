@@ -40,6 +40,9 @@ import flipDeckTop from "./flipDeckTop"
 import repeatBurst from "./repeatBurst"
 import combinedAttackRepeat from "./combinedAttackRepeat"
 import placeCores from "./placeCores"
+import selfDeckSideCore from "./selfDeckSideCore"
+import causeMagic from "./causeMagic"
+import movedCardTrigger from "./movedCardTrigger"
 import voidGainedCores from "./voidGainedCores"
 import soulCoreEffects from "./soulCoreEffects"
 import removeCores from "./removeCores"
@@ -129,6 +132,9 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...repeatBurst,
     ...combinedAttackRepeat,
     ...placeCores,
+    ...selfDeckSideCore,
+    ...causeMagic,
+    ...movedCardTrigger,
     ...voidGainedCores,
     ...soulCoreEffects,
     ...removeCores,

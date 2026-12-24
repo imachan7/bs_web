@@ -48,6 +48,7 @@ import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, sou
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
 import { matchesPick } from "./actions/revealAction"
+import { magicSlotFor } from "./magic/slot"
 import { trashCardCostAs } from "../../../shared/cost"
 import type { ActionCtx } from "./actions/types"
 import { handGainDenial } from "./handGate"
@@ -1761,6 +1762,7 @@ export function resolveAction(
         })
         if (wrapped !== null) action = wrapped
     }
+    const magicSlot = srcType === "magic" ? magicSlotFor(state, owner, action, srcCardId) : undefined
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
@@ -1852,6 +1854,7 @@ export function resolveAction(
         ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
+        ...(magicSlot !== undefined ? { magicSlot } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。

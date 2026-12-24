@@ -127,6 +127,7 @@ function clearOldCardFields(target: CardInstance): void {
     delete target.kyoshuUsed
     delete target.noOnSummon
     delete target.noRefreshTargetInstanceId
+    delete target.deckSideCores
     delete target.borrowedAttackEffectOnce
 }
 

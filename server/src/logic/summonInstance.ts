@@ -2,7 +2,8 @@
 import type { CardInstance, GameState, PlayerId } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { isImajinBrave, summonExhausted } from "../../../shared/rules"
-import { createInstance, getCard } from "./GameState"
+import { noteCoverage } from "../../../shared/coverage"
+import { createInstance, getCard, log } from "./GameState"
 import { ownEffectSummonRefreshed } from "./keywords/keywordReveal"
 
 // 召喚時に疲労状態で出すかの判定（優先順はここ1か所で決める）。
@@ -38,5 +39,16 @@ export function createSummoned(state: GameState, pid: PlayerId, cardId: string, 
     // exhausted＝効果文の「疲労状態で召喚する」（【フレンド】#1557）。summonExhausted（制約）と同じ場所で疲労させる
     const byEffect = byEffectActorPid !== undefined ? { actorPid: byEffectActorPid } : undefined
     inst.isRested = resolveSummonRested(state, pid, cardId, exhausted, byEffect, inst.isRested)
+    initSelfDeckSideCores(state, inst)
     return inst
+}
+
+// 「このカードを召喚するとき、ボイドからコアをデッキの横に置く」。《煌臨》・【チェンジ】は召喚ではないので置かない
+function initSelfDeckSideCores(state: GameState, inst: CardInstance): void {
+    for (const e of getCard(inst.cardId).effects) {
+        if (e.kind !== "initSelfDeckSideCores") continue
+        inst.deckSideCores = (inst.deckSideCores ?? 0) + e.count
+        noteCoverage(e, "initSelfDeckSideCores")
+        log(state, `${getCard(inst.cardId).name}：ボイドからコア${e.count}個をデッキの横に置いた。`)
+    }
 }
