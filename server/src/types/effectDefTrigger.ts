@@ -1042,6 +1042,15 @@ export type EffectDefTrigger =
           by: "opponentEffect" | "any"
           optional: boolean
       }
+    | {
+          id: string
+          kind: "beforeOnKourinOpen" // 『このスピリットの煌臨時』効果を発揮するとき、その効果発揮前に自分のデッキを上から openCount 枚オープンし、その『煌臨時』効果が指定するカード（revealHandGroups.groups）を各1枚ずつ手札に加え、残りを破棄できる（FC1-6。CB01-055。Q23717・Q23718）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          subjectFilter: ResolvedTargetFilter
+          openCount: number
+          optional: true
+      }
 
 // ── reviveOnDestroy の scope×軸 許可表（#1268 項目10）──────────────────
 // 読み手（logic/revive.ts）は scope ごとに経路が分かれ、読む軸集合が違う。

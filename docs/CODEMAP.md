@@ -826,6 +826,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasFullEffectImmunity`（fn）
 - `hasNexusEffectImmunity`（fn）：お互いのネクサスすべてが、発生源の持ち主から見た相手の against 種別効果（バースト除く）を受けないか（BSC22-X04-2・Q11778・Q11779）
 
+## shared/rules/revealGroups.ts
+
+- `BeforeOnKourinOpenEntry`（型）
+- `extractRevealHandGroups`（fn）：EffectAction の木から revealHandGroups.groups をすべて取り出す（無ければ空配列）
+- `cardMatchingGroupIndices`（fn）：各カードが groups のどの添字に一致するかを返す
+- `canAssignCardsToGroups`（fn）：chosen の各カードに互いに異なるグループ番号を1つずつ割り当てられるか（二部マッチング）
+- `maxMatchingCardsForGroups`（fn）：非対話用：最大枚数となるカードの添字列を返す（元の並び順を保つ）
+- `selectableIndicesForGroups`（fn）：対話トグル選択用（FC1-1）：既に選択中の添字（解除可能）＋追加しても割り当て可能な未選択の添字
+- `additionalCandidatesForGroups`（fn）：1枚ずつ追加選択用（FC1-6）：未選択かつ追加しても割り当て可能な添字
+- `findBeforeOnKourinOpenSources`（fn）：場の beforeOnKourinOpen の発生源のうち、ステップ・ターン・対象スピリットの条件を満たすものをすべて返す
+
 ## shared/rules/selfCostAs.ts
 
 - `anyBraveOnField`（fn）：お互いの場にブレイヴ（合体中・スピリット状態とも）が1つ以上あるか
@@ -2115,6 +2126,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/awaken.ts
 
 - `validateAwaken`（fn）
+
+## server/src/logic/keywords/beforeOnKourinOpen.ts
+
+- `runBeforeOnKourinOpen`（fn）：resolveKourinTriggers の入口から呼ばれる。割り込み候補があれば解決列を積んで true を返す
 
 ## server/src/logic/keywords/bofu.ts
 

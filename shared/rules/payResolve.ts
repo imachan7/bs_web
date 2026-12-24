@@ -173,6 +173,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return "trigger" in action && action.ofSelf === true && action.filter === undefined && action.count === undefined
         case "discard":
             if (action.from === "deck") return false
+            // discardPayableShared は pick を見ない。絞り込みつきの破棄は moveCards（hand→trash）で書く
+            if ("pick" in action && action.pick !== undefined) return false
             if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
@@ -1190,11 +1192,11 @@ export function canPayResolveShared(
                 )
             }
             if (action.to !== "hand") {
-                if (action.to === "deckBottom" && action.target === "self") {
+                if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") {
                     return (
                         self !== null &&
                         battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
-                        bounceDenial(board, owner, self, "deckBottom", true, ctx?.effectSource) === null
+                        bounceDenial(board, owner, self, action.to, true, ctx?.effectSource) === null
                     )
                 }
                 // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）。クライアント側はセット有無だけ見える

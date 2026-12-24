@@ -1,0 +1,1333 @@
+[
+  {
+    "cardId": "BSC31-018",
+    "name": "［水晶の歌姫］アメディス・ソーニャック",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある【ダブルビビッド】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから2枚ドローし、相手のスピリットのコア1個を相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n系統：「衣装」を持つ自分のスピリット1体につき、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "team": "ダブルビビッド"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "draw",
+                    "count": 2
+                  },
+                  {
+                    "type": "removeCores",
+                    "from": [
+                      "spirit"
+                    ],
+                    "count": 1,
+                    "target": "spread",
+                    "to": "reserve"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "id": "BSC31-018-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "count": 1,
+          "countCounter": {
+            "ownFamily": "衣装"
+          },
+          "target": "spread",
+          "to": "reserve"
+        },
+        "id": "BSC31-018-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-020",
+    "name": "［歌姫大公］タウリース・キング",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【フレンド】を持つ自分のスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置き、このスピリットは回復する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1,
+          "countCounter": {
+            "ownKeyword": "friend"
+          }
+        },
+        "id": "BSC31-020-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lifeCrush",
+              "count": 1,
+              "dest": "reserve"
+            },
+            {
+              "type": "refresh",
+              "target": "self"
+            }
+          ]
+        },
+        "heading": "attack",
+        "id": "BSC31-020-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-021",
+    "name": "［夏休み］ソニア・A・ワスプ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nフラッシュ『お互いのアタックステップ』\n手札にあるこのスピリットカードは、系統：「私服」を持つ自分のスピリットがいるとき、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv2『お互いのアタックステップ』\n自分のフィールドにある【歌】を持つマジックカード1枚につき、このスピリットをBP+1000する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "flashSummonFromHand",
+        "from": "hand",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOnly",
+        "condition": {
+          "count": {
+            "side": "own",
+            "spirits": {
+              "family": "私服"
+            }
+          },
+          "atLeast": 1
+        },
+        "id": "BSC31-021-e1"
+      },
+      {
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 1000,
+          "counter": {
+            "ownFieldMagics": {
+              "typeTag": "歌"
+            }
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        },
+        "id": "BSC31-021-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-022",
+    "name": "［夏休み］ジャンヌ・ドラニエス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック/セイクリッドソーズ】\nLv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットを【マイユニット】で並べたとき、アタックしている自分のスピリットをデッキの下に戻すことで、自分の手札にある「レイ・オーバ」1枚を、コストを支払わずに召喚する。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分の手札にある「ジャンヌ・ドラニエス」1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "トワイライトゴシック",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "keywordActivatedFilter": "myUnit",
+        "myUnitPartnerIsSelf": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "summon",
+            "from": "hand",
+            "count": 1,
+            "nameIncludes": "レイ・オーバ"
+          }
+        },
+        "optional": true,
+        "id": "BSC31-022-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "ask": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "ジャンヌ・ドラニエス"
+          }
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "id": "BSC31-022-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-023",
+    "name": "［夏休み］ネイ・ランテイル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック/セイクリッドソーズ】\nLv1･Lv2『自分のアタックステップ』\nこのスピリットを【マイユニット】で並べたとき、ターンに1回、自分のトラッシュにある系統：「私服」を持つスピリットカード1枚を手札に戻す。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札にある「ネイ・ランテイル」1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "トワイライトゴシック",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "keywordActivatedFilter": "myUnit",
+        "myUnitPartnerIsSelf": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "family": "私服"
+          }
+        },
+        "oncePerTurn": true,
+        "id": "BSC31-023-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "ask": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "ネイ・ランテイル"
+          }
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "id": "BSC31-023-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-025",
+    "name": "［学園制服］ムドゥーニャ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットのアタック/ブロック時』\n自分の手札にある【歌】を持つマジックカード1枚をオープンしてフィールドに置くことで、自分はデッキから1枚ドローする。\nLv2『相手のアタックステップ』\nコアが1個の相手のスピリットのアタックでは、自分のライフは減らない。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "fieldMagic",
+            "count": 1,
+            "pick": {
+              "cardType": "magic",
+              "typeTag": "歌"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        },
+        "id": "BSC31-025-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "fieldMagic",
+            "count": 1,
+            "pick": {
+              "cardType": "magic",
+              "typeTag": "歌"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        },
+        "eventTarget": "ignore",
+        "id": "BSC31-025-e2"
+      },
+      {
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "attack",
+          "source": {
+            "cores": 1
+          },
+          "max": 0
+        },
+        "id": "BSC31-025-e3"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-026",
+    "name": "［学園制服］レイヤ・クワトロ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『相手によるこのスピリットの破壊時』\n自分のデッキを上から1枚オープンできる。\nそのカードが【トワイライトゴシック】を持つスピリットカードのとき、コストを支払わずに召喚する。\nただし、『このスピリットの召喚時』効果は発揮されない。\n残ったカードは破棄する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "skipOnSummon": true,
+              "pick": {
+                "cardType": "spirit",
+                "team": "トワイライトゴシック"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ],
+          "keepScope": true
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "id": "BSC31-026-e1"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-027",
+    "name": "［学園制服］マイ・アスカ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2【フレンド：4/6/8】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト4/6/8のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2\nこのスピリットの【フレンド】でスピリットを召喚したとき、このスピリットは回復する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "friend",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  4,
+                  6,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "friend"
+            }
+          ],
+          "keepScope": true
+        },
+        "keyword": "friend",
+        "id": "BSC31-027-e1"
+      },
+      {
+        "kind": "fieldEvent",
+        "event": "ownKeywordResolved",
+        "levels": [
+          2
+        ],
+        "keywordActivatedFilter": "friend",
+        "summonedOnly": true,
+        "selfOnly": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        },
+        "id": "BSC31-027-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-028",
+    "name": "［学園制服］マグノリリア・マイザー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n相手のデッキを上から3枚オープンする。\nその中のコスト3以下のカード1枚につき、相手のスピリットのコア1個をリザーブに置く。\nオープンしたカードは相手がデッキの下に戻す。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札にあるカード名に「四魔女」を含むスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "from": "opponentDeck",
+              "count": 3
+            },
+            {
+              "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
+              "count": 1,
+              "countCounter": {
+                "revealed": {
+                  "cost": {
+                    "max": 3
+                  }
+                }
+              },
+              "target": "spread",
+              "to": "reserve"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom",
+              "orderBy": "deckOwner"
+            }
+          ],
+          "keepScope": true
+        },
+        "id": "BSC31-028-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "ask": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "四魔女"
+          }
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "id": "BSC31-028-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-029",
+    "name": "［学園の四魔女］マグノリリア・マイザー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体のコア2個を相手のリザーブに置く。\nLv3『このスピリットのアタック時』\n自分のフィールドに【歌】を持つマジックカードが5枚以上あるとき、相手のデッキを上から3枚オープンできる。\nその中のコスト5以下のカード1枚につき、自分は、相手の手札1枚を内容を見ないで破棄する。\nオープンしたカードは相手が好きな順番でデッキの下に戻す。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "count": 2,
+          "target": "one",
+          "to": "reserve"
+        },
+        "id": "BSC31-029-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownFieldMagics": {
+                "typeTag": "歌"
+              }
+            },
+            "atLeast": 5
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "from": "opponentDeck",
+                "count": 3
+              },
+              {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1,
+                "random": true,
+                "countCounter": {
+                  "revealed": {
+                    "cost": {
+                      "max": 5
+                    }
+                  }
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "deckBottom",
+                "orderBy": "deckOwner"
+              }
+            ],
+            "keepScope": true
+          }
+        },
+        "id": "BSC31-029-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-030",
+    "name": "［学園制服］ルーナ・ヴァンディル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の「フラム・サンドリア」/「イルマ・イマージュ」/「ルーナ・ヴァンディル」/「マグノリリア・マイザー」すべてを手札に加える。\n残ったカードは破棄する。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札にあるカード名に「四魔女」を含むスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "nameIncludes": [
+                  "フラム・サンドリア",
+                  "イルマ・イマージュ",
+                  "ルーナ・ヴァンディル",
+                  "マグノリリア・マイザー"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ],
+          "keepScope": true
+        },
+        "id": "BSC31-030-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "ask": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "四魔女"
+          }
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "id": "BSC31-030-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-031",
+    "name": "［学園の四魔女］ルーナ・ヴァンディル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットのアタック時』\n自分のフィールドに【歌】を持つマジックカードが3枚以上あるとき、自分の手札にあるカード名に「四魔女」を含むスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2『自分のアタックステップ』\nカード名に「四魔女」を含む自分のスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownFieldMagics": {
+                "typeTag": "歌"
+              }
+            },
+            "atLeast": 3
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "count": 1,
+            "dest": "summon",
+            "pay": "free",
+            "ask": true,
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "四魔女"
+            }
+          }
+        },
+        "id": "BSC31-031-e1"
+      },
+      {
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "四魔女"
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        },
+        "id": "BSC31-031-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-032",
+    "name": "［学園制服］イルマ・イマージュ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のスピリットカードの「四魔女」と、【歌】を持つマジックカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札にあるスピリットカードの「四魔女」1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "spirit",
+                    "nameIncludes": "四魔女"
+                  },
+                  {
+                    "cardType": "magic",
+                    "typeTag": "歌"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ],
+          "keepScope": true
+        },
+        "id": "BSC31-032-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "ask": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "四魔女"
+          }
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "id": "BSC31-032-e2"
+      }
+    ]
+  }
+]

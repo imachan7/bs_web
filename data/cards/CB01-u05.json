@@ -122,9 +122,9 @@
         "action": {
           "type": "pay",
           "cost": {
-            "type": "discard",
+            "type": "moveCards",
             "from": "hand",
-            "side": "own",
+            "dest": "trash",
             "count": 1,
             "pick": {
               "cardType": "spirit",
