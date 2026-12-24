@@ -255,6 +255,13 @@ console.log("=== 8. BS43-044 偽りの指令官グンター（虚神/神将召�
     assert(s.players.p1.hand.length === 1, "044-e1連鎖: 紫シンボルで1ドロー")
 
 
+    // 自分自身の召喚では出ない（Q6745 と同じ）
+    const sSelf = game("044-self")
+    const oppSelf = put(sSelf, "p2", VANILLA, 1)
+    sSelf.players.p1.hand = [C044]
+    assert(handleAction(sSelf, "p1", { type: "summon", handIndex: 0 }) === null, "044 を召喚")
+    assert(sSelf.players.p2.field.spirits.includes(oppSelf), "044-e1: 自分自身の召喚では戻さない")
+
     const s2 = game("044-kourin", "attack")
     put(s2, "p1", C044, 1)
     put(s2, "p1", C037, 1) // 紫シンボル

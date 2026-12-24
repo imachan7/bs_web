@@ -728,7 +728,8 @@
           "family": [
             "虚神",
             "神将"
-          ]
+          ],
+          "excludeSelf": true
         },
         "action": {
           "type": "sequence",
@@ -772,7 +773,8 @@
           "family": [
             "虚神",
             "神将"
-          ]
+          ],
+          "excludeSelf": true
         },
         "action": {
           "type": "sequence",
