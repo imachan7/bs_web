@@ -12,7 +12,7 @@ import { bothSidesPids } from "../magic/redirect"
 import { redirectedTargetId, redirectReentryId, settleList, settleOne, settleTargets } from "../designation"
 import { pickTargets } from "../pickTargets"
 import { COLOR_LABELS } from "../../../../data/constants"
-import { lastMovedOf, lastTargetsOf, recordTargets } from "../record"
+import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../record"
 import { kyokaBonus } from "../keywords/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 
@@ -775,6 +775,14 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
     }
     if (c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid") {
         throw new Error("cantUseMagicForPid: colors:\"paid\" が束縛されないまま timedEffect に渡された")
+    }
+    if (c.rule.type === "cantUseMagicForPid" && c.rule.maxCostFromLastDestroyedTarget === true) {
+        const moved = lastMovedOf(state)
+        if (moved.length === 0) return null
+        const id = moved[0]!
+        const maxCost = lastLeftCostOf(state, id) ?? getCard(id).cost
+        const { maxCostFromLastDestroyedTarget: _drop, ...rest } = c.rule
+        return { ...c, rule: { ...rest, maxCost } }
     }
     if (c.rule.type !== "cantUseHandCardsForPid" || c.rule.bannedColors !== "last") return c
     const colors = [...new Set(lastMovedOf(state).flatMap((id) => getCard(id).colors))]

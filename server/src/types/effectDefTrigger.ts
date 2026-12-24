@@ -261,6 +261,7 @@ export type EffectDefTrigger =
           byOpponentSpirit?: true // 相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
           reviveDestroyedIfName?: { name: string; rested: boolean } // 召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
+          reviveAllDestroyedOwn?: { rested: boolean; optional: boolean } // 召喚に成功したあと、破壊待機中の自分のスピリットすべてを rested 状態でフィールドに残す（optional:true なら任意確認。CB01 FC1-4c・CB01-038-2）
           uniqueByName?: never
       }
     | {
@@ -479,6 +480,32 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
+          // 『お互いのアタックステップ』等に相手のスピリット/アルティメットが召喚された/《煌臨》したとき、
+          // 手札/トラッシュからコストを支払わずに召喚できる（CB01 FC1-4b・CB01-028-1。Q12836〜Q12838）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentBattlerSummonedOrKourined"
+          kinds: ("spirit" | "ultimate")[]
+          zones: ("hand" | "trash")[]
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
           id: string
           kind: "battleWon"
           role: "attacker" | "blocker" | "any" // ネクサスのバトル結果誘発。any＝どちらの役割でも
@@ -541,7 +568,7 @@ export type EffectDefTrigger =
           sourceColorFilter?: Color // 「相手のこの色の〜の効果によって」起きたときだけ（currentEffectSource で判定）。colorFilter はイベント対象、こちらは効果の発生源の色
           sourceTypes?: CardType[] // event:"ownLifeDamaged"＝ライフを減らしたアタッカー（アタック）または効果の発生源の種別の絞り込み（SD22-012）。event:"opponentHandAdded"＝「相手のスピリット/マジックの効果で相手の手札が増えた」の発生源種別の絞り込み（currentEffectSource で判定。効果によらない増加＝ドローステップ等では発火しない。BS19-088）。event:"opponentSpiritExhaustedByOwnSpiritEffect"＝疲労させた効果の種別（eventInfo.causeType で判定。省略時はスピリット/ブレイヴの効果だけ）
           bySelfEffectOnly?: true // event:"opponentSpiritBpReachedZero"・"opponentDeckMilled"・"opponentSpiritExhaustedByOwnSpiritEffect"・"ownFunsaiMilled"・"ownHandDiscardedByEffect"（BS43-064-2「このスピリットの効果で…破棄したとき」）。発生源自身（合体中なら合体スピリット全体）の効果で起きたときだけ発火（出来事に渡した原因の発生源instanceIdで判定。原因が渡されない出来事では発火しない）
-          byOwnEffectOnly?: true // event:"opponentDeckMilled" 限定。自分の効果による相手のデッキ破棄のときだけ発火（相手自身の自爆破棄では発火しない。BS31-068-2）
+          byOwnEffectOnly?: true // event:"opponentDeckMilled"・"anyNexusDestroyed" 限定。自分の効果による相手のデッキ破棄（BS31-068-2）または自分の効果によるネクサス破壊（CB01 FC1-4a・CB01-005-2・Q12804）のときだけ発火
           byAnyEffectOnly?: true // event:"opponentHandAdded" 限定。自分・相手いずれかの効果による手札増加のときだけ発火（ドローステップ等の効果によらない増加では発火しない。sourceTypes 併用時は自分の効果も含める。BSC20-010）
           handCountAtLeast?: number // event:"anyHandAdded" 限定。手札が増えた後の手札枚数がこの値以上のときだけ発火（eventInfo.handCountAfter で判定。N3・BS35-X06）
           millSourceFilter?: ResolvedTargetFilter // event:"opponentDeckMilled" 限定。破棄を起こした自分のフィールド個体（合体中ブレイヴならホスト）が絞り込みに合うときだけ発火（kinds 省略時はスピリットのみ。BS31-096-2 / BS31-X06-2）
@@ -972,6 +999,21 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
           cost?: ResolvedTargetFilter["cost"] // あれば召喚された個体のコストで見る（BSC21-011-1）
           optional?: true // 「手札に戻ることができる」（BS39-050 時魔神。Q20609）
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          // oncePerTurn を書くときは onceScope:"name" を必須にする（省略で個体スコープと誤解するのを防ぐ。CB01 FC1-4d・CB01-060-1）
+          id: string
+          kind: "trashReturnOnNameSummoned"
+          levels: null
+          nameIncludes?: string
+          family?: FamilyFilter
+          kinds?: ("spirit" | "ultimate")[]
+          cost?: ResolvedTargetFilter["cost"]
+          optional?: true
+          oncePerTurn: true
+          onceScope: "name"
       }
     | ({
           id: string

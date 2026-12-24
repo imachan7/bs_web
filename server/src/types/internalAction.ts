@@ -119,6 +119,7 @@ export type InternalAction =
  | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId } 
  | { type: "reviveFinishInternal"; targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string } // **内部専用**。reviveOnDestroy.cost.summonBraveFromHand で召喚が終わった直後に破壊待機中の対象を復活確定させる（F6・BS39-RV002）
  | { type: "reviveDestroyedByHandSummonInternal"; targetInstanceId: string; rested: boolean; sourceName: string } // **内部専用**。freeSummonFromHand.reviveDestroyedIfName で召喚が終わった直後に破壊待機中の元スピリットをフィールドに残す（BSC26 F4・BSC26-026）
+ | { type: "reviveAllDestroyedByHandSummonInternal"; rested: boolean; optional: boolean; sourceName: string; confirmed?: true } // **内部専用**。freeSummonFromHand.reviveAllDestroyedOwn で召喚が終わった直後に破壊待機中の自分のスピリットすべてをフィールドに残す（CB01 FC1-4c・CB01-038-2）
  | { type: "applyNexusReviveOnDestroy"; instanceId: string; byOpponentEffect?: boolean } 
  | { type: "tenshoCoreDump"; dest: "trash" | "void" } // 【転召】のpendingChoice再開専用。維持コア割れは既存の消滅処理（destroySpirit "deplete"）に委ねる
  | {

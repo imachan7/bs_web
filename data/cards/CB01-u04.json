@@ -1,0 +1,788 @@
+[
+  {
+    "cardId": "CB01-005",
+    "name": "古代怪獣ゴモラ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。\nまたは、ネクサス1つを破壊する。\nLv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、自分の効果でネクサスを破壊したとき、自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "CB01-005-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP5000以下の相手のスピリット1体を破壊",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "ネクサス1つを破壊",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "nexus": "only",
+                  "anySide": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB01-005-e2",
+        "kind": "fieldEvent",
+        "event": "anyNexusDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "byOwnEffectOnly": true,
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-011",
+    "name": "どくろ怪獣レッドキング（二代目）",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nさらに、このスピリットに[ソウルコア]が置かれている間、このスピリットをBP+5000する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをブロックしている相手のスピリットの効果すべては発揮されない。",
+    "effects": [
+      {
+        "id": "CB01-011-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "CB01-011-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 5000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      },
+      {
+        "id": "CB01-011-e3",
+        "kind": "spiritEffectsDisabledGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "opponentAll",
+        "blockingSelfOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-028",
+    "name": "奇機械宇宙人ガピヤ星人サデス",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "冥主",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分の手札/トラッシュにあるこのスピリットカードは、『お互いのアタックステップ』に相手のスピリット/アルティメットが召喚された/《煌臨》したとき、コストを支払わずに召喚できる。\nLv2\nフラッシュ『お互いのアタックステップ』\n自分のカード名：「奇機械怪獣デアボリック」1体を疲労させることで、相手のスピリット/アルティメット1体のコアすべてを相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "CB01-028-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentBattlerSummonedOrKourined",
+        "kinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "CB01-028-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "nameIs": "奇機械怪獣デアボリック"
+            }
+          },
+          "then": {
+            "type": "removeCores",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "one",
+            "count": "all",
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-038",
+    "name": "ゾフィー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカード/スピリットはカード名：「ウルトラマン」としても扱う。\n手札にあるこのカードは、カード名に「ウルトラマン」を含む自分のスピリットが相手の効果で破壊されたとき、コストを支払わずに召喚できる。\nそうしたとき、破壊された自分のスピリットすべてを疲労状態でフィールドに残すことができる。",
+    "effects": [
+      {
+        "id": "CB01-038-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "ウルトラマン",
+        "selfInZones": true
+      },
+      {
+        "id": "CB01-038-e2",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "cause": {
+          "destroyed": "opponentEffect",
+          "vanished": "none"
+        },
+        "filter": {
+          "nameContains": "ウルトラマン"
+        },
+        "reviveAllDestroyedOwn": {
+          "rested": true,
+          "optional": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-042",
+    "name": "ウルトラセブン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカード/スピリットはカード名：「ウルトラマン」としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n最もコストの低い相手のスピリット1体を破壊する。\nこのターンの間、相手は、この効果で破壊したスピリットのコスト以下のマジックカードを使用できない。\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにあるネクサスカード1枚を、コストを支払わずに配置できる。",
+    "effects": [
+      {
+        "id": "CB01-042-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "ウルトラマン",
+        "selfInZones": true
+      },
+      {
+        "id": "CB01-042-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "lowestCost": true
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "opponent",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "cantUseMagicForPid",
+                    "maxCostFromLastDestroyedTarget": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB01-042-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "deployNexus",
+          "from": "trash",
+          "optional": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-046",
+    "name": "闇黒魔超獣デモンゾーア",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 10,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリット/スピリットカードはカード名：「邪神ガタノゾーア」としても扱う。\nLv1･Lv2･Lv3『自分のアタックステップ』\nカード名に「ガタノゾーア」/「ゾイガー」を含む自分のスピリットがアタックしたとき、コスト6以下の相手のスピリット1体を破壊する。\nLv2･Lv3\n相手の[ソウルコア]がトラッシュ以外にある間、相手は手札の【アクセル】/マジックカードを使用できない。",
+    "effects": [
+      {
+        "id": "CB01-046-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "邪神ガタノゾーア",
+        "selfInZones": true
+      },
+      {
+        "id": "CB01-046-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "nameContains": [
+            "ガタノゾーア",
+            "ゾイガー"
+          ]
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "CB01-046-e3",
+        "kind": "magicRestriction",
+        "levels": [
+          2,
+          3
+        ],
+        "restriction": "banAll",
+        "alsoAccel": true,
+        "opponentOnly": true,
+        "fromHandOnly": true,
+        "condition": {
+          "anyOf": [
+            {
+              "soulCoreIn": {
+                "whose": "opponent",
+                "zone": "reserve"
+              }
+            },
+            {
+              "soulCoreIn": {
+                "whose": "opponent",
+                "zone": "field"
+              }
+            },
+            {
+              "soulCoreIn": {
+                "whose": "opponent",
+                "zone": "life"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-052",
+    "name": "フューチャーアース",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分がカード名に「ゼットン」を含むスピリットカードを召喚するとき、自分の合体していないスピリット1体を破壊できる。\nこの効果で破壊したスピリットのコスト1につき、召喚するスピリットカードのコストを-1する。\nこの効果はターンに1回しか使えない。\nLv2\nカード名に「ゼットン」を含む自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "CB01-052-e1",
+        "kind": "summonPrelude",
+        "scope": "field",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "oncePerTurn": true,
+        "pick": {
+          "cardType": "spirit",
+          "nameIncludes": "ゼットン"
+        },
+        "action": {
+          "type": "destroy",
+          "side": "own",
+          "count": 1,
+          "upTo": true,
+          "filter": {
+            "combined": false
+          }
+        },
+        "reduceBy": {
+          "kind": "targetCost",
+          "perCost": 1,
+          "source": "destroyed"
+        }
+      },
+      {
+        "id": "CB01-052-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "against": "bounce",
+        "toDeck": true,
+        "target": "ownAll",
+        "nameIncludes": [
+          "ゼットン"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-054",
+    "name": "バルタン星人の宇宙船",
+    "type": "nexus",
+    "colors": [
+      "purple",
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が分身スピリットを出すとき、リザーブではなく、ボイドからコア1個をそのカードに置くことができる。\nこの効果は重複しない。\nLv2\nカード名に「バルタン星人」を含む自分のスピリットすべてのLv2コストを-1する。\nただし、Lvコストは0にならない。",
+    "effects": [
+      {
+        "id": "CB01-054-e1",
+        "kind": "bunshinCoreFromVoid",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "CB01-054-e2",
+        "kind": "levelCostMod",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameContains": "バルタン星人",
+        "amount": -1,
+        "targetLevels": [
+          2
+        ],
+        "minCost": 1
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-060",
+    "name": "ヒートブラスター",
+    "type": "magic",
+    "colors": [
+      "purple",
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のトラッシュにあるカード名：「ヒートブラスター」1枚は、カード名に「バルタン星人」を含む自分のスピリットが召喚されたとき、手札に戻すことができる。\nこの効果はターンに1回しか使えない。\nフラッシュ：\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果でスピリットが消滅しなかったとき、そのスピリットを疲労させる。\nその後、コストの支払いに[ソウルコア]を使用していたら、自分のスピリット1体の【分身】を発揮できる。",
+    "effects": [
+      {
+        "id": "CB01-060-e1",
+        "kind": "trashReturnOnNameSummoned",
+        "levels": null,
+        "nameIncludes": "バルタン星人",
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "CB01-060-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 1,
+              "recordMovedTargets": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastEmptied": true
+              },
+              "then": {
+                "type": "sequence",
+                "actions": []
+              },
+              "else": {
+                "type": "exhaust",
+                "count": 1,
+                "filter": {
+                  "lastTarget": true
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "fireEffect",
+                "trigger": "onSummon",
+                "bunshinOnly": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

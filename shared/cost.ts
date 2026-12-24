@@ -383,6 +383,32 @@ export function oncePerTurnMagicLimitReached(board: Board, usingPid: PlayerId, u
     return false
 }
 
+// 手札からのマジック・【アクセル】使用の全面禁止（restriction:"banAll"）。CB01 FC1-5c・CB01-046-3（Q12863）。
+// 画面（handUsageOptions・accelUse）とサーバー（RuleValidator・magicUse・accelUse）の唯一の判定元
+export function hasMagicBanAll(board: Board, usingPid: PlayerId, useKind: "magic" | "accel", fromHand: boolean): boolean {
+    if (!fromHand) return false
+    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, ownerPid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "magicRestriction" || effect.restriction !== "banAll") continue
+                if (useKind === "accel" && !effect.alsoAccel) continue
+                if (effect.lentOnly && !isVirtualSource(source)) continue
+                if (effect.opponentOnly && usingPid === ownerPid) continue
+                if (handIgnoresBan(board, usingPid, true, ownerPid, card(source.cardId).type)) continue
+                if (!entryActive(board, ownerPid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source)) continue
+                noteCoverage(effect, "magicRestriction")
+                return true
+            }
+        }
+    }
+    return false
+}
+
 // コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
 // hasMagicRestriction と分けているのは、こちらだけ「使おうとしているカードのコスト」を要るため。
 // 「お互い」に効くので usingPid と発生源の持ち主の一致チェックはしない（oncePerTurnAll と同じ）。

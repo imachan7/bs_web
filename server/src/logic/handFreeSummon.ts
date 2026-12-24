@@ -1059,6 +1059,81 @@ export function opponentBraveSummonedHandItems(state: GameState, oppPid: PlayerI
     return items
 }
 
+// 相手のスピリット/アルティメットが召喚された/《煌臨》したとき、手札・トラッシュの
+// 「コストを支払わずに召喚できる」すべて（CB01-028・Q12838：複数枚あればそれぞれ召喚できる）。
+// 召喚された側の『召喚時』、または《煌臨》した側の『煌臨時』と同じ列に並べる
+function collectOpponentBattlerSummonedOrKourined(
+    state: GameState,
+    oppPid: PlayerId,
+    subjectKind: "spirit" | "ultimate",
+): { cardId: string; zone: "hand" | "trash"; label: string }[] {
+    const hits: { cardId: string; zone: "hand" | "trash"; label: string }[] = []
+    const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, oppPid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, oppPid)) continue
+            const effect = getCard(cardId).effects.find(
+                (e): e is Extract<EffectDef, { kind: "freeSummonFromHand"; event: "opponentBattlerSummonedOrKourined" }> =>
+                    e.kind === "freeSummonFromHand" && e.event === "opponentBattlerSummonedOrKourined",
+            )
+            if (!effect) continue
+            const zones = effect.zones ?? ["hand"]
+            if (!zones.includes(zone)) continue
+            if (!effect.kinds.includes(subjectKind)) continue
+            if (effect.phaseTurn) {
+                if (state.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && oppPid !== state.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && oppPid === state.turnPlayer) continue
+            }
+            if (!canPayFreeSummonSurcharge(state, oppPid, getCard(cardId), summonMinCores(state, oppPid, getCard(cardId)))) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            hits.push({
+                cardId,
+                zone,
+                label: `${getCard(cardId).name}（${zone === "trash" ? "トラッシュ" : "手札"}からのコスト不払い召喚）`,
+            })
+        }
+    }
+    scanZone("hand", state.players[oppPid].hand)
+    scanZone("trash", state.players[oppPid].trashCards)
+    return hits
+}
+
+export function opponentBattlerSummonedOrKourinedHandItems(
+    state: GameState,
+    oppPid: PlayerId,
+    subjectKind: "spirit" | "ultimate",
+): CollectedTrigger[] {
+    const hits = collectOpponentBattlerSummonedOrKourined(state, oppPid, subjectKind)
+    return hits.map((h, idx) => ({
+        key: `handFreeSummonOnOppBattler:${h.zone}:${oppPid}:${h.cardId}:${idx}`,
+        label: h.label,
+        frame: {
+            kind: "action",
+            selfInstanceId: null,
+            actorPid: oppPid,
+            action: { type: "resolveHandFreeSummon", pid: oppPid, cardId: h.cardId, zone: h.zone },
+        },
+        run: () => resolveHandFreeSummon(state, oppPid, h.cardId, undefined, undefined, undefined, h.zone),
+    }))
+}
+
+export function opponentBattlerSummonedOrKourinedHandExtraItems(
+    state: GameState,
+    oppPid: PlayerId,
+    subjectKind: "spirit" | "ultimate",
+): FieldEventExtraItem[] {
+    const hits = collectOpponentBattlerSummonedOrKourined(state, oppPid, subjectKind)
+    return hits.map((h, idx) => ({
+        key: `handFreeSummonOnOppBattlerKourin:${h.zone}:${oppPid}:${h.cardId}:${idx}`,
+        label: h.label,
+        action: { type: "resolveHandFreeSummon", pid: oppPid, cardId: h.cardId, zone: h.zone },
+        selfInstanceId: null,
+        actorPid: oppPid,
+    }))
+}
+
 // バースト効果以外で相手がコストを支払わずにスピリットを召喚したとき、手札の「ただちに召喚できる」すべて（BS41-069・Q6600）。
 // 召喚された側の『召喚時』の列より前に確認・解決する
 export function opponentSpiritFreeSummonedHandItems(state: GameState, oppPid: PlayerId): CollectedTrigger[] {
