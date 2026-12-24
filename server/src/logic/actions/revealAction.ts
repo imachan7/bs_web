@@ -124,6 +124,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (!wanted.some((f) => fams.includes(f))) return false
     }
     if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
+    if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
     const colors = cardColorsInZone(card, zone)
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => colors.includes(c))) return false
     // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色

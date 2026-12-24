@@ -2763,6 +2763,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payVoidOneToSelf`（fn）
 - `canPayHandDiscardMany`（fn）：cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い
 - `applyHandDiscardMany`（fn）：cost.handDiscardMany の実行。対話で選択が要るときは remaining と nextPicked を返し、呼び出し元が suspend する
+- `runReviveThen`（fn）：reviveOnDestroy の then 解決。thenOnlyIfSourceOnField が true のときは発生源がまだフィールドに残っている場合のみ実行する（BSC…
 
 ## server/src/logic/reviveDrawCost.ts
 

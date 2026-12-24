@@ -595,6 +595,7 @@ export function findMagicFreeGrant(
             const isAllScope = isAllHandAndTegamoto || isAllHand
             // scope と colorFilter の両方を持つ発生源（BS09-X39 アンブロシウス＝「黄のマジックすべて」）は、手札・手元の両方で色を見る
             if (isAllScope && effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
+            if (effect.typeTag !== undefined && !(cardData.typeTags ?? []).includes(effect.typeTag)) continue
             if (requireTegamotoScope) {
                 if (!isAllHandAndTegamoto) continue
             } else if (!isAllScope) {
