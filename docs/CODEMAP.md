@@ -63,6 +63,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canPaySummonCostByHandDiscard`（fn）：BS08ビクティム（kind:"summonCostHandDiscardPay"）：スピリットの召喚コストを
 - `hasMagicFreeGrant`（fn）：マジック無償化（kind: "magicFreeGrant"）の判定。使用者pid自身のフィールドに、
 - `findMagicFreeGrantSource`（fn）：hasMagicFreeGrant の実体。無償化を成立させている**発生源のinstanceId**を返す（無ければ null）。
+- `findMagicFreeGrant`（fn）：無償化を成立させている発生源と、そのエントリ自体を返す（onUse の解決側が、
 - `findAccelFreeGrant`（fn）：手札の【アクセル】無償化（magicFreeGrant の scope:"allAccelHand"／"allMagicAndAccelHand"。BS37-X05・BS39-X0…
 - `accelCostReplace`（fn）：手札の【アクセル】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2）
 - `accelCostModTotal`（fn）：手札の【アクセル】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
@@ -2412,7 +2413,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/magic/cast.ts
 
 - `resolveMagic`（fn）
-- `consumeOncePerBattleMagicFree`（fn）：oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。
+- `consumeOncePerBattleMagicFree`（fn）：oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録し、
 - `usableMagicTarget`（fn）
 - `doCastMagic`（fn）
 - `offerOpponentMainEndMagic`（fn）：kind:"magic" usableAtOpponentMainEnd（BS15-079プロボケイション）：相手（＝これからアタックステップに

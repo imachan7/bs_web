@@ -2,7 +2,7 @@
 import type { CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
@@ -13,6 +13,7 @@ import { instIsKourin } from "./kourin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { inDateRange, type DateRange } from "./dateRange"
 import { matchesTarget } from "./targetFilter"
+import { continuousEffectReaches } from "./resistance"
 import { noteCoverage } from "../coverage"
 import type { CardData } from "../../server/src/type"
 
@@ -71,6 +72,9 @@ export function effectStoppedFor(
                         if (ownerPid === stopperPid) continue
                         if (targetCard.type !== "spirit" || targetInst === undefined) continue
                         if (!matchesTarget(board, ownerPid, targetInst, stop.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
+                        // 【装甲】などで防げる相手には届かない（BS43-059-e1・BS31-067 と同じ扱い。
+                        // continuous.ts の effectsDisabledContinuous 側と判定を揃える）
+                        if (!continuousEffectReaches(board, ownerPid, targetInst, { pid: stopperPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                     }
                     noteCoverage(effect, "effectStop")
                     return true

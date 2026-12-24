@@ -46,6 +46,9 @@ const WHITE_SBURST = "BS32-036" // 機巧要塞ハクゲイン（白・Sバー�
 const BURST_CARD = "BS14-091" // 双光気弾（赤・バースト持ちマジック）
 const ANGEL = "BS40-053" // 煌天使レジエル（黄・《煌臨：黄＆コスト3以上》）
 const KYOSHU = "BS07-052" // 隼の剣士ファルコニア（青・【強襲：1】）
+const MAIN_MAGIC = "BS14-099" // 武迅衝（緑・マジック・コスト2・メイン効果のみ）
+const BURST_SUMMON = "BS14-X01" // 龍の覇王ジーク・ヤマト・フリード（バースト：破壊→自身を無償召喚）
+const ARMOR_GRANT = "BS03-X10" // 凍獣マン・モール（Lv3：自分のスピリットすべてに【装甲：赤/紫/緑/黄/青】）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -146,6 +149,42 @@ console.log("=== 1. BS43-012: デッキ破棄不可・破壊耐性・効果召�
     s3.players.p1.reserve = 2
     const normalErr = handleAction(s3, "p1", { type: "summon", handIndex: 0 })
     assert(normalErr === null, `手札からの普通の召喚には掛からない (${normalErr})`)
+    // Q6893：バーストで自身を召喚する効果でも、1コストを払わず召喚しないことを選べる。
+    // 召喚以外のバースト効果（破壊）は発揮し、カードはトラッシュへ行く
+    const sB = game("u11-012-burst-decline", true)
+    put(sB, "p2", C012, 1)
+    const victim = put(sB, "p2", VANILLA, 1)
+    const atkB = put(sB, "p2", VANILLA, 1)
+    sB.players.p1.life = 3
+    sB.turnPlayer = "p2"
+    placeBurst(sB, "p1", BURST_SUMMON)
+    attack(sB, "p2", atkB)
+    assert(takeLifeAndResolve(sB, "p1") === null, "ライフを受けてバースト条件を満たす")
+    let guardB = 0
+    let declined = false
+    while (guardB++ < 20) {
+        const pc = sB.pendingChoice
+        if (pc) {
+            if (pc.options?.includes("発動する")) {
+                assert(handleAction(sB, pc.pid, { type: "resolveChoice", option: "発動する" }) === null, "バースト発動")
+            } else if (pc.candidates?.includes(victim.instanceId)) {
+                assert(handleAction(sB, pc.pid, { type: "resolveChoice", instanceId: victim.instanceId }) === null, "破壊対象を選ぶ")
+            } else if (pc.optional && pc.skipLabel === "召喚しない") {
+                assert(handleAction(sB, pc.pid, { type: "resolveChoice" }) === null, "余分を払わず召喚しない（Q6893）")
+                declined = true
+            } else if (pc.options) {
+                assert(handleAction(sB, pc.pid, { type: "resolveChoice", option: pc.options[0]! }) === null, "選択に答える")
+            } else if (pc.candidates?.length) {
+                assert(handleAction(sB, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! }) === null, "候補を選ぶ")
+            } else break
+        } else if (sB.isFlashTiming) {
+            assert(handleAction(sB, sB.priorityPlayer, { type: "pass" }) === null, "フラッシュパス")
+        } else break
+    }
+    assert(declined, "召喚しない選択肢が出た（Q6893）")
+    assert(!sB.players.p2.field.spirits.some((x) => x.instanceId === victim.instanceId), "召喚以外のバースト効果（破壊）は発揮した")
+    assert(!sB.players.p1.field.spirits.some((x) => x.cardId === BURST_SUMMON), "1コストを払わず召喚しなかった")
+    assert(sB.players.p1.trashCards.includes(BURST_SUMMON), "召喚しなかったバーストはトラッシュへ行く")
 }
 
 console.log("=== 2. BS43-023: オープンで手札・アクセル・召喚時 ===")
@@ -268,6 +307,18 @@ console.log("=== 4. BS43-036: アクセル・重装甲・Lv2メインのコス�
     attack(s4, "p1", atk4)
     assert(handleAction(s4, "p2", { type: "pass" }) === null, "p2パス")
     assert(handleAction(s4, "p1", { type: "castMagic", handIndex: 0 }) === null, "アタックステップのコスト3マジックは止まらない")
+    // Q6935：トラッシュで発揮するコスト3マジックの効果も止まる（場所を問わない）
+    const s5 = game("u11-036-trash-magic")
+    put(s5, "p2", C036, 2)
+    s5.players.p1.trashCards = [MAGIC3]
+    const reserve5 = s5.players.p1.reserve
+    resolveAction(s5, "p1", null, { type: "moveCards", from: "trash", dest: "cast", pay: "cost", count: 1 })
+    assert(s5.players.p1.trashCards.includes(MAGIC3) && s5.players.p1.reserve === reserve5, "トラッシュのコスト3マジック効果は発揮されない（Q6935）")
+    // 036がいなければ同じ入口で使える
+    const s6 = game("u11-036-trash-magic-free")
+    s6.players.p1.trashCards = [MAGIC3]
+    resolveAction(s6, "p1", null, { type: "moveCards", from: "trash", dest: "cast", pay: "cost", count: 1 })
+    assert(s6.players.p1.reserve === reserve5 - 2, "036がいなければトラッシュのコスト3マジックを使える（コスト3-コア1）")
 }
 
 console.log("=== 5. BS43-039: 煌臨・煌起導・煌臨中アタック時 ===")
@@ -331,6 +382,14 @@ console.log("=== 6. BS43-059: 果物停止・アタック時2節 ===")
     assert(s2.players.p2.deck[0] === FRUIT, "果物1体をデッキの上に戻すことで")
     assert(s2.players.p1.reserve === reserve0 + 1, "ボイドからコア1個をリザーブに置く")
     assert(nex.cores === 1, "Lv2：ボイドからコア1個を自分のネクサスに置く")
+    // 【装甲：青】を持つ「果物」は止まらない（059は青。entryActive側と継続効果側で判定を揃える）
+    const sA = game("u11-059-armor")
+    const fruitA = put(sA, "p2", FRUIT, 1)
+    put(sA, "p2", ARMOR_GRANT, 8) // Lv3：自分のスピリットすべてに【装甲：赤/紫/緑/黄/青】
+    put(sA, "p1", C059, 1)
+    refreshLevelAsOverrides(sA)
+    assert(effectiveBp(sA, "p2", fruitA) === base + 2000, "【装甲：青】持ちの果物はオーラが止まらない")
+    assert(effectSources(sA, "p2").some((x) => x.instanceId === fruitA.instanceId), "【装甲：青】持ちの果物は発生源からも外れない")
 }
 
 console.log("=== 7. BS43-064: アタック時ドロー破棄・系統破棄でドロー ===")
@@ -431,39 +490,75 @@ console.log("=== 10. BS43-CP02 輝石奥義・地: 相手バーストをデッ�
     assert(self3.isRested && s3.players.p2.burst === BURST_CARD, "トラッシュ条件を満たさなければ発揮しない")
 }
 
-console.log("=== 11. BS43-CP03 輝石奥義・地: マジック無償使用でブロックされない ===")
+console.log("=== 11. BS43-CP03 輝石奥義・地: アタック中に無償使用でブロックされない（Q7153） ===")
 {
+    // アタック中のフラッシュで無償使用→ブロックされない。2枚目は無償にならない
     const s = game("u11-cp03", true)
     const self = put(s, "p1", CP03, 1)
     const blocker = put(s, "p2", VANILLA, 1)
     s.players.p1.trashCards = [YELLOW0, YELLOW0, YELLOW0]
-    s.players.p1.hand = [FLASH_MAGIC]
-    const hand0 = s.players.p1.hand.length
+    s.players.p1.hand = [FLASH_MAGIC, FLASH_MAGIC]
+    const reserve0 = s.players.p1.reserve
     attack(s, "p1", self)
+    assert(!s.pendingChoice, "アタック宣言の時点ではマジック使用を聞かれない（Q7153）")
+    assert(handleAction(s, "p2", { type: "pass" }) === null, "p2パス")
+    assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "フラッシュでマジック使用")
+    assert(s.pendingChoice?.options?.includes("コストを支払わずに使用する") === true, "無償使用するか聞かれる")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "コストを支払わずに使用する" }) === null, "無償で使う")
+    assert(s.players.p1.reserve === reserve0, "コストを支払っていない")
+    assert(s.timedEffects.some((t) => JSON.stringify(t.content).includes("unblockable")), "無償使用でブロックされないが付いた")
+    // 2枚目は無償にならない（1バトルに1枚）
     let guard = 0
-    while (s.pendingChoice && guard++ < 10) {
-        const pc = s.pendingChoice
-        if (pc.kind === "card") {
-            assert(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: 0 }) === null, "手札のマジックを選ぶ")
-        } else if (pc.options) {
-            const opt = pc.options.find((o) => o.includes("マジック") || o.includes("使用")) ?? pc.options[0]!
-            assert(handleAction(s, pc.pid, { type: "resolveChoice", option: opt }) === null, `選択「${opt}」`)
-        } else if (pc.candidates?.length) {
-            assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! }) === null, "候補を選ぶ")
-        } else break
+    while (s.isFlashTiming && s.priorityPlayer !== "p1" && !s.pendingChoice && guard++ < 10) {
+        assert(handleAction(s, s.priorityPlayer, { type: "pass" }) === null, "優先権パス")
     }
-    assert(s.players.p1.trashCards.includes(FLASH_MAGIC), "マジックをコストを支払わずに使用した")
-    assert(s.players.p1.hand.length >= hand0, "マジック解決（ドロー）が終わってから続きを解決する")
-    let flashGuard = 0
-    while (s.isFlashTiming && !s.pendingChoice && flashGuard++ < 10) handleAction(s, s.priorityPlayer, { type: "pass" })
+    const handIdx = s.players.p1.hand.indexOf(FLASH_MAGIC)
+    assert(handIdx >= 0, "2枚目が手札にある")
+    assert(handleAction(s, "p1", { type: "castMagic", handIndex: handIdx }) === null, "2枚目を使用")
+    assert(!s.pendingChoice?.options?.includes("コストを支払わずに使用する"), "2枚目は無償使用を聞かれない")
+    assert(s.players.p1.reserve === reserve0 - 3, "2枚目はコストを支払った")
+    guard = 0
+    while (s.isFlashTiming && !s.pendingChoice && guard++ < 10) handleAction(s, s.priorityPlayer, { type: "pass" })
     const err = handleAction(s, "p2", { type: "block", instanceId: blocker.instanceId })
     assert(err !== null || s.battle?.blockerInstanceId !== blocker.instanceId, "このターンの間ブロックされない")
-    const s2 = game("u11-cp03-nomagic")
-    const self2 = put(s2, "p1", CP03, 1)
-    s2.players.p1.trashCards = [YELLOW0, YELLOW0, YELLOW0]
-    s2.players.p1.hand = []
-    attack(s2, "p1", self2)
-    assert(!s2.timedEffects.some((t) => JSON.stringify(t.content).includes("unblockable")), "使えるマジックが無ければ使えない")
+    // コストを払って使ったときはブロックされないにならない
+    const sP = game("u11-cp03-paid", true)
+    const selfP = put(sP, "p1", CP03, 1)
+    const blockerP = put(sP, "p2", VANILLA, 1)
+    sP.players.p1.trashCards = [YELLOW0, YELLOW0, YELLOW0]
+    sP.players.p1.hand = [FLASH_MAGIC]
+    const reserveP = sP.players.p1.reserve
+    attack(sP, "p1", selfP)
+    assert(handleAction(sP, "p2", { type: "pass" }) === null, "p2パス")
+    assert(handleAction(sP, "p1", { type: "castMagic", handIndex: 0 }) === null, "フラッシュでマジック使用")
+    assert(handleAction(sP, "p1", { type: "resolveChoice", option: "コストを支払って使用する" }) === null, "あえて払って使う")
+    assert(sP.players.p1.reserve === reserveP - 3, "コストを支払った")
+    assert(!sP.timedEffects.some((t) => JSON.stringify(t.content).includes("unblockable")), "払って使ったときはブロックされないにならない")
+    guard = 0
+    while (sP.isFlashTiming && !sP.pendingChoice && guard++ < 10) handleAction(sP, sP.priorityPlayer, { type: "pass" })
+    assert(handleAction(sP, "p2", { type: "block", instanceId: blockerP.instanceId }) === null, "ブロックできる")
+    // メイン効果は使えない（Q7154）：アタック中はメイン効果のみのマジックを使用できない
+    const sM = game("u11-cp03-main", true)
+    const selfM = put(sM, "p1", CP03, 1)
+    sM.players.p1.trashCards = [YELLOW0, YELLOW0, YELLOW0]
+    sM.players.p1.hand = [MAIN_MAGIC]
+    const reserveM = sM.players.p1.reserve
+    attack(sM, "p1", selfM)
+    assert(handleAction(sM, "p2", { type: "pass" }) === null, "p2パス")
+    const errM = handleAction(sM, "p1", { type: "castMagic", handIndex: 0 })
+    assert(errM !== null && sM.players.p1.hand.includes(MAIN_MAGIC) && sM.players.p1.reserve === reserveM, "メイン効果は無償使用できない（Q7154）")
+    // トラッシュ条件を満たさないと無償にならない（使うときに見る）
+    const sT = game("u11-cp03-trash", true)
+    const selfT = put(sT, "p1", CP03, 1)
+    sT.players.p1.trashCards = [YELLOW0, YELLOW0, VANILLA]
+    sT.players.p1.hand = [FLASH_MAGIC]
+    const reserveT = sT.players.p1.reserve
+    attack(sT, "p1", selfT)
+    assert(handleAction(sT, "p2", { type: "pass" }) === null, "p2パス")
+    assert(handleAction(sT, "p1", { type: "castMagic", handIndex: 0 }) === null, "フラッシュでマジック使用")
+    assert(!sT.pendingChoice?.options?.includes("コストを支払わずに使用する"), "トラッシュ条件を満たさないと無償使用を聞かれない")
+    assert(sT.players.p1.reserve === reserveT - 3, "通常コストを支払った")
+    assert(!sT.timedEffects.some((t) => JSON.stringify(t.content).includes("unblockable")), "ブロックされないは付かない")
 }
 
 console.log("=== 12. BS43-RV028: 赤シンボル追加・強襲代替支払い ===")

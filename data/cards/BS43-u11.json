@@ -920,38 +920,32 @@
       },
       {
         "id": "BS43-CP03-e4",
-        "kind": "triggered",
+        "kind": "magicFreeGrant",
         "keyword": "kisekiOugiChi",
-        "trigger": "onAttack",
         "levels": [
           1,
           2,
           3
         ],
-        "condition": {
+        "scope": "allMagicHand",
+        "condition": "selfIsAttacking",
+        "oncePerBattle": true,
+        "trashCondition": {
           "ownTrashOnlySymbolColor": "yellow",
           "ownTrashColorSymbolsAtLeast": {
             "color": "yellow",
             "count": 3
           }
         },
-        "optional": false,
-        "action": {
-          "type": "pay",
-          "cost": {
-            "type": "magicFreeUseFromHandOrTegamoto",
-            "handOnly": true
-          },
-          "then": {
-            "type": "timedEffect",
-            "content": [
-              {
-                "type": "unblockable"
-              }
-            ],
-            "duration": "turn",
-            "target": "self"
-          }
+        "onUse": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "unblockable"
+            }
+          ],
+          "duration": "turn",
+          "target": "self"
         }
       }
     ]
