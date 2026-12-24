@@ -1871,6 +1871,7 @@ const renjinHandler: ActionHandler<"renjin"> = (ctx, action) => {
         delete state.battle.directedCoTargetInstanceId
         delete state.battle.directedMinLevel
         delete state.battle.directedOpponentLeftEffectId
+        delete state.battle.directedByEffectIds
         delete state.battle.directedSeq
     }
     log(state, `${sourceName}：【連刃】相手は可能なら2体でブロックする。`)

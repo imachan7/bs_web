@@ -626,7 +626,7 @@ function openBraveSummonSelect(handIndex: number, cardId: string, mode?: SummonM
 }
 
 // 《煌臨》の対象（煌臨元スピリット）を選ばせる
-function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[]): void {
+function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true): void {
     if (!view) return
     ui.targeting = null
     ui.awakenTarget = null
@@ -641,7 +641,7 @@ function openKourinSelect(handIndex: number, cardId: string, candidateIds: strin
     ui.magicConfirm = null
     ui.abilitySelect = null
     ui.burstResetConfirm = null
-    ui.kourinSelect = { handIndex, cardId, candidateIds }
+    ui.kourinSelect = { handIndex, cardId, candidateIds, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) }
     rerender()
 }
 
@@ -662,7 +662,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
     } else if (opt.kind === "handSwap") {
         send(opt.action)
     } else if (opt.kind === "kourin") {
-        openKourinSelect(handIndex, card.cardId, opt.candidateIds)
+        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto)
     } else {
         const exhaustive: never = opt
         throw new Error(`未対応の HandUsageOption: ${String(exhaustive)}`)

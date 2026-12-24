@@ -1,8 +1,9 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
 import { cardNameIs, handCardBanned, hostsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
+import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId, ResumeFrame } from "../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, Keyword, KourinMode, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
 import { findBattler, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "./GameState"
@@ -20,6 +21,7 @@ import { withCoresGainedCount } from "./eventCards"
 import type { FieldEventExtraItem, LifeLossCause } from "./fieldEventTriggers"
 import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
+import { doKourinByMode } from "./keywords/kourin"
 
 // 相手の効果でボイドからコアが増えたとき、手札の「コストを支払わずに召喚できる」すべて（Q5531・Q5537・Q27214）
 export function coresGainedFromVoidHandItems(state: GameState, pid: PlayerId, gained: number): FieldEventExtraItem[] {
@@ -740,6 +742,94 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
 
 // 相手がブレイヴを召喚したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-XX01・Q6643〜Q6647）。
 // 召喚されたブレイヴの『召喚時』と同じ列に混ぜ、ターンプレイヤーが解決順を決める
+// 自分のブレイヴが召喚されたとき、手札の「その合体スピリットかブレイヴに《煌臨》で重ねられる」すべて（BS42-X03-2。Q6803・Q6812）。
+// 召喚されたブレイヴの『召喚時』と同じ列に混ぜる。手札に複数枚あれば1枚ずつ列に並び、1枚目が重ねた後に2枚目も重ねられる
+export function ownBraveSummonedHandKourinItems(
+    state: GameState,
+    pid: PlayerId,
+    braveInst: CardInstance,
+    braveFamilies: string[],
+): CollectedTrigger[] {
+    const player = state.players[pid]
+    const isCombined = player.field.combinedBraves.some((b) => b.instanceId === braveInst.instanceId)
+    const targetInstanceId = isCombined ? hostsOf(player, braveInst)[0]?.instanceId : braveInst.instanceId
+    if (targetInstanceId === undefined) return []
+    const items: CollectedTrigger[] = []
+    for (const cardId of player.hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find(
+            (e) => e.kind === "kourinFromHandOnEvent" && e.event === "ownBraveSummoned",
+        )
+        if (!effect || effect.kind !== "kourinFromHandOnEvent") continue
+        const reqFams = Array.isArray(effect.braveFamily) ? effect.braveFamily : [effect.braveFamily]
+        if (!reqFams.some((f) => braveFamilies.includes(f))) continue
+        if (typeof kourinCheckCard(state, pid, cardId, effect.mode, targetInstanceId) === "string") continue
+        items.push({
+            key: `handKourinOnBrave:${pid}:${cardId}:${items.length}`,
+            label: `${getCard(cardId).name}（手札からの《煌臨》）`,
+            frame: {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: pid,
+                action: { type: "resolveHandKourin", pid, cardId, effectId: effect.id, targetInstanceId, mode: effect.mode },
+            },
+            run: () => resolveHandKourin(state, pid, cardId, effect.id, targetInstanceId, effect.mode),
+        })
+    }
+    return items
+}
+
+export function resolveHandKourin(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    effectId: string,
+    targetInstanceId: string,
+    mode: KourinMode,
+): void {
+    const player = state.players[pid]
+    if (!player.hand.includes(cardId)) return
+    const checked = kourinCheckCard(state, pid, cardId, mode, targetInstanceId)
+    if (typeof checked === "string") return
+    const target = checked.candidates.find((s) => s.instanceId === targetInstanceId)
+    if (!target) return
+    const effect = getCard(cardId).effects.find((e) => e.kind === "kourinFromHandOnEvent" && e.id === effectId)
+    if (!effect) return
+    if (state.interactiveTargets) {
+        suspend(state, {
+            pid,
+            kind: "option",
+            prompt: `${getCard(cardId).name}を${getCard(target.cardId).name}に《煌臨》しますか？`,
+            candidates: [],
+            options: ["煌臨する", "煌臨しない"],
+            optional: false,
+            action: { type: "resolveHandKourin", pid, cardId, effectId, targetInstanceId, mode },
+            selfInstanceId: null,
+        })
+        return
+    }
+    noteCoverage(effect, "kourinFromHandOnEvent")
+    doKourinByMode(state, pid, cardId, targetInstanceId, mode, () => {})
+}
+
+export const resolveHandKourinHandler: ActionHandler<"resolveHandKourin"> = (ctx, action) => {
+    const { state, chosenOption } = ctx
+    if (chosenOption === undefined) {
+        resolveHandKourin(state, action.pid, action.cardId, action.effectId, action.targetInstanceId, action.mode)
+        return
+    }
+    if (chosenOption !== "煌臨する") {
+        log(state, `${getCard(action.cardId).name}は《煌臨》しなかった。`)
+        return
+    }
+    const player = state.players[action.pid]
+    if (!player.hand.includes(action.cardId)) return
+    if (typeof kourinCheckCard(state, action.pid, action.cardId, action.mode, action.targetInstanceId) === "string") return
+    const effect = getCard(action.cardId).effects.find((e) => e.kind === "kourinFromHandOnEvent" && e.id === action.effectId)
+    if (effect) noteCoverage(effect, "kourinFromHandOnEvent")
+    doKourinByMode(state, action.pid, action.cardId, action.targetInstanceId, action.mode, () => {})
+}
+
 export function opponentBraveSummonedHandItems(state: GameState, oppPid: PlayerId, braveInst?: CardInstance, braveFamilies?: string[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[oppPid].hand) {

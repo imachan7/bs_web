@@ -5,15 +5,26 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { battlers } from "../../../../shared/rules/level"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import type { CardInstance, EffectDef, GameState, PlayerId, StackedOntoInfo } from "../../type"
+import type { BraveCombineChoice } from "../../types/effectAction"
 import type { ActionRegistry } from "../actions/types"
 import { attachBrave } from "../brave"
+import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { createInstance, getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { refreshLevelAsOverrides } from "../state/continuous"
+import { summonFreeFromKourinOrigin } from "../summon"
+import { summonDenial } from "../summonGate"
 
 type SoutenCombineEffect = Extract<EffectDef, { kind: "soutenCombine" }>
+type KourinOriginFreeSummonEffect = Extract<EffectDef, { kind: "kourinOriginFreeSummon" }>
 
 function findSoutenCombine(originCardId: string): SoutenCombineEffect | undefined {
     return getCard(originCardId).effects.find((e): e is SoutenCombineEffect => e.kind === "soutenCombine")
+}
+
+function findOriginFreeSummon(originCardId: string, effectId: string): KourinOriginFreeSummonEffect | undefined {
+    return getCard(originCardId).effects.find(
+        (e): e is KourinOriginFreeSummonEffect => e.kind === "kourinOriginFreeSummon" && e.id === effectId,
+    )
 }
 
 // 煌臨元カードになったブレイヴを、重ねたスピリットへ合体させる（召喚ではない：Q1114）。
@@ -49,54 +60,123 @@ export function resolvePostStackOriginEffects(
     target: CardInstance,
     originCardId: string | undefined,
     fromLife: boolean,
-    onDone: () => void,
+    onDone: (summonedOriginInstanceId?: string) => void,
     stackedOnto?: StackedOntoInfo,
+    originFreeSummonEffectId?: string,
 ): void {
     if (originCardId === undefined || !(target.kourinOrigins ?? []).includes(originCardId)) {
         onDone()
         return
     }
     const souten = findSoutenCombine(originCardId)
-    if (!souten) {
+    if (souten && braveCombineCandidates(state, pid, originCardId).includes(target.instanceId)) {
+        if (state.interactiveTargets) {
+            suspend(state, {
+                pid,
+                kind: "option",
+                prompt: `【装填】${getCard(originCardId).name}を${getCard(target.cardId).name}に合体させますか？`,
+                candidates: [],
+                options: ["合体する", "合体しない"],
+                optional: false,
+                action: {
+                    type: "kourinPostStackOriginInternal",
+                    targetInstanceId: target.instanceId,
+                    originCardId,
+                    fromLife,
+                    ...(stackedOnto ? { stackedOnto } : {}),
+                },
+                selfInstanceId: target.instanceId,
+            })
+            return
+        }
+        applySoutenCombine(state, pid, target, originCardId, souten)
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [
+                {
+                    kind: "action",
+                    actorPid: pid,
+                    action: { type: "kourinAfterPostStackInternal", targetInstanceId: target.instanceId, fromLife, ...(stackedOnto ? { stackedOnto } : {}) },
+                    selfInstanceId: null,
+                },
+            ])
+            return
+        }
         onDone()
         return
     }
-    // 合体条件・合体数上限を満たさないときは聞かず、煌臨元カードのまま残す（Q1118）
-    if (!braveCombineCandidates(state, pid, originCardId).includes(target.instanceId)) {
-        onDone()
-        return
-    }
-    if (state.interactiveTargets) {
-        suspend(state, {
-            pid,
-            kind: "option",
-            prompt: `【装填】${getCard(originCardId).name}を${getCard(target.cardId).name}に合体させますか？`,
-            candidates: [],
-            options: ["合体する", "合体しない"],
-            optional: false,
-            action: {
-                type: "kourinPostStackOriginInternal",
-                targetInstanceId: target.instanceId,
+
+    // 煌臨元カードになったこのカードをコストを支払わずに召喚できる（BS42-X01-2。Q6793）
+    if (originFreeSummonEffectId !== undefined) {
+        const freeEff = findOriginFreeSummon(originCardId, originFreeSummonEffectId)
+        if (
+            freeEff !== undefined &&
+            summonDenial(state, { pid, cardId: originCardId, from: "kourinOrigin", cause: "effect" }) === null
+        ) {
+            if (state.interactiveTargets) {
+                suspend(state, {
+                    pid,
+                    kind: "option",
+                    prompt: `${getCard(originCardId).name}：この煌臨元カードをコストを支払わずに召喚しますか？`,
+                    candidates: [],
+                    options: ["召喚する", "召喚しない"],
+                    optional: false,
+                    action: {
+                        type: "kourinPostStackOriginInternal",
+                        targetInstanceId: target.instanceId,
+                        originCardId,
+                        fromLife,
+                        originFreeSummonEffectId,
+                        stage: "ask",
+                        ...(stackedOnto ? { stackedOnto } : {}),
+                    },
+                    selfInstanceId: target.instanceId,
+                })
+                return
+            }
+            noteCoverage(freeEff, "kourinOriginFreeSummon")
+            let summonedOriginInstanceId: string | undefined
+            const result = summonFreeFromKourinOrigin(
+                state,
+                pid,
+                getCard(originCardId).name,
+                target.instanceId,
                 originCardId,
-                fromLife,
-                ...(stackedOnto ? { stackedOnto } : {}),
-            },
-            selfInstanceId: target.instanceId,
-        })
-        return
+                {},
+                (progress) => ({
+                    type: "kourinPostStackOriginInternal",
+                    targetInstanceId: target.instanceId,
+                    originCardId,
+                    fromLife,
+                    originFreeSummonEffectId,
+                    stage: "summon",
+                    ...(stackedOnto ? { stackedOnto } : {}),
+                    ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
+                }),
+                { onSummoned: (inst) => { summonedOriginInstanceId = inst.instanceId } },
+            )
+            if (result === "pending") return
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [
+                    {
+                        kind: "action",
+                        actorPid: pid,
+                        action: {
+                            type: "kourinAfterPostStackInternal",
+                            targetInstanceId: target.instanceId,
+                            fromLife,
+                            ...(stackedOnto ? { stackedOnto } : {}),
+                            ...(summonedOriginInstanceId !== undefined ? { summonedOriginInstanceId } : {}),
+                        },
+                        selfInstanceId: null,
+                    },
+                ])
+                return
+            }
+            onDone(summonedOriginInstanceId)
+            return
+        }
     }
-    applySoutenCombine(state, pid, target, originCardId, souten)
-    if (state.pendingChoice) {
-        pushResumeFrames(state, [
-            {
-                kind: "action",
-                actorPid: pid,
-                action: { type: "kourinAfterPostStackInternal", targetInstanceId: target.instanceId, fromLife, ...(stackedOnto ? { stackedOnto } : {}) },
-                selfInstanceId: null,
-            },
-        ])
-        return
-    }
+
     onDone()
 }
 
@@ -104,6 +184,69 @@ const handlers = {
     kourinPostStackOriginInternal: (ctx, action) => {
         const { state, owner } = ctx
         const target = battlers(state.players[owner]).find((s) => s.instanceId === action.targetInstanceId)
+        const next = {
+            type: "kourinAfterPostStackInternal" as const,
+            targetInstanceId: action.targetInstanceId,
+            fromLife: action.fromLife,
+            ...(action.stackedOnto ? { stackedOnto: action.stackedOnto } : {}),
+        }
+
+        if (action.originFreeSummonEffectId !== undefined) {
+            const freeEff = findOriginFreeSummon(action.originCardId, action.originFreeSummonEffectId)
+            let summonedOriginInstanceId: string | undefined
+            const runSummon = (braveChoice?: BraveCombineChoice, placeCores?: number, placeSoulCore?: true): "done" | "pending" | "failed" => {
+                if (!target || !freeEff || !(target.kourinOrigins ?? []).includes(action.originCardId)) return "failed"
+                return summonFreeFromKourinOrigin(
+                    state,
+                    owner,
+                    getCard(action.originCardId).name,
+                    target.instanceId,
+                    action.originCardId,
+                    {
+                        ...(braveChoice !== undefined ? { braveChoice } : {}),
+                        ...(placeCores !== undefined ? { placeCores } : {}),
+                        ...(placeSoulCore !== undefined ? { placeSoulCore } : {}),
+                    },
+                    (progress) => ({
+                        type: "kourinPostStackOriginInternal",
+                        targetInstanceId: action.targetInstanceId,
+                        originCardId: action.originCardId,
+                        fromLife: action.fromLife,
+                        originFreeSummonEffectId: action.originFreeSummonEffectId!,
+                        stage: "summon",
+                        ...(action.stackedOnto ? { stackedOnto: action.stackedOnto } : {}),
+                        ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
+                    }),
+                    { onSummoned: (inst) => { summonedOriginInstanceId = inst.instanceId } },
+                )
+            }
+
+            if (action.stage === "summon") {
+                const braveChoice =
+                    action.braveChoice === "asked"
+                        ? resolveAskedBraveCombineChoice(state, owner, action.originCardId, ctx.targetInstanceId)
+                        : action.braveChoice
+                const result = runSummon(braveChoice, action.placeCores, action.placeSoulCore)
+                if (result === "pending") return
+            } else if (ctx.chosenOption === "召喚する" && target !== undefined && freeEff !== undefined) {
+                noteCoverage(freeEff, "kourinOriginFreeSummon")
+                const result = runSummon()
+                if (result === "pending") return
+            } else {
+                log(state, `${getCard(action.originCardId).name}は召喚せず、煌臨元カードのまま残った。`)
+            }
+            const nextWithSummon = {
+                ...next,
+                ...(summonedOriginInstanceId !== undefined ? { summonedOriginInstanceId } : {}),
+            }
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [{ kind: "action", actorPid: owner, action: nextWithSummon, selfInstanceId: null }])
+                return
+            }
+            ctx.resolve(nextWithSummon)
+            return
+        }
+
         if (ctx.chosenOption === "合体する" && target !== undefined) {
             const souten = findSoutenCombine(action.originCardId)
             if (
@@ -115,12 +258,6 @@ const handlers = {
             }
         } else {
             log(state, `${getCard(action.originCardId).name}は合体せず、煌臨元カードのまま残った。`)
-        }
-        const next = {
-            type: "kourinAfterPostStackInternal" as const,
-            targetInstanceId: action.targetInstanceId,
-            fromLife: action.fromLife,
-            ...(action.stackedOnto ? { stackedOnto: action.stackedOnto } : {}),
         }
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ kind: "action", actorPid: owner, action: next, selfInstanceId: null }])

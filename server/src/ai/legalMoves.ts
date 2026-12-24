@@ -807,24 +807,26 @@ function awakenMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
-// 《煌臨》の候補を列挙する。維持コアが足りなくなって自滅する相手は選ばない
+// 《煌臨》の候補を列挙する（手札＋手元）。維持コアが足りなくなって自滅する相手は選ばない
 function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    const seen = new Set<string>()
-    const hand = state.players[pid].hand
-    for (let handIndex = 0; handIndex < hand.length; handIndex++) {
-        const cardId = hand[handIndex]!
-        if (seen.has(cardId)) continue
-        seen.add(cardId)
-        const checked = kourinCheck(state, pid, handIndex)
-        if (typeof checked === "string") continue
-        const cardName = getCard(cardId).name
-        for (const cand of checked.candidates) {
-            if (kourinWouldDeplete(state, pid, cardId, cand, { from: "hand", soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
-            moves.push({
-                action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
-                reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
-            })
+    for (const from of ["hand", "tegamoto"] as const) {
+        const seen = new Set<string>()
+        const zone = from === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
+        for (let handIndex = 0; handIndex < zone.length; handIndex++) {
+            const cardId = zone[handIndex]!
+            if (seen.has(cardId)) continue
+            seen.add(cardId)
+            const checked = kourinCheck(state, pid, handIndex, undefined, from)
+            if (typeof checked === "string") continue
+            const cardName = getCard(cardId).name
+            for (const cand of checked.candidates) {
+                if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
+                moves.push({
+                    action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId, ...(from === "tegamoto" ? { fromTegamoto: true as const } : {}) },
+                    reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
+                })
+            }
         }
     }
     return moves

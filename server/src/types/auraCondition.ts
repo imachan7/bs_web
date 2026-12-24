@@ -30,6 +30,7 @@ export type AuraCondition =
     | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 持ち主から見た相手フィールドの色の種類数がこれ以上（shared/rules.opponentFieldColorCount。BS15共通器）
     | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分フィールドのスピリット/ネクサスがすべてこの色1色だけの間（多色混在・0枚は不成立。shared/rules.ownFieldOnlyColor。BS15共通器）
     | { ownFieldOnlySymbolColor: Color } // 自分のフィールドにあるシンボルがこの色だけの間（他色としても扱うシンボル・究極シンボル・シンボル0は不成立。shared/rules/symbols.ts の ownFieldOnlySymbolColor）
+    | { ownCardsOnlyColor: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number } } // 【闇奥義・地獄】ほか（BS42-X03-3・Q6804〜Q6810）：指定領域のカードが指定色のみ（無色扱いは阻害せず枚数にも数えない・合体ブレイヴは個別に数え煌臨元/セット中バーストは数えない）で atLeast 枚以上
     | { opponentBurstSet: boolean } // 発生源の持ち主から見た**相手**がバーストをセットしている間（false指定時はセットしていない間）だけ有効（triggered.conditionの同名軸と同じ判定。BS15共通器：kind:"constraint"のcondition用。BS15-060バンディット・アームズ【合体時】：「相手がバーストをセットしている間」）
     | { uTriggerHitting: ResolvedTargetFilter } // このバトルで、絞り込みに合う持ち主のアルティメットの【Uトリガー】がヒットしている間（BattleState.uTriggerHitters。ULTIMATE_STAGE6.md §5）
     | { maxOwnSpirits: number } // 自分のスピリット（発生源を含む）がこの数以下の間

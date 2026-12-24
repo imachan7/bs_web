@@ -1184,7 +1184,12 @@ async function init(): Promise<void> {
             const card = closestData(e, "data-instance-id")
             const targetInstanceId = card ? String(card.dataset.instanceId) : ""
             if (ui.kourinSelect.candidateIds.includes(targetInstanceId)) {
-                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId })
+                send({
+                    type: "kourin",
+                    handIndex: ui.kourinSelect.handIndex,
+                    targetInstanceId,
+                    ...(ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : {}),
+                })
             }
             ui.kourinSelect = null
             rerender()

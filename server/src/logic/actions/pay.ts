@@ -488,6 +488,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     return: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "return") return false
+        if (action.to === "tegamoto") {
+            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "tegamoto", true) === null
+        }
         if (action.to !== "hand") {
             if (action.to === "deckBottom" && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "deckBottom", true) === null
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）

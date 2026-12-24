@@ -66,7 +66,7 @@ export function withBounceBraveCantRemain(on: boolean, run: () => void): void {
     }
 }
 
-export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true }): boolean {
+export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true }): boolean {
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
@@ -76,7 +76,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
         return false
     }
     // kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で戻されるときも復活して場に残る
-    if (to !== "burst" && state.currentEffectSource?.pid !== undefined && state.currentEffectSource.pid !== ownerPid && reviveOnReturnStay(state, ownerPid, inst)) {
+    if (to !== "burst" && to !== "tegamoto" && state.currentEffectSource?.pid !== undefined && state.currentEffectSource.pid !== ownerPid && reviveOnReturnStay(state, ownerPid, inst)) {
         return false
     }
     // 解決中の効果の持ち主が「このターンの間、自分の効果で手札に戻るスピリットは持ち主のデッキの上に戻る」を張っていれば、
@@ -219,12 +219,12 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
         if (w?.kind !== "return" || m.inst.bunshinOf !== undefined || getCard(m.inst.cardId).type === "nexus") continue
         // 同時に複数体戻っても、手札の1枚につき誘発は1回（BS37-047-1）
-        const handItems = w.byOpponent === true && w.to !== "burst" && getCard(m.inst.cardId).type === "spirit"
+        const handItems = w.byOpponent === true && w.to !== "burst" && w.to !== "tegamoto" && getCard(m.inst.cardId).type === "spirit"
             ? returnByOpponentHandItems(state, m.pid, m.inst, event).filter((i) => !handItemKeys.has(i.groupOnce ?? i.key) && (handItemKeys.add(i.groupOnce ?? i.key), true))
             : undefined
-        if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, handItems, undefined, true, items)
+        if (w.to !== "burst" && w.to !== "tegamoto") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, handItems, undefined, true, items)
         // 「相手によって／相手の効果でフィールドを離れるとき」（fieldEvent.alsoOnReturnByOpponent。BS41-074-1・BS41-RV003-3）を戻りの誘発と同じ列に並べる
-        if (w.byOpponent === true && w.to !== "burst" && getCard(m.inst.cardId).type === "spirit") {
+        if (w.byOpponent === true && w.to !== "burst" && w.to !== "tegamoto" && getCard(m.inst.cardId).type === "spirit") {
             const leaveItems: CollectedTrigger[] = []
             fireFieldEventTriggers(state, m.pid, "ownSpiritDestroyed", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, {
                 byOpponentEffect: true,
@@ -253,7 +253,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     const magicReturnSides = new Set<PlayerId>()
     for (const m of fresh) {
         const w = m.inst.waiting
-        if (w?.kind !== "return" || w.to === "burst" || w.sourceType !== "magic" || w.byOpponent !== true) continue
+        if (w?.kind !== "return" || w.to === "burst" || w.to === "tegamoto" || w.sourceType !== "magic" || w.byOpponent !== true) continue
         magicReturnSides.add(opponentOf(m.pid))
     }
     for (const pid of magicReturnSides) {
@@ -279,7 +279,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
     const kourinItems: { pid: PlayerId; instanceId: string; byOpponentEffect: boolean }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of battlers(state.players[pid])) {
-            if (inst.waiting?.kind === "return" && inst.waiting.event === event && inst.waiting.to !== "burst" && inst.waiting.kourinLeaveDone !== true && inst.bunshinOf === undefined && (inst.kourinOrigins?.length ?? 0) > 0) {
+            if (inst.waiting?.kind === "return" && inst.waiting.event === event && inst.waiting.to !== "burst" && inst.waiting.to !== "tegamoto" && inst.waiting.kourinLeaveDone !== true && inst.bunshinOf === undefined && (inst.kourinOrigins?.length ?? 0) > 0) {
                 kourinItems.push({ pid, instanceId: inst.instanceId, byOpponentEffect: inst.waiting.byOpponent === true })
             }
         }
@@ -288,7 +288,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
         pushResumeFrames(state, [{ kind: "returnMove", event, ...(order ? { order } : {}) }])
         return
     }
-    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[] }[] = []
+    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[] }[] = []
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
         if (!order) return 0
@@ -352,6 +352,9 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 delete player.burstRevealedCardId
                 if (kourinOrigins.length > 0) player.trashCards.push(...kourinOrigins)
                 log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
+            } else if (pb.to === "tegamoto") {
+                if (!isTokenCard(inst.cardId)) player.tegamoto.push(inst.cardId, ...kourinOrigins)
+                log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
             } else {
                 const top = pb.to === "deckTop"
                 if (!isTokenCard(inst.cardId)) {
@@ -410,7 +413,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
 // 移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 export function fireBounceTriggers(
     state: GameState,
-    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true }[],
+    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"; byOpponent?: true }[],
     from: number,
 ): void {
     for (let i = from; i < moved.length; i++) {
@@ -452,4 +455,16 @@ export function returnSpiritToDeckBottom(
 ): void {
     markBounce(state, ownerPid, inst, "deckBottom", sourceName)
     flushBounces(state)
+}
+
+// スピリットを持ち主の手元にオープンして置く（F-Y2。コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
+export function returnSpiritToTegamoto(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    sourceName?: string,
+): boolean {
+    const ok = markBounce(state, ownerPid, inst, "tegamoto", sourceName)
+    flushBounces(state)
+    return ok
 }
