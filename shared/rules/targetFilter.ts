@@ -6,8 +6,7 @@ import type {
     CardInstance,
     PlayerId,
     ResolvedTargetFilter,
-    SelfRelativeBpFilter,
-} from "../../server/src/type"
+    SelfRelativeBpFilter, EffectDef } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -61,9 +60,14 @@ export function cardHasAccel(cardData: CardData): boolean {
     return cardData.effects.some((e) => e.kind === "handActivated" && "pay" in e.cost && e.action.type !== "change")
 }
 
+// 【チェンジ】の節か。コストを払って手札から使うが【アクセル】ではない（CB04 Q13063）
+export function isChangeEntry(e: EffectDef): boolean {
+    return e.kind === "handActivated" && e.action.type === "change"
+}
+
 // 【チェンジ】を持つカードか（SD42。CB04 Q13063：【アクセル】とは別枠）
 export function cardHasChange(cardData: CardData): boolean {
-    return cardData.effects.some((e) => e.kind === "handActivated" && e.action.type === "change")
+    return cardData.effects.some(isChangeEntry)
 }
 
 // バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）

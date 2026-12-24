@@ -124,6 +124,8 @@ export const KEYWORD_REGISTRY = {
     koureijutsu: { label: "煌霊術", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュからコスト別に無償召喚", color: "#8A4FBF", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
     kourin: { label: "煌臨", grant: "labelOnly" },
+    // BS42-X05。挙動は activated（flashBattle・whileKourin）の pay(moveCards sameCost:4) → swapOpponentSteps（Q6817・Q6818）
+    kourinKakumei: { label: "煌革命", grant: "labelOnly", labeled: true, vfx: { caption: "相手のリフレッシュとアタックを入れ替え", color: "#D93B3B", style: "awaken" } },
     // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
     kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
     // BS41-045。挙動は constraintGrant（whileKourin・回復状態の【煌臨中】スピリットすべてに相手の効果耐性）
@@ -216,6 +218,8 @@ export const KEYWORD_REGISTRY = {
     uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
     // BS42-X03 ほか。挙動は globalConstraint の keyword ラベル。条件は ownCardsOnlyColor（Q6804〜Q6810）
     yamiOugiJigoku: { label: "闇奥義・地獄", grant: "labelOnly", labeled: true, vfx: { caption: "指定色カードのみで相手を封じる", color: "#4E8F56", style: "curse" } },
+    // BS42-X02。挙動は triggered の keyword ラベル。条件は ownCardsOnlyColor（field+tegamoto）
+    yamiOugiTengoku: { label: "闇奥義・天獄", grant: "labelOnly", labeled: true, vfx: { caption: "紫のカードのみでライフを奪う", color: "#7B4BA8", style: "curse" } },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
     // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）

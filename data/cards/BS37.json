@@ -6758,6 +6758,7 @@
         "id": "BS37-077-e2",
         "kind": "accelCostMod",
         "levels": null,
+        "mode": "delta",
         "delta": -1,
         "whileCombined": "left",
         "heading": "attack"

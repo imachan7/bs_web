@@ -75,6 +75,20 @@ function distinctColorsAssignable(ids: string[]): boolean {
     return dfs(0)
 }
 
+// 同じ印刷コストのカードが need 枚以上揃うコストの集合（BS42-X05-3：コストが同じスピリットカード4枚）
+function sameCostViableCosts(ids: string[], need: number): Set<number> {
+    const counts = new Map<number, number>()
+    for (const id of ids) {
+        const c = getCard(id).cost
+        counts.set(c, (counts.get(c) ?? 0) + 1)
+    }
+    const viable = new Set<number>()
+    for (const [c, n] of counts) {
+        if (n >= need) viable.add(c)
+    }
+    return viable
+}
+
 function zoneOf(player: PlayerState, from: MoveCards["from"]): string[] {
     return from === "hand" ? player.hand : from === "deck" ? player.deck : from === "tegamoto" ? player.tegamoto : player.trashCards
 }
@@ -245,26 +259,42 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // 「手札N枚までを破棄することで」（BS18-012）：N 以下の任意枚数を払えるので 0 枚でも成り立つ
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
     if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
-    if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
+    if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if ((action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") && action.dest === "hand" && action.alsoFrom === undefined && handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors })) return false
+    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid))
+    const primaryCands = action.from === "fieldMagic"
+        ? []
+        : handAllowed
+          ? moveCardCandidates(state, owner, action, undefined, self?.cardId, self)
+          : []
+    const alsoCands = action.alsoFrom !== undefined && action.from !== "fieldMagic"
+        ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom }, undefined, self?.cardId, self)
+        : []
     // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
     const found = action.from === "fieldMagic"
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
           (action.alsoFrom === "trash" ? moveCardCandidates(state, owner, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
-        : moveCardCandidates(state, owner, action, undefined, self?.cardId, self).length +
-          (action.alsoFrom !== undefined ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom }, undefined, self?.cardId, self).length : 0)
+        : primaryCands.length + alsoCands.length
     // 召喚・配置・使用は1枚でもあれば成り立つ（旧 summonFromTrashFree と同じ）
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") return found >= 1
     const need = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
     // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数は count − 減算で、0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない。
     // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
-    if (action.from === "hand" && action.dest === "trash") {
-        const pid = action.side === "opponent" ? opponentOf(owner) : owner
-        const effective = need - (pid === owner ? ownHandDiscardModFor(state, owner, srcColors, srcType) : 0)
-        return effective > 0 && found >= effective
+    const effectiveNeed =
+        action.from === "hand" && action.dest === "trash"
+            ? need - (zonePid === owner ? ownHandDiscardModFor(state, owner, srcColors, srcType) : 0)
+            : need
+    if (action.from === "hand" && action.dest === "trash" && effectiveNeed <= 0) return false
+    if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
+        const allIds = [
+            ...primaryCands.map((j) => zoneOf(state.players[zonePid], effectiveFrom(action))[j]!),
+            ...(action.alsoFrom !== undefined ? alsoCands.map((j) => zoneOf(state.players[zonePid], action.alsoFrom!)[j]!) : []),
+        ]
+        return sameCostViableCosts(allIds, effectiveNeed).size > 0
     }
-    return found >= need
+    return found >= effectiveNeed
 }
 
 // 【操霊】での召喚か（selfSummonCost.viaSoryo 用。【操霊】の効果は summonedBy:"soryo" を持つ）
@@ -323,7 +353,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (action.dest === "trash" && action.from === "hand") {
         zone.splice(j, 1)
         player.trashCards.push(cardId)
-        log(state, `${player.name}は手札から${card.name}を破棄した。`)
+        log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}から${card.name}を破棄した。`)
         return true
     }
     if (action.dest === "excluded") {
@@ -582,6 +612,10 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         end()
         return
     }
+    const sameCostSet =
+        action.pick?.sameCost === true && done.length === 0 && typeof action.count === "number" && !action.upTo
+            ? sameCostViableCosts(cands.map((k) => zone[k]!), action.count)
+            : null
     const choosable = cands.filter(
         (j) =>
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
@@ -589,7 +623,8 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
             (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, zone[j]!])) &&
-            (action.pick?.distinctNames !== true || !done.some((id) => getCard(id).name === getCard(zone[j]!).name)),
+            (action.pick?.distinctNames !== true || !done.some((id) => getCard(id).name === getCard(zone[j]!).name)) &&
+            (action.pick?.sameCost !== true || (done.length > 0 ? getCard(zone[j]!).cost === getCard(done[0]!).cost : sameCostSet === null || sameCostSet.has(getCard(zone[j]!).cost))),
     )
     if ((action.count !== "all" && action.count !== undefined && action.count <= 0) || choosable.length === 0) {
         end()
@@ -1262,10 +1297,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // 片方だけならそのゾーン。非対話は from 優先・なければ alsoFrom
     if (action.alsoFrom !== undefined && action.pendingZone === undefined) {
         const zones = [action.from, action.alsoFrom] as readonly ["hand" | "trash" | "tegamoto", "hand" | "trash" | "tegamoto"]
-        // 手元を含む召喚（BS42-021-2「手元/トラッシュにある〜を召喚できる」）は、ゾーンを
-        // 先に聞かず、置き場名つきの同じ候補一覧で1枚選ばせる。既存の手札／トラッシュ等の
-        // alsoFrom は従来どおりゾーン先行（挙動を変えない）
-        if (zones.includes("tegamoto") && action.dest === "summon" && !action.asked) {
+        // 手元を含む召喚・破棄（BS42-021-2「手元/トラッシュにある〜を召喚できる」・BS42-X05-3「手札/手元にある〜を破棄」）は、
+        // ゾーンを先に聞かず、置き場名つきの同じ候補一覧で1枚選ばせる。既存の alsoFrom は従来どおりゾーン先行
+        if (zones.includes("tegamoto") && (action.dest === "summon" || action.dest === "trash") && !action.asked) {
             if (chosenOption !== undefined && action.alsoFromCandidateKeys !== undefined) {
                 const n = Number(/^(\d+)\./.exec(chosenOption)?.[1] ?? "0")
                 const key = action.alsoFromCandidateKeys[n - 1]
@@ -1283,18 +1317,26 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             }
             const zonePid = action.side === "opponent" ? opp : owner
             const done = action.done ?? []
-            const entries = zones.flatMap((z) =>
-                moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
-                    .filter((j) => {
-                        const id = zoneOf(state.players[zonePid], z)[j]!
-                        return (
-                            (action.costBudget === undefined || zoneCardCost(state, { ...action, pendingZone: z }, zonePid, id) <= action.costBudget) &&
-                            (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, id])) &&
-                            (action.pick?.distinctNames !== true || !done.some((d) => getCard(d).name === getCard(id).name))
-                        )
-                    })
-                    .map((j) => ({ zone: z, index: j, cardId: zoneOf(state.players[zonePid], z)[j]! })),
+            const rawEntries = zones.flatMap((z) =>
+                z === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid)
+                    ? []
+                    : moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+                          .filter((j) => {
+                              const id = zoneOf(state.players[zonePid], z)[j]!
+                              return (
+                                  (action.costBudget === undefined || zoneCardCost(state, { ...action, pendingZone: z }, zonePid, id) <= action.costBudget) &&
+                                  (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, id])) &&
+                                  (action.pick?.distinctNames !== true || !done.some((d) => getCard(d).name === getCard(id).name)) &&
+                                  (action.pick?.sameCost !== true || done.length === 0 || getCard(id).cost === getCard(done[0]!).cost)
+                              )
+                          })
+                          .map((j) => ({ zone: z, index: j, cardId: zoneOf(state.players[zonePid], z)[j]! })),
             )
+            const viableCosts =
+                action.pick?.sameCost === true && done.length === 0 && typeof action.count === "number" && !action.upTo
+                    ? sameCostViableCosts(rawEntries.map((e) => e.cardId), action.count)
+                    : null
+            const entries = viableCosts === null ? rawEntries : rawEntries.filter((e) => viableCosts.has(getCard(e.cardId).cost))
             if (entries.length === 0 || (action.count !== "all" && action.count !== undefined && action.count <= 0)) {
                 ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
                 return
@@ -1313,6 +1355,13 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     action: { ...action, alsoFromCandidateKeys: entries.map((e) => `${e.zone}:${e.index}:${e.cardId}`), ...(canStop ? { asked: true as const } : {}) },
                     selfInstanceId: self ? self.instanceId : null,
                 })
+                return
+            }
+            // 非対話：破棄は末尾から。召喚は両ゾーンを通してコスト最大（同コストは from 側優先）
+            if (action.dest === "trash") {
+                const pick = entries[entries.length - 1]!
+                const { asked: _a, alsoFromCandidateKeys: _k, ...rest } = action
+                ctx.resolve({ ...rest, pendingZone: pick.zone } as MoveCards, { ...carry(ctx), chosenOption: undefined, chosenCardIndex: pick.index })
                 return
             }
             // 非対話：両ゾーンを通してコスト最大（同コストは from 側優先）。払えない候補は避ける
@@ -1471,12 +1520,17 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         action.pick?.sameName !== true ||
         exclude.length === 0 ||
         matchesPick(zone[j]!, { name: getCard(zone[exclude[0]!]!).name }, undefined, undefined, state, zonePid)
+    const sameCostOk = (exclude: number[], j: number): boolean =>
+        action.pick?.sameCost !== true ||
+        exclude.length === 0 ||
+        getCard(zone[j]!).cost === getCard(zone[exclude[0]!]!).cost
     // F1：exclude＝既に選んだ位置。候補は、既に選んだカードと合わせて色の割り当てが存在するものだけ
     const choosable = (exclude: number[]): number[] =>
         all.filter(
             (j) =>
                 !exclude.includes(j) &&
                 sameNameOk(exclude, j) &&
+                sameCostOk(exclude, j) &&
                 (action.pick?.distinctColors !== true || distinctColorsAssignable([...exclude, j].map((k) => zone[k]!))) &&
                 (action.pick?.distinctNames !== true || !exclude.some((k) => getCard(zone[k]!).name === getCard(zone[j]!).name)),
         )

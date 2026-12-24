@@ -10,7 +10,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { handUsageOptions } from "../../shared/rules/handUsage"
-import { validateUseHandAbility } from "../../server/src/logic/RuleValidator"
+import { validateUseHandAbility } from "../../server/src/logic/handAbilityGate"
 
 const AIR_ERASER = "BS37-X03" // 加速癸鳥エアイレイザー（緑白・コスト5・【アクセル：5(緑2白2)】）
 const DELPHINEWT = "BS38-XX02" // 黄の起源龍デルフィニュート（黄・コスト5・召喚時3枚までオープン手元置き＋ドロー＋全アクセル無償発揮・【封印中】Lv3耐性）

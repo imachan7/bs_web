@@ -5521,6 +5521,88 @@ const SCENES = [
       c.notes.push("対象なしマジックは光らず、押すと使えない理由が出る")
     },
   },
+  {
+    id: "swappedAttack",
+    name: "38a 【煌革命】入れ替わったターンのアタックステップ",
+    phase: "attack",
+    swapped: "me",
+    board: standby,
+    run: async (c) => {
+      const steps = [...c.A.querySelectorAll("#phase-bar .phase-step")].map((el) => el.dataset.phase)
+      const expected = ["start", "core", "draw", "attack", "main", "refresh", "end"]
+      if (steps.join(",") !== expected.join(",")) throw new Error(`ステップ表示の並びが想定外: ${steps.join(",")}`)
+      const endBtn = c.A.querySelector("#btn-end-turn")
+      if (!vis(endBtn) || endBtn.textContent.trim() !== "メインへ") {
+        throw new Error(`アタック終了ボタンの名前が想定外: ${endBtn?.textContent}`)
+      }
+      c.notes.push("ステップ表示は アタック→メイン→リフレッシュ、終了ボタンは「メインへ」")
+    },
+  },
+  {
+    id: "swappedMain",
+    name: "38b 【煌革命】入れ替わったターンのメインステップ",
+    phase: "main",
+    swapped: "me",
+    board: standby,
+    run: async (c) => {
+      const steps = [...c.A.querySelectorAll("#phase-bar .phase-step")].map((el) => el.dataset.phase)
+      const expected = ["start", "core", "draw", "attack", "main", "refresh", "end"]
+      if (steps.join(",") !== expected.join(",")) throw new Error(`ステップ表示の並びが想定外: ${steps.join(",")}`)
+      const atkBtn = c.A.querySelector("#btn-attack-phase")
+      if (vis(atkBtn)) throw new Error("入れ替わりターンのメインステップで「アタックへ」ボタンが出ている")
+      const endBtn = c.A.querySelector("#btn-end-turn")
+      if (!vis(endBtn) || endBtn.textContent.trim() !== "ターン終了") {
+        throw new Error(`メイン終了ボタンの名前が想定外: ${endBtn?.textContent}`)
+      }
+      c.notes.push("「アタックへ」ボタンは非表示、終了ボタンは「ターン終了」")
+    },
+  },
+  {
+    id: "accelPickHandOrField",
+    name: "38c BS42-X05 手札/フィールドの【アクセル】を選ぶ",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS42-013", GRIP],
+        field: { spirits: [{ cardId: "BS42-X05", cores: 2 }, { cardId: "BS42-046", cores: 2 }, { cardId: "BS42-055", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    phase: "attack",
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS42-X05"]', 900)
+      await press(c.A, "発動する")
+      await find(c.A, "フィールド", "#choice-options button")
+    },
+  },
+  {
+    id: "trashAccel",
+    name: "39a BS42-XX01 トラッシュの【アクセル】を使う",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, hand: [GRIP, FILL[0]], trashCards: ["BS42-XX01", "BS01-002"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+      opp: base({ reserve: 3, field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content [data-trash-accel]")
+    },
+  },
+  {
+    id: "oppHandPick",
+    name: "39b BS42-071 相手の手札すべてを見て1枚を破棄する",
+    phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, field: { spirits: [{ cardId: "BS42-071", cores: 4, braves: ["BS42-077"] }], nexuses: [] } }),
+      opp: base({ hand: ["BS01-002", "BS01-116", "BS37-013", "BS01-030"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS42-071"]', 1200)
+    },
+  },
   // BS42 u13 点検場面
   {
     id: "sd41_002_trash",
@@ -6380,7 +6462,7 @@ async function buildInner(scene, size, cell, head) {
     const roomId = A.contentWindow.ROOM
     if (!roomId) throw new Error("対戦が始まらない（ROOM が入らない）")
     const { me, opp, debugCards } = scene.board()
-    const mk = (a, p) => ({ turn: 3, turnPlayer: a === "me" ? p.me : p.opp, phase: scene.phase || "main", players: { [p.me]: me, [p.opp]: opp }, ...(debugCards ? { debugCards } : {}) })
+    const mk = (a, p) => ({ turn: 3, turnPlayer: a === "me" ? p.me : p.opp, phase: scene.phase || "main", ...(scene.swapped ? { swappedStepsPid: scene.swapped === "me" ? p.me : p.opp } : {}), players: { [p.me]: me, [p.opp]: opp }, ...(debugCards ? { debugCards } : {}) })
     // A が p1 か p2 かを調べる
     let r = await post(roomId, { turnPlayer: "p1", phase: "main" })
     if (!r.ok) throw new Error("setup 失敗 " + JSON.stringify(r))

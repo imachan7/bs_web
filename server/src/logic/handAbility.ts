@@ -1,9 +1,11 @@
 // 手札から使う効果（kind:"handActivated"・【アクセル】等）。
 // マジックの使用ではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（Q999）。
+import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { noteCoverage } from "../../../shared/coverage"
+import { accelOf } from "../../../shared/rules"
 import type { EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
-import { validateUseHandAbility } from "./RuleValidator"
+import { validateUseHandAbility } from "./handAbilityGate"
 import { markPayConfirmed } from "./actions/pay"
 import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
@@ -18,17 +20,24 @@ export function doUseHandAbility(
     passFlash: (state: GameState, pid: PlayerId) => void,
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
+    fromTrash?: boolean,
 ): string | null {
-    const error = validateUseHandAbility(state, pid, handIndex, effectId, paySources, paySoulCoreFromReserve)
+    const error = validateUseHandAbility(state, pid, handIndex, effectId, paySources, paySoulCoreFromReserve, fromTrash)
     if (error) return error
 
     const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
+    const zone = fromTrash ? "trash" : "hand"
+    const cardId = fromTrash ? player.trashCards[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : "手札にカードがありません"
     const card = getCard(cardId)
-    const effect = card.effects.find(
-        (e): e is Extract<EffectDef, { kind: "handActivated" }> => e.kind === "handActivated" && e.id === effectId,
-    )
+    const effect =
+        accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
+        (!fromTrash
+            ? card.effects.find(
+                  (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
+                      e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId,
+              )
+            : undefined)
     if (!effect) return "効果が見つかりません"
     noteCoverage(effect, "handActivated")
 
@@ -55,7 +64,7 @@ export function doUseHandAbility(
         runAccelUse(
             state,
             pid,
-            { from: "hand", as: "use", pay: "printed", after: "asPrinted" },
+            { from: fromTrash ? "trash" : "hand", as: "use", pay: "printed", after: "asPrinted" },
             { cardId, effect, handIndex, paySources, paySoulCoreFromReserve, passFlash },
         )
         return null

@@ -20,6 +20,7 @@ import {
 } from "../../../shared/rules"
 import { braveLevelOf, combinedBraveEntryOk } from "../../../shared/rules/level"
 import { combinedGateOk } from "../../../shared/rules/effectStop"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import type { AiMove } from "./legalMoves"
 import { isGuardFlash, isStopFlash } from "./keepGuard"
 import { anyNode, tagsOfAction } from "./moveTags"
@@ -130,7 +131,7 @@ export function evaluateInstanceAtLevel(
     let score = lv * 4 + (bpAtLv / 1000) * 2.2
     if (instEffectsSuppressed(inst)) return score
 
-    const canAttackThisTurn = view.turn !== 1 && view.secondMainStep !== true && view.extraMainStep !== true
+    const canAttackThisTurn = view.turn !== 1 && view.secondMainStep !== true && view.extraMainStep !== true && !(view.phase === "main" && nextStep(view) !== "attack")
     const braves = bravesOf(mine, inst)
     const lvDef = instLevels(inst).find((l) => l.level === lv)
     const simHost = lvDef ? { ...inst, cores: lvDef.cores } : inst

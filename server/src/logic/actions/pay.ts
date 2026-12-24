@@ -61,6 +61,7 @@ import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
+import { useAccelViable } from "../keywords/accelUse"
 import {
     canPayResolveShared,
     effectCostDiscountNexusShared,
@@ -126,7 +127,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis",
+    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -275,6 +276,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     endAttackStepAfterBattle: () => true,
     // 「このターン終了後、『自分のターン』をもう1回行う」は予約するだけなので、いつでも成立する（BS41-X01【連覇】）
     extraTurnAfterThis: () => true,
+    // 「次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う」（BS42-X05-3）
+    swapOpponentSteps: () => true,
     // バトルをただちに終了させる：バトル中のときだけ成立する（BSC22-094-1）
     endBattle: (state) => state.battle !== null,
     // peekOpponentHand：相手の手札が1枚以上あるか
@@ -712,6 +715,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // kourinByEffect：1通り以上《煌臨》できるカードと重ね先の組がある（BS41 u09）
     kourinByEffect: (state, owner, self, action, _srcColors, _srcType, eventTarget) =>
         action.type === "kourinByEffect" && kourinByEffectViable(state, owner, self, action, eventTarget),
+    // useAccel：効果で発揮・使用できる【アクセル】が1つ以上ある（BS42-X05-2）
+    useAccel: (state, owner, self, action) =>
+        action.type === "useAccel" && useAccelViable(state, owner, self, action),
 }
 
 // cost が「好きなだけ」のとき払える最大数（それ以外は undefined）
@@ -814,6 +820,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     openBothSummon: "お互いのデッキにオープンできるカードがない",
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
     kourinByEffect: "《煌臨》できるカード・対象がいない",
+    useAccel: "発揮できる【アクセル】がない",
 }
 
 // 成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null

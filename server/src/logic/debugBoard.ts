@@ -47,6 +47,7 @@ export interface DebugBoard {
     turn?: number
     turnPlayer?: PlayerId
     phase?: Phase
+    swappedStepsPid?: PlayerId | null
     players?: Partial<Record<PlayerId, DebugPlayerBoard>>
     debugCards?: CardData[] // 点検用の仮カード（ローカル DEBUG_TOOLS 専用）
 }
@@ -91,6 +92,9 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
     if (board.turnPlayer !== undefined && board.turnPlayer !== "p1" && board.turnPlayer !== "p2") {
         return `不明な手番です: ${String(board.turnPlayer)}`
     }
+    if (board.swappedStepsPid !== undefined && board.swappedStepsPid !== null && board.swappedStepsPid !== "p1" && board.swappedStepsPid !== "p2") {
+        return `不明な入れ替え対象です: ${String(board.swappedStepsPid)}`
+    }
     const braveCardIdOf = (b: DebugBraveSpec): string => (typeof b === "string" ? b : b.cardId)
     // 先に**全部**検証してから書き込む（途中で失敗して盤面が半端に壊れるのを防ぐ）
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -133,6 +137,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
     state.isFlashTiming = false
     state.priorityPlayer = state.turnPlayer
     state.winner = null
+    if (board.swappedStepsPid !== undefined) state.swappedStepsPid = board.swappedStepsPid
 
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const spec = board.players?.[pid]

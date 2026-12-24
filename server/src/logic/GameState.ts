@@ -254,6 +254,7 @@ export function createGame(
         log: [],
         winner: null,
         endAttackStepAfterBattle: false,
+        swappedStepsPid: null,
         timedEffects: [],
         endStepLocks: [],
         attacksThisTurn: 0,
@@ -1309,7 +1310,16 @@ function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendi
     const self = pc.selfInstanceId ? findInstanceAnywhere(state, pc.selfInstanceId) : undefined
     const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? self?.cardId
     const deck = pc.cardZone === "deck" ? state.players[pc.cardOwner ?? pc.pid].deck : undefined
-    return { ...pc, ...(cardId !== undefined ? { sourceCardId: cardId } : {}), ...(deck ? { cardIds: (pc.cardIndices ?? []).map((i) => deck[i]!) } : {}) }
+    const oppHand =
+        pc.cardZone === "hand" && pc.cardOwner !== undefined && pc.cardOwner !== pc.pid
+            ? state.players[pc.cardOwner].hand
+            : undefined
+    const zoneCards = deck ?? oppHand
+    return {
+        ...pc,
+        ...(cardId !== undefined ? { sourceCardId: cardId } : {}),
+        ...(zoneCards ? { cardIds: (pc.cardIndices ?? []).map((i) => zoneCards[i]!) } : {}),
+    }
 }
 
 export function viewFor(state: GameState, viewer: PlayerId): GameView {
@@ -1343,6 +1353,9 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
                 : r,
         ),
         ...(state.extraMainStep ? { extraMainStep: true as const } : {}),
+        ...(state.gx08ExtraMain ? { gx08ExtraMain: true as const } : {}),
+        ...(state.inExtraAttackStep ? { inExtraAttackStep: true as const } : {}),
+        ...(state.swappedStepsPid !== null ? { swappedStepsPid: state.swappedStepsPid } : {}),
         ...(state.secondMainStep ? { secondMainStep: true as const } : {}),
         ...((() => {
             // validateEndTurn の戻り値そのままを理由として渡す（#926）。自分のターン以外では呼ばない
