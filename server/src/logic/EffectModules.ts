@@ -18,6 +18,7 @@ import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
 import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
 import { tryOfferMillInterruptForAction } from "./millInterrupt"
+import { offerSummonEffectTakeover } from "./summonEffectTakeover"
 import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeWrapVoidCoreEffectRepeat, noteVoidCoreGained } from "./voidCoreEffectRepeat"
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
@@ -1656,6 +1657,10 @@ export function resolveAction(
     // voidCoreEffectRepeat（BS42-XX02-2）の2回目の解決で true（さらに包まない）
     skipVoidCoreRepeat?: true,
 ): void {
+    // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
+    const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
+    if (offered === null) return
+    action = offered
     // 相手の「デッキ破棄効果」発揮前に手札から使用できるマジック（BS41-092）。一番外側の入口で1回だけ聞く
     if (
         millInterruptChecked !== true &&

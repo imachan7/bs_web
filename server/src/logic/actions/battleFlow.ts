@@ -1423,11 +1423,11 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
     if (action.tail) finishSummonSequence(state, owner, self, action.tail)
     else if (action.triggerOnly) {
         if (self.waiting !== undefined) return
-        fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true)
+        fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true, false, action.takeover)
     } else {
         // 「手札から召喚したとき」（fromHandOnly）の判定は、確認で止まった後も引き継ぐ
         if (action.fromHand === true) state.summoningFromHand = true
-        fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true)
+        fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true, action.takeover)
     }
 }
 

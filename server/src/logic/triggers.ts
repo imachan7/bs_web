@@ -2,6 +2,7 @@
 import { bindEntry } from "./entryBinding"
 import { gainedTrashTriggers } from "./gainedTriggers"
 import { checkSummonEffectLifeToll } from "./lifeToll"
+import { stampSummonEffect } from "./summonEffectTakeover"
 import { levelStillMet } from "./levelRecheck"
 //
 // EffectModules.ts が4640行まで肥大化し、読み書き（とくにサブエージェントへの委譲）の
@@ -34,6 +35,7 @@ import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, waitingEv
 // 外部から EffectModules 経由で import している箇所を壊さないため、再エクスポートで名前を残す
 import type { KeywordInfo } from "../../../shared/rules"
 import type { Keyword } from "../types/keyword"
+import type { SummonEffectRef } from "../types/summonEffectRef"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { instStaticKidoColors, kidoActionColors } from "../../../shared/rules/keywordState"
 import { grantReaches } from "../../../shared/rules/lend"
@@ -175,7 +177,9 @@ export function fireSummonTrigger(
     paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C。IfCond が読む）
     paidOriginalCost?: boolean, // 軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01。Q6084）
     skipLifeToll = false,
+    takeover?: SummonEffectRef, // 相手から引き取った効果を、この個体の召喚時効果として発揮する（P17-17）
 ): void {
+    if (takeover !== undefined) onlyEffectIds = [takeover.effectId]
     // globalConstraint "noSummonTriggerByCost"（BS08共鳴する音叉の塔）：コストが低いスピリットの
     // 『このスピリットの召喚時』効果は発揮されない
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、この封じにも掛からない（Q19757・Q19758）
@@ -186,7 +190,7 @@ export function fireSummonTrigger(
     }
     // globalConstraint "lifeToll"（gate:"summonEffect"：BS42-003・BS42-009）：
     // 発揮できる『このスピリット/ブレイヴの召喚時』効果があるときだけ、ライフをボイドに置くか確認する
-    if (!skipLifeToll && !rewrites.summonToAttack && hasActiveOnSummonTrigger(state, owner, selfInstance, onlyEffectIds, byBurst)) {
+    if (!skipLifeToll && !rewrites.summonToAttack && hasActiveOnSummonTrigger(state, owner, selfInstance, onlyEffectIds, byBurst, takeover)) {
         const resumeAction: EffectAction = {
             type: "summonEffectLifeTollResume",
             instanceId: selfInstance.instanceId,
@@ -195,6 +199,7 @@ export function fireSummonTrigger(
             ...(byBurst ? { byBurst: true as const } : {}),
             ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
             ...(paidOriginalCost ? { paidOriginalCost: true as const } : {}),
+            ...(takeover !== undefined ? { takeover } : {}),
         }
         const gate = checkSummonEffectLifeToll(state, owner, selfInstance, false, resumeAction)
         if (gate !== "proceed") return
@@ -202,7 +207,7 @@ export function fireSummonTrigger(
     // 召喚時効果の中で別のスピリットが召喚されたら積み重ねる。選択待ちで止まったら、handleAction の事後フックが内側から順に閉じる
     ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: currentLevel(selfInstance).level, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance) })
     state.resolvingSummonTriggerPid = owner
-    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, undefined, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost)
+    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, takeover, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost)
     if (!state.pendingChoice) {
         delete state.resolvingSummonTriggerPid
         finishSummonEffect(state)
@@ -216,12 +221,13 @@ function hasActiveOnSummonTrigger(
     inst: CardInstance,
     onlyEffectIds?: string[],
     byBurst?: boolean,
+    asCard?: SummonEffectRef,
 ): boolean {
     if (instEffectsSuppressed(inst) || instNonContinuousEffectsSuppressed(inst) || nexusEffectsStopped(state, owner, inst)) return false
-    const level = currentLevel(inst).level
+    const level = asCard?.level ?? currentLevel(inst).level
     const rewrites = headingRewritesOn(state, owner, inst)
     const side = sideOf("onSummon", undefined)
-    const ownHit = getCard(inst.cardId).effects.some((effect) => {
+    const ownHit = getCard(asCard?.cardId ?? inst.cardId).effects.some((effect) => {
         if (effect.kind !== "triggered") return false
         if (!firesAt(effect, "onSummon", side, rewrites)) return false
         if (onlyEffectIds !== undefined && !onlyEffectIds.includes(effect.id)) return false
@@ -417,7 +423,8 @@ export function fireTrigger(
     // 合体スピリット＝ホスト側の個体を指す（refresh{target:"self"}・selfBuff などが正しく当たる）。
     // レベル判定だけはブレイヴ側の合体状態のレベル表を引く必要があるので、発生源を持ち回る
     if (event === "onAttack" || (event === "onBlock" && (rewrites.attackToBlock || rewrites.combinedAttackToBlock))) delete selfInstance.combinedAttackRepeated
-    const entries: { effect: EffectDef; src: CardInstance; gainId?: string }[] = [
+    // cardId：src のカードに無いエントリを借りているときの、エントリの載っているカード
+    const entries: { effect: EffectDef; src: CardInstance; cardId?: string; gainId?: string }[] = [
         ...card.effects.map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance })),
         ...(asCard !== undefined || onlyEffectIds !== undefined ? [] : gainedTrashTriggers(state, owner, selfInstance, event, level)),
         ...(asCard !== undefined ? [] : [
@@ -428,7 +435,7 @@ export function fireTrigger(
         ),
         // このバトルの間与えられた別カードのエントリ（イリテバンが借りた結果連動型）。「このスピリット」は借りた側（#505）
         ...(asCard !== undefined ? [] : timed).flatMap((c) =>
-            c.type === "grantEntry" && "cardId" in c ? getCard(c.cardId).effects.filter((e) => e.id === c.effectId).map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance })) : [],
+            c.type === "grantEntry" && "cardId" in c ? getCard(c.cardId).effects.filter((e) => e.id === c.effectId).map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance, cardId: c.cardId })) : [],
         ),
     ]
     const isOpponentLeaveTrigger = (effect: Extract<EffectDef, { kind: "triggered" }>): boolean => {
@@ -448,7 +455,12 @@ export function fireTrigger(
     const markOnKourinFired = (): void => {
         if (event === "onKourin") selfInstance.onKourinFiredTurn = state.turn
     }
-    const resolveEntry = (entry: { effect: EffectDef; src: CardInstance }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
+    // 『召喚時』の発揮には、どの効果かを載せる（相手が引き取れる。P17-17）。『アタック時』として発揮するときは対象外（Q18046）
+    const withSummonEffect = (a: EffectAction, entry: { effect: EffectDef; src: CardInstance; cardId?: string }): EffectAction =>
+        event !== "onSummon" || asAttackEffect === true
+            ? a
+            : stampSummonEffect(a, { cardId: entry.cardId ?? asCard?.cardId ?? entry.src.cardId, effectId: entry.effect.id, level: entry.src === selfInstance ? level : currentLevel(entry.src).level })
+    const resolveEntry = (entry: { effect: EffectDef; src: CardInstance; cardId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
         // 相手による消滅/破壊時効果を発揮し始める入口で1回だけ印を付ける（SD34-011 Lv2・Q24203）
         markOpponentLeaveFired(effect)
@@ -471,7 +483,7 @@ export function fireTrigger(
         }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
-                return wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance)
+                return withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
             }
             // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
             // interactiveTargets=false（テスト）では従来どおり常に発動する
@@ -508,7 +520,7 @@ export function fireTrigger(
     // 後で解決するエントリのフレーム。並べ替えの列（collect）と、選択待ちで中断した残り（下のループ）の両方がこれを使う
     // （#437 F3：以前は残りを効果の中身だけのフレームで積み、発動確認・誰の効果か・対象・ターン1回の記録・対象の付け替えが落ちた）。
     // 「ターンに1回」はフレームを作る時点で消費済みにする（run 経由の markOnceUsed は冪等。断った／不発なら pay の onceRevert が戻す）
-    const entryFrame = (entry: { effect: EffectDef; src: CardInstance; gainId?: string }): ResumeFrame => {
+    const entryFrame = (entry: { effect: EffectDef; src: CardInstance; cardId?: string; gainId?: string }): ResumeFrame => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
         const onceTarget = entry.src.lentImajinHostId !== undefined ? selfInstance : entry.src
         markOpponentLeaveFired(effect)
@@ -520,7 +532,7 @@ export function fireTrigger(
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
-        const raw = wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance)
+        const raw = withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,

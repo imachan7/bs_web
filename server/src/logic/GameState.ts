@@ -411,17 +411,20 @@ export function takeMutationAfterSuspend(): string[] {
 // 1回の中断では内側の層から外側の層へ順に積まれ、正しい実行順は
 // 「内側 → 外側 → それ以前の中断の古いフレーム」であるため。RESUME_STACK.md §3
 export function pushResumeFrames(state: GameState, frames: ResumeFrame[]): void {
+    for (const frame of frames) state.resumeStack.splice(state.resumeInsertAt++, 0, stampResumeFrame(state, frame))
+}
+
+// フレームに、いま解決中の効果の情報（バースト・効果 id・待機の出来事など）を写す。スタックでなく選択待ちに持たせるフレームも、これを通す
+export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFrame {
     const burst = state.currentEffectSource
-    for (const frame of frames) {
-        const f = frame.kind === "action" && frame.burst === undefined && burst?.burst && burst.cardId !== undefined ? { ...frame, burst: { pid: burst.pid, cardId: burst.cardId } } : frame
-        const g0 = f.kind === "action" && f.waitingEvent === undefined && state.waitingEvent !== undefined ? { ...f, waitingEvent: state.waitingEvent } : f
-        const g1 = g0.kind === "action" && g0.effectId === undefined && burst?.effectId !== undefined ? { ...g0, effectId: burst.effectId } : g0
-        const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
-        const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
-        const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
-        const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
-        state.resumeStack.splice(state.resumeInsertAt++, 0, keepSlotOnFrame(state, g))
-    }
+    const f = frame.kind === "action" && frame.burst === undefined && burst?.burst && burst.cardId !== undefined ? { ...frame, burst: { pid: burst.pid, cardId: burst.cardId } } : frame
+    const g0 = f.kind === "action" && f.waitingEvent === undefined && state.waitingEvent !== undefined ? { ...f, waitingEvent: state.waitingEvent } : f
+    const g1 = g0.kind === "action" && g0.effectId === undefined && burst?.effectId !== undefined ? { ...g0, effectId: burst.effectId } : g0
+    const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
+    const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
+    const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
+    const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
+    return keepSlotOnFrame(state, g)
 }
 
 // 同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
@@ -1282,6 +1285,7 @@ function isHiddenOriginChoice(pc: PendingChoice): boolean {
         pc.kagemusha !== undefined ||
         pc.magicEntryChoice !== undefined ||
         pc.provocationUse !== undefined ||
+        pc.summonTakeover !== undefined ||
         (pc.handFreeSummon !== undefined && pc.handFreeSummon.zone !== "trash") ||
         (pc.sokuFreeChoice !== undefined && !pc.sokuFreeChoice.fromTegamoto) ||
         (pc.magicFreeChoice !== undefined && !pc.magicFreeChoice.fromTegamoto)

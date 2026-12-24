@@ -80,6 +80,7 @@ import { newRecordScope } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
+import { applySummonEffectTakeover } from "./summonEffectTakeover"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）
@@ -408,6 +409,17 @@ function resolveChoiceInner(
         }
         const error = doPlayerSummonAction(state, pending.pid, { ...resume, lifeTollPaid: true })
         if (error) return error
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 相手の『召喚時』効果を引き取るかの確認（P17-17）。断ったことはログに出さない（手札にあることが相手に知れるため）
+    if (pending.summonTakeover) {
+        if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+        const { cardId, ref, original } = pending.summonTakeover
+        state.pendingChoice = null
+        if (option !== undefined) applySummonEffectTakeover(state, pending.pid, cardId, ref)
+        else runActionFrame(state, pending.pid, original)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
