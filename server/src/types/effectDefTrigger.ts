@@ -706,6 +706,13 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "kourinFromHandOnEvent" // 『相手のエンドステップ』に、自分のスピリットに《煌臨》で重ねられる（BSC30-X03-2。Q12157・Q12160。ステップ開始時点で手札にあるものだけ列に並ぶ）
+          levels: null
+          event: "opponentEndStep"
+          mode: KourinMode
+      }
+    | {
+          id: string
           kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：相手の効果でスピリットが召喚されたとき、コストを支払わずに使用できる（BS43-090-1。召喚された側の『召喚時』と同じ列。Q25554）
           levels: null
           event: "opponentEffectSpiritSummoned"
@@ -905,6 +912,7 @@ export type EffectDefTrigger =
               exhaustOwnSameFamilyOne?: true // このスピリット自身の系統と一致する、自身以外の持ち主のフィールドの回復状態スピリット1体
               opponentLifeOneToTrash?: true // 相手のライフが0なら不発。結果0になれば持ち主の勝利が決まる
               discardOwnBurst?: true // 自分のバースト1つを破棄することがコスト
+              discardOpponentBurst?: true // 相手のバースト1つを破棄することがコスト（破棄できないバーストなら払えない。BSC30-012）
               discardUnderOne?: true // このスピリットの下のカード1枚を破棄することがコスト（BS19-X02）。無ければ不発
               moveKourinOrigin?: MoveKourinOriginFromOriginAction // 煌臨元カードを動かすことがコスト（N1。BS40-CP04等 dest:trash／SD38-006 dest:hand。host:"eventTarget" は破壊される個体）
               trashCardsToHand?: { pick: CardPick; count: "all"; min: number } | { pick: CardPick; count: number } // 自分のトラッシュにある pick に合うカードを手札に戻すことがコスト（count:"all" はすべて戻す PX14-05、数値は枚数指定 BS41-018。候補が足りなければ不発）
@@ -1090,7 +1098,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "exhaustOwnOne", "exhaustOpponentOne", "returnOpponentOne", "destroyOwnNexusOne", "ownLifeOneToVoid",
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
-    "discardOwnBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
+    "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
     "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "revealHandCard", "summonBraveFromHand",
     "kourinStack", "drawOwn",
 ] as const

@@ -535,6 +535,7 @@
         "optional": true,
         "action": {
           "type": "pay",
+          "limitByKeyword": "chokyoshu",
           "cost": {
             "type": "exhaust",
             "side": "own",

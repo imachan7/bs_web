@@ -132,6 +132,7 @@ export type GlobalConstraintDef =
     | { type: "opponentKyokaSuppressed" } // 発生源の持ち主の相手のスピリット（合体中のブレイヴ含む）の【強化】は数えない（kyokaBonus が読む）
     | { type: "opponentCantReturnFromTrashToHand" } // 発生源の持ち主から見た相手は、トラッシュからカードを手札に戻せない（noTrashRecovery〈両陣営〉の片側版）。トラッシュ→手札の経路の各ハンドラ冒頭が共通ヘルパーで一括して弾く
     | { type: "noBurstActivation" } // 発生源の持ち主の**相手**は、条件を問わずバーストを発動できない（セットされたまま残る。playerRule の noBurstActivation の継続版。BSC20-009-e2）
+    | { type: "burstFaceUp"; side: "opponent" } // side のバーストは表向きで公開し続ける（side は発生源の持ち主から見た陣営。判定は GameState.burstRevealedOf。BSC30-012・Q12131〜Q12134）
     | { type: "noBurstActivationByEvent"; events: BurstEvent[]; whileOwnAttackerFamily?: FamilyFilter; destroyedMaxBp?: number; bothSides?: true } // 発生源の持ち主の**相手**は、バースト条件が events のいずれかのバーストを**発動できない**（セットされたまま残る。noBurstEffectForPid は発動が成立して解決だけ飛ぶ別物）。whileOwnAttackerFamily＝発生源の持ち主のその系統のスピリットがアタックしている間だけ。ownSpiritDestroyed は byOpponentEffectOnly の有無を区別しない（現行データのバーストは全部「相手による」。2026-10-23）。destroyedMaxBp＝破壊されたスピリットの破壊時のBPがこの値以下の出来事だけに効く（Q4623。BPが運ばれていない出来事には効かない）。bothSides＝「お互いは発動できない」の読みで、発生源の持ち主自身のバーストも同じ条件で止める（BS24-003。2026-11-23 表）
     | { type: "coreIntakeSelfOnly" } // 発生源自身には、発生源自身の効果以外ではコアを置けない（配置時を含む。coreIntake.ts の coreIntakeRefused。BS23-072）
     | { type: "onstageReturnSubstitute"; restTarget?: "self" | "subject" } // 発生源の持ち主のスピリットが【オンステージ】を発揮したとき、疲労させることで、デッキの下に戻す処理を「戻したものとして扱う」に代える（実際には戻さず残す。restTarget 省略／"self"＝発生源自身を疲労、BSC18-039-1。"subject"＝オンステージしたスピリット自身を疲労し発生源の疲労状態は問わない、BSC23-X02-2。判定は shared/rules/onstage.ts、処理は server/src/logic/keywords/onstage.ts）
