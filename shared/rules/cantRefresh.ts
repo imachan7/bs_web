@@ -31,8 +31,19 @@ export function refreshBlockedByRule(board: Board, ownerPid: PlayerId, inst: Car
         if (effect.turn === "opponent" && board.turnPlayer === sourcePid) return false
         return pathAndInstMatch(c, board, ownerPid, inst, path)
     })
-    // このターンの間・次の相手リフレッシュステップ終了まで・次の相手アタックステップまで、個体に付いた「回復できない」。until:"nextRefresh" の記録はリフレッシュステップ専用なので含めない
-    const onInst = timedRecordsOn(board, inst, false, (r) => (r.until === "turn" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep") && r.content.some((c) => c.type === "cantRefresh")).some((r) =>
+    // このターンの間・ゲーム中・次の相手リフレッシュステップ終了まで・次の相手アタックステップまで、個体に付いた「回復できない」。
+    // until:"nextRefresh" の記録はリフレッシュステップ専用なので含めない。until:"game" は耐性（【超装甲：緑】等）を得ている間は効かない（Q18076）
+    const onInst = timedRecordsOn(board, inst, false, (r) =>
+        (r.until === "turn" || r.until === "game" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep") &&
+        r.content.some((c) => c.type === "cantRefresh") &&
+        (r.until !== "game" || boardResistanceAgainst(board, ownerPid, inst, {
+            op: "other",
+            scope: "area",
+            actorPid: r.ownerPid,
+            ...(r.sourceType !== undefined ? { sourceType: r.sourceType } : {}),
+            ...(r.sourceColors !== undefined ? { sourceColors: r.sourceColors } : {}),
+        }) === null),
+    ).some((r) =>
         r.content.some((c) => c.type === "cantRefresh" && pathAndInstMatch(c, board, ownerPid, inst, path)),
     )
     return fromField || onInst || timedPlayerRules(board, ownerPid).some((r) => r.type === "cantRefresh" && pathAndInstMatch(r, board, ownerPid, inst, path))
