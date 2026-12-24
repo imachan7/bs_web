@@ -19,7 +19,7 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 
@@ -810,9 +810,9 @@ export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { f
         // 待機状態も数える／色とシンボルを無いものとして扱う個体は飛ばす／固定・合体ブレイヴ・追加・失うを反映する／
         // 「◯色としても扱う」で得た色は、そのシンボルの色としても数える（元の色も残る）
         if (inst.colorless) continue
-        const symbols = instanceSymbolColors(inst)
-        if (symbols.length === 0) continue
-        for (const sym of symbols) colors.add(sym)
+        const units = instanceSymbolUnits(inst)
+        if (units.length === 0) continue
+        for (const unit of units) for (const sym of unit) colors.add(sym)
         if (symbolAs && matchesFamilyFilter(board, pid, inst, symbolAs.family)) colors.add(symbolAs.color)
         for (const c of grantedColorsOf(inst)) colors.add(c)
     }
