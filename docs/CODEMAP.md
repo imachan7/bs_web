@@ -4033,6 +4033,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activePhaseRibbonTimer`（const）
 - `activeKeywordBannerTimer`（const）
 
+## public/src/ui/vfx/keywordSource.ts
+
+- `keywordSourceName`（fn）：ログの文から、キーワードの演出に出すカード名を取り出す。
+
 ## public/src/ui/vfx/keywords.ts
 
 - `detectKeywordFromText`（fn）：4. キーワード効果ごとの専用演出（激突・神速・暴風・呪撃・粉砕・覚醒・聖命・強襲・装甲・氷壁・光芒 等）
