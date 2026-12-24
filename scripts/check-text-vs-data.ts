@@ -348,7 +348,7 @@ const RULES: RuleDef[] = [
                 }
                 if (wantsDraw && !drawCoveredByLifeReplace && e.kind !== "lifeDamageReplace") {
                     const draws = collectNodes(e, (n) => n.type === "draw")
-                    if (draws.length > 0 && draws.every((d) => d.optional !== true) && !hasKeyVal(e, "type", "pay")) {
+                    if (draws.length > 0 && draws.every((d) => d.optional !== true && d.upTo !== true) && !hasKeyVal(e, "type", "pay")) {
                         return { entryId: e.id, detail: `draw に optional:true が無い` }
                     }
                 }
