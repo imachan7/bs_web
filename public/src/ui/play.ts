@@ -1,6 +1,6 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import { battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import { accelOf, battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { handUsageOptions, handUseDenialReason, tegamotoUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
@@ -572,9 +572,11 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
     const cardId = view.players[view.you].hand?.[handIndex]
     if (cardId === undefined) return
     const card = master(cardId)
-    const effect = card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
+    const effect =
+        accelOf(view, view.you, cardId, "hand").find((e) => e.id === effectId) ??
+        card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (effect && effect.kind === "handActivated" && "pay" in effect.cost) {
-        const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card)
+        const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card, "hand")
         ui.targeting = null
         ui.awakenTarget = null
         ui.battleSwapSummon = null
@@ -591,6 +593,30 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
         return
     }
     send({ type: "useHandAbility", handIndex, effectId })
+}
+
+// トラッシュから直接使う【アクセル】（BS42-XX01-1）。手札の onHandAbilityClick と同じ支払いUIへ入る
+export function onTrashAccelClick(trashIndex: number, effectId: string): void {
+    if (!view) return
+    const cardId = view.players[view.you].trashCards[trashIndex]
+    if (cardId === undefined) return
+    const card = master(cardId)
+    const effect = accelOf(view, view.you, cardId, "trash").find((e) => e.id === effectId)
+    if (!effect || !("pay" in effect.cost)) return
+    const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card, "trash")
+    ui.targeting = null
+    ui.awakenTarget = null
+    ui.battleSwapSummon = null
+    ui.braveSummonSelect = null
+    ui.altSummonSelect = null
+    ui.exReductionSelect = null
+    ui.soulCoreOnlySelect = null
+    ui.magicConfirm = null
+    ui.soulSwapSelect = null
+    ui.combineBrave = null
+    ui.paying = { handIndex: trashIndex, fromTrash: true, forHandAbility: { effectId, need: cost }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+    initStagedPay(view, ui.paying, { forceCostStage: true })
+    rerender()
 }
 
 // 手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作

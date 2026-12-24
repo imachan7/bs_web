@@ -1,0 +1,57 @@
+// 手札（XX01 はトラッシュ）から使う効果（【アクセル】・【チェンジ】・破棄して使う効果）が使えるかの判定
+import { isChangeEntry } from "../../../shared/rules/targetFilter"
+import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
+import type { GameState, PaySource, PlayerId } from "../type"
+import { getCard } from "./GameState"
+import { accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { handAbilityEffectiveCost } from "../../../shared/cost"
+import { handAbilityTimingError } from "../../../shared/magicTiming"
+import { validatePaySources } from "./RuleValidator"
+
+// 手札から使う効果（kind:"handActivated"）の検証。タイミング判定は shared/magicTiming.ts の handAbilityTimingError を画面と共有する
+export function validateUseHandAbility(
+    state: GameState,
+    pid: PlayerId,
+    handIndex: number,
+    effectId: string,
+    paySources?: PaySource[],
+    paySoulCoreFromReserve?: boolean,
+    fromTrash?: boolean,
+): string | null {
+    const player = state.players[pid]
+    const zone = fromTrash ? "trash" : "hand"
+    const cardId = fromTrash ? player.trashCards[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : "手札にカードがありません"
+    if (!fromTrash) {
+        const banned = handCardBanned(state, pid, cardId)
+        if (banned) return banned
+    }
+    const card = getCard(cardId)
+    const accelDenial = handAccelUseDenial(state, pid, card, zone)
+    if (accelDenial) return accelDenial
+    const effect =
+        accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
+        (!fromTrash && !zoneSpiritEffectsDisabled(state, cardId)
+            ? card.effects.find((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId)
+            : undefined)
+    if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
+    if (effect.phase !== undefined && state.phase !== effect.phase) return "このステップでは使用できません"
+    if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) return "このターンでは使用できません"
+    if (effect.timing !== "flash" && effect.timing !== "main" && effect.timing !== "onOpponentMagicUse") {
+        const exhaustive: never = effect.timing
+        throw new Error(`未対応の handActivated timing: ${String(exhaustive)}`)
+    }
+    // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
+    const timingError = handAbilityTimingError(state, pid, effect.timing, card.type, cardId)
+    if (timingError) return timingError
+    if ("discardSelf" in effect.cost) return canDiscardHand(state, pid) ? null : "手札を破棄できません"
+    if ("pay" in effect.cost) {
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone)
+        const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
+        // 【チェンジ】は【アクセル】ではないので、使用の代価は掛からない（CB04 Q13063）
+        if (isChangeEntry(effect)) return payError
+        return accelUseTaxDenial(state, pid, !fromTrash) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
+    }
+    const exhaustive: never = effect.cost
+    throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
+}

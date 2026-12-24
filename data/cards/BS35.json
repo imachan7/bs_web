@@ -6315,7 +6315,9 @@
         "phase": "attack",
         "turn": "own",
         "constraint": {
-          "type": "opponentLifeDamageToVoid"
+          "type": "opponentLifeDamageToVoid",
+          "dest": "void",
+          "whileAttacking": false
         }
       }
     ]

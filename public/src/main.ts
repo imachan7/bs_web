@@ -11,6 +11,7 @@ import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining, payingStageNeeds } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
 import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates, imajinDualSwapHosts, canSwapImajinSlot } from "../../shared/rules"
+import { trashAccelOptions } from "../../shared/rules/handUsage"
 import { magicUseTiming } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
@@ -20,7 +21,7 @@ import { assetUrl } from "./assetUrl"
 import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
@@ -276,12 +277,17 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
     }
     const summonableSet = tab === "mine" && view.trashSummonable ? new Set(view.trashSummonable) : null
     const firstSummonableIndex = new Map<string, number>()
+    const firstAccelUsable = new Map<string, { idx: number; effectId: string; label: string }>()
     
     const groupedTrash = new Map<string, number>()
     trash.forEach((cardId, idx) => {
         groupedTrash.set(cardId, (groupedTrash.get(cardId) || 0) + 1)
         if (summonableSet?.has(idx) && !firstSummonableIndex.has(cardId)) {
             firstSummonableIndex.set(cardId, idx)
+        }
+        if (tab === "mine" && !firstAccelUsable.has(cardId)) {
+            const opt = trashAccelOptions(view, view.you, idx).find((o) => o.usable || o.usableField)
+            if (opt) firstAccelUsable.set(cardId, { idx, effectId: opt.effectId, label: opt.label })
         }
     })
     
@@ -292,7 +298,8 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
         const el = document.createElement("div")
         el.className = "card"
         const summonIdx = firstSummonableIndex.get(cardId)
-        if (summonIdx !== undefined) el.classList.add("usable")
+        const accelOpt = firstAccelUsable.get(cardId)
+        if (summonIdx !== undefined || accelOpt !== undefined) el.classList.add("usable")
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")
@@ -320,6 +327,15 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
             btn.className = "trash-summon-btn"
             btn.dataset.trashSummon = String(summonIdx)
             btn.textContent = "召喚"
+            item.appendChild(btn)
+        }
+        if (accelOpt !== undefined) {
+            const btn = document.createElement("button")
+            btn.type = "button"
+            btn.className = "trash-summon-btn"
+            btn.dataset.trashAccel = String(accelOpt.idx)
+            btn.dataset.trashAccelEffectId = accelOpt.effectId
+            btn.textContent = accelOpt.label
             item.appendChild(btn)
         }
         nextTrash.appendChild(item)
@@ -1778,6 +1794,15 @@ async function init(): Promise<void> {
         byId("trash-panel").classList.add("hidden")
     })
     byId("trash-content").addEventListener("click", (e) => {
+        const accelBtn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-trash-accel]")
+        if (accelBtn) {
+            const idx = Number(accelBtn.dataset.trashAccel)
+            const effectId = accelBtn.dataset.trashAccelEffectId
+            if (!Number.isInteger(idx) || !effectId) return
+            byId("trash-panel").classList.add("hidden")
+            onTrashAccelClick(idx, effectId)
+            return
+        }
         const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-trash-summon]")
         if (!btn) return
         const idx = Number(btn.dataset.trashSummon)

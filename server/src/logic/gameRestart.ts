@@ -64,6 +64,7 @@ export function restartGame(state: GameState): void {
     }
 
     state.battle = null
+    state.swappedStepsPid = null
     state.timedEffects = []
     state.endStepLocks = []
     delete state.turnEndActions
@@ -71,7 +72,7 @@ export function restartGame(state: GameState): void {
     delete state.endAttackStepCondCheck
     delete state.consecutiveAttackPending
     for (const k of [
-        "extraStepAfterAttackUsed", "extraMainStep", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
+        "extraStepAfterAttackUsed", "extraMainStep", "gx08ExtraMain", "inExtraAttackStep", "afterAttackResumeMain", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "endTurnPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid",
         "magicIdsUsedThisTurn", "summonsThisTurn", "kourinsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
         "ownSpiritDestroyedByBattleThisTurn", "spiritVanishedThisTurn", "oppSpiritRemovedByEffectThisTurn",
