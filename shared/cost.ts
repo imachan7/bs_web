@@ -16,6 +16,7 @@ import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { matchesPick } from "./rules/cardPick"
+import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
 import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
@@ -866,8 +867,10 @@ export function selfCostAsValue(
     if ((zone === "hand" || zone === "trash") && zoneSpiritEffectsDisabled(board, cardData.cardId)) return undefined
     for (const effect of cardData.effects) {
         if (effect.kind !== "selfCostAs") continue
+        const v = resolveSelfCostAs(board, pid, effect)
+        if (v === undefined) continue
         noteCoverage(effect, "selfCostAs")
-        if (effect.counter === "ownLife") return board.players[pid].life
+        return v
     }
     return undefined
 }

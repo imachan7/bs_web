@@ -68,6 +68,7 @@ import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
+import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
@@ -388,6 +389,22 @@ function resolveChoiceInner(
             }
         }
         state.battle.designatedBlockerIds = picked
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // globalConstraint "lifeToll"（gate:"summon"：SD40-001）の支払い確認待ち。
+    // 承諾なら lifeTollPaid:true を付けて同じ召喚操作をやり直し、辞退なら手札に残したまま終了
+    if (pending.summonLifeTollConfirm) {
+        if (option === undefined || !pending.options?.includes(option)) return "選択できない選択肢です"
+        const resume = pending.summonLifeTollConfirm.resume
+        state.pendingChoice = null
+        if (option !== LIFE_TOLL_OPT_PAY) {
+            log(state, `${state.players[pending.pid].name}はライフのコアをボイドに置かなかったため召喚しなかった。`)
+            return finishChoiceResolution(state, pending.pid)
+        }
+        const error = doPlayerSummonAction(state, pending.pid, { ...resume, lifeTollPaid: true })
+        if (error) return error
+        if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
 

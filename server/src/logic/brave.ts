@@ -307,8 +307,12 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
     for (const { host, brave } of passed) {
         // [ソウルコア]が置かれていたかは参照を切る前に控える（ホスト経由の解決が要る。BS31-021-1 と同じ控え）
         const soulCoreAtLeave = instanceHasSoulCore(state, brave)
-        host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-        if (host.braveRefs.length === 0) delete host.braveRefs
+        // 左右合体中の異魔神ブレイヴは両側のホストから参照を外す（片側だけだと残りのホストに壊れた参照が残る）
+        for (const h of battlers(player)) {
+            if (!(h.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) continue
+            h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+            if (h.braveRefs.length === 0) delete h.braveRefs
+        }
         delete brave.braveCombined
         // 効果の中なら、列と確定は効果の出口（derivedSettle）。待機に入れる（スピリットとの参照・合体の印は今切る）
         const effectId = context?.effectId ?? state.currentEffectSource?.effectId

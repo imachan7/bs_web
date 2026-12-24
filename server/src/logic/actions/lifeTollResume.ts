@@ -1,0 +1,67 @@
+// 内部専用 summonEffectLifeTollResume / nexusDeployLifeTollResume：
+// globalConstraint "lifeToll"（gate:"summonEffect"：BS42-003・BS42-009）の確認待ち・支払い後再開
+import type { ActionHandler, ActionRegistry } from "./types"
+import { lifeTollRequirementsForSummonEffect } from "../../../../shared/rules/lifeToll"
+import { LIFE_TOLL_OPT_PAY, payLifeTolls } from "../lifeToll"
+import { findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
+import { fireSummonTrigger } from "../triggers"
+import { fireNexusDeployed, notifyNexusDeployed } from "../fieldEventTriggers"
+
+const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResume"> = (ctx, action) => {
+    const { state, owner, chosenOption } = ctx
+    const inst = findInstanceAnywhere(state, action.instanceId)
+    if (!inst) return
+    if (action.paid !== true) {
+        if (chosenOption !== LIFE_TOLL_OPT_PAY) {
+            log(state, `${getCard(inst.cardId).name}：ライフのコアをボイドに置かなかったため召喚時効果は発揮されなかった。`)
+            return
+        }
+        const reqs = lifeTollRequirementsForSummonEffect(state, owner, inst, false)
+        const ok = payLifeTolls(state, owner, reqs)
+        if (!ok) return
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: owner, action: { ...action, paid: true } }])
+            return
+        }
+    }
+    fireSummonTrigger(
+        state,
+        owner,
+        inst,
+        action.byFushi === true,
+        action.onlyEffectIds,
+        action.byBurst === true,
+        action.paidWithSoulCore,
+        action.paidOriginalCost,
+        true,
+    )
+}
+
+const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume"> = (ctx, action) => {
+    const { state, owner, chosenOption } = ctx
+    const inst = state.players[owner].field.nexuses.find((n) => n.instanceId === action.instanceId)
+    if (!inst) {
+        notifyNexusDeployed(state, owner)
+        return
+    }
+    if (action.paid !== true) {
+        if (chosenOption !== LIFE_TOLL_OPT_PAY) {
+            log(state, `${getCard(inst.cardId).name}：ライフのコアをボイドに置かなかったため配置時効果は発揮されなかった。`)
+            notifyNexusDeployed(state, owner)
+            return
+        }
+        const reqs = lifeTollRequirementsForSummonEffect(state, owner, inst, true)
+        const ok = payLifeTolls(state, owner, reqs)
+        if (!ok) return
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: owner, action: { ...action, paid: true } }])
+            return
+        }
+    }
+    fireNexusDeployed(state, owner, inst, action.fromHand === true, action.paidWithSoulCore, true)
+}
+
+export default {
+    summonEffectLifeTollResume: summonEffectLifeTollResumeHandler,
+    nexusDeployLifeTollResume: nexusDeployLifeTollResumeHandler,
+} satisfies Partial<ActionRegistry>

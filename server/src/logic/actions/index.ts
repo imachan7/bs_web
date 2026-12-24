@@ -79,8 +79,10 @@ import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
 import moveCoresFromSpirit from "./moveCoresFromSpirit"
 import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
+import lifeTollResume from "./lifeTollResume"
 
 const ACTION_HANDLERS: ActionRegistry = {
+    ...lifeTollResume,
     ...battleFlow,
     ...consecutiveAttack,
     ...braveActions,
