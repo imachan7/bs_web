@@ -251,7 +251,7 @@ console.log("=== 4. BS42-034（e1 バースト【旋風：2】＋召喚 / e2 Lv2
     placeBurst(s, "p1", C034)
     s.players.p2.hand = [DOUBLE_DRAW]
     assert(handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "main" }) === null, "相手がダブルドロー")
-    assert(opp1.heavyRested && opp2.heavyRested, "034-e1: 【旋風：2】相手2体を重疲労")
+    assert(opp1.heavyRested === true && opp2.heavyRested === true, "034-e1: 【旋風：2】相手2体を重疲労")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === C034), "034-e1: 発揮後にコストを支払わず召喚")
 
     // e2: 剣獣がアタック→相手は自分のスピリット1体を重疲労させてブロック（対話で選ぶ）
@@ -268,7 +268,7 @@ console.log("=== 4. BS42-034（e1 バースト【旋風：2】＋召喚 / e2 Lv2
     assert(s2.pendingChoice?.kind === "target", "034-e2: 重疲労させるスピリットの選択待ち")
     assert(!(s2.pendingChoice?.candidates ?? []).includes(blocker.instanceId), "034-e2: ブロックするスピリット自身は候補から除く")
     assert(handleAction(s2, "p2", { type: "resolveChoice", instanceId: toll2.instanceId }) === null, "重疲労させるスピリットを選ぶ")
-    assert(toll2.heavyRested && !toll1.heavyRested, "034-e2: 選んだスピリットが重疲労")
+    assert(toll2.heavyRested === true && !toll1.heavyRested, "034-e2: 選んだスピリットが重疲労")
     assert(s2.battle?.blockerInstanceId === blocker.instanceId, "034-e2: 払ってブロック成立")
 
     // 重疲労できるスピリットがいなければブロックできない（ブロックするスピリット自身しかいない）
@@ -293,7 +293,7 @@ console.log("=== 4. BS42-034（e1 バースト【旋風：2】＋召喚 / e2 Lv2
     assert(handleAction(s4, "p2", { type: "pass" }) === null, "パス")
     assert(handleAction(s4, "p1", { type: "pass" }) === null, "パス2")
     assert(handleAction(s4, "p2", { type: "block", instanceId: blocker4.instanceId }) !== null, "034-e2: 重疲労状態のスピリットでは払えない")
-    heavy.heavyRested = false // 疲労状態に戻すと候補になる
+    delete heavy.heavyRested // 疲労状態に戻すと候補になる
     assert(handleAction(s4, "p2", { type: "block", instanceId: blocker4.instanceId }) === null, "034-e2: 疲労状態のスピリットを重疲労させてブロックできる")
     assert(heavy.heavyRested === true, "034-e2: 疲労状態から重疲労になった")
 
