@@ -86,9 +86,10 @@ export function returnCardsToDeckWithOrder(
     chooserPid: PlayerId,
     cardIds: string[],
     top: boolean,
+    skipOrderPick?: boolean,
 ): void {
     if (cardIds.length === 0) return
-    if (cardIds.length === 1 || !state.interactiveTargets || state.winner) {
+    if (skipOrderPick || cardIds.length === 1 || !state.interactiveTargets || state.winner) {
         putCardsToDeck(state, ownerPid, cardIds, top)
         return
     }
