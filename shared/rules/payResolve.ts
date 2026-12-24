@@ -164,6 +164,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return true
         case "discard":
             if (action.from === "deck") return false
+            if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
@@ -249,6 +250,9 @@ function discardPayableShared(
     srcType: CardType | undefined,
     ctx?: PayJudgeContext,
 ): boolean {
+    if (action.side === "either") {
+        return board.players[owner].tegamoto.length + board.players[opponentOf(owner)].tegamoto.length >= action.count
+    }
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {

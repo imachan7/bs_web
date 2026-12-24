@@ -160,3 +160,5 @@ export type GlobalConstraintDef =
     | { type: "ownFlashFirst" } // 発生源の持ち主のアタックステップ中、フラッシュタイミングは発生源の持ち主（アタック側）から先に行う（BS41-X05-2。Q6635。phase:"attack"・turn:"own" で区間を絞る）
     | { type: "imajinSymbolsZero" } // お互い、異魔神ブレイヴのシンボルは0になる（BS41-081-1。isImajinBrave で判定。スピリット状態・合体中とも。合体中の異魔神は合体先スピリットが1体でもこの効果を受けないなら0にならない：Q22809・Q22810・Q22811）
     | { type: "cantSummonPick"; side: "both" | "opponent"; pick: CardPick } // side:"both"＝お互い、side:"opponent"＝相手は pick に合うカードを召喚できない（効果による召喚も含む。BS41-081-1。判定は shared/rules/summonGate.ts の summonDenial）
+    | { type: "combineBan"; scope: { brave: CardPick } | { host: "opponentSpirits" } } // 合体禁止（BS42-004-1 系統「異魔神」ブレイヴ／SD41-RVX01-1 相手スピリットすべて。新規合体はホストとブレイヴ両方が耐性を持つときだけ無視 Q6687・Q6688、既存合体はホストに耐性が無ければ分離 Q6685。判定は shared/rules/combineBan.ts）
+    | { type: "lifeToll"; gate: "summonEffect" | "summon"; count: number; pick?: CardPick; noBurst: boolean } // お互い、召喚時/配置時効果の発揮（gate:"summonEffect"）または召喚（gate:"summon"）の直前に、通常ライフのコア count 個をボイドに置かなければ発揮/召喚できない（BS42-003・BS42-009・SD40-001。noBurst 必須・既定値なし。Q6681・Q6682・Q16881・Q16882）

@@ -17,6 +17,8 @@ import { canExhaustNexus, costExhaustLocked, timedPlayerRules, trashFrozen } fro
 import { isWaiting } from "./waiting"
 import { costSpendableField } from "./coreGate"
 import { entryActive } from "./effectStop"
+import { handIgnoresBan } from "./handImmunity"
+import { lifeTollSummonDenial } from "./lifeToll"
 import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
@@ -326,15 +328,21 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
 
     // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
     for (const p of both) {
-        for (const { effect } of globalConstraintsOf(board, p, "cantSummonPick", true)) {
+        for (const { effect, inst } of globalConstraintsOf(board, p, "cantSummonPick", true)) {
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
             if (effect.constraint.side === "opponent" && p === a.pid) continue
             if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, board, a.pid)) continue
+            // 手札保護（Q6686：手札が相手の効果を受けないなら、相手の効果による手札からの召喚禁止を受けない）
+            if (handIgnoresBan(board, a.pid, a.from === "hand", p, cardDataOf(inst.cardId).type, a.cardId)) continue
             noteCoverage(effect, "globalConstraint")
             return "効果により、このカードは召喚できません"
         }
     }
+
+    // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）
+    const lifeTollDenial = lifeTollSummonDenial(board, a.pid, a.cardId, { from: a.from, cause: a.cause, effectSource })
+    if (lifeTollDenial) return lifeTollDenial
 
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
     const combinesDirectly = a.braveTargetInstanceId !== undefined || (a.mayCombine === true && card.type === "brave" && braveCombineCandidates(board, a.pid, a.cardId).length > 0)

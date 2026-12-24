@@ -7,6 +7,7 @@ import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { emitEvent, fireSummonSequence, resolveTensho } from "../EffectModules"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
+import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { createSummoned } from "../summonInstance"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askSummonCores } from "../summonCores"
@@ -201,6 +202,7 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     const placedFromField = paid?.placedFromField ?? 0
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+    if (!paySummonLifeToll(state, actorPid, cardId, { from: "revealed", cause: "effect" })) return
     paySummonConditionIgnoreByExhaust(state, actorPid, card, "revealed", summonConditionExhaustChosenId(conditionExhaustChoice))()
     payEffectUltimateSummonToll(state, actorPid, card, ultimateTollChoice)()
     const inst = createSummoned(state, actorPid, cardId, maintain, "deck", undefined, undefined, effectOwner)

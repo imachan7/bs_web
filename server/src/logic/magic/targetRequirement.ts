@@ -32,7 +32,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const dependsOnPrev = (a: EffectAction): boolean =>
             (a.type === "timedEffect" && a.target === "lastBuffed") || (a.type === "destroy" && a.filter?.maxCostAsLast === true) || (a.type === "pay" && a.then.type === "timedEffect" && a.then.target === "lastBuffed")
             // 「この効果で破壊したスピリットのコスト1につき破棄」（BS31-113）は前半で破壊できなければ0枚で何も起きない
-            || (a.type === "discard" && a.countCounter !== undefined && (a.countCounter === "lastCost" || (typeof a.countCounter === "object" && "lastCost" in a.countCounter)))
+            || (a.type === "discard" && a.side !== "either" && a.countCounter !== undefined && (a.countCounter === "lastCost" || (typeof a.countCounter === "object" && "lastCost" in a.countCounter)))
             // 直前の対象を参照する絞り込み（BS31-103-1 の同名など）は、前半が対象を取れなければ何も起きない
             || ((a.type === "if" ? a.then : a).type === "refresh" && ((a.type === "if" ? a.then : a) as Extract<EffectAction, { type: "refresh" }>).filter?.sameNameAsLastTarget === true)
         // 自分のブレイヴを破壊できなければ、後半（剣使がいれば手札に戻る）が出せても使えない（BS23-075。2026-11-08 ユーザー確認）
