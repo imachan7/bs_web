@@ -1346,7 +1346,7 @@ export function markPays(action: EffectAction, fields: { confirmed?: true; onceR
         if (v !== null && typeof v === "object") {
             const out: Record<string, unknown> = {}
             for (const [k, x] of Object.entries(v)) out[k] = walk(x)
-            if (out.type === "pay" && (out.tax === undefined || out.confirmed === true)) {
+            if (out.type === "pay" && ((out.tax === undefined && out.confirmAtResolve !== true) || out.confirmed === true)) {
                 if (!(skipRevealOpenConfirmed && (out.cost as { type?: string } | undefined)?.type === "revealOpen")) Object.assign(out, fields)
             }
             return out
@@ -1493,13 +1493,15 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             fizzle(unpaidLine(pre.reason))
             return
         }
-        // 税は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
-        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax ? { confirmed: true as const } : {}) }
+        // 税・confirmAtResolve は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
+        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve ? { confirmed: true as const } : {}) }
         const prompt = action.tax
             ? `${action.tax.source}：${action.tax.phrase}なければ、${action.tax.target}の効果を発揮できません。${action.tax.verb}ますか？`
             // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
             : action.cost.type === "revealOpen"
             ? `${sourceName}：デッキをオープンしますか？`
+            : action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all"
+            ? `${sourceName}：相手の手札をすべて破棄しますか？`
             : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)
             ? `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`

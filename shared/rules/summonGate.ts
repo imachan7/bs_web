@@ -315,6 +315,8 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
                 return card.type === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"
             }
         }
+        const timedNoFree = noFreeSummonForPidDenial(board, a.pid, card.type, isBurst)
+        if (timedNoFree !== null) return timedNoFree
     }
 
     // BS16-058サテライド・バード（ブレイヴは対象外）
@@ -472,4 +474,16 @@ export function summonZones(action: Extract<EffectAction, { type: "summon"; from
 export function summonZoneCards(board: Board, owner: PlayerId, zone: SummonZone): string[] {
     const player = board.players[owner]
     return zone === "hand" ? (player.hand ?? []) : zone === "trash" ? player.trashCards : player.tegamoto
+}
+
+// F30-2（BSC30-002-1）：期間つきの「コストを支払わずに召喚できない」（noFreeSummonForPid）の判定。
+// shared/rules/summonGate.ts と server/src/logic/summonGate.ts の両方から呼ぶ
+export function noFreeSummonForPidDenial(board: Board, pid: PlayerId, cardType: "spirit" | "brave", isBurst: boolean): string | null {
+    for (const rule of timedPlayerRules(board, pid)) {
+        if (rule.type !== "noFreeSummonForPid") continue
+        if (!rule.kinds.includes(cardType)) continue
+        if (rule.burst === "allowed" && isBurst) continue
+        return cardType === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"
+    }
+    return null
 }
