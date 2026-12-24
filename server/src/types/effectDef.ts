@@ -200,6 +200,7 @@ export type EffectDef =
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）
           window: { phase: Phase; turn: "own" | "opponent" | "both" }
+          alsoFromTegamoto?: true // 手元からでも《煌臨》できる（F-R6。BS42-013-2）
       }
     | {
           id: string

@@ -233,7 +233,7 @@ export interface UiState extends ChoiceFilterUi {
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
     combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string; selfSwapHostId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側。selfSwapHostId＝片方だけ合体中の異魔神で、自身をもう一度押すと左右入れ替えになるホスト
     // 《煌臨》の相手選択モード（KOURIN.md）：煌臨元のスピリットを選ぶ状態
-    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[] } | null
+    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[]; fromTegamoto?: true } | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）

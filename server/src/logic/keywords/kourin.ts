@@ -220,11 +220,13 @@ export function doKourin(
     handIndex: number,
     targetInstanceId: string,
     passFlash: (state: GameState, pid: PlayerId) => void,
+    from: "hand" | "tegamoto" = "hand",
 ): string | null {
-    const checked = kourinCheck(state, pid, handIndex, targetInstanceId)
+    const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from)
     if (typeof checked === "string") return checked
-    const kourinCardId = state.players[pid].hand[handIndex]!
-    const result = doKourinByMode(state, pid, kourinCardId, targetInstanceId, KOURIN_MODE_AS_PRINTED, passFlash)
+    const kourinCardId = from === "tegamoto" ? state.players[pid].tegamoto[handIndex]! : state.players[pid].hand[handIndex]!
+    const mode: KourinMode = from === "tegamoto" ? { ...KOURIN_MODE_AS_PRINTED, from: "tegamoto" } : KOURIN_MODE_AS_PRINTED
+    const result = doKourinByMode(state, pid, kourinCardId, targetInstanceId, mode, passFlash)
     return result === "failed" ? "煌臨できません" : null
 }
 
