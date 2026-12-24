@@ -2,6 +2,7 @@
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { braveKindRules } from "../../../shared/rules/braveKind"
 import { isEndStepLocked } from "../../../shared/rules/endStepLock"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { magicUseTaxDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
@@ -1717,9 +1718,9 @@ export function validateEndTurn(state: GameState, pid: PlayerId): string | null 
         return "ターンを終了できるステップではありません"
     }
     if (state.battle) return "バトルの解決中です"
-    // BS15-X04 の追加メインステップの後にアタックステップは無い
+    // BS15-X04 の追加メインステップ・第2メインステップ・入れ替わりターンのメインステップの後にアタックステップは無いため、mustAttack はターン終了を妨げない
+    if (state.phase === "main" && nextStep(state) !== "attack") return null
     if (state.extraMainStep) return null
-    // 第2メインステップの後にもアタックステップは無いため、mustAttack はターン終了を妨げない
     if (state.secondMainStep) return null
 
     // 先攻1ターン目はアタック自体が禁止のため、mustAttack はターン終了を妨げない

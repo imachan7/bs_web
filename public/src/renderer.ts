@@ -906,6 +906,8 @@ export function render(view: GameView, ui: UiState): void {
     const showEndTurn = myTurn && !view.battle && (view.phase === "main" || view.phase === "attack") && !pendingChoiceActive
     show("btn-end-turn", showEndTurn)
     const endTurnButton = $("btn-end-turn") as HTMLButtonElement
+    // 入れ替わりターンのアタックステップを終える操作は同じボタンを使い、名前だけ「メインへ」にする
+    endTurnButton.textContent = view.phase === "attack" && nextStep(view) === "main" ? "メインへ" : "ターン終了"
     endTurnButton.disabled = endTurnBlockedReason !== null
     // スマホでは理由をボタンの下に足さない（#930 レビュー。375×553 で下端が切れた）。
     // 短い理由を data 属性に入れ、表示は battle-mobile.css の :disabled::after が担う（(a) 案）。

@@ -5521,6 +5521,42 @@ const SCENES = [
       c.notes.push("対象なしマジックは光らず、押すと使えない理由が出る")
     },
   },
+  {
+    id: "swappedAttack",
+    name: "37a 【煌革命】入れ替わったターンのアタックステップ",
+    phase: "attack",
+    swapped: "me",
+    board: standby,
+    run: async (c) => {
+      const steps = [...c.A.querySelectorAll("#phase-bar .phase-step")].map((el) => el.dataset.phase)
+      const expected = ["start", "core", "draw", "attack", "main", "refresh", "end"]
+      if (steps.join(",") !== expected.join(",")) throw new Error(`ステップ表示の並びが想定外: ${steps.join(",")}`)
+      const endBtn = c.A.querySelector("#btn-end-turn")
+      if (!vis(endBtn) || endBtn.textContent.trim() !== "メインへ") {
+        throw new Error(`アタック終了ボタンの名前が想定外: ${endBtn?.textContent}`)
+      }
+      c.notes.push("ステップ表示は アタック→メイン→リフレッシュ、終了ボタンは「メインへ」")
+    },
+  },
+  {
+    id: "swappedMain",
+    name: "37b 【煌革命】入れ替わったターンのメインステップ",
+    phase: "main",
+    swapped: "me",
+    board: standby,
+    run: async (c) => {
+      const steps = [...c.A.querySelectorAll("#phase-bar .phase-step")].map((el) => el.dataset.phase)
+      const expected = ["start", "core", "draw", "attack", "main", "refresh", "end"]
+      if (steps.join(",") !== expected.join(",")) throw new Error(`ステップ表示の並びが想定外: ${steps.join(",")}`)
+      const atkBtn = c.A.querySelector("#btn-attack-phase")
+      if (vis(atkBtn)) throw new Error("入れ替わりターンのメインステップで「アタックへ」ボタンが出ている")
+      const endBtn = c.A.querySelector("#btn-end-turn")
+      if (!vis(endBtn) || endBtn.textContent.trim() !== "ターン終了") {
+        throw new Error(`メイン終了ボタンの名前が想定外: ${endBtn?.textContent}`)
+      }
+      c.notes.push("「アタックへ」ボタンは非表示、終了ボタンは「ターン終了」")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく
@@ -6250,7 +6286,7 @@ async function buildInner(scene, size, cell, head) {
     const roomId = A.contentWindow.ROOM
     if (!roomId) throw new Error("対戦が始まらない（ROOM が入らない）")
     const { me, opp, debugCards } = scene.board()
-    const mk = (a, p) => ({ turn: 3, turnPlayer: a === "me" ? p.me : p.opp, phase: scene.phase || "main", players: { [p.me]: me, [p.opp]: opp }, ...(debugCards ? { debugCards } : {}) })
+    const mk = (a, p) => ({ turn: 3, turnPlayer: a === "me" ? p.me : p.opp, phase: scene.phase || "main", ...(scene.swapped ? { swappedStepsPid: scene.swapped === "me" ? p.me : p.opp } : {}), players: { [p.me]: me, [p.opp]: opp }, ...(debugCards ? { debugCards } : {}) })
     // A が p1 か p2 かを調べる
     let r = await post(roomId, { turnPlayer: "p1", phase: "main" })
     if (!r.ok) throw new Error("setup 失敗 " + JSON.stringify(r))

@@ -272,6 +272,7 @@ export type EffectAction =
  | { type: "battleLoserCoresToVoid" } // 直前のバトルで破壊された相手のスピリット上のコアすべてを、リザーブでなく**ボイド**へ送る。破壊待機中（コアが乗ったまま）に呼ぶ前提
  | { type: "extraTurnAfterThis"; sameTurn: "once" | "stack" } // このターン終了後に、発生源の持ち主の追加ターンをもう1回行う（PlayerState.pendingExtraTurns に積み、PhaseManager.endTurn が消費）。sameTurn:"stack"＝同じターンに複数回積める（BS24-X01）／"once"＝同じターンに2回目以降は増えない（BS41-X01【連覇】・Q6626・Q6627）
  | { type: "extraTurnSteps" } // このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う（GameState.extraTurnStepsPending）。自分のターンでなければ不発
+ | { type: "swapOpponentSteps" } // 【煌革命】（BS42-X05）：次の【煌革命】までの間、相手は『リフレッシュステップ』と『アタックステップ』を入れ替えて行う（GameState.swappedStepsPid = opponentOf(owner)。Q6817・Q6818）
  | { type: "extraAttackStep" } // アタックステップとエンドステップを順番にもう1回ずつ行う（GameState.extraAttackStepPending を立てる）。既に立っていれば何もしない
  | { type: "endAttackStep"; onlyOpponentTurn?: boolean; taxNegateCheckedIds?: Runtime<string[]>} // 今行っているアタックステップの終了フラグを立てる（onlyOpponentTurn=true時は自分のターンなら発動しない）。taxNegateCheckedIds は actionTaxNegate の確認済み発生源（内部用）
  | { type: "endTurn"; onlyOpponentTurn?: true } // 今のターンを終了させる（onlyOpponentTurn=true 時は自分のターンなら発動しない。BS37-X06 維持神ヴィシューテン）。エンドステップは行わず、派生効果・宣言済みバースト・ドローステップの通常ドローを終えた地点でターンを閉じる（Q6077〜Q6079・Q6081）
