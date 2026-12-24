@@ -342,7 +342,7 @@ export function requestChoice(
     chooserPid?: PlayerId,
     // kind:"option" 限定：選択肢を −／＋ の増減表示で出す（BS10-103グロウイングソード）
     stepper?: true,
-    // kind:"target" 限定：選択待ちに追加で載せる表示用メタデータ（coreSpread の進捗表示など）
+    // 選択待ちに追加で載せる表示用メタデータ（leadOptions・coreSpread の進捗表示など）
     extra?: Partial<PendingChoice>,
 ): void {
     if (kind === "option") {
@@ -360,6 +360,7 @@ export function requestChoice(
             action,
             selfInstanceId: self ? self.instanceId : null,
             ...(stepper === true ? { stepper: true as const } : {}),
+            ...(extra ?? {}),
             ...(chooserPid !== undefined && chooserPid !== pid ? { actorPid: pid } : {}),
         })
         return
