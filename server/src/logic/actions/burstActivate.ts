@@ -128,6 +128,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
                         prompt: `${sourceName}：発動する相手のバーストを選んでください`,
                         candidates: [],
                         options: candidates.map((id) => getCard(id).name),
+                        optionCards: candidates.map((cardId) => ({ cardId, zone: "burst" as const })),
                         optional: true,
                         action,
                         selfInstanceId: self ? self.instanceId : null,

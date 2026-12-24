@@ -505,7 +505,7 @@ export function collectSummonTriggerItems(
     if (takeover !== undefined) {
         items.push({
             key: `${pid}:${inst.cardId}:takeover`,
-            label: `${player.name}の${getCard(inst.cardId).name}（引き取った『召喚時』）`,
+            label: `${player.name}の${getCard(inst.cardId).name}（無効にして発揮する『召喚時』）`,
             skip: () => !isOnFieldAnyZone(player, inst.instanceId) || inst.waiting !== undefined,
             frame: { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", triggerOnly: true, takeover, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) } },
             run: () => fireSummonTrigger(state, pid, inst, false, undefined, false, paidWithSoulCore, paidOriginalCost, false, takeover),

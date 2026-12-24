@@ -5852,9 +5852,11 @@ const SCENES = [
       await sleep(500)
       const oppTarget = c.B.querySelector("#opp-spirits .card.targetable")
       if (oppTarget) { oppTarget.click(); await sleep(600) }
-      await find(c.A, "原始鳥フェニキオスを召喚する", "#choice-options button")
-      await find(c.A, "スケル・バイパーを召喚する", "#choice-options button")
-      c.notes.push("【煌空蝉】煌臨元2枚の召喚選択表示 OK")
+      await find(c.A, "原始鳥フェニキオス", "#choice-options button")
+      await find(c.A, "スケル・バイパー", "#choice-options button")
+      const cards = [...c.A.querySelectorAll("#choice-options button.trigger-order-card")]
+      if (cards.length !== 2 || cards.some((b) => !b.querySelector(".trigger-order-text")?.textContent)) throw new Error("煌臨元カードの効果文が出ていない")
+      c.notes.push("【煌空蝉】煌臨元2枚を効果つきで選ぶ表示 OK")
     },
   },
   // BS43 u14b（X02）：ブロック追加コスト（自分のスピリットのコア2個をボイドに置く対象選択）
@@ -6039,7 +6041,7 @@ const SCENES = [
   // P17 u03（P17-17）：相手の召喚時効果に、手札からの召喚で割り込むかの確認
   {
     id: "p17SummonTakeover",
-    name: "47a P17-17 南海の守護神リンクウ（召喚して引き取りますか）",
+    name: "47a P17-17 南海の守護神リンクウ（効果を発動しますか）",
     turn: "opp",
     phase: "main",
     board: () => ({
@@ -6050,11 +6052,11 @@ const SCENES = [
       await clickSel(c.B, '#hand .card[data-card-id="BS19-014"]')
       await press(c.B, "召喚")
       await pressOpt(c.B, "召喚")
-      await find(c.A, "召喚する", "#choice-options button", 4000)
-      await find(c.A, "召喚しない", "#choice-options button")
+      await find(c.A, "発動する", "#choice-options button", 4000)
+      await find(c.A, "発動しない", "#choice-options button")
       // 召喚した側の画面に、リンクウの名前もカードも出ない
       if (c.B.body.textContent.includes("リンクウ") || c.B.querySelector('[data-card-id="P17-17"]')) throw new Error("相手の画面に手札のリンクウが見えている")
-      c.notes.push("召喚して引き取りますか（召喚する／召喚しない）OK")
+      c.notes.push("効果を発動しますか（発動する／発動しない）OK")
     },
   },
 ]
