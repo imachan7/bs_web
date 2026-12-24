@@ -422,7 +422,7 @@ function dispatchAction(
             return error
         }
         case "useHandAbility":
-            return doUseHandAbility(state, pid, action.handIndex, action.effectId, passFlashPriority, action.paySources, action.paySoulCoreFromReserve)
+            return doUseHandAbility(state, pid, action.handIndex, action.effectId, passFlashPriority, action.paySources, action.paySoulCoreFromReserve, action.fromTrash)
         case "handSwapWithField":
             return doHandSwapWithField(state, pid, action.handIndex, action.effectId, passFlashPriority, action.targetInstanceId)
         case "kourin":

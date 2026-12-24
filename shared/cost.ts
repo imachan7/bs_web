@@ -19,7 +19,7 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
@@ -545,8 +545,9 @@ export function findAccelFreeGrant(
     board: Board,
     pid: PlayerId,
     cardData: CardData,
+    zone: AccelZone = "hand",
 ): { sourceInstanceId: string; summonInsteadOfTegamoto: boolean } | null {
-    if (!cardHasAccel(cardData)) return null
+    if (zone !== "hand" || accelOf(board, pid, cardData.cardId, zone).length === 0) return null
     const player = board.players[pid]
     const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
     let fallback: { sourceInstanceId: string; summonInsteadOfTegamoto: boolean } | null = null
@@ -588,24 +589,67 @@ export function findAccelFreeGrant(
     return fallback
 }
 
-// 手札の【アクセル】の総コスト増減（kind:"accelCostMod"。BS37-077-2）。
+// accelCostMod の共通条件（cardColor・phaseTurn・heading:"attack"）
+function accelCostModMatches(
+    board: Board,
+    pid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "accelCostMod" }>,
+    level: number,
+    cardData: CardData,
+): boolean {
+    if (!entryActive(board, pid, source, effect, level)) return false
+    // 色を無いものとして扱っていても、コストの条件は印刷の色で見る（無色化は使用の効果にだけ掛かる）
+    if (effect.cardColor !== undefined && !cardData.colors.includes(effect.cardColor)) return false
+    if (effect.phaseTurn) {
+        if (board.phase !== effect.phaseTurn.phase) return false
+        if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) return false
+        if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) return false
+    }
+    if (effect.heading === "attack") {
+        const player = board.players[pid]
+        const battleTargets = source.braveCombined === true
+            ? hostsForWhileCombined(player, source, effect.whileCombined)
+            : [source]
+        if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) return false
+    }
+    return true
+}
+
+// 手札の【アクセル】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2）
+export function accelCostReplace(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    zone: AccelZone = "hand",
+): { cost: number; reduction: Color[] } | null {
+    if (zone !== "hand" || accelOf(board, pid, cardData.cardId, zone).length === 0) return null
+    const player = board.players[pid]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
+    for (const source of sources) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "accelCostMod" || effect.mode !== "replace") continue
+            if (!accelCostModMatches(board, pid, source, effect, level, cardData)) continue
+            noteCoverage(effect, "accelCostMod")
+            return { cost: effect.cost, reduction: effect.reduction }
+        }
+    }
+    return null
+}
+
+// 手札の【アクセル】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
 // heading:"attack" は発生源（合体中はホスト）がアタックしている間だけ有効
-export function accelCostModTotal(board: Board, pid: PlayerId, cardData: CardData): number {
-    if (!cardHasAccel(cardData)) return 0
+export function accelCostModTotal(board: Board, pid: PlayerId, cardData: CardData, zone: AccelZone = "hand"): number {
+    if (zone !== "hand" || accelOf(board, pid, cardData.cardId, zone).length === 0) return 0
     const player = board.players[pid]
     const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
     let total = 0
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "accelCostMod") continue
-            if (!entryActive(board, pid, source, effect, level)) continue
-            if (effect.heading === "attack") {
-                const battleTargets = source.braveCombined === true
-                    ? hostsForWhileCombined(player, source, effect.whileCombined)
-                    : [source]
-                if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) continue
-            }
+            if (effect.kind !== "accelCostMod" || effect.mode !== "delta") continue
+            if (!accelCostModMatches(board, pid, source, effect, level, cardData)) continue
             noteCoverage(effect, "accelCostMod")
             total += effect.delta
         }
@@ -1530,10 +1574,16 @@ export function handAbilityEffectiveCost(
     pay: number,
     reduction: Color[],
     cardData: CardData,
+    zone: AccelZone = "hand",
 ): number {
-    if (findAccelFreeGrant(board, pid, cardData) !== null) return 0
+    if (findAccelFreeGrant(board, pid, cardData, zone) !== null) return 0
+    const replaced = accelCostReplace(board, pid, cardData, zone)
+    if (replaced !== null) {
+        pay = replaced.cost
+        reduction = replaced.reduction
+    }
     // 総コスト決定段の増減（accelCostMod）は軽減シンボルの前に反映する（BS37-077-2）
-    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData))
+    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData, zone))
     if (reduction.length === 0) return Math.max(0, pay)
     const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData)]
     for (const color of new Set(reduction)) {

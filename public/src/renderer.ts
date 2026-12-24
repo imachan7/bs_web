@@ -3,7 +3,7 @@ import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
-import type { HandUsageOption } from "../../shared/rules/handUsage"
+import { hasUsableTrashAccel, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
 import { summonPayOffOptions } from "../../shared/summonPayOff"
@@ -18,7 +18,7 @@ import { holdDeferredStat, setDeferredStatsListener } from "./ui/deferredStats"
 import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
-import { OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, type ChoiceFilterUi } from "./ui/choiceList"
+import { isZoneCardsChoice, OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, zoneCardsForChoice, type ChoiceFilterUi } from "./ui/choiceList"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
@@ -1110,10 +1110,8 @@ export function render(view: GameView, ui: UiState): void {
             appendInlineSkip()
             show("choice-options", true)
         }
-    } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "trash" || myPendingChoice.cardZone === "tegamoto" || myPendingChoice.cardZone === "reveal" || myPendingChoice.cardZone === "deck")) {
-        const owner = view.players[myPendingChoice.cardOwner ?? view.you]
-        const zoneCards = myPendingChoice.cardZone === "tegamoto" ? owner.tegamoto : myPendingChoice.cardZone === "trash" ? owner.trashCards : myPendingChoice.cardZone === "reveal" ? (view.revealedCards?.cardIds ?? []) : null
-        renderZoneCardsChoice(choiceOptionsEl, myPendingChoice, zoneCards, makeInlineSkip(), (b, cardId) => appendTriggerOrderCard(b, { cardId }, view.you))
+    } else if (myPendingChoice && isZoneCardsChoice(myPendingChoice, view.you)) {
+        renderZoneCardsChoice(choiceOptionsEl, myPendingChoice, zoneCardsForChoice(view, myPendingChoice), makeInlineSkip(), (b, cardId) => appendTriggerOrderCard(b, { cardId }, view.you))
         show("choice-options", true)
     } else if (ui.extraDiscardPick?.optional === true) {
         renderHandPickBar(ui.extraDiscardPick.picked.length, ui.extraDiscardPick.count, choiceOptionsEl)
@@ -1555,7 +1553,7 @@ export function render(view: GameView, ui: UiState): void {
     // 自分のトラッシュのEXシンボル枚数（《継召》の素材）。黄色バッジでボタン右下に、色ごとの内訳も並べる
     const myTrashExCount = view.players[you].trashCards.filter((id) => master(id).symbolEx === true).length
     const trashBtn = $("btn-toggle-trash")
-    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0)
+    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, you))
     const exBadge = trashBtn.querySelector<HTMLDivElement>(".count-badge.ex-badge")
     if (myTrashExCount > 0) {
         const badge = exBadge ?? document.createElement("div")

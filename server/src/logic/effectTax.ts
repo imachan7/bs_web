@@ -5,6 +5,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { effectSources, timedPlayerRules } from "../../../shared/rules"
 import { checkAuraCondition } from "../../../shared/rules/bp"
 import { handImmuneFor } from "../../../shared/rules/handImmunity"
+import { hostsForWhileCombined } from "../../../shared/rules/imajin"
 import type { CardType, Color, EffectAction, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, opponentOf } from "./GameState"
 import { canPayResolve } from "./actions/pay"
@@ -16,7 +17,7 @@ type Tax = {
     sourceType?: CardType
     blocksUse?: true
 }
-type TaxOn = "magic" | "burst" | "deckMill"
+type TaxOn = "magic" | "burst" | "deckMill" | "accel"
 export type EffectTaxOpts = { fromHand?: boolean | undefined }
 
 function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTaxOpts): Tax[] {
@@ -27,18 +28,35 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
         const card = getCard(source.cardId)
         const level = currentLevel(source).level
         for (const e of card.effects) {
-            if (e.kind !== "effectTax" || e.on !== on || !entryActive(state, opp, source, e, level)) continue
+            if (e.kind !== "effectTax") continue
+            const matchesOn = e.on === on || (e.on === "magicOrAccel" && (on === "magic" || on === "accel"))
+            if (!matchesOn || !entryActive(state, opp, source, e, level)) continue
             if (e.phaseTurn) {
                 if (state.phase !== e.phaseTurn.phase) continue
                 if (e.phaseTurn.turn === "own" && opp !== state.turnPlayer) continue
                 if (e.phaseTurn.turn === "opponent" && opp === state.turnPlayer) continue
             }
+            if (e.heading === "attack") {
+                const battleTargets = source.braveCombined === true
+                    ? hostsForWhileCombined(state.players[opp], source, e.whileCombined)
+                    : [source]
+                if (!battleTargets.some((t) => state.battle?.attackerInstanceId === t.instanceId)) continue
+            }
             if (e.condition && !checkAuraCondition(state, opp, e.condition, source, card.type)) continue
-            // Q5825：手札からマジックカードを使用するとき、手札が相手の効果を受けないなら使用税は掛からない
-            if (on === "magic" && opts?.fromHand === true && handImmuneFor(state, payer, card.type)) continue
+            // Q5825：手札からマジックカード／【アクセル】を使用するとき、手札が相手の効果を受けないなら使用税は掛からない
+            if ((on === "magic" || on === "accel") && opts?.fromHand === true && handImmuneFor(state, payer, card.type)) continue
+            let taxCost = e.cost
+            if (e.whileKourinCost !== undefined) {
+                const hosts = source.braveCombined === true
+                    ? hostsForWhileCombined(state.players[opp], source, e.whileCombined)
+                    : [source]
+                if (hosts.some((h) => (h.kourinOrigins?.length ?? 0) > 0)) {
+                    taxCost = e.whileKourinCost
+                }
+            }
             noteCoverage(e, "effectTax")
             costs.push({
-                cost: e.cost,
+                cost: taxCost,
                 source: card.name,
                 sourceColors: card.colors,
                 sourceType: card.type,
@@ -86,7 +104,7 @@ function describeTaxCost(cost: EffectAction, printed: number): { phrase: string;
     return { phrase: "コストを支払わ", verb: "支払い" }
 }
 
-// blocksUse なマジック使用税（BS35-X02-1）：払えなければマジックカード自体を使用できない
+// blocksUse なマジック使用税（BS35-X02-1・BS42-077-2）：払えなければマジックカード自体を使用できない
 export function magicUseTaxDenial(state: GameState, pid: PlayerId, fromHand: boolean): string | null {
     for (const t of taxCosts(state, pid, "magic", { fromHand })) {
         if (!t.blocksUse) continue
@@ -95,6 +113,60 @@ export function magicUseTaxDenial(state: GameState, pid: PlayerId, fromHand: boo
         if (!canPayResolve(state, pid, null, bound, t.sourceColors, t.sourceType)) {
             return `${t.source}の効果により、コストを支払えないためマジックカードを使用できません`
         }
+    }
+    return null
+}
+
+// blocksUse な【アクセル】使用税（BS42-077-2・Q20628）：払えなければ【アクセル】自体を使用できない
+export function accelUseTaxDenial(state: GameState, pid: PlayerId, fromHand: boolean): string | null {
+    for (const t of taxCosts(state, pid, "accel", { fromHand })) {
+        if (!t.blocksUse) continue
+        const taxSource = t.sourceColors !== undefined && t.sourceType !== undefined ? { colors: t.sourceColors, type: t.sourceType } : undefined
+        const bound = bindTaxedCost(t.cost, 0, taxSource)
+        if (!canPayResolve(state, pid, null, bound, t.sourceColors, t.sourceType)) {
+            return `${t.source}の効果により、コストを支払えないため【アクセル】を使用できません`
+        }
+    }
+    return null
+}
+
+// blocksUse なリザーブ→トラッシュ課税（BS42-077-2）の合計コア数。カード自身の使用コストと合算して払えるか検証する
+export function blocksUseReserveTaxCount(state: GameState, pid: PlayerId, on: "magic" | "accel", fromHand: boolean): number {
+    let total = 0
+    for (const t of taxCosts(state, pid, on, { fromHand })) {
+        if (!t.blocksUse) continue
+        if (
+            t.cost.type === "removeCores" &&
+            t.cost.from?.length === 1 &&
+            t.cost.from[0] === "reserve" &&
+            t.cost.to === "trash" &&
+            typeof t.cost.count === "number"
+        ) {
+            total += t.cost.count
+        }
+    }
+    return total
+}
+
+// blocksUse なリザーブ→トラッシュ課税を使用コストと合算して検証する（Q20628）
+export function reserveTaxPayDenial(
+    state: GameState,
+    pid: PlayerId,
+    on: "magic" | "accel",
+    fromHand: boolean,
+    cost: number,
+    paySources?: { count: number }[],
+    useSoulCoreOnly?: boolean,
+): string | null {
+    const reserveTax = blocksUseReserveTaxCount(state, pid, on, fromHand)
+    if (reserveTax <= 0) return null
+    const player = state.players[pid]
+    const fieldPaid = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
+    const reserveUsed = useSoulCoreOnly
+        ? (player.soulCore?.zone === "reserve" ? 1 : 0)
+        : Math.max(0, cost - fieldPaid)
+    if (player.reserve - reserveUsed < reserveTax) {
+        return `効果により、リザーブのコアが足りないため${on === "accel" ? "【アクセル】" : "マジックカード"}を使用できません`
     }
     return null
 }
