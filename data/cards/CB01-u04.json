@@ -628,7 +628,8 @@
           "kind": "targetCost",
           "perCost": 1,
           "source": "destroyed"
-        }
+        },
+        "onceScope": "name"
       },
       {
         "id": "CB01-052-e2",

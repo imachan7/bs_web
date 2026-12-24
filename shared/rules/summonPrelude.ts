@@ -50,7 +50,7 @@ export function activeSummonPreludes(board: Board, pid: PlayerId, cardId: string
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "summonPrelude" || effect.scope !== "field") continue
-            if (effect.oncePerTurn && source.triggeredUsedTurn?.[effect.id] === board.turn) continue
+            if (effect.oncePerTurn && board.players[pid].onceByNameUsed?.[card(source.cardId).name + effect.id.slice(effect.id.lastIndexOf("-e"))] === board.turn) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.phaseTurn) {
                 if (effect.phaseTurn.phase !== board.phase) continue

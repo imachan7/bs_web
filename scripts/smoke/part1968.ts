@@ -485,14 +485,14 @@ function moveSoulCoreToReserve(s: GameState, pid: PlayerId, inst?: { soulCoreOn?
     const fodder = createInstance(GOMORA, s.turn, 1) // コスト4・合体していない
     const combinedHost = createInstance(REDKING, s.turn, 1) // コスト6・合体中
     const brave = createInstance(BRAVE_C5, s.turn, 1)
-    s.players.p1.field.nexuses.push(fe)
+    s.players.p1.field.nexuses.push(fe, createInstance(FUTURE_EARTH, s.turn, 0)) // 2枚あっても、カード名ごとにターンに1回
     s.players.p1.field.spirits.push(fodder, combinedHost, brave)
     attachBrave(s, "p1", combinedHost, brave)
     s.players.p1.hand.push(ZETTON, ZETTON)
     s.players.p1.reserve = 2 // 軽減なしでは払えないが、ゴモラ破壊(-4)＋1コア乗せなら払える
 
     const preludes1 = activeSummonPreludes(s, "p1", ZETTON)
-    assert(preludes1.length === 1, "052-1: ゼットン召喚に summonPrelude が効く")
+    assert(preludes1.length === 2, "052-1: ゼットン召喚に summonPrelude が効く（2枚とも候補に出る）")
     act(s, "p1", {
         type: "summon",
         handIndex: 0,
@@ -504,7 +504,7 @@ function moveSoulCoreToReserve(s: GameState, pid: PlayerId, inst?: { soulCoreOn?
 
     // 同ターン2回目は oncePerTurn により使えない
     const preludes2 = activeSummonPreludes(s, "p1", ZETTON)
-    assert(preludes2.length === 0, "052-1: 同ターン2回目は oncePerTurn で使用不可（FC1-5d）")
+    assert(preludes2.length === 0, "052-1: 使ったターンは、2枚目のフューチャーアースも使えない（カード名ごとに1回）")
 }
 {
     // 052-2：Lv2で「ゼットン」スピリットは相手の効果で手札・デッキに戻らない（Lv1では戻る）

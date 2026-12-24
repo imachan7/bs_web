@@ -96,7 +96,17 @@ export type EffectDefCost =
                 levels: number[] | null
                 pick: CardPick
                 phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-                oncePerTurn?: true
+                oncePerTurn?: never
+                onceScope?: never
+            }
+          | {
+                scope: "field"
+                levels: number[] | null
+                pick: CardPick
+                phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+                // 「この効果はターンに1回しか使えない」＝カード名ごと。個体ごと（「ターンに1回、〜」）のカードはまだ無いので書けない
+                oncePerTurn: true
+                onceScope: "name"
             }
       ))
     | {
