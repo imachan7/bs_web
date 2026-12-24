@@ -280,6 +280,9 @@ export function kourinCheckCard(
     // いつ。効果で《煌臨》するときは、カードに書かれたステップとフラッシュの
     // タイミングを見ない（条件と[ソウルコア]は見る。Q6566・Q6902・Q12121）
     if (mode.timing === "asPrinted") {
+        if (mode.from === "tegamoto" && effect.alsoFromTegamoto !== true) {
+            return "このカードは手元から煌臨できません"
+        }
         if (board.phase !== effect.window.phase) return "このステップでは煌臨できません"
         if (
             (effect.window.turn === "own" && board.turnPlayer !== pid) ||
@@ -287,22 +290,29 @@ export function kourinCheckCard(
         ) {
             return "このターンでは煌臨できません"
         }
-        if (mode.from === "hand") {
+        if (mode.from === "hand" || mode.from === "tegamoto") {
             const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
             if (flashErr) return flashErr
         }
     }
 
-    // [ソウルコア]の扱い（§4.1 の表。judgeKourinSoul が単一の判定）
-    const soul = judgeKourinSoul(
-        kourinSoulPlace(board.players[pid].soulCore),
-        kourinSoulTreatment(effect.soul, mode),
-    )
-    if (!soul.ok) return "[ソウルコア]の扱いの条件を満たさないため煌臨できません"
+    // [ソウルコア]の扱い（§4.1 の表。judgeKourinSoul が単一の判定）。
+    // soulWhen に一致する重ね先があるときは、通常どおりトラッシュへ置けなくても soulWhen.soul（keep）で重ねられる（SD41-007-2）
+    const place = kourinSoulPlace(board.players[pid].soulCore)
+    const baseSoul = judgeKourinSoul(place, kourinSoulTreatment(effect.soul, mode))
+    const canKeepOn = (s: CardInstance): boolean =>
+        mode.soul === "asPrinted" &&
+        effect.soulWhen !== undefined &&
+        matchesTarget(board, pid, s, effect.soulWhen.onto) &&
+        judgeKourinSoul(place, effect.soulWhen.soul).ok
 
     const candidates = kourinCandidatePool(board, pid).filter((s) =>
-        canKourinOnto(board, pid, cardId, effect, mode, s, opts),
+        canKourinOnto(board, pid, cardId, effect, mode, s, opts) &&
+        (baseSoul.ok || canKeepOn(s)),
     )
+    if (!baseSoul.ok && candidates.length === 0) {
+        return "[ソウルコア]の扱いの条件を満たさないため煌臨できません"
+    }
     if (targetInstanceId !== undefined) {
         if (!candidates.some((s) => s.instanceId === targetInstanceId)) {
             return "煌臨できる対象ではありません"
@@ -310,21 +320,24 @@ export function kourinCheckCard(
     } else if (candidates.length === 0) {
         return "煌臨できる自分のスピリットがいません"
     }
-    return { effect, candidates, soulMoveTo: soul.moveTo }
+    const targetInst = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : undefined
+    const soulMoveTo = baseSoul.ok ? baseSoul.moveTo : (targetInst && canKeepOn(targetInst) ? null : baseSoul.moveTo)
+    return { effect, candidates, soulMoveTo }
 }
 
-// 手札のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
-// 画面・AI・サーバーの手札入口が使う
+// 手札（from:"tegamoto" 時は手元）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
+// 画面・AI・サーバーの手札／手元入口が使う
 export function kourinCheck(
     board: Board,
     pid: PlayerId,
     handIndex: number,
     targetInstanceId?: string,
+    from: "hand" | "tegamoto" = "hand",
 ): KourinCheckOk | string {
-    const cardId = board.players[pid].hand?.[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
+    const cardId = from === "tegamoto" ? board.players[pid].tegamoto[handIndex] : board.players[pid].hand?.[handIndex]
+    if (cardId === undefined) return from === "tegamoto" ? "手元にカードがありません" : "手札にカードがありません"
     return kourinCheckCard(board, pid, cardId, {
-        from: "hand",
+        from,
         soul: "asPrinted",
         condition: "asPrinted",
         timing: "asPrinted",
@@ -347,7 +360,11 @@ export function kourinWouldDeplete(
     mode: KourinMode,
 ): boolean {
     const effect = card(kourinCardId).effects.find((e): e is KourinEffect => e.kind === "kourin")
-    const moveTo = effect
+    const canKeep =
+        effect?.soulWhen !== undefined &&
+        mode.soul === "asPrinted" &&
+        matchesTarget(board, pid, target, effect.soulWhen.onto)
+    const moveTo = effect && !canKeep
         ? judgeKourinSoul(kourinSoulPlace(board.players[pid].soulCore), kourinSoulTreatment(effect.soul, mode)).moveTo
         : null
     const soul = board.players[pid].soulCore

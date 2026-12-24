@@ -1012,6 +1012,7 @@
    {
     "id": "BS15-015-e2",
     "kind": "ownMagicColorless",
+    "target": "magic",
     "levels": [
      1,
      2,

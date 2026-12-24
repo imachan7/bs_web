@@ -502,6 +502,7 @@ export type EffectDefTrigger =
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
           oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う。SD36-X02）
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】のときだけ発火（entryActive が読む。BS42-061-e4）
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき
           action: EffectAction
           phase?: Phase // このステップでのみ発火
@@ -614,6 +615,7 @@ export type EffectDefTrigger =
           magicCostEquals?: number // opponentMagicUsed 限定
           magicTiming?: "main" | "flash" // opponentMagicUsed 限定
           magicPick?: CardPick // ownMagicUsed 限定。eventInfo.magicCardId で判定
+          cardPick?: CardPick // ownKeywordActivated（keyword:"accel" 等）限定。使ったカードの番号（eventInfo.keywordCardId）を印刷の色・系統等で絞る（BS42-012・023・086。Q6714）
           magicHasEndAttackStep?: true // opponentMagicUsed 限定。使ったマジックの効果に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるときだけ発揮（BS25-011。Q4747）
           hitCardPick?: CardPick // ownUTriggerHit 限定。ヒットした札のうち1枚でも合えば発揮（ダブルヒットでも1回。eventInfo.uTriggerHitCardIds で判定）
           placedPick?: CardPick // opponentUTriggerPlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
@@ -640,8 +642,17 @@ export type EffectDefTrigger =
           nameIncludes?: string[] // ownTensho 限定。eventInfo.names（【転召】の犠牲になったスピリットのカード名）で判定。ほかのイベントは subjectFilter.nameContains
           targetSameLevelAsSelf?: true // targetInstanceIdのLvがイベント対象（selfOverride）のLvと同じときのみ。TargetFilter に主体と同じLvを表す軸が無いので partnerFilter へは寄せていない
           ownOnly?: true // anySpiritAttacked 限定
+          directedByEffectId?: string // ownSpiritBattleEnded 限定：この効果IDによる指定アタックのバトル終了時のみ発火（BS42-RV002-2）
           optional?: true // 「〜できる」＝任意
           uniqueByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）。battleWon の同名軸と同じ意味
+      }
+    | {
+          id: string
+          kind: "kourinFromHandOnEvent" // 手札にあるこのカード自身の効果：特定の出来事で条件を満たす対象に《煌臨》で重ねられる（BS42-X03-2。Q6803・Q6812）
+          levels: null
+          event: "ownBraveSummoned"
+          braveFamily: FamilyFilter
+          mode: KourinMode
       }
     | {
           id: string
@@ -793,7 +804,7 @@ export type EffectDefTrigger =
               refreshedAtDestroy?: boolean // 破壊された時点で回復状態のときのみ（BS24-033）
           }
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 発動できるステップ条件
-          revived: { rested: boolean } | { keepState: true } | { toHand: true; braveStay?: "rested" | "refreshed" } | { handOrDeckTop: true; braveStay?: "rested" | "refreshed" } | { toBurst: true } // keepState＝破壊時の疲労・回復の状態のまま場に残す（BSC05-011 Lv3「同じ状態で」。待機を解くのは stayOnFieldRevived）。handOrDeckTop＝toHand と同じく場に残らず（コアはリザーブへ）、行き先を持ち主が手札かデッキの上から選ぶ（非対話は手札。選択は handleAction の末尾で出す＝pendingReviveDestinations。braveStay も toHand と同じ）。toBurst の Q3469（解決中は発動不可）は未実装（簡略化）
+          revived: { rested: boolean } | { keepState: true } | { toHand: true; braveStay?: "rested" | "refreshed" } | { handOrDeckTop: true; braveStay?: "rested" | "refreshed" } | { toBurst: true } | { toTegamoto: true } // keepState＝破壊時の疲労・回復の状態のまま場に残す（BSC05-011 Lv3「同じ状態で」。待機を解くのは stayOnFieldRevived）。handOrDeckTop＝toHand と同じく場に残らず（コアはリザーブへ）、行き先を持ち主が手札かデッキの上から選ぶ（非対話は手札。選択は handleAction の末尾で出す＝pendingReviveDestinations。braveStay も toHand と同じ）。toBurst の Q3469（解決中は発動不可）は未実装（簡略化）。toTegamoto＝トラッシュではなくオープンして手元に置く（BS42-087-1。Q22819・Q22820）
           then?: EffectAction // 復活が成立した後に解決するアクション（BS19-X05「フィールドに残り、1枚ドローする」）
           // false＝回復／true＝疲労。toHand＝場に残らず手札へ（コアはリザーブへ）。braveStay 指定時は合体していたブレイヴを確認なしで指定状態のまま残す。省略時は detachBravesOnLeave へ
           cost?: {
@@ -837,7 +848,7 @@ export type EffectDefTrigger =
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
-              kourinStack?: KourinMode // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052「[ソウルコア]をトラッシュに置かずに、このスピリットに《煌臨》でカードを重ねることで、同じ状態でフィールドに残る」）。その回の重ね方を全部書く（KOURIN.md §4.5）。重ねるカードは持ち主が選び、条件は無視できない（Q6415）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
+              kourinStack?: KourinMode & { pick?: CardPick } // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052、BS42-025-2）。その回の重ね方を全部書く（KOURIN.md §4.5）。pick は重ねるカードへの絞り込み（省略時は制限なし）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
               drawOwn?: number // 自分のデッキからN枚ドローすることがコスト（BS41-073-2）。デッキがN枚未満またはドローできない効果を受けているときは払えない
           }
           oncePerTurn?: boolean // 発生源1つにつきターン1回
@@ -1025,5 +1036,5 @@ export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string>> 
 
 // revived の軸（braveStay は toHand/handOrDeckTop の修飾）
 export const REVIVE_ON_DESTROY_REVIVED_AXES = [
-    "rested", "keepState", "toHand", "handOrDeckTop", "toBurst", "braveStay",
+    "rested", "keepState", "toHand", "handOrDeckTop", "toBurst", "toTegamoto", "braveStay",
 ] as const

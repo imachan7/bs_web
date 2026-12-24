@@ -641,20 +641,11 @@ export function findSokuFreeSummonSource(board: Board, pid: PlayerId): string | 
     return null
 }
 
-// kind:"ownMagicColorless"（BS15-015吸血令嬢エサルフリーダ Lv1-3）：発生源自身が現在のバトルの当事者
-// （アタッカー/ブロッカー）の間、pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
-// 無効化・耐性をすり抜けるのが目的で、軽減やコストの色条件には及ばない（呼び出し側はこの関数を
-// 軽減・コスト計算には使わないこと）。マジックの効果解決時のsrcColorsと【氷壁】の色判定の両方で使う。
-// バーストで発揮する同色のマジックにも及ぶ（呼び出し側がバーストのresolveAction経路でも使う）。
-// BS15_PLAN.md §7.3
-// viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
-export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
-    if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
-    if (!viaBurst && cardData.effects.some((e) => e.kind === "magic" && e.colorless)) return []
+function ownColorlessActive(board: Board, pid: PlayerId, cardData: CardData, target: "magic" | "accel", viaBurst?: true): boolean {
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "ownMagicColorless") continue
+            if (effect.kind !== "ownMagicColorless" || effect.target !== target) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
             if (effect.whileBattling && !isSelfInBattle(board, source.instanceId)) continue
@@ -665,10 +656,26 @@ export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: Card
                 if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
             }
             noteCoverage(effect, "ownMagicColorless")
-            return []
+            return true
         }
     }
-    return cardData.colors
+    return false
+}
+
+// kind:"ownMagicColorless"（target:"magic"）：pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
+// 無効化・耐性をすり抜けるのが目的で、軽減やコストの色条件には及ばない（呼び出し側はこの関数を
+// 軽減・コスト計算には使わないこと）。マジックの効果解決時のsrcColorsと【氷壁】の色判定の両方で使う。
+// viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
+export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
+    if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
+    if (!viaBurst && cardData.effects.some((e) => e.kind === "magic" && e.colorless)) return []
+    return ownColorlessActive(board, pid, cardData, "magic", viaBurst) ? [] : cardData.colors
+}
+
+// kind:"ownMagicColorless"（target:"accel"。BS42-026-2）：pidが使用する指定色の【アクセル】すべての色を無いものとして扱う。
+// 「使用」に関する効果のため、as:"use" の経路からのみ呼ぶ（as:"resolve" の効果発揮には掛からない。Q6716）
+export function accelEffectiveColors(board: Board, pid: PlayerId, cardData: CardData): Color[] {
+    return ownColorlessActive(board, pid, cardData, "accel") ? [] : cardData.colors
 }
 
 // pidのフィールド（スピリット＋ネクサス）が持つシンボルの色集合（力奪う凱旋門のcolorLockOpponent判定用。

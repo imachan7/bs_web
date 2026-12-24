@@ -833,6 +833,51 @@ for (const card of TARGET_CARDS) {
                     }
                 }
             }
+            if (hasKourin) {
+                const op = "tegamoto:kourin"
+                const st = statOf(op)
+                st.tested += 1
+                const uiOpt = tgOpts.find((o) => o.kind === "kourin")
+                const uiUsable = optionShowsUsable(uiOpt)
+                const fieldTargets = entry.state.players[AUDIT_ME].field.spirits.map((s) => s.instanceId)
+                let acceptedErr: string | null = "候補なし"
+                let acceptedAny = false
+                const preferred = uiOpt?.kind === "kourin" && uiOpt.candidateIds[0] ? [uiOpt.candidateIds[0]] : fieldTargets
+                for (const tid of preferred) {
+                    const err = tryActionOnBase(entry.state, setTg, { type: "kourin", handIndex: 0, fromTegamoto: true, targetInstanceId: tid })
+                    if (err === null) {
+                        acceptedAny = true
+                        acceptedErr = null
+                        break
+                    }
+                    acceptedErr = err
+                }
+                if (acceptedAny) {
+                    st.accepted += 1
+                    markAccepted(op, cid)
+                }
+                if (uiUsable && !acceptedAny) {
+                    recordMismatch({
+                        dir: "UIのみ",
+                        op,
+                        cardId: cid,
+                        name: card.name,
+                        situation: sit.label,
+                        variant: "手元",
+                        detail: `サーバー拒否:「${acceptedErr}」`,
+                    })
+                } else if (!uiUsable && acceptedAny) {
+                    recordMismatch({
+                        dir: "エンジンのみ",
+                        op,
+                        cardId: cid,
+                        name: card.name,
+                        situation: sit.label,
+                        variant: "手元",
+                        detail: uiOpt ? `UI不可理由:「${uiOpt.denial ?? "コア不足"}」` : "tegamotoUsageOptionsに項目なし",
+                    })
+                }
+            }
         }
     }
 

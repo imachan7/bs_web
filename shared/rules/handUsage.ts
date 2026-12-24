@@ -611,6 +611,28 @@ export function tegamotoUsageOptions(
         )
     }
 
+    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：alsoFromTegamoto:true を持つカードだけ）
+    const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : m.effects.find((e) => e.kind === "kourin" && e.alsoFromTegamoto === true)
+    if (kourinEff && kourinEff.kind === "kourin") {
+        const checked = kourinCheck(board, pid, tegamotoIndex, undefined, "tegamoto")
+        const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
+        const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
+        options.push({
+            kind: "kourin",
+            label: "煌臨",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            candidateIds,
+            action: { type: "kourin", handIndex: tegamotoIndex, targetInstanceId: candidateIds[0] ?? "", fromTegamoto: true },
+        })
+    }
+
     return options
 }
 

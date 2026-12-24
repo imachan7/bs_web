@@ -6,7 +6,10 @@ set -e
 json=$1; shift || true
 [ -f "$json" ] || { echo "使い方: bash scripts/check-own-coverage.sh data/cards/<JSON> <part番号>..."; exit 2; }
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
-run() { COV_OUT="$d/$1.txt" npx tsx "scripts/smoke/part$1.ts" >/dev/null 2>&1 || { echo "part$1 が落ちた"; exit 1; }; }
+# BS_DEBUG_CHECKS=1：選択待ちに入った後に盤面が動いていないかも見る（CI と同じ。1本ずつ回すだけでは出ない。2026-12-24 BS42-u16）
+run() {
+    COV_OUT="$d/$1.txt" BS_DEBUG_CHECKS=1 npx tsx "scripts/smoke/part$1.ts" >"$d/$1.log" 2>&1 && ! grep -q "❌" "$d/$1.log" || { echo "part$1 が落ちた"; grep "❌" "$d/$1.log" | head -5; exit 1; }
+}
 ids=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).map(c=>c.cardId).join("|"))' "$json")
 left() {
     out=$(npx tsx scripts/coverage-effects.ts --from "$d" --all 2>&1) || { echo "$out" | tail -5; exit 1; }
