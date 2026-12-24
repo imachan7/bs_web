@@ -424,6 +424,7 @@ function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTrigg
         if (cardId === undefined) return done()
         if (hits.length >= 2 && counterUsesHitCard(counterCardOf(state, opp, cardId))) {
             requestChoice(state, ctx.owner, `${getCard(cardId).name}：ガードの判定に使うヒットした札を選んでください`, [], false, { ...action, progress: { ...progress, counterCardId: cardId } }, self, "option", hitLabels(hits), opp)
+            if (state.pendingChoice) state.pendingChoice.optionCards = hits.map((id) => ({ cardId: id, zone: "trash" as const }))
             return
         }
         return use(cardId, hits[0]!)

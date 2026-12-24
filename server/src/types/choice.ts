@@ -3,6 +3,7 @@
 import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { GameAction } from "./gameAction"
+import type { SummonEffectRef } from "./summonEffectRef"
 import type { FieldEvent } from "./fieldEvent"
 
 // バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
@@ -151,6 +152,9 @@ export type CostPayDecline = {
 // requestChoice 経由でセットし、GameAction "resolveChoice" で消費される。
 // queue は、選択待ち中に中断された「同一トリガー内の残りエントリ」を直列化したもの
 // （fireTrigger / resolveMagic のエントリループが積む。selfInstanceId から self を復元して再開する）。
+// 選択肢に並べるカードの置き場（札の見出しに出す）
+export type OptionCardZone = "hand" | "trash" | "tegamoto" | "field" | "kourinOrigin" | "burst"
+
 export interface PendingChoice {
     pid: PlayerId // 選択するプレイヤー
     recordScope?: string
@@ -166,7 +170,7 @@ export interface PendingChoice {
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
     options?: string[] // kind:"option" のとき選択肢ラベル一覧（表示ラベル＝そのまま値として使う）
     leadOptions?: number // kind:"option" で候補が多いとき、最初に出す先頭の件数（残りは「ほかの候補から選ぶ」で絞り込み一覧に切り替える）。相手視点ではマスクする
-    optionCards?: { cardId: string; zone: "hand" | "trash" | "tegamoto" | "field" }[] // kind:"option" で置き場つきカード選択のとき、options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
+    optionCards?: { cardId: string; zone: OptionCardZone }[] // 選択肢がカードのときは必ず付ける（名前だけでは効果が分からない）。options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
     cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
     cardOwner?: PlayerId // kind:"card" のとき必須：ゾーンの持ち主（今回は常に pid 自身のゾーン＝pidと同値）
     cardIndices?: number[] // kind:"card" のとき必須：cardZone配列内の選択可能インデックス
@@ -441,6 +445,13 @@ export interface PendingChoice {
         // **action は解決しない**。承諾なら lifeTollPaid:true を付けて同じ召喚操作をやり直し、
         // 辞退なら手札に残したままコストを払わず終了する
         resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
+    }
+    summonTakeover?: {
+        // 相手の『召喚時』効果を手札のカードで引き取るかの確認待ち（P17-17。logic/summonEffectTakeover.ts）。
+        // **action は解決しない**。断ったら original（止めていた元の効果）をそのまま解決する
+        cardId: string
+        ref: SummonEffectRef
+        original: Extract<ResumeFrame, { kind: "action" }>
     }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。

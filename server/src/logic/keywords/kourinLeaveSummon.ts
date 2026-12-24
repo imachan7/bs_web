@@ -256,6 +256,7 @@ function drive(state: GameState, ds: DriveState): boolean {
                         prompt: `${getCard(inst.cardId).name}：煌臨元のネクサスカード1枚をコストを支払わずに配置しますか？`,
                         candidates: [],
                         options: [...deployable.map((id, i) => `${i + 1}. ${getCard(id).name}を配置する`), "配置しない"],
+                        optionCards: deployable.map((cardId) => ({ cardId, zone: "kourinOrigin" as const })), // 最後の「配置しない」は札なし
                         optional: false,
                         action: makeInternalAction(items, "hostAsk"),
                         selfInstanceId: inst.instanceId,

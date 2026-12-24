@@ -38,7 +38,7 @@ bower_components
 build/Release
 
 # Dependency directories
-node_modules/
+node_modules
 jspm_packages/
 
 # Snowpack dependency directory (https://snowpack.dev/)
@@ -170,4 +170,5 @@ tools/
 conversation-*.txt
 
 # 旧カードの画像（scripts/download-card-images.ts で取得。Cloud Storage のバケットに置き、デプロイ時に取り込む）
-public/imgs/cards/
+# 末尾に / を付けない（付けるとフォルダにしか効かず、作業場所に置いたリンクがコミットに入る。#2026）
+public/imgs/cards
