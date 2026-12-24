@@ -3,6 +3,7 @@
 // 数える間は、印（data-mill-deck／data-mill-trash／data-mill-box）の付いた要素の文字とクラスだけを書き換え、盤面は描き直さない
 import type { PlayerId } from "../../../server/src/type"
 import { revealCardEl } from "../renderer"
+import { sideWord } from "./spectate"
 
 const queue: { pid: PlayerId; cardId: string }[] = []
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -21,7 +22,7 @@ export function startMillCount(pid: PlayerId, cardIds: string[], mine: boolean):
     if (cardIds.length === 0) return
     for (const cardId of cardIds) queue.push({ pid, cardId })
     stepMs = Math.max(60, Math.min(150, 1000 / queue.length))
-    openPanel(`🗑 ${mine ? "あなた" : "相手"}のデッキから破棄`)
+    openPanel(`🗑 ${sideWord(mine, "あなた")}のデッキから破棄`)
     if (timer === null) timer = setTimeout(tick, stepMs)
 }
 

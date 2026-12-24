@@ -39,9 +39,9 @@ console.log("=== §A 発動確認の間は相手にカードが見えない ==="
     const { s } = setup("p450-a")
     fireFieldEventTriggers(s, "p1", "ownLifeDamaged")
     assert(s.pendingChoice?.burstActivate !== undefined, "発動確認が出る")
-    const oppView = viewFor(s, "p2")
+    const oppView = viewFor(s, { kind: "player", pid: "p2" })
     assert(oppView.pendingChoice !== null && oppView.pendingChoice.burstActivate === undefined, "相手の画面にはバーストのカードIDが渡らない")
-    assert(viewFor(s, "p1").pendingChoice?.burstActivate?.cardId === "BS14-096", "持ち主には渡る")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).pendingChoice?.burstActivate?.cardId === "BS14-096", "持ち主には渡る")
 }
 
 console.log("=== §B 対象選択のあと、トラッシュへ置かれ thenPay が聞かれる（断る） ===")

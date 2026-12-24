@@ -9,6 +9,7 @@ import { blockObligationReason } from "../infoPanels"
 import { burstConditionText } from "../../effectText"
 import { BURST_COLOR_THEME, VfxMode, activeCutinTimer } from "./common"
 import { centerInBoard, clearActiveCenterCutin, ensureLayers } from "./queue"
+import { isSpectating, sideWord } from "../spectate"
 
 // 3. バースト発動演出（裏向きカードの周囲に属性色の波動が広がる → 裏返る → カード画像と名前を表示）
 // ---------------------------------------------------------------------------
@@ -108,7 +109,7 @@ export function playBurstActivationVfx(
 
     const tag = document.createElement("span")
     tag.className = "pc-vfx-burst-tag"
-    tag.textContent = isMine ? "バースト発動" : "相手バースト発動"
+    tag.textContent = isSpectating() ? `${sideWord(isMine, "")}のバースト発動` : isMine ? "バースト発動" : "相手バースト発動"
 
     meta.append(icon, tag)
 

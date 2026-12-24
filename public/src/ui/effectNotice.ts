@@ -3,6 +3,7 @@ import type { GameEvent, GameView, Phase } from "../../../server/src/type"
 import { stepOrderIndex } from "../../../shared/rules/stepOrder"
 import { escapeHtml, master } from "../renderer"
 import { effectInlineHtml, effectSections } from "../effectText"
+import { sideWord } from "./spectate"
 
 export type NoticeKind = "effect" | "magic" | "burst" | "utrigger"
 
@@ -22,6 +23,7 @@ export interface NoticeInput {
 
 interface NoticeItem extends NoticeInput {
     id: number
+    who: string // 持ち主の呼び方。観戦で上下を入れ替えても変わらないよう、積んだ時点で決める
     turn: number
     phase: Phase
     stepOrder: number
@@ -287,7 +289,7 @@ function renderStack(): void {
         badge.textContent = item.phaseLabel
         const who = document.createElement("span")
         who.className = "notice-who"
-        who.textContent = item.mine ? "自分" : "相手"
+        who.textContent = item.who
         const hint = document.createElement("span")
         hint.className = "notice-history-hint"
         hint.textContent = `履歴 ${noticeHistory.length}`
@@ -402,6 +404,7 @@ export function enqueueNotices(view: GameView, inputs: NoticeInput[]): void {
         const item: NoticeItem = {
             ...input,
             id: nextNoticeId++,
+            who: sideWord(input.mine, "自分"),
             turn: view.turn,
             phase: input.phaseOverride ?? view.phase,
             stepOrder: stepOrderOf(view, input.phaseOverride),

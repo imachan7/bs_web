@@ -85,6 +85,7 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
         }))
         return [...plain, ...brave]
     }
+    if (view?.spectating) return []
     // 手札は共有の handUsageOptions から操作ボタンを並べる。使えないカードも絵と名前だけは見せる
     const m = master(sel.id)
     const verb = PLAY_LABEL[m.type]
@@ -154,7 +155,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     const nameEl = $("card-dock-name")
     nameEl.textContent = card.querySelector(".name")?.textContent ?? ""
     // 使えるものが1つも無いときは、コアの内訳より先に使えない理由を出す
-    const denied = view && selected.zone === "hand" && !entries.some((e) => e.usageOption !== undefined) ? handUseDenialReason(view, "hand", Number(card.dataset.handIndex)) : null
+    const denied = view && !view.spectating && selected.zone === "hand" && !entries.some((e) => e.usageOption !== undefined) ? handUseDenialReason(view, "hand", Number(card.dataset.handIndex)) : null
     const info = denied ?? (selected.zone === "hand" ? card.dataset.payInfo : undefined)
     if (info !== undefined) {
         const line = document.createElement("span")

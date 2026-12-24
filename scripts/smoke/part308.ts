@@ -36,11 +36,11 @@ console.log("=== 相手のバーストは viewFor で必ず伏せられる（最
     const s = game("burst-mask")
     placeBurst(s, "p1", NO_BURST)
 
-    const own = viewFor(s, "p1")
+    const own = viewFor(s, { kind: "player", pid: "p1" })
     assert(own.players.p1.burst === NO_BURST, "自分のバーストの中身は自分には見える")
     assert(own.players.p1.burstSet === true, "セット済みフラグは自分から見える")
 
-    const opp = viewFor(s, "p2")
+    const opp = viewFor(s, { kind: "player", pid: "p2" })
     assert(opp.players.p1.burst === null, "相手のバーストの中身は必ず null")
     assert(opp.players.p1.burstSet === true, "セット済みか否かは公開情報なので相手にも見える")
 
@@ -54,7 +54,7 @@ console.log("=== 相手のバーストは viewFor で必ず伏せられる（最
 console.log("=== バーストをセットしていないときは burst が null・burstSet が false ===")
 {
     const s = game("burst-empty")
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     assert(v.players.p1.burst === null && v.players.p1.burstSet === false, "未セットなら両者とも空")
 }
 

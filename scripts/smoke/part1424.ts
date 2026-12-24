@@ -62,7 +62,7 @@ console.log("=== 1. F25 動く場面: メインステップ開始時にアルテ
     const revealEv = s.events.slice(beforeEvents).find((ev) => ev.type === "reveal")
     assert(revealEv !== undefined && revealEv.type === "reveal" && revealEv.pid === "p1" && revealEv.cardIds.includes(ULTIMATE), "アルティメットのオープン表示イベントが出る")
     assert(s.players.p1.tegamoto.includes(ULTIMATE), "アルティメットが手元に置かれる")
-    assert(viewFor(s, "p2").players.p1.tegamoto.includes(ULTIMATE), "相手視点からも手元のカードが見える")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).players.p1.tegamoto.includes(ULTIMATE), "相手視点からも手元のカードが見える")
     assert(s.players.p1.deck.length === beforeDeck - 1 && s.players.p1.hand.length === 1, "1枚ドローしている")
 }
 

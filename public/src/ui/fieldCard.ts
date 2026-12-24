@@ -463,7 +463,7 @@ export function renderField(
         // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
         // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
         ...(player.field.magics ?? []).map((inst) =>
-            fieldMagicEl(inst, isMine, view.pendingChoice?.candidates.includes(inst.instanceId) === true),
+            fieldMagicEl(inst, pid === view.you, view.pendingChoice?.candidates.includes(inst.instanceId) === true),
         ),
     ]
     reconcileFieldZone(spiritZone, nextSpirits)
@@ -585,7 +585,7 @@ export function fieldCardEl(
     view: GameView,
     ui: UiState,
     inst: CardInstance,
-    isMine: boolean,
+    isMine: boolean, // 操作のボタンを出すか（観戦中は下側でも false）。絵の向きは ownerPid で決める
     ownerPid: PlayerId,
     isNexus = false,
     suppressBraveIds?: ReadonlySet<string>,
@@ -616,7 +616,7 @@ export function fieldCardEl(
     if (inst.heavyRested) el.classList.add("heavy-rested")
     el.dataset.instanceId = inst.instanceId
     el.dataset.cardId = inst.cardId
-    el.dataset.side = isMine ? "mine" : "opp"
+    el.dataset.side = ownerPid === view.you ? "mine" : "opp"
 
     // 現在のフェーズで発動しているステップ効果があるか。step:"each"（【呪縛】）は全ステップ、
     // condition（soulCoreIn 等）はサーバーの発火判定と同じ stepConditionMet で見る（#1717）。

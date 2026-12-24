@@ -153,7 +153,7 @@ console.log("=== 2. BS42-051-e2a: 相手による破壊時 → 相手バウン�
     assert(s.players.p1.soulCore?.zone === "reserve", "ソウルコアもリザーブへ戻っている")
 
     // Q6743: 手元のカードは相手にも公開情報
-    const oppView = viewFor(s, "p2")
+    const oppView = viewFor(s, { kind: "player", pid: "p2" })
     assert(oppView.players.p1.tegamoto.includes(ALICE), "相手視点のviewForでも手元のアリスが見える（Q6743）")
 }
 

@@ -9,10 +9,19 @@ import { minLevelCores } from "../../../shared/rules/activation"
 import { payableFieldCores } from "./paying"
 import { deferredStatOffset } from "./deferredStats"
 import { master, UiState, $ } from "../renderer"
+import { spectatedHandEls } from "./spectate"
 
 export function renderHand(view: GameView, ui: UiState): void {
     const handEl = $("hand")
     const rawHand = view.players[view.you].hand
+    if (view.spectating) {
+        const shown = Math.max(0, view.players[view.you].handCount - deferredStatOffset(view.you, "hand"))
+        const next = document.createElement("div")
+        next.append(...spectatedHandEls(rawHand?.slice(0, shown) ?? null, shown))
+        preserveImages(handEl, next)
+        handEl.replaceChildren(...next.childNodes)
+        return
+    }
     if (!rawHand) {
         handEl.innerHTML = ""
         return

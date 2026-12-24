@@ -237,7 +237,7 @@ console.log("=== 4. F12 クライアント支払い計算とAIの破棄枚数選
     s.players.p1.hand = [SHISHIEN, VANILLA]
     s.players.p1.deck = [VANILLA, VANILLA] // デッキ残り2枚 → 上限2
     s.players.p1.reserve = 6 // 0枚(コスト6+維持1=7)は不可、1枚(5+1=6)・2枚(4+1=5)は可
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     const basePay: PayingState = { handIndex: 0, assigned: {}, discardHandIndices: [], millPay: 0 }
     assert(payingMillDeckMax(v, basePay) === 2, `デッキ2枚なら上限2 (actual=${payingMillDeckMax(v, basePay)})`)
     assert(!payingMillDeckCountAffordable(v, basePay, 0), "Q5530：0枚破棄では召喚できないので選べない")

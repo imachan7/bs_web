@@ -216,7 +216,7 @@ function getBaseBoard(sitIndex: number, candidates: boolean, soulLoc: SoulCoreLo
         const sit = SITUATIONS[sitIndex]!
         const { state } = buildAuditBoard(key, { sit, candidates, soulLoc, supportGrant })
         const label = `${candidates ? "候補あり" : "候補なし"}/SC${soulLoc === "reserve" ? "リザーブ" : soulLoc === "instance" ? "場" : "ライフ"}`
-        entry = { sitIndex, label, state, view: viewFor(state, AUDIT_ME) }
+        entry = { sitIndex, label, state, view: viewFor(state, { kind: "player", pid: AUDIT_ME }) }
         baseBoardCache.set(key, entry)
     }
     return entry
@@ -888,7 +888,7 @@ for (const card of TARGET_CARDS) {
             const entry = getBaseBoard(si, true, "reserve", hasJukiFamily ? "trashSummon" : "none")
             const cloned = structuredClone(entry.state)
             cloned.players[AUDIT_ME].trashCards = [cid]
-            const view = viewFor(cloned, AUDIT_ME)
+            const view = viewFor(cloned, { kind: "player", pid: AUDIT_ME })
             const st = statOf("summonFromTrash")
             st.tested += 1
             const uiUsable = view.trashSummonable?.includes(0) ?? false

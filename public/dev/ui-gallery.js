@@ -5974,6 +5974,161 @@ function startLayoutRecorder(doc) {
   }
 }
 
+// ---- 観戦（docs/design/SPECTATE.md） ----
+// 「観戦 N人」の表示が出る前後で、盤面・手札・ほかの部品が動いていないことと、設計書の「不合格の条件」に当たらないことを確かめる
+const SPECTATE_FIXED = ["#status-bar", "#phase-bar", "#turn-info", "#opp-info .player-name", "#opp-info .hand-count", "#opp-spirits", "#opp-nexuses", "#opp-burst", "#center-info-area", "#my-spirits", "#my-nexuses", "#my-burst", "#my-info", "#hand", "#hand .card", "#opp-spirits .card", "#my-spirits .card", "#action-buttons-container",
+  ...["life", "reserve", "deck", "trash"].flatMap((k) => [`#mat-${k}-opp`, `#mat-${k}-self`])]
+const SPECTATE_AVOID = ["#hand .card", "#action-buttons > :not(.hidden)", "#choice-options:not(.hidden)", ".pay-sheet", "#reveal-panel", "#mill-panel", "#effect-notice-stack .notice-card", "#event-layer > *", "#center-info-area > :not(.hidden)", "#phase-bar", "#turn-info", "#opp-info > span", "#opp-nexuses", "#opp-spirits", "#card-dock:not(.hidden)",
+  ...["life", "reserve", "deck", "trash", "tegamoto"].map((k) => `#mat-${k}-opp.mat-box`)]
+const rectsOf = (d) => SPECTATE_FIXED.map((sel) => [sel, [...d.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, sel.startsWith("#opp-info") ? 0 : r.width, r.height].map(Math.round).join(","))])
+async function spectatorJoins(c) {
+  const before = rectsOf(c.A)
+  await c.watch()
+  await sleep(400)
+  const after = rectsOf(c.A)
+  const errors = before.flatMap(([sel, list], i) => list.join("|") === after[i][1].join("|") ? [] : [`${sel} が動いた ${list.join("|")} → ${after[i][1].join("|")}`])
+  return [...errors, ...checkSpectatorsBadge(c)]
+}
+function checkSpectatorsBadge(c) {
+  const el = c.A.querySelector("#spectators-badge"), w = c.A.defaultView
+  if (!el) return ["「観戦 N人」が出ていない"]
+  const hidden = w.getComputedStyle(el).visibility === "hidden"
+  const r = el.getBoundingClientRect(), errors = []
+  c.notes.push(`観戦の表示: ${hidden ? "引っ込んでいる" : "出ている"}「${[...el.children].map((s) => s.textContent).join("・")}」 [${[r.left, r.top, r.right, r.bottom].map(Math.round).join(",")}]`)
+  if (hidden) return errors
+  for (const sel of SPECTATE_AVOID) for (const o of c.A.querySelectorAll(sel)) {
+    const cs = w.getComputedStyle(o)
+    if (cs.visibility === "hidden" || cs.opacity === "0") continue
+    const q = o.getBoundingClientRect()
+    const ox = Math.min(r.right, q.right) - Math.max(r.left, q.left), oy = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)
+    if (q.width > 0 && ox > 0.5 && oy > 0.5) errors.push(`観戦の表示が ${sel} と重なる（${Math.round(ox)}x${Math.round(oy)}px）`)
+  }
+  if (r.left < 0 || r.top < 0 || r.right > c.w || r.bottom > c.h) errors.push("観戦の表示が画面の外")
+  // scrollHeight は押せる高さを広げる ::before まで数えるので、文字の箱で見る
+  for (const s of el.children) {
+    const q = s.getBoundingClientRect()
+    if (q.left < r.left || q.right > r.right || q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5) errors.push(`観戦の表示の文字「${s.textContent}」が枠からはみ出す`)
+  }
+  for (const s of c.A.querySelectorAll("#opp-info > .player-name, #opp-info > .hand-count")) if (s.scrollWidth > s.clientWidth) errors.push(`情報の行の文字が切れる: ${s.textContent}`)
+  // スマホの押せる高さ（見た目より広い）。上下に44px取れているか
+  if (isMobile(c)) {
+    const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2
+    if (c.A.elementFromPoint(x, y - 21.5) !== el || c.A.elementFromPoint(x, y + 21.5) !== el) errors.push("観戦の表示の押せる高さが44pxに足りない")
+  }
+  return errors
+}
+const mustBeClean = (errors) => { if (errors.length > 0) throw new Error([...new Set(errors)].slice(0, 6).join(" / ")) }
+// 観戦の画面に「あなた」「相手」が1つも出ていないこと
+function checkNoSides(d) {
+  const seen = [...d.querySelectorAll("#game *, #event-layer *, #effect-notice-stack *, .pc-vfx-layer *")].filter((e) => e.children.length === 0 && vis(e) && /あなた|相手|自分/.test(e.textContent || "")).map((e) => e.textContent.trim().slice(0, 20))
+  if (seen.length > 0) throw new Error(`観戦中に「あなた・相手・自分」が出ている: ${seen.join(" / ")}`)
+}
+const spectateBoard = () => ({ me: base({ reserve: 4, field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base({ reserve: 3, field: { spirits: spirits(4), nexuses: [] } }) })
+const askScene = (id, name, from, extra = {}) => ({
+  id, name: `42c 手札を見せるか聞く：${name}`, spectate: "listed", turn: from.turn, phase: from.phase, board: from.board,
+  run: async (c) => { await from.run(c); await sleep(600); mustBeClean(await spectatorJoins(c)); await extra.after?.(c) },
+})
+const sceneOf = (id) => SCENES.find((s) => s.id === id)
+SCENES.push(
+  {
+    id: "spectateLobby", name: "42a ロビーの一覧（公開ルームと観戦できる卓）", spectate: "listed", board: spectateBoard,
+    run: async (c) => {
+      await fetch("/api/match/wait", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pool: `pub:${Math.random().toString(36).slice(2, 12)}`, deck: "sd01_blazing", host: { name: "ミナ" } }) })
+      await c.watch({ show: true, enter: false })
+      const list = c.W.querySelector("#lobby-rooms")
+      if (![...list.querySelectorAll("li")].some((li) => /アキラ 対 ユウキ|ユウキ 対 アキラ/.test(li.textContent) && li.textContent.includes("ターン 3"))) throw new Error("対戦中の卓が出ていない: " + list.textContent)
+      if (isMobile(c)) for (const b of list.querySelectorAll("button")) if (b.getBoundingClientRect().height < 44) throw new Error("一覧のボタンが44pxより低い")
+      list.scrollIntoView({ block: "center" })
+    },
+  },
+  {
+    id: "spectateOffer", name: "42a2 対戦中の合言葉を入れたとき（観戦の案内）", spectate: "passphrase", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true, enter: false, passphrase: true })
+      if ([...c.W.querySelectorAll("#lobby-rooms li")].some((li) => li.textContent.includes("観戦する"))) throw new Error("合言葉の卓が一覧に出ている")
+      const offer = c.W.querySelector("#spectate-offer")
+      if (isMobile(c) && offer.querySelector("button").getBoundingClientRect().height < 44) throw new Error("案内のボタンが44pxより低い")
+      offer.scrollIntoView({ block: "center" })
+    },
+  },
+  {
+    id: "spectateBoard", name: "42b 観戦中の盤面（両方とも裏向き・アタックステップ）", spectate: "listed", turn: "opp", phase: "attack", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true })
+      if (c.W.querySelectorAll("#hand .hand-back").length !== 5) throw new Error("裏向きの手札が5枚でない")
+      checkNoSides(c.W)
+    },
+  },
+  {
+    id: "spectateBattle", name: "42b2 観戦中のバトル（アタック宣言・フラッシュ）", spectate: "listed", turn: "opp", phase: "attack", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true })
+      await clickSel(c.B, "#my-spirits .card.clickable", 900)
+      checkNoSides(c.W)
+      await sleep(2500)
+      checkNoSides(c.W)
+    },
+  },
+  {
+    id: "spectateChoice", name: "42b3 観戦中の選択待ち（召喚時効果の対象選択）", spectate: "listed", board: () => sceneOf("target2").board(),
+    run: async (c) => {
+      await c.watch({ show: true })
+      await sceneOf("target2").run(c)
+      await sleep(1200)
+      checkNoSides(c.W)
+      if (c.W.querySelector(".targetable, .clickable")) throw new Error("観戦中に押せる印が出ている")
+    },
+  },
+  {
+    id: "spectateResult", name: "42b4 観戦中の決着", spectate: "listed", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true })
+      c.A.defaultView.confirm = () => true
+      c.A.querySelector("#btn-surrender").click()
+      // 結果の画面は position: fixed で vis() が使えない
+      for (let t = 0; t < 9000 && c.W.querySelector("#result-overlay").classList.contains("hidden"); t += 200) await sleep(200)
+      if (c.W.querySelector("#result-message").textContent !== "ユウキの勝利") throw new Error("決着の文: " + c.W.querySelector("#result-message").textContent)
+    },
+  },
+  askScene("spectateAsk", "何もしていないとき", { board: spectateBoard, run: async () => {} }),
+  askScene("spectateAskOpen", "押して開いたところ", { board: spectateBoard, run: async () => {} }, {
+    after: async (c) => {
+      c.A.querySelector("#spectators-badge").click()
+      await sleep(300)
+      const menu = c.A.querySelector("#spectators-menu"), m = menu.getBoundingClientRect(), b = c.A.querySelector("#spectators-badge").getBoundingClientRect()
+      if (menu.classList.contains("hidden") || m.top < b.bottom || m.top > b.bottom + 12) throw new Error("表示の真下に開いていない")
+      if (m.left < 0 || m.right > c.w) throw new Error("開いた欄が画面の外")
+      for (const x of menu.querySelectorAll("button")) if (x.getBoundingClientRect().height < 44) throw new Error("答えのボタンが44pxより低い")
+    },
+  }),
+  askScene("spectateAskAnswered", "答えたあと", { board: spectateBoard, run: async () => {} }, {
+    after: async (c) => {
+      c.A.querySelector("#spectators-badge").click(); await sleep(200)
+      await clickSel(c.A, "#btn-hide-hand")
+      if (!c.A.querySelector("#spectators-menu").classList.contains("hidden")) throw new Error("答えても閉じない")
+      if (!c.A.querySelector("#spectators-badge").textContent.includes("見せていない")) throw new Error("答えが表示に出ていない")
+      mustBeClean(checkSpectatorsBadge(c))
+    },
+  }),
+  ...[["Pay", "lv", "支払いの欄"], ["Choice", "declineLabels", "選択肢"], ["Target", "target2", "対象の選択と効果の通知"], ["Reveal", "lampOpen", "オープンの欄"], ["OppReveal", "oppOpen", "相手のオープンの欄"], ["Attack", "oppAtk", "相手のアタック"]]
+    .map(([id, from, name]) => askScene(`spectateAsk${id}`, name, sceneOf(from))),
+  {
+    id: "spectateOneHand", name: "42d 片方だけ見せている盤面", spectate: "listed", turn: "opp", phase: "attack", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true })
+      c.A.querySelector("#spectators-badge").click(); await sleep(200)
+      await clickSel(c.A, "#btn-show-hand", 900)
+      // A が下側でなければ入れ替えて、見せているほうを下に出す
+      if (c.W.querySelector("#my-info .player-name").textContent !== "アキラ") await press(c.W, "上下を入替", 900)
+      if (c.W.querySelectorAll("#hand .card[data-card-id]").length === 0) throw new Error("見せている手札が出ていない")
+      await press(c.W, "上下を入替", 900)
+      if (c.W.querySelector("#my-info .player-name").textContent !== "ユウキ" || c.W.querySelectorAll("#hand .hand-back").length !== 5 || c.W.querySelector("#hand [data-card-id]")) throw new Error("入れ替えたあと、見せていないほうの手札が裏向きになっていない")
+      await press(c.W, "上下を入替", 900)
+      checkNoSides(c.W)
+    },
+  },
+)
+
 // ---- 1 場面×大きさを作る ----
 const post = (roomId, board) =>
   fetch("/api/debug/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ roomId, board }) }).then((r) => r.json())
@@ -5984,11 +6139,17 @@ function mkFrame(w, h, left) {
   if (left !== undefined) f.style.cssText = `position:fixed;left:${left}px;top:0;`
   return f
 }
-async function join(frame, room) {
+// name を渡すと、ランダムマッチで名前つきで入る（合言葉の部屋は観戦の一覧に出ないため、観戦の場面で使う）
+async function join(frame, room, name) {
   // 初期化（カード取得→入室ボタンの配線）が終わるまで待つ。固定の待ち時間だと
   // 重いときに押しても反応せず「対戦が始まらない」になった（#1717）
   for (let t = 0; t < 60000 && !frame.contentWindow.__bsReady; t += 300) await sleep(300)
   const d = frame.contentDocument
+  if (name) {
+    d.querySelector("#name-input").value = name
+    d.querySelector("#random-match-btn").click()
+    return
+  }
   d.querySelector("#room-input").value = room
   d.querySelector("#join-btn").click()
 }
@@ -6399,21 +6560,22 @@ async function build(scene, size, cell, head) {
 }
 async function buildInner(scene, size, cell, head) {
   const log = (s, ok) => { head.textContent = `${scene.name} / ${size.name}：${s}`; head.className = "hd " + (ok === undefined ? "" : ok ? "ok" : "ng") }
-  let B, watch
+  let B, W, watch
   try {
     log("準備中")
     localStorage.removeItem("bs_player_ref")
+    if (scene.spectate) localStorage.removeItem("bs.showHandToSpectators") // 前の場面の答えを覚えていると聞かない
     const A = mkFrame(size.w, size.h)
     A.style.transform = `scale(${size.s})`
     cell.appendChild(A)
     await sleep(2500)
     const room = "g" + Math.random().toString(36).slice(2, 8)
-    await join(A, room); await sleep(1500)
+    await join(A, room, scene.spectate === "listed" && "アキラ"); await sleep(1500)
     localStorage.removeItem("bs_player_ref")
     B = mkFrame(375, 667, -3000)
     document.body.appendChild(B)
     await sleep(2500)
-    await join(B, room); await sleep(3000)
+    await join(B, room, scene.spectate === "listed" && "ユウキ"); await sleep(3000)
     // 2人そろって対戦が始まるまで待つ（重いときは ROOM が入るのが遅れ、盤面の差し替えが「roomId を指定してください」で落ちた）
     for (let t = 0; t < 15000 && !A.contentWindow.ROOM; t += 300) await sleep(300)
     const roomId = A.contentWindow.ROOM
@@ -6437,6 +6599,25 @@ async function buildInner(scene, size, cell, head) {
         if (b.opp) players[p.opp] = b.opp
         const res = await post(roomId, { turn: opts.turn ?? 3, turnPlayer: (opts.turnPlayer || scene.turn || "me") === "me" ? p.me : p.opp, phase: opts.phase || scene.phase || "main", players })
         if (!res.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(res))
+      },
+      // 観戦者を1人足す（docs/design/SPECTATE.md）。show なら撮るのを観戦者の画面に替える。enter: false ならロビーで止める
+      watch: async ({ show = false, enter = true, passphrase = false } = {}) => {
+        localStorage.removeItem("bs_player_ref") // 対戦者と同じ端末だと観戦を断られる
+        localStorage.removeItem("bs_in_match")
+        W = mkFrame(size.w, size.h, show ? undefined : -3000)
+        if (show) {
+          A.style.cssText = "position:fixed;left:-3000px;top:0;"
+          W.style.transform = `scale(${size.s})`
+        }
+        ;(show ? cell : document.body).appendChild(W)
+        for (let t = 0; t < 60000 && !W.contentWindow.__bsReady; t += 300) await sleep(300)
+        c.W = W.contentDocument
+        if (passphrase) await join(W, room)
+        const btn = await find(c.W, "観戦する", passphrase ? "#spectate-offer button" : "#lobby-rooms button", 8000)
+        if (!enter) return
+        btn.click()
+        await waitSel(c.W, "#game.spectating", 8000)
+        await sleep(1500)
       },
     }
     if (scene.motion) {
@@ -6463,8 +6644,9 @@ async function buildInner(scene, size, cell, head) {
     const motion = scene.expectNoStateVfx
       ? rawMotion.filter((m) => !/^演出なし: (?:自分の|相手の).*(コア|Lv|BP)/.test(m))
       : rawMotion
-    const found = [...audit(A), ...motion]
-    c.notes.push(...auditControlWidth(A))
+    const shown = W && W.parentElement === cell ? W : A
+    const found = [...(shown.contentDocument.getElementById("game").classList.contains("hidden") ? [] : audit(shown)), ...motion]
+    c.notes.push(...auditControlWidth(shown))
     head.dataset.issues = JSON.stringify(found)
     head.dataset.motion = JSON.stringify(motion)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }
@@ -6475,6 +6657,7 @@ async function buildInner(scene, size, cell, head) {
     head.dataset.issues = JSON.stringify(["止まった：" + e.message])
     log("止まった：" + e.message, false)
   } finally {
+    if (W && W.parentElement !== cell && !location.search.includes("scene=")) W.remove()
     if (B && !location.search.includes("scene=")) B.remove() // 1枚撮りでは相手役を残す（消すと「相手の接続が切れました」が写る）
   }
 }
