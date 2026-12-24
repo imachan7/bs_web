@@ -29,7 +29,7 @@ import {
     instColors,
     instHasColor,
     instHasCost,
-    instanceSymbolColors,
+    instanceSymbolUnits,
     colorlessWhenAttacking,
     instEffectsSuppressed,
     instIsVanilla,
@@ -150,7 +150,7 @@ function applyTimedCopies(state: GameState): void {
                 if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
                 // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
                 if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
-                if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
+                if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark | { anyOf: Color[] }>(c.count ?? 1).fill(c.color))
                 else if (c.type === "symbolAdd" && c.liveCounter === undefined) inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
                 if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
                 else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
@@ -1502,12 +1502,14 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // symbolFix の copyFromSource（BS34-039-3）：symbolAddGrant 等がすべて載った後の発生源のシンボル構成を写す。
     // ソウルコアで働く写しが複数重なったら後から働き始めた発生源が勝ち、写す値は他の写しで
     // 上書きされる前の発生源自身の構成を使う（#1348。Lv・BP の写しと同じ順で決める）
-    const symbolCopySourceSymbols = new Map<string, Color[]>()
+    const sourceSymbolEntries = (inst: CardInstance): (Color | { anyOf: Color[] })[] =>
+        instanceSymbolUnits(inst).map((u) => (u.length === 1 ? u[0]! : { anyOf: [...u] }))
+    const symbolCopySourceSymbols = new Map<string, (Color | { anyOf: Color[] })[]>()
     const symbolCopyWritten = new Map<string, number>()
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {
             if (getCard(source.cardId).effects.some((e) => e.kind === "symbolFix" && e.copyFromSource && e.condition && "selfHasSoulCore" in e.condition)) {
-                symbolCopySourceSymbols.set(source.instanceId, instanceSymbolColors(source))
+                symbolCopySourceSymbols.set(source.instanceId, sourceSymbolEntries(source))
             }
         }
     }
@@ -1525,7 +1527,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 }
                 if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) continue
                 const soulGated = effect.condition !== undefined && "selfHasSoulCore" in effect.condition
-                const sourceSymbols = (soulGated ? symbolCopySourceSymbols.get(source.instanceId) : undefined) ?? instanceSymbolColors(source)
+                const sourceSymbols = (soulGated ? symbolCopySourceSymbols.get(source.instanceId) : undefined) ?? sourceSymbolEntries(source)
                 const activation = soulCopyActivation(player, source)
                 // 発生源自身は自分のシンボルのまま（負けた発生源に上書きされない。#1348）
                 if (soulGated && effect.target !== "self") {
@@ -1534,7 +1536,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 写し前の自分の構成と自然な構成が違うときだけ固定として置き直す）
                     if (prev !== undefined && activation > prev) {
                         delete source.symbolsOverrideContinuous
-                        if (instanceSymbolColors(source).join() !== sourceSymbols.join()) {
+                        if (JSON.stringify(sourceSymbolEntries(source)) !== JSON.stringify(sourceSymbols)) {
                             source.symbolsOverrideContinuous = [...sourceSymbols]
                         }
                     }

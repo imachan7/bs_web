@@ -85,7 +85,7 @@ function designatedSymbolColor(summonedCard: CardData): Color {
     return best
 }
 
-function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): Color[] | undefined {
+function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): (Color | { anyOf: Color[] })[] | undefined {
     // 召喚の軽減計算の間だけの刻印（symbolFix summonReductionOnly）。
     // pick がある刻印は召喚中のカードが pick に合うときだけ固定する（BS30-068-1。召喚中のカードは
     // 軽減計算から引数で渡る）。pick が無い既存の刻印は従来どおりスピリットカードの召喚でのみ読む
@@ -119,7 +119,10 @@ function symbolUnitsOf(inst: CardInstance, forSummon = false, summonedCard?: Car
             ? units
             : [...units.filter((u) => !(u.length === 1 && u[0] === "ultimate")), ...Array.from({ length: ultimateFix }, (): SymbolMark[] => ["ultimate"])]
     if (fixed) {
-        const units: SymbolMark[][] = ov !== undefined ? fixed.map(() => [ov[0]!]) : fixed.map((s) => [s])
+        const units: SymbolMark[][] =
+            ov !== undefined
+                ? fixed.map(() => [ov[0]!])
+                : fixed.map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf]))
         return { units: applyUltimateFix(units), fixed: true }
     }
     // 合体しているブレイヴのシンボルが加わる（BRAVE.md §3）。混色でも合成するだけ（§12.2）
@@ -127,7 +130,7 @@ function symbolUnitsOf(inst: CardInstance, forSummon = false, summonedCard?: Car
         ...card(inst.cardId).symbol.map((s): SymbolMark[] => [s]),
         ...(inst.braveComposite?.symbols ?? []).map((s): SymbolMark[] => [s]),
         ...(inst.symbolsAddedContinuous ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
-        ...(inst.timedSymbolsAdded ?? []).map((s): SymbolMark[] => [s]),
+        ...(inst.timedSymbolsAdded ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
     ]
     for (const c of inst.timedSymbolLoss ?? []) {
         // 神シンボルは現プールのカードが持たないので findIndex が -1 になり無変化
@@ -356,6 +359,13 @@ export function symbolUnitsForInstance(inst: CardInstance, forSummon = false, su
     const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs))
     if (units.length > 0) for (let i = 0; i < extra; i++) units.push(units[0]!)
     return units
+}
+
+// シンボル1単位（満たせる色の集合）を記録用の単一値または { anyOf } に畳む（究極シンボルは "ultimate" を維持）
+export function symbolUnitToEntry(unit: readonly SymbolMark[]): SymbolMark | { anyOf: Color[] } {
+    if (unit.includes("ultimate")) return "ultimate"
+    const colors = onlyColors(unit)
+    return colors.length === 1 ? colors[0]! : { anyOf: colors }
 }
 
 // 軽減計算用：2色以上として扱うシンボル（colorAs・ultimateSymbolAs・{ anyOf }）を、1つずつ「満たせる色の集合」にして返す。

@@ -35,6 +35,12 @@ const ACCEL_MAIN = "BS37-012" // 庚の加速龍タービュランス（赤・�
 const ACCEL_FLASH = "BS37-004" // 音速の突撃兵（赤・フラッシュ【アクセル】自スピリットBP+5000）
 const BURST_SPIRIT = "BS40-RV008" // バースト：相手アタック後に召喚される白スピリット
 const RED_BLUE_BRAVE = "BS39-048" // 雷魔神（赤・コスト4・軽減：赤1青1・ブレイヴ）
+const HACHI = "BS34-039" // 源氏八騎 八龍（白・Lv2・symbolCopy）
+const GENJI_1 = "BS31-041" // 源氏八騎 日数ディフェンダー（白・「源氏」）
+const KOMA = "PB16-DD01" // 光魔神（ブレイヴ・symbolAddFromOwn）
+const RED_GOD = "BS37-X01" // 寅の十二神皇リボル・ティーガ（赤・神皇）
+const PURPLE_GOD = "BS36-X02" // 辰の十二神皇ウロヴォリアス（紫・神皇）
+const ASHURA = "SJ15-09" // 戦国龍皇バーニング・ソウルドラゴン（赤・destroy.addToSelf）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -557,6 +563,77 @@ console.log("=== 5. SJ17-10 F17-7: 【アクセル】持ち煌臨・煌臨元手
     act(sLv1, "p2", { type: "pass" }, "p2パス")
     act(sLv1, "p1", { type: "pass" }, "p1パス")
     assert(sLv1.players.p1.tegamoto.length === 1 && sLv1.players.p2.life === life1, "Lv1では手元破棄もライフ貫通もしない")
+}
+
+// =========================================================================
+// 7. 6色シンボルが赤1色に潰れない確認（symbolCopy / symbolAddFromOwn / destroy.addToSelf）
+// =========================================================================
+console.log("=== 7. 6色シンボル保持：symbolCopy / symbolAddFromOwn / destroy.addToSelf ===")
+{
+    // ① symbolCopy（BS34-039 八龍）：6色シンボルを写した先で青の軽減に使える
+    const s = game("p17-06-symbol-copy")
+    const lolo = put(s, "p1", LOLO, 3) // Lv2（自分の【煌臨中】すべてに6色1シンボル追加）
+    lolo.kourinOrigins = [EDWICK]
+    const hachi = put(s, "p1", HACHI, 3) // Lv2・白2シンボル
+    hachi.soulCoreOn = true
+    s.players.p1.soulCore = { zone: "instance", instanceId: hachi.instanceId }
+    hachi.kourinOrigins = [VANILLA] // 【煌臨中】なので6色シンボルが付く
+    const genji = put(s, "p1", GENJI_1, 1) // 写し先（白1→白2＋6色1に上書き）
+    refreshLevelAsOverrides(s)
+
+    const genjiUnits = instanceSymbolUnits(genji)
+    assert(genjiUnits.length === 3, `symbolCopy後のシンボル数は3（実測: ${genjiUnits.length}）`)
+    assert(genjiUnits.some((u) => u.length === 6 && u.includes("blue")), "symbolCopy後の写し先も6色シンボルを保持する")
+    // 場の青軽減に使えるシンボル：ロロ1 + 八龍1 + 写し先の源氏1 = 3（コスト6・青3軽減 → 3）
+    assert(effectiveCost(s, "p1", getCard(BLUE_KOURIN)) === 3, `symbolCopy先で青軽減に使える（実測: ${effectiveCost(s, "p1", getCard(BLUE_KOURIN))}）`)
+    // 写し先単体でも赤+青の軽減に使えるのは6色シンボル1つ分だけ（コスト4・赤1青1 → 3）
+    s.players.p1.field.spirits = [genji]
+    assert(effectiveCost(s, "p1", getCard(BLUE_KOURIN)) === 5, "写し先単体で青1軽減できる")
+    assert(effectiveCost(s, "p1", getCard(RED_BLUE_BRAVE)) === 3, "写し先の6色シンボル1つは赤+青で1軽減だけ")
+}
+
+{
+    // ② placeSymbolAddFromOwn（PB16-DD01 光魔神）：6色シンボルを足した先で青の軽減に使える
+    const s = game("p17-06-symbol-add-from-own")
+    const lolo = put(s, "p1", LOLO, 3) // Lv2
+    lolo.kourinOrigins = [EDWICK]
+    const left = put(s, "p1", RED_GOD, 1) // 赤・神皇
+    left.kourinOrigins = [VANILLA] // 【煌臨中】なので6色シンボルが付く
+    const right = put(s, "p1", PURPLE_GOD, 1) // 紫・神皇
+    const koma = createInstance(KOMA, s.turn, 0)
+    s.players.p1.field.combinedBraves.push(koma)
+    left.braveRefs = [{ instanceId: koma.instanceId, slot: "left" }]
+    right.braveRefs = [{ instanceId: koma.instanceId, slot: "right" }]
+    refreshLevelAsOverrides(s)
+
+    s.phase = "attack"
+    act(s, "p1", { type: "attack", instanceId: left.instanceId }, "光魔神合体アタック")
+    const leftSixColors = instanceSymbolUnits(left).filter((u) => u.length === 6 && u.includes("blue")).length
+    assert(leftSixColors === 2, `placeSymbolAddFromOwn で6色シンボルが追加され計2つになる（実測: ${leftSixColors}）`)
+    // 場の青軽減に使えるシンボル：ロロ1 + leftの継続6色1 + symbolAddFromOwnで足した6色1 = 3（コスト6・青3軽減 → 3）
+    assert(effectiveCost(s, "p1", getCard(BLUE_KOURIN)) === 3, `symbolAddFromOwnで足した6色シンボルが青軽減に使える（実測: ${effectiveCost(s, "p1", getCard(BLUE_KOURIN))}）`)
+}
+
+{
+    // ③ destroy.ts の addToSelf（SJ15-09）：破壊したスピリットの6色シンボルをそのまま追加し青軽減に使える
+    const s = game("p17-06-destroy-add-to-self")
+    const self = put(s, "p1", ASHURA, 2) // 赤1シンボル
+    self.soulCoreOn = true
+    s.players.p1.soulCore = { zone: "instance", instanceId: self.instanceId }
+    const lolo = put(s, "p1", LOLO, 3) // Lv2・【煌臨中】で6色シンボル1つを持つ
+    lolo.kourinOrigins = [EDWICK]
+    refreshLevelAsOverrides(s)
+
+    s.battle = { attackerInstanceId: self.instanceId, blockerInstanceId: null, directed: false }
+    const e = getCard(ASHURA).effects.find((x) => x.id === "SJ15-09-e1")
+    if (!e || !("action" in e)) throw new Error("SJ15-09-e1 が無い")
+    resolveAction(s, "p1", self, e.action)
+
+    assert(!s.players.p1.field.spirits.some((x) => x.instanceId === lolo.instanceId), "ロロが破壊された")
+    const selfUnits = instanceSymbolUnits(self)
+    assert(selfUnits.length === 2 && selfUnits.some((u) => u.length === 6 && u.includes("blue")), "破壊したロロの6色シンボルがそのまま追加された")
+    assert(effectiveCost(s, "p1", getCard(BLUE_KOURIN)) === 5, `destroy.addToSelf で追加された6色シンボルが青軽減に使える（実測: ${effectiveCost(s, "p1", getCard(BLUE_KOURIN))}）`)
+    assert(effectiveCost(s, "p1", getCard(RED_BLUE_BRAVE)) === 2, "自赤1＋追加6色1で赤+青を2軽減できる")
 }
 
 console.log("✅ part1958 完了")

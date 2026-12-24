@@ -1522,12 +1522,17 @@ export function applyDestroyBatchAfter(
         const self = findInstanceAnywhere(state, selfInstanceId)
         const onField = self !== undefined && !self.waiting && battlers(state.players[ownerPid]).some((x) => x.instanceId === self.instanceId)
         if (self && onField) {
-            const counts = new Map<string, number>()
-            for (const sym of symbols) counts.set(sym, (counts.get(sym) ?? 0) + 1)
+            const counts = new Map<string, { color: (typeof symbols)[number]; count: number }>()
+            for (const sym of symbols) {
+                const key = typeof sym === "string" ? sym : sym.anyOf.join(",")
+                const prev = counts.get(key)
+                if (prev) prev.count++
+                else counts.set(key, { color: sym, count: 1 })
+            }
             // 色ごとに分けて足す（1つの timedEffect に symbolAdd を並べると、読む側が最初の1色しか見ない）
             const contents = [
                 ...(bp !== undefined ? [{ type: "bp" as const, amount: bp }] : []),
-                ...[...counts].map(([color, count]) => ({ type: "symbolAdd" as const, color: color as never, count })),
+                ...[...counts.values()].map(({ color, count }) => ({ type: "symbolAdd" as const, color, count })),
             ]
             for (const content of contents) resolveAction(state, ownerPid, self, { type: "timedEffect", target: "self", duration: "battle", content: [content] })
             log(state, `${getCard(self.cardId).name}は、破壊したスピリット/アルティメットの${bp !== undefined ? `BP${bp}と` : ""}シンボル${symbols.length}つをこのバトルの間追加した。`)
