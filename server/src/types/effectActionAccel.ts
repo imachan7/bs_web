@@ -10,7 +10,7 @@ export type AccelUseAfter = "asPrinted" | "stay" | "trash"
 // 4軸（from・as・pay・after）はすべて必須で、省略時の既定値は作らない
 export type UseAccelAction = {
     type: "useAccel"
-    from: "trash" | "revealed" | "opponentTrash" | "field" | "handOrField"
+    from: "trash" | "revealed" | "opponentTrash" | "field" | "handOrField" | "tegamoto"
     as: AccelUseAs
     pay: AccelUsePay
     after: AccelUseAfter

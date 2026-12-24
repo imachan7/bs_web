@@ -551,7 +551,7 @@
       "spirit"
      ],
      "to": "reserve",
-     "target": "spread",
+     "target": "one",
      "count": 1,
      "countCounter": {
       "ownFamily": "調査員"

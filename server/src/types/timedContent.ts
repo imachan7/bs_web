@@ -46,7 +46,7 @@ export type TimedContent =
     | { type: "effectIndestructible"; by: "opponent" | "any" } // 効果で破壊されない（期間つき。by は必須で既定なし。BP比べ・コストの破壊は防がない。判定は destroyDenial の cause:"effect" の所だけ。BS41-067）
     | { type: "swapBattleBp" } // このバトルのBP比較で、バトルしている2体のBPを入れ替える（期間は battle のみ。使用者がバトルに参加していないと不発。compareBy があればそちらが優先）
     | { type: "invertBattleWinner" } // このバトルの解決で値が高い方が破壊される（期間は battle のみ。装甲では防げない）
-    | { type: "symbolAdd"; color?: SymbolMark; count?: number; countCounter?: never; liveCounter?: never; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）
+    | { type: "symbolAdd"; color?: SymbolMark | { anyOf: Color[] }; count?: number; countCounter?: never; liveCounter?: never; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極・{ anyOf } の複数色1シンボル）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）
     | { type: "symbolAdd"; color: SymbolMark; count?: number; countCounter: EffectCounter; liveCounter?: never; declared?: "match" } // countCounter＝置く時点で countedAmount で数えて count に固定する一般の EffectCounter（"uTriggerHits" は uTrigger の withUTriggerHits が先に解決する。BS28-X03／"lastDestroyedSymbols"＝BS34-06-2／{ownSpirits:{family}}＝BS39-RVX01）
     | { type: "symbolAdd"; color: SymbolMark; count?: never; countCounter?: never; liveCounter: EffectCounter; declared?: "match" } // liveCounter＝盤面が変わるたびに数え直す動的なシンボル追加（F30-13。BSC30-X01 Q12149・Q12150。continuous.ts の applyLiveTimedSymbolAdds が BP 再計算後に数える）
     | { type: "symbolAddFromOwn"; filter: TargetFilter } // 自分の場の filter に合うスピリットすべてが持つシンボルをすべて追加する（PB16-DD01 光魔神。解決時に色別へ展開して symbolAdd として記録）

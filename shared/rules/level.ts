@@ -21,7 +21,7 @@ import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
-import { effectiveColorOverride, grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
+import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
 import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
@@ -980,7 +980,7 @@ function matchesBraveConditionDef(
         if (t.minCost !== undefined && hostCost < t.minCost) return false
         if (t.maxCost !== undefined && hostCost > t.maxCost) return false
         if (t.minSymbols !== undefined && instanceSymbolCount(host) < t.minSymbols) return false
-        if (t.symbolColor !== undefined && !instanceSymbolColors(host).includes(t.symbolColor)) return false
+        if (t.symbolColor !== undefined && !instanceSymbolUnits(host).some((u) => u.includes(t.symbolColor!))) return false
         if (t.color !== undefined && !instColors(host).includes(t.color)) return false
         if (t.cardName !== undefined && !cardNameContains(host, t.cardName)) return false
         // 「合体条件：効果の記述を持たない」（BS10 の18枚中6枚）。

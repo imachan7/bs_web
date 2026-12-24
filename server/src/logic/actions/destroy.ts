@@ -49,7 +49,7 @@ import {
     voidCoreToOwnTrash,
     placeCoresOnSpirit,
 } from "../EffectModules"
-import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
+import { battlers, displayLevel, effectiveBp, symbolUnitsForInstance, symbolUnitToEntry, fieldCandidates, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -245,7 +245,7 @@ function addToSelfAfter(ctx: ActionCtx, action: DestroyAction, targetPid: Player
     return {
         addToSelf: {
             ...(action.addToSelf === "bpAndSymbols" ? { bp: effectiveBp(ctx.state, targetPid, target) } : {}),
-            symbols: instanceSymbolMarks(target),
+            symbols: symbolUnitsForInstance(target).map(symbolUnitToEntry),
             selfInstanceId: ctx.self.instanceId,
         },
     }
