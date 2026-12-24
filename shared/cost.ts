@@ -18,7 +18,7 @@ import { checkAuraCondition } from "./rules/bp"
 import { matchesPick } from "./rules/cardPick"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
@@ -1233,9 +1233,15 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] {
-    const out: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] = []
-    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return out
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): {
+    bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[]
+    extraUnits: SymbolMark[][]
+    excludeIds: Set<string>
+} {
+    const bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] = []
+    const extraUnits: SymbolMark[][] = []
+    const excludeIds = new Set<string>()
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return { bonuses, extraUnits, excludeIds }
     // BS29-070【スピリットソウル】無効化（suppressSpiritSoul）：両陣営の発生源を見て、有効な上限の最大値を取る。
     // 上限以下のコストのスピリットの symbolWhenSummoning は「無いものとして扱う」（Q22651。自分の側にも効く）
     let suppressMax: number | undefined
@@ -1260,13 +1266,26 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.pick && !cardMatchesSummonPick(cardData, effect.pick, board, pid)) continue
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
+            if (effect.mode === "alsoColors") {
+                // 自身のシンボルを指定色としても扱う（総数は増えない。BS42-081-1）
+                excludeIds.add(source.instanceId)
+                const extra: SymbolMark[] = effect.color === "summoned" ? [...cardData.colors] : Array.isArray(effect.color) ? effect.color : [effect.color]
+                for (const unit of symbolUnitsForInstance(source, true, cardData)) {
+                    extraUnits.push([...new Set([...unit, ...extra])])
+                }
+                continue
+            }
+            if (effect.mode === "replace") {
+                // 自身の元のシンボルを数えず、指定シンボルへ置き換える（BS42-038-1）
+                excludeIds.add(source.instanceId)
+            }
             const toCost = effect.toOwnSpiritsCost
             const toFamily = effect.toOwnSpiritsFamily
             const targets = toCost === undefined && toFamily === undefined ? 1
                 : board.players[pid].field.spirits.filter((s) =>
                     (toCost === undefined || instMatchesCostFilter(s, { in: [toCost] })) &&
                     (toFamily === undefined || matchesFamilyFilter(board, pid, s, toFamily))).length
-            out.push({ color: effect.color, n: (effect.count ?? 1) * targets })
+            bonuses.push({ color: effect.color, n: (effect.count ?? 1) * targets })
         }
     }
     // 付与された【スピリットソウル】（keywordGrant keyword:"spiritSoul"。P16-13）：アルティメット召喚時だけ、
@@ -1275,22 +1294,18 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
         for (const inst of board.players[pid].field.spirits) {
             if (suppressMax !== undefined && instBaseCost(inst) <= suppressMax) continue
             for (const color of grantedSpiritSoulColors(board, pid, inst)) {
-                out.push({ color, n: 1 })
+                bonuses.push({ color, n: 1 })
             }
         }
     }
-    return out
-}
-
-function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: SymbolMark, fromHand = true): number {
-    return activeSummoningSymbolEffects(board, pid, cardData, fromHand).reduce((n, e) => (e.color === color ? n + e.n : n), 0)
+    return { bonuses, extraUnits, excludeIds }
 }
 
 // color:"summoned"：追加するシンボル1つ1つが、召喚するカードの色のどれとしても数えられる（多色でも総数は増えない。SD24-007・2026-11-29 ユーザー確認）
 // color:Color[]：追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）。1つのユニットは赤か黄のどちらか1色にだけ使う
-function summonedColorUnits(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): SymbolMark[][] {
+function summonedColorUnitsFrom(bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[], cardData: CardData): SymbolMark[][] {
     const units: SymbolMark[][] = []
-    for (const e of activeSummoningSymbolEffects(board, pid, cardData, fromHand)) {
+    for (const e of bonuses) {
         if (e.color === "summoned") for (let i = 0; i < e.n; i++) units.push([...cardData.colors])
         else if (Array.isArray(e.color)) for (let i = 0; i < e.n; i++) units.push([...e.color])
     }
@@ -1411,19 +1426,22 @@ export function effectiveCost(
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極の枠は極シンボルと【スピリットソウル：究極】だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const fromHandExact = fromHand && origin === undefined
+            const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact)
+            const excludeIds = symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
+            const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)
             const haveOf = (color: SymbolMark): number =>
                 color === "ultimate"
-                    ? countSymbols(board.players[pid], [color], true, true, cardData) +
-                      summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
-                    : countSymbols(board.players[pid], [color], true, true, cardData) +
+                    ? countSymbols(board.players[pid], [color], true, true, cardData, excludeIds) +
+                      bonusOf(color)
+                    : countSymbols(board.players[pid], [color], true, true, cardData, excludeIds) +
                       (withTrash ? countTrashSymbols(board.players[pid], [color]) : 0) +
                       // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
                       exReductionSymbols.filter((c) => c === color).length +
-                      summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
+                      bonusOf(color)
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
-                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData), ...summonedColorUnits(board, pid, cardData, fromHandExact)]
+                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData, excludeIds), ...symFx.extraUnits, ...summonedColorUnitsFrom(symFx.bonuses, cardData)]
                 for (const color of new Set([...reductionColors, ...alsoColors])) {
                     // cap（BS25-064）：この色のシンボルで満たせるのは cap つまで（発生源の数が上限）
                     const cap = alsoEntries.find((e) => e.color === color && e.cap !== undefined)?.cap

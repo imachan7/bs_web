@@ -388,15 +388,60 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
 }
 
 // BS24-013（kind:"voidCoreRedirect"）：コアを置く側から見た相手が、効果でボイドからコアを置くとき、
-// 置き先をこのスピリットに差し替える。変更であって防止ではないので、コアを置く側の耐性・【重装甲】は絡まない（Q4652）
-function voidCoreRedirectAction(ctx: ActionCtx, action: WidePlaceCores): WidePlaceCores | null {
+// 置き先をこのスピリット（または to:"ownLife" なら持ち主のライフ：BS42-052）に差し替える。
+// 変更であって防止ではないので、コアを置く側の耐性・【重装甲】は絡まない（Q4652・Q6748）
+function voidCoreRedirectTotal(ctx: ActionCtx, action: PlaceCoresAction): number {
+    const { state, owner, self, srcType } = ctx
+    let perTarget: number
+    if (action.countCounter !== undefined) {
+        perTarget = countEffectCounter(state, owner, self, action.countCounter, srcType)
+        if (action.countMax !== undefined) perTarget = Math.min(perTarget, action.countMax)
+    } else if (typeof action.count === "number") {
+        perTarget = action.count
+    } else {
+        perTarget = 1
+    }
+    if (perTarget <= 0) return 0
+    const wantsField = action.to === "spirit" || action.to === "nexus"
+    if (!wantsField) return perTarget
+    const candidates = placeCoresPoolCandidates(ctx, action)
+    if (candidates === SELF_REQUIRED) return 0
+    if (action.spread) return candidates.length > 0 ? perTarget : 0
+    if (action.target === "self") {
+        const player = state.players[owner]
+        const onField = [...battlers(player), ...player.field.nexuses].includes(self as CardInstance)
+        const resolvedFilter = normalizeFilter(ctx, action) as ResolvedTargetFilter
+        return self && onField && matchesTarget(state, owner, self, resolvedFilter, self.instanceId) ? perTarget : 0
+    }
+    if (action.target === "all") return perTarget * candidates.length
+    const wantTargets = action.targetsCounter !== undefined
+        ? countEffectCounter(state, owner, self, action.targetsCounter, srcType)
+        : (action.targets ?? 1)
+    if (wantTargets <= 0) return 0
+    const countTargets = Math.min(wantTargets, candidates.length)
+    if (countTargets <= 0 && action.orReserve) return perTarget
+    return perTarget * countTargets
+}
+
+function voidCoreRedirectAction(ctx: ActionCtx, action: PlaceCoresAction): PlaceCoresAction | null {
     const { state, owner } = ctx
     const foePid = opponentOf(owner)
     for (const inst of battlers(state.players[foePid])) {
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "voidCoreRedirect") continue
             if (!entryActive(state, foePid, inst, effect, currentLevel(inst).level)) continue
+            if (effect.phaseTurn !== undefined) {
+                if (state.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (state.turnPlayer === foePid)) continue
+            }
             noteCoverage(effect, "voidCoreRedirect")
+            if (effect.to === "ownLife") {
+                // BS42-052（Q6746・Q6747・Q6749）：相手がボイドから置く総コア数を自分のライフへ置く
+                const total = voidCoreRedirectTotal(ctx, action)
+                if (total <= 0) return null
+                const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, anySide: _as, targets: _tg, targetsCounter: _tc, target: _t, filter: _f, countCounter: _cc, countMax: _cm, upTo: _u, orReserve: _or, maxLife: _ml, excludeIds: _ex, upToTargetId: _ut, ...rest } = action
+                return { ...rest, to: "life", count: total, redirectLifePid: foePid }
+            }
             const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, targets: _tg, ...rest } = action
             return { ...rest, to: "spirit", anySide: true, filter: { onlyInstanceId: inst.instanceId }, target: "one" }
         }
@@ -760,9 +805,11 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
         ...(self ? { effectInstanceId: self.instanceId } : {}),
     }
+    const lifeRecipient = action.redirectLifePid !== undefined ? state.players[action.redirectLifePid] : player
+    const lifeLabel = action.redirectLifePid !== undefined && action.redirectLifePid !== owner ? "相手のライフに" : TO_LABEL.life
     for (const t of targetsFinal) {
         if (action.from === "life" && action.to === "life") continue
-        const want = action.maxLife !== undefined && action.to === "life" ? Math.max(0, Math.min(perTarget, action.maxLife - player.life)) : perTarget
+        const want = action.maxLife !== undefined && action.to === "life" ? Math.max(0, Math.min(perTarget, action.maxLife - lifeRecipient.life)) : perTarget
         const willMoveSoul =
             includeSoul &&
             !soulPlaced &&
@@ -779,7 +826,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         const movedSoul = willMoveSoul && taken >= 1
         totalMoved += taken
         const fromLabel = (action.from === "self" || action.from === "destroyed") && self ? `${getCard(self.cardId).name}の` : FROM_LABEL[action.from]
-        log(state, `${sourceName}：${fromLabel}コア${taken}個を${t ? `${getCard(t.cardId).name}に` : TO_LABEL[action.to]}置いた。`)
+        log(state, `${sourceName}：${fromLabel}コア${taken}個を${t ? `${getCard(t.cardId).name}に` : action.to === "life" ? lifeLabel : TO_LABEL[action.to]}置いた。`)
         if (t) {
             const targetOwner = isOwnTarget(t) ? owner : opponentOf(owner)
             placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
@@ -814,7 +861,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                     }
                     break
                 case "life":
-                    player.life += taken
+                    lifeRecipient.life += taken
                     break
                 case "deckSide":
                     player.deckSideCores += taken
@@ -870,11 +917,12 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     }
 
     // BS09-064天駆ける方舟：「【聖命】の効果で自分のライフにコアが置かれたとき」（from:void限定。旧 lifeCharge と同じ絞り）
-    if (action.to === "life" && action.from === "void" && self && spiritHasKeyword(state, owner, self, "seimei")) {
+    const lifePid = action.redirectLifePid ?? owner
+    if (action.to === "life" && action.from === "void" && lifePid === owner && self && spiritHasKeyword(state, owner, self, "seimei")) {
         noteHeldKeyword(state, owner, self, "seimei")
         fireFieldEventTriggers(state, owner, "ownSeimeiLifeCharged", { pid: owner, inst: self })
     }
-    if (action.to === "life" && action.from === "void") fireFieldEventTriggers(state, opponentOf(owner), "opponentLifeCoreFromVoid", undefined, undefined, undefined, totalMoved)
+    if (action.to === "life" && action.from === "void") fireFieldEventTriggers(state, opponentOf(lifePid), "opponentLifeCoreFromVoid", undefined, undefined, undefined, totalMoved)
     const lifeTaken = (action.lifeTakenCount ?? 0) + (action.from === "life" ? totalMoved : 0)
     if (nextPick && !state.pendingChoice) {
         placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...nextPick, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) })

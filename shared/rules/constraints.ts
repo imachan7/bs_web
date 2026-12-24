@@ -1146,8 +1146,7 @@ export function noOpponentTriggerByColor(
 // フィールド全体制約 noSummonTriggerByCost（両陣営）：コストがmaxCost以下のスピリットの
 // 『このスピリットの召喚時』効果は発揮されない（BS08共鳴する音叉の塔）。召喚時トリガーの発火直前に判定する
 export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwnerPid?: PlayerId, nexusDeploy = false): boolean {
-    // 器AU：endStepLock("summonTrigger")。BS13-081ドリームシール「『自分のエンドステップ』を3回行うまで、
-    // 『このスピリットの召喚時』効果は発揮されない」（お互い＝両陣営。BS13_PLAN.md §1 #21と同じ書き分け）
+    // 器AU：endStepLock("summonTrigger")（BS13-081）
     if (!nexusDeploy && isEndStepLocked(board, "summonTrigger")) return true
     const isUltimate = card(inst.cardId).type === "ultimate"
     const isBrave = card(inst.cardId).type === "brave"
@@ -1158,31 +1157,22 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "noSummonTriggerByCost") continue
-                if (nexusDeploy && effect.constraint.includeNexusDeploy !== true && effect.constraint.nexusMaxCost === undefined) continue
-                if (!nexusDeploy && effect.constraint.excludeUltimate === true && isUltimate) continue
-                if (!nexusDeploy && effect.constraint.excludeBrave === true && isBrave) continue
+                const c = effect.constraint
+                if (nexusDeploy && c.includeNexusDeploy !== true && c.nexusMaxCost === undefined) continue
+                if (!nexusDeploy && ((c.excludeUltimate === true && isUltimate) || (c.excludeBrave === true && isBrave))) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
-                // side:"opponent"指定時は、発生源の持ち主から見た相手（instOwnerPid）のスピリット/ブレイヴだけを止める
-                // （BS14-088青玉の巨大迷宮Lv2。instOwnerPidが分からなければ安全側＝止めない）
-                if (effect.constraint.side === "opponent" && (instOwnerPid === undefined || instOwnerPid === pid)) continue
-                // エントリに区間の指定（phase / turn）があれば、その区間でだけ効く
-                // （BS11-072 は『相手のメインステップ』限定。coreFloorFor と同じ見方）
-                if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (effect.turn === "own" && pid !== board.turnPlayer) continue
-                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
-                // hasFamilyOtherThan（SD39-012）：その系統以外を持つスピリットだけ。ブレイヴ・アルティメット・配置時は止めない
-                if (effect.constraint.hasFamilyOtherThan !== undefined) {
-                    if (nexusDeploy || card(inst.cardId).type !== "spirit" || instOwnerPid === undefined) continue
-                    if (!hasFamilyOtherThan(board, instOwnerPid, inst, effect.constraint.hasFamilyOtherThan)) continue
+                if (c.side === "opponent" && (instOwnerPid === undefined || instOwnerPid === pid)) continue
+                if ((effect.phase !== undefined && board.phase !== effect.phase) || (effect.turn === "own" && pid !== board.turnPlayer) || (effect.turn === "opponent" && pid === board.turnPlayer)) continue
+                // colors（BS42-078-1）と相手の耐性（合体ブレイヴは合体先：Q22815）
+                if (c.colors !== undefined && !instColors(inst).some((col) => c.colors!.includes(col))) continue
+                if (!nexusDeploy && instOwnerPid !== undefined && pid !== instOwnerPid) {
+                    const src = { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId }
+                    const targets = isBrave && inst.braveCombined ? hostsOf(board.players[instOwnerPid], inst) : [inst]
+                    if (targets.length > 0 && targets.every((t) => !continuousEffectReaches(board, instOwnerPid, t, src))) continue
                 }
-                if (nexusDeploy) {
-                    const { nexusMaxCost } = effect.constraint
-                    if (nexusMaxCost === undefined || costs.some((cost) => cost <= nexusMaxCost)) return true
-                    continue
-                }
-                const { maxCost } = effect.constraint
-                // maxCost 省略時はコストを問わずすべて止める
-                if (maxCost === undefined || costs.some((cost) => cost <= maxCost)) return true
+                if (c.hasFamilyOtherThan !== undefined && (nexusDeploy || card(inst.cardId).type !== "spirit" || instOwnerPid === undefined || !hasFamilyOtherThan(board, instOwnerPid, inst, c.hasFamilyOtherThan))) continue
+                const cap = nexusDeploy ? c.nexusMaxCost : c.maxCost
+                if (cap === undefined || costs.some((cost) => cost <= cap)) return true
             }
         }
     }

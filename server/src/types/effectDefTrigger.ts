@@ -408,6 +408,8 @@ export type EffectDefTrigger =
           kind: "freeSummonFromHand"
           levels: null
           event: "opponentBraveSummoned"
+          excludeFamily?: string // 指定した系統を持つブレイヴの召喚では誘発しない（BS42-069「神銃」を持たないブレイヴ）
+          destroysEventBrave?: true // 召喚されたそのブレイヴを破壊してからこのカードを無償召喚する（既に場に無ければ不発＝Q6769。BS42-069）
           keywordActivatedFilter?: never
           zones?: never
           attackerFilter?: never

@@ -297,11 +297,18 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
 
     if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
         const isBurst = a.viaBurstAction === true || effectSource?.burst === true
+        const currentCost = a.currentCost ?? card.cost
+        const srcTypes = [
+            ...(effectSource?.type !== undefined ? [effectSource.type] : []),
+            ...(effectSource?.extraSourceTypes ?? []),
+        ]
         for (const p of both) {
             for (const { effect } of globalConstraintsOf(board, p, "noFreeSummonByEffect", true)) {
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (!effect.constraint.kinds.includes(card.type)) continue
                 if (effect.constraint.burst === "allowed" && isBurst) continue
+                if (effect.constraint.maxCost !== undefined && currentCost > effect.constraint.maxCost) continue
+                if (effect.constraint.sourceTypes !== undefined && !srcTypes.some((t) => effect.constraint.sourceTypes!.includes(t))) continue
                 noteCoverage(effect, "globalConstraint")
                 return card.type === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"
             }
