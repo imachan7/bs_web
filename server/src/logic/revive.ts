@@ -34,6 +34,7 @@ import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
 import { applyMoveKourinOrigin, doKourinByMode, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
+import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
@@ -546,7 +547,10 @@ export function finishReviveAfterSummon(
     const effect = source
         ? getCard(source.cardId).effects.find((e): e is Extract<EffectDef, { kind: "reviveOnDestroy" }> => e.kind === "reviveOnDestroy" && e.id === action.effectId)
         : undefined
-    if (effect?.oncePerTurn && source) source.reviveOnDestroyUsedTurn = state.turn
+    if (effect?.oncePerTurn && source) {
+        if (effect.onceScope === "name") markOnceNameUsed(state, ownerPid, source.cardId, effect.id)
+        else source.reviveOnDestroyUsedTurn = state.turn
+    }
     if (effect) noteCoverage(effect, "reviveOnDestroy")
     stayOnFieldRevived(state, ownerPid, inst, action.rested)
     log(
@@ -1574,16 +1578,23 @@ function tryReviveOnDestroy(
         return true
     }
 
-    // oncePerTurn（BS06暴かれた墓石Lv2）：発生源（sourceInst）が同一ターンに既に復活を成立させていたら不発
+    // oncePerTurn（BS06暴かれた墓石Lv2）：発生源（sourceInst）が同一ターンに既に復活を成立させていたら不発。
+    // onceScope: "name"（BS43-X05・Q7062）：同名カードの別個体も含めてターンに1回
     const oncePerTurnBlocked = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         sourceInst: CardInstance,
-    ): boolean => effect.oncePerTurn === true && sourceInst.reviveOnDestroyUsedTurn === state.turn
+    ): boolean => {
+        if (effect.oncePerTurn !== true) return false
+        if (effect.onceScope === "name") return isOnceNameUsed(state, ownerPid, sourceInst.cardId, effect.id)
+        return sourceInst.reviveOnDestroyUsedTurn === state.turn
+    }
     const markOncePerTurn = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         sourceInst: CardInstance,
     ): void => {
-        if (effect.oncePerTurn) sourceInst.reviveOnDestroyUsedTurn = state.turn
+        if (!effect.oncePerTurn) return
+        if (effect.onceScope === "name") markOnceNameUsed(state, ownerPid, sourceInst.cardId, effect.id)
+        else sourceInst.reviveOnDestroyUsedTurn = state.turn
     }
 
     // 復活時の状態反映：{rested}は場に留まったまま状態を変更、{toHand}は場から除去して手札へ戻す

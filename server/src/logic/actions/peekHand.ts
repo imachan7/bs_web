@@ -7,6 +7,7 @@ import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 import { onDeckInsertAt, onDeckRemoveTop } from "../zones/deckFaceUp"
+import { burstCardIgnoresEffects } from "../keywords/burst"
 
 // revealOpponentBurst の then の中にある colorNotInRevealed の印を、オープンしたカードの色で置き換える／外す。
 // 色は recordScope の記録から読まず、開いたカードから action へ載せ替えて運ぶ（設計の原則3。F13②）
@@ -78,6 +79,12 @@ const peekOpponentBurstHandler: ActionHandler<"peekOpponentBurst"> = (ctx) => {
         log(state, `${sourceName}：${target.name}はバーストをセットしておらず、発動しなかった。`)
         return
     }
+    // BS43-071 Q7064：効果を受けないバーストは表にして確認させた後、再び裏向きでセットに戻す（後続の破棄等に繋げない）
+    if (burstCardIgnoresEffects(target.burst)) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${target.name}のバースト「${getCard(target.burst).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
+        return
+    }
     state.players[owner].peekedOpponentBurstCardId = target.burst
     recordMoved(state, [target.burst]) // 「コスト6以上のとき破棄」など、見た内容で続きを分けるため（見た本人だけが知る内容は log に出さない）
     log(state, `${state.players[owner].name}は${target.name}のバーストの内容を見た。`)
@@ -88,6 +95,11 @@ const revealOpponentBurstHandler: ActionHandler<"revealOpponentBurst"> = (ctx, a
     const target = state.players[opp]
     if (target.burst === null) {
         log(state, `${sourceName}：${target.name}はバーストをセットしておらず、オープンできなかった。`)
+        return
+    }
+    if (burstCardIgnoresEffects(target.burst)) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${target.name}のバースト「${getCard(target.burst).name}」は効果を受けないためオープンされず、表にして確認させた後、再び裏向きでセットした。`)
         return
     }
     recordMoved(state, [target.burst])

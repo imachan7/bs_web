@@ -16,6 +16,7 @@ import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
 import { requestChoice } from "./targeting"
 import { millAllowed, millDeck } from "./zones/mill"
+import { tryLifeLossRevealGuard } from "./lifeGate"
 
 const DECLINE_DISCARD = "破棄しない（ライフを減らす）"
 const DECLINE_USE = "使わない（ライフを減らす）"
@@ -321,6 +322,9 @@ export function tegamotoLifeDamageGuardDecision(
 ): EffectLifeGuardResult {
     // 後段の[ソウルコア]選択からの再入時は、ガード判定はすでに通過済み
     if ("soulChoiceTarget" in action && action.soulChoiceTarget === "life") return { kind: "proceed" }
+    if (action.tegamotoGuardDecided !== true && actorPid !== targetPid && tryLifeLossRevealGuard(state, targetPid, actorPid)) {
+        return { kind: "guarded" }
+    }
     const candidates = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid)
     if (candidates.length === 0) return { kind: "proceed" }
     if (action.tegamotoGuardDecided === true) {
@@ -354,6 +358,7 @@ export function tryTegamotoLifeDamageGuard(
     targetPid: PlayerId,
     plannedLoss: number,
 ): { kind: "guarded" } | { kind: "usedMagic" } | { kind: "proceed" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
+    if (actorPid !== targetPid && tryLifeLossRevealGuard(state, targetPid, actorPid)) return { kind: "guarded" }
     const candidates = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid)
     if (candidates.length === 0) return { kind: "proceed" }
     const res = applyGuardCandidate(state, targetPid, candidates[0]!)
@@ -369,6 +374,7 @@ export function attackLifeDamageGuardDecision(
     attacker: CardInstance,
     plannedLoss: number,
 ): "guarded" | "usedMagic" | "proceed" | "asked" {
+    if (attackerPid !== defenderPid && tryLifeLossRevealGuard(state, defenderPid, attackerPid)) return "guarded"
     const candidates = usableGuards(state, defenderPid, "attack", plannedLoss, true)
     if (candidates.length === 0) return "proceed"
     if (!state.interactiveTargets) {

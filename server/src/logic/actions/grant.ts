@@ -657,23 +657,49 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     const { entry, fromField } = found
     const player = state.players[owner]
     const card = getCard(entry.cardId)
+    // 元の移動先（手元・トラッシュ）に置かずにコストを支払わずに召喚する共通手順（BS37-X05・BS43-049・BS43-074・BS43-X05）
+    const summonInstead = (): void => {
+        const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
+        if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
+        if (state.magicsInUse?.length === 0) delete state.magicsInUse
+        player.trashCards.push(entry.cardId)
+        summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1)
+    }
+    const canSummonInstead = (): boolean => {
+        const minCores = summonMinCores(state, owner, card)
+        const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
+        return (
+            summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect" }) === null &&
+            availCores >= minCores
+        )
+    }
+    // BS43-X05（F43-16）：マジック効果発揮後、トラッシュに置かずにコストを支払わずに召喚できる（任意）。
+    // 召喚できない・断ったときは何もしない（finishMagicUse が通常どおりトラッシュへ置く）
+    if (action.to === "trash") {
+        if (action.after.kind === "summonInstead" && !fromField) {
+            const canSummon = canSummonInstead()
+            if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}をトラッシュに置かずに、コストを支払わずに召喚しますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["召喚する", "トラッシュに置く"],
+                )
+                return
+            }
+            if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+                summonInstead()
+                return
+            }
+        }
+        return
+    }
     if (action.to === "tegamoto") {
-        // 手元に置かずにコストを支払わずに召喚する共通手順（BS37-X05・BS43-049・BS43-074）
-        const summonInstead = (): void => {
-            const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
-            if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
-            if (state.magicsInUse?.length === 0) delete state.magicsInUse
-            player.trashCards.push(entry.cardId)
-            summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1)
-        }
-        const canSummonInstead = (): boolean => {
-            const minCores = summonMinCores(state, owner, card)
-            const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
-            return (
-                summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect" }) === null &&
-                availCores >= minCores
-            )
-        }
         // 手札破棄の誘発効果で選択待ちになったあとの再開（BS43-074）：破棄は完了しているため召喚へ進む
         if (action.summonNow === true && cardHasAccel(card) && !fromField) {
             if (canSummonInstead()) {

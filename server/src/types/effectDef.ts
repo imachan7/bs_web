@@ -79,6 +79,10 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "burstSetImmunity" // セットしているこのカードは一切の効果を受けない（BS43-071。Q7010・Q7012・Q7013・Q7015・Q7016）。判定は shared/rules/level.ts の isBurstSetImmune
+      }
+    | {
+          id: string
           kind: "triggerCounterSummon" // スピリット／ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（ブレイヴは直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
           keyword?: Keyword
           guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする
@@ -391,3 +395,4 @@ export type MagicCondition =
     | { ownUltimateCountAtLeast: number } // 自分のフィールドのアルティメット数がこれ以上のときのみ実行（指定するだけの節は対象を取る効果として数えられないので、使用の可否はここで見る）
     | { ownBurstSet: true } // 自分のバーストがセットされているときのみ実行（BS28-073・075・076。#910）
     | { ownAttackerBeforeBlockHasFamily: string } // ブロック宣言前のフラッシュで、指定系統を持つ自分のスピリットがアタックしているときのみ使用可（Q27609・Q1583）
+    | { ownTegamotoCostGroupCounts: { family: string; counts: number[] } } // 自分の手元に、異なるコストごとに指定系統のカードが counts 枚以上ずつ揃っているか（BS43-094）
