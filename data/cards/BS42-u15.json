@@ -1,0 +1,581 @@
+[
+  {
+    "cardId": "BS42-059",
+    "name": "不思議王国 赤の女王",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "四道",
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n自分のデッキを上から4枚オープンする。\nその中の【アクセル】すべてを、コストを支払わずに好きな順番で発揮し、手元に置かずに破棄する。\n残ったカードは破棄する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n自分の手元にある系統：「四道」を持つスピリットカード1枚につき、このターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "BS42-059-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "useAccel",
+              "from": "revealed",
+              "as": "resolve",
+              "pay": "free",
+              "after": "trash",
+              "all": true
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-059-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 0,
+              "per": {
+                "counter": {
+                  "ownTegamotoCards": {
+                    "cardType": "spirit",
+                    "family": "四道"
+                  }
+                },
+                "amount": 3000
+              },
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-071",
+    "name": "海賊の神皇グリードッグ・パイレート",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "異合",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：異合/剣獣＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手の手札すべてを見て、その中のマジックカードか【アクセル】を持つスピリットカード1枚を破棄する。\n自分は、そのマジックカードか【アクセル】のメイン/フラッシュ効果を、コストを支払わずにただちに発揮できる。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの『このスピリットの煌臨時』効果を発揮する。",
+    "effects": [
+      {
+        "id": "BS42-071-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": [
+            "異合",
+            "剣獣"
+          ],
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS42-071-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "side": "opponent",
+              "dest": "trash",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "magic"
+                  },
+                  {
+                    "cardType": "spirit",
+                    "hasAccel": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "useAccel",
+              "from": "opponentTrash",
+              "as": "resolve",
+              "pay": "free",
+              "after": "stay",
+              "includeMagic": true,
+              "lastMovedOnly": true,
+              "optional": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-071-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "side": "opponent",
+              "dest": "trash",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "magic"
+                  },
+                  {
+                    "cardType": "spirit",
+                    "hasAccel": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "useAccel",
+              "from": "opponentTrash",
+              "as": "resolve",
+              "pay": "free",
+              "after": "stay",
+              "includeMagic": true,
+              "lastMovedOnly": true,
+              "optional": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-077",
+    "name": "海賊銛銃ゼーロイ・シューター",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神銃",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n相手は、相手のリザーブのコア1個をトラッシュに置かなければマジックカード/【アクセル】を使用できない。\nこのスピリットが【煌臨中】のとき、この効果でトラッシュに置くコアを3個にする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS42-077-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {}
+        }
+      },
+      {
+        "id": "BS42-077-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BS42-077-e3",
+        "kind": "effectTax",
+        "levels": null,
+        "whileCombined": true,
+        "heading": "attack",
+        "on": "magicOrAccel",
+        "blocksUse": true,
+        "cost": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+            "reserve"
+          ],
+          "to": "trash",
+          "count": 1
+        },
+        "whileKourinCost": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+            "reserve"
+          ],
+          "to": "trash",
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-X02",
+    "name": "闇輝石六将 紫骸龍神ダイムザーク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "誕晶神",
+      "死竜",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある【アクセル】を持つスピリットカードを好きなだけ手札に戻す。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n自分の手札にある紫の【アクセル】すべてを【コスト2(紫1)】として扱う。\nLv2･Lv3【闇奥義・天獄】『このスピリットのアタック時』\n自分のフィールドと手元が【紫のカードのみ＆10枚以上】のとき、相手のライフのコア2個をボイドに置き、ボイドからコア2個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS42-X02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": "all",
+          "upTo": true,
+          "pick": {
+            "cardType": "spirit",
+            "hasAccel": true
+          }
+        }
+      },
+      {
+        "id": "BS42-X02-e2",
+        "kind": "accelCostMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "mode": "replace",
+        "cost": 2,
+        "reduction": [
+          "purple"
+        ],
+        "cardColor": "purple",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS42-X02-e3",
+        "kind": "triggered",
+        "keyword": "yamiOugiTengoku",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownCardsOnlyColor": {
+            "zones": [
+              "field",
+              "tegamoto"
+            ],
+            "color": "purple",
+            "atLeast": 10
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lifeCrush",
+              "count": 2,
+              "dest": "void"
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS42-XX01",
+    "name": "道化神レディ・フランケリー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "道化神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "このカードの【アクセル】はトラッシュからでも使用できる。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメットのコア1個をリザーブに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2\n自分の手札にある【アクセル】の記述を持たない紫のスピリットカードすべてに、このスピリットの【アクセル】を与える。",
+    "effects": [
+      {
+        "id": "BS42-XX01-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "purple",
+            "purple"
+          ]
+        },
+        "alsoFromTrash": true,
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "to": "reserve",
+              "target": "one",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS42-XX01-e2",
+        "kind": "handAccelGrant",
+        "levels": [
+          2
+        ],
+        "pick": {
+          "cardType": "spirit",
+          "color": "purple"
+        }
+      }
+    ]
+  }
+]

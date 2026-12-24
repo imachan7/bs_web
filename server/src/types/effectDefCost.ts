@@ -406,11 +406,26 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "accelCostMod" // 発生源の持ち主の手札の【アクセル】の総コストを delta だけ変える（軽減シンボルの前。BS37-077-2）
+          kind: "accelCostMod" // 発生源の持ち主の手札の【アクセル】のコストを変える（delta＝総コスト増減、replace＝総コストと軽減シンボルをまとめて置き換える。BS37-077-2・BS42-X02-2）
           levels: number[] | null
+          mode: "delta"
           delta: number
+          cardColor?: Color // 指定時はこの色を持つカードの【アクセル】にのみ適用
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
           heading?: "attack" // 『このスピリットのアタック時』：発生源（合体中はホスト）がアタックしている間だけ有効
+      }
+    | {
+          id: string
+          kind: "accelCostMod"
+          levels: number[] | null
+          mode: "replace"
+          cost: number
+          reduction: Color[]
+          cardColor?: Color // 指定時はこの色を持つカードの【アクセル】にのみ適用
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          whileCombined?: WhileCombined
+          heading?: "attack"
       }
     | {
           id: string

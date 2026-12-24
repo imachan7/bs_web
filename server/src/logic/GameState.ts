@@ -1309,7 +1309,16 @@ function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendi
     const self = pc.selfInstanceId ? findInstanceAnywhere(state, pc.selfInstanceId) : undefined
     const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? self?.cardId
     const deck = pc.cardZone === "deck" ? state.players[pc.cardOwner ?? pc.pid].deck : undefined
-    return { ...pc, ...(cardId !== undefined ? { sourceCardId: cardId } : {}), ...(deck ? { cardIds: (pc.cardIndices ?? []).map((i) => deck[i]!) } : {}) }
+    const oppHand =
+        pc.cardZone === "hand" && pc.cardOwner !== undefined && pc.cardOwner !== pc.pid
+            ? state.players[pc.cardOwner].hand
+            : undefined
+    const zoneCards = deck ?? oppHand
+    return {
+        ...pc,
+        ...(cardId !== undefined ? { sourceCardId: cardId } : {}),
+        ...(zoneCards ? { cardIds: (pc.cardIndices ?? []).map((i) => zoneCards[i]!) } : {}),
+    }
 }
 
 export function viewFor(state: GameState, viewer: PlayerId): GameView {
