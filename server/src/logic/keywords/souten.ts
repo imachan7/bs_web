@@ -4,7 +4,7 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { battlers } from "../../../../shared/rules/level"
 import { braveCombineCandidates } from "../../../../shared/summon"
-import type { CardInstance, EffectDef, GameState, PlayerId } from "../../type"
+import type { CardInstance, EffectDef, GameState, PlayerId, StackedOntoInfo } from "../../type"
 import type { ActionRegistry } from "../actions/types"
 import { attachBrave } from "../brave"
 import { createInstance, getCard, log, pushResumeFrames, suspend } from "../GameState"
@@ -50,6 +50,7 @@ export function resolvePostStackOriginEffects(
     originCardId: string | undefined,
     fromLife: boolean,
     onDone: () => void,
+    stackedOnto?: StackedOntoInfo,
 ): void {
     if (originCardId === undefined || !(target.kourinOrigins ?? []).includes(originCardId)) {
         onDone()
@@ -78,6 +79,7 @@ export function resolvePostStackOriginEffects(
                 targetInstanceId: target.instanceId,
                 originCardId,
                 fromLife,
+                ...(stackedOnto ? { stackedOnto } : {}),
             },
             selfInstanceId: target.instanceId,
         })
@@ -89,7 +91,7 @@ export function resolvePostStackOriginEffects(
             {
                 kind: "action",
                 actorPid: pid,
-                action: { type: "kourinAfterPostStackInternal", targetInstanceId: target.instanceId, fromLife },
+                action: { type: "kourinAfterPostStackInternal", targetInstanceId: target.instanceId, fromLife, ...(stackedOnto ? { stackedOnto } : {}) },
                 selfInstanceId: null,
             },
         ])
@@ -118,6 +120,7 @@ const handlers = {
             type: "kourinAfterPostStackInternal" as const,
             targetInstanceId: action.targetInstanceId,
             fromLife: action.fromLife,
+            ...(action.stackedOnto ? { stackedOnto: action.stackedOnto } : {}),
         }
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ kind: "action", actorPid: owner, action: next, selfInstanceId: null }])

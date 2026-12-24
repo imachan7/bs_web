@@ -164,6 +164,52 @@ export function blockDestroyCandidates(board: Board, blockerPid: PlayerId, block
     )
 }
 
+// blockCost heavyExhaustOwnSpirit の「重疲労1体ぶん」を、記録の count だけ並べたもの（destroyOwnSpirit と同じ形。BS42-034-2）
+export function blockHeavyExhaustTolls(board: Board, attackerInst: CardInstance | undefined): TimedRecord[] {
+    if (!attackerInst) return []
+    return timedRecordsOn(board, attackerInst).flatMap((r) =>
+        r.content.flatMap((c) => (c.type === "blockCost" && c.cost === "heavyExhaustOwnSpirit" ? Array.from({ length: c.count }, () => r) : [])),
+    )
+}
+
+export function blockHeavyExhaustRequired(board: Board, attackerInst: CardInstance | undefined): boolean {
+    return blockHeavyExhaustTolls(board, attackerInst).length > 0
+}
+
+// blockCost heavyExhaustOwnSpirit で重疲労させられるスピリット。ブロックするスピリット自身は除き、
+// すでに重疲労状態のものは選べない（疲労状態のものは重疲労できる）。重疲労はアタッカー側の効果として
+// 耐性・疲労禁止を見る（blockExhaustSpirit の候補判定と同じ。選ぶのは防御側なので scope は area）
+export function blockHeavyExhaustCandidates(board: Board, blockerPid: PlayerId, blockerInstanceId: string, rec: TimedRecord): CardInstance[] {
+    const cause: ExhaustCause = {
+        kind: "effect",
+        source: {
+            actorPid: rec.ownerPid,
+            sourceType: rec.sourceType,
+            sourceColors: rec.sourceColors,
+            sourceInstanceId: rec.sourceInstanceId,
+            sourceCardId: rec.sourceCardId,
+            extraSourceTypes: undefined,
+            scope: "area",
+        },
+    }
+    return board.players[blockerPid].field.spirits.filter(
+        (sp) =>
+            sp.instanceId !== blockerInstanceId &&
+            !sp.heavyRested &&
+            spiritExhaustDenial(board, blockerPid, sp, cause) === null &&
+            exhaustBoardResistance(board, blockerPid, sp, cause) === null,
+    )
+}
+
+// 重疲労の支払いが全部まかなえるか（発生源ごとに候補がいて、候補の和集合が支払い数に足りるか。destroyOwnSpirit と同じ数え方）
+export function blockHeavyExhaustPayable(board: Board, blockerPid: PlayerId, blockerInstanceId: string, attackerInst: CardInstance | undefined): boolean {
+    const tolls = blockHeavyExhaustTolls(board, attackerInst)
+    if (tolls.length === 0) return true
+    const pools = tolls.map((rec) => blockHeavyExhaustCandidates(board, blockerPid, blockerInstanceId, rec))
+    const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
+    return pools.every((pool) => pool.length > 0) && union.size >= tolls.length
+}
+
 // このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
 export function blockExhaustSpiritRequired(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): boolean {
     if (!attackerInst) return false
@@ -279,6 +325,10 @@ export function canBlock(
         blockExhaustSpiritRequired(board, attackerPid, attackerInst) &&
         blockExhaustSpiritCandidates(board, blockerPid, blockerInst.instanceId, attackerPid, attackerInst).length === 0
             ? "疲労させるスピリットがいないためブロックできません"
+            : null) ??
+        // blockCost heavyExhaustOwnSpirit：重疲労できる自分のスピリットが足りなければブロックできない（BS42-034-2）
+        (attackerInst !== undefined && !blockHeavyExhaustPayable(board, blockerPid, blockerInst.instanceId, attackerInst)
+            ? "重疲労させるスピリットがいないためブロックできません"
             : null)
     )
 }
@@ -488,6 +538,7 @@ export function mustBlockDuty(
         blockReserveToTrashCount(board, attackerPid, attacker) > 0 ||
         blockFieldCoreTollCount(board, attacker) > 0 ||
         blockExhaustSpiritRequired(board, attackerPid, attacker) ||
+        blockHeavyExhaustRequired(board, attacker) ||
         blockSpiritCoreRequired(board, attackerPid, attacker)
     ) {
         return empty

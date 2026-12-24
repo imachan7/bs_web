@@ -28,6 +28,7 @@ export type MoveCardsCommon = {
     fromEvent?: true
     done?: Runtime<string[]>
     asked?: Runtime<true>
+    alsoFromCandidateKeys?: Runtime<string[]> // 内部用。alsoFrom に手元を含む召喚の統一候補一覧（置き場名つき）の選択再開用（zone:index:cardId）
     keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）
 }
 // count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
@@ -37,10 +38,12 @@ export type MoveCardsCount =
     | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
 
 export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
-    // 手元からの召喚は summon の onlyFrom:"tegamoto" が持つので、こちらの from に手元は書けない
+    // from 単独の手元召喚は summon の onlyFrom:"tegamoto" が持つので、こちらの from に手元は書けない。
+    // alsoFrom:"tegamoto" は「手元/トラッシュにある〜を召喚できる」（BS42-021-2）で、
+    // 候補は置き場名つきの同じ一覧で出す
     from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
-    alsoFrom?: "trash"
-    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。召喚枝に "tegamoto" が入る経路は無い（alsoFrom は "trash" のみ）
+    alsoFrom?: "trash" | "tegamoto"
+    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。alsoFrom のゾーン決定後に付ける
     dest: "summon" | "summonOrPlace"
     slotPicked?: Runtime<(number | null)[]>
     slotAsking?: Runtime<true> // 内部用。枠の選択待ちからの再開（スキップ＝chosenCardIndex 無しを、最初の入口と区別する）
