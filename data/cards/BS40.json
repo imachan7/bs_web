@@ -10796,7 +10796,8 @@
         ],
         "whileKourin": true,
         "by": "opponentEffect",
-        "optional": true
+        "optional": true,
+        "then": "summonAll"
       }
     ]
   },

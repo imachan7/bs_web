@@ -93,7 +93,7 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
-import { magicTargetMissing } from "./magic/targetRequirement"
+import { kourinOriginResolvableMagicCandidates, magicTargetMissing } from "./magic/targetRequirement"
 import { checkHandFlashTimingError, checkMainTimingError, magicUseTiming } from "../../../shared/magicTiming"
 
 export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
@@ -1266,6 +1266,10 @@ export function validateActivateAbility(
     // コスト支払い可否。exhaustSelf は既に疲労していると払えない。cost 省略時は追加コストなし
     if (effect.cost === undefined && effect.action.type === "pay" && !activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
         return "コストを払えないか、効果の対象がいません"
+    }
+    // 煌臨元のマジックを破棄することで発揮する効果（BS43-057-3）は、破棄できるカードが無ければ起動できない
+    if (effect.action.type === "castKourinOriginMagic" && kourinOriginResolvableMagicCandidates(state, pid, inst).length === 0) {
+        return "破棄できるマジックカードが煌臨元にありません"
     }
     if (effect.cost !== undefined) {
         if (!activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) return "効果の対象がいません"

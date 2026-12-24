@@ -255,7 +255,7 @@ function resolveChoiceInner(
         const info = pending.magicNegate
         state.pendingChoice = null
         if (option !== undefined) {
-            applyMagicNegateChoice(state, info)
+            applyMagicNegateChoice(state, info, option)
         } else {
             log(state, `${getCard(info.cardId).name}の効果を無効にしなかった。`)
             declineMagicNegateChoice(state, info)

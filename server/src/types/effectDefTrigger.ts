@@ -332,6 +332,30 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
+          // 「手札/手元にあるこのカードは、自分のカード名：「◯◯」がアタックしたとき、コストを支払わずに召喚できる」（BS43-RVX05-1）。
+          // アタック宣言の列に並ぶ。アタックしたスピリットの名前（完全一致）と誘発するゾーンは必須
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSpiritAttacked"
+          attackerName: string
+          zones: ("hand" | "tegamoto")[]
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
           // 「手札にあるこのスピリットカードは、自分の◯のバースト発動後、コストを支払わずに召喚できる」（BS38-030。Q6129）。
           // 色を絞らないときは "any" を明示し、省略による既定値を作らない
           id: string
@@ -659,6 +683,34 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "kourinFromHandOnEvent" // 自分の【アクセル】の効果発揮後、条件を満たす自分のスピリットに《煌臨》で重ねられる（BS43-019-2。Q6902。【チェンジ】は【アクセル】ではないので出ない）
+          levels: null
+          event: "ownAccelResolved"
+          mode: KourinMode
+      }
+    | {
+          id: string
+          kind: "kourinFromHandOnEvent" // 絞り込みに合う自分のスピリットがアタックしたとき、そのスピリットだけに《煌臨》で重ねられる（BS43-033-2）
+          levels: null
+          event: "ownSpiritAttacked"
+          attackerFilter: ResolvedTargetFilter
+          mode: KourinMode
+      }
+    | {
+          id: string
+          kind: "kourinFromHandOnEvent" // 相手がマジックカードを使用したとき、効果発揮前に自分のスピリットに《煌臨》で重ね、そうしたらそのマジックを無効にする（BS43-RVX06-2。無効の手順は magicNegate と同じ割り込み口）
+          levels: null
+          event: "opponentMagicUsed"
+          mode: KourinMode
+      }
+    | {
+          id: string
+          kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：相手の効果でスピリットが召喚されたとき、コストを支払わずに使用できる（BS43-090-1。召喚された側の『召喚時』と同じ列。Q25554）
+          levels: null
+          event: "opponentEffectSpiritSummoned"
+      }
+    | {
+          id: string
           kind: "milledMagicToTegamoto" // デッキが相手の効果で破棄されるとき、中のマジックをトラッシュでなく手元(tegamoto)へ置き手札同様に使用できるようにする
           levels: number[] | null
       }
@@ -969,6 +1021,7 @@ export type EffectDefTrigger =
           whileKourin: true
           by: "opponentEffect" | "any"
           optional: boolean
+          then: "summonAll" | "deployNexusOne" // summonAll＝煌臨元すべてを無償召喚／deployNexusOne＝煌臨元のネクサスカード1枚を無償配置（BS43-041-3。Q6952）。省略で既定にしない
       }
     | {
           id: string

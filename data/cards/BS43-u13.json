@@ -1,0 +1,925 @@
+[
+  {
+    "cardId": "BS43-019",
+    "name": "紫骸の神皇エグゾ・ウロヴォリアス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "神皇",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：死竜＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n手札にあるこのスピリットカードは、自分の【アクセル】の効果発揮後、自分のスピリットに《煌臨》で重ねられる。\nLv2･Lv3【煌呪縛】『相手のターン』\n相手の各ステップの開始時、相手のリザーブ/スピリットのコア1個を相手のトラッシュに置くことができる。\nこのスピリットが【煌臨中】の間、この効果でスピリットが消滅したとき、相手のライフのコア1個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS43-019-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "死竜",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS43-019-e2",
+        "kind": "kourinFromHandOnEvent",
+        "levels": null,
+        "event": "ownAccelResolved",
+        "mode": {
+          "from": "hand",
+          "soul": "asPrinted",
+          "condition": "asPrinted",
+          "timing": "byEffect"
+        }
+      },
+      {
+        "id": "BS43-019-e3",
+        "kind": "step",
+        "keyword": "koujubaku",
+        "step": "each",
+        "beforeStepAction": true,
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit",
+                "reserve"
+              ],
+              "to": "trash",
+              "target": "spread",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "selfKourinOrigins": {}
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1,
+                "countCounter": {
+                  "lastVanished": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                },
+                "countMax": 1,
+                "dest": "trash"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-033",
+    "name": "雷速の神皇ゲイル・フェニックス・V",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：緑＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n手札にあるこのスピリットカードは、系統：「爪鳥」を持つ自分のスピリットがアタックしたとき、そのスピリットに《煌臨》で重ねられる。\nLv2\nフラッシュ【煌飛翔】『このスピリットのアタック時』\n2コスト支払うことで、このスピリットは回復する。\nそうしたとき、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS43-033-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "green",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS43-033-e2",
+        "kind": "kourinFromHandOnEvent",
+        "levels": null,
+        "event": "ownSpiritAttacked",
+        "attackerFilter": {
+          "family": "爪鳥"
+        },
+        "mode": {
+          "from": "hand",
+          "soul": "asPrinted",
+          "condition": "asPrinted",
+          "timing": "byEffect"
+        }
+      },
+      {
+        "id": "BS43-033-e3",
+        "kind": "activated",
+        "keyword": "kouhishou",
+        "timing": "flashBattle",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "allOf": [
+            "selfAttacking",
+            {
+              "selfRefreshableByEffect": true
+            }
+          ]
+        },
+        "cost": {
+          "reserveToTrash": 2
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "exhaust",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-041",
+    "name": "秩序戦艦バチマン・ド・ゲール",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨/アタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「武装」を持つスピリットカードのとき、コストを支払わずに召喚できる。\n残ったカードは破棄する。\n【煌臨中】\nLv2\nこのスピリットが相手によってフィールドを離れるとき、このスピリットの煌臨元になっているネクサスカード1枚を、コストを支払わずに配置できる。",
+    "effects": [
+      {
+        "id": "BS43-041-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS43-041-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "武装"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-041-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "武装"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-041-e4",
+        "kind": "summonKourinOriginsOnLeave",
+        "scope": "host",
+        "levels": [
+          2
+        ],
+        "whileKourin": true,
+        "by": "opponentEffect",
+        "optional": true,
+        "then": "deployNexusOne"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-057",
+    "name": "大煌天使ミカファール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：天霊＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分の手札/トラッシュにあるマジックカードを、このスピリットの下に煌臨元カードとして好きなだけ追加できる。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\nこのスピリットの煌臨元になっているマジックカード1枚を破棄することで、そのマジックのフラッシュ効果をコストを支払わずに発揮する。\nこの効果発揮後、スピリットカードなら、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BS43-057-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "天霊",
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS43-057-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveKourinOrigin",
+          "source": {
+            "from": [
+              "hand",
+              "trash"
+            ],
+            "pick": {
+              "cardType": "magic"
+            },
+            "count": {
+              "kind": "any"
+            }
+          },
+          "dest": {
+            "to": "kourinOrigin",
+            "host": "self"
+          },
+          "optional": true
+        }
+      },
+      {
+        "id": "BS43-057-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "castKourinOriginMagic",
+          "thenSummonSpiritFree": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-090",
+    "name": "クェーサーレイン",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのマジックカードは、相手の効果でスピリットが召喚されたとき、コストを支払わずに使用できる。\nフラッシュ：\nBP10000以下の相手のスピリット1体を破壊する。\nカード名に「ヴルム」を含む自分のスピリットがいるとき、かわりに、BP20000以下の相手のスピリット1体を破壊する。\nこれらの効果で破壊したスピリットの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "BS43-090-e1",
+        "kind": "freeMagicFromHandOnEvent",
+        "levels": null,
+        "event": "opponentEffectSpiritSummoned"
+      },
+      {
+        "id": "BS43-090-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameContains": "ヴルム"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 20000
+            },
+            "suppressOnDestroy": true,
+            "suppressOwnEffects": true
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 10000
+            },
+            "suppressOnDestroy": true,
+            "suppressOwnEffects": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-X01",
+    "name": "創龍神グラン・ジークフリード",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 12,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 20000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：煌臨中》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【煌臨中】\nLv1･Lv2･Lv3『自分のアタックステップ』\n相手がマジックカード/【アクセル】を使用したとき、その効果発揮前に、手札にある系統：「古竜」を持つカード1枚を、このスピリットの下に煌臨元カードとして追加することで、その効果を無効にする。\nLv2･Lv3\nフラッシュ【煌龍覇】『このスピリットのアタック時』\nこのスピリットのカード名に「ジークフリード」を含む煌臨元カード1枚を、コストを支払わずに召喚することで、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS43-X01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "kourin": true
+        },
+        "window": {
+          "phase": "any",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS43-X01-e2",
+        "kind": "magicNegate",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "turn": "own",
+        "phase": "attack",
+        "alsoAccel": true,
+        "cost": {
+          "moveKourinOrigin": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": [
+                "hand"
+              ],
+              "pick": {
+                "family": "古竜"
+              },
+              "count": {
+                "kind": "exact",
+                "count": 1
+              }
+            },
+            "dest": {
+              "to": "kourinOrigin",
+              "host": "self"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS43-X01-e3",
+        "kind": "activated",
+        "keyword": "koryuha",
+        "timing": "flashBattle",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfAttacking",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {
+                "nameIncludes": "ジークフリード"
+              },
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "summonFree"
+            }
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RVX05",
+    "name": "終焉の騎神ラグナ・ロック",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "戦騎",
+      "殻人",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "green",
+      "white"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札/手元にあるこのカードは、自分のカード名：「鉄騎皇イグドラシル」がアタックしたとき、コストを支払わずに召喚できる。\nフラッシュ：\n【アクセル：コスト5(緑2白2)】\n(この効果は手札から使用できる)\n相手のスピリットすべてを疲労させる。\nこの効果発揮後、このカードは手元に置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア6個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS43-RVX05-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritAttacked",
+        "attackerName": "鉄騎皇イグドラシル",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ]
+      },
+      {
+        "id": "BS43-RVX05-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "green",
+            "green",
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "all": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RVX05-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 6
+        }
+      },
+      {
+        "id": "BS43-RVX05-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS43-RVX05-e4",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS43-RVX05-e5",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS43-RVX05-e4",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RVX06",
+    "name": "翼神機グラン・ウォーデン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n手札にあるこのカードは、相手がマジックカードを使用したとき、その効果発揮前に[ソウルコア]をトラッシュに置かずに、自分のスピリットに《煌臨》できる。\nそうしたとき、ただちにその効果を無効にする。\nLv2･Lv3\nこのスピリット以外の、系統：「武装」を持つ自分のスピリットが疲労したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS43-RVX06-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS43-RVX06-e2",
+        "kind": "kourinFromHandOnEvent",
+        "levels": null,
+        "event": "opponentMagicUsed",
+        "mode": {
+          "from": "hand",
+          "soul": "keep",
+          "condition": "asPrinted",
+          "timing": "byEffect"
+        }
+      },
+      {
+        "id": "BS43-RVX06-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritExhausted",
+        "levels": [
+          2,
+          3
+        ],
+        "subjectFilter": {
+          "family": "武装",
+          "excludeSelf": true
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        },
+        "selfMode": "source"
+      }
+    ]
+  }
+]

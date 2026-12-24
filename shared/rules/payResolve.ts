@@ -122,6 +122,7 @@ export const ACTIVATED_PAY_TYPES = [
     "returnToBurst",
     "sequence",
     "fireEffect",
+    "lifeCrush",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -181,7 +182,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             // 召喚の可否（summonDenial・維持コア）はサーバー判定。共有では trash/hand/kourinOrigin 行きだけ。
             // 足す形（BS43-008）は手札・トラッシュ・場・自身・イベント対象からだけ共有で判定する
             if (action.source.from === "kourinOrigin") {
-                return action.dest.to !== "summonFree" && !pickUnsupported(action.source.pick)
+                // summonFree（BS43-X01-3）も候補の有無は共有で判定できる（召喚可否の細部はサーバー）
+                return !pickUnsupported(action.source.pick)
             }
             return action.dest.to === "kourinOrigin" &&
                 action.source.from !== "revealed" && action.source.from !== "milled" &&
@@ -1055,6 +1057,11 @@ export function canPayResolveShared(
             return [self, ...bravesOf(board.players[owner], self)].some((src) =>
                 card(src.cardId).effects.some((e) =>
                     e.kind === "triggered" && e.trigger === action.trigger && entryActive(board, owner, src, e, level)))
+        }
+        case "lifeCrush": {
+            const opp = opponentOf(owner)
+            return board.players[opp].life >= 1 &&
+                lifeLossAllowed(board, { pid: opp, amount: 1, cause: "effect", actorPid: owner, sourceInstance: self ?? undefined }) >= 1
         }
         case "draw": {
             const count =

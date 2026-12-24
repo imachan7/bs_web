@@ -1,4 +1,4 @@
-// 起動能力の発動条件（ActivatedCondition 全13軸）の判定（#1529 PR3）。
+// 起動能力の発動条件（ActivatedCondition 全14軸）の判定（#1529 PR3）。
 // サーバーの受理（RuleValidator.validateActivateAbility）とクライアントのボタン表示
 // （activation.ts の activatableAbilityOf）が同じこの関数を呼ぶ。以前はクライアントが
 // 5軸だけの部分判定を持ち、残り7軸は素通りだった（ボタンが出てサーバーに拒否される形）。
@@ -13,6 +13,7 @@ import { countSpiritsWeighted } from "./bp"
 import { matchesFamilyFilter } from "./keywordState"
 import { ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
+import { refreshByEffectDenial } from "./cantRefresh"
 
 // source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
 // （合体中のブレイヴの起動能力ではホスト、それ以外は source 自身）。
@@ -70,6 +71,9 @@ export function activatedConditionDenial(
     }
     if ("selfRested" in cond) {
         return source.isRested ? null : "この効果は疲労状態のときしか使えません"
+    }
+    if ("selfRefreshableByEffect" in cond) {
+        return refreshByEffectDenial(board, pid, host, card(source.cardId).type)
     }
     if ("summonedBy" in cond) {
         return source.summonedBy === cond.summonedBy ? null : "このスピリットはこの効果が要求する経路で召喚されていません"

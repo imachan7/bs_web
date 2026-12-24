@@ -336,7 +336,7 @@ export function kourinCheckCard(
         if (mode.timing === "stepStart" && effect.window.timing !== "stepStart") {
             return "このカードはステップ開始時には煌臨できません"
         }
-        if (board.phase !== effect.window.phase) return "このステップでは煌臨できません"
+        if (effect.window.phase !== "any" && board.phase !== effect.window.phase) return "このステップでは煌臨できません"
         if (
             (effect.window.turn === "own" && board.turnPlayer !== pid) ||
             (effect.window.turn === "opponent" && board.turnPlayer === pid)
@@ -344,8 +344,13 @@ export function kourinCheckCard(
             return "このターンでは煌臨できません"
         }
         if (mode.timing === "asPrinted" && (mode.from === "hand" || mode.from === "tegamoto")) {
-            const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
-            if (flashErr) return flashErr
+            // 『自分のターン』（phase:"any"）は自分のメインステップでも重ねられる（BS43-X01）。
+            // バトル中でなければフラッシュタイミングの優先権は要らない（handActivated の flash と同じ扱い）
+            const ownMain = effect.window.phase === "any" && !board.battle && board.phase === "main" && board.turnPlayer === pid
+            if (!ownMain) {
+                const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
+                if (flashErr) return flashErr
+            }
         }
     }
 
