@@ -12,7 +12,7 @@ import { hasDerivedForEffect, hasPendingFramesOfEffect, pushSettleDerivedAfterSe
 import { presentMagicUsedHandCards, presentSoulCoreTrashedHandCards } from "../handFreeSummon"
 import { settleRuleProcessing } from "../ruleProcessing"
 import { markPayConfirmed } from "../actions/pay"
-import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
+import { bindMagicUseId, decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
 import type { ActionHandler } from "../actions/types"
 import { resolveMagic } from "./cast"
 import { applyBunsan } from "../keywords/bunsan"
@@ -251,7 +251,9 @@ function magicEntryBlocked(state: GameState, owner: PlayerId, card: CardData, ef
 // withEventTarget が timedEffect target:"event" へだけ印付けする（targetInstanceId は
 // destroy 等の「既に選ばれた対象」として読まれるため、主語をそちらへ渡してはいけない）
 function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry, targetInstanceId?: string, hitCardId?: string, actionOverride?: EffectAction, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, onSoulCoreTrashed?: (pid: PlayerId) => void): void {
-    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(withEventTarget(actionOverride ?? effect.action, eventTargetInstanceId), hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, undefined, undefined, onSoulCoreTrashed)
+    const magicUseId = [...(state.magicsInUse ?? [])].reverse().find((e) => e.pid === owner && e.cardId === card.cardId && e.dest === undefined)?.id
+    const body = bindMagicUseId(actionOverride ?? effect.action, magicUseId)
+    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(withEventTarget(body, eventTargetInstanceId), hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, undefined, undefined, onSoulCoreTrashed)
 }
 
 // 選択待ちで止まったマジックの、残りのエントリ1つ（runMagicActions が積む内部専用）
@@ -326,7 +328,8 @@ export function runMagicActions(
         if (taxed) {
             // 税の後も出来事の主語は withEventTarget で運ぶ（targetInstanceId には混ぜない）。
             // withCounterHitCost は従来どおりここでは掛けない（税経路の既存の作法）
-            collected.push(markPayConfirmed(withEventTarget(entryAction, eventTargetInstanceId)))
+            const magicUseId = [...(state.magicsInUse ?? [])].reverse().find((e) => e.pid === owner && e.cardId === card.cardId && e.dest === undefined)?.id
+            collected.push(markPayConfirmed(withEventTarget(bindMagicUseId(entryAction, magicUseId), eventTargetInstanceId)))
             continue
         }
         state.resumeEffectId = effectId

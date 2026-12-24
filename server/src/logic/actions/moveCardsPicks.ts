@@ -67,16 +67,42 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
         const restQueue = queue.slice(1)
         const j = zone.indexOf(cardId)
         if (j !== -1 && action.dest === "summon") {
-            const opts = {
-                surchargeBatch: true as const,
-                ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
-                ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
-                ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
-                ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
-                ...(summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
+            const exhausted = summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted)
+            if (from === "revealed") {
+                ctx.resolve({
+                    type: "revealApplyOne",
+                    cardId,
+                    srcPid: zonePid,
+                    fromRevealed: true,
+                    dest: "summon",
+                    ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
+                    ...(action.tensho !== undefined ? { tensho: action.tensho } : {}),
+                    ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}),
+                    ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                    ...(action.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
+                    ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+                    ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
+                    ...(exhausted ? { exhausted: true as const } : {}),
+                    ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
+                    ...(action.pay === "cost" ? { pay: "cost" as const } : {}),
+                    ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
+                })
+            } else if (from === "hand" || from === "trash") {
+                const opts = {
+                    surchargeBatch: true as const,
+                    ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                    ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+                    ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
+                    ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
+                    ...(exhausted ? { exhausted: true as const } : {}),
+                }
+                if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, opts)
+                else summonFreeFromTrashIndex(state, pid, sourceName, j, { ...opts, ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}) })
+            } else {
+                const msg = `moveWithPicks: dest:"summon" は from:"${from}" に未対応（${sourceName}）`
+                if (process.env.NODE_ENV !== "production") throw new Error(msg)
+                log(state, msg)
             }
-            if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, opts)
-            else summonFreeFromTrashIndex(state, pid, sourceName, j, { ...opts, ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}) })
         }
         const next: MoveCards = { ...action, picksQueue: restQueue, done: j !== -1 ? [...done, cardId] : done }
         if (state.winner) return

@@ -1,8 +1,8 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
-import type { CardInstance, Phase, PlayerId, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
+import type { CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
@@ -13,6 +13,79 @@ import { instIsKourin } from "./kourin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { inDateRange, type DateRange } from "./dateRange"
 import { matchesTarget } from "./targetFilter"
+import { continuousEffectReaches } from "./resistance"
+import { noteCoverage } from "../coverage"
+import type { CardData } from "../../server/src/type"
+
+// kind:"effectStop"（BS43-036-3・BS43-059-1）：対象のカードの効果すべてが発揮されないか。
+// 場の発生源を直接走査する（effectSources は止められた個体を外すため、ここで呼ぶと循環する）。
+// 止める側自身が止められている・効果を失っている場合は効かない。再入は1段で止める
+// （止める側の有効判定が entryActive 経由でここへ戻ってくる形を作らないため、
+// 発生源の Lv・合体・【煌臨中】は effectActiveOnBoard で見る）
+let checkingEffectStop = false
+// effectStop を持つカードか（entryActive のたびに全発生源の effects を走査しないための控え）
+const hasEffectStopCache = new Map<string, boolean>()
+export function effectStoppedFor(
+    board: Board,
+    ownerPid: PlayerId,
+    targetCard: CardData,
+    targetInst?: CardInstance,
+): boolean {
+    if (checkingEffectStop) return false
+    // 止められるのはスピリット／ネクサス／マジックだけ
+    if (targetCard.type !== "spirit" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
+    checkingEffectStop = true
+    try {
+        for (const stopperPid of ["p1", "p2"] as PlayerId[]) {
+            const player = board.players[stopperPid]
+            // 配列を作らず直接走査する（entryActive から大量に呼ばれる）
+            const fields = [
+                player.field.spirits,
+                player.field.ultimates,
+                player.field.nexuses,
+                player.field.combinedBraves,
+                player.turnVirtualInstances,
+                player.battleVirtualInstances,
+                player.gameVirtualInstances,
+                player.field.magics,
+            ]
+            for (const field of fields) for (const source of field) {
+                if (targetInst !== undefined && source.instanceId === targetInst.instanceId) continue
+                let has = hasEffectStopCache.get(source.cardId)
+                if (has === undefined) {
+                    has = card(source.cardId).effects.some((e) => e.kind === "effectStop")
+                    hasEffectStopCache.set(source.cardId, has)
+                }
+                if (!has) continue
+                if (instEffectsSuppressed(source)) continue
+                if (nexusEffectsStopped(board, stopperPid, source)) continue
+                const level = currentLevel(source).level
+                for (const effect of card(source.cardId).effects) {
+                    if (effect.kind !== "effectStop") continue
+                    if (!effectActiveOnBoard(board, stopperPid, source, effect, level)) continue
+                    const stop = effect.stop
+                    if (stop.side === "both") {
+                        if (board.phase !== stop.phase) continue
+                        if (!(stop.cardTypes as readonly string[]).includes(targetCard.type)) continue
+                        if (targetCard.cost !== stop.cost) continue
+                    } else {
+                        if (ownerPid === stopperPid) continue
+                        if (targetCard.type !== "spirit" || targetInst === undefined) continue
+                        if (!matchesTarget(board, ownerPid, targetInst, stop.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
+                        // 【装甲】などで防げる相手には届かない（BS43-059-e1・BS31-067 と同じ扱い。
+                        // continuous.ts の effectsDisabledContinuous 側と判定を揃える）
+                        if (!continuousEffectReaches(board, ownerPid, targetInst, { pid: stopperPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
+                    }
+                    noteCoverage(effect, "effectStop")
+                    return true
+                }
+            }
+        }
+        return false
+    } finally {
+        checkingEffectStop = false
+    }
+}
 
 // condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
 // kind を問わず軸名で読むのは次の5軸だけ：selfHasSoulCore（F1・F26）／soulCoreIn（F5）／
@@ -84,6 +157,7 @@ export function entryActive(
     if (effect.whileKourin === true && !instIsKourin(source)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
+    if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
     if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
     // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
     // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形

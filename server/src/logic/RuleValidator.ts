@@ -10,7 +10,7 @@ import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
-import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
+import { combinedGateOk, effectStoppedFor, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
@@ -44,7 +44,7 @@ import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cor
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreToVoidPayable, blockSpiritCoreToVoidRequired, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -60,6 +60,7 @@ import {
     hasMagicCostLock,
     hasMagicColorBan,
     hasMagicRestriction,
+    oncePerTurnMagicLimitReached,
     magicSurcharge,
     optionalSummonCosts,
     ownFieldSymbolColors,
@@ -93,7 +94,7 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
-import { magicTargetMissing } from "./magic/targetRequirement"
+import { kourinOriginResolvableMagicCandidates, magicTargetMissing } from "./magic/targetRequirement"
 import { checkHandFlashTimingError, checkMainTimingError, magicUseTiming } from "../../../shared/magicTiming"
 
 export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
@@ -796,6 +797,8 @@ export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: Ca
 export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
+    // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
+    if (effectStoppedFor(state, pid, card)) return "効果により、このマジックの効果は発揮されません"
     const player = state.players[pid]
     // battleLock "magic"（BS16-X06）：手札・手元どちらの経路でも「使用」自体を止める。バースト発動は別経路なので掛からない
     if (timedMagicLocked(state, pid, fromHand, card.cardId)) return "効果により、このバトルの間マジックを使用できません"
@@ -803,8 +806,8 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     const banKind = magicUseBanKind(state, pid, card.colors, card.cost, fromHand)
     if (banKind === "color") return "効果により、この色のマジックは使用できません"
     if (banKind === "cost") return "効果により、このマジックは使用できません"
-    // フィールドに発生源があれば、お互いターンに1回しかマジックの効果を使用できない
-    if (hasMagicRestriction(state, pid, "oncePerTurnAll", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
+    // フィールドに発生源があれば、お互いターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：Q12118）
+    if (oncePerTurnMagicLimitReached(state, pid, "magic")) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
     }
     // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）
@@ -1261,9 +1264,17 @@ export function validateActivateAbility(
     if (effect.oncePerBattle && isOncePerBattleUsed(state, inst, effect.id)) {
         return "この効果はバトルに1回しか使えません"
     }
+    // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
+    if (effect.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(effect.oncePerGameByKeyword)) {
+        return "この効果はゲーム中に1回しか使えません"
+    }
     // コスト支払い可否。exhaustSelf は既に疲労していると払えない。cost 省略時は追加コストなし
     if (effect.cost === undefined && effect.action.type === "pay" && !activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
         return "コストを払えないか、効果の対象がいません"
+    }
+    // 煌臨元のマジックを破棄することで発揮する効果（BS43-057-3）は、破棄できるカードが無ければ起動できない
+    if (effect.action.type === "castKourinOriginMagic" && kourinOriginResolvableMagicCandidates(state, pid, inst).length === 0) {
+        return "破棄できるマジックカードが煌臨元にありません"
     }
     if (effect.cost !== undefined) {
         if (!activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) return "効果の対象がいません"
@@ -1516,7 +1527,7 @@ export function validateBlock(
     let fieldCoreToll = 0
     for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
         if (c.type !== "blockCost") continue
-        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit") continue
+        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid") continue
         if (c.cost === "reserveCoreToTrash") {
             timedReserveToll += c.count
             continue
@@ -1550,6 +1561,10 @@ export function validateBlock(
         if (pools.some((pool) => pool.length === 0) || union.size < heavyTolls.length) {
             return heavyTolls.length === 1 ? "重疲労させるスピリットがいないためブロックできません" : `重疲労させるスピリットが${String(heavyTolls.length)}体いないためブロックできません`
         }
+    }
+    // blockCost spiritCoreToVoid：ボイドに置けるスピリットのコアが足りなければブロックできない（BS43-X02・Q7029〜Q7031）
+    if (!blockSpiritCoreToVoidPayable(state, pid, instanceId, costAttacker)) {
+        return "ボイドに置けるスピリットのコアが足りないためブロックできません"
     }
     const selfToll = blockSelfCoreToll(state, pid, inst)
     if (selfToll > 0 && (inst.cores < selfToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll, cause: "cost", actorPid: pid }) < selfToll)) {
@@ -1756,7 +1771,7 @@ function hasLegalBlocker(
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk)) return false
+            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk) || blockSpiritCoreToVoidRequired(state, atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
         return true
@@ -1826,7 +1841,8 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
         blockFieldCoreTollCount(state, attacker) === 0 &&
         !blockExhaustSpiritRequired(state, opponentOf(pid), attacker) &&
         !blockHeavyExhaustRequired(state, attacker) &&
-        !blockSpiritCoreRequired(state, opponentOf(pid), attacker)
+        !blockSpiritCoreRequired(state, opponentOf(pid), attacker) &&
+        !blockSpiritCoreToVoidRequired(state, attacker)
     const affected = !tollFree
         ? []
         : legal.filter(
@@ -1908,6 +1924,7 @@ export function blockerDesignateOffer(
         blockExhaustSpiritRequired(state, attackerPid, attacker) ||
         blockHeavyExhaustRequired(state, attacker) ||
         blockSpiritCoreRequired(state, attackerPid, attacker) ||
+        blockSpiritCoreToVoidRequired(state, attacker) ||
         blockDestroyTolls(state, attacker).length > 0
     ) {
         return null

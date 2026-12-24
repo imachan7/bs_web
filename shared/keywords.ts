@@ -58,6 +58,8 @@ export const KEYWORD_REGISTRY = {
     change: { label: "チェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "効果発揮後に入れ替え", color: "#E05232", style: "speed" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
     chimei: { label: "地鳴", grant: "labelOnly", labeled: true, vfx: { caption: "大地振動", color: "#B87A3A", style: "clash" } },
+    // BS43-RVX01。回数上限のないバトル終了時のネクサス疲労回復＋相手ライフ1減少（挙動は triggered onBattleEnd）
+    chokyoshu: { label: "超強襲", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサス疲労で回復・ライフ1減少", color: "#D9662F", style: "assault" } },
     // 挙動は triggered（onAttack/onBlock・封印中・疲労相手スピ1手札戻しでライフ1減＋ボイド1ずつ神皇/十冠。Q16832〜Q16834）
     choyaku: { label: "跳躍", grant: "labelOnly", labeled: true, vfx: { caption: "バウンスでライフ減＆コアブースト", color: "#5EB870", style: "speed" } },
     // 宣言レコードを持つが Lv 条件を尊重するため labeled:true
@@ -74,6 +76,8 @@ export const KEYWORD_REGISTRY = {
     doubleDrive: { label: "ダブルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "左右に神皇が合体しているときの効果", color: "#C9A227", style: "speed" } },
     // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
     ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
+    // P17-EXG01〜06（Q18056〜Q18096）。挙動は activated（oncePerGameByKeyword:"exDrive"＋pay excludeDeckAndTrash）
+    exDrive: { label: "EXドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "デッキとトラッシュを除外して発揮", color: "#D9662F", style: "soul" } },
     // 26系。activated（main）の keyword ラベル（summonedBy:"fchange"）
     fchange: { label: "Fチェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "フラッシュ交代", color: "#D4A64A", style: "speed" } },
     // 挙動は triggered（onAttack/onBlock）の sequence（revealOpen→moveCards exhausted summonedBy:"friend"。#1557）
@@ -103,6 +107,8 @@ export const KEYWORD_REGISTRY = {
     juka: { label: "呪歌", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時に相手をデッキ下へ", color: "#B57AE0", style: "curse" } },
     // 実挙動は revive.ts が保持判定で合成（#1274）
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
+    // BS32-031〜。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"kagemusha"）
+    kagemusha: { label: "影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を付け替え", color: "#5A6B8A", style: "speed" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
     // BS42-CP04〜09。挙動は step（attack/own・selfHasSoulCore）の kourinByEffect（soul:"asPrinted"・condition:"asPrinted"。Q6855〜Q6875）
@@ -112,14 +118,24 @@ export const KEYWORD_REGISTRY = {
     // BS40-CP01〜03。挙動は triggered（onAttack）の keyword ラベル。条件は ownFieldOnlySymbolColor＋ownColorSymbolsAtLeast（KOURIN.md §6 F10）
     kisekiOugiTen: { label: "輝石奥義・天", grant: "labelOnly", labeled: true, vfx: { caption: "指定色シンボルのみで発揮", color: "#C9A227", style: "radiance" } },
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
+    // BS43-X02。挙動は kind:"coreCap"（相手スピリットのコア上限2個・超過分はリザーブへ。Q7025〜Q7026・Q7032・Q30234）
+    kokuuiki: { label: "虚空域", grant: "labelOnly", labeled: true, vfx: { caption: "相手スピリットのコアを2個以下に制限", color: "#8A4FBF", style: "curse" } },
+    // BS43-X01。挙動は activated（flashBattle・selfAttacking）の pay（煌臨元「ジークフリード」無償召喚）→ライフ→リザーブ
+    koryuha: { label: "煌龍覇", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元を召喚しライフを削る", color: "#D93B3B", style: "clash" } },
     // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）
     koufuuin: { label: "煌封印", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨のソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
     // BS41-CP04。【激突】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は opponentMustBlock＋onBlocked の kourinByEffect
     kouGekitotsu: { label: "煌激突", grant: "labelOnly", labeled: true, vfx: { caption: "ブロック強制＆ブロック時に煌臨", color: "#E8563A", style: "clash" } },
+    // BS43-033。挙動は activated（flashBattle・selfAttacking）の pay 2コスト→回復＋相手1体疲労
+    kouhishou: { label: "煌飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "2コストで回復し相手を疲労", color: "#5EB870", style: "speed" } },
     // BS40（SD37）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は triggered の revealOpen＋lifeCrush
     kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
+    // BS43-019。挙動は step（step:"each", beforeStepAction:true）の removeCores＋【煌臨中】消滅時ライフ→トラッシュ
+    koujubaku: { label: "煌呪縛", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" } },
     // BS40（BS40-X01）。【覚醒】とは別枠（Q6443。KEYWORD_INCLUDES に入れない）。挙動は activated の pay(moveSoulCore)
     koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
+    // BS43-039。【起導】とは別枠（Q6948・Q6949。KEYWORD_INCLUDES に入れない）。挙動は triggered（onKourin）の activateBurstIgnoringCondition（via は付けない）
+    koukidou: { label: "煌起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
     // SD41-X01。挙動は triggered（onKourin）の moveCards（from:"trash", dest:"summon", pay:"free", picksOptional:true, picks: コスト0/1/3/6/9。Q16916）
     koureijutsu: { label: "煌霊術", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュからコスト別に無償召喚", color: "#8A4FBF", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
@@ -128,6 +144,8 @@ export const KEYWORD_REGISTRY = {
     kourinKakumei: { label: "煌革命", grant: "labelOnly", labeled: true, vfx: { caption: "相手のリフレッシュとアタックを入れ替え", color: "#D93B3B", style: "awaken" } },
     // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
     kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
+    // BS43-X03。挙動は targetRedirect（to:"summoned", summonFrom:"kourinOrigin"。BS43_PARTS.md §7.3）
+    kouutsusemi: { label: "煌空蝉", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元を召喚し対象を付け替え", color: "#36A868", style: "speed" } },
     // BS41-045。挙動は constraintGrant（whileKourin・回復状態の【煌臨中】スピリットすべてに相手の効果耐性）
     kouyousai: { label: "煌要塞", grant: "labelOnly", labeled: true, vfx: { caption: "回復中の煌臨スピリットに完全耐性", color: "#6A9EC7", style: "shield" } },
     // 数値の加算は keywords/kyoka.ts
@@ -178,6 +196,8 @@ export const KEYWORD_REGISTRY = {
     shinGekitotsu: { label: "真・激突", grant: "paired", labeled: true, vfx: { caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" } },
     // 手札とトラッシュから系統「神皇」のスピリット1枚ずつを無償召喚（Q6285）
     shingun: { label: "神軍", grant: "labelOnly", labeled: true, vfx: { caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" } },
+    // BSC30-011。【影武者】とは別枠（Q12128）。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"shinKagemusha"）
+    shinKagemusha: { label: "真・影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を付け替え", color: "#5A6B8A", style: "speed" } },
     // BS34-X01。挙動は triggered の pay→directAttack（maxTargets:2）＋battleWon（perBattleOpponentLeft）
     shinRenjin: { label: "真・連刃", grant: "labelOnly", vfx: { caption: "2体まで指定して同時にアタック", color: "#D9432F", style: "clash" } },
     // 【聖命】とは別枠（Q4903）

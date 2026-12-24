@@ -1,7 +1,7 @@
 // 【アクセル】の共通実行（BS42_PARTS.md §1）。
 // 出どころ（from）・扱い（as）・コスト支払い（pay）・解決後の扱い（after）の4軸を必ず明示して受け取り、
 // 手札からの通常使用（doUseHandAbility）も効果からの使用／発揮（useAccel）も同じ手順を通す。
-import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, zoneCardCostAs } from "../../../../shared/cost"
+import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
@@ -17,12 +17,12 @@ import { queueHandReduced } from "../fieldEventTriggers"
 import { takeFromTrash } from "../zones/trash"
 import { resolveMagic } from "../magic/cast"
 import { beginMagicUse, finishMagicUseOrDefer } from "../magic/inUse"
-import { findMagicNegateSource, payMagicNegate } from "../magic/negate"
+import { findMagicNegateSource, magicNegateOptions, payMagicNegate } from "../magic/negate"
 import { bindMagicUseId } from "../magic/usedTriggers"
 import { lastMovedOf, recordAccelUsed } from "../record"
 import { repeatAccelAfter, takeAccelGrants } from "./accel"
 
-export type AccelUseFrom = "hand" | "trash" | "revealed" | "opponentTrash" | "field"
+export type AccelUseFrom = "hand" | "trash" | "revealed" | "opponentTrash" | "field" | "tegamoto"
 export type { AccelUseAs, AccelUsePay, AccelUseAfter }
 
 export interface AccelUseMode {
@@ -199,6 +199,10 @@ export function runAccelUse(
         unknownCondition("runAccelUse.opponentTrash", `${mode.after}` as never)
         return
     }
+    if (mode.from === "tegamoto" && mode.after !== "stay") {
+        unknownCondition("runAccelUse.tegamoto", `${mode.after}` as never)
+        return
+    }
     if (mode.from === "field" && input.fieldInstanceId === undefined) {
         unknownCondition("runAccelUse.fieldInstanceId", "undefined" as never)
         return
@@ -206,6 +210,10 @@ export function runAccelUse(
 
     const player = state.players[pid]
     const card = getCard(cardId)
+    if (mode.as === "use" && oncePerTurnMagicLimitReached(state, pid, "accel")) {
+        log(state, `${card.name}：このターンはすでにマジックカード/【アクセル】を使用しているため使用できません。`)
+        return
+    }
     noteCoverage(effect, "handActivated")
 
     let accelFree: ReturnType<typeof findAccelFreeGrant> = null
@@ -245,7 +253,7 @@ export function runAccelUse(
         state.revealedCards?.cardIds.splice(input.revealedIndex!, 1)
         // Q6757：発揮と同時に手元に置かずに破棄する（1枚に【アクセル】が2つあっても1つだけ発揮）
         if (mode.after === "trash") player.trashCards.push(cardId)
-    } else if (mode.from !== "trash" && mode.from !== "opponentTrash" && mode.from !== "field") {
+    } else if (mode.from !== "trash" && mode.from !== "opponentTrash" && mode.from !== "field" && mode.from !== "tegamoto") {
         unknownCondition("runAccelUse.from", mode.from)
         return
     }
@@ -269,6 +277,8 @@ export function runAccelUse(
         log(state, `${player.name}は${input.sourceName ?? "効果"}の効果でトラッシュの${card.name}の【アクセル】をコストを支払わずに発揮した。`)
     } else if (mode.from === "opponentTrash") {
         log(state, `${player.name}は${input.sourceName ?? "効果"}の効果で相手のトラッシュの${card.name}の【アクセル】をコストを支払わずに発揮した。`)
+    } else if (mode.from === "tegamoto") {
+        log(state, `${player.name}は${input.sourceName ?? "効果"}の効果で手元の${card.name}の【アクセル】をコストを支払わずに発揮した。`)
     } else if (mode.after === "trash") {
         log(state, `${player.name}は${input.sourceName ?? "効果"}の効果でオープンした${card.name}の【アクセル】をコストを支払わずに発揮し、破棄した。`)
     } else {
@@ -285,7 +295,7 @@ export function runAccelUse(
                     kind: "option",
                     prompt: `${getCard(negate.inst.cardId).name}：${card.name}の【アクセル】の効果を無効にしますか？`,
                     candidates: [],
-                    options: ["無効にする"],
+                    options: magicNegateOptions(negate),
                     optional: true,
                     confirm: true,
                     magicNegate: {
@@ -458,10 +468,36 @@ function handOrFieldAccelCandidates(
     return out
 }
 
+// 手元のうち、lastMovedOnly なら直前の移動で末尾に置かれたカードだけの添字を返す（前から手元にある同名は選ばない。SJ17-10）
+function tegamotoPoolIndices(tegamoto: readonly string[], lastMoved: readonly string[], lastMovedOnly: boolean): number[] {
+    if (!lastMovedOnly) return tegamoto.map((_, i) => i)
+    const remaining = [...lastMoved]
+    const indices: number[] = []
+    for (let i = tegamoto.length - 1; i >= 0 && remaining.length > 0; i--) {
+        const hit = remaining.indexOf(tegamoto[i]!)
+        if (hit >= 0) {
+            remaining.splice(hit, 1)
+            indices.unshift(i)
+        }
+    }
+    return indices
+}
+
 // pay のコストとして useAccel が成立するか（BS42-X05-2）
 export function useAccelViable(state: GameState, owner: PlayerId, self: CardInstance | null, action: UseAccelAction): boolean {
+    if (action.as === "use" && oncePerTurnMagicLimitReached(state, owner, "accel")) return false
     if (action.from === "handOrField" || action.from === "field") {
         return handOrFieldAccelCandidates(state, owner, self, action).length > 0
+    }
+    if (action.from === "tegamoto") {
+        const tegamoto = state.players[owner].tegamoto
+        const indices = tegamotoPoolIndices(tegamoto, lastMovedOf(state), action.lastMovedOnly === true)
+        return indices.some((i) => {
+            const id = tegamoto[i]!
+            if (findOpenAccelEntry(id) === undefined) return false
+            if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) return false
+            return matchesPick(id, action.pick, undefined, self?.cardId, state, owner)
+        })
     }
     const cards = action.from === "trash" ? state.players[owner].trashCards : state.revealedCards?.cardIds ?? []
     return cards.some((id) => {
@@ -500,6 +536,7 @@ const returnFieldAccelToTegamotoHandler: ActionHandler<"returnFieldAccelToTegamo
 
 // 効果からトラッシュ／オープン／手札・フィールドの【アクセル】を使用または発揮する（BS42-026-1・BS42-061-2・BS42-X05-2）
 const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
+    if (action.as === "use" && oncePerTurnMagicLimitReached(ctx.state, ctx.owner, "accel")) return
     if (action.from === "opponentTrash") {
         handleOpponentTrashResolve(ctx, action)
         return
@@ -550,16 +587,23 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
         executeEntry(entries[0]!)
         return
     }
-    const from: "trash" | "revealed" = action.from
+    const from: "trash" | "revealed" | "tegamoto" = action.from
     const cards =
         from === "trash"
             ? player.trashCards
             : from === "revealed"
               ? state.revealedCards?.cardIds ?? []
-              : (unknownCondition("useAccel.from", from), [])
+              : from === "tegamoto"
+                ? player.tegamoto
+                : (unknownCondition("useAccel.from", from), [])
+
+    const poolIndices =
+        from === "tegamoto"
+            ? tegamotoPoolIndices(cards, lastMovedOf(state), action.lastMovedOnly === true)
+            : cards.map((_, i) => i)
 
     const candidateIndices: number[] = []
-    for (let i = 0; i < cards.length; i++) {
+    for (const i of poolIndices) {
         const id = cards[i]
         if (id === undefined) continue
         if (from === "trash" && (isTrashCardProtected(id, state, owner) || trashCardEffectsDisabled(state, id, owner))) continue
@@ -601,7 +645,7 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
 
     if (state.interactiveTargets && (action.optional === true || candidateIndices.length > 1)) {
         const verb = action.as === "use" ? "使用" : "発揮"
-        const zoneLabel = action.from === "trash" ? "トラッシュの" : "オープンした"
+        const zoneLabel = from === "trash" ? "トラッシュの" : from === "tegamoto" ? "手元の" : "オープンした"
         const prompt =
             action.all === true
                 ? `${sourceName}：最初に${verb}する${zoneLabel}【アクセル】を選んでください`
@@ -610,7 +654,7 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
             state,
             owner,
             prompt,
-            action.from === "trash" ? "trash" : "reveal",
+            from === "trash" ? "trash" : from === "tegamoto" ? "tegamoto" : "reveal",
             candidateIndices,
             action.optional === true,
             action,

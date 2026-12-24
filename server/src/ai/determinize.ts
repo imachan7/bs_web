@@ -5,7 +5,7 @@
 // null にすると burstSet と食い違い、本物の cardId のままだと試行の中で実際に発動してしまう。
 // 相手の手札を空にしたのと同じく、相手の隠れた反撃は読まない楽観になる。
 import type { GameState, PlayerId } from "../type"
-import { shuffle } from "../logic/GameState"
+import { burstRevealedOf, shuffle } from "../logic/GameState"
 import { clearDeckFaceUp } from "../logic/zones/deckFaceUp"
 
 const NO_EFFECT_CARD = "BS01-002" // ロクケラトプス（効果なしを data で確認済み）
@@ -14,7 +14,8 @@ export function determinize(state: GameState, me: PlayerId): GameState {
     const sim = structuredClone(state)
     const opp: PlayerId = me === "p1" ? "p2" : "p1"
     sim.players[opp].hand = []
-    if (sim.players[opp].burst !== null) sim.players[opp].burst = NO_EFFECT_CARD
+    // 表向きにされているバースト（BSC30-012・宣言済み）は AI からも見えるので置き換えない
+    if (sim.players[opp].burst !== null && !burstRevealedOf(state, opp)) sim.players[opp].burst = NO_EFFECT_CARD
     for (const pid of [me, opp]) {
         sim.players[pid].deck = shuffle(sim.players[pid].deck)
         clearDeckFaceUp(sim.players[pid])

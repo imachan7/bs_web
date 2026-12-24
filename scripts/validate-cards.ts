@@ -771,13 +771,18 @@ function checkFilterAxes(
             // filter.kinds で重ねる先を決める書き方はやめた（onto が正）
             const filter = obj["filter"] as Record<string, unknown> | undefined
             const window_ = obj["window"] as Record<string, unknown> | undefined
+            const windowOk =
+                !!window_ &&
+                (window_["timing"] === "main"
+                    ? window_["phase"] === "main" && window_["turn"] === "own"
+                    : typeof window_["phase"] === "string" &&
+                      ["own", "opponent", "both"].includes(String(window_["turn"])) &&
+                      ["flash", "stepStart"].includes(String(window_["timing"])))
             const bad =
                 !["trash", "exclude"].includes(String(obj["soul"])) ||
                 !["spirit", "ultimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
-                !window_ || typeof window_["phase"] !== "string" ||
-                !["own", "opponent", "both"].includes(String(window_["turn"])) ||
-                !["flash", "stepStart"].includes(String(window_["timing"]))
+                !windowOk
             if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window の形が不正（全部必須。filter.kinds は書かない。KOURIN.md §4.5）`)
         }
         if (obj["kind"] === "kourinOntoGrant") {
@@ -834,11 +839,11 @@ function checkFilterAxes(
             if (bad) add(cardId, `${effectId} の immunityGrant の by の形が不正（against:"destroy" は by:"opponent"|"any" 必須、他は書かない。F17）`)
         }
         if (obj["type"] === "timedEffect" && obj["duration"] === "game") {
-            // 「ゲーム中」はプレイヤーへの記録だけ（F33。noFuuinForPid）
+            // 「ゲーム中」はプレイヤーへの記録（F33。noFuuinForPid）と個体への回復不可（P17-EXG03）に対応
             const content = obj["content"]
             const bad = !Array.isArray(content) || content.length === 0 ||
-                !content.every((c) => c && typeof c === "object" && (c as Record<string, unknown>)["type"] === "playerRule")
-            if (bad) add(cardId, `${effectId} の timedEffect duration:"game" の content が playerRule だけではない（F33）`)
+                !content.every((c) => c && typeof c === "object" && ((c as Record<string, unknown>)["type"] === "playerRule" || (c as Record<string, unknown>)["type"] === "cantRefresh"))
+            if (bad) add(cardId, `${effectId} の timedEffect duration:"game" の content が playerRule / cantRefresh だけではない（F33）`)
         }
         if (obj["kind"] === "kourinTargetCostAs") {
             const costAs = obj["costAs"] as Record<string, unknown> | undefined
@@ -894,7 +899,8 @@ function checkFilterAxes(
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
-                        !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        (dest["to"] === "deckBottom" && dest["order"] !== "choose") ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
                 } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
@@ -1334,9 +1340,10 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
 }
 
 
-// 起導（BS32）の検査。
+// 起導（BS32）・煌起導（BS43-039。起導扱いはしない Q6948）の検査。
 // - via:"kido" はセット中のSバーストを発動させる形（from:"set"）だけ。then を持つときは
 //   thenLevels（後続が発揮できる発生源のLv）がエントリの levels と一致すること（Q952・Q954）。
+//   煌起導は via を付けず thenLevels だけ書く（後続のLv判定は同じ）。
 // - if の条件 burstActivatedVia は、バースト効果の解決前に withBurstActivatedVia が降りる範囲
 //   （burst エントリの action の sequence／simultaneous／if／chooseActionMode の中）だけに書ける。
 //   範囲外（pay の then 等）に書くと起導で発動しても黙って偽になるので落とす
@@ -1347,8 +1354,8 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
             if (Array.isArray(node)) { for (const x of node) walkActivate(x); return }
             const obj = node as Record<string, unknown>
             if (obj["type"] === "activateBurstIgnoringCondition" && ("via" in obj || "thenLevels" in obj)) {
-                if (obj["via"] !== "kido") add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition に thenLevels があるのに via:"kido" が無い`)
-                if (obj["from"] !== "set") add(c.cardId, `${e.id ?? e.kind} の via:"kido" は from:"set" だけ（セット中のSバーストだけ発動できる。Q950）`)
+                if ("via" in obj && obj["via"] !== "kido") add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition の via は "kido" だけ`)
+                if (obj["from"] !== "set") add(c.cardId, `${e.id ?? e.kind} の via:"kido"／thenLevels は from:"set" だけ（セット中のSバーストだけ発動できる。Q950）`)
                 if ("then" in obj) {
                     const levels = Array.isArray(e.levels) ? e.levels : null
                     const thenLevels = obj["thenLevels"]
@@ -2111,7 +2118,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     const keys = Object.keys(t as Record<string, unknown>)
                     if (keys.length === 0) add(id, `${label} の項が空`)
                     for (const k of keys) {
-                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
                     }
                 }
             }
@@ -2377,7 +2384,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06"])
 const AWAITING_MIGRATION = new Set<string>([])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）

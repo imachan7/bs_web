@@ -1,7 +1,7 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
 import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
-import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
+import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { DateRange } from "../../../shared/rules/dateRange"
 
@@ -40,13 +40,42 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1。bothSides・side は 3b で動かす
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword?: Keyword // ラベル参照用（【煌空蝉】等）
           levels: number[] | null
           turn?: "own" | "opponent"
           phase?: Phase
           sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
           includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
-          to: "self" | "chosenOwn" | "side" | "summoned"
+          to: "self" | "chosenOwn" | "side"
+          requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
+          optional?: true
+      }
+    | {
+          id: string
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword: "kagemusha" | "shinKagemusha" // 【影武者】と【真・影武者】は別枠（Q12128。無償化・条件緩和は kagemusha だけに効く）
+          levels: number[] | null
+          turn?: "own" | "opponent"
+          phase?: Phase
+          sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
+          includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
+          to: "summoned"
+          summonFrom: "hand"
+          requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
+          optional?: true
+      }
+    | {
+          id: string
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword: "kouutsusemi" // 【煌空蝉】
+          levels: number[] | null
+          turn?: "own" | "opponent"
+          phase?: Phase
+          sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
+          includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
+          to: "summoned"
+          summonFrom: "kourinOrigin"
           requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
           optional?: true
       }
@@ -63,9 +92,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先を変更する（省略時はこのスピリット＝BS24-013 Q4648〜Q4653、to:"ownLife" はこのカードの持ち主のライフ＝BS42-052 Q6746〜Q6749）
+          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先を変更する（to:"self"＝このスピリット／このネクサス。BS24-013 Q4648〜Q4653・BS43-081 Q22828〜Q22831。to:"ownLife"＝このカードの持ち主のライフ。BS42-052 Q6746〜Q6749）
           levels: number[] | null
-          to?: "ownLife"
+          to: "self" | "ownLife"
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -88,6 +117,7 @@ export type EffectDefContinuous =
           id: string
           kind: "magicNegate" // カード自体は通常どおりトラッシュへ。「マジック使用時」誘発は発揮される
           levels: number[] | null
+          whileKourin?: true // 【煌臨中】のときだけ無効にできる（BS43-X01-2。entryActive が判定）
           cost:
               | { selfCoresToVoid: number }
               | { selfCoresToTrash: number }
@@ -95,7 +125,9 @@ export type EffectDefContinuous =
               | { none: true }
               | { moveSoulCore: { from: "self" | "ownSpirit"; to: "trash" } }
               | { millSelfDeck: number }
-              | { moveKourinOrigin: MoveKourinOriginFromOriginAction } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）。millSelfDeck=自分のデッキを上からN枚破棄（N枚未満・破棄制限でN枚破棄できないときは不可：COST_MODEL。BS36-XX01）。moveKourinOrigin=このスピリットの煌臨元カードを破棄（BS41-RV008-3）
+              | { exhaustOwn: ResolvedTargetFilter } // 絞り込みに合う自分のスピリット1体を疲労（発生源自身も候補。対話では持ち主が選ぶ。BSC30-003）
+              | { moveKourinOrigin: MoveKourinOriginAction } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）。millSelfDeck=自分のデッキを上からN枚破棄（N枚未満・破棄制限でN枚破棄できないときは不可：COST_MODEL。BS36-XX01）。moveKourinOrigin=このスピリットの煌臨元カードを破棄（BS41-RV008-3）／手札のカードをこのスピリットの煌臨元カードとして追加（BS43-X01-2。判定は moveKourinOriginAddPayable）
+          during?: "selfAttacking" // このスピリットがアタックしている間だけ無効にできる（『このスピリットのアタック時』見出しの下の誘発。BSC30-003。省略＝場にいる間）
           alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           alsoAccel?: true // 相手の【アクセル】使用時にも無効にできる（無効にした【アクセル】カードは手元に置かれずトラッシュへ：BS41-RV008-3・Q6617）
           colors?: Color[]
@@ -734,6 +766,7 @@ export type EffectDefContinuous =
           whileAttacking?: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
           whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】の間だけ（F30-5。BSC30-007-3）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
@@ -883,7 +916,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
           filter?: TargetFilter // ownAll・self（合体中ブレイヴのホスト含む）の絞り込み
-          color: Color
+          color: Color | { anyOf: Color[] } // anyOf は1つのシンボルが持つ色の候補（P17-06。省略時の既定は作らない）
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
@@ -1067,6 +1100,18 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          // 対象のカードの効果すべては発揮されない（判定は shared/rules/effectStop.ts の effectStoppedFor）。
+          // stop の形で対象が決まる：both＝お互いの、指定コストのネクサス（場）とマジックカード（場所を問わない）の効果を
+          // 指定ステップの間止める（BS43-036-3。Q6933〜Q6935・Q6937。手札耐性では防げず、発揮済みの持続効果は止めない）／
+          // opponent＝相手の、filter に合うスピリットすべての効果を止める（BS43-059-1。Q6984）
+          kind: "effectStop"
+          levels: number[] | null
+          stop:
+              | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
+              | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }
+      }
+    | {
+          id: string
           kind: "nexusEffectsDisabled"
           levels: number[] | null
           target: "opponentAll" | "bothAll" // bothAll（白1色縛り）は両陣営に効く（2026-09-17確認）
@@ -1142,6 +1187,13 @@ export type EffectDefContinuous =
           amountPerBurstCount?: true // 自分と相手のバースト1つにつき+1（合計0〜2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
+      }
+    | {
+          id: string
+          kind: "daikyoshuMillBonus" // このスピリットの【大強襲】で破棄するカードを、自分の指定色シンボル1つにつき+1枚（BS43-RV031-3。funsaiBonus と同型で scope は必須）
+          levels: number[] | null
+          scope: "self"
+          amountPerSymbolColor: Color
       }
     | {
           id: string
@@ -1256,6 +1308,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "lifeLossReveal" // 相手によって自分のライフが減るとき、デッキ上1枚をオープンし、pick に合えば自分のライフは減らない。オープンしたカードは手札に加える（BS43-086-2。Q22840：重複しない）
+          levels: number[]
+          pick: CardPick
+          noStack: true
+      }
+    | {
+          id: string
           kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
           alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
       }
@@ -1270,25 +1329,11 @@ export type EffectDefContinuous =
           combinedOnly?: true // 合体スピリットの『合体アタック時』だけ（【合体時】『アタック時』は入らない）。BS27-028
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
-    | {
+    | ({
           id: string
           kind: "magicRestriction"
           levels: number[] | null
           whileCombined?: WhileCombined
-          restriction:
-              | "oncePerTurnAll" // お互い、ターンに1回しかマジックの効果を使用できない
-              | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
-              | "noReductionOpponent" // 相手は、マジック使用時に軽減シンボルによるコスト軽減ができない
-              | "noReductionOpponentNexus" // 相手は、ネクサス配置時に軽減シンボルによるコスト軽減ができない
-              | "colorLockOpponent" // 相手は、自分（使用者）のフィールドのシンボルと同じ色を含まないマジックカードを使用できない
-              | "reserveOnlyOpponent" // 相手は、マジックのコストをすべてリザーブから支払わなければならない
-              | "noFreeCastOpponent" // 相手は、マジックの無償化を適用できない
-              | "costLimitAll" // お互い、maxCost以下のコストのマジックの効果を使用できない
-              | "noFlashAll" // お互い、マジックカードのフラッシュ効果を使用できない
-              | "trashColorLockOpponent" // 相手は、その相手自身のトラッシュにあるマジックカードと同じ色を含むマジックカードを使用できない
-              | "noFlashOpponent" // 相手は、マジックカードのフラッシュ効果を使用できない
-              | "noSpiritCoresOpponent" // 相手は、マジックのコストを支払うときスピリット上のコアでは支払えない
-              | "colorBanAll" // お互い、colors のいずれかの色のマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
           maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
           colorExclude?: Color // restriction:"colorBanAll"専用：この色を含まないマジックを使用できなくする（F24・BS35-065-2）
@@ -1300,7 +1345,30 @@ export type EffectDefContinuous =
           requireOwnFamily?: FamilyFilter // 指定時、持ち主のフィールドにこの系統を持つスピリットがいる間のみ有効（アルティメットは「スピリット」に数えない）
           phase?: Phase
           turn?: "own" | "opponent" // 指定時、持ち主がturnPlayerのとき(own)／でないとき(opponent)のみ有効
-      }
+      } & (
+          | {
+                restriction: "oncePerTurnAll" // お互い、ターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：手札耐性では防げない Q12118）
+                alsoAccel: boolean // true＝マジックと【アクセル】を合わせてターンに1回（BSC30-005）／false＝マジックだけ（BS03-079・BS04-074・BS11-045）
+                countsBurst: boolean // true＝マジックのバースト効果の発揮も1回に数え、1回使用後は発揮できない（Q3029・Q3030：BS03-079・BS04-074・BS11-045）／false＝バーストは数えない（Q19924：BSC30-005）
+            }
+          | {
+                restriction:
+                    | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
+                    | "noReductionOpponent" // 相手は、マジック使用時に軽減シンボルによるコスト軽減ができない
+                    | "noReductionOpponentNexus" // 相手は、ネクサス配置時に軽減シンボルによるコスト軽減ができない
+                    | "colorLockOpponent" // 相手は、自分（使用者）のフィールドのシンボルと同じ色を含まないマジックカードを使用できない
+                    | "reserveOnlyOpponent" // 相手は、マジックのコストをすべてリザーブから支払わなければならない
+                    | "noFreeCastOpponent" // 相手は、マジックの無償化を適用できない
+                    | "costLimitAll" // お互い、maxCost以下のコストのマジックの効果を使用できない
+                    | "noFlashAll" // お互い、マジックカードのフラッシュ効果を使用できない
+                    | "trashColorLockOpponent" // 相手は、その相手自身のトラッシュにあるマジックカードと同じ色を含むマジックカードを使用できない
+                    | "noFlashOpponent" // 相手は、マジックカードのフラッシュ効果を使用できない
+                    | "noSpiritCoresOpponent" // 相手は、マジックのコストを支払うときスピリット上のコアでは支払えない
+                    | "colorBanAll" // お互い、colors のいずれかの色のマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
+                alsoAccel?: never
+                countsBurst?: never
+            }
+      ))
     | {
           id: string
           kind: "magicRepeatGrant" // 持ち主が使用したマジックの効果を解決後にもう1度だけ発揮する
@@ -1489,4 +1557,13 @@ export type EffectDefContinuous =
           id: string
           kind: "alsoRefreshAtOpponentRefreshStep" // 『相手のリフレッシュステップ』自分もリフレッシュステップを行う（BS25-033-3）。トラッシュのコアのリザーブ戻しと全回復を行うが、『自分のリフレッシュステップ』に書かれた効果は発揮しない（Q4794）
           levels: number[] | null
+      }
+    | {
+          id: string
+          kind: "coreCap" // 対象スピリット上のコア個数上限（【虚空域】BS43-X02。Q7025〜Q7026・Q7032・Q30234）。settleRuleProcessing で超過分を持ち主のリザーブへ戻す
+          keyword?: Keyword
+          levels: number[] | null
+          side: "opponent"
+          filter: ResolvedTargetFilter
+          max: number
       }

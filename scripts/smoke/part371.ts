@@ -40,6 +40,8 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     redirectAttackLifeDamageToOpponent: "p1",
     nexusDeployByReserveOneCoreForPid: "p1",
     spiritEffectLifeLossBonusForPid: "p1",
+    noFreeSummonForPid: "p2",
+    noSummonByEffectForPid: "p2",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {

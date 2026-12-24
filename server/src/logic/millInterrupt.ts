@@ -124,7 +124,7 @@ function applySpiritMillInterrupt(state: GameState, holderPid: PlayerId, cardId:
     log(state, `${player.name}は相手のデッキ破棄効果の発揮前に${card.name}を破棄した。このターンの間、お互いのデッキは破棄されない。`)
     queueHandReduced(state, holderPid, 1)
     tryFreeSummonOnHandDiscard(state, holderPid, cardId, "spirit", holderPid)
-    notifyHandDiscardedByEffect(state, holderPid, 1)
+    notifyHandDiscardedByEffect(state, holderPid, [cardId])
 }
 
 // 割り込みの共通本体。元の効果を一時停止したとき（選択待ちを立てたとき）true を返す。

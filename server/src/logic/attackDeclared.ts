@@ -9,6 +9,7 @@ import { exhaustedEvents } from "./state/exhaust"
 import { attackEffectsTollActive, instAllCosts } from "../../../shared/rules"
 import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
+import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
 
 // アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 // 集め直し（#1090）でも同じものを呼ぶ。バースト判定は宣言時に1回だけなので、checks を渡した
@@ -23,6 +24,9 @@ export function collectAttackTriggers(
     exhausted = true,
 ): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
+    // 手札の「アタックしたそのスピリットに《煌臨》で重ねられる」（BS43-033-2）も同じ列に並ぶ
+    items.push(...ownSpiritAttackedHandKourinItems(state, pid, inst))
+    items.push(...ownSpiritAttackedHandFreeSummonItems(state, pid, inst))
     fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
     if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
     const colors = instColors(inst)

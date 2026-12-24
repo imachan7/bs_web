@@ -1,0 +1,1552 @@
+[
+  {
+    "cardId": "BSC30-004",
+    "name": "魔界刃鬼アゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "家臣",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：紫》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n自分はデッキから1枚ドローする。\nさらに、このスピリットが《煌臨》していたとき、自分はデッキから1枚ドローし、疲労状態の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC30-004-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "purple"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-004-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "kourin": true
+                }
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "draw",
+                    "count": 1
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "rested": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC30-004-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "kourin": true
+                }
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "draw",
+                    "count": 1
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "rested": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-006",
+    "name": "魔界拳鬼ナム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "家臣",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト2以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果発揮後、自分の手札にある紫のカード1枚を、[ソウルコア]をトラッシュに置いたものとして、このスピリットに《煌臨》で重ねられる。",
+    "effects": [
+      {
+        "id": "BSC30-006-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 2
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-006-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "kourinByEffect",
+              "card": {
+                "from": [
+                  "hand"
+                ],
+                "pick": {
+                  "color": "purple"
+                }
+              },
+              "target": "self",
+              "soul": "treatAsPlaced",
+              "condition": "asPrinted",
+              "optional": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-008",
+    "name": "風魔ツバクラ・クロー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このスピリットカードが相手の「デッキ破棄効果」で破棄されたとき、相手のライフのコア1個を相手のトラッシュに置く。\n『相手のメインステップ』で発揮していたら、この効果でトラッシュに置くコアを+1個する。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC30-008-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "thenAction": {
+          "type": "if",
+          "cond": {
+            "opponentMainStepNow": true
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 2,
+            "dest": "trash"
+          },
+          "else": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "trash"
+          }
+        }
+      },
+      {
+        "id": "BSC30-008-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-009",
+    "name": "異牙忍クロキバ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【旋風：1】『このスピリットの召喚/破壊時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2･Lv3『このスピリットのアタック時』\n相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "BSC30-009-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "senpu",
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC30-009-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "senpu",
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC30-009-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-013",
+    "name": "戦国姫 凪沙",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト1以上》『相手のアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【Sバースト：相手による自分のスピリット消滅/破壊後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nこのターンの間、シンボル2つ以上の相手のスピリット/アルティメットのアタックでは、自分のライフは減らない。",
+    "effects": [
+      {
+        "id": "BSC30-013-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 1
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "opponent",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-013-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BSC30-013-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "from": "attack",
+                "source": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "minSymbols": 2
+                },
+                "max": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC30-013-e4",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "from": "attack",
+                "source": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "minSymbols": 2
+                },
+                "max": 0
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-015",
+    "name": "煌臨童子",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：闘神》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nコスト5以下の相手のスピリット1体を破壊する。\nこのスピリットの煌臨元カード1枚につき、この効果で破壊するコストを+1する。\nこの効果発揮後、自分の手札にある青のスピリットカード1枚を、[ソウルコア]をトラッシュに置いたものとして、このスピリットに《煌臨》で重ねられる。",
+    "effects": [
+      {
+        "id": "BSC30-015-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "闘神"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-015-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 5
+                },
+                "maxCostPer": {
+                  "counter": {
+                    "selfKourinOrigins": {}
+                  },
+                  "amount": 1
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "kourinByEffect",
+              "card": {
+                "from": [
+                  "hand"
+                ],
+                "pick": {
+                  "cardType": "spirit",
+                  "color": "blue"
+                }
+              },
+              "target": "self",
+              "soul": "treatAsPlaced",
+              "condition": "asPrinted",
+              "optional": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-016",
+    "name": "海賊衆頭領ムラカミキリ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：相手の効果によって相手の手札が増えた後】\nこのスピリットカードをコストを支払わずに召喚する。\nその後、相手の手札が5枚以上のとき、相手の手札すべてを破棄することで、相手はデッキから3枚ドローする。\nLv2･Lv3\nフラッシュ『このスピリットのアタック/ブロック時』\nターンに1回、自分のネクサス1つを疲労させることで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC30-016-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "opponentHand",
+                "atLeast": 5
+              },
+              "then": {
+                "type": "pay",
+                "confirmAtResolve": true,
+                "cost": {
+                  "type": "discard",
+                  "from": "hand",
+                  "side": "opponent",
+                  "count": "all"
+                },
+                "then": {
+                  "type": "draw",
+                  "count": 3,
+                  "side": "opponent"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC30-016-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": "selfInBattle",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-017",
+    "name": "煌臨明王",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：闘神＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nコスト8以下の相手のスピリット1体を破壊する。\nこのスピリットの煌臨元カード1枚につき、この効果で破壊するコストを+1する。\nこの効果発揮後、自分の手札にある青のスピリットカード1枚を、[ソウルコア]をトラッシュに置いたものとして、このスピリットに《煌臨》で重ねられる。",
+    "effects": [
+      {
+        "id": "BSC30-017-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "闘神",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-017-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 8
+                },
+                "maxCostPer": {
+                  "counter": {
+                    "selfKourinOrigins": {}
+                  },
+                  "amount": 1
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "kourinByEffect",
+              "card": {
+                "from": [
+                  "hand"
+                ],
+                "pick": {
+                  "cardType": "spirit",
+                  "color": "blue"
+                }
+              },
+              "target": "self",
+              "soul": "treatAsPlaced",
+              "condition": "asPrinted",
+              "optional": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-020",
+    "name": "翼銃ツバサマル",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神銃",
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\n相手は、ブロックするならスピリット2体か、アルティメット2体でないとブロックできない。\nこのスピリットがブロックされたとき、どれか1体とだけバトルする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BSC30-020-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "BSC30-020-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BSC30-020-e3",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "blockRequiresCount",
+          "count": 2,
+          "ultimateCount": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-021",
+    "name": "装甲銃バイソンブラスター",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "神銃",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上\n【合体時】【重装甲：赤/緑/白】\nこのスピリットは、相手の赤/緑/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BSC30-021-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "BSC30-021-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BSC30-021-e3",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": null,
+        "whileCombined": true,
+        "colors": [
+          "red",
+          "green",
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-023",
+    "name": "姫銃-雅-",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "神銃",
+      "戦姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\n自分のトラッシュにある、コスト5以下の黄のスピリットカード1枚を、コストを支払わずに召喚する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BSC30-023-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "color": "yellow",
+                "cost": {
+                  "max": 5
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC30-023-e2",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "BSC30-023-e3",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-024",
+    "name": "巨人兵器タイタスバズーカ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神銃",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト3以上\n【合体時】『自分のアタックステップ』\nこのスピリットに《煌臨》で系統：「闘神」を持つカードを重ねたとき、系統：「闘神」を持つ自分のスピリットを、このスピリットの下に煌臨元カードとして好きなだけ追加できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BSC30-024-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "BSC30-024-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BSC30-024-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacked",
+        "levels": null,
+        "whileCombined": true,
+        "selfOnly": true,
+        "phase": "attack",
+        "turn": "own",
+        "stackedPick": {
+          "family": "闘神"
+        },
+        "action": {
+          "type": "moveKourinOrigin",
+          "optional": true,
+          "source": {
+            "from": "field",
+            "kinds": [
+              "spirit"
+            ],
+            "filter": {
+              "family": "闘神"
+            },
+            "count": {
+              "kind": "any"
+            }
+          },
+          "dest": {
+            "to": "kourinOrigin",
+            "host": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-X02",
+    "name": "初代甲蛾頭首クワガオキナ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "主君",
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：忍風》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nデッキからオープンされたこのスピリットカードは、手札に加えられる。\n【煌臨中】\nLv1･Lv2\nお互い、系統：「忍風」を持たないスピリットカード/アルティメットカードを召喚するとき、疲労状態で召喚する。\nLv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、疲労状態の相手のスピリット/アルティメット1体を手札に戻すことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC30-X02-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "忍風"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-X02-e2",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BSC30-X02-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "whileKourin": true,
+        "constraint": {
+          "type": "summonExhausted",
+          "cardTypes": [
+            "spirit",
+            "ultimate"
+          ],
+          "familyExclude": "忍風"
+        }
+      },
+      {
+        "id": "BSC30-X02-e4",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-X04",
+    "name": "華王 千伽耶",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "主君",
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【Sバースト：相手のスピリット/アルティメットのアタック後】\nこのスピリットカードをコストを支払わずに召喚する。\nその後、自分のトラッシュにある[ソウルコア]以外のコア1個を自分のライフに置き、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv2･Lv3【起導：全色】『このスピリットのアタック/ブロック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分のSバースト1つをただちに発動させる。\nそのバースト発動後、相手のスピリット/アルティメット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BSC30-X04-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "chooseActionMode",
+              "viableOnly": true,
+              "modes": [
+                {
+                  "label": "コア1個をライフに置き、バーストをセットする",
+                  "actions": [
+                    {
+                      "type": "pay",
+                      "cost": {
+                        "type": "placeCores",
+                        "from": "trash",
+                        "to": "life",
+                        "count": 1,
+                        "excludeSoulCore": true
+                      },
+                      "then": {
+                        "type": "setBurstFromHand"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "何もしない",
+                  "actions": []
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC30-X04-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true
+            },
+            "via": "kido",
+            "then": {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            "thenLevels": [
+              2,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC30-X04-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kido",
+        "eventTarget": "ignore",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true
+            },
+            "via": "kido",
+            "then": {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            "thenLevels": [
+              2,
+              3
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

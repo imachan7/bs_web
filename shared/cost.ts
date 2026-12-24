@@ -19,8 +19,9 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
+import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -309,7 +310,8 @@ export function hasMagicRestriction(
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "magicRestriction") continue
                 if (effect.restriction !== restriction) continue
-                if (handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
+                // 「お互い、ターンに1回しか〜使えない」（oncePerTurnAll）はプレイヤーに掛かる制限のため、手札耐性では防げない（Q12118）
+                if (restriction !== "oncePerTurnAll" && handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
@@ -325,6 +327,57 @@ export function hasMagicRestriction(
                 noteCoverage(effect, "magicRestriction")
                 return true
             }
+        }
+    }
+    return false
+}
+
+export type OncePerTurnMagicUseKind = "magic" | "accel" | "magicBurst"
+
+// 今有効な restriction:"oncePerTurnAll" を持つ発生源（個体と効果エントリ）を列挙する。
+// 判定（oncePerTurnMagicLimitReached）と加算（record.ts）で同じ条件を使うための唯一の入口
+export function activeOncePerTurnMagicSources(
+    board: Board,
+    useKind: OncePerTurnMagicUseKind,
+): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicRestriction"; restriction: "oncePerTurnAll" }> }[] {
+    const out: { source: CardInstance; effect: Extract<EffectDef, { kind: "magicRestriction"; restriction: "oncePerTurnAll" }> }[] = []
+    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+        const sources = [...battlers(board.players[ownerPid]), ...board.players[ownerPid].field.nexuses]
+        for (const source of sources) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "magicRestriction" || effect.restriction !== "oncePerTurnAll") continue
+                if (useKind === "accel" && !effect.alsoAccel) continue
+                if (useKind === "magicBurst" && !effect.countsBurst) continue
+                if (!entryActive(board, ownerPid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (
+                    effect.requireOwnFamily !== undefined &&
+                    !board.players[ownerPid].field.spirits.some((s) =>
+                        matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
+                    )
+                ) {
+                    continue
+                }
+                out.push({ source, effect })
+            }
+        }
+    }
+    return out
+}
+
+// 「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
+// プレイヤーに掛かる制限なので手札耐性では防げない（Q12118）。
+// 発生源の個体ごとに効果が有効な間に使った回数（oncePerTurnMagicCount）を見て、どれか1体でも上限なら止める（Q1911・Q2055・Q3027）
+export function oncePerTurnMagicLimitReached(board: Board, usingPid: PlayerId, useKind: OncePerTurnMagicUseKind): boolean {
+    for (const { source, effect } of activeOncePerTurnMagicSources(board, useKind)) {
+        const rec = source.oncePerTurnMagicCount
+        const used = rec !== undefined && rec.turn === board.turn ? rec[usingPid] : 0
+        if (used >= 1) {
+            noteCoverage(effect, "magicRestriction")
+            return true
         }
     }
     return false
@@ -480,6 +533,18 @@ export function findMagicFreeGrantSource(
     requireTegamotoScope = false,
     fromHandOnly = !requireTegamotoScope,
 ): string | null {
+    return findMagicFreeGrant(board, pid, cardData, requireTegamotoScope, fromHandOnly)?.source.instanceId ?? null
+}
+
+// 無償化を成立させている発生源と、そのエントリ自体を返す（onUse の解決側が、
+// 同じ発生源の別の magicFreeGrant エントリと取り違えないため。BS43-CP03-e4）
+export function findMagicFreeGrant(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    requireTegamotoScope = false,
+    fromHandOnly = !requireTegamotoScope,
+): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicFreeGrant" }> } | null {
     const player = board.players[pid]
     const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
     for (const source of sources) {
@@ -531,8 +596,14 @@ export function findMagicFreeGrantSource(
                     continue
                 }
             }
+            // 【輝石奥義・地】のトラッシュ条件は、使う時点で見る（BS43-CP03-e4・Q7153）
+            if (effect.trashCondition !== undefined) {
+                const tc = effect.trashCondition
+                if (!ownTrashOnlySymbolColor(board, pid, tc.ownTrashOnlySymbolColor)) continue
+                if (countTrashColorSymbols(board, pid, tc.ownTrashColorSymbolsAtLeast.color) < tc.ownTrashColorSymbolsAtLeast.count) continue
+            }
             noteCoverage(effect, "magicFreeGrant")
-            return source.instanceId
+            return { source, effect }
         }
     }
     return null
@@ -739,9 +810,9 @@ export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { f
         // 待機状態も数える／色とシンボルを無いものとして扱う個体は飛ばす／固定・合体ブレイヴ・追加・失うを反映する／
         // 「◯色としても扱う」で得た色は、そのシンボルの色としても数える（元の色も残る）
         if (inst.colorless) continue
-        const symbols = instanceSymbolColors(inst)
-        if (symbols.length === 0) continue
-        for (const sym of symbols) colors.add(sym)
+        const units = instanceSymbolUnits(inst)
+        if (units.length === 0) continue
+        for (const unit of units) for (const sym of unit) colors.add(sym)
         if (symbolAs && matchesFamilyFilter(board, pid, inst, symbolAs.family)) colors.add(symbolAs.color)
         for (const c of grantedColorsOf(inst)) colors.add(c)
     }

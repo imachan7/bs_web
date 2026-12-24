@@ -3,6 +3,7 @@
 import type { CardData, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { oncePerTurnMagicLimitReached } from "../cost"
 import { noteCoverage } from "../coverage"
 import { matchesPick } from "./cardPick"
 import { battleLockedByConstraint, hasGlobalConstraint, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
@@ -12,7 +13,7 @@ import { currentLevel, effectSources } from "./level"
 import { cardHasAccel, isChangeEntry } from "./targetFilter"
 
 export type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
-export type AccelZone = "hand" | "trash" | "revealed" | "opponentTrash" | "field"
+export type AccelZone = "hand" | "trash" | "revealed" | "opponentTrash" | "field" | "tegamoto"
 
 // カードがこのゾーンで持っている【アクセル】（印刷分＋場からの handAccelGrant 付与分）を一元で返す。
 // trash では alsoFromTrash: true のみ返す（BS42-XX01-1）。hand では印刷【アクセル】を持たないカードに限り handAccelGrant を付与する（BS42-XX01-3）
@@ -59,6 +60,9 @@ export function handAccelUseDenial(board: Board, pid: PlayerId, cardData: CardDa
         return fromHand
             ? "効果により、手札の【アクセル】を使用できません"
             : "効果により、【アクセル】を使用できません"
+    }
+    if (oncePerTurnMagicLimitReached(board, pid, "accel")) {
+        return "このターンはすでにマジックカード/【アクセル】を使用しているため使用できません"
     }
     if (
         fromHand &&

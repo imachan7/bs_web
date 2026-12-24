@@ -10,12 +10,14 @@ import { handSwapWithFieldInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
+import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import battleFlow from "./battleFlow"
 import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
+import keepAndReturnRest from "./keepAndReturnRest"
 import buff from "./buff"
 import control from "./control"
 import coreGain from "./coreGain"
@@ -57,6 +59,7 @@ import bunshin from "../keywords/bunshin"
 import shorai from "../keywords/shorai"
 import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
+import exDrive from "../keywords/exDrive"
 import fuuin from "../keywords/fuuin"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
@@ -75,6 +78,7 @@ import kourinHandlers from "../keywords/kourin"
 import kourinAddHandlers from "../keywords/kourinAdd"
 import kourinByEffectHandlers from "../keywords/kourinByEffect"
 import kourinLeaveSummonHandlers from "../keywords/kourinLeaveSummon"
+import kourinOriginMagicHandlers from "../keywords/kourinOriginMagic"
 import soutenHandlers from "../keywords/souten"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
@@ -92,6 +96,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...braveActions,
     ...burstActivate,
     ...bounce,
+    ...keepAndReturnRest,
     ...buff,
     ...control,
     ...coreGain,
@@ -140,6 +145,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...shorai,
     ...myUnit,
     ...soulDrive,
+    ...exDrive,
     ...fuuin,
     ...keywordResolved,
     ...accel,
@@ -158,6 +164,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...kourinAddHandlers,
     ...kourinByEffectHandlers,
     ...kourinLeaveSummonHandlers,
+    ...kourinOriginMagicHandlers,
     ...soutenHandlers,
     ...fieldMagic,
     ...extraTurn,
@@ -168,6 +175,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
+    kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     ...millInterruptHandlers,
 }
 

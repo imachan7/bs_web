@@ -2,7 +2,7 @@
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
-import { resolveHandKourinHandler } from "../handFreeSummon"
+import { resolveHandFreeMagicHandler, resolveHandKourinHandler } from "../handFreeSummon"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -49,7 +49,7 @@ import {
     voidCoreToOwnTrash,
     placeCoresOnSpirit,
 } from "../EffectModules"
-import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
+import { battlers, displayLevel, effectiveBp, symbolUnitsForInstance, symbolUnitToEntry, fieldCandidates, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -245,7 +245,7 @@ function addToSelfAfter(ctx: ActionCtx, action: DestroyAction, targetPid: Player
     return {
         addToSelf: {
             ...(action.addToSelf === "bpAndSymbols" ? { bp: effectiveBp(ctx.state, targetPid, target) } : {}),
-            symbols: instanceSymbolMarks(target),
+            symbols: symbolUnitsForInstance(target).map(symbolUnitToEntry),
             selfInstanceId: ctx.self.instanceId,
         },
     }
@@ -1877,6 +1877,7 @@ const handlers = {
     resolveFushiSummon: resolveFushiSummonHandler,
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveHandKourin: resolveHandKourinHandler,
+    resolveHandFreeMagic: resolveHandFreeMagicHandler,
     attackEndedZoneFreeSummonInternal: attackEndedZoneFreeSummonInternalHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,

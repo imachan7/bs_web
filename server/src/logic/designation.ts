@@ -8,7 +8,7 @@ import type { ActionCtx } from "./actions/types"
 import type { PickProgress } from "./pickTargets"
 import { currentLevel, getCard, log, opponentOf, suspend, findBattler } from "./GameState"
 import { isResisted } from "./EffectModules"
-import { askRedirectOrKagemusha, kagemushaHandCandidates } from "./kagemusha"
+import { askRedirectOrKagemusha, kagemushaHandCandidates, kourinOriginRedirectCandidates } from "./kagemusha"
 
 type RedirectEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "targetRedirect" }>
 interface RedirectOffer { source: CardInstance; effect: RedirectEffect; options: string[] }
@@ -83,17 +83,18 @@ export function settleTargets(
     if (!ids.some((id) => holderSpirit(id) !== undefined)) return ids
     const offers = redirectOffers(state, holder, srcType, ids, candidates, attempt, action.rensa, ctx.srcExtraTypes)
     const handKagemusha = state.interactiveTargets ? kagemushaHandCandidates(state, holder, srcType, ids, [], ctx.srcExtraTypes) : []
-    if (offers.length === 0 && handKagemusha.length === 0) return ids
+    const kourinRedirects = state.interactiveTargets ? kourinOriginRedirectCandidates(state, holder, srcType, ids, ctx.srcExtraTypes) : []
+    if (offers.length === 0 && handKagemusha.length === 0 && kourinRedirects.length === 0) return ids
     // 発生源が自分自身へ付け替える効果は、強制（optional なし）か非対話なら確認なしで先頭のものを使う
     const auto = offers.find((o) => o.effect.to === "self" && (o.effect.optional !== true || !state.interactiveTargets))
-    if (auto && handKagemusha.length === 0) {
+    if (auto && handKagemusha.length === 0 && kourinRedirects.length === 0) {
         noteCoverage(auto.effect, "targetRedirect")
         log(state, `${getCard(auto.source.cardId).name}：${sourceName}の効果の対象を、このスピリットのみにした。`)
         return [auto.source.instanceId]
     }
     if (!state.interactiveTargets) return ids
-    if (handKagemusha.length > 0) {
-        askRedirectOrKagemusha(ctx, action, ids, offers, handKagemusha)
+    if (handKagemusha.length > 0 || kourinRedirects.length > 0) {
+        askRedirectOrKagemusha(ctx, action, ids, offers, handKagemusha, kourinRedirects)
         return null
     }
     const options = [...new Set(offers.flatMap((o) => o.options))]

@@ -1168,9 +1168,17 @@ function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
 
 // 発動を宣言したバーストは公開される（BURST.md §1.4）。宣言から場を離れるまで（効果の後の「コストを支払うことで」の確認の間も）表向き。
 // 宣言済みの列・選択待ちの印から求める形は、thenPay の確認の間に伏せた表示へ戻った（2026-11-17 ローカルで確認）
-function burstRevealedOf(state: GameState, pid: PlayerId): boolean {
+// 相手の効果で表向きにし続ける形（BSC30-012）もここで合わせる。セットされたバーストのままで（Q12132）、
+// そのスピリットが場を離れれば裏向きに戻る（Q12131）。印は持たず毎回求める
+export function burstRevealedOf(state: GameState, pid: PlayerId): boolean {
     const player = state.players[pid]
-    return player.burst !== null && player.burstRevealedCardId === player.burst
+    if (player.burst === null) return false
+    if (player.burstRevealedCardId === player.burst) return true
+    return hasGlobalConstraint(
+        state,
+        "burstFaceUp",
+        (effect, sourcePid) => effect.constraint.type === "burstFaceUp" && effect.constraint.side === "opponent" && sourcePid !== pid,
+    )
 }
 
 function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState, burstRevealed: boolean): PlayerView {
@@ -1207,6 +1215,7 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         burstRevealed,
         ...(player.onceByNameUsed ? { onceByNameUsed: player.onceByNameUsed } : {}),
         ...(player.onceByNameUsedCount ? { onceByNameUsedCount: player.onceByNameUsedCount } : {}),
+        ...(player.usedOncePerGameKeywords ? { usedOncePerGameKeywords: [...player.usedOncePerGameKeywords] } : {}),
         ...(player.payAssistUsedThisTurn ? { payAssistUsedThisTurn: player.payAssistUsedThisTurn } : {}),
         burstSetThisTurn: player.burstSetThisTurn,
         // ソウルコアの居場所は公開情報（盤上で区別できる形で置かれる）

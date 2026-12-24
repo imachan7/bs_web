@@ -59,7 +59,7 @@
             "spirit"
           ],
           "to": "void",
-          "target": "spread",
+          "target": "one",
           "count": 1,
           "countCounter": {
             "ownFieldMagics": {
@@ -83,7 +83,7 @@
             "spirit"
           ],
           "to": "reserve",
-          "target": "spread",
+          "target": "one",
           "count": 1,
           "countCounter": {
             "ownSpirits": {

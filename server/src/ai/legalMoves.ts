@@ -197,6 +197,11 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         for (const instanceId of choice.candidates) {
             moves.push({ action: { type: "resolveChoice", instanceId }, reason: `選択：${instanceId}` })
         }
+        if (choice.keepZonePick !== undefined) {
+            for (const option of choice.options ?? []) {
+                moves.push({ action: { type: "resolveChoice", option }, reason: `選択：${option}` })
+            }
+        }
     } else if (choice.kind === "option") {
         // confirm（「〜できる」の発動確認）でもラベルはそのまま送る。
         // 受け取り側が confirm を見てラベルを捨てるので、クライアントと同じ送り方でよい
@@ -729,6 +734,7 @@ function trashSummonMoves(state: GameState, pid: PlayerId): AiMove[] {
 function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves = [
         ...handMoves(state, pid),
+        ...kourinMoves(state, pid),
         ...trashSummonMoves(state, pid),
         ...abilityMoves(state, pid),
         ...combineBraveMoves(state, pid),
