@@ -118,7 +118,6 @@
     .event-banner { padding: 3px 10px; font-size: 12px; border-radius: 6px; }
     #event-layer { gap: 3px; left: 8px; right: 8px; max-width: none; }
     .utrigger-cell, .utrigger-cell .reveal-card { width: 64px; }
-    .utrigger-cell .reveal-card { min-height: 88px; }
     #event-layer > .event-banner:nth-last-child(n+3) { display: none; }
     #center-info-area > :not(.hidden) { max-width: 100%; box-sizing: border-box; min-width: 0; background: var(--bg-panel); border-radius: 6px; padding: 2px 8px; font-size: 12px; text-align: center; box-shadow: 0 2px 8px #000a; }
     .player-area { padding: 4px 8px; gap: 2px; justify-content: flex-start; }
@@ -485,8 +484,8 @@
     /* オープン中・破棄したカードの欄は、いつも上（上の行の下）に出す。下だと選択肢に隠れて選ぶ元のカードが見えず、選ぶ間だけ上へ移していたが、
        選び終えると欄が下へ飛び、相手のデッキの破棄が自分の側にもう一度出たように見えた（2026-11-25 ユーザー指摘） */
     #reveal-panel, #mill-panel { top: 44px; bottom: auto; transform: none; }
-    /* マジックの効果などの通知（#event-layer。盤面の上から60px）は欄（上の行の下から約140px）と重なるので、欄の下へずらす */
-    body:has(#reveal-panel, #mill-panel) #event-layer { top: 154px; }
+    /* マジックの効果などの通知は欄（上の行の下から約150px）と重なるので、欄の下へずらす。通知の出口は2つある（#event-layer・#effect-notice-stack） */
+    body:has(#reveal-panel, #mill-panel) :is(#event-layer, #effect-notice-stack) { top: 194px; }
     #choice-options > button { min-height: 44px; }
     #choice-options > .target-choice-note { grid-column: 1 / -1; font-size: 12px; }
     #choice-options > button[data-skip-choice] { grid-column: 1 / -1; min-height: 44px; }

@@ -2969,6 +2969,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `reverseHit`（fn）
 
+## server/src/logic/voidCoreEffectRepeat.ts
+
+- `consumeVoidCoreWrapSnapshotCapture`（fn）
+- `hasVoidCoreEffectRepeatCard`（fn）：場に kind:"voidCoreEffectRepeat" を持つカードがあるか（Lv は見ない。Q29692）。
+- `noteVoidCoreGained`（fn）：fireCoreGainEvents から呼ばれる：owner のコアがボイドから1個以上増えたことの報告
+- `VoidCoreWrapInput`（型）
+- `maybeWrapVoidCoreEffectRepeat`（fn）：一番外側の resolveAction の入口で呼ぶ。包む条件を満たせば voidCoreEffectRepeatInternal(stage:"wrap") を返す。
+
 ## server/src/logic/voidCoreReplace.ts
 
 - `hasVoidCoreFromLife`（fn）：場に有効な voidCoreFromLife があるか（お互い両方に効く）
