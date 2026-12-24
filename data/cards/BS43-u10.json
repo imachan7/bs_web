@@ -737,7 +737,7 @@
         "action": {
           "type": "removeCores",
           "from": [
-            "spirit"
+            "field"
           ],
           "filter": {
             "kinds": [
@@ -746,7 +746,7 @@
             ]
           },
           "to": "void",
-          "target": "one",
+          "target": "spread",
           "count": 1
         }
       }
@@ -1346,7 +1346,7 @@
             "spirit"
           ],
           "to": "reserve",
-          "target": "one",
+          "target": "spread",
           "count": 1
         }
       }

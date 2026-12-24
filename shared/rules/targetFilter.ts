@@ -90,6 +90,12 @@ export function battlePartnerMatchesKinds(inst: CardInstance, kinds?: ("spirit" 
 }
 
 // 対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める
+// 並びの中で最も高い（低い）コスト。扱われているコスト（合体・増減・alsoCost 込み）で見る。空なら undefined
+export function costEdge(pool: CardInstance[], highest: boolean): number | undefined {
+    const costs = pool.flatMap(instAllCosts)
+    return costs.length === 0 ? undefined : highest ? Math.max(...costs) : Math.min(...costs)
+}
+
 export function fieldCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
     const kinds = filterKinds(filter, player.id)
     return [...(kinds.includes("spirit") ? player.field.spirits : []), ...(kinds.includes("ultimate") ? player.field.ultimates : [])]
@@ -322,10 +328,8 @@ export function matchesTarget(
         const pool = fieldCandidates(board.players[ownerPid], baseFilter).filter(
             (s) => !isTrashWaiting(s) && matchesTarget(board, ownerPid, s, baseFilter, selfInstanceId),
         )
-        if (pool.length === 0) return false
-        const costs = pool.flatMap(instAllCosts)
-        const edge = filter.highestCost ? Math.max(...costs) : Math.min(...costs)
-        if (!instAllCosts(inst).includes(edge)) return false
+        const edge = costEdge(pool, filter.highestCost === true)
+        if (edge === undefined || !instAllCosts(inst).includes(edge)) return false
     }
     return true
 }

@@ -15,7 +15,7 @@ import type { GameState, PlayerId } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
 import { resolveAction } from "../../server/src/logic/EffectModules"
 import { effectiveCost, hasMagicFreeGrant } from "../../shared/cost"
-import { effectiveBp, instBaseCost, instanceSymbolCount } from "../../shared/rules"
+import { effectiveBp, instBaseCost, instanceSymbolCount, matchesTarget } from "../../shared/rules"
 import { canCombineBraveCount } from "../../shared/summon"
 
 const KABUTO = "SD42-008" // 仮面ライダーカブト ライダーフォーム
@@ -526,6 +526,29 @@ console.log("=== 8. BS43-078: ジークフリード煌臨で同色S/U/N破壊＋
     nx.isRested = false
     resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "destroy", nexus: "only", count: 1 }, { type: "settleDerived" }] }, "相手ネクサス破壊2", undefined, "spirit", nx.instanceId)
     assert(!s.players.p1.field.nexuses.some((n) => n.instanceId === nx.instanceId), "BS43-078-e2: Lv1では残らない")
+}
+
+// =========================================================================
+// 9a. 「最もコストの高い」の数え方：破壊は効果を受けるものだけ（Q6149）、ライフの制限は受けないものも含む（Q6988）
+// =========================================================================
+{
+    const ARMOR = "BS29-026" // シールドライノス（コスト4・【超装甲：赤/黄/青】）
+    assert(getCard(ARMOR).cost === 4 && getCard("BS35-X06").colors.includes("blue"), "前提：装甲のカード")
+    const d = game("1939-edge-destroy")
+    const armored = put(d, "p2", ARMOR, 1)
+    const normal = put(d, "p2", BLUE_SP3, 1) // コスト3
+    const low = put(d, "p2", RED_SP1, 1) // コスト1
+    resolveAction(d, "p1", null, { type: "destroy", count: 1, filter: { highestCost: true } }, undefined, ["blue"], "spirit")
+    const left = d.players.p2.field.spirits.map((x) => x.instanceId)
+    assert(left.includes(armored.instanceId) && !left.includes(normal.instanceId) && left.includes(low.instanceId), "破壊：効果を受けないスピリットを除いた中で最もコストの高い1体")
+
+    const g = game("1939-edge-guard")
+    g.turnPlayer = "p2"
+    g.phase = "attack"
+    put(g, "p1", HYDRAMAN, 1)
+    put(g, "p2", ARMOR, 1)
+    const second = put(g, "p2", BLUE_SP3, 1)
+    assert(!matchesTarget(g, "p2", second, { highestCost: true }), "ライフの制限：効果を受けないスピリットも含めて数える")
 }
 
 // =========================================================================
