@@ -538,9 +538,10 @@ export function cardColorsInZone(cardData: CardData, zone?: "hand" | "other"): C
 // import の循環は増えない（#937 論点1）
 export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board, pid?: PlayerId): boolean {
     if (pick.cardType !== undefined && !([] as string[]).concat(pick.cardType).includes(c.type)) return false
-    if (pick.family !== undefined) {
+    if (pick.family !== undefined || pick.familyExclude !== undefined) {
         const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : (c.family ?? [])
-        if (!([] as string[]).concat(pick.family as string | string[]).some((f) => fams.includes(f))) return false
+        if (pick.family !== undefined && !([] as string[]).concat(pick.family).some((f) => fams.includes(f))) return false
+        if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
     }
     if (pick.cost !== undefined && !matchesCostFilter(c.cost, typeof pick.cost === "number" ? { min: pick.cost, max: pick.cost } : pick.cost)) return false
     if (pick.color !== undefined && !([] as Color[]).concat(pick.color).some((col) => cardHasColor(c, col))) return false

@@ -21,6 +21,7 @@ import { resolveAttackDeclared } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
+import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
@@ -557,7 +558,7 @@ function resolveChoiceInner(
         const info = pending.handFreeSummon
         state.pendingChoice = null
         if (option !== undefined) {
-            applyHandFreeSummon(state, info)
+            applyHandFreeSummon(state, option === TRASH_SUMMON_OPTION && info.trashCardId !== undefined ? { ...info, cardId: info.trashCardId, zone: "trash" } : info)
         } else {
             log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : "手札"}から召喚しなかった。`)
             declineHandFreeSummon(state, info)
@@ -708,11 +709,9 @@ function resolveChoiceInner(
                 rest,
                 undefined,
                 undefined,
-                picked.soulFromTrash !== undefined
-                    ? { soulFromTrash: picked.soulFromTrash }
-                    : picked.soulFromLife !== undefined
-                      ? { soulFromLife: picked.soulFromLife }
-                      : picked.kourinOriginKey !== undefined
+                picked.soulFromLife !== undefined
+                    ? { soulFromLife: picked.soulFromLife }
+                    : picked.kourinOriginKey !== undefined
                       ? { kourinOriginKey: picked.kourinOriginKey }
                       : picked.cardId !== undefined
                         ? { tegamotoCardId: picked.cardId }

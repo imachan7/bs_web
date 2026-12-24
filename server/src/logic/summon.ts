@@ -2,7 +2,7 @@
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
-import { cardHasFamily, cardHasTeam, cardNameContains, cardNameIs, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardHasFamily, cardHasTeam, cardNameContains, cardNameIs, instTeams, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { braveCombinableWithHost } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
@@ -180,9 +180,9 @@ function trashReturnOnNameSummonedMatches(
     const kinds = e.kinds ?? ["spirit"]
     if (!kinds.includes(summonedCard.type as "spirit" | "ultimate")) return false
     if (e.paidCostOnly === true && !paidCost) return false
-    if (e.team !== undefined && !cardHasTeam(summonedCard, e.team)) return false
     if (e.cost !== undefined && !instMatchesCostFilter(summoned, e.cost)) return false
-    if (e.nameIncludes === undefined && e.family === undefined) return e.cost !== undefined || e.team !== undefined || e.paidCostOnly === true
+    if (e.team !== undefined && !instTeams(state, pid, summoned).includes(e.team) && !cardHasTeam(summonedCard, e.team)) return false
+    if (e.nameIncludes === undefined && e.family === undefined) return e.cost !== undefined || e.team !== undefined
     return (
         (e.nameIncludes !== undefined && cardNameContains(summoned, e.nameIncludes)) ||
         (e.family !== undefined && matchesFamilyFilter(state, pid, summoned, e.family))

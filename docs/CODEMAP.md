@@ -247,6 +247,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackTotalOncePerTurnLimitApplies`（fn）：attackOncePerTurnByCostLimitApplies の「合計」版（26RBS02-085）。attackerPid のコストがmaxCost以下のスピリットが
 - `attackTotalBySymbolLimitApplies`（fn）：attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、…
 
+## shared/rules/attackStepGate.ts
+
+- `attackStepSkippedFor`（fn）：F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
+- `attackStepUnavailable`（fn）：pid がいまのターンのアタックステップを行えないか（「お互い、アタックステップは行えず」と、上の「次のターンのアタックステップを行えない」）
+
 ## shared/rules/bounceGate.ts
 
 - `BounceTo`（型）
@@ -368,7 +373,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
 - `handCardBanned`（fn）：手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
 - `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
-- `attackStepSkippedFor`（fn）：F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
 - `timedPlayerRules`（fn）：このプレイヤーに掛かっている「このターンの間」の制約
 - `timedPlayerRulesWithOwner`（fn）：ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
 - `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
@@ -2087,6 +2091,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `keywordActivatedHandItems`（fn）：自分のスピリットが指定キーワード（【オンステージ】等）を発揮したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q20942）
 - `ownNexusDeployedHandItems`（fn）：自分のネクサスが配置されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `deckMillHandItems`（fn）：自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
+- `TRASH_SUMMON_OPTION`（const）
 - `notifyOwnFieldMagicPlaced`（fn）：F31-13：自分のフィールドにタイプ（【歌】等）を持つマジックが置かれたとき、
 - `resolveHandFreeSummon`（fn）：破壊・召喚などで誘発した効果の列に並んだ「〜のとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
 - `presentSoulCoreTrashedHandCards`（fn）：相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の解決前に手札の該当カードを提示する（BS34-X03-1・Q5740）
@@ -2767,11 +2772,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）
 
-## server/src/logic/reviveCostChoice.ts
-
-- `suspendReviveTrashSoulChoice`（fn）：トラッシュのコアをリザーブへ移すコストの[ソウルコア]選択待ち（reviveCostPick.costOptions を再利用。F31-10）
-- `suspendReviveCostOption`（fn）：alsoFromTegamoto のコストで、破棄元（手札／手元のマジック名）を選ばせる。手元は同名を1つにまとめる
-
 ## server/src/logic/reviveCostHelpers.ts
 
 - `canPayDiscardUnderOne`（fn）：cost.discardUnderOne の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
@@ -2780,6 +2780,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payVoidOneToSelf`（fn）
 - `canPayHandDiscardMany`（fn）：cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い
 - `applyHandDiscardMany`（fn）：cost.handDiscardMany の実行。対話で選択が要るときは remaining と nextPicked を返し、呼び出し元が suspend する
+- `runReviveThen`（fn）：reviveOnDestroy の then 解決。thenOnlyIfSourceOnField が true のときは発生源がまだフィールドに残っている場合のみ実行する（BSC…
 
 ## server/src/logic/reviveDrawCost.ts
 

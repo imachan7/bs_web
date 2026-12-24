@@ -1674,6 +1674,9 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                         add(c.cardId, `${where} の thenOnlyOnVanishByOpponent は then と併用しないと読まれない（死に軸）`)
                     }
                 }
+                if ("thenOnlyIfSourceOnField" in obj && !("then" in obj)) {
+                    add(c.cardId, `${where} の thenOnlyIfSourceOnField は then と併用しないと読まれない（死に軸）`)
+                }
                 // when の軸
                 const when = (obj.when ?? {}) as Record<string, unknown>
                 for (const key of Object.keys(when)) {

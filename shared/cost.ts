@@ -589,13 +589,13 @@ export function findMagicFreeGrant(
             }
             // allAccelHand は【アクセル】専用なのでマジック無償化では読まない（BS37-X05）
             if (effect.scope === "allAccelHand") continue
-            if (effect.typeTag !== undefined && !(cardData.typeTags ?? []).includes(effect.typeTag)) continue
             const isAllHandAndTegamoto = effect.scope === "allMagicHandAndTegamoto"
             const isAllHand = effect.scope === "allMagicHand" || effect.scope === "allMagicAndAccelHand"
             if (isAllHand && !fromHandOnly) continue
             const isAllScope = isAllHandAndTegamoto || isAllHand
             // scope と colorFilter の両方を持つ発生源（BS09-X39 アンブロシウス＝「黄のマジックすべて」）は、手札・手元の両方で色を見る
             if (isAllScope && effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
+            if (effect.typeTag !== undefined && !(cardData.typeTags ?? []).includes(effect.typeTag)) continue
             if (requireTegamotoScope) {
                 if (!isAllHandAndTegamoto) continue
             } else if (!isAllScope) {
@@ -656,7 +656,6 @@ export function findAccelFreeGrant(
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "magicFreeGrant") continue
             if (effect.scope !== "allAccelHand" && effect.scope !== "allMagicAndAccelHand") continue
-            if (effect.typeTag !== undefined && !(cardData.typeTags ?? []).includes(effect.typeTag)) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.oncePerBattle && board.battle?.oncePerBattleMagicFreeUsed?.includes(source.instanceId)) continue
             if (effect.oncePerStep && board.oncePerStepMagicFreeUsed?.includes(source.instanceId)) continue

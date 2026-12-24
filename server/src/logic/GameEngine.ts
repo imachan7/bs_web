@@ -91,8 +91,8 @@ import {
     timedPlayerRules,
     resolveSelfRelative,
     hasSuperAwaken,
-    attackStepSkippedFor,
-    isEndStepLocked,
+    attackStepUnavailable,
+    
     burstSetCoresRequired,
     payAssistCandidates,
     activeFlashSummonFromHand,
@@ -462,7 +462,7 @@ function dispatchAction(
             if (state.turn === 1) return "先攻1ターン目はアタックステップがありません"
             if (state.battle) return "バトル中です"
             // 「お互い、アタックステップは行えず」
-            if (isEndStepLocked(state, "attackStep") || attackStepSkippedFor(state, pid)) return "効果により、アタックステップは行えません"
+            if (attackStepUnavailable(state, pid)) return "効果により、アタックステップは行えません"
             if (state.extraMainStep) return "追加のメインステップの後は、アタックステップへ進めません"
             if (nextStep(state) !== "attack") return "メインステップの後はアタックステップではありません"
             // 「相手のメインステップ終了時に使用できる」マジックの確認を挟む
@@ -477,7 +477,7 @@ function dispatchAction(
             // 通常ターンで使われたらアタックステップで止め、入れ替わりターンではそのままリフレッシュ→エンドへ進む。
             // 第2メインステップと先攻1ターン目の終了はアタックステップへ繋がらないため確認しない
             const afterMain = state.phase === "main" ? nextStep(state) : null
-            if (afterMain === "refresh" || (afterMain === "attack" && !isEndStepLocked(state, "attackStep") && !attackStepSkippedFor(state, pid))) {
+            if (afterMain === "refresh" || (afterMain === "attack" && !attackStepUnavailable(state, pid))) {
                 const offered = offerOpponentMainEndMagic(state, pid, true)
                 if (offered === "suspended") return null
                 if (offered === "used" && afterMain === "attack") {

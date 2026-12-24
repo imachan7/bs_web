@@ -9,30 +9,6 @@ const SIZES = [
   { id: "se", name: "SE Safari 375×553", w: 375, h: 553, s: 0.6 },
   { id: "pro", name: "Pro Max 430×932", w: 430, h: 932, s: 0.6 },
   { id: "and", name: "Android 412×830", w: 412, h: 830, s: 0.6 },
-  // BSC31 u05（F31-9）：コスト3以下アタックの手札破棄選択（attackDiscardPick）
-  {
-    id: "bsc31AttackDiscard",
-    name: "52a BSC31-052 美しきダイビングスポット（アタック時手札破棄選択）",
-    turn: "me",
-    phase: "attack",
-    board: () => ({
-      me: base({
-        hand: [GRIP, "SD06-001", "BS17-010"],
-        field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [] },
-      }),
-      opp: base({
-        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [{ cardId: "BSC31-052", cores: 0 }] },
-      }),
-    }),
-    run: async (c) => {
-      c.A.defaultView.confirm = () => true
-      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-002"]', 1200)
-      await waitSel(c.A, "#hand .card.targetable", 3000)
-      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
-      if (targetables !== 3) throw new Error(`破棄候補3枚が押せるはず（実際: ${targetables}枚）`)
-      c.notes.push(`アタック時手札破棄選択 OK（候補${targetables}枚）`)
-    },
-  },
 ]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const vis = (el) => el && el.offsetParent !== null
@@ -6238,6 +6214,30 @@ const SCENES = [
       await find(c.A, "合体させる", "#choice-options button", 3000)
       await find(c.A, "合体させない", "#choice-options button", 3000)
       c.notes.push("【超進化追従合体】合体確認画面 OK（合体させる / 合体させない）")
+    },
+  },
+  // BSC31 u05（F31-9）：コスト3以下アタックの手札破棄選択（attackDiscardPick）
+  {
+    id: "bsc31AttackDiscard",
+    name: "52a BSC31-052 美しきダイビングスポット（アタック時手札破棄選択）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        hand: [GRIP, "SD06-001", "BS17-010"],
+        field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [{ cardId: "BSC31-052", cores: 0 }] },
+      }),
+    }),
+    run: async (c) => {
+      c.A.defaultView.confirm = () => true
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-002"]', 1200)
+      await waitSel(c.A, "#hand .card.targetable", 3000)
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (targetables !== 3) throw new Error(`破棄候補3枚が押せるはず（実際: ${targetables}枚）`)
+      c.notes.push(`アタック時手札破棄選択 OK（候補${targetables}枚）`)
     },
   },
 ]

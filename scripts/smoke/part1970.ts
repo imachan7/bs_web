@@ -1,306 +1,392 @@
-// smoke パート1970（BSC31 u05 前半：008・017・019・024・033・043。部品 F31-2〜7。docs/design/BSC31_PLAN.md・BSC31_PARTS.md）
+// smoke パート1970（BSC31 u05：017・033・043・044・045・CP02。F31-3・6・7・8＋CP02は既存部品）
 import {
-    act, assert, createGame, createInstance, destroySpirit, effectiveBp, enableSoulCore, getCard,
-    handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart,
+    assert,
+    createGame,
+    createInstance,
+    destroySpirit,
+    effectiveCost,
+    fireSummonTrigger,
+    getCard,
+    handleAction,
+    refreshLevelAsOverrides,
+    resolveAction,
+    runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { attackStepSkippedFor, handCardBanned } from "../../shared/rules"
 
-const VAN = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
-const SONG = "BSC28-055" // ロマンティックフライト（歌マジック・コスト2）
-const YELLOW_MAGIC = "BS02-104" // アディショナルカラー（黄マジック・歌でない）
+const C017 = "BSC31-017" // ［学園制服］アメディス・ソーニャック（黄・コスト3・アブソリューツ）
+const C018 = "BSC31-018" // ［水晶の歌姫］アメディス・ソーニャック（黄・コスト7）
+const C033 = "BSC31-033" // ［学園の四魔女］イルマ・イマージュ（黄・コスト6・トワイライトゴシック）
+const C043 = "BSC31-043" // ［学園制服］フォーミュリア・エグゼシータ（黄・コスト4・ダブルビビッド・制服）
+const C044 = "BSC31-044" // ［学園制服］ゲイル・フェニーク（黄・コスト4・ダブルビビッド・制服）
+const X04 = "BSC31-X04" // ［サマードライブ］フォーミュリア・エグゼシータ（黄・制服なし）
+const X05 = "BSC31-X05" // ［サマードライブ］ゲイル・フェニーク（黄・制服なし）
+const CP02 = "BSC31-CP02" // 仮面女子Rockな萌姫モア（黄・スピリット・コスト5）
+const SONG_MAGIC = "BSC31-056" // 私のグリモワール（黄・マジック・【タイプ：歌】・コスト3）
+const NON_SONG_YELLOW = "BS01-142" // 黄・マジック（【歌】なし）
+const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 
-function game(seed: string, phase: "main" | "attack" = "main", turnPlayer: PlayerId = "p1", interactive = false): GameState {
+console.log("=== 前提: カードの機械確認 ===")
+{
+    assert(getCard(C017).name === "［学園制服］アメディス・ソーニャック" && getCard(C017).cost === 3, "C017は［学園制服］アメディス・ソーニャック")
+    assert(getCard(C018).name === "［水晶の歌姫］アメディス・ソーニャック", "C018は［水晶の歌姫］アメディス・ソーニャック")
+    assert(getCard(C033).name === "［学園の四魔女］イルマ・イマージュ" && getCard(C033).cost === 6, "C033は［学園の四魔女］イルマ・イマージュ")
+    assert(getCard(C043).name === "［学園制服］フォーミュリア・エグゼシータ" && (getCard(C043).team ?? []).includes("ダブルビビッド"), "C043はダブルビビッド")
+    assert(getCard(C044).name === "［学園制服］ゲイル・フェニーク" && (getCard(C044).team ?? []).includes("ダブルビビッド"), "C044はダブルビビッド")
+    assert(getCard(X04).name.includes("フォーミュリア・エグゼシータ") && !getCard(X04).family.includes("制服"), "X04は制服なしのフォーミュリア・エグゼシータ")
+    assert(getCard(X05).name.includes("ゲイル・フェニーク") && !getCard(X05).family.includes("制服"), "X05は制服なしのゲイル・フェニーク")
+    assert(getCard(CP02).name === "仮面女子Rockな萌姫モア" && getCard(CP02).type === "spirit" && getCard(CP02).cost === 5, "CP02は仮面女子Rockな萌姫モア")
+    assert(getCard(SONG_MAGIC).type === "magic" && (getCard(SONG_MAGIC).typeTags ?? []).includes("歌"), "SONG_MAGICは歌マジック")
+    assert(getCard(NON_SONG_YELLOW).type === "magic" && !(getCard(NON_SONG_YELLOW).typeTags ?? []).includes("歌"), "NON_SONG_YELLOWは歌でないマジック")
+    assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "VANILLAはコスト1のバニラ")
+}
+
+function game(seed: string, interactive = false): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "yellow", p2: "red" })
     s.interactiveTargets = interactive
     runTurnStart(s)
     s.turn = 3
-    s.turnPlayer = turnPlayer
-    s.priorityPlayer = turnPlayer
-    s.phase = phase
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const p = s.players[pid]
-        p.life = 5
-        p.reserve = 30
-        p.hand = []
-        p.trashCards = []
-        p.trashCores = 0
-        p.deck = Array.from({ length: 40 }, () => VAN)
-        p.burst = null
-        p.burstSet = false
-    }
+    s.players.p1.reserve = 10
+    s.players.p2.reserve = 10
+    s.players.p1.deck = Array.from({ length: 40 }, () => VANILLA)
+    s.players.p2.deck = Array.from({ length: 40 }, () => VANILLA)
     return s
 }
-function put(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false) {
-    const inst = createInstance(cardId, s.turn - 1, cores)
-    inst.isRested = rested
-    const f = s.players[pid].field
-    const t = getCard(cardId).type
-    if (t === "ultimate") f.ultimates.push(inst)
-    else if (t === "nexus") f.nexuses.push(inst)
-    else if (t === "magic") f.magics.push(inst)
-    else f.spirits.push(inst)
+
+function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
+    const inst = createInstance(cardId, s.turn, cores)
+    s.players[pid].field.spirits.push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
-const onField = (s: GameState, pid: PlayerId, inst: { instanceId: string }) =>
-    [...s.players[pid].field.spirits, ...s.players[pid].field.ultimates, ...s.players[pid].field.nexuses].some((x) => x.instanceId === inst.instanceId)
-const hasCard = (s: GameState, pid: PlayerId, cardId: string) => s.players[pid].field.spirits.some((x) => x.cardId === cardId)
-function ok(err: string | null, label: string) {
-    assert(err === null, `${label}${err === null ? "" : `（${err}）`}`)
+
+console.log("=== 1. CP02-1: 召喚時（ライフ3以下でライフ+1・相手コア2個リザーブ／4以上は不発） ===")
+{
+    const s = game("cp02-e1-ok")
+    s.players.p1.life = 3
+    const moa = put(s, "p1", CP02, 1)
+    const opp = put(s, "p2", VANILLA, 3)
+    const oppResBefore = s.players.p2.reserve
+    fireSummonTrigger(s, "p1", moa)
+    assert(s.players.p1.life === 4, `ライフ3→4（実際: ${s.players.p1.life}）`)
+    assert(opp.cores === 1, `相手スピリットのコア3→1（実際: ${opp.cores}）`)
+    assert(s.players.p2.reserve === oppResBefore + 2, "相手リザーブ+2")
+
+    const s2 = game("cp02-e1-ng")
+    s2.players.p1.life = 4
+    const moa2 = put(s2, "p1", CP02, 1)
+    const opp2 = put(s2, "p2", VANILLA, 3)
+    fireSummonTrigger(s2, "p1", moa2)
+    assert(s2.players.p1.life === 4 && opp2.cores === 3, "ライフ4以上では不発")
 }
-function settle(s: GameState, label: string) {
-    for (let i = 0; i < 24 && s.pendingChoice; i++) {
-        const pc = s.pendingChoice
-        if (pc.kind === "option") ok(handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! }), `${label}: 選択（${pc.prompt}）`)
-        else if (pc.kind === "target") ok(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! }), `${label}: 対象選択`)
-        else if (pc.kind === "card") ok(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices![0]! }), `${label}: カード選択`)
-        else ok(handleAction(s, pc.pid, { type: "resolveChoice" }), `${label}: 選択を終える`)
+
+console.log("=== 2. CP02-2: 相手による破壊時（トラッシュのコア1個をリザーブへ→同じ状態で残る。既存 pay+placeCores+remainOnFieldSelf） ===")
+{
+    // 2a. 疲労状態で相手効果破壊→トラッシュのコア1個をリザーブへ移し、疲労状態のまま残る
+    const s = game("cp02-e2-keep-rested")
+    const moa = put(s, "p1", CP02, 2) // Lv2
+    moa.isRested = true
+    s.players.p1.trashCores = 2
+    const resBefore = s.players.p1.reserve
+    destroySpirit(s, "p1", moa.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s.players.p1.field.spirits.some((x) => x.instanceId === moa.instanceId), "破壊されずフィールドに残る")
+    assert(moa.isRested === true, "同じ状態（疲労状態）のまま残る")
+    assert(s.players.p1.trashCores === 1 && s.players.p1.reserve === resBefore + 1, "トラッシュのコア1個がリザーブへ移動")
+
+    // 2b. トラッシュにコアが無ければ残れない
+    const s2 = game("cp02-e2-no-trash")
+    const moa2 = put(s2, "p1", CP02, 2)
+    s2.players.p1.trashCores = 0
+    s2.players.p1.soulCore = { zone: "reserve" }
+    destroySpirit(s2, "p1", moa2.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(!s2.players.p1.field.spirits.some((x) => x.instanceId === moa2.instanceId), "トラッシュにコアが無ければ残れない")
+
+    // 2c. 自分の効果の破壊では残れない
+    const s3 = game("cp02-e2-own-destroy")
+    const moa3 = put(s3, "p1", CP02, 2)
+    s3.players.p1.trashCores = 2
+    destroySpirit(s3, "p1", moa3.instanceId, "destroy", { sourcePid: "p1", sourceType: "spirit" })
+    assert(!s3.players.p1.field.spirits.some((x) => x.instanceId === moa3.instanceId), "自分の効果の破壊では残れない")
+
+    // 2d. Lv1 では残れない
+    const s4 = game("cp02-e2-lv1")
+    const moa4 = put(s4, "p1", CP02, 1)
+    s4.players.p1.trashCores = 2
+    destroySpirit(s4, "p1", moa4.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(!s4.players.p1.field.spirits.some((x) => x.instanceId === moa4.instanceId), "Lv1 では残れない")
+
+    // 2e. 対話あり：断ると破壊される
+    const s5 = game("cp02-e2-decline", true)
+    const moa5 = put(s5, "p1", CP02, 2)
+    s5.players.p1.trashCores = 2
+    s5.players.p1.soulCore = { zone: "reserve" }
+    destroySpirit(s5, "p1", moa5.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s5.pendingChoice !== undefined, "対話ありで確認が出る")
+    const noOpt = (s5.pendingChoice?.options ?? [])[1]
+    handleAction(s5, "p1", { type: "resolveChoice", ...(noOpt !== undefined ? { option: noOpt } : {}) })
+    assert(!s5.players.p1.field.spirits.some((x) => x.instanceId === moa5.instanceId), "断れば破壊される")
+    assert(s5.players.p1.trashCores === 2, "断ればトラッシュのコアは動かない")
+
+    // 2f. 対話あり：トラッシュに通常コアと[ソウルコア]の両方があるとき、ソウルコアを含める選択をして再開し残る
+    const s6 = game("cp02-e2-soul-choice", true)
+    const moa6 = put(s6, "p1", CP02, 2)
+    s6.players.p1.trashCores = 2
+    s6.players.p1.soulCore = { zone: "trash" }
+    const res6Before = s6.players.p1.reserve
+    destroySpirit(s6, "p1", moa6.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s6.pendingChoice !== undefined, "まず発動確認が出る")
+    const yesOpt = (s6.pendingChoice?.options ?? [])[0]!
+    handleAction(s6, "p1", { type: "resolveChoice", option: yesOpt })
+    assert(s6.pendingChoice?.kind === "option" && (s6.pendingChoice.options ?? []).some((o) => o.includes("[ソウルコア]を含める")), `ソウルコア選択が出る（実際: ${s6.pendingChoice?.kind} / ${s6.pendingChoice?.prompt}）`)
+    const soulOpt = (s6.pendingChoice?.options ?? []).find((o) => o.includes("[ソウルコア]を含める"))!
+    handleAction(s6, "p1", { type: "resolveChoice", option: soulOpt })
+    assert(!s6.pendingChoice, "選択後に再開して完了する")
+    assert(s6.players.p1.field.spirits.some((x) => x.instanceId === moa6.instanceId), "ソウルコアを動かしてフィールドに残る")
+    assert((s6.players.p1.soulCore?.zone as string | undefined) === "reserve", `ソウルコアがリザーブへ移った（実際: ${s6.players.p1.soulCore?.zone}）`)
+    assert(s6.players.p1.trashCores === 1 && s6.players.p1.reserve === res6Before + 1, "トラッシュ1減・リザーブ1増")
+
+    // 2g. トラッシュにソウルコア1個だけでも払えて残る
+    const s7 = game("cp02-e2-soul-only")
+    const moa7 = put(s7, "p1", CP02, 2)
+    s7.players.p1.trashCores = 1
+    s7.players.p1.soulCore = { zone: "trash" }
+    destroySpirit(s7, "p1", moa7.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s7.players.p1.field.spirits.some((x) => x.instanceId === moa7.instanceId), "ソウルコア1個だけでも残る")
+    assert((s7.players.p1.soulCore?.zone as string | undefined) === "reserve", "ソウルコアがリザーブへ移る")
+}
+
+console.log("=== 3. BSC31-017: F31-3（trashReturnOnNameSummoned.team + paidCostOnly）＆017-2 ===")
+{
+    // 3a. ダブルビビッドの有償召喚でトラッシュの017が2枚とも手札に戻る
+    const s = game("c017-e1-paid")
+    s.players.p1.trashCards.push(C017, C017)
+    s.players.p1.hand = [C043]
+    handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    assert(s.players.p1.hand.filter((id) => id === C017).length === 2, `有償召喚で2枚戻る（実際: ${s.players.p1.hand.filter((id) => id === C017).length}）`)
+    assert(!s.players.p1.trashCards.includes(C017), "トラッシュから017が無くなる")
+
+    // 3b. ダブルビビッドの無償召喚では戻らない
+    const s2 = game("c017-e1-free")
+    s2.players.p1.trashCards.push(C017)
+    s2.players.p1.hand = [C043]
+    resolveAction(s2, "p1", null, { type: "moveCards", from: "hand", count: 1, dest: "summon", pay: "free", pick: { cardType: "spirit", team: "ダブルビビッド" } })
+    assert(s2.players.p1.trashCards.includes(C017) && !s2.players.p1.hand.includes(C017), "無償召喚では戻らない")
+
+    // 3c. チーム外の有償召喚では戻らない
+    const s3 = game("c017-e1-other-team")
+    s3.players.p1.trashCards.push(C017)
+    s3.players.p1.hand = [VANILLA]
+    handleAction(s3, "p1", { type: "summon", handIndex: 0 })
+    assert(s3.players.p1.trashCards.includes(C017), "チーム外の有償召喚では戻らない")
+
+    // 3d. 相手のダブルビビッド有償召喚では戻らない
+    const s4 = game("c017-e1-opp")
+    s4.turnPlayer = "p2"
+    s4.players.p1.trashCards.push(C017)
+    s4.players.p2.hand = [C043]
+    handleAction(s4, "p2", { type: "summon", handIndex: 0 })
+    assert(s4.players.p1.trashCards.includes(C017), "相手の召喚では戻らない")
+
+    // 3e. 017-2: Lv2アタック時、自身をデッキの下に戻してトラッシュの「アメディス・ソーニャック」を無償召喚（Q12183）
+    const s5 = game("c017-e2-ok")
+    const ame = put(s5, "p1", C017, 2) // Lv2
+    s5.players.p1.trashCards.push(C018)
+    handleAction(s5, "p1", { type: "nextPhase" })
+    handleAction(s5, "p1", { type: "attack", instanceId: ame.instanceId })
+    assert(!s5.players.p1.field.spirits.some((x) => x.instanceId === ame.instanceId), "017自身はデッキの下へ戻る")
+    assert(s5.players.p1.deck[s5.players.p1.deck.length - 1] === C017, "デッキの一番下に017がある")
+    const summonedC018 = s5.players.p1.field.spirits.find((x) => x.cardId === C018)
+    assert(summonedC018 !== undefined, "トラッシュのC018が無償召喚される")
+    assert(s5.battle !== null && s5.battle.attackerInstanceId !== summonedC018?.instanceId, "アタックしているスピリットがいない状態でバトル（フラッシュ）が続き、召喚したC018はアタック中にならない（Q12183）")
+
+    // 3f. 017-2: Lv1では発揮しない
+    const s6 = game("c017-e2-lv1")
+    const ame6 = put(s6, "p1", C017, 1) // Lv1
+    s6.players.p1.trashCards.push(C018)
+    handleAction(s6, "p1", { type: "nextPhase" })
+    handleAction(s6, "p1", { type: "attack", instanceId: ame6.instanceId })
+    assert(s6.players.p1.field.spirits.some((x) => x.instanceId === ame6.instanceId) && s6.players.p1.trashCards.includes(C018), "Lv1では発揮しない")
+}
+
+console.log("=== 4. BSC31-033: F31-6（magicFreeGrant.typeTag）＆033-2（Lv3耐性） ===")
+{
+    // 4a. お互いのアタックステップに歌マジックだけ無償、歌でない黄マジック・メインステップは有償
+    const s = game("c033-e1")
+    put(s, "p1", C033, 1) // Lv1
+    assert(effectiveCost(s, "p1", getCard(SONG_MAGIC), false, [], false, true) > 0, "メインステップでは歌マジックも有償")
+    s.phase = "attack"
+    assert(effectiveCost(s, "p1", getCard(SONG_MAGIC), false, [], false, true) === 0, "自分のアタックステップでは歌マジックが無償")
+    assert(effectiveCost(s, "p1", getCard(NON_SONG_YELLOW), false, [], false, true) > 0, "歌でない黄マジックは有償のまま")
+    s.turnPlayer = "p2"
+    assert(effectiveCost(s, "p1", getCard(SONG_MAGIC), false, [], false, true) === 0, "相手のアタックステップでも歌マジックが無償")
+    assert(effectiveCost(s, "p1", getCard(SONG_MAGIC), false, [], true, false) > 0, "手元（tegamoto）の歌マジックは無償にならない")
+
+    // 4b. 033-2: Lv3・フィールドに歌マジックがある間、トワイライトゴシックが相手スピリットの効果を受けない
+    const s2 = game("c033-e2-immune")
+    const irma = put(s2, "p1", C033, 3) // Lv3
+    s2.players.p1.field.magics.push(createInstance(SONG_MAGIC, s2.turn, 0))
+    const oppSp = put(s2, "p2", VANILLA, 1)
+    resolveAction(s2, "p2", oppSp, { type: "destroy", count: 1, filter: { maxBp: 10000 } })
+    assert(s2.players.p1.field.spirits.some((x) => x.instanceId === irma.instanceId), "Lv3＋歌マジックありで相手スピリットの効果を受けない")
+
+    // 4c. 歌マジックが無い・Lv2では耐性が働かず破壊される
+    const s3 = game("c033-e2-no-song")
+    const irma3 = put(s3, "p1", C033, 3)
+    const oppSp3 = put(s3, "p2", VANILLA, 1)
+    resolveAction(s3, "p2", oppSp3, { type: "destroy", count: 1, filter: { maxBp: 10000 } })
+    assert(!s3.players.p1.field.spirits.some((x) => x.instanceId === irma3.instanceId), "歌マジックが無ければ破壊される")
+
+    const s4 = game("c033-e2-lv2")
+    const irma4 = put(s4, "p1", C033, 2) // Lv2
+    s4.players.p1.field.magics.push(createInstance(SONG_MAGIC, s4.turn, 0))
+    const oppSp4 = put(s4, "p2", VANILLA, 1)
+    resolveAction(s4, "p2", oppSp4, { type: "destroy", count: 1, filter: { maxBp: 10000 } })
+    assert(!s4.players.p1.field.spirits.some((x) => x.instanceId === irma4.instanceId), "Lv2では耐性が働かず破壊される")
+}
+
+console.log("=== 5. BSC31-043 & 044: F31-7（CardPick.familyExclude）＆召喚時オープン ===")
+{
+    // 5a. 043-1: 召喚時3枚オープン→ダブルビビッド1枚を手札へ・残り2枚破棄
+    const s = game("c043-e1")
+    s.players.p1.deck = [VANILLA, C044, VANILLA, VANILLA]
+    const f = put(s, "p1", C043, 1)
+    fireSummonTrigger(s, "p1", f)
+    assert(s.players.p1.hand.includes(C044), "043-1でダブルビビッド1枚を手札に加える")
+    assert(s.players.p1.trashCards.length === 2, `残り2枚は破棄（実際: ${s.players.p1.trashCards.length}）`)
+
+    // 5b. 043-2: Lv3アタック時、自身を手札に戻して手札の制服なしフォーミュリア（X04）を無償召喚。手札に制服版（C043）があってもX04だけが出る
+    const s2 = game("c043-e2-ok")
+    const f2 = put(s2, "p1", C043, 3) // Lv3
+    s2.players.p1.hand = [C043, X04]
+    handleAction(s2, "p1", { type: "nextPhase" })
+    handleAction(s2, "p1", { type: "attack", instanceId: f2.instanceId })
+    assert(!s2.players.p1.field.spirits.some((x) => x.instanceId === f2.instanceId), "043自身は手札に戻る")
+    assert(s2.players.p1.field.spirits.some((x) => x.cardId === X04), "制服なしのX04が無償召喚される")
+    assert(s2.players.p1.hand.filter((id) => id === C043).length === 2, "手札の制服版と戻した自身は手札に残る")
+
+    // 5c. 043-2: 手札に制服版（C043）しかないときは召喚対象が無く不発（自身を戻しても制服版は出ない）
+    const s3 = game("c043-e2-only-uniform")
+    const f3 = put(s3, "p1", C043, 3)
+    s3.players.p1.hand = [C043]
+    handleAction(s3, "p1", { type: "nextPhase" })
+    handleAction(s3, "p1", { type: "attack", instanceId: f3.instanceId })
+    assert(!s3.players.p1.field.spirits.some((x) => x.cardId === C043 && x.instanceId !== f3.instanceId), "制服版（C043）は召喚されない")
+    assert(s3.players.p1.field.spirits.length === 0 || s3.players.p1.field.spirits[0]?.instanceId === f3.instanceId, "新たなスピリットは出ない")
+
+    // 5d. 043-2: Lv2では発揮しない
+    const s4 = game("c043-e2-lv2")
+    const f4 = put(s4, "p1", C043, 2) // Lv2
+    s4.players.p1.hand = [X04]
+    handleAction(s4, "p1", { type: "nextPhase" })
+    handleAction(s4, "p1", { type: "attack", instanceId: f4.instanceId })
+    assert(s4.players.p1.field.spirits.some((x) => x.instanceId === f4.instanceId) && !s4.players.p1.field.spirits.some((x) => x.cardId === X04), "043-2はLv2では発揮しない")
+
+    // 5e. 044-1 & 044-2: 召喚時オープン＋Lv2アタック時、自身を手札に戻してX05を無償召喚（Lv1は不発）
+    const s5 = game("c044-e1")
+    s5.players.p1.deck = [C043, VANILLA, VANILLA, VANILLA]
+    const g5 = put(s5, "p1", C044, 1)
+    fireSummonTrigger(s5, "p1", g5)
+    assert(s5.players.p1.hand.includes(C043) && s5.players.p1.trashCards.length === 2, "044-1でダブルビビッド1枚を手札へ・残り破棄")
+
+    const s6 = game("c044-e2-ok")
+    const g6 = put(s6, "p1", C044, 3) // Lv2 (3コア)
+    s6.players.p1.hand = [C044, X05]
+    handleAction(s6, "p1", { type: "nextPhase" })
+    handleAction(s6, "p1", { type: "attack", instanceId: g6.instanceId })
+    assert(!s6.players.p1.field.spirits.some((x) => x.instanceId === g6.instanceId), "044自身は手札に戻る")
+    assert(s6.players.p1.field.spirits.some((x) => x.cardId === X05), "制服なしのX05が無償召喚される")
+    assert(s6.players.p1.hand.filter((id) => id === C044).length === 2, "制服版044は手札に残る")
+
+    const s7 = game("c044-e2-lv1")
+    const g7 = put(s7, "p1", C044, 1) // Lv1
+    s7.players.p1.hand = [X05]
+    handleAction(s7, "p1", { type: "nextPhase" })
+    handleAction(s7, "p1", { type: "attack", instanceId: g7.instanceId })
+    assert(s7.players.p1.field.spirits.some((x) => x.instanceId === g7.instanceId) && !s7.players.p1.field.spirits.some((x) => x.cardId === X05), "044-2はLv1では発揮しない")
+}
+
+// =========================================================================
+// 6. BSC31-045［学園制服］アリス（F31-8: thenOnlyIfSourceOnField）
+// =========================================================================
+console.log("=== 6. BSC31-045: F31-8（reviveOnDestroy.thenOnlyIfSourceOnField / Q12200） ===")
+{
+    const C045 = "BSC31-045"
+    const C043 = "BSC31-043" // 制服あり
+    const C033 = "BSC31-033" // 制服なし
+
+    // 6a. 別の系統:制服スピリットが相手の効果で破壊→手札に戻り、アリスが場に残っているので1枚ドロー
+    const s = game("c045-other-uniform")
+    s.players.p1.deck = [VANILLA, VANILLA, VANILLA]
+    put(s, "p1", C045, 1)
+    const u = put(s, "p1", C043, 1)
+    const handBefore = s.players.p1.hand.length
+    destroySpirit(s, "p1", u.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s.players.p1.hand.includes(C043), "045-1: 別の制服スピリットは手札に戻る")
+    assert(s.players.p1.hand.length === handBefore + 2, `045-1: アリスが場に残っているので手札戻り+1ドロー（実際: ${s.players.p1.hand.length - handBefore}）`)
+
+    // 6b. Q12200: アリス自身が相手の効果で破壊→手札に戻るが、場から離れているのでドローしない
+    const s2 = game("c045-self-destroy")
+    s2.players.p1.deck = [VANILLA, VANILLA, VANILLA]
+    const a2 = put(s2, "p1", C045, 1)
+    const handBefore2 = s2.players.p1.hand.length
+    destroySpirit(s2, "p1", a2.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s2.players.p1.hand.includes(C045), "045-1: アリス自身も手札に戻る")
+    assert(s2.players.p1.hand.length === handBefore2 + 1, `045-1(Q12200): アリス自身は場から離れたためドローしない（実際: ${s2.players.p1.hand.length - handBefore2}）`)
+
+    // 6c. アリスが2体いて、アリスAが破壊されたとき、場に残るアリスBの効果を選べば1枚ドローする（対話モード）
+    const s3 = game("c045-two-copies-pick-other", true)
+    s3.players.p1.deck = [VANILLA, VANILLA, VANILLA]
+    const a3 = put(s3, "p1", C045, 1)
+    const b3 = put(s3, "p1", C045, 1)
+    const handBefore3 = s3.players.p1.hand.length
+    destroySpirit(s3, "p1", a3.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s3.pendingChoice !== null && s3.pendingChoice !== undefined, "045-1: 2体いると対話確認が出る")
+    // 1回目: A の効果の確認が出たら断り、B の効果の確認で承認する（順序に依存しないよう分岐）
+    let safety = 0
+    while (s3.pendingChoice && safety++ < 6) {
+        if (s3.pendingChoice.reviveConfirm) {
+            const useThis = s3.pendingChoice.reviveConfirm.sourceInstanceId === b3.instanceId
+            const yesOpt = (s3.pendingChoice.options ?? [])[0]
+            handleAction(s3, "p1", { type: "resolveChoice", ...(useThis && yesOpt !== undefined ? { option: yesOpt } : {}) })
+        } else if (s3.pendingChoice.kind === "option" && (s3.pendingChoice.options ?? []).length > 0) {
+            const opts = s3.pendingChoice.options ?? []
+            const pick = opts[opts.length - 1]!
+            handleAction(s3, "p1", { type: "resolveChoice", option: pick })
+        } else {
+            break
+        }
     }
-    assert(s.pendingChoice === null, `${label}: 選択待ちが残らない`)
-}
-function summon(s: GameState, pid: PlayerId, cardId: string, label: string) {
-    s.players[pid].hand = [cardId, ...s.players[pid].hand]
-    ok(act(s, pid, { type: "summon", handIndex: 0 }), label)
-    settle(s, label)
-}
-function attack(s: GameState, pid: PlayerId, inst: { instanceId: string }, label: string) {
-    ok(act(s, pid, { type: "attack", instanceId: inst.instanceId }), label)
-    settle(s, label)
-}
+    assert(!s3.pendingChoice, "045-1: 2体ケースの選択完了")
+    assert(s3.players.p1.hand.includes(C045), "045-1: アリスAが手札に戻る")
+    assert(s3.players.p1.field.spirits.some((x) => x.instanceId === b3.instanceId), "045-1: アリスBは場に残る")
+    assert(s3.players.p1.hand.length === handBefore3 + 2, `045-1: 場に残るアリスBの効果なら1枚ドローする（実際: ${s3.players.p1.hand.length - handBefore3}）`)
 
-console.log("=== 前提: カードの機械確認 ===")
-for (const [id, name, cost] of [
-    ["BSC31-008", "［恐龍歌姫］ライザ・ダイノーブ", 8],
-    ["BSC31-017", "［学園制服］アメディス・ソーニャック", 3],
-    ["BSC31-019", "［学園制服］タウリース・キング", 4],
-    ["BSC31-024", "［夏休み］フラム・サンドリア", 4],
-    ["BSC31-033", "［学園の四魔女］イルマ・イマージュ", 6],
-    ["BSC31-043", "［学園制服］フォーミュリア・エグゼシータ", 4],
-] as const) assert(getCard(id).name === name && getCard(id).cost === cost, `${id} は ${name}`)
+    // 6d. 対話モードで「戻さない」を選んだらそのままトラッシュへ行きドローもしない
+    const s4 = game("c045-decline", true)
+    s4.players.p1.deck = [VANILLA, VANILLA, VANILLA]
+    put(s4, "p1", C045, 1)
+    const u4 = put(s4, "p1", C043, 1)
+    const handBefore4 = s4.players.p1.hand.length
+    destroySpirit(s4, "p1", u4.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s4.pendingChoice?.reviveConfirm !== undefined, `045-1: 対話確認が出る（実際: ${s4.pendingChoice?.kind}）`)
+    handleAction(s4, "p1", { type: "resolveChoice" })
+    assert(!s4.pendingChoice, "045-1: 断った後 pendingChoice が解消")
+    assert(s4.players.p1.trashCards.includes(C043), "045-1: 断ったらトラッシュへ行く")
+    assert(s4.players.p1.hand.length === handBefore4, "045-1: 断ったらドローしない")
 
-console.log("=== 008-1 召喚時：BP6000以下すべてを手札へ ===")
-{
-    const s = game("008-1")
-    const small = put(s, "p2", VAN, 1) // BP1000
-    const big = put(s, "p2", "BS03-068", 5) // フォルトロス BP8000
-    summon(s, "p1", "BSC31-008", "008召喚")
-    assert(!onField(s, "p2", small) && s.players.p2.hand.includes(VAN), "BP6000以下は手札に戻る")
-    assert(onField(s, "p2", big), "BP6000超は戻らない")
-}
-
-console.log("=== 008-2 アタック時：3体戻して次の相手アタックステップを飛ばす ===")
-{
-    const s = game("008-2", "attack", "p1", true)
-    const me = put(s, "p1", "BSC31-008", 3) // Lv2・自身もシャイニーハーツ コスト8
-    put(s, "p1", "BSC16-X01", 1) // シャイニーハーツ コスト8
-    put(s, "p1", "BSC18-X01", 1) // シャイニーハーツ コスト8
-    ok(act(s, "p1", { type: "attack", instanceId: me.instanceId }), "008でアタック")
-    settle(s, "008-2")
-    assert(s.players.p1.field.spirits.length === 0, "シャイニーハーツ3体がデッキの下に戻った")
-    assert(s.players.p1.deck.slice(-3).length === 3, "デッキの下に3枚")
-    // 次の相手ターンではアタックステップを行えない
-    s.turnPlayer = "p2"
-    s.phase = "main"
-    s.battle = null
-    s.isFlashTiming = false
-    assert(attackStepSkippedFor(s, "p2"), "次の相手ターンはアタックステップを飛ばす判定")
-    assert(act(s, "p2", { type: "nextPhase" }) !== null, "アタックステップへ進めない")
-    assert(!attackStepSkippedFor(s, "p1"), "自分のアタックステップは飛ばない")
-}
-{
-    // 3体戻せなければ払えない（2体しかいない）
-    const s = game("008-2-no", "attack", "p1")
-    const me = put(s, "p1", "BSC31-008", 3)
-    put(s, "p1", "BSC16-X01", 1)
-    attack(s, "p1", me, "008でアタック（2体のみ）")
-    assert(s.players.p1.field.spirits.length === 2, "3体いなければ戻らない")
-    s.turnPlayer = "p2"
-    assert(!attackStepSkippedFor(s, "p2"), "払えなければアタックステップは飛ばない")
-}
-
-console.log("=== 017-1 トラッシュから手札へ（ダブルビビッド有償召喚） ===")
-{
-    const s = game("017-1")
-    s.players.p1.trashCards = ["BSC31-017"]
-    summon(s, "p1", "BSC31-043", "ダブルビビッドを有償召喚")
-    assert(s.players.p1.hand.includes("BSC31-017") && !s.players.p1.trashCards.includes("BSC31-017"), "有償召喚で手札に戻る")
-}
-{
-    const s = game("017-1-team")
-    s.players.p1.trashCards = ["BSC31-017"]
-    summon(s, "p1", VAN, "チーム外を有償召喚")
-    assert(s.players.p1.trashCards.includes("BSC31-017"), "チーム外では戻らない")
-}
-{
-    // 無償召喚では戻らない（効果で無償召喚する）
-    const s = game("017-1-free")
-    s.players.p1.trashCards = ["BSC31-017"]
-    const src = put(s, "p1", VAN, 1)
-    s.players.p1.hand = ["BSC31-043"]
-    resolveAction(s, "p1", src, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1, pick: { cardType: "spirit" } })
-    settle(s, "017-1-free")
-    assert(hasCard(s, "p1", "BSC31-043"), "前提：無償召喚できた")
-    assert(s.players.p1.trashCards.includes("BSC31-017"), "無償召喚では戻らない")
-}
-
-console.log("=== 017-2 アタック時：自身を戻してトラッシュの同名を無償召喚 ===")
-{
-    const s = game("017-2", "attack")
-    const me = put(s, "p1", "BSC31-017", 2) // Lv2
-    s.players.p1.trashCards = ["BSC31-018"] // ［水晶の歌姫］アメディス・ソーニャック
-    attack(s, "p1", me, "017でアタック")
-    assert(hasCard(s, "p1", "BSC31-018"), "トラッシュの同名が召喚される")
-    assert(!hasCard(s, "p1", "BSC31-017"), "自身はデッキの下へ")
-    assert(s.battle === null || s.battle.attackerInstanceId !== s.players.p1.field.spirits.find((x) => x.cardId === "BSC31-018")?.instanceId, "召喚した個体はアタッカーにならない")
-}
-
-console.log("=== 019 フレンドとコスト変更 ===")
-{
-    // Lv2・自分のアタックステップ：コスト5も召喚できる
-    const s = game("019-lv2", "attack")
-    const me = put(s, "p1", "BSC31-019", 3) // Lv2
-    s.players.p1.deck = ["BSC16-006", ...Array.from({ length: 39 }, () => VAN)] // 詩姫 コスト5
-    attack(s, "p1", me, "019 Lv2でアタック")
-    assert(hasCard(s, "p1", "BSC16-006"), "Lv2ではコスト5もフレンドで召喚できる")
-    const summoned = s.players.p1.field.spirits.find((x) => x.cardId === "BSC16-006")
-    assert(summoned?.isRested === true, "疲労状態で召喚")
-}
-{
-    // Lv1：コスト5は召喚できず破棄
-    const s = game("019-lv1", "attack")
-    const me = put(s, "p1", "BSC31-019", 1)
-    s.players.p1.deck = ["BSC16-006", ...Array.from({ length: 39 }, () => VAN)]
-    attack(s, "p1", me, "019 Lv1でアタック")
-    assert(!hasCard(s, "p1", "BSC16-006") && s.players.p1.trashCards.includes("BSC16-006"), "Lv1ではコスト5は破棄される")
-}
-{
-    // Lv1でもコスト4は召喚できる
-    const s = game("019-cost4", "attack")
-    const me = put(s, "p1", "BSC31-019", 1)
-    s.players.p1.deck = ["BSC31-043", ...Array.from({ length: 39 }, () => VAN)] // 詩姫 コスト4
-    attack(s, "p1", me, "019 Lv1でアタック（コスト4）")
-    assert(hasCard(s, "p1", "BSC31-043"), "コスト4は通常どおり召喚できる")
-}
-
-console.log("=== 024-1 召喚時バウンスと効果ドロー禁止 ===")
-{
-    const s = game("024-1")
-    const small = put(s, "p2", VAN, 1) // コスト1
-    summon(s, "p1", "BSC31-024", "024召喚")
-    assert(!onField(s, "p2", small), "相手スピリット1体を手札に戻す")
-    s.turnPlayer = "p2"
-    const handBefore = s.players.p2.hand.length
-    const src = put(s, "p2", VAN, 1)
-    resolveAction(s, "p2", src, { type: "draw", count: 1 })
-    assert(s.players.p2.hand.length === handBefore, "次の相手ターン、効果でドローできない")
-    // 自分の効果ドローは止まらない
-    const mySrc = s.players.p1.field.spirits[0]!
-    const myHand = s.players.p1.hand.length
-    resolveAction(s, "p1", mySrc, { type: "draw", count: 1 })
-    assert(s.players.p1.hand.length === myHand + 1, "自分のドローは止まらない")
-}
-{
-    // コスト6以上を戻したときは止まらない
-    const s = game("024-1-big")
-    put(s, "p2", "BS03-068", 1) // コスト7
-    summon(s, "p1", "BSC31-024", "024召喚（コスト7を戻す）")
-    s.turnPlayer = "p2"
-    const src = put(s, "p2", VAN, 1)
-    const handBefore = s.players.p2.hand.length
-    resolveAction(s, "p2", src, { type: "draw", count: 1 })
-    assert(s.players.p2.hand.length === handBefore + 1, "コスト6以上を戻したときは効果ドローできる")
-}
-
-console.log("=== 024-2 相手による破壊時：四魔女を無償召喚 ===")
-{
-    const s = game("024-2")
-    const me = put(s, "p1", "BSC31-024", 3) // Lv2
-    s.players.p1.hand = ["BSC31-033"]
-    destroySpirit(s, "p1", me.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
-    settle(s, "024-2")
-    assert(hasCard(s, "p1", "BSC31-033"), "手札の四魔女を無償召喚できる")
-}
-
-console.log("=== 033-1 歌マジック無償使用 ===")
-{
-    const s = game("033-1", "attack", "p2")
-    put(s, "p1", "BSC31-033", 1)
-    const attacker = put(s, "p2", VAN, 1)
-    s.players.p1.hand = [SONG]
-    s.players.p1.reserve = 0
-    ok(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }), "相手がアタック")
-    settle(s, "033-1-attack")
-    const err = act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
-    settle(s, "033-1")
-    assert(err === null, `歌マジックを無償で使用できる${err ? `（${err}）` : ""}`)
-}
-{
-    const s = game("033-1-nosong", "attack", "p2")
-    put(s, "p1", "BSC31-033", 1)
-    const attacker = put(s, "p2", VAN, 1)
-    s.players.p1.hand = [YELLOW_MAGIC]
-    s.players.p1.reserve = 0
-    ok(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }), "相手がアタック")
-    settle(s, "033-1-nosong-attack")
-    assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) !== null, "歌でないマジックは無償にならない")
-}
-{
-    // メインステップでは無償にならない
-    const s = game("033-1-main", "main", "p1")
-    put(s, "p1", "BSC31-033", 1)
-    s.players.p1.hand = [SONG]
-    s.players.p1.reserve = 0
-    assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" }) !== null, "メインステップでは無償にならない")
-}
-
-console.log("=== 033-2 歌マジック配置中の免疫 ===")
-{
-    const s = game("033-2")
-    put(s, "p1", "BSC31-033", 3) // Lv3
-    const ally = put(s, "p1", "BSC31-024", 1) // トワイライトゴシック
-    put(s, "p1", SONG, 0)
-    const opp = put(s, "p2", VAN, 1)
-    resolveAction(s, "p2", opp, { type: "destroy", count: 1, filter: { family: "私服" } })
-    settle(s, "033-2")
-    assert(onField(s, "p1", ally), "歌マジックがある間、相手スピリットの効果を受けない")
-}
-{
-    const s = game("033-2-none")
-    put(s, "p1", "BSC31-033", 3)
-    const ally = put(s, "p1", "BSC31-024", 1)
-    const opp = put(s, "p2", VAN, 1)
-    resolveAction(s, "p2", opp, { type: "destroy", count: 1, filter: { family: "私服" } })
-    settle(s, "033-2-none")
-    assert(!onField(s, "p1", ally), "歌マジックが無ければ効果を受ける")
-}
-
-console.log("=== 043-1 召喚時オープン3枚 ===")
-{
-    const s = game("043-1")
-    s.players.p1.deck = [VAN, "BSC31-044", VAN, ...Array.from({ length: 37 }, () => VAN)]
-    summon(s, "p1", "BSC31-043", "043召喚")
-    assert(s.players.p1.hand.includes("BSC31-044"), "ダブルビビッド1枚を手札に加える")
-    assert(s.players.p1.trashCards.filter((id) => id === VAN).length >= 2, "残りは破棄")
-}
-
-console.log("=== 043-2 アタック時：制服でない同名を無償召喚 ===")
-{
-    const s = game("043-2", "attack", "p1", true)
-    const me = put(s, "p1", "BSC31-043", 3) // Lv3
-    s.players.p1.hand = ["BSC31-X04"] // 制服でないフォーミュリア
-    ok(act(s, "p1", { type: "attack", instanceId: me.instanceId }), "043でアタック")
-    settle(s, "043-2")
-    assert(hasCard(s, "p1", "BSC31-X04"), "制服でない同名が召喚される")
-    assert(s.players.p1.hand.includes("BSC31-043"), "自身は手札に戻る")
-}
-{
-    // 制服版しか手札に無ければ出ない
-    const s = game("043-2-uniform", "attack")
-    const me = put(s, "p1", "BSC31-043", 3)
-    s.players.p1.hand = ["BSC31-043"]
-    attack(s, "p1", me, "043でアタック（制服版のみ）")
-    assert(!hasCard(s, "p1", "BSC31-X04"), "制服版は召喚されない")
+    // 6e. バトル破壊・自分の効果破壊・制服なしの破壊では発揮しない
+    const s5 = game("c045-non-triggers")
+    s5.players.p1.deck = [VANILLA, VANILLA, VANILLA]
+    put(s5, "p1", C045, 1)
+    const uBattle = put(s5, "p1", C043, 1)
+    const uOwn = put(s5, "p1", C043, 1)
+    const noUniform = put(s5, "p1", C033, 1)
+    const handBefore5 = s5.players.p1.hand.length
+    destroySpirit(s5, "p1", uBattle.instanceId, "destroy", { sourcePid: "p2", bpCompare: true })
+    destroySpirit(s5, "p1", uOwn.instanceId, "destroy", { sourcePid: "p1", sourceType: "spirit" })
+    destroySpirit(s5, "p1", noUniform.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s5.players.p1.hand.length === handBefore5, "045-1: バトル破壊・自効果破壊・制服なしは手札に戻らずドローもしない")
+    assert(s5.players.p1.trashCards.length === 3, "045-1: 3体ともトラッシュへ行く")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1970）")

@@ -6,7 +6,7 @@ import type { CardInstance, Color, EffectDefTrigger, GameState, PlayerId, TimedR
 import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
-import { attackStepSkippedFor, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
+import { attackStepSkippedFor, attackStepUnavailable, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
@@ -330,7 +330,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
                 delete state.skipMainStepNow
                 log(state, `${player.name}はメインステップを行えない。`)
                 if (afterMain === "attack") {
-                    if (isEndStepLocked(state, "attackStep") || attackStepSkippedFor(state, pid)) endTurn(state)
+                    if (attackStepUnavailable(state, pid)) endTurn(state)
                     else toAttackPhase(state)
                 } else if (afterMain === "refresh") {
                     driveTurnStart(state, REFRESH_BEFORE_SEGMENT)
@@ -420,7 +420,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
                 startIdx = STEP_SEGMENT_RANGE[next][0]
                 continue
             }
-            if (next === "attack" && (isEndStepLocked(state, "attackStep") || attackStepSkippedFor(state, state.turnPlayer))) {
+            if (next === "attack" && attackStepUnavailable(state, state.turnPlayer)) {
                 log(state, `${state.players[state.turnPlayer].name}は効果によりアタックステップを行えない。`)
                 step = "main"
                 startIdx = STEP_SEGMENT_RANGE.main[0]
@@ -736,7 +736,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // 終了時の誘発へ進む。「アタックステップは行えず」（BS10-108 ルナティックシール）のときだけ経由しない。
         // 開始時の誘発が選択待ちになったら、選択の解決後にこの関数をやり直す（そのときは phase が "attack"）
         // 第2メインステップ中と先攻1ターン目はアタックステップを経由しない（第2メイン→エンド、1ターン目はメイン→エンド）
-        if (state.phase === "main" && nextStep(state) === "attack" && !isEndStepLocked(state, "attackStep") && !attackStepSkippedFor(state, state.turnPlayer)) {
+        if (state.phase === "main" && nextStep(state) === "attack" && !attackStepUnavailable(state, state.turnPlayer)) {
             toAttackPhase(state)
             if (state.winner) return
             if (state.pendingChoice) {

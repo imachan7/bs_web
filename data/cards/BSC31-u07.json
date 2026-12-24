@@ -1,0 +1,673 @@
+[
+  {
+    "cardId": "BSC31-008",
+    "name": "［恐龍歌姫］ライザ・ダイノーブ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2『このスピリットの召喚時』\nブレイヴの「BP+」を無視して、BP6000以下の相手のスピリットすべてを手札に戻す。\nLv2『このスピリットのアタック時』\n【シャイニーハーツ】を持つコスト8以上の自分のスピリット3体を好きな順番でデッキの下に戻すことで、相手は、次のターンの『相手のアタックステップ』を行えない。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC31-008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 6000,
+            "bpIgnoresBraves": true
+          }
+        }
+      },
+      {
+        "id": "BSC31-008-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "side": "own",
+            "count": 3,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "team": "シャイニーハーツ",
+              "cost": {
+                "min": 8
+              }
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "nextOpponentTurn",
+            "side": "opponent",
+            "content": [
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "skipAttackStepNextTurn"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-019",
+    "name": "［学園制服］タウリース・キング",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2【フレンド：4/6/8】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト4/6/8のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\nこのスピリットの【フレンド】を【フレンド：4/5/6/7/8/9】に変更する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC31-019-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "friend",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  4,
+                  6,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "friend"
+            }
+          ]
+        },
+        "keyword": "friend"
+      },
+      {
+        "id": "BSC31-019-e2",
+        "kind": "friendCostOverride",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "costIn": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-024",
+    "name": "［夏休み］フラム・サンドリア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻せる。\nこの効果でコスト5以下のスピリットを戻したとき、次の相手のターンで相手は効果でドローできない。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札にあるカード名に「四魔女」を含むスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC31-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit",
+                  "cost": {
+                    "max": 5
+                  }
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "nextOpponentTurn",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "noEffectDraw"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC31-024-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "optional": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "四魔女"
+          }
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-052",
+    "name": "美しきダイビングスポット",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\nコスト3以下の相手のスピリットがアタックするとき、相手は、相手の手札1枚を破棄しなければアタックできない。\nLv2『お互いのアタックステップ』\n自分のフィールドに【歌】を持つマジックカードがある間、【トワイライトゴシック】を持つ自分のスピリットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC31-052-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "attackRequiresHandDiscard",
+          "count": 1,
+          "maxCost": 3,
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "BSC31-052-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "team": "トワイライトゴシック",
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          },
+          "condition": {
+            "ownFieldMagicTypeTag": "歌"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-CP04",
+    "name": "駆け抜ける八咫烏の煌き 孫市",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：詩姫》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの煌臨元カード1枚をコストを支払わずに疲労状態で召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\nLv1･Lv2･Lv3\n自分のスピリットの効果でスピリットの数を数えるとき、このスピリットをスピリット2体として数える。\nLv2･Lv3『相手のアタックステップ』\n系統：「詩姫」を持つ自分のスピリットの体数により、次の効果を発揮する。\n3体以上：シンボル2つ以上のスピリットのアタックでは、自分のライフは減らない。\n6体以上：相手は手札のカードを使用できない。",
+    "effects": [
+      {
+        "id": "BSC31-CP04-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "詩姫"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC31-CP04-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveKourinOrigin",
+          "source": {
+            "from": "kourinOrigin",
+            "host": "self",
+            "pick": {},
+            "count": {
+              "kind": "exact",
+              "count": 1
+            },
+            "position": "choose"
+          },
+          "dest": {
+            "to": "summonFree",
+            "exhausted": true,
+            "skipOnSummon": true
+          }
+        }
+      },
+      {
+        "id": "BSC31-CP04-e3",
+        "kind": "countAsMultiple",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "count": 2,
+        "sourceTypes": [
+          "spirit"
+        ]
+      },
+      {
+        "id": "BSC31-CP04-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "condition": {
+          "ownFamilyCountAtLeast": {
+            "family": "詩姫",
+            "count": 3
+          }
+        },
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "attack",
+          "source": {
+            "kinds": [
+              "spirit"
+            ],
+            "minSymbols": 2
+          },
+          "max": 0
+        }
+      },
+      {
+        "id": "BSC31-CP04-e5",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "condition": {
+          "ownFamilyCountAtLeast": {
+            "family": "詩姫",
+            "count": 6
+          }
+        },
+        "constraint": {
+          "type": "opponentCantUseHandCards"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-X03",
+    "name": "［学園制服］ディアナ・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\n〔重複不可〕手札/トラッシュにあるこのカードは、自分のフィールドに【歌】を持つマジックカードが置かれたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n合体している相手のブレイヴ1つを破壊する。\nその後、BP7000以下の相手のスピリット/アルティメット1体を破壊する。\nLv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC31-X03-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownFieldMagicPlaced",
+        "typeTag": "歌",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "uniqueByName": true
+      },
+      {
+        "id": "BSC31-X03-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroyBrave",
+              "hostKinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 7000
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC31-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "rested": true
+          }
+        }
+      }
+    ]
+  }
+]

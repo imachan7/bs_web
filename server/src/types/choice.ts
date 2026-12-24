@@ -25,6 +25,7 @@ export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
     zone?: "hand" | "trash" | "tegamoto"
+    trashCardId?: string // 手札（cardId）とトラッシュ（これ）のどちらから召喚するかを選ぶ待ち（BSC31-X03-1）
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
@@ -290,7 +291,7 @@ export interface PendingChoice {
         effectId: string
         sourceInstanceId: string
         context?: DestroyContext
-        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; soulFromTrash?: boolean; kourinOriginKey?: string }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
+        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; kourinOriginKey?: string }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
         pickedCardIndices?: number[] // trashCardsToHand（count: number）・handDiscardMany で複数枚選ぶ途中の選択済みインデックス
     }
     reviveDestination?: {

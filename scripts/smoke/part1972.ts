@@ -1,4 +1,4 @@
-// smoke パート1972（BSC31 u05 後半：044・045・052・CP02・CP04・X03。部品 F31-7〜13。docs/design/BSC31_PLAN.md・BSC31_PARTS.md）
+// smoke パート1972（BSC31 u05・u07：044・045・052・CP02・CP04・X03。部品 F31-7〜13。docs/design/BSC31_PLAN.md・BSC31_PARTS.md）
 import {
     act, assert, createGame, createInstance, destroySpirit, effectiveBp, enableSoulCore, getCard,
     handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart,
@@ -290,6 +290,21 @@ console.log("=== CP04-4 詩姫体数（ライフ保護・手札使用禁止） =
     put(sOwn, "p1", "BSC31-CP04", 2)
     for (let i = 0; i < 4; i++) put(sOwn, "p1", PRIV, 1)
     assert(handCardBanned(sOwn, "p2", VAN) === null, "自分のターンでは手札禁止は働かない")
+}
+
+console.log("=== X03-1 手札とトラッシュの両方にあれば、どちらから召喚するかを選ぶ ===")
+for (const [pick, handLeft, trashLeft] of [["手札から召喚する", 0, 1], ["トラッシュから召喚する", 1, 0], [undefined, 1, 1]] as const) {
+    const s = game(`X03-1-both-${String(pick)}`, "main", "p1", true)
+    s.players.p1.hand = [SONG, "BSC31-X03"]
+    s.players.p1.trashCards = ["BSC31-X03"]
+    s.players.p1.reserve = 10
+    resolveAction(s, "p1", put(s, "p1", VAN, 1), { type: "moveCards", from: "hand", dest: "fieldMagic", count: 1, pick: { cardType: "magic", typeTag: "歌" } })
+    if (s.pendingChoice?.kind === "card") act(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice.cardIndices![0]! })
+    assert(s.pendingChoice?.optionCards?.map((c) => c.zone).join() === "hand,trash", "手札とトラッシュの2枚から選べる")
+    act(s, "p1", { type: "resolveChoice", ...(pick !== undefined ? { option: pick } : {}) })
+    settle(s, "X03-1-both")
+    const count = (ids: string[]): number => ids.filter((id) => id === "BSC31-X03").length
+    assert(count(s.players.p1.hand) === handLeft && count(s.players.p1.trashCards) === trashLeft, `${pick ?? "断る"}：手札${String(handLeft)}枚・トラッシュ${String(trashLeft)}枚が残る`)
 }
 
 console.log("=== X03-1 歌マジック配置で無償召喚 ===")
