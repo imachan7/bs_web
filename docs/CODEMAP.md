@@ -61,6 +61,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costModTotal`（fn）：コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 - `reductionGrantSymbols`（fn）
 - `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
+- `oncePerTurnMagicLimitReached`（fn）：「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
 - `hasMagicCostLock`（fn）：コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
 - `hasMagicColorBan`（fn）：色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
 - `canPayNexusCostByReserveOneCore`（fn）：BS42-095 トランプオブパイレーツ：このターン、手札のネクサスをリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できるか

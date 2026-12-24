@@ -150,8 +150,8 @@ function applyTimedCopies(state: GameState): void {
                 if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
                 // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
                 if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
-                if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
-                else if (c.type === "symbolAdd") inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
+                if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
+                else if (c.type === "symbolAdd" && c.liveCounter === undefined) inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
                 if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
                 else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
                 if (c.type === "vanillaAs") inst.timedVanillaAs = true
@@ -1565,6 +1565,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     applyTimedSymbolSets(state)
     // bpAs・bpEqualizeFamily は symbolSet 後のシンボル数で条件を判定する（BS32-XX02-3）
     applyBpAsOverrides(state)
+    // liveCounter つき symbolAdd（F30-13。BSC30-X01）：相手のBP等を読むため、BPの組み直し後に毎回最新の数で足す
+    applyLiveTimedSymbolAdds(state)
     // クロスシザースのネクサス⇔コア数リンク（coresLinkedTo）を同期する。
     // リンク元スピリットが消えていれば両フィールドをクリアする
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -1791,6 +1793,25 @@ function applyBpAsOverrides(state: GameState): void {
                     if (effect.fixed) spirit.bpFixedContinuous = sourceBp
                     else spirit.bpEqualizeContinuous = sourceBp
                 }
+            }
+        }
+    }
+}
+
+// 盤面が変わるたびに数え直す期間つき symbolAdd（liveCounter。F30-13・BSC30-X01 Q12149・Q12150）。
+// 相手の BP を見るカウンタもあるため applyBpAsOverrides の後に実行する
+function applyLiveTimedSymbolAdds(state: GameState): void {
+    const all: CardInstance[] = []
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        all.push(...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves)
+    }
+    for (const inst of all) {
+        for (const r of timedRecordsOn(state, inst)) {
+            for (const c of r.content) {
+                if (c.type !== "symbolAdd" || c.liveCounter === undefined) continue
+                const n = countEffectCounter(state, r.ownerPid, inst, c.liveCounter, r.sourceType)
+                if (n > 0) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(n).fill(c.color))
             }
         }
     }

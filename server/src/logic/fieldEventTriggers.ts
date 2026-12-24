@@ -284,6 +284,8 @@ export function fireFieldEventTriggers(
         milledCardIds?: string[]
         // event: "ownKourinStacking"／"ownKourinStacked" 限定：《煌臨》で重ねる／重ねたカード（stackedPick が読む。#1914）
         kourinCardId?: string
+        // event: "ownSoutenCombined" 限定：【装填】で合体したブレイヴの個体ID（soutenBraveIsSelf が読む。F30-10）
+        soutenBraveInstanceId?: string
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
         destroyExtraSourceTypes?: CardType[]
@@ -476,6 +478,8 @@ export function fireFieldEventTriggers(
                 const subjectId = selfOverride?.inst.instanceId ?? eventInfo?.pendingDestructionOf
                 if (selfTarget.instanceId !== subjectId) continue
             }
+            // soutenBraveIsSelf：このブレイヴ自身が【装填】で合体したときだけ（F30-10。ホストでなくブレイヴ個体同士を比べる）
+            if (effect.soutenBraveIsSelf && (eventInfo?.soutenBraveInstanceId === undefined || inst.instanceId !== eventInfo.soutenBraveInstanceId)) continue
             // 自分自身が召喚された／《煌臨》したときは発揮しない。すでに場にいるときに発揮する効果のため
             // （Q6745・Q6960・CONFIRMED_RULES 2026-12-03）。「このスピリット自身が」と書かれた節は selfOnly／eventTargetIsSelf を持つ
             if (ARRIVAL_EVENTS.has(event) && selfOverride?.inst.instanceId === inst.instanceId && effect.selfOnly !== true && effect.eventTargetIsSelf !== true) continue

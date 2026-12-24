@@ -1,7 +1,7 @@
 // 【アクセル】の共通実行（BS42_PARTS.md §1）。
 // 出どころ（from）・扱い（as）・コスト支払い（pay）・解決後の扱い（after）の4軸を必ず明示して受け取り、
 // 手札からの通常使用（doUseHandAbility）も効果からの使用／発揮（useAccel）も同じ手順を通す。
-import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, zoneCardCostAs } from "../../../../shared/cost"
+import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
@@ -206,6 +206,10 @@ export function runAccelUse(
 
     const player = state.players[pid]
     const card = getCard(cardId)
+    if (mode.as === "use" && oncePerTurnMagicLimitReached(state, pid, "accel")) {
+        log(state, `${card.name}：このターンはすでにマジックカード/【アクセル】を使用しているため使用できません。`)
+        return
+    }
     noteCoverage(effect, "handActivated")
 
     let accelFree: ReturnType<typeof findAccelFreeGrant> = null
@@ -460,6 +464,7 @@ function handOrFieldAccelCandidates(
 
 // pay のコストとして useAccel が成立するか（BS42-X05-2）
 export function useAccelViable(state: GameState, owner: PlayerId, self: CardInstance | null, action: UseAccelAction): boolean {
+    if (action.as === "use" && oncePerTurnMagicLimitReached(state, owner, "accel")) return false
     if (action.from === "handOrField" || action.from === "field") {
         return handOrFieldAccelCandidates(state, owner, self, action).length > 0
     }
@@ -500,6 +505,7 @@ const returnFieldAccelToTegamotoHandler: ActionHandler<"returnFieldAccelToTegamo
 
 // 効果からトラッシュ／オープン／手札・フィールドの【アクセル】を使用または発揮する（BS42-026-1・BS42-061-2・BS42-X05-2）
 const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
+    if (action.as === "use" && oncePerTurnMagicLimitReached(ctx.state, ctx.owner, "accel")) return
     if (action.from === "opponentTrash") {
         handleOpponentTrashResolve(ctx, action)
         return

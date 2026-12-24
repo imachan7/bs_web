@@ -310,7 +310,8 @@ export function hasMagicRestriction(
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "magicRestriction") continue
                 if (effect.restriction !== restriction) continue
-                if (handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
+                // 「お互い、ターンに1回しか〜使えない」（oncePerTurnAll）はプレイヤーに掛かる制限のため、手札耐性では防げない（Q12118）
+                if (restriction !== "oncePerTurnAll" && handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
@@ -325,6 +326,42 @@ export function hasMagicRestriction(
                 }
                 noteCoverage(effect, "magicRestriction")
                 return true
+            }
+        }
+    }
+    return false
+}
+
+// 「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
+// プレイヤーに掛かる制限なので手札耐性では防げない（Q12118）。
+// alsoAccel:true の発生源はマジックと【アクセル】の合計回数で止め、false の発生源はマジック回数だけで止める
+export function oncePerTurnMagicLimitReached(board: Board, usingPid: PlayerId, useKind: "magic" | "accel"): boolean {
+    const magicCount = board.magicUsedThisTurn[usingPid] ?? 0
+    const accelCount = board.accelUsedThisTurn[usingPid] ?? 0
+    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+        const sources = [...battlers(board.players[ownerPid]), ...board.players[ownerPid].field.nexuses]
+        for (const source of sources) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "magicRestriction" || effect.restriction !== "oncePerTurnAll") continue
+                if (useKind === "accel" && !effect.alsoAccel) continue
+                if (!entryActive(board, ownerPid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (
+                    effect.requireOwnFamily !== undefined &&
+                    !board.players[ownerPid].field.spirits.some((s) =>
+                        matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
+                    )
+                ) {
+                    continue
+                }
+                const used = effect.alsoAccel ? magicCount + accelCount : magicCount
+                if (used >= 1) {
+                    noteCoverage(effect, "magicRestriction")
+                    return true
+                }
             }
         }
     }
