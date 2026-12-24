@@ -17,7 +17,7 @@ import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModu
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { entryActive } from "../../../../shared/rules/effectStop"
+import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -450,6 +450,8 @@ function burstActivationBlocked(
     ignoreProhibition = false,
 ): boolean {
     if (burstCardIgnoresEffects(burstCardId)) return false
+    // kind:"effectStop"（BS43-036-3）：コスト3のマジックカードのバースト効果も場所を問わず止まる（Q6935）
+    if (effectStoppedFor(state, holderPid, getCard(burstCardId))) return true
     // noOwnBurst 付きの placeCores で減ったライフ（N14）：その減少では、ライフが減った本人のバーストは発動できない（相手のバーストは別）
     if (eventInfo?.lifeLossByNoOwnBurst === true) return true
     // この破壊では発動できるのは効果の持ち主だけ（BS24-099。破壊後バーストの列だけが渡す）

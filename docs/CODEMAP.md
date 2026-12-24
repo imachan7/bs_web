@@ -437,6 +437,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/effectStop.ts
 
+- `effectStoppedFor`（fn）
 - `entryConditionMet`（fn）：condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
 - `entryActive`（fn）：effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetE…
 - `continuousNegatedFor`（fn）：N10（BSC23-034-2）：その個体について無効化された相手の継続効果か（発生源個体＋effectId で突合）
@@ -2249,6 +2250,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kyoshuUsedOf`（fn）
 - `setKyoshuUsed`（fn）
 - `kyoshuAlternativePays`（fn）：【強襲】のコストの代替支払い（kind:"kyoshuAlternativePayGrant"）のうち今有効な付与。
+- `daikyoshuMillBonusTotal`（fn）：このスピリットの【大強襲】で破棄する枚数への加算（kind:"daikyoshuMillBonus"。BS43-RV031-3）。
 
 ## server/src/logic/keywords/myUnit.ts
 
@@ -2279,8 +2281,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KeywordRevealCostModResult`（型）
 - `resolveKeywordRevealCostMod`（fn）：N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
 - `AddOpenedToHandAction`（型）
-- `offerAnyDeckOpenToHand`（fn）：デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）の
-- `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま手札に加えられるものだけ。addOpenedToHand の items は必ずこれで作る
+- `AnyDeckOpenItem`（型）
+- `offerAnyDeckOpenToHand`（fn）：デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）と
+- `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
 - `stepAnyDeckOpenToHand`（fn）
 
 ## server/src/logic/keywords/opponentDiscardedBurst.ts

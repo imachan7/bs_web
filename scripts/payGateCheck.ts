@@ -30,6 +30,7 @@ const GATE_KINDS = new Set([
     "fushiFreeByExhaust",
     "kagemushaFreeByExhaust", // kagemusha.ts（stage:"freePay"）が召喚時にネクサスを疲労させて無償召喚するかを必ず聞く（BS32-066）
     "magicNegatePayByNexusGrant",
+    "kyoshuAlternativePayGrant", // 【強襲】の支払い方の選択肢として pay の確認に出る（BS43-RV028。ネクサスが無くても選べ、疲労中は選べない）
     "payAssistByExhaust",
     "summonPayByNexusExhaustGrant", // 疲労させるネクサスは召喚アクションで1つずつ指定する（0個でもよい。BS32-047）
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）

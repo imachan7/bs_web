@@ -970,6 +970,23 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     }
                     continue
                 }
+                if (effect.kind === "effectStop") {
+                    // 相手スピリット変種（BS43-059-1）：キーワード・装甲も含め効果すべてを止めるため
+                    // spiritEffectsDisabledGrant と同じ目印を立てる（entryActive 側の判定と二重だが、
+                    // spiritHasKeyword 等 entryActive を通らない読み手はこちらを見る）。
+                    // 【装甲】で防げるかは BS31-067 の前例に合わせ continuousEffectReaches で見る
+                    if (effect.stop.side !== "opponent") continue
+                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    const targetPid = opponentOf(pid)
+                    for (const spirit of state.players[targetPid].field.spirits) {
+                        if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue
+                        if (!matchesTarget(state, targetPid, spirit, effect.stop.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
+                        if (!continuousEffectReaches(state, targetPid, spirit, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
+                        noteCoverage(effect, "effectStop")
+                        spirit.effectsDisabledContinuous = true
+                    }
+                    continue
+                }
                 if (effect.kind === "nameAsGrant") {
                     // 「コストNの自分のスピリットすべては、カード名に『◯◯』が入っているものとして扱う」
                     // （アルカナプリンス・オベロLv2／アルカナプリンセス・アンLv2）。

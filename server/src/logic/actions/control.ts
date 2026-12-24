@@ -151,7 +151,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
                 self,
                 "option",
                 payable.map((i) => action.modes[i]!.label),
-                undefined,
+                action.chooser === "opponent" ? ctx.opp : undefined,
             )
             return
         }
