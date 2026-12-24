@@ -116,7 +116,8 @@ export function offerSummonEffectTakeover(state: GameState, owner: PlayerId, sel
     suspend(state, {
         pid: holder,
         kind: "option",
-        prompt: `${getCard(cardId).name}：コストを支払って${toll > 0 ? `（ライフのコア${toll}個もボイドに置いて）` : ""}召喚し、${getCard(self.cardId).name}の『召喚時』効果を引き取りますか？`,
+        // スマホの案内は発生源の名前を出さないので、文にもカード名を入れる
+        prompt: `${getCard(cardId).name}：コストを支払って${getCard(cardId).name}を${toll > 0 ? `（ライフのコア${toll}個もボイドに置いて）` : ""}召喚し、${getCard(self.cardId).name}の『召喚時』効果を引き取りますか？`,
         candidates: [],
         options: ["召喚する"], // 断るボタンは画面が「召喚しない」にする（declineLabel.ts）
         optional: true,
