@@ -124,6 +124,11 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "accelNeedsCost" // このカード自身の【アクセル】使用制約：1コスト以上支払わなければ使えない（軽減で0になる場合・無償使用効果でも不可。BS43-018）
+          levels: null
+      }
+    | {
+          id: string
           kind: "noFreeSummon" // このカード自身の召喚条件：コストを支払わなければ召喚・配置できない。軽減で0になる通常の召喚は支払ったことになる＝成り立つ。「コストを支払わずに」の効果での召喚・配置が不可（summonNeedsCost は1コスト以上の読み）
           levels: null
       }

@@ -38,6 +38,7 @@ import { attachBrave } from "../../server/src/logic/brave"
 import { destroySpirit } from "../../server/src/logic/removal"
 import { millDeck } from "../../server/src/logic/zones/mill"
 import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
+import { accelNeedsCostDenial } from "../../shared/rules/accelUse"
 import { trashCardCostAs, zoneCardCostAs } from "../../shared/cost"
 import { activeConstraints, battleLockedByConstraint, opponentCantReturnFromTrashToHand, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, hostsOf, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition, matchesFamilyFilter, matchesTarget, spiritHasFamily } from "../../shared/rules"
 import { deckCopyLimit } from "../../shared/deckLimit"
@@ -277,6 +278,8 @@ const SUMMON_COST_CANDIDATES: CardData[] = []
 const SUMMON_CONDITION_CARDS = CARDS.filter((c) => c.summonCondition !== undefined)
 // summonNeedsCost は、そのカード自身を効果で召喚する可否判定（summonDenial）で読まれる
 const SUMMON_NEEDS_COST_CARDS = CARDS.filter((c) => ((c.effects ?? []) as EffectDef[]).some((e) => e.kind === "summonNeedsCost"))
+// accelNeedsCost は、そのカード自身の【アクセル】使用時の0コスト可否判定（accelNeedsCostDenial）で読まれる
+const ACCEL_NEEDS_COST_CARDS = CARDS.filter((c) => ((c.effects ?? []) as EffectDef[]).some((e) => e.kind === "accelNeedsCost"))
 
 // 効果の中に書かれた**系統名**をすべて集める（familyFilter / ownFamily / family …）。
 // 「系統：殻虫のスピリット1体につき」のような条件は、盤面にその系統がいないと**一度も発火しない**。
@@ -788,6 +791,10 @@ function readSummonPathEffects(s: GameState): void {
     // summonNeedsCost：そのカードを効果で召喚する可否判定を読む
     for (const c of SUMMON_NEEDS_COST_CARDS) {
         summonDenial(s, { pid: "p1", cardId: c.cardId, from: "hand", cause: "effect" })
+    }
+    // accelNeedsCost：そのカードの【アクセル】を0コストで使う可否判定を読む
+    for (const c of ACCEL_NEEDS_COST_CARDS) {
+        accelNeedsCostDenial(c, 0)
     }
 }
 
@@ -2255,7 +2262,7 @@ for (const card of targets) {
         // 計測する実行でだけ読む。召喚は自分のメインステップの手続きなので、ターンとフェーズをそれに合わせる
         if (
             process.env["COV_OUT"] &&
-            effects.some((e) => e.kind === "symbolWhenSummoning" || e.kind === "summonConditionIgnore" || e.kind === "summonNeedsCost")
+            effects.some((e) => e.kind === "symbolWhenSummoning" || e.kind === "summonConditionIgnore" || e.kind === "summonNeedsCost" || e.kind === "accelNeedsCost")
         ) {
             s.turnPlayer = "p1"
             s.phase = "main"

@@ -5733,6 +5733,95 @@ const SCENES = [
       c.notes.push("入れ替え候補2体 .targetable ＋「破棄する」ボタン OK")
     },
   },
+  // BS43 u12（025）：【アクセル】系統指定（自分の場のスピリットの系統「殻人」が先頭に出る）
+  {
+    id: "bs43U12DeclareFamily",
+    name: "37f BS43-025 百刀衆ウマノオウ（系統指定の選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: ["BS43-025"],
+        field: {
+          spirits: [
+            { cardId: "BS43-025", cores: 1, isRested: true },
+            { cardId: "BS43-025", cores: 1, isRested: true },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="BS43-025"]', 500)
+      const dockBtn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("アクセル"))
+      if (dockBtn) { dockBtn.click(); await sleep(400) }
+      await pressOpt(c.A, "決定")
+      await find(c.A, "殻人", "#choice-options button")
+      c.notes.push("系統指定「殻人」が先頭候補に表示 OK")
+    },
+  },
+  // BS43 u12（049）：【アクセル】誕晶神がいるとき「召喚する／手元に置く」を選ぶ場面
+  {
+    id: "bs43U12SummonInstead",
+    name: "37g BS43-049 不思議王国キングユニコーン（手元に置かず召喚する選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: ["BS43-049"],
+        field: {
+          spirits: [{ cardId: "BS40-CP01", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="BS43-049"]', 500)
+      const dockBtn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("アクセル"))
+      if (dockBtn) { dockBtn.click(); await sleep(400) }
+      await pressOpt(c.A, "決定")
+      await find(c.A, "召喚する", "#choice-options button")
+      await find(c.A, "手元に置く", "#choice-options button")
+      c.notes.push("「召喚する／手元に置く」選択表示 OK")
+    },
+  },
+  // BS43 u12（074）：【アクセル】「手札を破棄して召喚する／手元に置く」を選ぶ場面
+  {
+    id: "bs43U12DiscardSummon",
+    name: "37h BS43-074 死骸銃ドラグヘッド（手札破棄で召喚する選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: ["BS43-074", "SD06-001", "BS17-010"],
+        field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "SD06-001", cores: 3 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="BS43-074"]', 500)
+      const dockBtn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("アクセル"))
+      if (dockBtn) { dockBtn.click(); await sleep(400) }
+      await pressOpt(c.A, "決定")
+      await find(c.A, "手札を破棄して召喚する", "#choice-options button")
+      await find(c.A, "手元に置く", "#choice-options button")
+      c.notes.push("「手札を破棄して召喚する／手元に置く」選択表示 OK")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく
