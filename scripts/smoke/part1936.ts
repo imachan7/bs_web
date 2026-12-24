@@ -63,13 +63,11 @@ function settleChoices(s: GameState): void {
     for (let i = 0; i < 10 && s.pendingChoice; i++) {
         const pc = s.pendingChoice
         if (pc.kind === "option") {
-            handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options?.[0] })
+            handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! })
         } else if (pc.kind === "card") {
-            handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices?.[0] })
-        } else if (pc.allocation !== undefined) {
-            handleAction(s, pc.pid, { type: "resolveChoice", allocation: pc.allocation })
+            handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices![0]! })
         } else {
-            handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0] })
+            handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
         }
     }
 }
@@ -225,7 +223,7 @@ console.log("=== 5. Lv2以上の節（バウンス耐性・破壊耐性・コア
 
     const c = game("core-floor", false)
     const cm = put(c, "p1", "BS43-RV011", 4) // Lv2・コア4
-    resolveAction(c, "p2", null, { type: "removeCores", count: 3, from: "spirit" }, undefined, ["red"], "spirit")
+    resolveAction(c, "p2", null, { type: "removeCores", count: 3, from: ["spirit"] }, undefined, ["red"], "spirit")
     assert(cm.cores >= 3, `RV011-e4: 相手の効果でコア2個以下にならない（実際${cm.cores}）`)
 
     const s6 = game("bounce-immune-006", false)
@@ -240,6 +238,6 @@ console.log("=== 5. Lv2以上の節（バウンス耐性・破壊耐性・コア
 
     const c27 = game("core-floor-027", false)
     const m27 = put(c27, "p1", "BS43-RV027", 4)
-    resolveAction(c27, "p2", null, { type: "removeCores", count: 3, from: "spirit" }, undefined, ["blue"], "spirit")
+    resolveAction(c27, "p2", null, { type: "removeCores", count: 3, from: ["spirit"] }, undefined, ["blue"], "spirit")
     assert(m27.cores >= 3, `RV027-e4: 相手の効果でコア2個以下にならない（実際${m27.cores}）`)
 }
