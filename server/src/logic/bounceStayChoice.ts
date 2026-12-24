@@ -8,6 +8,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
 import { canPayDiscardUnderOne, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToSelf } from "./reviveCostHelpers"
+import { canPayOwnLifeAnyToLeaving, startOwnLifeAnyToLeaving } from "./reviveLifeDistribute"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -34,6 +35,7 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost === undefined) return true
     if (cost.discardUnderOne === true) return canPayDiscardUnderOne(inst) === null
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
+    if (cost.ownLifeAnyToLeaving === true) return canPayOwnLifeAnyToLeaving(state, ownerPid, source)
     return false
 }
 
@@ -99,6 +101,39 @@ export function suspendBounceStayChoiceIfNeeded(
     while (true) {
         const offer = findBounceStayOffer(state, fresh, declined)
         if (!offer) return false
+        if (offer.effect.cost?.ownLifeAnyToLeaving === true) {
+            const groupCandidates = fresh
+                .filter(
+                    (m) =>
+                        m.pid === offer.ownerPid &&
+                        m.inst.waiting?.kind === "return" &&
+                        m.inst.waiting.resolving !== true &&
+                        m.inst.waiting.to !== "burst" &&
+                        m.inst.waiting.byOpponent === true &&
+                        matchesTarget(state, offer.ownerPid, m.inst, offer.effect.filter, offer.source.instanceId) &&
+                        !declined.includes(offerKey(m.inst.instanceId, offer.source.instanceId, offer.effect.id)),
+                )
+                .map((m) => m.inst)
+            if (!state.interactiveTargets) {
+                startOwnLifeAnyToLeaving(state, offer.ownerPid, offer.source, offer.effect, groupCandidates, { mode: "bounce", declined, ...(order !== undefined ? { order } : {}) })
+                const nextDeclined = [...declined]
+                for (const c of groupCandidates) {
+                    const k = offerKey(c.instanceId, offer.source.instanceId, offer.effect.id)
+                    if (!nextDeclined.includes(k)) nextDeclined.push(k)
+                }
+                declined = nextDeclined
+                continue
+            }
+            if (state.pendingChoice) {
+                queueBounceStayFlush(state, order, declined)
+                return true
+            }
+            if (startOwnLifeAnyToLeaving(state, offer.ownerPid, offer.source, offer.effect, groupCandidates, { mode: "bounce", declined, ...(order !== undefined ? { order } : {}) })) {
+                return true
+            }
+            declined = [...declined, offer.key]
+            continue
+        }
         if (!state.interactiveTargets) {
             if (!applyBounceStay(state, offer.ownerPid, offer.inst, offer.source, offer.effect)) {
                 declined = [...declined, offer.key]

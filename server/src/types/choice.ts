@@ -262,6 +262,19 @@ export interface PendingChoice {
         chosenIds?: string[]
         context?: DestroyContext
     }
+    reviveLifeDistribute?: {
+        // reviveOnDestroy.cost.ownLifeAnyToLeaving（FC2-5b・CB02-X06-2）のライフコア配分選択待ち（action は解決しない）
+        pid: PlayerId
+        sourceInstanceId: string
+        sourceCardId: string
+        effectId: string
+        mode: "destroy" | "bounce"
+        placedIds: string[]
+        placedTotal: number
+        declined?: string[]
+        order?: string[]
+        context?: DestroyContext
+    }
     activateCostPick?: {
         // 起動能力（kind:"activated"）の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択待ち。
         // **action は解決しない**。答えを持って doActivateAbility をやり直す（コストも「ターンに1回」の消費も
