@@ -1,0 +1,1411 @@
+[
+  {
+    "cardId": "BS43-021",
+    "name": "王獣一族サボネコ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n相手のトラッシュにあるカード3枚までをゲームから除外する。\nこの効果で除外したカード1枚につき、相手のスピリット1体を疲労させる。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS43-021-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "side": "opponent",
+              "dest": "excluded",
+              "count": 3,
+              "upTo": true
+            },
+            {
+              "type": "exhaust",
+              "count": 1,
+              "countCounter": "lastMoved"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-022",
+    "name": "風魔カマハシ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互いのデッキは破棄されない。\nLv1･Lv2『自分のメインステップ』\nこのスピリットに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS43-022-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-022-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-024",
+    "name": "タケノコアラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互いのデッキは破棄されない。\nLv1･Lv2『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS43-024-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-024-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-026",
+    "name": "異牙忍ジャガラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：緑》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\n相手のスピリット1体を疲労させる。\n【煌臨中】\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS43-026-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "green"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS43-026-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-026-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-026-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        },
+        "whileKourin": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-027",
+    "name": "百刀衆キリギリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\nカード名に「百刀」を含む自分のスピリットが回復したとき、ボイドからコア1個をそのスピリットに置く。\nLv2『このスピリットのアタック時』\n自分のターンの最初のアタックのとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS43-027-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritRefreshed",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "nameContains": "百刀"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-027-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        },
+        "condition": {
+          "firstAttackOfTurn": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-028",
+    "name": "甲蛾忍ニジュウボシ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のスピリット1体を疲労させ、ボイドからコア1個をこのスピリットに置く。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS43-028-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        },
+        "keyword": "rensa"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-029",
+    "name": "アマツバセイバー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。\nLv2『このスピリットのアタック時』\nこのターンの間、系統：「爪鳥」を持つ自分のスピリット1体に“『このスピリットのアタック時』相手はバーストを発動できない”を与える。",
+    "effects": [
+      {
+        "id": "BS43-029-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS43-029-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "family": "爪鳥"
+          },
+          "content": [
+            {
+              "type": "grantTrigger",
+              "trigger": "onAttack",
+              "action": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "content": [
+                  {
+                    "type": "battleLock",
+                    "lock": "burst"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-030",
+    "name": "翠王獣ノマ・ティグリナ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：剣獣》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2【旋風：1】『このスピリットの煌臨/アタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\n【煌臨中】\nLv2\nカード名に「王獣」を含む自分のスピリットがアタックしている間、相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "BS43-030-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "剣獣"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS43-030-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "keyword": "senpu"
+      },
+      {
+        "id": "BS43-030-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "keyword": "senpu"
+      },
+      {
+        "id": "BS43-030-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "whileKourin": true,
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker",
+          "ownBattler": {
+            "nameContains": "王獣"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-032",
+    "name": "百刀衆筆頭クワガンリュウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nフラッシュ『このスピリットのアタック/ブロック時』\n自分の手札にあるカード名に「百刀」を含むスピリットカード1枚を、コストを支払わずに召喚することで、このスピリットは回復する。\nLv2･Lv3『お互いのアタックステップ』\n自分のスピリットが回復したとき、疲労状態の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS43-032-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS43-032-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": "selfInBattle",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "summon",
+            "from": "hand",
+            "nameIncludes": "百刀"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS43-032-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritRefreshed",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-082",
+    "name": "たけのこの隠れ里",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のコアステップ』\nボイドからコアを自分のリザーブに置かないことで、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2『自分のアタックステップ』\n系統：「剣獣」を持つ自分のスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS43-082-e1",
+        "kind": "step",
+        "step": "core",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "beforeStepAction": true,
+        "optional": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "costSkipCoreStep": true
+        }
+      },
+      {
+        "id": "BS43-082-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "剣獣"
+        },
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV012",
+    "name": "くノ一ジョロウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "怪虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を疲労させる。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：相手の合体しているブレイヴ1つを破壊する。",
+    "effects": [
+      {
+        "id": "BS43-RV012-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BS43-RV012-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroyBrave",
+                "hostKinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        },
+        "keyword": "rensa"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV013",
+    "name": "重装蟲キャタバルガ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nコスト3以下のスピリットすべてを疲労させる。\nLv1･Lv2『このスピリットのアタック時』\nボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS43-RV013-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "all": true,
+          "anySide": true,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "BS43-RV013-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV014",
+    "name": "要塞蟲ラルバ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "white"
+    ],
+    "family": [
+      "怪虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを、自分の白のスピリット2体に置く。\nLv2\nこのスピリットの色とシンボルは白としても扱う。\nLv2【重装甲：赤】\nこのスピリットは、相手の赤のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS43-RV014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "targets": 2,
+          "filter": {
+            "color": "white"
+          }
+        }
+      },
+      {
+        "id": "BS43-RV014-e2",
+        "kind": "colorAs",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "white"
+        ]
+      },
+      {
+        "id": "BS43-RV014-e3",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV015",
+    "name": "忍者サルトベ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリットカードは、相手の効果で手札/デッキから破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n相手は、相手の手札1枚を破棄する。\nそのカードがスピリットカードのとき、相手のスピリット1体を疲労させる。\nLv2『このスピリットのアタック/ブロック時』\nバトル終了時、このスピリットを手札に戻すことができる。",
+    "effects": [
+      {
+        "id": "BS43-RV015-e1",
+        "kind": "freeSummonFromHandOnDiscarded",
+        "by": "opponent",
+        "levels": null
+      },
+      {
+        "id": "BS43-RV015-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true
+      },
+      {
+        "id": "BS43-RV015-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit"
+                }
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RV015-e4",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "target": "self",
+          "count": 1
+        },
+        "heading": "attackOrBlock",
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-031",
+    "name": "草の上忍オトギリ",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア2個を系統：「忍風」を持つ自分のスピリットに置く。\nLv2･Lv3【旋風：1】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：相手のネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "BS43-031-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2,
+          "filter": {
+            "family": "忍風"
+          }
+        }
+      },
+      {
+        "id": "BS43-031-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "keyword": "senpu"
+      },
+      {
+        "id": "BS43-031-e3",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "red"
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "nexus": "only",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RVX02",
+    "name": "聖皇ジークフリーデン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "古竜",
+      "動器",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "red",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【Sバースト：相手の効果によって相手の手札が増えた後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「古竜」/「武装」を持つスピリットカードを好きなだけ手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト合計8まで相手のスピリット/アルティメットを好きなだけ破壊できる。",
+    "effects": [
+      {
+        "id": "BS43-RVX02-e1",
+        "kind": "burst",
+        "sBurst": true,
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS43-RVX02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "upTo": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "古竜",
+                  "武装"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ],
+          "keepScope": true
+        }
+      },
+      {
+        "id": "BS43-RVX02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": "any",
+          "budget": {
+            "by": "costIgnoringBraves",
+            "amount": 8
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
