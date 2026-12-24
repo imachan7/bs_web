@@ -41,8 +41,8 @@ for (const empty of [false, true]) {
         },
         steps(t) {
             resolveAction(t.state, t.me, null, { type: "peekOpponentDeckTop" }, undefined, [], "magic")
-            const mine = viewFor(t.state, t.me).players[t.me]!
-            const theirs = viewFor(t.state, t.opp).players[t.opp]!
+            const mine = viewFor(t.state, { kind: "player", pid: t.me }).players[t.me]!
+            const theirs = viewFor(t.state, { kind: "player", pid: t.opp }).players[t.opp]!
             if (empty) {
                 assert(mine.peekedOpponentDeckTopCardId === undefined, "デッキが0枚なら何も見えない")
                 return
@@ -51,7 +51,7 @@ for (const empty of [false, true]) {
             assert(theirs.peekedOpponentDeckTopCardId === undefined, "相手には見せない")
             assert(t.state.players[t.opp].deck[0] === GREEN_SPIRIT_3, "見ただけでデッキの並びは変わらない")
             t.state.players[t.opp].deck.shift()
-            assert(viewFor(t.state, t.me).players[t.me]!.peekedOpponentDeckTopCardId === undefined, "デッキの上が変わったら返さない")
+            assert(viewFor(t.state, { kind: "player", pid: t.me }).players[t.me]!.peekedOpponentDeckTopCardId === undefined, "デッキの上が変わったら返さない")
         },
         expect: [],
         ignore,

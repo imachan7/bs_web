@@ -85,7 +85,7 @@ console.log("=== 1. BS08-053 夢想法師サンゾール（コスト4以下は�
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) !== null, "場を離れた後でも2体目のコスト4以下は召喚できない")
     assert(handleAction(s, "p1", { type: "summon", handIndex: 1 }) === null, "コスト5以上は制限を受けない")
     // 画面側（GameView）でも同じ答えになる
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     assert(summonDenial(view, { pid: "p1", cardId: VANILLA0, from: "hand", cause: "normal", paid: true }) !== null, "画面側でもコスト4以下は召喚できない")
     nextOwnMain(s)
     s.players.p1.hand = [VANILLA0]
@@ -110,7 +110,7 @@ console.log("=== 2. BS12-071 未完成の古代戦艦：帆（手札の効果記
     leaveField(s, "p1", EFFECT_SP)
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) !== null, "場を離れた後でも2枚目の効果記述ありスピリットは召喚できない")
     assert(handleAction(s, "p1", { type: "summon", handIndex: 1 }) === null, "効果の記述を持たないスピリットは制限を受けない")
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     assert(summonDenial(view, { pid: "p1", cardId: EFFECT_SP, from: "hand", cause: "normal", paid: true }) !== null, "画面側でも効果記述ありスピリットは召喚できない")
     nextOwnMain(s)
     s.players.p1.hand = [EFFECT_SP]
@@ -137,7 +137,7 @@ console.log("=== 3. BS39-RV036 未完成の古代戦艦：帆（手札/手元の
     leaveField(s, "p1", EFFECT_SP)
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamoto: true }) !== null, "場を離れた後でも、手元から効果記述ありアルティメットは召喚できない")
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) === null, "効果の記述を持たないスピリットは制限を受けない")
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     assert(summonDenial(view, { pid: "p1", cardId: ULT, from: "tegamoto", cause: "normal", paid: true }) !== null, "画面側でも手元の効果記述ありアルティメットは召喚できない")
     nextOwnMain(s)
     s.players.p1.tegamoto = [ULT]

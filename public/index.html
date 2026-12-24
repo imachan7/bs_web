@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="/css/effect-badge.css" />
     <link rel="stylesheet" href="/css/battle-mobile.css" />
     <link rel="stylesheet" href="/css/pc-theme.css" />
+    <link rel="stylesheet" href="/css/spectate.css" />
 </head>
 <body>
     <main>
@@ -117,6 +118,7 @@
                             <button id="join-btn" class="btn-outline">入る</button>
                         </div>
                         <p id="waiting-message" class="hidden">相手の参加を待っています…</p>
+                        <p id="spectate-offer" class="hidden">この合言葉の部屋は対戦中です <button id="spectate-offer-btn" class="btn-outline">観戦する</button></p>
                     </section>
 
                     <section class="mode mode-ai">
@@ -298,6 +300,8 @@
                     <button id="btn-confirm-pay" class="hidden">この支払いで確定</button>
                     <button id="btn-cancel-target" class="hidden">対象選択をやめる</button>
                     <button id="btn-skip-choice" class="hidden">選ばない</button>
+                    <button id="btn-swap-side" class="spectate-btn hidden">上下を入替</button>
+                    <button id="btn-stop-spectate" class="spectate-btn hidden">観戦をやめる</button>
                     <div id="choice-counter" class="hidden"></div>
                     <div id="choice-options" class="hidden"></div>
                 </div>
@@ -365,6 +369,12 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- 相手の情報の行の「観戦 N人」を押したときだけ、その真下に開く（ui/spectate.ts） -->
+        <div id="spectators-menu" class="hidden">
+            <button id="btn-show-hand" type="button">見せる</button>
+            <button id="btn-hide-hand" type="button">見せない</button>
         </div>
 
         <div id="result-overlay" class="hidden">

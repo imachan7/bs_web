@@ -780,6 +780,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "handSelfColorless" // 手札にある間、このカード自身の色を無色（[]）として扱う（CB02-053・056・057。Q12978・Q12990・Q12994）
+          levels: null
+      }
+    | {
+          id: string
           kind: "levelAs"
           keyword?: Keyword // 【連鎖】の印。条件の無視（SD11-X02）と「【連鎖】を持つ」の参照に効く
           levels: number[] | null // null＝レベル不問。list＝発生源がその Lv のときだけ（BS08-039 等。entryActive が読む）
@@ -1355,9 +1360,10 @@ export type EffectDefContinuous =
           turn?: "own" | "opponent" // 指定時、持ち主がturnPlayerのとき(own)／でないとき(opponent)のみ有効
       } & (
           | {
-                restriction: "banAll" // 相手の手札からのマジック（alsoAccel:true なら【アクセル】も）使用を全面禁止（CB01 FC1-5c・CB01-046-3。Q12863）
+                restriction: "banAll" // 手札からのマジック（alsoAccel:true なら【アクセル】も、accelOnly:true なら【アクセル】のみ）使用を全面禁止（CB01 FC1-5c・CB01-046-3 Q12863／FC2-8b・CB02-046-1・CB02-051-2/3）
                 alsoAccel: boolean
-                opponentOnly: true
+                accelOnly?: true // true＝手札の【アクセル】使用のみ禁止（通常のマジックカードは使用可。FC2-8b）
+                opponentOnly?: true // 省略＝お互い／true＝発生源の持ち主から見た相手のみ
                 fromHandOnly: true
                 countsBurst?: never
             }
@@ -1581,4 +1587,13 @@ export type EffectDefContinuous =
           side: "opponent"
           filter: ResolvedTargetFilter
           max: number
+      }
+    | {
+          id: string
+          kind: "followBraveOnKeywordSummon" // 【合体時】合体スピリットが指定キーワード（【超進化】等）で召喚するとき、このブレイヴを回復状態にし、召喚されたスピリットに合体できる（CB03-CP01-2 ズバモン。FC2-1c。Q20986〜Q20988）
+          levels: null
+          whileCombined: WhileCombined
+          keyword: Keyword
+          refreshOnFollow?: true
+          optional: true
       }

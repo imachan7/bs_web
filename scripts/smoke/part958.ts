@@ -47,8 +47,8 @@ console.log("=== 1. 誘発の確認が出ている間、ブレイヴは破壊待
     assert(pc?.confirm === true && pc.pid === "p1", "ネコロン山を発動するかを、持ち主に聞く")
     assert(combined(s, braves[0]!) && braves[0]!.waiting?.kind === "destroy" && !s.players.p1.trashCards.includes(CITRI), "この時点で、ブレイヴは破壊待機で場にいる（まだトラッシュに無い）")
     assert(hosts[0]!.braveRefs === undefined && braves[0]!.braveCombined === undefined, "スピリットとの合体は切れている")
-    viewFor(s, "p1")
-    viewFor(s, "p2")
+    viewFor(s, { kind: "player", pid: "p1" })
+    viewFor(s, { kind: "player", pid: "p2" })
     act(s, "p1", { type: "resolveChoice", option: pc!.options![0]! })
     assert(s.pendingChoice === null && s.players.p1.hand.includes(CITRI) && !combined(s, braves[0]!) && braves[0]!.waiting === undefined && !s.players.p1.trashCards.includes(CITRI), "発動したら、ブレイヴは手札に戻る（トラッシュへは行かない）")
 }

@@ -18,11 +18,14 @@ export type EffectBadgeKind =
     | "accel"
     | "kourin" // 赤いギザギザの札
     | "kourin-cond" // 《煌臨：条件》の条件（黒い帯に黄色の文字。札の右に続く）
+    | "change" // 【チェンジ】の札
+    | "change-cost" // 【チェンジ：コスト4[赤]…】のコストと軽減シンボル（黒から赤への帯。札の右に続く）
 
 export type EffectSegment =
     | { text: string; note?: undefined; badge?: undefined; symbols?: undefined }
     | { text: string; note: true; badge?: undefined; symbols?: undefined }
-    | { text: string; badge: EffectBadgeKind; note?: undefined; symbols?: undefined }
+    | { text: string; badge: Exclude<EffectBadgeKind, "change-cost">; note?: undefined; symbols?: undefined }
+    | { text: string; badge: "change-cost"; symbols: Color[]; note?: undefined } // 帯の中にシンボルの絵も入る
     | { text: string; symbols: Color[]; note?: undefined; badge?: undefined } // 軽減シンボルの絵。text は元の「(黄1青1)」
 
 const BURST_HEAD = /^【S?バースト/
@@ -34,7 +37,7 @@ const BRAVE_BADGE = /^(?:左|右)?合体[時中](?:\/(?:左|右)?合体[時中])
 const UTRIGGER_BADGE = /^[WX]?Uトリガー$/
 
 // 【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
-export function effectBadgeKind(text: string): EffectBadgeKind {
+export function effectBadgeKind(text: string): Exclude<EffectBadgeKind, "change-cost"> {
     const head = text.split(/[：:]/)[0]!
     if (head.includes("封印")) return "seal"
     if (BRAVE_BADGE.test(text)) return "brave"
@@ -43,6 +46,7 @@ export function effectBadgeKind(text: string): EffectBadgeKind {
     if (UTRIGGER_BADGE.test(text)) return "utrigger"
     if (text.startsWith("召喚条件")) return "condition"
     if (text.startsWith("アクセル")) return "accel"
+    if (text.startsWith("チェンジ")) return "change"
     return "keyword"
 }
 
@@ -61,6 +65,13 @@ function accelReduction(paren: string, cardColors: readonly Color[] | undefined)
     return rest === "" ? out : undefined
 }
 
+const CHANGE_COST = /^チェンジ[：:](コスト\d+)\(?((?:\[[赤紫緑白黄青]\])+)(?:[赤紫緑白黄青]\d+)*\)?$/
+
+// [赤][白] の並びを色にする
+function bracketColors(text: string): Color[] {
+    return [...text.matchAll(/\[(.)\]/g)].map((m) => (Object.keys(COLOR_LABELS) as Color[]).find((c) => COLOR_LABELS[c] === m[1])!)
+}
+
 function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegment[] {
     const out: EffectSegment[] = []
     let last = 0
@@ -74,6 +85,12 @@ function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegme
         }
         const label = m[1] ?? m[4]!
         // アクセルは実物の印刷と同じく、札は「アクセル」だけにして、コストと軽減シンボルをその後ろに並べる
+        const change = CHANGE_COST.exec(label)
+        if (change) {
+            out.push({ text: "チェンジ", badge: "change" }, { text: change[1]!, badge: "change-cost", symbols: bracketColors(change[2]!) })
+            last = m.index + m[0].length
+            continue
+        }
         const accel = ACCEL_COST.exec(label)
         const symbols = accel ? accelReduction(accel[2]!, cardColors) : undefined
         if (accel && symbols) out.push({ text: "アクセル", badge: "accel" }, { text: accel[1]! }, { text: accel[2]!, symbols })
@@ -86,8 +103,9 @@ function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegme
 
 // 札・軽減シンボル・ただの文字を HTML に変える（innerHTML に入れるためエスケープ必須）。note は出す側が扱う
 export function effectSegmentHtml(s: EffectSegment, escape: (s: string) => string): string {
-    if (s.badge !== undefined) return `<span class="kwb kwb-${s.badge}">${escape(s.text)}</span>`
-    if (s.symbols !== undefined) return s.symbols.map((c) => `<img class="effect-sym" src="${SYMBOL_IMG[c]}" alt="${COLOR_LABELS[c]}">`).join("")
+    const symbols = s.symbols?.map((c) => `<img class="effect-sym" src="${SYMBOL_IMG[c]}" alt="${COLOR_LABELS[c]}">`).join("")
+    if (s.badge !== undefined) return `<span class="kwb kwb-${s.badge}">${escape(s.text)}${symbols ?? ""}</span>`
+    if (symbols !== undefined) return symbols
     return escape(s.text)
 }
 

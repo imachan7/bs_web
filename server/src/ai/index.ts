@@ -27,7 +27,7 @@ export function decideAiAction(
     const moves = enumerateLegalMoves(state, pid).filter((m) => !exclude.has(moveKey(m)))
     if (moves.length === 0) return null
     // 評価に渡すのは AI 自身の視点（相手の手札を持たない GameView）。evaluate.ts の冒頭を参照
-    const view = viewFor(state, pid)
+    const view = viewFor(state, { kind: "player", pid })
     const pruned = pruneMoves(view, pid, moves)
     return policy.pickState?.(state, pid, pruned) ?? policy.pick(view, pid, pruned)
 }

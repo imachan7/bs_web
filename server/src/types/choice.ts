@@ -262,6 +262,19 @@ export interface PendingChoice {
         chosenIds?: string[]
         context?: DestroyContext
     }
+    reviveLifeDistribute?: {
+        // reviveOnDestroy.cost.ownLifeAnyToLeaving（FC2-5b・CB02-X06-2）のライフコア配分選択待ち（action は解決しない）
+        pid: PlayerId
+        sourceInstanceId: string
+        sourceCardId: string
+        effectId: string
+        mode: "destroy" | "bounce"
+        placedIds: string[]
+        placedTotal: number
+        declined?: string[]
+        order?: string[]
+        context?: DestroyContext
+    }
     activateCostPick?: {
         // 起動能力（kind:"activated"）の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択待ち。
         // **action は解決しない**。答えを持って doActivateAbility をやり直す（コストも「ターンに1回」の消費も
@@ -422,7 +435,7 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
-        spiritCoreToVoidTollIndex?: number // 疲労でなくスピリットのコアをボイドへ（blockCost spiritCoreToVoid。BS43-X02）。blockSpiritCoreToVoidTolls の何個目の支払いか
+        spiritCoreMoveTollIndex?: number // 疲労でなくスピリットのコアをボイド／トラッシュへ（blockCost spiritCoreToVoid・spiritCoreToTrash）。blockSpiritCoreMoveTolls の何個目の支払いか
     }
     coreCapSoulPick?: {
         // 継続効果 coreCap（【虚空域】BS43-X02）で上限を超えたスピリットに[ソウルコア]が乗っているとき、

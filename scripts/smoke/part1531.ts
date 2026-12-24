@@ -49,7 +49,7 @@ function paying(): PayingState {
 console.log("=== 1. [ソウルコア]を先に選んでも通常コアを追加できる ===")
 {
     const s = game("soul-first")
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     const pay = paying()
     assert(payingStageFilled(pay, "place") === 1 && payingStageNeeds(v, pay).place === 1, "最小の維持コアは[ソウルコア]で満たしている")
     assert(reservePayableNow(v, pay), "それでもリザーブの通常コアをさらに取れる")
@@ -58,7 +58,7 @@ console.log("=== 1. [ソウルコア]を先に選んでも通常コアを追加�
 console.log("=== 2. 通常コアを積んでから[ソウルコア]を選んだ形でも同じ ===")
 {
     const s = game("normal-first")
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     const pay = { ...paying(), placeReserve: 1, cores: 2 }
     assert(payingStageFilled(pay, "place") === 2 && payingStageNeeds(v, pay).place === 2, "置く2個（通常1＋[ソウルコア]1）で満たしている")
     assert(reservePayableNow(v, pay), "さらに通常コアを取れる")
@@ -75,7 +75,7 @@ console.log("=== 3. 《真界放》の waiver 配置は1コア固定のまま ==
     )
     setCardDb(cards)
     try {
-        const v = viewFor(s, "p1")
+        const v = viewFor(s, { kind: "player", pid: "p1" })
         const pay = paying()
         assert(payingStageNeeds(v, pay).place === 1, "waiver 配置の置く数は1で固定")
         assert(!reservePayableNow(v, pay), "通常コアは追加できない")

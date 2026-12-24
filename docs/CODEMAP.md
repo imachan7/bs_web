@@ -24,11 +24,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockHeavyExhaustRequired`（fn）
 - `blockHeavyExhaustCandidates`（fn）：blockCost heavyExhaustOwnSpirit で重疲労させられるスピリット。ブロックするスピリット自身は除き、
 - `blockHeavyExhaustPayable`（fn）：重疲労の支払いが全部まかなえるか（発生源ごとに候補がいて、候補の和集合が支払い数に足りるか。destroyOwnSpirit と同じ数え方）
-- `blockSpiritCoreToVoidTolls`（fn）：blockCost spiritCoreToVoid の「ボイドに置く1個ぶん」を、記録の count だけ並べたもの（BS43-X02・Q7028〜Q7031）
-- `blockSpiritCoreToVoidRequired`（fn）
-- `blockSpiritCoreToVoidCapacity`（fn）：blockCost spiritCoreToVoid で1体のスピリットからボイドに置ける通常コアの最大個数。
-- `blockSpiritCoreToVoidCandidates`（fn）
-- `blockSpiritCoreToVoidPayable`（fn）：blockCost spiritCoreToVoid の支払いが全部まかなえるか（画面・サーバー・AI で同じ関数を読む）
+- `SpiritCoreMoveToll`（型）：blockCost spiritCoreToVoid／spiritCoreToTrash の「スピリットのコア1個ぶん」。rec は発生源の記録
+- `blockSpiritCoreMoveTolls`（fn）：記録の count だけ並べる。同じ内容から出た分は同じ参照（BS43-X02・Q7028〜Q7031。CB02-018・019・Q12917・Q12918）
+- `blockSpiritCoreMoveRequired`（fn）
+- `blockSpiritCoreMoveCapacity`（fn）：1体のスピリットから払えるコアの最大個数。[ソウルコア]はボイドに置けず（トラッシュには置ける）、ブロックするスピリット自身は消滅できない（Lv1維持コア以上を残す。Q7029）。
+- `blockSpiritCoreMoveCandidates`（fn）
+- `blockSpiritCoreMovePayable`（fn）：支払いが全部まかなえるか（画面・サーバー・AI で同じ関数を読む）
 - `blockExhaustSpiritRequired`（fn）：このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
 - `blockExhaustSpiritCandidates`（fn）：制約 blockExhaustSpirit で疲労コストとして選べる自分のスピリット一覧。
 - `blockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
@@ -679,6 +680,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instFamilies`（fn）：このインスタンスの「カード側の系統」。braveStatsAsContinuous / asSpiritThisTurn があればその系統で置き換わる
 - `instAllCosts`（fn）：インスタンスが「扱われている」コストの一覧（本来のコスト＋tempAlsoCosts＋alsoCostsContinuous）。
 - `cardHasColor`（fn）：カード（手札・デッキ・トラッシュ＝インスタンスが無い経路）の色判定。
+- `cardColorsInZone`（fn）
 - `cardMatchesSummonPick`（fn）：召喚するカードが pick（種別・系統・コスト・色・名前・チーム等）に合うか（カード静的な判定）。
 - `instHasColor`（fn）：状態を考慮した色判定：master色 ‖ 一時付与された色（timedColors。アディショナルカラー） ‖
 - `instColors`（fn）：状態を考慮した色の一覧。「発生源の色」を装甲判定などへまとめて渡すときに使う
@@ -1444,6 +1446,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `combineOwnBraveFilteredCandidates`（fn）：combineOwnBrave のブレイヴ候補（braveFromLastTarget 指定時は直前の recordTargets の個体だけ。BS35-087-1）
 - `combineOwnBraveHostIds`（fn）：combineOwnBrave の合体先候補（hostFilter 指定時は TargetFilter で絞る。BS35-087-1）
 - `withDesignatedInstanceIds`（fn）：指定した個体の instanceId を、続く action 内の空の instanceIds へ書き換えて運ぶ（入れ子の directAttack は触らない）
+- `applyFollowBraveOnKeywordSummon`（fn）
 
 ## server/src/logic/actions/budgetPick.ts
 
@@ -1520,6 +1523,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `legacyHandDeckToMoveCards`（fn）：旧 toHand／toDeck → moveCards
 - `legacyDiscardToMoveCards`（fn）：旧 discardSelfChoose → moveCards（手札→トラッシュ）。「好きなだけ」は count:"all"（anyMax があればその数）＋upTo
 - `migrateMoves`（fn）：旧「選ぶ＋送る」の type を入れ子ごと新しい形へ（データの移行と、変換ツールの出力の後処理で使う）。
+
+## server/src/logic/actions/lifeCrushUpTo.ts
+
+- `handleLifeCrushUpTo`（fn）
 
 ## server/src/logic/actions/mill.ts
 
@@ -1704,10 +1711,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payBlockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで
 - `heavyExhaustBlockToll`（fn）：重疲労はアタッカー側の効果として耐性・帰属を見る（候補判定 blockHeavyExhaustCandidates と同じ発生源）
 
-## server/src/logic/blockSpiritCoreToVoidToll.ts
+## server/src/logic/blockSpiritCoreMoveToll.ts
 
-- `payBlockSpiritCoreToVoidTolls`（fn）：blockCost spiritCoreToVoid：自分のスピリットの通常コアを合わせて count 個ボイドに置く（1個ずつ from 番目から）。
-- `payBlockSpiritCoreToVoidToll`（fn）：コア除去はアタッカー側の効果（相手によってボイドに置かれた扱い。Q7030・Q7031）。帰属は rec の発生源
+- `payBlockSpiritCoreMoveTolls`（fn）：自分のスピリットのコアを、合わせて必要な個数だけボイドかトラッシュに置く（1個ずつ from 番目から）。
+- `payBlockSpiritCoreMoveToll`（fn）：コア除去はアタッカー側の効果（相手によって置かれた扱い。Q7030・Q7031・Q12917・Q12918）。帰属は rec の発生源
 
 ## server/src/logic/blockSpiritCoreToll.ts
 
@@ -2599,6 +2606,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `decideMagicUsedTriggers`（fn）：集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
 - `runMagicUsedTriggers`（fn）：効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
 
+## server/src/logic/millFreeSummon.ts
+
+- `spiritMillFreeSummonOrConfirm`（fn）：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
+- `declineSpiritMillFreeSummon`（fn）
+- `applySpiritMillFreeSummon`（fn）
+
 ## server/src/logic/millInterrupt.ts
 
 - `actionMayMillAnyDeck`（fn）：効果の中身に「相手（マジックの持ち主）のデッキを破棄する」が1つでも含まれるか。if の片側・選択肢の1つ・
@@ -2745,9 +2758,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyReviveEntry`（fn）：集めておいた「フィールドに残る／戻る」エントリを1つだけ適用する（列から選ばれたときに呼ぶ）。
 - `destroyedCostsOf`（fn）：この破壊で【不死】の確認が出るトラッシュのカード位置を列挙する（**副作用なし**）。
 - `destroyedFamiliesOf`（fn）：破壊された個体が【不死：系統】の引き金として持つ系統の一覧（静的な系統。BS13-014 闇騎士アグラヴェイン）
-- `spiritMillFreeSummonOrConfirm`（fn）：器AR：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
-- `declineSpiritMillFreeSummon`（fn）
-- `applySpiritMillFreeSummon`（fn）
 - `applyReviveConfirm`（fn）：保留していた復活の確認で「復活させる」が選ばれたときの後処理。
 - `applyReviveCostPick`（fn）：「フィールドに残る」のコストの選択（reviveCostPick）に答えたときの後処理。
 - `declineReviveConfirm`（fn）：保留していた復活の確認で「復活させない」が選ばれたときの後処理。見送っていた破壊をここで行う
@@ -2775,6 +2785,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `canPayDrawOwnCost`（fn）
 - `payDrawOwnCost`（fn）
+
+## server/src/logic/reviveExhaustAny.ts
+
+- `exhaustAnyCostCandidates`（fn）
+- `applyExhaustAnyCost`（fn）
+
+## server/src/logic/reviveLifeDistribute.ts
+
+- `canPayOwnLifeAnyToLeaving`（fn）
+- `startOwnLifeAnyToLeavingForDestroy`（fn）
+- `startOwnLifeAnyToLeaving`（fn）
+- `resolveReviveLifeDistribute`（fn）
 
 ## server/src/logic/revivePickMany.ts
 
@@ -3178,6 +3200,20 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MatchQueueEntry`（型）：---- ランダムマッチの待機キュー ----
 - `MatchQueue`（class）
 
+## server/src/spectators.ts
+
+- `MAX_SPECTATORS`（const）：配信の量の上限（Cloud Run の同時接続は80）
+- `SpectateTable`（型）
+- `spectateAccessOf`（fn）：待ち合わせの場所（matchTickets の pool）から、誰が観戦できる卓かを決める。
+- `canSpectate`（fn）
+- `spectateTables`（fn）：ロビーの一覧に出す卓。合言葉ルームは載せない
+- `passphraseTable`（fn）：同じ合言葉で対戦中の卓（同じ合言葉の卓がいくつもあれば、いちばん新しいもの）
+- `spectatorViewer`（fn）
+- `findSpectated`（fn）
+- `addSpectator`（fn）：入れないときは理由を返す。入れたら null
+- `Spectate`（型）
+- `createSpectate`（fn）
+
 ## server/src/type.ts
 
 - `PlayerId`（型）：プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
@@ -3208,6 +3244,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TimedRecord`（型）：期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。追加順に意味がある（後から掛けた方が勝つもの）
 - `PlayerRuleDef`（型）：プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）
 - `PlayerView`（型）
+- `Viewer`（型）：盤面を見る人。観戦者の bottom は画面の下側に出すプレイヤー（並びだけに使う）、
 - `GameView`（型）
 
 ## server/src/types/auraCondition.ts
@@ -4038,6 +4075,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `installRegulationUi`（fn）
 - `openBanlistModal`（fn）
 - `closeBanlistModal`（fn）
+
+## public/src/ui/spectate.ts
+
+- `noteSpectatedView`（fn）
+- `sideWord`（fn）：画面に出す「あなた／自分」と「相手」。観戦中はどちらも対戦者の名前にする。
+- `isSpectating`（fn）
+- `spectateStepText`（fn）：中央の案内。バトル中は battle-info の側に出すので null
+- `spectateBattleText`（fn）
+- `renderSpectateButtons`（fn）：対戦の操作のボタンを消し、観戦のボタンだけを出す。描画がボタンを出し終えたあとに呼ぶ
+- `spectatedHandEls`（fn）：観戦中の下側の手札。見せていない対戦者の分は中身が届かないので、枚数だけ裏向きで並べる
+- `SpectateTableRow`（型）
+- `spectateRow`（fn）：「いまのロビー」の一覧に、公開ルームと並べて出す行
+- `offerSpectate`（fn）
+- `installSpectate`（fn）
+- `spectatorsBadge`（fn）：相手の情報の行は描くたびに中身を作り直すので、同じ要素を差し直してもらう（ui/infoPanels.ts）
 
 ## public/src/ui/spiritLayout.ts
 

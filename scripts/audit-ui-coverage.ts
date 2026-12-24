@@ -112,7 +112,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     declineAction: "internal", lifeDamageReplace: "internal", confirm: "client",
     magicNegate: "client", actionTaxNegate: "generic", handFreeSummon: "client",
     trashFreeSummon: "client", reviveNexusConfirm: "client", revivePickMany: "client",
-    activateCostPick: "generic", reviveCostPick: "generic", reviveDestination: "generic",
+    activateCostPick: "generic", reviveLifeDistribute: "generic", reviveCostPick: "generic", reviveDestination: "generic",
     bounceStayChoice: "generic", coreCapSoulPick: "generic", bounceRedirectChoice: "generic", bounceRedirectOrder: "generic", returnMoveOrder: "generic",
     reviveConfirm: "generic", meisaiPay: "client", effectCostPay: "client",
     braveKeep: "client", braveKeepOrder: "generic", braveBattleContinue: "generic",

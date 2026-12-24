@@ -41,8 +41,8 @@ console.log("=== BS02-022 魔界侯爵コキュートス e1：自分のリフレ
     assert(s.pendingChoice?.candidates.length === 2, "候補は相手の2体")
 
     console.log("=== viewFor：相手視点ではcandidates/promptがマスクされる ===")
-    const viewP1 = viewFor(s, "p1")
-    const viewP2 = viewFor(s, "p2")
+    const viewP1 = viewFor(s, { kind: "player", pid: "p1" })
+    const viewP2 = viewFor(s, { kind: "player", pid: "p2" })
     assert((viewP1.pendingChoice?.candidates.length ?? 0) === 2, "自分視点では候補が見える")
     assert((viewP2.pendingChoice?.candidates.length ?? 0) === 0, "相手視点では候補が空配列にマスクされる")
     assert(viewP2.pendingChoice?.prompt === "相手が対象を選択中…", "相手視点ではpromptがマスクされる")

@@ -8,6 +8,7 @@ import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
 import { COLOR_HEX, VfxMode, activeCutinTimer } from "./common"
 import { clearActiveCenterCutin, ensureLayers } from "./queue"
+import { sideWord } from "../spectate"
 
 // 2. マジック使用演出（メイン / フラッシュ別の幾何学魔法陣＆カード詠唱）
 // ---------------------------------------------------------------------------
@@ -86,7 +87,7 @@ export function playMagicCastVfx(
 
     const sideBadge = document.createElement("span")
     sideBadge.className = "pc-vfx-side-badge"
-    sideBadge.textContent = isMine ? "あなたのマジック" : "相手のマジック"
+    sideBadge.textContent = `${sideWord(isMine, "あなた")}のマジック`
 
     const kindBadge = document.createElement("span")
     kindBadge.className = "pc-vfx-magic-kind"

@@ -31,7 +31,7 @@ function setupMain(seed: string, cardId: string) {
 console.log("=== GX 限定カードは UI(setBurstDenial) も サーバーも不可 ===")
 for (const cid of GX_CARDS) {
     const s = setupMain(`p1818-${cid}`, cid)
-    const view = viewFor(s, "p2")
+    const view = viewFor(s, { kind: "player", pid: "p2" })
     const uiDenial = setBurstDenial(view as never, "p2", 0)
     const validatorDenial = validateSetBurst(s, "p2", 0)
     const engineErr = handleAction(s, "p2", { type: "setBurst", handIndex: 0 })
@@ -43,7 +43,7 @@ for (const cid of GX_CARDS) {
 console.log("=== 通常のバーストカードは UI も サーバーも可 ===")
 {
     const s = setupMain("p1818-normal", NORMAL_BURST)
-    const view = viewFor(s, "p2")
+    const view = viewFor(s, { kind: "player", pid: "p2" })
     assert(setBurstDenial(view as never, "p2", 0) === null, "通常バースト: UI でセット可")
     assert(validateSetBurst(s, "p2", 0) === null, "通常バースト: validateSetBurst が null")
     assert(handleAction(s, "p2", { type: "setBurst", handIndex: 0 }) === null, "通常バースト: エンジン受理")
@@ -53,7 +53,7 @@ console.log("=== ターンに1回制限は UI も サーバーも不可 ===")
 {
     const s = setupMain("p1818-once", NORMAL_BURST)
     s.players.p2.burstSetThisTurn = true
-    const view = viewFor(s, "p2")
+    const view = viewFor(s, { kind: "player", pid: "p2" })
     assert(setBurstDenial(view as never, "p2", 0) !== null, "2回目: UI で不可")
     assert(handleAction(s, "p2", { type: "setBurst", handIndex: 0 }) !== null, "2回目: エンジン拒否")
 }
@@ -63,7 +63,7 @@ console.log("=== 対象がいないマジックは handUsageOptions で不可理
     const MAGIC_ID = "BS01-114" // バスタースピア（相手ネクサス1つを破壊）
     const s = setupMain("p1818-magic-target", MAGIC_ID)
     s.players.p1.field.nexuses = []
-    const vNoTarget = viewFor(s, "p2")
+    const vNoTarget = viewFor(s, { kind: "player", pid: "p2" })
     const optNoTarget = handUsageOptions(vNoTarget as never, "p2", 0).find((o) => o.kind === "magic")
     assert(optNoTarget !== undefined, "対象なしマジック: 選択肢が出る")
     assert(!optNoTarget!.usable && !optNoTarget!.usableField, "対象なしマジック: usable=false")
@@ -71,12 +71,12 @@ console.log("=== 対象がいないマジックは handUsageOptions で不可理
     assert(handleAction(structuredClone(s), "p2", { type: "castMagic", handIndex: 0, timing: optNoTarget!.timing }) !== null, "対象なしマジック: エンジンも拒否")
 
     // 相手の view には handUseDenials が漏れない（自分の手札情報を含まない）
-    const oppView = viewFor(s, "p1")
+    const oppView = viewFor(s, { kind: "player", pid: "p1" })
     assert(oppView.handUseDenials === undefined, "相手の view には handUseDenials が入らない")
 
     // 相手ネクサスを場に置くと使えるようになる
     s.players.p1.field.nexuses.push(createInstance("BS01-101", s.turn, 1))
-    const vWithTarget = viewFor(s, "p2")
+    const vWithTarget = viewFor(s, { kind: "player", pid: "p2" })
     const optWithTarget = handUsageOptions(vWithTarget as never, "p2", 0).find((o) => o.kind === "magic")
     assert(optWithTarget !== undefined && optWithTarget.usable, "対象ありマジック: usable=true になる")
     assert(optWithTarget!.denial === null, "対象ありマジック: denial が消える")
@@ -88,7 +88,7 @@ console.log("=== 【転召】候補がいないと不可理由つき、コスト
     const TENSHO_ID = "BS04-010"
     const s = setupMain("p1818-tensho", TENSHO_ID)
     s.players.p2.field.spirits = []
-    const vNoHost = viewFor(s, "p2")
+    const vNoHost = viewFor(s, { kind: "player", pid: "p2" })
     const optNoHost = handUsageOptions(vNoHost as never, "p2", 0).find((o) => o.kind === "summon")
     assert(optNoHost !== undefined && !optNoHost.usable && !optNoHost.usableField, "転召候補なし: usable=false")
     assert(typeof optNoHost!.denial === "string" && optNoHost!.denial.includes("転召"), "転召候補なし: 転召の理由がつく")
@@ -96,7 +96,7 @@ console.log("=== 【転召】候補がいないと不可理由つき、コスト
 
     // コスト5以上の自分スピリットを場に置くと召喚可能になる
     s.players.p2.field.spirits.push(createInstance(TENSHO_ID, s.turn, 2))
-    const vWithHost = viewFor(s, "p2")
+    const vWithHost = viewFor(s, { kind: "player", pid: "p2" })
     const optWithHost = handUsageOptions(vWithHost as never, "p2", 0).find((o) => o.kind === "summon")
     assert(optWithHost !== undefined && optWithHost.usable, "転召候補あり: usable=true になる")
     assert(optWithHost!.denial === null, "転召候補あり: denial が消える")
@@ -105,13 +105,13 @@ console.log("=== 【転召】候補がいないと不可理由つき、コスト
 console.log("=== 時の違い（自ターン不可・メインステップ不可）も handUsageOptions で理由つき不可 ===")
 {
     const sOwnTurn = setupMain("p1818-not-own-turn", "BS12-080")
-    const vOwnTurn = viewFor(sOwnTurn, "p2")
+    const vOwnTurn = viewFor(sOwnTurn, { kind: "player", pid: "p2" })
     const optOwnTurn = handUsageOptions(vOwnTurn as never, "p2", 0).find((o) => o.kind === "magic")
     assert(optOwnTurn !== undefined && !optOwnTurn.usable && !optOwnTurn.usableField, "BS12-080: 自分のターンは usable=false")
     assert(typeof optOwnTurn!.denial === "string" && optOwnTurn!.denial.includes("自分のターン"), "BS12-080: 自ターン不可の理由がつく")
 
     const sNotMain = setupMain("p1818-not-main", "BS02-097")
-    const vNotMain = viewFor(sNotMain, "p2")
+    const vNotMain = viewFor(sNotMain, { kind: "player", pid: "p2" })
     const optNotMain = handUsageOptions(vNotMain as never, "p2", 0).find((o) => o.kind === "magic")
     assert(optNotMain !== undefined && !optNotMain.usable && !optNotMain.usableField, "BS02-097: メインステップは usable=false")
     assert(typeof optNotMain!.denial === "string" && optNotMain!.denial.includes("メインステップ"), "BS02-097: メイン不可の理由がつく")
@@ -129,7 +129,7 @@ console.log("=== 解決待ち中（pendingChoice）は handUseDenials を出さ�
         action: { type: "noop" },
         selfInstanceId: null,
     }
-    const vPending = viewFor(s, "p2")
+    const vPending = viewFor(s, { kind: "player", pid: "p2" })
     assert(vPending.handUseDenials === undefined, "選択待ち中は handUseDenials を送らない")
 }
 

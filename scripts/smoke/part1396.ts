@@ -121,7 +121,7 @@ console.log("=== 1. 【影武者】基本・相手視点の秘匿・断り ===")
     assert(state.pendingChoice?.pid === "p2" && state.pendingChoice.kagemusha !== undefined, "p2 に【影武者】の確認が出ること")
 
     // 相手視点（p1）では kagemusha・options・skipLabel が見えず、手札や【影武者】の存在が漏れないこと
-    const oppView = viewFor(state, "p1").pendingChoice
+    const oppView = viewFor(state, { kind: "player", pid: "p1" }).pendingChoice
     assert(oppView !== null && oppView.kagemusha === undefined, "相手視点に kagemusha が渡らない")
     assert(oppView!.options === undefined && oppView!.skipLabel === undefined, "相手視点に options/skipLabel が渡らない")
     assert(!oppView!.prompt.includes("影武者") && !oppView!.prompt.includes("機巧武者"), "相手視点の文言に影武者やカード名が出ない")

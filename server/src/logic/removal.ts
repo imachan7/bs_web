@@ -99,6 +99,7 @@ import {
     timedPlayerRules,
     timedBattleContents,
     timedRecordsFor,
+    cardHasFamily,
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 
@@ -294,9 +295,29 @@ function enterDestroyWaiting(
         context.bpCompare !== true &&
         context.sourcePid !== undefined &&
         context.sourcePid !== ownerPid &&
-        hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid) =>
-            sourcePid === context!.sourcePid && globalConstraintWindowOpen(state, effect, sourcePid),
-        )
+        hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid) => {
+            if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
+            if (sourcePid !== context!.sourcePid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
+            const sf = effect.constraint.sourceFilter
+            if (!sf) return true
+            if (sf.kinds !== undefined) {
+                const types = [context!.sourceType, ...(context!.extraSourceTypes ?? [])]
+                if (!sf.kinds.some((k) => types.includes(k))) return false
+            }
+            if (sf.family !== undefined) {
+                const wanted = Array.isArray(sf.family) ? sf.family : [sf.family]
+                const srcInst = context!.sourceInstanceId !== undefined ? findInstanceAnywhere(state, context!.sourceInstanceId) : null
+                if (srcInst) {
+                    if (!wanted.some((f) => spiritHasFamily(state, sourcePid, srcInst, f))) return false
+                } else if (context!.sourceFamilies !== undefined) {
+                    if (!wanted.some((f) => context!.sourceFamilies!.includes(f))) return false
+                } else {
+                    const cardId = context!.sourceCardId ?? state.currentEffectSource?.cardId
+                    if (cardId === undefined || !wanted.some((f) => cardHasFamily(state, sourcePid, getCard(cardId), f))) return false
+                }
+            }
+            return true
+        })
     ) {
         context = { ...context, suppressOnDestroy: true as const, suppressOwnEffects: true as const }
     }

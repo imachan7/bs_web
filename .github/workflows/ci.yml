@@ -78,6 +78,12 @@ jobs:
           done
           PORT=3100 npx tsx scripts/e2e.ts
           kill $SERVER_PID
+          # 観戦（docs/design/SPECTATE.md）。決着後・無通信で切る時間を短くした別のサーバーで見る
+          PORT=3114 SPECTATE_RESULT_MS=1500 IDLE_DISCONNECT_MS=3000 npx tsx server/src/index.ts &
+          SPECTATE_PID=$!
+          for i in $(seq 1 30); do curl -fs http://localhost:3114/health > /dev/null && break; sleep 1; done
+          PORT=3114 npx tsx scripts/e2e-spectate.ts
+          kill $SPECTATE_PID
 
   parity:
     runs-on: ubuntu-latest

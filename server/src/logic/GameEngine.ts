@@ -165,7 +165,7 @@ import { doCastMagic } from "./magic/cast"
 import { effectActiveAtLevel } from "./EffectModules"
 import { doResolveChoice } from "./choice"
 import { payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
-import { payBlockSpiritCoreToVoidTolls } from "./blockSpiritCoreToVoidToll"
+import { payBlockSpiritCoreMoveTolls } from "./blockSpiritCoreMoveToll"
 import { payBlockHeavyExhaustTolls } from "./blockHeavyExhaustToll"
 import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -1515,7 +1515,7 @@ export function doBlock(state: GameState, pid: PlayerId, instanceId: string, pay
     }
     return payBlockHeavyExhaustTolls(state, pid, instanceId, 0, () =>
         payBlockSpiritCoreTolls(state, pid, instanceId, 0, () =>
-            payBlockSpiritCoreToVoidTolls(state, pid, instanceId, 0, () => payBlockDestroyTolls(state, pid, instanceId, 0)),
+            payBlockSpiritCoreMoveTolls(state, pid, instanceId, 0, () => payBlockDestroyTolls(state, pid, instanceId, 0)),
         ),
     )
 }
@@ -1806,7 +1806,7 @@ export function finishBlockDeclaration(
         for (const c of costAttacker && !forced ? timedContentsOn(state, costAttacker) : []) {
             if (c.type !== "blockCost") continue
             const blockerPlayer = state.players[pid]
-            if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid") continue // 宣言の続きで先に払い済み
+            if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid" || c.cost === "spiritCoreToTrash") continue // 宣言の続きで先に払い済み
             if (c.cost === "reserveCoreToTrash") {
                 moveReserveToTrash(blockerPlayer, c.count)
                 log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)

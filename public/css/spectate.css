@@ -1,0 +1,83 @@
+/* 対戦中の卓の観戦（docs/design/SPECTATE.md） */
+
+#spectate-offer { margin: 8px 0 0; font-size: 13px; color: var(--warning); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#spectate-offer > button { width: auto; min-height: 44px; }
+
+/* ---- 観戦している人の画面 ---- */
+#hand > .card.hand-back { background: url("/imgs/card-back.jpg") center / cover no-repeat; }
+/* 「○○の勝利」は名前の長さぶん伸びるので折り返す（「勝利」「敗北」の大きさは変えない） */
+#game.spectating ~ #result-overlay #result-message { max-width: 92vw; font-size: clamp(24px, 7vw, 42px); text-align: center; overflow-wrap: anywhere; }
+/* 対戦者の名前が入って長くなるので、タブを狭い画面でもはみ出させない */
+#game.spectating .trash-tabs { min-width: 0; flex-wrap: wrap; }
+#game.spectating .trash-tabs > button { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- 対戦している人の画面：相手の情報の行の空きに置く「観戦 N人・手札 …」 ---- */
+#spectators-badge {
+    display: inline-flex;
+    flex: none;
+    align-self: flex-start;
+    align-items: center;
+    box-sizing: border-box;
+    height: 18px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid #6b7280;
+    border-radius: 4px;
+    background: #1b2027;
+    color: #e5e7eb;
+    font-size: 11px;
+    line-height: 1.2;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: none;
+    cursor: pointer;
+}
+#spectators-badge > span + span::before { content: "・"; }
+#spectators-badge.asking { border-color: #f5c542; color: #ffe08a; animation: spectators-ask 1.4s ease-in-out infinite; }
+@keyframes spectators-ask {
+    50% { background: #5a4510; color: #fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #spectators-badge.asking { animation: none; background: #5a4510; }
+}
+
+#spectators-menu {
+    position: fixed;
+    /* オープンの欄・通知より手前、≡ メニュー（300）より奥 */
+    z-index: 250;
+    display: flex;
+    gap: 8px;
+    padding: 8px;
+    background: #1b2027;
+    border: 1px solid #f5c542;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+#spectators-menu > button { width: auto; min-width: 88px; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid #6b7280; border-radius: 6px; background: #2b323c; color: #fff; font-size: 14px; font-weight: 700; }
+
+@media (max-width: 768px) {
+    #action-buttons > .spectate-btn { min-height: 44px; }
+
+    /* 情報の行の右の空きに2行で置く。名前・手札の枚数は残りの幅に収める */
+    #opp-info:has(> #spectators-badge) { padding-right: 98px; box-sizing: border-box; overflow: visible; clip-path: inset(-8px 0); }
+    #spectators-badge {
+        position: absolute;
+        right: 0;
+        top: 3px;
+        bottom: 3px;
+        width: 94px;
+        height: auto;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0 2px;
+        font-size: 10px;
+    }
+    #spectators-badge > span + span::before { content: none; }
+    /* 見た目は行に収め、押せる高さだけ44pxにする */
+    #spectators-badge::before { content: ""; position: absolute; inset: -11px 0; }
+}
+
+/* 効果の通知・オープンの欄・破棄の欄は、出ている間だけ相手の情報の行に重なる。重なっている間は引っ込め、消えたらまた出す */
+@media (max-width: 768px) {
+    body:has(#reveal-panel, #mill-panel, #effect-notice-stack .notice-card, #event-layer > *) #spectators-badge { visibility: hidden; }
+}

@@ -92,6 +92,7 @@ export interface TargetFilter {
     isMaxLevel?: true // 現在のLvがそのカードの最高Lv以上（「最高Lvの〜」。BSC25-032 双頭魔神。Q20944）
     maxCostLastMagic?: true // 直前に使ったマジック（GameState.lastMagicUsed）の**印刷コスト（軽減前）**以下。記録が無ければ対象なし（P033・P076。2026-10-31 ユーザー確認）
     maxCostAsSelf?: true // self と同じかそれ以下のコスト（sameCostAsSelfの以下版）。normalizeFilter が cost 軸（max）へ解決する。self がいなければ対象なし（BS10-X06天蠍神騎スコル・スピア＝「このスピリットのコスト以下の相手」）
+    maxCostAsSelfIgnoringBraves?: true // ブレイヴのコストを無視して self のコスト以下（normalizeFilter が costIgnoringBraves: { max } へ解決。self 側は合体ブレイヴ込みの今のコスト＝CB02-052-2）
     lowerBpThanSelf?: true // self の実効BPより低い（同じBPは含まない。BS26-008 皇帝龍カイゼルドラゴン【合体時】Lv2：「このスピリットよりBPの低い」）。matchesTarget が selfInstanceId の個体の実効BPと比べる（self が場に無ければ対象なし）
     battleOpponentMatches?: TargetFilter // いまのバトルでこの個体の相手側（アタッカーならブロッカー、ブロッカーならアタッカー）が絞り込みに合う（BS26-019 プロキワン：「アルティメットとバトルしている自分のスピリット」）。相手側の判定は matchesTarget の再帰で行う
     notHasTrigger?: TriggerEvent // hasTrigger の否定。指定トリガーの誘発効果を現在のレベルで持たないもの（BS26-X08 宝瓶星鎧ブレイヴアクエリアス：『このブレイヴの召喚時』効果を持たないブレイヴ）
@@ -152,4 +153,5 @@ export interface TargetFilter {
     highestLevel?: true // 候補の中で現在Lvが最も高いものだけ（同Lvが複数なら対象選択で使い側が選ぶ。exhaust の相手側プールで解決）
     highestCost?: true // 候補の中でコスト（合体・増減込み）が最も高いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F26・BS35-X06-3）
     lowestCost?: true // 候補の中でコスト（合体・増減込み）が最も低いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F19・BS38-059-1）
+    highestCores?: true // 候補の中でコア数が最も多い個体だけに絞る（anySide:true と併用時は両陣営合算の最大。CB02-036-2 Q12947・Q12948）
 }
