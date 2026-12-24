@@ -1,6 +1,7 @@
 // smoke パート1939（BS43 u10：欄を足すだけの15枚＋全13部品・必須5場面・対話選択再開）
 import {
     act,
+    applyDeclaredBursts,
     assert,
     createGame,
     createInstance,
@@ -37,11 +38,9 @@ const AMON = "BS43-RV008" // 冥将アマイモン
 const RED_SP1 = "BS01-002" // ロクケラトプス（コスト1・赤・BP1000）
 const RED_SP4 = "BS01-013" // タウロスナイト（コスト4・赤・BP3000/5000/7000）
 const RED_NEXUS = "BS01-101" // 燃えさかる戦場（コスト3・赤ネクサス）
-const BLUE_SP1 = "BS01-076" // ガブル・シャック相当の青低コスト → 確認して使う
-const BLUE_SP3 = "BS01-081" // 青コスト3スピリット
+const BLUE_SP3 = "BS03-079" // 作戦参謀フォクシン（コスト3・青）
 const YELLOW_SP2 = "BS01-058" // 黄スピリット
-const PURPLE_SP2 = "BS01-031" // 紫スピリット
-const MAGIC_FLASH = "BS01-119" // フレイムダンス相当のフラッシュマジック → 確認して使う
+const MAGIC_FLASH = "BS01-119" // バーストファイア（赤フラッシュマジック・コスト4）
 const ORICHALCON = "BS08-X34" // 神造巨兵オリハルコン・ゴレム（コスト7・青）
 const SHIN_SIEGFRIED = "BS40-X01" // 煌龍皇シン・ジークフリード（赤・古竜・煌臨）
 const SPHINX = "BS41-RV010" // 神帝獣スフィン・クロス（虚神・煌臨：コスト6以上＆Lv3）
@@ -57,6 +56,7 @@ console.log("=== 前提: 15枚と補助カードの機械確認 ===")
     for (const id of ids) {
         assert(getCard(id).effects.length > 0, `${id} に効果がある`)
     }
+    assert(getCard(BLUE_SP3).colors.includes("blue") && getCard(BLUE_SP3).cost === 3, "作戦参謀フォクシンは青コスト3")
     assert(getCard(ORICHALCON).name === "神造巨兵オリハルコン・ゴレム", "オリハルコン")
     assert(getCard(SHIN_SIEGFRIED).name.includes("ジークフリード") && getCard(SHIN_SIEGFRIED).colors.includes("red"), "シン・ジークフリード")
     assert(getCard(SPHINX).family.includes("虚神"), "スフィン・クロスは虚神")
@@ -70,6 +70,7 @@ function game(seed: string, interactive = false): GameState {
     runTurnStart(s)
     s.turn = 3
     s.turnPlayer = "p1"
+    s.priorityPlayer = "p1"
     s.phase = "main"
     s.players.p1.reserve = 12
     s.players.p2.reserve = 12
@@ -93,17 +94,28 @@ function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0) {
     return inst
 }
 
-function setAttackFlash(s: GameState, turnPid: PlayerId, flashPid: PlayerId = turnPid) {
+function totalCores(s: GameState, pid: PlayerId): number {
+    const p = s.players[pid]
+    return (
+        p.life +
+        p.reserve +
+        p.trashCores +
+        p.field.spirits.reduce((sum, sp) => sum + sp.cores, 0) +
+        p.field.nexuses.reduce((sum, nx) => sum + nx.cores, 0) +
+        p.field.combinedBraves.reduce((sum, b) => sum + b.cores, 0)
+    )
+}
+
+function setAttackFlash(s: GameState, turnPid: PlayerId, flashPid: PlayerId = turnPid, attackerInstanceId?: string) {
     s.turnPlayer = turnPid
+    s.priorityPlayer = flashPid
     s.phase = "attack"
     s.isFlashTiming = true
-    s.flashTurn = flashPid
+    s.flashCount = 0
     s.battle = {
-        attackerInstanceId: s.players[turnPid].field.spirits[0]?.instanceId ?? "dummy",
-        attackerPlayerId: turnPid,
-        step: "flashBeforeBlock",
-        flashTurn: flashPid,
-        passedFlash: { p1: false, p2: false },
+        attackerInstanceId: attackerInstanceId ?? s.players[turnPid].field.spirits[0]?.instanceId ?? "dummy",
+        blockerInstanceId: null,
+        directed: false,
     }
 }
 
@@ -138,6 +150,29 @@ console.log("=== 1. SD42-008 & BS43-X06: 相手による消滅/破壊時の無�
     const victim4 = put(sOppDest, "p1", RED_SP1, 1)
     resolveAction(sOppDest, "p2", null, { type: "sequence", actions: [{ type: "destroy", count: 1 }, { type: "settleDerived" }] }, "相手破壊", undefined, "spirit", victim4.instanceId)
     assert(sOppDest.players.p1.field.spirits.some((sp) => sp.cardId === KABUTO), "SD42-008: 相手の効果による破壊で手札から無償召喚された")
+
+    // BP比べで相手に破壊されたとき：SD42-008 は出ず、BS43-X06 は出る
+    const sBpKabuto = game("1939-sd42-bp")
+    sBpKabuto.phase = "attack"
+    sBpKabuto.players.p1.hand = [KABUTO]
+    const atkRed = put(sBpKabuto, "p1", RED_SP1, 1) // BP1000
+    const blkHigh = put(sBpKabuto, "p2", RED_SP4, 1) // BP3000
+    assert(act(sBpKabuto, "p1", { type: "attack", instanceId: atkRed.instanceId }) === null, "BP負けテスト: アタック")
+    assert(act(sBpKabuto, "p2", { type: "pass" }) === null && act(sBpKabuto, "p1", { type: "pass" }) === null, "flash前")
+    assert(act(sBpKabuto, "p2", { type: "block", instanceId: blkHigh.instanceId }) === null, "ブロック")
+    assert(act(sBpKabuto, "p2", { type: "pass" }) === null && act(sBpKabuto, "p1", { type: "pass" }) === null, "BP解決")
+    assert(!sBpKabuto.players.p1.field.spirits.some((sp) => sp.cardId === KABUTO) && sBpKabuto.players.p1.hand.includes(KABUTO), "SD42-008: BP比べによる破壊では召喚されない")
+
+    const sBpWalrus = game("1939-x06-bp")
+    sBpWalrus.phase = "attack"
+    sBpWalrus.players.p1.tegamoto = [WALRUS]
+    const atkBlue = put(sBpWalrus, "p1", BLUE_SP3, 1) // 青 BP2000
+    const blkBig = put(sBpWalrus, "p2", RED_SP4, 3) // BP5000
+    assert(act(sBpWalrus, "p1", { type: "attack", instanceId: atkBlue.instanceId }) === null, "X06 BP負けテスト: アタック")
+    assert(act(sBpWalrus, "p2", { type: "pass" }) === null && act(sBpWalrus, "p1", { type: "pass" }) === null, "flash前")
+    assert(act(sBpWalrus, "p2", { type: "block", instanceId: blkBig.instanceId }) === null, "ブロック")
+    assert(act(sBpWalrus, "p2", { type: "pass" }) === null && act(sBpWalrus, "p1", { type: "pass" }) === null, "BP解決")
+    assert(sBpWalrus.players.p1.field.spirits.some((sp) => sp.cardId === WALRUS) && sBpWalrus.players.p1.tegamoto.length === 0, "BS43-X06: BP比べによる破壊でも手元から無償召喚される")
 
     // SD42-008-e2: Lv2-3 アタック時（1ドロー＋BP5000以下破壊）。Lv1では出ない
     const sAtk1 = game("1939-sd42-atk1")
@@ -192,7 +227,7 @@ console.log("=== 1. SD42-008 & BS43-X06: 相手による消滅/破壊時の無�
     setAttackFlash(sAccel, "p1", "p1")
     assert(act(sAccel, "p1", { type: "useHandAbility", handIndex: 0, effectId: "BS43-X06-e2" }) === null, "BS43-X06-e2: アクセル使用")
     assert(sAccel.players.p1.tegamoto.includes(WALRUS), "BS43-X06-e2: アクセル後に手元へ置かれる")
-    assert(sAccel.players.p2.field.spirits.length === 1 && sAccel.players.p2.field.spirits[0].cardId === RED_SP4, "BS43-X06-e2: コスト3以下すべてとコスト5以上1体を破壊しコスト4が残る")
+    assert(sAccel.players.p2.field.spirits.length === 1 && sAccel.players.p2.field.spirits[0]?.cardId === RED_SP4, "BS43-X06-e2: コスト3以下すべてとコスト5以上1体を破壊しコスト4が残る")
 
     // BS43-X06-e3: Lv2アタック時バースト確認→スピリット/マジックなら破棄、ネクサスなら残る
     const sBurstSp = game("1939-x06-burst-sp")
@@ -237,9 +272,11 @@ console.log("=== 3. BS43-RV025: costMod replace / 神銃2つ合体 / 合体ス�
 {
     const s = game("1939-rv025")
     const avr = put(s, "p1", AVRIEL, 2) // Lv2 (cost 5, yellow symbol 1)
-    // e1: 手札のブレイヴ（コスト4・緑3軽減）がコスト2[黄]になる→黄シンボル1で実効コスト1
+    // e1: 自分の手札のブレイヴ（コスト4・緑3軽減）がコスト2[黄]になる→黄シンボル1で実効コスト1
+    // 相手の手札のブレイヴは変わらない
     const braveCard = getCard(SHINJU_BRAVE)
-    assert(effectiveCost(s, "p1", braveCard, true) === 1, "BS43-RV025-e1: 手札ブレイヴがコスト2[黄]になり黄1軽減で実効コスト1")
+    assert(effectiveCost(s, "p1", braveCard, true) === 1, "BS43-RV025-e1: 自分の手札ブレイヴがコスト2[黄]になり黄1軽減で実効コスト1")
+    assert(effectiveCost(s, "p2", braveCard, true) === braveCard.cost, "BS43-RV025-e1: 相手の手札ブレイヴのコストは変わらない")
     assert(effectiveCost(s, "p1", getCard(RED_SP4), true) === 4, "BS43-RV025-e1: スピリットカードには効かない")
 
     // e2: 《煌臨》持ちスピリットに神銃ブレイヴを2つ合体できる（非煌臨には不可）
@@ -255,14 +292,21 @@ console.log("=== 3. BS43-RV025: costMod replace / 神銃2つ合体 / 合体ス�
     attachBrave(s, "p1", nonKHost, b3)
     assert(!canCombineBraveCount(s, "p1", nonKHost, SHINJU_BRAVE), "BS43-RV025-e2: 非煌臨スピリットは2つ目合体不可")
 
-    // e3: 合体中のBS43-RV025(Lv2)がいるときに自分の合体スピリットがアタック→そのコスト以下の相手スピリットをデッキ下へ
+    // e3: 合体中のBS43-RV025(Lv2, コスト5+4=9)がいるときに、別の合体スピリット(コスト1+4=5)がアタック
+    // → アタックしたスピリットのコスト5以下の相手スピリットだけをデッキ下へ（コスト7は戻らない）
     const bAvr = put(s, "p1", SHINJU_BRAVE, 1)
     attachBrave(s, "p1", avr, bAvr)
-    const oppLow = put(s, "p2", RED_SP4, 1) // コスト4 <= 合体スピリット(コスト5+4+4=13)
+    const otherCombined = put(s, "p1", RED_SP1, 1) // コスト1
+    const bOther = put(s, "p1", SHINJU_BRAVE, 1) // コスト4 → 合計コスト5
+    attachBrave(s, "p1", otherCombined, bOther)
+    const oppCost7 = put(s, "p2", ORICHALCON, 1) // コスト7（アヴリエル9以下だがアタックした5超なので対象外）
+    const oppCost4 = put(s, "p2", RED_SP4, 1) // コスト4 <= 5（対象）
     s.phase = "attack"
-    assert(act(s, "p1", { type: "attack", instanceId: kHost.instanceId }) === null, "合体スピリットがアタック")
-    assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === oppLow.instanceId), "BS43-RV025-e3: 相手スピリットがデッキ下へ戻った")
+    assert(act(s, "p1", { type: "attack", instanceId: otherCombined.instanceId }) === null, "別合体スピリットがアタック")
+    assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === oppCost7.instanceId), "BS43-RV025-e3: アタックしたスピリットのコスト(5)を超えるコスト7は戻らない")
+    assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === oppCost4.instanceId), "BS43-RV025-e3: コスト5以下の相手スピリットがデッキ下へ戻った")
     assert(s.players.p2.deck[s.players.p2.deck.length - 1] === RED_SP4, "BS43-RV025-e3: デッキの一番下にある")
+    assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === otherCombined.instanceId), "BS43-RV025-e3: アタックした自分のスピリット自身は戻らない")
 }
 
 // =========================================================================
@@ -309,12 +353,12 @@ console.log("=== 5. BS43-054: 手札《煌臨》＋召喚/煌臨時＋煌臨中�
     assert(s.players.p1.hand.includes(RED_SP1), "BS43-054-e3: 天霊に煌臨したのでトラッシュからスピリット回収")
 
     // e4: 煌臨中・Lv2アタック中ならマジック1枚無償（2枚目は通常コスト、非煌臨やLv1では無償にならない）
-    s.battle = { attackerInstanceId: host.instanceId, attackerPlayerId: "p1", step: "flashBeforeBlock", flashTurn: "p1", passedFlash: { p1: false, p2: false } }
-    s.isFlashTiming = true
-    s.flashTurn = "p1"
+    setAttackFlash(s, "p1", "p1", host.instanceId)
     assert(hasMagicFreeGrant(s, "p1", getCard(MAGIC_FLASH)), "BS43-054-e4: 煌臨中Lv2アタック中でマジック無償")
     const rBefore = s.players.p1.reserve
-    assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "1枚目を無償使用")
+    const magicIdx = s.players.p1.hand.indexOf(MAGIC_FLASH)
+    assert(magicIdx >= 0, "手札にマジックがある")
+    assert(act(s, "p1", { type: "castMagic", handIndex: magicIdx, timing: "flash" }) === null, "1枚目を無償使用")
     assert(s.players.p1.reserve === rBefore, "コスト0で支払われた")
     assert(!hasMagicFreeGrant(s, "p1", getCard(MAGIC_FLASH)), "BS43-054-e4: 同じバトル2枚目は無償にならない")
 
@@ -324,10 +368,9 @@ console.log("=== 5. BS43-054: 手札《煌臨》＋召喚/煌臨時＋煌臨中�
     put(sRaw, "p2", RED_SP4, 1)
     assert(act(sRaw, "p1", { type: "summon", handIndex: 0 }) === null, "素召喚")
     assert(sRaw.players.p2.field.spirits.length === 0, "BS43-054-e2: 召喚時バウンス")
-    const rawPlu = sRaw.players.p1.field.spirits[0]
+    const rawPlu = sRaw.players.p1.field.spirits[0]!
     rawPlu.cores = 2 // Lv2
-    sRaw.phase = "attack"
-    sRaw.battle = { attackerInstanceId: rawPlu.instanceId, attackerPlayerId: "p1", step: "flashBeforeBlock", flashTurn: "p1", passedFlash: { p1: false, p2: false } }
+    setAttackFlash(sRaw, "p1", "p1", rawPlu.instanceId)
     assert(!hasMagicFreeGrant(sRaw, "p1", getCard(MAGIC_FLASH)), "BS43-054-e4: 非煌臨では無償にならない")
 }
 
@@ -349,11 +392,12 @@ console.log("=== 6. BS43-RVX03 & BS43-RVXX01: 煌臨＋個体ごとゲーム1回
     assert(s.players.p2.hand.length === 1, "BS43-RVX03-e2: 魔界七将に煌臨したので2枚破棄")
 
     // Lv2アタック時→ボイドへ1コア
-    s.battle = undefined
+    s.battle = null
+    s.isFlashTiming = false
     const opp2 = put(s, "p2", ULT_RED, 3)
-    const voidBefore = s.voidCores
+    const oppCoresBefore = totalCores(s, "p2")
     assert(act(s, "p1", { type: "attack", instanceId: host.instanceId }) === null, "Lv2アタック")
-    assert(s.voidCores === voidBefore + 1, "BS43-RVX03-e3: 相手のスピリット/アルティメットから1コアをボイドへ")
+    assert(totalCores(s, "p2") === oppCoresBefore - 1, "BS43-RVX03-e3: 相手のスピリット/アルティメットから1コアをボイドへ")
     assert(opp1.cores + opp2.cores === 3, "合計1コア減った")
 
     // BS43-RVXX01: ヴルム星竜コスト6以上へ煌臨→トラッシュ全コア回収＋ライフ5に回復
@@ -372,40 +416,46 @@ console.log("=== 6. BS43-RVX03 & BS43-RVXX01: 煌臨＋個体ごとゲーム1回
     assert(sNova.players.p1.life === 5, "BS43-RVXX01-e2: ヴルムに煌臨したのでライフが5になった")
 
     // 必須場面#6: 対話選択でモード2（お互い手札/手元全破棄）を選ぶ→同一個体にさらに《煌臨》しても2回目は選べない／別個体は選べる
-    sNova.battle = undefined
+    sNova.battle = null
+    sNova.isFlashTiming = false
     assert(act(sNova, "p1", { type: "attack", instanceId: wurmHost.instanceId }) === null, "1回目アタック（選択待ちになる）")
     assert(sNova.pendingChoice?.kind === "option" && sNova.pendingChoice.options?.length === 2, "BS43-RVXX01-e3: 対話選択で2モード提示")
-    assert(act(sNova, "p1", { type: "chooseTarget", optionIndex: 1 }) === null, "モード2（手札/手元全破棄）を選択")
+    assert(act(sNova, "p1", { type: "resolveChoice", option: sNova.pendingChoice!.options![1]! }) === null, "モード2（手札/手元全破棄）を選択")
     assert(sNova.players.p1.hand.length === 0 && sNova.players.p1.tegamoto.length === 0, "自分の手札/手元がすべて破棄された")
     assert(sNova.players.p2.hand.length === 0 && sNova.players.p2.tegamoto.length === 0, "相手の手札/手元がすべて破棄された")
 
     // 同じ個体に別ノヴァを《煌臨》し直しても、ゲームに1回が引き継がれてモード2は出ない
     wurmHost.isRested = false
     sNova.players.p1.hand = [NOVA, RED_SP1]
-    sNova.players.p1.soulCoreLoc = { zone: "reserve" }
+    sNova.players.p1.soulCore = { zone: "reserve" }
     sNova.players.p1.reserve = 5
     setAttackFlash(sNova, "p1", "p1")
     assert(handleAction(sNova, "p1", { type: "kourin", handIndex: 0, targetInstanceId: wurmHost.instanceId }) === null, "同一個体に2枚目のノヴァを煌臨")
-    sNova.battle = undefined
+    sNova.battle = null
+    sNova.isFlashTiming = false
     put(sNova, "p2", RED_SP1, 1)
     assert(act(sNova, "p1", { type: "attack", instanceId: wurmHost.instanceId }) === null, "同一個体で2回目アタック")
     // モード2が消えてモード1だけになる（自動でモード1が走るか、選択肢にモード2がない）
     if (sNova.pendingChoice?.kind === "option") {
         assert(sNova.pendingChoice.options?.length === 1, "同一個体はモード2を選べない")
-        assert(act(sNova, "p1", { type: "chooseTarget", optionIndex: 0 }) === null, "モード1を選択")
+        assert(act(sNova, "p1", { type: "resolveChoice", option: sNova.pendingChoice.options![0]! }) === null, "モード1を選択")
+    }
+    if (sNova.pendingChoice?.kind === "target") {
+        assert(act(sNova, "p1", { type: "resolveChoice" }) === null, "破壊対象スキップ")
     }
     assert(sNova.players.p1.hand.includes(RED_SP1), "同一個体ではモード2は使えないので手札が残る")
 
     // 別個体のノヴァならモード2を使える
     const otherHost = put(sNova, "p1", DARKWURM, 3)
     sNova.players.p1.hand = [NOVA, RED_SP1]
-    sNova.players.p1.soulCoreLoc = { zone: "reserve" }
+    sNova.players.p1.soulCore = { zone: "reserve" }
     setAttackFlash(sNova, "p1", "p1")
     assert(handleAction(sNova, "p1", { type: "kourin", handIndex: 0, targetInstanceId: otherHost.instanceId }) === null, "別個体にノヴァ煌臨")
-    sNova.battle = undefined
+    sNova.battle = null
+    sNova.isFlashTiming = false
     assert(act(sNova, "p1", { type: "attack", instanceId: otherHost.instanceId }) === null, "別個体でアタック")
     assert(sNova.pendingChoice?.kind === "option" && sNova.pendingChoice.options?.length === 2, "別個体ではモード2も提示される")
-    assert(act(sNova, "p1", { type: "chooseTarget", optionIndex: 1 }) === null, "別個体でモード2を実行")
+    assert(act(sNova, "p1", { type: "resolveChoice", option: sNova.pendingChoice!.options![1]! }) === null, "別個体でモード2を実行")
     assert(sNova.players.p1.hand.length === 0, "別個体では手札全破棄が実行された")
 }
 
@@ -421,7 +471,8 @@ console.log("=== 7. BS43-RVX04: Sバースト＋アタック時BP勝ちでスピ
     put(s, "p2", RED_SP1, 1, false) // 疲労させる→破壊
     put(s, "p2", RED_SP4, 1, true) // すでに疲労→破壊
     const resBefore = s.players.p1.reserve
-    resolveAction(s, "p2", null, { type: "removeCores", from: ["life"], to: "reserve", count: 1 }, "ライフ減")
+    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "lifeCrush", dest: "reserve", count: 1 }, { type: "settleDerived" }] }, "ライフ減")
+    applyDeclaredBursts(s)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === DESTAUROS), "BS43-RVX04-e1: ライフ3以下でバーストから無償召喚")
     assert(s.players.p2.field.spirits.length === 0, "BS43-RVX04-e1: 疲労状態の相手スピリットすべてを破壊")
     assert(s.players.p1.reserve >= resBefore + 1, "BS43-RVX04-e1: 破壊数ぶんコアがリザーブに増えた（召喚コア1個ぶん消費後+1）")
@@ -433,16 +484,16 @@ console.log("=== 7. BS43-RVX04: Sバースト＋アタック時BP勝ちでスピ
     const blocker = put(sWin, "p2", RED_SP1, 1) // BP1000
     const bystander = put(sWin, "p2", RED_SP4, 3)
     sWin.players.p2.life = 5
-    const vBefore = sWin.voidCores
+    const oppCoresBefore = totalCores(sWin, "p2")
     assert(act(sWin, "p1", { type: "attack", instanceId: dest.instanceId }) === null, "アタック")
-    assert(act(sWin, "p1", { type: "passFlash" }) === null, "flash1")
-    assert(act(sWin, "p2", { type: "passFlash" }) === null, "flash2")
+    assert(act(sWin, "p2", { type: "pass" }) === null, "flash1")
+    assert(act(sWin, "p1", { type: "pass" }) === null, "flash2")
     assert(act(sWin, "p2", { type: "block", instanceId: blocker.instanceId }) === null, "ブロック")
-    assert(act(sWin, "p2", { type: "passFlash" }) === null, "flash3")
-    assert(act(sWin, "p1", { type: "passFlash" }) === null, "flash4（バトル解決）")
+    assert(act(sWin, "p2", { type: "pass" }) === null, "flash3")
+    assert(act(sWin, "p1", { type: "pass" }) === null, "flash4（バトル解決）")
     assert(bystander.cores === 1, "BS43-RVX04-e2: 相手スピリットから2コア除去")
     assert(sWin.players.p2.life === 3, "BS43-RVX04-e2: 相手ライフから2コア除去")
-    assert(sWin.voidCores === vBefore + 4, "BS43-RVX04-e2: 合計4コアがボイドへ")
+    assert(totalCores(sWin, "p2") === oppCoresBefore - 4, "BS43-RVX04-e2: 合計4コアがボイドへ")
 }
 
 // =========================================================================
@@ -462,18 +513,18 @@ console.log("=== 8. BS43-078: ジークフリード煌臨で同色S/U/N破壊＋
     assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId }) === null, "シン・ジークフリードを煌臨")
     // 対話選択で赤アルティメットと赤ネクサスの2つが候補（青スピリットは含まれない）
     assert(s.pendingChoice !== null, "BS43-078-e1: 対話選択待ちになる")
-    assert(s.pendingChoice.validTargetIds?.includes(oppUltRed.instanceId) && s.pendingChoice.validTargetIds?.includes(oppNxRed.instanceId), "赤アルティメットと赤ネクサスが候補")
-    assert(!s.pendingChoice.validTargetIds?.includes(oppBlue.instanceId), "別色の青スピリットは候補外")
-    assert(act(s, "p1", { type: "chooseTarget", targetInstanceId: oppUltRed.instanceId }) === null, "赤アルティメットを破壊選択")
+    assert(s.pendingChoice!.candidates.includes(oppUltRed.instanceId) && s.pendingChoice!.candidates.includes(oppNxRed.instanceId), "赤アルティメットと赤ネクサスが候補")
+    assert(!s.pendingChoice!.candidates.includes(oppBlue.instanceId), "別色の青スピリットは候補外")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: oppUltRed.instanceId }) === null, "赤アルティメットを破壊選択")
     assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === oppUltRed.instanceId), "赤アルティメットが破壊された")
     assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === oppBlue.instanceId), "青スピリットは無傷")
 
     // e2: 古竜がいるときに相手破壊→疲労状態で残る（Lv1では残らない）
-    resolveAction(s, "p2", null, { type: "destroy", nexus: "only", count: 1 }, "相手ネクサス破壊", undefined, undefined, nx.instanceId)
+    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "destroy", nexus: "only", count: 1 }, { type: "settleDerived" }] }, "相手ネクサス破壊", undefined, "spirit", nx.instanceId)
     assert(s.players.p1.field.nexuses.some((n) => n.instanceId === nx.instanceId) && nx.isRested, "BS43-078-e2: 古竜がいるのでLv2で疲労状態で残った")
     nx.cores = 0 // Lv1
     nx.isRested = false
-    resolveAction(s, "p2", null, { type: "destroy", nexus: "only", count: 1 }, "相手ネクサス破壊2", undefined, undefined, nx.instanceId)
+    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "destroy", nexus: "only", count: 1 }, { type: "settleDerived" }] }, "相手ネクサス破壊2", undefined, "spirit", nx.instanceId)
     assert(!s.players.p1.field.nexuses.some((n) => n.instanceId === nx.instanceId), "BS43-078-e2: Lv1では残らない")
 }
 
@@ -484,6 +535,7 @@ console.log("=== 9. BS43-060: 最もコストの高い相手スピリットの�
 {
     const s = game("1939-060")
     s.turnPlayer = "p2"
+    s.priorityPlayer = "p2"
     s.phase = "attack"
     put(s, "p1", HYDRAMAN, 1) // Lv1
     s.players.p1.life = 10
@@ -494,17 +546,17 @@ console.log("=== 9. BS43-060: 最もコストの高い相手スピリットの�
 
     // 同率最高コスト1体目のアタック→1点しか減らない
     assert(act(s, "p2", { type: "attack", instanceId: top1.instanceId }) === null, "最高コスト1体目アタック")
-    assert(act(s, "p2", { type: "passFlash" }) === null && act(s, "p1", { type: "passFlash" }) === null && act(s, "p1", { type: "passBlock" }) === null, "ライフで受ける1")
+    assert(act(s, "p1", { type: "pass" }) === null && act(s, "p2", { type: "pass" }) === null && act(s, "p1", { type: "takeLife" }) === null, "ライフで受ける1")
     assert(s.players.p1.life === 9, "BS43-060-e1: 同率最高コスト1体目は1点しか減らない")
 
     // 同率最高コスト2体目のアタック→こちらも1点しか減らない
     assert(act(s, "p2", { type: "attack", instanceId: top2.instanceId }) === null, "最高コスト2体目アタック")
-    assert(act(s, "p2", { type: "passFlash" }) === null && act(s, "p1", { type: "passFlash" }) === null && act(s, "p1", { type: "passBlock" }) === null, "ライフで受ける2")
+    assert(act(s, "p1", { type: "pass" }) === null && act(s, "p2", { type: "pass" }) === null && act(s, "p1", { type: "takeLife" }) === null, "ライフで受ける2")
     assert(s.players.p1.life === 8, "BS43-060-e1: 同率最高コスト2体目も1点しか減らない")
 
     // 最高コスト未満（コスト8）のアタック→そのまま2点減る
     assert(act(s, "p2", { type: "attack", instanceId: lower.instanceId }) === null, "コスト8アタック")
-    assert(act(s, "p2", { type: "passFlash" }) === null && act(s, "p1", { type: "passFlash" }) === null && act(s, "p1", { type: "passBlock" }) === null, "ライフで受ける3")
+    assert(act(s, "p1", { type: "pass" }) === null && act(s, "p2", { type: "pass" }) === null && act(s, "p1", { type: "takeLife" }) === null, "ライフで受ける3")
     assert(s.players.p1.life === 6, "BS43-060-e1: 最高コスト未満は通常どおり2点減る")
 }
 
@@ -517,12 +569,14 @@ console.log("=== 10. BS43-RV026: オリハルコン・ゴレムがアタック�
     const ber = put(s, "p1", BERSERKUS, 1)
     const ori = put(s, "p1", ORICHALCON, 1)
     const other = put(s, "p1", RED_SP1, 1)
-    assert(instanceSymbolCount(s, "p1", ber) === 1, "メインステップではシンボル1")
+    assert(instanceSymbolCount(ber) === 1, "メインステップではシンボル1")
     s.phase = "attack"
     assert(act(s, "p1", { type: "attack", instanceId: ori.instanceId }) === null, "オリハルコンアタック")
-    assert(instanceSymbolCount(s, "p1", ber) === 3, "BS43-RV026-e1: オリハルコン・ゴレムがアタック中は青シンボル3つ")
-    s.battle = { attackerInstanceId: other.instanceId, step: "flashBeforeBlock", flashTurn: "p1", passedFlash: { p1: false, p2: false } }
-    assert(instanceSymbolCount(s, "p1", ber) === 1, "別スピリットがアタック中はシンボル1")
+    refreshLevelAsOverrides(s)
+    assert(instanceSymbolCount(ber) === 3, "BS43-RV026-e1: オリハルコン・ゴレムがアタック中は青シンボル3つ")
+    s.battle = { attackerInstanceId: other.instanceId, blockerInstanceId: null, directed: false }
+    refreshLevelAsOverrides(s)
+    assert(instanceSymbolCount(ber) === 1, "別スピリットがアタック中はシンボル1")
 }
 
 // =========================================================================
@@ -541,7 +595,8 @@ console.log("=== 11. BS43-015: 魔界煌臨＋召喚/煌臨時コスト3以下�
     assert(oppLow.cores === 1 && oppHigh.cores === 2, "BS43-015-e3: コスト3以下のみ1コア除去")
 
     // e4: 煌臨中Lv2で魔界スピリットがアタック→相手スピリット1コア除去
-    s.battle = undefined
+    s.battle = null
+    s.isFlashTiming = false
     assert(act(s, "p1", { type: "attack", instanceId: host.instanceId }) === null, "魔界スピリットでアタック")
     assert(oppLow.cores + oppHigh.cores === 2, "BS43-015-e4: 煌臨中Lv2で相手スピリット1コア除去")
 
@@ -551,7 +606,7 @@ console.log("=== 11. BS43-015: 魔界煌臨＋召喚/煌臨時コスト3以下�
     const oppL2 = put(sRaw, "p2", RED_SP1, 2)
     assert(act(sRaw, "p1", { type: "summon", handIndex: 0 }) === null, "素召喚")
     assert(oppL2.cores === 1, "BS43-015-e2: 召喚時コア除去")
-    const rawGeno = sRaw.players.p1.field.spirits[0]
+    const rawGeno = sRaw.players.p1.field.spirits[0]!
     rawGeno.cores = 3 // Lv2
     sRaw.phase = "attack"
     assert(act(sRaw, "p1", { type: "attack", instanceId: rawGeno.instanceId }) === null, "非煌臨でアタック")
@@ -563,14 +618,12 @@ console.log("=== 11. BS43-015: 魔界煌臨＋召喚/煌臨時コスト3以下�
 // =========================================================================
 console.log("=== 12. BS43-RV004: ライフ1トラッシュでコスト-3＋自バースト不可（必須場面#12）＋星竜煌臨で相手ライフ減 ===")
 {
-    // ライフを減らさずに通常召喚できる（対話モードでスキップ選択）
+    // ライフを減らさずに通常召喚できる（preludeTargets なし）
     const sSkip = game("1939-rv004-skip", true)
     sSkip.players.p1.hand = [DARKWURM]
     sSkip.players.p1.life = 5
     const r0 = sSkip.players.p1.reserve
-    assert(act(sSkip, "p1", { type: "summon", handIndex: 0 }) === null, "召喚開始（選択待ち）")
-    assert(sSkip.pendingChoice?.kind === "option", "BS43-RV004-e1: ライフを置くか選ぶ")
-    assert(act(sSkip, "p1", { type: "chooseTarget", optionIndex: 1 }) === null, "置かずに進む")
+    assert(act(sSkip, "p1", { type: "summon", handIndex: 0 }) === null, "ライフを減らさずに通常召喚")
     assert(sSkip.players.p1.life === 5, "ライフは減らない")
     assert(sSkip.players.p1.field.spirits.some((sp) => sp.cardId === DARKWURM), "通常どおり召喚できた")
     assert(sSkip.players.p1.reserve === r0 - 7, "通常コスト6＋召喚コア1＝7コア消費")
@@ -581,14 +634,13 @@ console.log("=== 12. BS43-RV004: ライフ1トラッシュでコスト-3＋自�
     sPay.players.p1.life = 4
     sPay.players.p1.burst = DESTAUROS // 自分のライフ減少後バースト
     const r1 = sPay.players.p1.reserve
-    assert(act(sPay, "p1", { type: "summon", handIndex: 0 }) === null, "召喚開始（選択待ち）")
-    assert(act(sPay, "p1", { type: "chooseTarget", optionIndex: 0 }) === null, "ライフ1個をトラッシュに置く")
+    assert(act(sPay, "p1", { type: "summon", handIndex: 0, preludeTargets: [{ effectId: "BS43-RV004-e1", instanceIds: ["life:1"] }] }) === null, "ライフ1個をトラッシュに置いて召喚")
     assert(sPay.players.p1.life === 3, "BS43-RV004-e1: ライフが1減った")
     assert(sPay.players.p1.trashCores >= 1, "BS43-RV004-e1: ライフのコアがトラッシュに置かれた")
     assert(sPay.players.p1.burst === DESTAUROS, "BS43-RV004-e1: この効果で自分のバーストは発動しない")
     assert(sPay.players.p1.field.spirits.some((sp) => sp.cardId === DARKWURM), "コスト-3で召喚できた")
     assert(sPay.players.p1.reserve === r1 - 4, "コスト6-3=3＋召喚コア1＝4コア消費")
-    assert(sPay.lifeLostThisTurn.p1 === true, "ライフ減少として記録されている")
+    assert(sPay.lifeLostThisTurn?.p1 === true, "ライフ減少として記録されている")
 
     // e2: アタック時BP5000以下破壊 ＆ e3: Lv2-3 自分アタックステップに星竜を《煌臨》すると相手ライフ-1
     const sK = game("1939-rv004-kourin")
@@ -600,6 +652,7 @@ console.log("=== 12. BS43-RV004: ライフ1トラッシュでコスト-3＋自�
     sK.phase = "attack"
     assert(act(sK, "p1", { type: "attack", instanceId: dw.instanceId }) === null, "ダークヴルムアタック")
     assert(!sK.players.p2.field.spirits.some((sp) => sp.instanceId === oppSp.instanceId), "BS43-RV004-e2: BP5000以下破壊")
+    assert(act(sK, "p2", { type: "pass" }) === null, "相手パスで自分フラッシュへ")
     assert(handleAction(sK, "p1", { type: "kourin", handIndex: 0, targetInstanceId: dw.instanceId }) === null, "星竜を煌臨")
     assert(sK.players.p2.life === 4, "BS43-RV004-e3: 星竜《煌臨》時に相手ライフ1減")
 }
@@ -615,7 +668,7 @@ console.log("=== 13. BS43-RV008: 上限6枚オープン（必須場面#13: 6枚�
     sHit.players.p1.deck = [RED_SP1, RED_SP4, SPHINX, BLUE_SP3, RED_SP1, RED_SP1, RED_SP1]
     assert(act(sHit, "p1", { type: "summon", handIndex: 0 }) === null, "アマイモン召喚（3枚目に虚神）")
     assert(sHit.players.p1.hand.includes(SPHINX), "BS43-RV008-e1: 3枚目の虚神を手札に加えた")
-    assert(sHit.players.p1.trash.length === 2, "BS43-RV008-e1: 残りの2枚は破棄された")
+    assert(sHit.players.p1.trashCards.length === 2, "BS43-RV008-e1: 残りの2枚は破棄された")
     assert(sHit.players.p1.deck.length === 4, "BS43-RV008-e1: 4枚目以降は開かずデッキに残る")
 
     // 必須場面#13: 上から6枚に虚神がなく、7枚目に虚神がいる場合→6枚で打ち切り、手札0枚、6枚破棄、7枚目はデッキに残る
@@ -624,12 +677,12 @@ console.log("=== 13. BS43-RV008: 上限6枚オープン（必須場面#13: 6枚�
     sMiss.players.p1.deck = [RED_SP1, RED_SP1, RED_SP1, RED_SP1, RED_SP1, RED_SP1, SPHINX, RED_SP4]
     assert(act(sMiss, "p1", { type: "summon", handIndex: 0 }) === null, "アマイモン召喚（6枚ヒットなし）")
     assert(!sMiss.players.p1.hand.includes(SPHINX), "BS43-RV008-e1: 7枚目の虚神には届かず手札に加わらない")
-    assert(sMiss.players.p1.trash.length === 6, "BS43-RV008-e1: 上限6枚すべて破棄された")
+    assert(sMiss.players.p1.trashCards.length === 6, "BS43-RV008-e1: 上限6枚すべて破棄された")
     assert(sMiss.players.p1.deck[0] === SPHINX, "BS43-RV008-e1: 7枚目の虚神がデッキトップに残る")
 
     // e2: 破壊時も同様に動く
-    const amonInst = sMiss.players.p1.field.spirits[0]
-    resolveAction(sMiss, "p2", null, { type: "destroy", count: 1 }, "相手破壊", undefined, undefined, amonInst.instanceId)
+    const amonInst = sMiss.players.p1.field.spirits[0]!
+    resolveAction(sMiss, "p2", null, { type: "sequence", actions: [{ type: "destroy", count: 1 }, { type: "settleDerived" }] }, "相手破壊", undefined, "spirit", amonInst.instanceId)
     assert(sMiss.players.p1.hand.includes(SPHINX), "BS43-RV008-e2: 破壊時で1枚目の虚神を手札に加えた")
 
     // e3: Lv2で虚神の《煌臨》条件を《コスト3以上＆Lv1以上》に置換できる（Lv1では置換不可）

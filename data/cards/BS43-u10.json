@@ -45,10 +45,9 @@
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
-          "destroyed": "opponent",
-          "vanished": "opponent"
+          "destroyed": "opponentEffect",
+          "vanished": "opponentEffect"
         },
-        "byOpponentEffectOnly": true,
         "filter": {
           "color": "red",
           "kinds": [
@@ -387,13 +386,14 @@
         "subjectFilter": {
           "combined": true
         },
-        "ignoreEventTarget": true,
+        "attackerAsTarget": true,
         "action": {
           "type": "return",
           "to": "deckBottom",
           "count": 1,
+          "excludeTarget": true,
           "filter": {
-            "maxCostAsSelf": true
+            "maxCostAsEventTarget": true
           }
         }
       }
@@ -537,6 +537,7 @@
           "color": "yellow"
         },
         "window": {
+          "timing": "flash",
           "phase": "attack",
           "turn": "both"
         }
@@ -678,6 +679,7 @@
           }
         },
         "window": {
+          "timing": "flash",
           "phase": "attack",
           "turn": "own"
         }
@@ -808,6 +810,7 @@
           }
         },
         "window": {
+          "timing": "flash",
           "phase": "attack",
           "turn": "both"
         }
@@ -1014,11 +1017,8 @@
               "count": 2
             },
             {
-              "type": "removeCores",
-              "from": [
-                "life"
-              ],
-              "to": "void",
+              "type": "lifeCrush",
+              "dest": "void",
               "count": 2
             }
           ]
@@ -1271,6 +1271,7 @@
           "nameContains": "魔界"
         },
         "window": {
+          "timing": "flash",
           "phase": "attack",
           "turn": "both"
         }
@@ -1444,11 +1445,8 @@
         "selfMode": "source",
         "ignoreEventTarget": true,
         "action": {
-          "type": "removeCores",
-          "from": [
-            "life"
-          ],
-          "to": "reserve",
+          "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }

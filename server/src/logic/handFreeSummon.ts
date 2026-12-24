@@ -132,11 +132,11 @@ export function matchesLeftFieldHandCard(
     if (!zones.includes(zone)) return null
     if (cause.kind === "destroyed") {
         if (effect.cause.destroyed === "opponent" && !cause.byOpponentEffect) return null
+        if (effect.cause.destroyed === "opponentEffect" && !cause.byOpponentEffectOnly) return null
         if (effect.byOpponentSpirit && !cause.byOpponentSpirit) return null
-        if (effect.byOpponentEffectOnly && !cause.byOpponentEffectOnly) return null
     } else if (cause.kind === "vanished") {
         if (effect.cause.vanished === "none") return null
-        if (effect.cause.vanished === "opponent" && !cause.byOpponentEffect) return null
+        if ((effect.cause.vanished === "opponent" || effect.cause.vanished === "opponentEffect") && !cause.byOpponentEffect) return null
     }
     // この kind の filter は色・コストなど静的な軸だけ。self 相対のBP軸はここでは解決しないので除外する
     if (effect.filter) {

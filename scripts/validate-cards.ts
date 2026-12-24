@@ -2216,11 +2216,16 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed") {
                 const cObj = e.cause as { destroyed?: unknown; vanished?: unknown } | undefined
-                if (!cObj || (cObj.destroyed !== "any" && cObj.destroyed !== "opponent") || (cObj.vanished !== "none" && cObj.vanished !== "opponent")) {
+                const validDestroyed = cObj?.destroyed === "any" || cObj?.destroyed === "opponent" || cObj?.destroyed === "opponentEffect"
+                const validVanished = cObj?.vanished === "none" || cObj?.vanished === "opponent" || cObj?.vanished === "opponentEffect"
+                if (!cObj || !validDestroyed || !validVanished) {
                     add(id, `freeSummonFromHand event:"ownSpiritDestroyed" の cause（{ destroyed, vanished }）が不正または未指定: ${String(e.id)}`)
                 }
                 if ((e as { byOpponent?: unknown }).byOpponent !== undefined) {
                     add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponent は書けない（cause を使う）: ${String(e.id)}`)
+                }
+                if ((e as { byOpponentEffectOnly?: unknown }).byOpponentEffectOnly !== undefined) {
+                    add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponentEffectOnly は書けない（cause の "opponentEffect" を使う）: ${String(e.id)}`)
                 }
             }
             if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {

@@ -506,8 +506,8 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
     }
     // 手札/トラッシュ/手元の「自分のスピリットが破壊/消滅されたときコストを支払わずに召喚できる」も【不死】と同じ列に並ぶ
     // （2026-11-05ユーザー確認・TIMING_CHART）。cause.destroyed:"opponent" は BP 比べの敗北も含む（byOpponentEffect の定義どおり）。
-    // byOpponentEffectOnly は相手の効果による破壊のみ（バトルの BP 比べは含まない。BSC25-016・SD42-008）。
-    // cause.vanished:"opponent" は相手の効果による消滅（コア0）でも同じ列に並ぶ（SD42-008・BS43-X06）
+    // cause.destroyed:"opponentEffect" は相手の効果による破壊のみ（バトルの BP 比べは含まない。BSC25-016・SD42-008）。
+    // cause.vanished:"opponent" / "opponentEffect" は相手の効果による消滅（コア0）でも同じ列に並ぶ（SD42-008・BS43-X06）
     if (cause === "destroy" || (cause === "deplete" && inst.waiting?.kind === "vanish")) {
         const seen: Record<string, number> = {}
         const byOppSpiritBattle = byBattle && context?.sourcePid !== ownerPid && context?.battle?.byUltimate !== true && context?.battleOpponent !== undefined

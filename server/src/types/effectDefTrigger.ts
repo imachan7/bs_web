@@ -254,12 +254,11 @@ export type EffectDefTrigger =
           kind: "freeSummonFromHand" // 手札/トラッシュ/手元にあるこのカード自身の効果（「できる」＝任意）。自分のスピリットが破壊/消滅/バウンスされた列に並ぶ（SD42-008・BS43-X06 等）
           levels: null // 手札のカードにレベルは無いので常にnull
           event: "ownSpiritDestroyed"
-          cause: { destroyed: "any" | "opponent"; vanished: "none" | "opponent" } // 破壊・消滅それぞれの対象範囲（省略不可。byOpponent の役割を統合）
+          cause: { destroyed: "any" | "opponent" | "opponentEffect"; vanished: "none" | "opponent" | "opponentEffect" } // 破壊・消滅それぞれの対象範囲（省略不可。opponentEffect＝相手の効果のみ・バトルのBP比べは含まない）
           zones?: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（省略時は ["hand"]）
           filter?: TargetFilter // 破壊/消滅された自分のスピリットの絞り込み（色・コスト）
           alsoOnReturnByOpponent?: true // 相手の効果で手札かデッキに戻るときも同じ filter で誘発する（BS37-047-1。Q6023）
           byOpponentSpirit?: true // 相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
-          byOpponentEffectOnly?: true // 相手の効果で破壊/消滅されたときだけ（バトルのBP比べは含まない。BSC25-016・SD42-008）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
           reviveDestroyedIfName?: { name: string; rested: boolean } // 召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
           uniqueByName?: never
@@ -299,7 +298,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -326,7 +324,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -351,7 +348,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -379,7 +375,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -403,7 +398,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -429,7 +423,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -455,7 +448,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
