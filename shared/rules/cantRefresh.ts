@@ -74,10 +74,9 @@ export function refreshBlocked(board: Board, ownerPid: PlayerId, inst: CardInsta
 }
 
 // 「このスピリットは回復する」を含む起動効果をいま使えるか（BS43-033【煌飛翔】Q6926：
-// すでに回復状態か、回復できないときは発揮できない）。重疲労は疲労状態へ戻るだけで回復ではないので使えない
+// すでに回復状態か、回復できないときは発揮できない）。重疲労でも「1回の回復で疲労状態になる」ので使える
 export function refreshByEffectDenial(board: Board, ownerPid: PlayerId, inst: CardInstance, sourceType: CardType): string | null {
     if (!inst.isRested) return "このスピリットはすでに回復状態です"
-    if (inst.heavyRested) return "このスピリットは重疲労状態のため回復できません"
     if (refreshBlocked(board, ownerPid, inst, sourceType)) return "このスピリットは効果で回復できません"
     return null
 }
