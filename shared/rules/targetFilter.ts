@@ -257,6 +257,7 @@ export function matchesTarget(
     if (filter.hasSoulCore !== undefined && instanceHasSoulCore(board, inst) !== filter.hasSoulCore) return false
     // 【煌臨中】/【煌臨中】ではない（F2。Q1041・Q1042）。判定は kourin.ts の instIsKourin のみ
     if (filter.kourin !== undefined && instIsKourin(inst) !== filter.kourin) return false
+    if (filter.onKourinFiredThisTurn !== undefined && (inst.onKourinFiredTurn === board.turn) !== filter.onKourinFiredThisTurn) return false
     // 真界放状態（26系《真界放》のLv2に現在いるか。コアの内訳は問わない）
     if (filter.shinkaiho !== undefined && instInShinkaihoState(inst) !== filter.shinkaiho) return false
     // 召喚経路（26系「【Fチェンジ】で召喚されているか」等。CardInstance.summonedByと突合。未記録の個体はどの値とも一致しない）
