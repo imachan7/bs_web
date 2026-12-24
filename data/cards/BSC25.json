@@ -3192,7 +3192,7 @@
             "spirit"
           ],
           "count": 1,
-          "target": "spread",
+          "target": "one",
           "countCounter": {
             "ownTrashCards": {
               "cardType": "spirit",
