@@ -16,7 +16,7 @@ export function markNexusBounce(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
-    to: "deckTop" | "deckBottom",
+    to: "hand" | "deckTop" | "deckBottom",
     opts?: { orderAfterTriggers?: true; orderChooser?: PlayerId },
 ): boolean {
     const player = state.players[ownerPid]
@@ -24,7 +24,8 @@ export function markNexusBounce(
     if (isReturnWaiting(inst)) return false
     const denied = bounceDenial(state, ownerPid, inst, to)
     if (denied) {
-        log(state, `${getCard(inst.cardId).name}はデッキの${to === "deckTop" ? "上" : "下"}に戻らなかった（${denied}）。`)
+        const dest = to === "hand" ? "手札" : `デッキの${to === "deckTop" ? "上" : "下"}`
+        log(state, `${getCard(inst.cardId).name}は${dest}に戻らなかった（${denied}）。`)
         return false
     }
     const srcPid = state.currentEffectSource?.pid
@@ -35,6 +36,7 @@ export function markNexusBounce(
         ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}),
         ...(srcPid !== undefined ? { sourcePid: srcPid } : {}),
         ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}),
+        ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
         ...(opts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}),
         ...(opts?.orderChooser !== undefined ? { orderChooser: opts.orderChooser } : {}),
     }
@@ -105,10 +107,10 @@ export function returnBurstToDeckBottom(state: GameState, pid: PlayerId, sourceN
     return true
 }
 
-// 戻す待機のネクサスなら実際にデッキの上/下へ移して true を返す（移動手順は returnNexusToDeckTop / Bottom と揃える）
+// 戻す待機のネクサスなら実際に手札／デッキの上/下へ移して true を返す（移動手順は returnNexusToHand / DeckTop / Bottom と揃える）
 export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: CardInstance, sourceNames: Map<string, string>): boolean {
     if (getCard(inst.cardId).type !== "nexus") return false
-    const top = inst.waiting?.kind === "return" && inst.waiting.to === "deckTop"
+    const to = inst.waiting?.kind === "return" ? inst.waiting.to : "deckBottom"
     const sourceName = sourceNames.get(inst.instanceId)
     sourceNames.delete(inst.instanceId)
     const player = state.players[pid]
@@ -119,10 +121,23 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
     trashUnderCards(state, pid, inst)
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores
-    if (top) player.deck.unshift(inst.cardId)
-    else player.deck.push(inst.cardId)
     const name = getCard(inst.cardId).name
     const prefix = sourceName !== undefined ? `${sourceName}：` : ""
+    if (to === "hand") {
+        player.hand.push(inst.cardId)
+        log(state, `${prefix}${player.name}の${name}（ネクサス）は手札に戻った。`)
+        emitEvent(state, {
+            type: "returnToHand",
+            pid,
+            cardName: name,
+            instanceId: inst.instanceId,
+            ...(sourceName !== undefined ? { sourceName } : {}),
+        })
+        return true
+    }
+    const top = to === "deckTop"
+    if (top) player.deck.unshift(inst.cardId)
+    else player.deck.push(inst.cardId)
     log(state, `${prefix}${player.name}の${name}（ネクサス）はデッキの一番${top ? "上" : "下"}に戻った。`)
     emitEvent(state, {
         type: "returnToDeck",

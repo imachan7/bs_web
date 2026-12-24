@@ -210,26 +210,16 @@
           }
         },
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "return",
-              "to": "hand",
-              "all": true,
-              "filter": {
-                "kinds": [
-                  "spirit",
-                  "ultimate"
-                ]
-              }
-            },
-            {
-              "type": "return",
-              "to": "hand",
-              "nexus": "only",
-              "all": true
-            }
-          ]
+          "type": "return",
+          "to": "hand",
+          "all": true,
+          "nexus": "also",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
         }
       },
       {

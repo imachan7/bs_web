@@ -343,6 +343,65 @@ console.log("=== BS43-094: トラッシュ耐性・メイン（四道コスト3+
     handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: sp.instanceId })
     assert(effectiveBp(s, "p1", sp) === bpBefore + 4000, "094-e3: フラッシュでBP+4000")
 }
+{
+    // 3-b. スピリット1体＋ネクサス1つを同時に戻す → 「手札が増えた」は2枚で1回だけ出る
+    const s = game("bs43-094-simultaneous")
+    s.turnPlayer = "p1"
+    s.priorityPlayer = "p1"
+    s.phase = "main"
+    putNexus(s, "p1", "BS18-066", 2) // Lv2: opponentHandAdded 1回につき相手手札1枚破棄（repeatPerCountなし）
+    putSpirit(s, "p1", "BS03-075", 1) // Lv1: opponentHandAdded 増えた1枚につき相手コア1個トラッシュ（repeatPerCountあり）
+    putSpirit(s, "p2", VANILLA, 1)
+    putNexus(s, "p2", NEXUS, 0)
+    s.players.p2.hand = []
+    s.players.p2.reserve = 5
+    s.players.p2.trashCores = 0
+    s.players.p1.tegamoto = [SHIDO_C2, SHIDO_C2, SHIDO_C2, SHIDO_C5, SHIDO_C5]
+    s.players.p1.hand = [C094]
+    handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" })
+    assert(s.players.p2.field.spirits.length === 0 && s.players.p2.field.nexuses.length === 0, "094-e2(同時): スピリットとネクサス両方が戻った")
+    assert(s.players.p2.hand.length === 1, `094-e2(同時): 手札増加は1回のみ→1枚破棄で残り1枚（hand=${s.players.p2.hand.length}）`)
+    assert(s.players.p2.trashCores === 2, `094-e2(同時): 合わせた2枚分でコア2個トラッシュ（trashCores=${s.players.p2.trashCores}）`)
+}
+{
+    // 3-c. 「手札に戻らない」スピリットは場に残り、ほかのスピリット/アルティメット/ネクサスは戻る
+    const s = game("bs43-094-bounce-immune")
+    s.turnPlayer = "p1"
+    s.priorityPlayer = "p1"
+    s.phase = "main"
+    putSpirit(s, "p2", "BS06-005", 1) // 系統：「地竜」は相手のマジック等の効果で手札に戻らない
+    putSpirit(s, "p2", SHIDO_C2, 1) // 非「地竜」のスピリット（手札に戻る）
+    putUltimate(s, "p2", ULTIMATE, 3)
+    putNexus(s, "p2", NEXUS, 0)
+    s.players.p2.hand = []
+    s.players.p1.tegamoto = [SHIDO_C2, SHIDO_C2, SHIDO_C2, SHIDO_C5, SHIDO_C5]
+    s.players.p1.hand = [C094]
+    handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" })
+    assert(s.players.p2.field.spirits.length === 1 && s.players.p2.field.spirits[0]?.cardId === "BS06-005", "094-e2(耐性): 手札に戻らないスピリットだけ場に残る")
+    assert(s.players.p2.field.ultimates.length === 0 && s.players.p2.field.nexuses.length === 0, "094-e2(耐性): ほかのアルティメットとネクサスは戻る")
+    assert(s.players.p2.hand.length === 3, `094-e2(耐性): 戻った3枚が手札に入る（hand=${s.players.p2.hand.length}）`)
+}
+{
+    // 3-d. ネクサスだけのとき／スピリットだけのとき
+    for (const kind of ["nexusOnly", "spiritOnly"] as const) {
+        const s = game(`bs43-094-${kind}`)
+        s.turnPlayer = "p1"
+        s.priorityPlayer = "p1"
+        s.phase = "main"
+        putSpirit(s, "p1", "BS03-075", 1)
+        if (kind === "nexusOnly") putNexus(s, "p2", NEXUS, 0)
+        else putSpirit(s, "p2", VANILLA, 1)
+        s.players.p2.hand = []
+        s.players.p2.reserve = 5
+        s.players.p2.trashCores = 0
+        s.players.p1.tegamoto = [SHIDO_C2, SHIDO_C2, SHIDO_C2, SHIDO_C5, SHIDO_C5]
+        s.players.p1.hand = [C094]
+        handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" })
+        assert(s.players.p2.field.spirits.length === 0 && s.players.p2.field.nexuses.length === 0, `094-e2(${kind}): 対象が手札に戻った`)
+        assert(s.players.p2.hand.length === 1, `094-e2(${kind}): 手札が1枚増えた`)
+        assert(s.players.p2.trashCores === 1, `094-e2(${kind}): 手札増加1枚分で誘発した（trashCores=${s.players.p2.trashCores}）`)
+    }
+}
 
 // ============================================================
 // 4. BS43-X05 土の熾天使ラムディエル

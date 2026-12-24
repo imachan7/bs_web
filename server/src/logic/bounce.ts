@@ -253,7 +253,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     const magicReturnSides = new Set<PlayerId>()
     for (const m of fresh) {
         const w = m.inst.waiting
-        if (w?.kind !== "return" || w.to === "burst" || w.to === "tegamoto" || w.sourceType !== "magic" || w.byOpponent !== true) continue
+        if (w?.kind !== "return" || w.to === "burst" || w.to === "tegamoto" || w.sourceType !== "magic" || w.byOpponent !== true || getCard(m.inst.cardId).type === "nexus") continue
         magicReturnSides.add(opponentOf(m.pid))
     }
     for (const pid of magicReturnSides) {
@@ -315,7 +315,21 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             const inst = entry.inst
             const pb = inst.waiting?.kind === "return" && inst.waiting.event === event ? inst.waiting : undefined
             if (!pb) continue
-            if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames)) continue
+            const nexusOnField = getCard(inst.cardId).type === "nexus" && player.field.nexuses.some((n) => n.instanceId === inst.instanceId)
+            if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames)) {
+                if (nexusOnField) {
+                    moved.push({
+                        pid,
+                        inst,
+                        to: pb.to,
+                        ...(pb.byOpponent ? { byOpponent: true as const } : {}),
+                        ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
+                        ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
+                        ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
+                    })
+                }
+                continue
+            }
 
             // 実際に手札へ戻ったときだけ coresToTrash を効かせる（デッキへ振り替えられた個体は通常どおりリザーブへ。SD32-X01-1）
             if (!leaveField(state, pid, inst, true, pb.coresToTrash && pb.to === "hand" ? "trash" : "reserve")) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
