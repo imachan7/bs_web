@@ -201,6 +201,7 @@ export type EffectDef =
           filter: TargetFilter // 条件（色・系統・コスト等）
           window: { phase: Phase; turn: "own" | "opponent" | "both" }
           soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
+          alsoFromTegamoto?: true // 手元からでも《煌臨》できる（F-R6。BS42-013-2）
       }
     | {
           id: string

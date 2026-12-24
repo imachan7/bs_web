@@ -2,14 +2,32 @@
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
 
-export type AccelAction = {
-    type: "openHandToTegamotoAndFireAccels"
-    upTo: number
+export type AccelUseAs = "use" | "resolve"
+export type AccelUsePay = "printed" | "free"
+export type AccelUseAfter = "asPrinted" | "stay"
+
+// 効果から【アクセル】を使用／発揮する（BS42_PARTS.md §1。BS42-026-1・061-2）。
+// 4軸（from・as・pay・after）はすべて必須で、省略時の既定値は作らない
+export type UseAccelAction = {
+    type: "useAccel"
+    from: "trash" | "revealed"
+    as: AccelUseAs
+    pay: AccelUsePay
+    after: AccelUseAfter
     pick?: CardPick
-    drawPerPlaced?: number
-    // 手元へ置いたカード群と進行状態は recordScope を使わず Runtime 引数で明示的に次へ運ぶ（BS38-XX02・Q6161〜Q6163）
-    placed?: Runtime<string[]>
-    awaitingSkip?: Runtime<true>
-    pendingAccels?: Runtime<string[]>
-    confirmingCardId?: Runtime<string>
+    optional?: true
 }
+
+export type AccelAction =
+    | {
+          type: "openHandToTegamotoAndFireAccels"
+          upTo: number
+          pick?: CardPick
+          drawPerPlaced?: number
+          // 手元へ置いたカード群と進行状態は recordScope を使わず Runtime 引数で明示的に次へ運ぶ（BS38-XX02・Q6161〜Q6163）
+          placed?: Runtime<string[]>
+          awaitingSkip?: Runtime<true>
+          pendingAccels?: Runtime<string[]>
+          confirmingCardId?: Runtime<string>
+      }
+    | UseAccelAction

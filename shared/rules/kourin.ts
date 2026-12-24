@@ -280,6 +280,9 @@ export function kourinCheckCard(
     // いつ。効果で《煌臨》するときは、カードに書かれたステップとフラッシュの
     // タイミングを見ない（条件と[ソウルコア]は見る。Q6566・Q6902・Q12121）
     if (mode.timing === "asPrinted") {
+        if (mode.from === "tegamoto" && effect.alsoFromTegamoto !== true) {
+            return "このカードは手元から煌臨できません"
+        }
         if (board.phase !== effect.window.phase) return "このステップでは煌臨できません"
         if (
             (effect.window.turn === "own" && board.turnPlayer !== pid) ||
@@ -287,7 +290,7 @@ export function kourinCheckCard(
         ) {
             return "このターンでは煌臨できません"
         }
-        if (mode.from === "hand") {
+        if (mode.from === "hand" || mode.from === "tegamoto") {
             const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
             if (flashErr) return flashErr
         }
@@ -322,18 +325,19 @@ export function kourinCheckCard(
     return { effect, candidates, soulMoveTo }
 }
 
-// 手札のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
-// 画面・AI・サーバーの手札入口が使う
+// 手札（from:"tegamoto" 時は手元）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
+// 画面・AI・サーバーの手札／手元入口が使う
 export function kourinCheck(
     board: Board,
     pid: PlayerId,
     handIndex: number,
     targetInstanceId?: string,
+    from: "hand" | "tegamoto" = "hand",
 ): KourinCheckOk | string {
-    const cardId = board.players[pid].hand?.[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
+    const cardId = from === "tegamoto" ? board.players[pid].tegamoto[handIndex] : board.players[pid].hand?.[handIndex]
+    if (cardId === undefined) return from === "tegamoto" ? "手元にカードがありません" : "手札にカードがありません"
     return kourinCheckCard(board, pid, cardId, {
-        from: "hand",
+        from,
         soul: "asPrinted",
         condition: "asPrinted",
         timing: "asPrinted",

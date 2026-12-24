@@ -65,6 +65,7 @@ function rewriteAction(action: EffectAction): EffectAction {
             return { ...action, all: true as const }
         }
         case "return": {
+            if (action.to === "tegamoto") return action
             if (action.all || action.target !== undefined || hasLastTargetFilter(action)) return action
             if ("nexus" in action && action.nexus === "only") return action
             if ("countCounter" in action && action.countCounter !== undefined) return action

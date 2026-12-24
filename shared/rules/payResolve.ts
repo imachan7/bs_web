@@ -1057,6 +1057,13 @@ export function canPayResolveShared(
             return action.count === "any" || destroyCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (action.count ?? 1)
         }
         case "return": {
+            if (action.to === "tegamoto") {
+                return (
+                    self !== null &&
+                    battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
+                    bounceDenial(board, owner, self, "tegamoto", true, ctx?.effectSource) === null
+                )
+            }
             if (action.to !== "hand") {
                 if (action.to === "deckBottom" && action.target === "self") {
                     return (

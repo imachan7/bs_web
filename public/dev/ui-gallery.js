@@ -5367,6 +5367,28 @@ const SCENES = [
       await find(c.A, "煌臨をやめる")
     },
   },
+  // 手元からの《煌臨》（BS42-013）。手元を開いて「煌臨」を選び、場の相手を選ぶ
+  {
+    id: "kourinFromTegamoto",
+    name: "35d 手元の BS42-013 を煌臨するとき、相手を選ぶ場面",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        soulCore: "reserve",
+        tegamoto: ["BS42-013", "BS37-026"],
+        field: { spirits: [{ cardId: "BS40-008", cores: 3 }, { cardId: FILL[0], cores: 2 }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card", 1500)
+      await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 600)
+      await clickSel(c.A, '#tegamoto-panel .card[data-card-id="BS42-013"], #tegamoto-panel [data-card-id="BS42-013"]', 600)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS40-008"].targetable')
+    },
+  },
   {
     id: "kourinAfter",
     name: "35b 煌臨したあとの場面",

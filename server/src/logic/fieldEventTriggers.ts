@@ -340,6 +340,8 @@ export function fireFieldEventTriggers(
         // event: "ownKeywordActivated" 限定：発揮されたキーワード（【増幅】/【水流】等のラベルID）
         // event: "ownKeywordResolved" でも同じ欄で解決したキーワードを運ぶ（keywordActivatedFilter が読む。#1567）
         keyword?: Keyword
+        // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードの cardId（cardPick と summon/moveCards.onlyEventCard が読む。BS42_PARTS.md §1）
+        keywordCardId?: string
         // event: "ownKeywordResolved" 限定：その解決でスピリットが召喚されたか（summonedOnly が読む。#1567）
         keywordSummoned?: boolean
         // event: "ownKeywordResolved" 限定：その解決で相手のライフが減ったか（lifeNotReduced が読む。BS37-X01）
@@ -773,6 +775,10 @@ export function fireFieldEventTriggers(
             // event: "ownKeywordActivated" 限定：発揮されたキーワードで絞る（「自分のスピリットが【増幅】を
             // 発揮した時」＝keywordActivatedFilter:"zofuku"。イベントpayloadのkeywordと突合）
             if (effect.keywordActivatedFilter !== undefined && eventInfo?.keyword !== effect.keywordActivatedFilter) {
+                continue
+            }
+            // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードを印刷の色・系統等で絞る（Q6714）
+            if (effect.cardPick !== undefined && (eventInfo?.keywordCardId === undefined || !matchesPick(eventInfo.keywordCardId, effect.cardPick, undefined, inst.cardId, state, pid))) {
                 continue
             }
             if (effect.rensaColor !== undefined && eventInfo?.rensaColor !== effect.rensaColor) continue
@@ -1447,7 +1453,7 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[]; keywordCardId?: string } | undefined,
     handGainerPid?: PlayerId,
 ): EffectAction {
     const bound = withBurstCost(withHandGainerPid(withBurstColor(withEffectOwnerPid(
@@ -1468,7 +1474,10 @@ function bindEventAction(
     if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
     // その【増食】でトラッシュに置かれたカードすべて（BS36-X05。#1567）
     const trashed = eventInfo?.keywordTrashedCardIds
-    return trashed === undefined ? action : withEventCards(action, trashed)
+    if (trashed !== undefined) return withEventCards(action, trashed)
+    // 使用した【アクセル】のカード自身（BS42-023-3）
+    const kwCard = eventInfo?.keywordCardId
+    return kwCard === undefined ? action : withEventCards(action, [kwCard])
 }
 
 // anyHandAdded（N3・BS35-X06-2）限定：手札が増えた側の pid を、discard(from:"hand", side:"both") の

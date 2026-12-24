@@ -11,11 +11,11 @@ import { card } from "../cardDb"
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 
-export type BounceTo = "hand" | "deckTop" | "deckBottom" | "burst"
+export type BounceTo = "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"
 
 // asEffect：払えるかの判定（pay の成立判定）は効果の外で呼ばれるので、「効果による戻し」として聞く
 export function bounceDenial(board: Board, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false, src?: EffectSourceContext): string | null {
-    if (to === "burst") return null
+    if (to === "burst" || to === "tegamoto") return null
     const byEffect = asEffect || src !== undefined
     if (cantBounceActive(board, ownerPid, target, to === "hand" ? "hand" : "deck", byEffect)) {
         return to === "hand" ? "スピリットは手札に戻らない" : "効果では手札/デッキに戻らない"

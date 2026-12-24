@@ -1,12 +1,13 @@
 // マジックの無効化（magicNegate）
 import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
+import { resolveAccelBody } from "../keywords/accelUse"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
-import { findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
+import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
@@ -99,7 +100,7 @@ export function findMagicNegateSource(
             // 【氷壁】の色判定もすり抜ける。BS15_PLAN.md §7.3）
             if (
                 effect.colors !== undefined &&
-                !effect.colors.some((c) => (opts?.forBurst || opts?.forAccel ? card.colors : magicEffectiveColors(state, casterPid, card)).includes(c))
+                !effect.colors.some((c) => (opts?.forBurst ? card.colors : opts?.forAccel ? accelEffectiveColors(state, casterPid, card) : magicEffectiveColors(state, casterPid, card)).includes(c))
             )
                 continue
             if (effect.oncePerTurn && isOnceUsed(state, defenderPid, inst, effect, "magicNegateUsedTurn")) continue
@@ -306,7 +307,7 @@ export function executeHandAccelMagicNegate(
     log(state, `${player.name}は手札の${card.name}の【アクセル】を使用し、${negatedCard.name}の効果を無効にした。（コスト${cost}）`)
     const boundAction = bindMagicUseId(effect.action, magicUseId, accelFree?.summonInsteadOfTegamoto ? true : undefined)
     const srcType = effect.asSpiritEffect ? "spirit" : card.type
-    resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
+    resolveAction(state, pid, null, boundAction, undefined, accelEffectiveColors(state, pid, card), srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
     finishMagicUseOrDefer(state, magicUseId)
     repeatAccelAfter(state, pid, cardId, effect.id, repeatSource)
 }
@@ -322,13 +323,15 @@ function resumeAccelEffect(state: GameState, info: NonNullable<PendingChoice["ma
         finishMagicUseOrDefer(state, accel.magicUseId)
         return
     }
-    const boundAction = bindMagicUseId(effect.action, accel.magicUseId, accel.summonInsteadOfTegamoto)
-    const srcType = effect.asSpiritEffect ? "spirit" : card.type
-    resolveAction(state, info.casterPid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, info.cardId, undefined, undefined, undefined, "accel")
-    finishMagicUseOrDefer(state, accel.magicUseId)
+    resolveAccelBody(state, info.casterPid, card, effect, {
+        as: "use",
+        after: "asPrinted",
+        magicUseId: accel.magicUseId,
+        ...(accel.summonInsteadOfTegamoto ? { summonInsteadOfTegamoto: true as const } : {}),
+    })
     const repeatSource = accel.repeatSourceId !== undefined ? findInstanceAnywhere(state, accel.repeatSourceId) ?? null : null
     repeatAccelAfter(state, info.casterPid, info.cardId, accel.effectId, repeatSource)
-    if (effect.timing === "flash") passFlashPriority(state, info.casterPid)
+    if (effect.timing === "flash" && accel.passFlash) passFlashPriority(state, info.casterPid)
 }
 
 // pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
@@ -347,7 +350,7 @@ export function applyMagicNegateChoice(
         payMagicNegate(state, found, card)
         // Q6617：無効にされた【アクセル】は手元に置かれず、トラッシュに置かれる
         finishMagicUseOrDefer(state, info.accel.magicUseId)
-        if (info.timing === "flash") passFlashPriority(state, info.casterPid)
+        if (info.timing === "flash" && info.accel.passFlash) passFlashPriority(state, info.casterPid)
         return
     }
     if (info.source.from === "hand") {
