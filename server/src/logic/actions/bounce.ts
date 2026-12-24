@@ -591,18 +591,47 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
         // side:"both"は両陣営すべて（bothSidesPidsで封印された魔導書系の対象片側化にも対応。BS06ホワイトホール）
         if (action.all) {
             const sides: PlayerId[] = action.to === "hand" && action.side === "both" ? bothSidesPids(state, srcType) : [opp]
-            let bounced = 0
             const nexusFilter = action.filter ? normalizeFilter(ctx, action) : undefined
+            // bounceOne が field.nexuses を破壊的に変更するため、対象をスナップショットしてから戻す
+            const matching: { pid: PlayerId; nexus: CardInstance }[] = []
             for (const pid of sides) {
-                // bounceOne が field.nexuses を破壊的に変更するため、対象をスナップショットしてから戻す
                 for (const nexus of [...state.players[pid].field.nexuses]) {
                     // 指定した色のネクサスだけ戻す（BS22-052 連鎖[白]）
                     if (nexusFilter && nexusFilter !== SELF_REQUIRED && !matchesTarget(state, pid, nexus, nexusFilter, self?.instanceId)) continue
-                    bounceOne(pid, nexus)
-                    bounced++
+                    matching.push({ pid, nexus })
                 }
             }
-            if (bounced === 0) log(state, `${sourceName}のネクサス手札戻し：対象がいなかった。`)
+            // デッキへ戻すときは「好きな順番」で戻す（BSC30-X03-4）。2つ以上なら順番を聞く（1つなら聞かない）。
+            // 戻せないネクサスも候補に入れ、戻す時点で止める（bounceOne の判定を二重に書かない）
+            if (toDeck && ctx.chosenOrder === undefined && state.interactiveTargets && matching.length >= 2) {
+                suspend(state, {
+                    pid: owner,
+                    kind: "target",
+                    prompt: `${sourceName}：デッキの${action.to === "deckTop" ? "上" : "下"}に戻す順番を選んでください（${matching.length}枚）`,
+                    candidates: matching.map((m) => m.nexus.instanceId),
+                    orderPick: {
+                        keys: matching.map((m) => m.nexus.instanceId),
+                        cardIds: matching.map((m) => m.nexus.cardId),
+                    },
+                    optional: false,
+                    action,
+                    selfInstanceId: self ? self.instanceId : null,
+                })
+                return
+            }
+            const ordered =
+                ctx.chosenOrder !== undefined
+                    ? [
+                          ...ctx.chosenOrder.flatMap((id) => matching.filter((m) => m.nexus.instanceId === id)),
+                          ...matching.filter((m) => !ctx.chosenOrder!.includes(m.nexus.instanceId)),
+                      ]
+                    : matching
+            let bounced = 0
+            for (const { pid, nexus } of ordered) {
+                bounceOne(pid, nexus)
+                bounced++
+            }
+            if (bounced === 0) log(state, `${sourceName}のネクサス${destLabel}戻し：対象がいなかった。`)
             return
         }
         // anySide：自分/相手どちらのネクサスも対象にできる。

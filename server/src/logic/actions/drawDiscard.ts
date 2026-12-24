@@ -296,7 +296,17 @@ function discardBothHands(ctx: ActionCtx, action: StandardDiscardAction): void {
     }
 }
 
-function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand", sourceInst?: CardInstance | null): void {
+// セット中のバーストを破棄できるか（破棄されない形をまとめて見る）。復活コスト（BSC30-012）の支払い可否でも使う
+export function canDiscardBurstOf(state: GameState, pid: PlayerId, discarderPid: PlayerId): boolean {
+    const cardId = state.players[pid].burst
+    if (cardId === null) return false
+    if (burstCardIgnoresEffects(cardId)) return false
+    if (discarderPid !== pid && isBurstSetDiscardImmune(state, pid, cardId)) return false
+    if (ownBurstDiscardBlocked(state, pid)) return false
+    return true
+}
+
+export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand", sourceInst?: CardInstance | null): void {
     const player = state.players[pid]
     const cardId = player.burst
     if (cardId === null) {
@@ -341,6 +351,7 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
     }
     player.burst = null
     player.burstSet = false
+    delete player.burstRevealedCardId
     player.trashCards.push(cardId)
     recordMoved(state, [cardId])
     log(state, `${sourceName}：${player.name}のバーストを破棄した。`)
