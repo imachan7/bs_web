@@ -1,0 +1,753 @@
+[
+  {
+    "cardId": "BS43-003",
+    "name": "煌星第五使徒テティス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨/アタック時』\n自分はデッキから1枚ドローする。\n【煌臨中】\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS43-003-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "red"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS43-003-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-003-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-003-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "whileKourin": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-009",
+    "name": "煌星竜マントルドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト5(2)】\n(この効果は手札から使用できる)\nこのターンの間、系統：「星竜」を持つ自分のスピリットがBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『自分のアタックステップ』\n系統：「星竜」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS43-009-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-009-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleWon",
+        "levels": null,
+        "lentOnly": true,
+        "selfMode": "source",
+        "subjectFilter": {
+          "family": "星竜"
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "opponentLifeToReserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-009-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "星竜"
+        },
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-072",
+    "name": "恐龍銃ダイノロックガン",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "神銃",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト5以上\n【合体時】\nフラッシュ『このスピリットのアタック時』\nターンに1回、自分のトラッシュにある系統：「地竜」を持つスピリットカード1枚を、《煌臨》を持つ自分のスピリットの下に煌臨元カードとして追加できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS43-072-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {}
+        }
+      },
+      {
+        "id": "BS43-072-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BS43-072-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "whileCombined": true,
+        "condition": "selfAttacking",
+        "oncePerTurn": true,
+        "levels": null,
+        "action": {
+          "type": "moveKourinOrigin",
+          "optional": true,
+          "source": {
+            "from": [
+              "trash"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "family": "地竜"
+            },
+            "count": {
+              "kind": "exact",
+              "count": 1
+            }
+          },
+          "dest": {
+            "to": "kourinOrigin",
+            "host": {
+              "choose": {
+                "keyword": "kourin"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-073",
+    "name": "煌星銃ヴルムシューター",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "神銃",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：相手のスピリット/アルティメットのアタック後】\n相手のネクサス1つを破壊し、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS43-073-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-073-e2",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {}
+        }
+      },
+      {
+        "id": "BS43-073-e3",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-079",
+    "name": "墜ちる煌星",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が《煌臨》で系統：「星竜」を持つスピリットカードを重ねるとき、条件を《星竜》にできる。\nLv2\n系統：「星竜」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS43-079-e1",
+        "kind": "kourinConditionReplace",
+        "levels": [
+          1,
+          2
+        ],
+        "cardPick": {
+          "cardType": "spirit",
+          "family": "星竜"
+        },
+        "condition": {
+          "family": "星竜"
+        }
+      },
+      {
+        "id": "BS43-079-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "familyFilter": "星竜",
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-091",
+    "name": "リーディングジーク",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから1枚ドローする。\nその後、自分のデッキを上から6枚オープンする。\nその中のカード名の異なるスピリットカードの「ジーク」1枚ずつを手札に加える。\n残ったカードは破棄する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BS43-091-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "revealOpen",
+              "count": 6
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "ジーク",
+                "distinctNames": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-091-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV001",
+    "name": "アンキラーザウルス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(3)】\n(この効果は手札から使用できる)\nこのターンの間、自分の手札にあるカード名に「ヴルム」を含むスピリットカードすべてのコストを、自分のライフと同じ数にする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3\nこのスピリット以外の系統：「地竜」/「星竜」を持つ自分のスピリットがいる間、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS43-RV001-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RV001-e2",
+        "kind": "costMod",
+        "levels": null,
+        "lentOnly": true,
+        "mode": "set",
+        "setTo": 0,
+        "setToCounter": "ownLife",
+        "nameContains": "ヴルム",
+        "cardTypeFilter": "spirit",
+        "fromHandOnly": true
+      },
+      {
+        "id": "BS43-RV001-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "condition": {
+            "ownFamilyCountAtLeast": {
+              "family": [
+                "地竜",
+                "星竜"
+              ],
+              "count": 2
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV005",
+    "name": "竜騎将ディライダロス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "竜人",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nBP12000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果でスピリット/アルティメットを破壊したとき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\nこのスピリットと、コアが1個の自分のスピリットすべてをBP+12000する。",
+    "effects": [
+      {
+        "id": "BS43-RV005-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 12000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RV005-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 12000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS43-RV005-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "cores": 1,
+            "excludeSelf": true
+          },
+          "amount": 12000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  }
+]
