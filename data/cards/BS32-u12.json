@@ -79,6 +79,7 @@
       {
         "id": "BS32-051-e3",
         "kind": "kyoshuAlternativePayGrant",
+        "forKeywords": ["kyoshu", "daikyoshu"],
         "levels": [
           2,
           3

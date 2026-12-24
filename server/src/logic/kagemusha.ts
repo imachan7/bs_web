@@ -31,9 +31,17 @@ const DUMMY_PAY_SUMMON = { type: "summon" as const, from: "hand" as const, payCo
 const DUMMY_FREE_SUMMON = { type: "summon" as const, from: "hand" as const, summonedBy: "kagemusha" }
 const NORMAL_PAY_LABEL = "通常どおりコストを支払って召喚する"
 
-// カードが持つ手札の【影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
-export function kagemushaEffectOf(cardId: string): RedirectEffect | undefined {
-    return getCard(cardId).effects.find((e): e is RedirectEffect => e.kind === "targetRedirect" && e.to === "summoned" && e.summonFrom === "hand")
+// カードが持つ手札の【影武者】/【真・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
+export function kagemushaEffectOf(cardId: string): Extract<RedirectEffect, { to: "summoned"; summonFrom: "hand" }> | undefined {
+    return getCard(cardId).effects.find(
+        (e): e is Extract<RedirectEffect, { to: "summoned"; summonFrom: "hand" }> =>
+            e.kind === "targetRedirect" && e.to === "summoned" && e.summonFrom === "hand",
+    )
+}
+
+// 画面・ログに出す効果名（【真・影武者】は【影武者】として扱わない。Q12128）
+function kagemushaLabelOf(cardId: string): string {
+    return kagemushaEffectOf(cardId)?.keyword === "shinKagemusha" ? "【真・影武者】" : "【影武者】"
 }
 
 function canSummonKourinOriginRedirect(state: GameState, holder: PlayerId, cardId: string): boolean {
@@ -115,7 +123,8 @@ function freeByExhaustNexuses(state: GameState, holder: PlayerId): { nexus: Card
 // 召喚できるかの判定（コスト・維持コア・召喚できない制約・召喚条件）は既存の summonFromHandFreeCandidateMatches をそのまま使う
 function canSummonKagemusha(state: GameState, holder: PlayerId, cardId: string): { canPay: boolean; canFree: boolean } {
     const canPay = summonFromHandFreeCandidateMatches(state, holder, null, DUMMY_PAY_SUMMON, cardId)
-    const canFree = freeByExhaustNexuses(state, holder).length > 0 && summonFromHandFreeCandidateMatches(state, holder, null, DUMMY_FREE_SUMMON, cardId)
+    // 無償化（BS32-066）は【影武者】だけ。【真・影武者】には効かない（Q12128）
+    const canFree = kagemushaEffectOf(cardId)?.keyword === "kagemusha" && freeByExhaustNexuses(state, holder).length > 0 && summonFromHandFreeCandidateMatches(state, holder, null, DUMMY_FREE_SUMMON, cardId)
     return { canPay, canFree }
 }
 
@@ -128,6 +137,8 @@ function kagemushaIncludesMatch(state: GameState, holder: PlayerId, srcType: Car
     if (inc === "self" || inc === "bothSides") return false
     const spirits = state.players[holder].field.spirits.filter((s) => ids.includes(s.instanceId))
     if (spirits.some((s) => inc === "own" || matchesTarget(state, holder, s, inc.filter as unknown as ResolvedTargetFilter))) return true
+    // 条件緩和（BS32-X04）は【影武者】だけ。【真・影武者】には効かない（Q12128）
+    if (effect.to !== "summoned" || effect.summonFrom !== "hand" || effect.keyword !== "kagemusha") return false
     for (const relax of activeRelaxEntries(state, holder)) {
         if (spirits.some((s) => matchesTarget(state, holder, s, relax.filter as unknown as ResolvedTargetFilter))) {
             noteCoverage(relax, "kagemushaIncludesRelax")
@@ -174,7 +185,7 @@ function uniqueHandOptions(cardIds: string[], suffix: string): { label: string; 
     for (const cardId of cardIds) {
         if (seen.has(cardId)) continue
         seen.add(cardId)
-        out.push({ label: `【影武者】${getCard(cardId).name}${suffix}`, cardId })
+        out.push({ label: `${kagemushaLabelOf(cardId)}${getCard(cardId).name}${suffix}`, cardId })
     }
     return out
 }
@@ -275,12 +286,13 @@ export function askRedirectOrKagemusha(
         ...(state.recordScope !== undefined ? { recordScope: state.recordScope } : {}),
         ...(state.waitingEvent !== undefined ? { waitingEvent: state.waitingEvent } : {}),
     }
+    const handLabels = [...new Set(handCardIds.map((id) => kagemushaLabelOf(id)))].join("・")
     const prompt =
         fieldOptions.length === 0 && handOptions.length === 0 && kourinOptions.length > 0
             ? `${ctx.sourceName}：【煌空蝉】で煌臨元カードを召喚しますか？`
             : fieldOptions.length === 0 && kourinOptions.length === 0
-              ? `${ctx.sourceName}：【影武者】で手札のスピリットを召喚しますか？`
-              : `${ctx.sourceName}：対象の付け替え${handOptions.length > 0 ? "または【影武者】" : ""}${kourinOptions.length > 0 ? "・【煌空蝉】" : ""}を使いますか？`
+              ? `${ctx.sourceName}：${handLabels}で手札のスピリットを召喚しますか？`
+              : `${ctx.sourceName}：対象の付け替え${handOptions.length > 0 ? `または${handLabels}` : ""}${kourinOptions.length > 0 ? "・【煌空蝉】" : ""}を使いますか？`
     suspend(state, {
         pid: holder,
         kind: "option",
@@ -318,7 +330,7 @@ function toStepFrame(info: KagemushaResume, queue: string[]): Extract<ResumeFram
 
 function askOrderOrQueue(state: GameState, info: KagemushaResume, presented: string[]): void {
     const names = presented.map((id) => getCard(id).name)
-    log(state, `${state.players[info.holder].name}は手札の【影武者】を提示した：${names.join("、")}`)
+    log(state, `${state.players[info.holder].name}は手札の${[...new Set(presented.map((id) => kagemushaLabelOf(id)))].join("・")}を提示した：${names.join("、")}`)
     const distinct = new Set(presented)
     if (distinct.size >= 2) {
         askNextOrder(state, info, [], presented)
@@ -343,7 +355,7 @@ function askNextOrder(state: GameState, info: KagemushaResume, ordered: string[]
     suspend(state, {
         pid: state.turnPlayer,
         kind: "option",
-        prompt: `【影武者】の解決順を選んでください（${ordered.length + 1}番目）`,
+        prompt: `${[...new Set(remaining.map((id) => kagemushaLabelOf(id)))].join("・")}の解決順を選んでください（${ordered.length + 1}番目）`,
         candidates: [],
         options,
         optional: false,
@@ -407,7 +419,7 @@ function askAddMoreOrOrder(state: GameState, info: KagemushaResume, presented: s
         suspend(state, {
             pid: info.holder,
             kind: "option",
-            prompt: "【影武者】を追加で同時に提示しますか？",
+            prompt: `${[...new Set(more.map((id) => kagemushaLabelOf(id)))].join("・")}を追加で同時に提示しますか？`,
             candidates: [],
             options: handOptions.map((o) => o.label),
             optional: true,
@@ -469,7 +481,7 @@ export function resolveKagemushaChoice(state: GameState, pending: PendingChoice,
         const baseFrame = toStepFrame(info, fp.queue)
         if (fp.currentTargetId !== undefined) baseFrame.currentTargetId = fp.currentTargetId
         if (option === undefined) {
-            log(state, `${getCard(fp.cardId).name}の【影武者】による召喚を見送った。`)
+            log(state, `${getCard(fp.cardId).name}の${kagemushaLabelOf(fp.cardId)}による召喚を見送った。`)
             pushResumeFrames(state, [baseFrame])
             return null
         }
@@ -658,7 +670,7 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
             kagemushaIncludesMatch(state, frame.holder, frame.effectSource?.type, targetIds, eff) &&
             (canPay || canFree)
         if (!canSummon) {
-            log(state, `${getCard(nextCardId).name}は【影武者】の条件を満たせないため召喚されず手札に残った。`)
+            log(state, `${getCard(nextCardId).name}は${kagemushaLabelOf(nextCardId)}の条件を満たせないため召喚されず手札に残った。`)
             continue
         }
         if (canFree) {
@@ -698,7 +710,7 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
             suspend(state, {
                 pid: frame.holder,
                 kind: "option",
-                prompt: `【影武者】${getCard(nextCardId).name}の召喚方法を選んでください`,
+                prompt: `${kagemushaLabelOf(nextCardId)}${getCard(nextCardId).name}の召喚方法を選んでください`,
                 candidates: [],
                 options: [...nexusOptions.map((o) => o.label), ...(canPay ? [NORMAL_PAY_LABEL] : [])],
                 optional: !canPay,
@@ -718,7 +730,7 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
     if (currentTargetId !== undefined) {
         const targetSpirit = findBattler(state.players[frame.holder], currentTargetId)
         if (targetSpirit) {
-            log(state, `${getCard(targetSpirit.cardId).name}に効果の対象を変更した（${frame.kourinSource !== undefined ? "【煌空蝉】" : "【影武者】"}）。`)
+            log(state, `${getCard(targetSpirit.cardId).name}に効果の対象を変更した（${frame.kourinSource !== undefined ? "【煌空蝉】" : kagemushaLabelOf(targetSpirit.cardId)}）。`)
         }
     }
     const info: KagemushaResume = {

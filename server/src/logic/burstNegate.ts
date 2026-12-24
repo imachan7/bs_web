@@ -8,7 +8,7 @@ import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
 import { destroySpirit } from "./removal"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { burstCardIgnoresEffects } from "./keywords/burst"
-import { findMagicNegateSource, payMagicNegate } from "./magic/negate"
+import { chosenExhaustPayer, findMagicNegateSource, magicNegateOptions, payMagicNegate } from "./magic/negate"
 
 type NegateInfo = NonNullable<PendingChoice["burstNegate"]>
 
@@ -85,7 +85,7 @@ export function negateBurstActivation(state: GameState, burstPid: PlayerId, card
         kind: "option",
         prompt: `${getCard(magicNegate.inst.cardId).name}：${getCard(cardId).name}のバースト効果を無効にしますか？`,
         candidates: [],
-        options: ["無効にする"],
+        options: magicNegateOptions(magicNegate),
         optional: true,
         confirm: true,
         action: { type: "noop" },
@@ -96,11 +96,12 @@ export function negateBurstActivation(state: GameState, burstPid: PlayerId, card
 }
 
 // magicNegate(alsoBurst:true) の確認で「無効にする」が選ばれたときの後処理。盤面変化で払えなくなっていたら false（呼び出し側が本来の発動を再開する）
-export function applyMagicBurstNegateByChoice(state: GameState, info: NegateInfo): boolean {
+export function applyMagicBurstNegateByChoice(state: GameState, info: NegateInfo, chosenOption?: string): boolean {
     const card = getCard(info.cardId)
     const found = findMagicNegateSource(state, info.burstPid, card, { forBurst: true })
-    if (!found || found.inst.instanceId !== info.magicNegateSourceId) return false
-    payMagicNegate(state, found, card)
+    const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
+    if (!found || found.inst.instanceId !== info.magicNegateSourceId || exhaustPayer === null) return false
+    payMagicNegate(state, found, card, exhaustPayer)
     trashNegatedBurstCard(state, info.burstPid, info.cardId)
     return true
 }

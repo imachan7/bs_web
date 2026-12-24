@@ -74,6 +74,7 @@
       {
         "id": "BS32-031-e1",
         "kind": "targetRedirect",
+        "keyword": "kagemusha",
         "levels": null,
         "includes": {
           "filter": {
@@ -126,6 +127,7 @@
       {
         "id": "BS32-032-e1",
         "kind": "targetRedirect",
+        "keyword": "kagemusha",
         "levels": null,
         "includes": {
           "filter": {
@@ -200,6 +202,7 @@
       {
         "id": "BS32-033-e1",
         "kind": "targetRedirect",
+        "keyword": "kagemusha",
         "levels": null,
         "includes": {
           "filter": {
