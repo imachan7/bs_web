@@ -2,6 +2,7 @@
 import { setBattler } from "./battler"
 import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
+import { heavyExhaustBlockToll, payBlockHeavyExhaustTolls } from "./blockHeavyExhaustToll"
 import { soulCorePaymentError } from "../../../shared/cost"
 import { isDestroyWaiting, isReturnWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
@@ -67,7 +68,7 @@ import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
-import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, heavyExhaustBlockToll, payBlockDestroyTolls, payBlockHeavyExhaustTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
+import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
@@ -416,10 +417,10 @@ function resolveChoiceInner(
         } else if (heavyTollIndex !== undefined) {
             const rec = blockHeavyExhaustTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[heavyTollIndex]
             if (rec) heavyExhaustBlockToll(state, blockerPid, chosen, rec)
-            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, heavyTollIndex + 1)
+            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, heavyTollIndex + 1, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)))
         } else if (destroyTollIndex === undefined) {
             exhaustBlockToll(state, blockerPid, chosen)
-            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, 0)
+            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)))
         } else {
             const rec = blockDestroyTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
             if (rec) destroyBlockToll(state, blockerPid, chosen, rec)

@@ -1233,8 +1233,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MAGIC_FREE_OPTIONS`（const）：無償化の確認の選択肢。**この並び順に doResolveChoice が依存する**（0=無償で使う / 1=コストを払って使う）
 - `COUNT_IS_BODIES`（const）：count が「対象の体数」を表すアクション。ここに挙げたものだけを「複数体が対象なのに1体しか渡されていない」の判定にかける。
 - `doBlock`（fn）
-- `payBlockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで
-- `heavyExhaustBlockToll`（fn）：重疲労はアタッカー側の効果として耐性・帰属を見る（候補判定 blockHeavyExhaustCandidates と同じ発生源）
 - `payBlockDestroyTolls`（fn）：blockCost destroyOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで破壊する（from 番目から）。
 - `destroyBlockToll`（fn）：破壊はアタッカー側の効果（相手によって破壊された扱い。Q4429 で破壊時効果も発揮する）。帰属は rec（その破壊を求めた記録）の発生源
 - `exhaustBlockToll`（fn）
@@ -1603,6 +1601,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `askBlockDiscardIfNeeded`（fn）：対話時に、ブロックの追加コストで破棄する手札を選ぶ余地があれば選択待ちを立てて true を返す。
 - `applyBlockDiscardTolls`（fn）：選んだ（または非対話で自動決定した）手札をまとめて破棄する。元のインデックスがずれないよう降順で抜く
+
+## server/src/logic/blockHeavyExhaustToll.ts
+
+- `payBlockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで
+- `heavyExhaustBlockToll`（fn）：重疲労はアタッカー側の効果として耐性・帰属を見る（候補判定 blockHeavyExhaustCandidates と同じ発生源）
 
 ## server/src/logic/blockSpiritCoreToll.ts
 

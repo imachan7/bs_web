@@ -70,7 +70,8 @@ function hiddenFor(s: GameState, v: PlayerId): Set<string> {
     ]
     for (const p of [me, op]) {
         for (const z of Object.values(p.field)) {
-            for (const i of z as { cardId: string; underCards?: string[] }[]) vis.push(i.cardId)
+            // 煌臨元カードは表向きに重なっている公開情報（同じ番号が手札・デッキにあっても漏れではない）
+            for (const i of z as { cardId: string; underCards?: string[]; kourinOrigins?: string[] }[]) vis.push(i.cardId, ...(i.kourinOrigins ?? []))
         }
     }
     for (const u of me.field.spirits.flatMap((x) => x.underCards ?? [])) vis.push(u)
