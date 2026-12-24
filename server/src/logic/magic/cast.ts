@@ -2,7 +2,7 @@
 import { takeFromTrash } from "../zones/trash"
 import type { CardData, Color, GameState, MagicEntryDef, PlayerId, EffectAction, PaySource, PendingChoice, EffectDef } from "../../type"
 import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler } from "../GameState"
-import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
+import { findMagicFreeGrant, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
 import { emitEvent, queueHandReduced, payCostWithSoul, resolveAction } from "../EffectModules"
@@ -172,24 +172,26 @@ function resolveMagicInner(
     resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand)
 }
 
-// oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。
+// oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録し、
+// その権利の続き（onUse。BS43-CP03-e4）を解決する。
 // resolveMagic の冒頭（＝マジックの使用が確定した時点）で呼ぶ。コスト0の判定自体は
-// その手前の支払い経路（shared/cost.ts effectiveCost）で済んでいるため、ここでは記録だけを行う
+// その手前の支払い経路（shared/cost.ts effectiveCost）で済んでいる。
+// あえてコストを払って使ったときは resolveMagic 側が magicFreeDeclined でここを呼ばないため、
+// onUse は払わずに使ったときだけ動く
 export function consumeOncePerBattleMagicFree(state: GameState, pid: PlayerId, cardData: CardData, fromTegamoto = false): void {
     if (hasMagicRestriction(state, pid, "noFreeCastOpponent")) return // 無償化が封じられていたなら消費しない
-    const sourceId = findMagicFreeGrantSource(state, pid, cardData, fromTegamoto)
-    if (!sourceId) return
-    const player = state.players[pid]
-    const effects = getCard(
-        [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses].find(
-            (s) => s.instanceId === sourceId,
-        )!.cardId,
-    ).effects
-    if (state.battle && effects.some((e) => e.kind === "magicFreeGrant" && e.oncePerBattle)) {
-        ;(state.battle.oncePerBattleMagicFreeUsed ??= []).push(sourceId)
+    const grant = findMagicFreeGrant(state, pid, cardData, fromTegamoto)
+    if (!grant) return
+    const { source, effect } = grant
+    if (state.battle && effect.oncePerBattle) {
+        ;(state.battle.oncePerBattleMagicFreeUsed ??= []).push(source.instanceId)
     }
-    if (effects.some((e) => e.kind === "magicFreeGrant" && e.oncePerStep)) {
-        ;(state.oncePerStepMagicFreeUsed ??= []).push(sourceId)
+    if (effect.oncePerStep) {
+        ;(state.oncePerStepMagicFreeUsed ??= []).push(source.instanceId)
+    }
+    if (effect.onUse !== undefined) {
+        log(state, `${getCard(source.cardId).name}：コストを支払わずに使用したため、続きの効果を発揮する。`)
+        resolveAction(state, pid, source, effect.onUse)
     }
 }
 

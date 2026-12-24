@@ -17,7 +17,7 @@ import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModu
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { entryActive } from "../../../../shared/rules/effectStop"
+import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -455,6 +455,9 @@ function burstActivationBlocked(
     if (burstFeeUnpayable(state, holderPid, burstCardId, origin)) return true
     // セット中のバースト自身が一切の効果を受けない耐性（BS43-071 Q7012）：発動を止める効果はすべて無視して発動できる（プレイヤー対象の費用判定 Q7016 は上で済んでいる）
     if (origin === "set" && burstCardIgnoresEffects(burstCardId)) return false
+    // kind:"effectStop"（BS43-036-3）：コスト3のマジックカードのバースト効果も場所を問わず止まる（Q6935）。
+    // 「発動できない」ではなく効果が発揮されないので、【Uハンド】（ignoreProhibition）でも止まる
+    if (effectStoppedFor(state, holderPid, getCard(burstCardId))) return true
     if (ignoreProhibition) return false
     // セット中のバースト自身が相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
     const ignoreOppBan = origin === "set" && getCard(burstCardId).effects.some((e) => e.kind === "burst" && e.ignoreOpponentActivationBan === true)

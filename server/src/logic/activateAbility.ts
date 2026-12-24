@@ -138,7 +138,7 @@ export function doActivateAbility(
         const cardId = player.hand[bestIdx]!
         player.hand.splice(bestIdx, 1)
         player.trashCards.push(cardId)
-        notifyHandDiscardedByEffect(state, pid, 1)
+        notifyHandDiscardedByEffect(state, pid, [cardId], inst.instanceId)
         log(
             state,
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄）`,
@@ -155,7 +155,7 @@ export function doActivateAbility(
         const cardId = player.hand[bestIdx]!
         player.hand.splice(bestIdx, 1)
         player.trashCards.push(cardId)
-        notifyHandDiscardedByEffect(state, pid, 1)
+        notifyHandDiscardedByEffect(state, pid, [cardId], inst.instanceId)
         log(
             state,
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄）`,
@@ -175,7 +175,7 @@ export function doActivateAbility(
         // 手札1枚を破棄し、このスピリット自身を疲労させる。対話モードでは破棄する1枚を持ち主が選び、非対話は末尾
         const cardId = player.hand.splice(chosenCost?.cardIndex ?? player.hand.length - 1, 1)[0]!
         player.trashCards.push(cardId)
-        notifyHandDiscardedByEffect(state, pid, 1)
+        notifyHandDiscardedByEffect(state, pid, [cardId], inst.instanceId)
         exhaustSpirit(state, pid, host, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(
             state,
@@ -193,7 +193,7 @@ export function doActivateAbility(
         const cardId = player.hand[bestIdx]!
         player.hand.splice(bestIdx, 1)
         player.trashCards.push(cardId)
-        notifyHandDiscardedByEffect(state, pid, 1)
+        notifyHandDiscardedByEffect(state, pid, [cardId], inst.instanceId)
         log(
             state,
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄）`,

@@ -78,9 +78,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先を変更する（省略時はこのスピリット＝BS24-013 Q4648〜Q4653、to:"ownLife" はこのカードの持ち主のライフ＝BS42-052 Q6746〜Q6749）
+          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先を変更する（to:"self"＝このスピリット／このネクサス。BS24-013 Q4648〜Q4653・BS43-081 Q22828〜Q22831。to:"ownLife"＝このカードの持ち主のライフ。BS42-052 Q6746〜Q6749）
           levels: number[] | null
-          to?: "ownLife"
+          to: "self" | "ownLife"
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -1082,6 +1082,18 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          // 対象のカードの効果すべては発揮されない（判定は shared/rules/effectStop.ts の effectStoppedFor）。
+          // stop の形で対象が決まる：both＝お互いの、指定コストのネクサス（場）とマジックカード（場所を問わない）の効果を
+          // 指定ステップの間止める（BS43-036-3。Q6933〜Q6935・Q6937。手札耐性では防げず、発揮済みの持続効果は止めない）／
+          // opponent＝相手の、filter に合うスピリットすべての効果を止める（BS43-059-1。Q6984）
+          kind: "effectStop"
+          levels: number[] | null
+          stop:
+              | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
+              | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }
+      }
+    | {
+          id: string
           kind: "nexusEffectsDisabled"
           levels: number[] | null
           target: "opponentAll" | "bothAll" // bothAll（白1色縛り）は両陣営に効く（2026-09-17確認）
@@ -1157,6 +1169,13 @@ export type EffectDefContinuous =
           amountPerBurstCount?: true // 自分と相手のバースト1つにつき+1（合計0〜2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
+      }
+    | {
+          id: string
+          kind: "daikyoshuMillBonus" // このスピリットの【大強襲】で破棄するカードを、自分の指定色シンボル1つにつき+1枚（BS43-RV031-3。funsaiBonus と同型で scope は必須）
+          levels: number[] | null
+          scope: "self"
+          amountPerSymbolColor: Color
       }
     | {
           id: string

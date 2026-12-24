@@ -21,6 +21,7 @@ import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
 import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
+import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -480,6 +481,18 @@ export function findMagicFreeGrantSource(
     requireTegamotoScope = false,
     fromHandOnly = !requireTegamotoScope,
 ): string | null {
+    return findMagicFreeGrant(board, pid, cardData, requireTegamotoScope, fromHandOnly)?.source.instanceId ?? null
+}
+
+// 無償化を成立させている発生源と、そのエントリ自体を返す（onUse の解決側が、
+// 同じ発生源の別の magicFreeGrant エントリと取り違えないため。BS43-CP03-e4）
+export function findMagicFreeGrant(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    requireTegamotoScope = false,
+    fromHandOnly = !requireTegamotoScope,
+): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicFreeGrant" }> } | null {
     const player = board.players[pid]
     const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
     for (const source of sources) {
@@ -531,8 +544,14 @@ export function findMagicFreeGrantSource(
                     continue
                 }
             }
+            // 【輝石奥義・地】のトラッシュ条件は、使う時点で見る（BS43-CP03-e4・Q7153）
+            if (effect.trashCondition !== undefined) {
+                const tc = effect.trashCondition
+                if (!ownTrashOnlySymbolColor(board, pid, tc.ownTrashOnlySymbolColor)) continue
+                if (countTrashColorSymbols(board, pid, tc.ownTrashColorSymbolsAtLeast.color) < tc.ownTrashColorSymbolsAtLeast.count) continue
+            }
             noteCoverage(effect, "magicFreeGrant")
-            return source.instanceId
+            return { source, effect }
         }
     }
     return null

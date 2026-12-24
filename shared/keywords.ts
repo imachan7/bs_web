@@ -124,6 +124,8 @@ export const KEYWORD_REGISTRY = {
     kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     // BS40（BS40-X01）。【覚醒】とは別枠（Q6443。KEYWORD_INCLUDES に入れない）。挙動は activated の pay(moveSoulCore)
     koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
+    // BS43-039。【起導】とは別枠（Q6948・Q6949。KEYWORD_INCLUDES に入れない）。挙動は triggered（onKourin）の activateBurstIgnoringCondition（via は付けない）
+    koukidou: { label: "煌起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
     // SD41-X01。挙動は triggered（onKourin）の moveCards（from:"trash", dest:"summon", pay:"free", picksOptional:true, picks: コスト0/1/3/6/9。Q16916）
     koureijutsu: { label: "煌霊術", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュからコスト別に無償召喚", color: "#8A4FBF", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）

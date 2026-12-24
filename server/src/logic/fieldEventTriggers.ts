@@ -340,7 +340,8 @@ export function fireFieldEventTriggers(
         uTriggerHitCardIds?: string[]
         // event: "opponentUTriggerPlaced" 限定：相手のUトリガーで自分のデッキからトラッシュに置かれた札の cardId（placedPick の判定と、moveCards.onlyEventCard の候補に使う）
         uTriggerPlacedCardIds?: string[]
-        // event: "ownBurstDiscardedByOpponent" 限定：破棄されたバーストの cardId（activateBurstIgnoringCondition の from:"discarded" へ bindEventAction が結ぶ。BS28-040）
+        // event: "ownBurstDiscardedByOpponent" 限定：破棄されたバーストの cardId（activateBurstIgnoringCondition の from:"discarded" へ bindEventAction が結ぶ。BS28-040）。
+        // event: "ownHandDiscardedByEffect" では破棄された手札の cardId 一覧（discardedPick が読む。BS43-064-2）
         discardedCardIds?: string[]
         // event: "ownSpiritDestroyed" / "opponentSpiritDestroyed" 限定：この同時破壊グループで破壊された個体すべての instanceId
         // （target:"destroyedGroup" の return へ bindEventAction が結ぶ。BS29-070。state には書かず、発火時の引数で運ぶ）
@@ -605,6 +606,7 @@ export function fireFieldEventTriggers(
             if (effect.byOwnEffectOnly && eventInfo?.byOwnEffect !== true) continue
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
             if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
+            if (effect.discardedPick !== undefined && !(eventInfo?.discardedCardIds ?? []).some((id) => matchesPick(id, effect.discardedPick!, undefined, inst.cardId, state, pid))) continue
             if (effect.stackedPick !== undefined && (eventInfo?.kourinCardId === undefined || !matchesPick(eventInfo.kourinCardId, effect.stackedPick, undefined, inst.cardId, state, pid))) continue
             if (effect.millSourceFilter !== undefined) {
                 const causeId = eventInfo?.sourceInstanceId
@@ -1346,9 +1348,14 @@ export function notifyHandGained(
 
 // お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
 // 破棄の経路（drawDiscard／moveCards の dest:"trash"／起動コスト／強奪 等）から呼ぶ。手札の使用・召喚・配置等は含まない
-export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, count = 1): void {
-    if (count < 1 || state.winner) return
-    fireFieldEventTriggers(state, pid, "ownHandDiscardedByEffect", undefined, undefined, undefined, count)
+// 破棄したカードと発生源は引数で渡す（state に書いて後で読む形にしない。BS43-064-2 の
+// discardedPick／bySelfEffectOnly が読む。発生源が分からない経路は undefined で、bySelfEffectOnly は不発に倒す）
+export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, discardedCardIds: string[], sourceInstanceId?: string): void {
+    if (discardedCardIds.length < 1 || state.winner) return
+    fireFieldEventTriggers(state, pid, "ownHandDiscardedByEffect", undefined, undefined, undefined, discardedCardIds.length, {
+        discardedCardIds,
+        ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
+    })
 }
 
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。

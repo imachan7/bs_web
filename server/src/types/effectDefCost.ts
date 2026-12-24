@@ -411,6 +411,7 @@ export type EffectDefCost =
     | {
           id: string
           kind: "magicFreeGrant" // 発生源の持ち主は、指定色のマジックカードをコストを支払わずに使用できる
+          keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【輝石奥義・地】BS43-CP03-e4）
           levels: number[] | null
           colorFilter?: Color // scope省略時にこの色のマジックのみ無償化（scope指定時は色不問なので省略する）
           hasBurst?: true // 指定時は【バースト】効果を持つマジックカードだけ無償化する
@@ -422,6 +423,8 @@ export type EffectDefCost =
           whileKourin?: true // 【煌臨中】の間だけ有効（entryActive が判定。BS43-054-3）
           oncePerBattle?: true // 指定時、この発生源が無償化できるのは1バトルにつきマジック1枚だけ
           oncePerStep?: true // 指定時、この発生源が無償化できるのは1ステップにつきマジック1枚だけ（Q5344）
+          trashCondition?: { ownTrashOnlySymbolColor: Color; ownTrashColorSymbolsAtLeast: { color: Color; count: number } } // 【輝石奥義・地】のトラッシュ条件（triggered の同名 condition と同じ形・同じ判定）。アタック宣言時ではなく、無償使用の可否を決める時点で見る（BS43-CP03-e4・Q7153）
+          onUse?: EffectAction // この権利でコストを支払わずに使用したときの続き（BS43-CP03-e4「このターンの間、このスピリットはブロックされない」）。あえてコストを払って使ったときは解決しない。解決は magic/cast.ts の consumeOncePerBattleMagicFree の1か所
       }
     | {
           id: string

@@ -548,7 +548,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         recordMoved(state, done)
         if (action.dest === "trash" && action.from === "hand" && done.length > 0) {
             queueHandReduced(state, pid, done.length)
-            notifyHandDiscardedByEffect(state, pid, done.length)
+            notifyHandDiscardedByEffect(state, pid, done, ctx.srcInstanceId)
         }
         if (action.dest === "summon") flushSummonBatch(state, pid)
         if (done.length === 0) log(state, `${sourceName}：${zoneLabel(effectiveFrom(action))}に対象がなかった。`)
