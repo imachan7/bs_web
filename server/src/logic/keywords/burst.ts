@@ -703,7 +703,7 @@ function burstRecord(
         ...(lifeDamagerId !== undefined ? { lifeDamagerId } : {}),
         ...(eventInfo?.members !== undefined ? { members: eventInfo.members } : {}),
         ...(eventInfo?.destroyedBp !== undefined ? { destroyedBp: eventInfo.destroyedBp } : {}),
-        ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count } : {}),
+        ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count, maxEventCount: eventInfo.count } : {}),
         lifeReduced: event === "ownLifeDamaged" ? (eventInfo?.lifeReduced ?? 0) : 0,
         ...(eventInfo?.summonSourceType !== undefined ? { summonSourceType: eventInfo.summonSourceType } : {}),
         ...(eventInfo?.summonedInstanceId !== undefined ? { summonedInstanceIds: [eventInfo.summonedInstanceId] } : {}),
@@ -782,7 +782,10 @@ export function fireBurstOnEvent(
         // opponentHandAdded は、同じ効果の中の2回目以降に増えた枚数を宣言済みの分へ足す（2枚引いてさらに2枚引けば4。Q26608）
         const declared = state.declaredBursts?.find((d) => d.pid === holderPid && d.cardId === burstCardId)
         if (declared !== undefined) {
-            if (event === "opponentHandAdded" && declared.event === event && eventInfo?.count !== undefined) declared.eventCount = (declared.eventCount ?? 0) + eventInfo.count
+            if (event === "opponentHandAdded" && declared.event === event && eventInfo?.count !== undefined) {
+                declared.eventCount = (declared.eventCount ?? 0) + eventInfo.count
+                declared.maxEventCount = Math.max(declared.maxEventCount ?? 0, eventInfo.count)
+            }
             continue
         }
         const matched = matchBurstForEvent(state, holderPid, burstCardId, event, selfOverride, eventColors, eventInfo, false)
@@ -927,7 +930,10 @@ export function fireBurstsForCheck(state: GameState, check: EventBurstCheck): vo
     // 宣言済みのものだけを足す：順番の再開で同じ判定をもう一度走らせるときはまだ宣言されていないので、重ねて足さない
     if (check.event === "opponentHandAdded" && check.info?.count !== undefined) {
         for (const d of state.declaredBursts ?? []) {
-            if (d.pid === check.pid && d.event === check.event) d.eventCount = (d.eventCount ?? 0) + check.info.count
+            if (d.pid === check.pid && d.event === check.event) {
+                d.eventCount = (d.eventCount ?? 0) + check.info.count
+                d.maxEventCount = Math.max(d.maxEventCount ?? 0, check.info.count)
+            }
         }
     }
     // opponentEffectSummoned（N1・BS39-009）：同じ効果の解決で召喚された2体目以降を宣言済みの分へ合流させる。
@@ -1124,7 +1130,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
             : baseAction
     const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
     const boundBurstAction: EffectAction = d.summonedInstanceIds ? bindEventTargets(effectiveBurstAction, d.summonedInstanceIds) : effectiveBurstAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount), d.ignoreCondition ? 0 : d.lifeReduced), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount, d.ignoreCondition ? 0 : d.maxEventCount), d.ignoreCondition ? 0 : d.lifeReduced), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
