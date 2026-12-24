@@ -105,7 +105,7 @@ console.log("=== 1. BS43-019 ===")
     attack(s, "p1", host.instanceId)
     handleAction(s, "p2", { type: "pass" })
     assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId }) === null, "019 e1煌臨")
-    assert(host.cardId === C019 && host.kourinOrigins?.includes(DEAD5), "019が重なった")
+    assert(host.cardId === C019 && host.kourinOrigins?.includes(DEAD5) === true, "019が重なった")
     assert(s.players.p1.soulCore?.zone === "trash", "ソウルコアはトラッシュへ")
 }
 {

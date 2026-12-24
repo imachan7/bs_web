@@ -4,7 +4,7 @@
 // 巨顔石の森などでトラッシュのカードを使えないときは召喚できない。Q6983）
 import { isMagicCard } from "../../../../shared/rules"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
-import { getCard, log, pushResumeFrames, suspend } from "../GameState"
+import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { resolveMagicEffects } from "../magic/resolve"
 import { summonFreeFromTrashIndex } from "../summon"
 import { summonDenial } from "../summonGate"
@@ -53,7 +53,7 @@ const castKourinOriginMagicHandler: ActionHandler<"castKourinOriginMagic"> = (ct
     if (state.winner) return
     if (state.pendingChoice) {
         // フラッシュ効果の選択が終わってから、スピリットカードなら召喚する段へ進む
-        pushResumeFrames(state, [
+        pushSameEffectContinuation(state, [
             {
                 kind: "action",
                 actorPid: owner,
