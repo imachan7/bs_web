@@ -15,49 +15,16 @@ import { emitEvent, requestCardChoice, requestChoice, resolveAction } from "../E
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { MAGIC_REPEAT_OPTIONS } from "../magic/resolve"
+import { findOpenAccelEntry, stripTegamotoForAccel } from "./accelUse"
 
 type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
 
-const accelActivatedHandler: ActionHandler<"accelActivated"> = (ctx) => {
+const accelActivatedHandler: ActionHandler<"accelActivated"> = (ctx, action) => {
     const { state, owner } = ctx
     fireFieldEventTriggers(state, owner, "ownKeywordActivated", undefined, undefined, undefined, undefined, {
         keyword: "accel",
+        keywordCardId: action.cardId,
     })
-}
-
-// すでに手元へ置いたカードの【アクセル】を発揮するため、redirectUsedMagic(to:"tegamoto") を
-// 二重移動しない accelActivated に差し替える（Q1006 の pay 辞退時は到達しない性質も保つ）
-function stripTegamotoForOpenAccel(action: EffectAction): EffectAction {
-    if (action.type === "redirectUsedMagic") {
-        return action.to === "tegamoto" ? { type: "accelActivated" } : { type: "noop" }
-    }
-    if (action.type === "placeSelfOnField") return { type: "noop" }
-    if (action.type === "sequence" || action.type === "simultaneous") {
-        return { ...action, actions: action.actions.map(stripTegamotoForOpenAccel) }
-    }
-    if (action.type === "if") {
-        return {
-            ...action,
-            then: stripTegamotoForOpenAccel(action.then),
-            ...(action.else !== undefined ? { else: stripTegamotoForOpenAccel(action.else) } : {}),
-        }
-    }
-    if (action.type === "pay") return { ...action, then: stripTegamotoForOpenAccel(action.then) }
-    if (action.type === "chooseActionMode") {
-        return {
-            ...action,
-            modes: action.modes.map((m) => ({ ...m, actions: m.actions.map(stripTegamotoForOpenAccel) })),
-        }
-    }
-    return action
-}
-
-// オープンして手元に置いたカードから、タイミング不問で発揮できる【アクセル】節を探す（Q6162）。
-// 相手マジック割り込み専用（timing:"onOpponentMagicUse"）は無効化対象が無いため除外する
-function findOpenAccelEntry(cardId: string): HandActivatedDef | undefined {
-    return getCard(cardId).effects.find(
-        (e): e is HandActivatedDef => e.kind === "handActivated" && "pay" in e.cost && e.timing !== "onOpponentMagicUse",
-    )
 }
 
 // BS38-XX02 黄の起源龍デルフィニュート：
@@ -83,7 +50,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
         }
         noteCoverage(entry, "handActivated")
         log(state, `${player.name}は${sourceName}の効果で${card.name}の【アクセル】をコストを支払わずに発揮した。`)
-        const body = stripTegamotoForOpenAccel(entry.action)
+        const body = stripTegamotoForAccel(entry.action, cardId, true)
         const srcType = entry.asSpiritEffect ? "spirit" : card.type
         // Q6163：1つ目の【アクセル】と派生効果（settleDerived）をすべて解決してから2つ目へ進む
         const nextSteps: EffectAction[] = [
@@ -349,7 +316,7 @@ const accelRepeatAfterHandler: ActionHandler<"accelRepeatAfter"> = (ctx, action)
     }
     log(state, `${card.name}の【アクセル】の効果をもう1度発揮する（手元）。`)
     // Q6439：手元で発揮するため、手元置き（redirectUsedMagic to:"tegamoto"）は二重移動しない accelActivated に差し替える
-    const body = stripTegamotoForOpenAccel(effect.action)
+    const body = stripTegamotoForAccel(effect.action, card.cardId, true)
     const srcType = effect.asSpiritEffect ? "spirit" : card.type
     resolveAction(
         state,

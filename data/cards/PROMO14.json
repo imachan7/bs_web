@@ -2653,6 +2653,7 @@
       {
         "id": "P14-21-e4",
         "kind": "ownMagicColorless",
+        "target": "magic",
         "levels": [
           3
         ],
