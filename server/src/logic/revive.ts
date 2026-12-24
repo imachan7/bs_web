@@ -1364,7 +1364,11 @@ function tryReviveOnDestroy(
         // 発生源自身を破壊することがコスト（BS25-047）。破壊待機中の個体は破壊し直せないので支払えない。
         // 破壊は通常の destroySpirit 経由で行う（破壊待機・誘発・耐性を通る）
         if (effect.cost?.destroySelf) {
-            if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return false
+            if (!source || isTrashWaiting(source)) return false
+            if (player.field.nexuses.some((n) => n.instanceId === source.instanceId)) {
+                return destroyNexus(state, ownerPid, source.instanceId, { sourcePid: ownerPid })
+            }
+            if (!battlers(player).some((s) => s.instanceId === source.instanceId)) return false
             return destroySpirit(state, ownerPid, source.instanceId, "destroy", { sourcePid: ownerPid, sourceType: "spirit" })
         }
         // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置く。
@@ -1556,7 +1560,12 @@ function tryReviveOnDestroy(
                 : null
         }
         if (cost.destroySelf) {
-            if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
+            if (!source || isTrashWaiting(source)) return "破壊できない"
+            if (player.field.nexuses.some((n) => n.instanceId === source.instanceId)) {
+                if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "nexus" }) !== null) return "破壊できない"
+                return null
+            }
+            if (!battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
             if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "spirit" }) !== null) return "破壊できない"
             return null
         }
