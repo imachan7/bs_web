@@ -393,6 +393,10 @@ function symbolFixConditionMet(
         let n = 0
         for (const s of player.field.spirits) if (cardNameContains(s, nameContains)) n += 1
         return n >= count
+    } else if ("ownSpiritNameAttacking" in cond) {
+        if (state.turnPlayer !== pid || !state.battle?.attackerInstanceId) return false
+        const attacker = player.field.spirits.find((s) => s.instanceId === state.battle!.attackerInstanceId)
+        return attacker !== undefined && cardNameIs(attacker, cond.ownSpiritNameAttacking)
     }
     const _exhaustive: never = cond
     return unknownCondition("symbolFix", _exhaustive)

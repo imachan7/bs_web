@@ -382,10 +382,13 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "filter": {
           "color": "white"
-        },
-        "byOpponent": true
+        }
       },
       {
         "id": "BSC22-096-e2",

@@ -23,7 +23,7 @@ export type PresentedHandCard = { cardId: string; count: number }
 export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
-    zone?: "hand" | "trash"
+    zone?: "hand" | "trash" | "tegamoto"
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string

@@ -179,7 +179,8 @@ export function normalizeFilter(
     if (maxCostAsEventTarget) {
         const target = ctx.targetInstanceId ? findInstanceAnywhere(ctx.state, ctx.targetInstanceId) : undefined
         if (!target) return SELF_REQUIRED
-        resolved.cost = { ...resolved.cost, max: getCard(target.cardId).cost }
+        // 合体スピリットはブレイヴ込みの合計コストで見る（BS43-RV025。maxCostAsSelf と同じ）
+        resolved.cost = { ...resolved.cost, max: Math.max(...instAllCosts(target)) }
     }
 
     if (sameCostAsLast) {

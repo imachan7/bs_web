@@ -13,8 +13,9 @@ import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
 export function canPayNexusReviveCost(state: GameState, ownerPid: PlayerId, source: CardInstance, effect: ReviveEffect): boolean {
-    if (effect.cost?.drawOwn !== undefined) return canPayDrawOwnCost(state, ownerPid, effect.cost.drawOwn, source)
-    if (effect.cost?.exhaustSelf === true) return !isTrashWaiting(source) && !source.isRested && canExhaustNexus(state, ownerPid)
+    if (effect.cost === undefined) return true
+    if (effect.cost.drawOwn !== undefined) return canPayDrawOwnCost(state, ownerPid, effect.cost.drawOwn, source)
+    if (effect.cost.exhaustSelf === true) return !isTrashWaiting(source) && !source.isRested && canExhaustNexus(state, ownerPid)
     return false
 }
 
@@ -27,8 +28,14 @@ export function findSelfNexusRevive(
     for (const effect of getCard(inst.cardId).effects) {
         if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self") continue
         if (!entryActive(state, ownerPid, inst, effect, currentLevel(inst).level)) continue
-        if (effect.when.byOpponentEffect && !byOpponentEffect) continue
+        if ((effect.when.byOpponentEffect || effect.when.byOpponent) && !byOpponentEffect) continue
         if (effect.filter && !matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
+        const cond = effect.condition
+        if (
+            cond !== undefined &&
+            "ownSpiritMatches" in cond &&
+            !state.players[ownerPid].field.spirits.some((s) => matchesTarget(state, ownerPid, s, cond.ownSpiritMatches, inst.instanceId))
+        ) continue
         if (!canPayNexusReviveCost(state, ownerPid, inst, effect)) continue
         return { source: inst, effect }
     }
@@ -77,7 +84,7 @@ export function tryNexusReviveOnDestroy(state: GameState, ownerPid: PlayerId, in
     const found = nexusReviveSource(state, ownerPid, inst, byOpponentEffect)
     if (!found) return
     const { source, effect } = found
-    if (!state.interactiveTargets) {
+    if (!state.interactiveTargets || (effect.cost === undefined && !effect.optional)) {
         applyNexusRevive(state, ownerPid, inst, source, effect)
         return
     }
@@ -119,7 +126,7 @@ function applyNexusRevive(state: GameState, ownerPid: PlayerId, inst: CardInstan
     } else if (effect.cost?.exhaustSelf === true) {
         const src = { actorPid: ownerPid, sourceType: getCard(source.cardId).type, sourceColors: instColors(source), sourceInstanceId: source.instanceId, sourceCardId: source.cardId, extraSourceTypes: undefined, scope: "area" as const }
         if (!exhaustNexus(state, ownerPid, source, { kind: "effect", source: src })) return
-    } else return
+    } else if (effect.cost !== undefined) return
     delete inst.waiting
     // 異魔神ブレイヴは疲労できないため回復状態で残る（Q583）
     const rested = "rested" in effect.revived ? effect.revived.rested : true

@@ -485,6 +485,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                         (sp["cardType"] === undefined || c.type === sp["cardType"]) &&
                         (sp["color"] === undefined || (c.colors ?? []).includes(sp["color"] as string)) &&
                         (sp["family"] === undefined || (c.family ?? []).includes(sp["family"] as string)) &&
+                        (sp["nameIncludes"] === undefined || c.name.includes(sp["nameIncludes"] as string)) &&
                         (sp["keyword"] !== "kourin" || (c.effects ?? []).some((e) => e["kind"] === "kourin")),
                 )
                 if (stacked) kourinInfo = { kourinCardId: stacked.cardId }
