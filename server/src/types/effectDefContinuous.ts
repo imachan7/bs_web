@@ -40,13 +40,28 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1。bothSides・side は 3b で動かす
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword?: Keyword // ラベル参照用（【煌空蝉】等）
           levels: number[] | null
           turn?: "own" | "opponent"
           phase?: Phase
           sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
           includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
-          to: "self" | "chosenOwn" | "side" | "summoned"
+          to: "self" | "chosenOwn" | "side"
+          requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
+          optional?: true
+      }
+    | {
+          id: string
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword?: Keyword // ラベル参照用（【煌空蝉】等）
+          levels: number[] | null
+          turn?: "own" | "opponent"
+          phase?: Phase
+          sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
+          includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
+          to: "summoned"
+          summonFrom: "hand" | "kourinOrigin" // 召喚元の場（手札＝【影武者】、煌臨元＝【煌空蝉】）
           requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
           optional?: true
       }

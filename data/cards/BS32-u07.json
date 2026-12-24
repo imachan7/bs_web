@@ -81,6 +81,7 @@
           }
         },
         "to": "summoned",
+        "summonFrom": "hand",
         "optional": true
       }
     ]
@@ -132,6 +133,7 @@
           }
         },
         "to": "summoned",
+        "summonFrom": "hand",
         "optional": true
       },
       {
@@ -205,6 +207,7 @@
           }
         },
         "to": "summoned",
+        "summonFrom": "hand",
         "optional": true
       },
       {
