@@ -1,0 +1,1647 @@
+[
+  {
+    "cardId": "BSC31-048",
+    "name": "波に踊る浮き輪",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n自分はデッキから1枚ドローする。\n合体条件：私服\n【合体時】\nこのブレイヴをコスト0として扱う。\n【合体時】『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "braveConditionText": "私服",
+    "braveKind": "normal",
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "id": "BSC31-048-e1"
+      },
+      {
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        },
+        "id": "BSC31-048-e2"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        },
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "id": "BSC31-048-e3"
+      }
+    ],
+    "braveCondition": {
+      "family": "私服"
+    }
+  },
+  {
+    "cardId": "BSC31-049",
+    "name": "ラブリーウォーターガン",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の【フレンド】でオープンされたこのカードは、手札に加えられる。\n合体条件：コスト4以上\n【合体中】\nこのブレイヴをコスト0として扱う。\n【合体中】『このスピリットのアタック時』\n自分はデッキから1枚ドローし、相手のスピリット1体を疲労させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "friend",
+        "timing": "option",
+        "ownKeywordOnly": true,
+        "dest": "hand",
+        "id": "BSC31-049-e1"
+      },
+      {
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        },
+        "id": "BSC31-049-e2"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "exhaust",
+              "count": 1
+            }
+          ]
+        },
+        "whileCombined": true,
+        "id": "BSC31-049-e3"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-050",
+    "name": "ドリーミングビーチボール",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n相手のスピリット/アルティメット1体を手札に戻す。\n合体条件：コスト1以上\n【合体時】\nこのブレイヴをコスト0として扱う。\n【合体時】『このスピリットのアタック/ブロック時』\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "braveConditionText": "コスト1以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 1
+    },
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "id": "BSC31-050-e1"
+      },
+      {
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        },
+        "id": "BSC31-050-e2"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        },
+        "whileCombined": true,
+        "id": "BSC31-050-e3"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        },
+        "whileCombined": true,
+        "eventTarget": "ignore",
+        "id": "BSC31-050-e4"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-051",
+    "name": "真夏の学園 ～南国プライベートビーチ～",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のドローステップ』\nドローするかわりに、自分のデッキを上から2枚オープンできる。\nその中の系統：「私服」を持つスピリットカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2『自分のアタックステップ』\n系統：「私服」を持つ自分のスピリットがアタックしたとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "beforeStepAction": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "skipDrawStep"
+            },
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "family": "私服"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ],
+          "keepScope": true
+        },
+        "id": "BSC31-051-e1"
+      },
+      {
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "私服"
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "id": "BSC31-051-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-053",
+    "name": "ビーチでBBQ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分の【フレンド】でオープンされたこのネクサスカードは、コストを支払わずに配置できる。\nLv1･Lv2『お互いのアタックステップ』\n系統：「詩姫」を持つ自分のスピリットすべてをBP+2000する。\nLv2\nフラッシュ『お互いのアタックステップ』\nこのネクサスを疲労させることで、【フレンド】を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "friend",
+        "timing": "option",
+        "ownKeywordOnly": true,
+        "dest": "placeNexus",
+        "id": "BSC31-053-e1"
+      },
+      {
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "詩姫"
+          },
+          "amount": 2000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        },
+        "id": "BSC31-053-e2"
+      },
+      {
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "keyword": "friend"
+            }
+          }
+        },
+        "id": "BSC31-053-e3"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-054",
+    "name": "二つの水上コテージ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n〔重複不可〕系統：「衣装」を持つコスト2/3/4の自分のスピリットが召喚されたとき、自分はデッキから1枚ドローする。\nLv2\n自分の「フォーミュリア・エグゼシータ」と「ゲイル・フェニーク」すべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "uniqueByName": true,
+        "subjectFilter": {
+          "family": "衣装",
+          "cost": {
+            "in": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "id": "BSC31-054-e1"
+      },
+      {
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "フォーミュリア・エグゼシータ",
+          "ゲイル・フェニーク"
+        ],
+        "against": "bounce",
+        "toDeck": true,
+        "id": "BSC31-054-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-055",
+    "name": "キラキラ軌跡",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【タイプ：歌】\nフラッシュ：\n自分のデッキを上から1枚オープンする。\nそのカードが系統：「私服」を持つスピリットカードのとき、系統：「詩姫」を持つ自分のスピリット1体を回復させる。\nオープンしたカードは手札に加える。\nその後、このマジックカードを自分のフィールドに置くことができる。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit",
+                  "family": "私服"
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "詩姫"
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand"
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ],
+          "keepScope": true
+        },
+        "id": "BSC31-055-e1"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-056",
+    "name": "私のグリモワール",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【タイプ：歌】\n【Sバースト：自分のライフ減少後】\n自分の手札にある、系統：「詩姫」を持つコスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nその後、このマジックカードを自分のフィールドに置くことができる。\nまたは、コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、相手のスピリット1体のシンボルを0にする。\nその後、このマジックカードを自分のフィールドに置くことができる。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        },
+        "id": "BSC31-056-e1"
+      },
+      {
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "opponent",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "all",
+                  "count": 0
+                }
+              ]
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        },
+        "id": "BSC31-056-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-057",
+    "name": "おしおきぱ～んちっ！",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【タイプ：歌】\n【Sバースト：相手による自分のスピリット消滅/破壊後】\n相手のスピリット1体を手札に戻し、系統：「詩姫」を持つ自分のスピリット1体を回復させる。\nその後、このカードを自分のフィールドに置ける。\nまたは、コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体を手札に戻す。\nその後、このカードを自分のフィールドに置ける。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "family": "詩姫"
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        },
+        "id": "BSC31-057-e1"
+      },
+      {
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        },
+        "id": "BSC31-057-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-CP01",
+    "name": "極炎の新入生リリカ・レム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\nBP3000以下の相手のスピリットすべてをデッキの下に戻し、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3\nお互いのデッキは、ターンに2枚までしか破棄されない。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+10000する。\nブロックされなかったとき、このスピリットに黄シンボル1つを追加する。",
+    "effects": [
+      {
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "all": true,
+              "filter": {
+                "maxBp": 3000,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        },
+        "id": "BSC31-CP01-e1"
+      },
+      {
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "millCap",
+          "maxCount": 2,
+          "perTurn": true,
+          "mutual": true
+        },
+        "id": "BSC31-CP01-e2"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 10000
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onUnblocked",
+                  "action": {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "target": "self",
+                    "content": [
+                      {
+                        "type": "symbolAdd",
+                        "color": "yellow",
+                        "count": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "whileCombined": true,
+        "id": "BSC31-CP01-e3"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-CP03",
+    "name": "聡明叡智ブレイン雪",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、コスト5以下の自分の緑/黄のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n相手のデッキを上から3枚オープンできる。\nその中のマジックカード1枚につき、相手のスピリット/アルティメット1体を手札に戻す。\nオープンしたカードは自分が好きな順番でデッキの上に戻す。",
+    "effects": [
+      {
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
+        "zones": [
+          "hand"
+        ],
+        "filter": {
+          "color": [
+            "green",
+            "yellow"
+          ],
+          "cost": {
+            "max": 5
+          }
+        },
+        "id": "BSC31-CP03-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "from": "opponentDeck",
+              "count": 3
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "countCounter": {
+                "revealed": {
+                  "cardType": "magic"
+                }
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTop"
+            }
+          ],
+          "keepScope": true
+        },
+        "id": "BSC31-CP03-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-X01",
+    "name": "［夏休み］レイ・オーバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ/セイクリッドソーズ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「私服」を持つブレイヴカード1枚をコストを支払わずに召喚できる。\nそうしたとき、自分の手札にある「レイ・オーバ」1枚をコストを支払わずに召喚できる。\nLv2･Lv3\n系統：「私服」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。",
+    "team": [
+      "シャイニーハーツ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "ask": true,
+              "pick": {
+                "cardType": "brave",
+                "family": "私服"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "count": 1,
+                "dest": "summon",
+                "pay": "free",
+                "ask": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "nameIncludes": "レイ・オーバ"
+                }
+              }
+            }
+          ],
+          "keepScope": true
+        },
+        "id": "BSC31-X01-e1"
+      },
+      {
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "私服",
+        "against": "bounce",
+        "toDeck": true,
+        "id": "BSC31-X01-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-X02",
+    "name": "［学園制服］リューネ・マト",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nデッキからオープンされたこのカードは、手札に加えられる。\n【Sバースト：自分のライフ減少後】\nBP15000以下の相手のスピリット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3･Lv4【フレンド：5以上】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそれが系統：「詩姫」を持つコスト5以上のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "id": "BSC31-X02-e1"
+      },
+      {
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "maxBp": 15000,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        },
+        "id": "BSC31-X02-e2"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "friend",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "cost": {
+                  "min": 5
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "friend"
+            }
+          ],
+          "keepScope": true
+        },
+        "keyword": "friend",
+        "id": "BSC31-X02-e3"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-X04",
+    "name": "［サマードライブ］フォーミュリア・エグゼシータ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：ダブルビビッド/シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nブロックされたとき、相手のスピリット/アルティメット1体を手札に戻せる。\nブロックされたバトルの終了時、自分の「ゲイル・フェニーク」がいれば、相手のライフのコア2個を相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "team": [
+      "ダブルビビッド",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        },
+        "id": "BSC31-X04-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "onlyIfBlocked": true,
+          "action": {
+            "type": "if",
+            "cond": {
+              "count": {
+                "ownSpirits": {
+                  "nameContains": "ゲイル・フェニーク"
+                }
+              },
+              "atLeast": 1
+            },
+            "then": {
+              "type": "lifeCrush",
+              "count": 2,
+              "dest": "reserve"
+            }
+          }
+        },
+        "id": "BSC31-X04-e2"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "id": "BSC31-X04-e3"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "id": "BSC31-X04-e4"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-X05",
+    "name": "［サマードライブ］ゲイル・フェニーク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：ダブルビビッド/アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを【ダブルビビッド】を持つ自分のスピリットすべてに置く。\nLv2『このスピリットのアタック時』\nバトル終了時、2コスト支払うことで、このスピリットは回復する。\nLv2『このスピリットのアタック時』\n自分の「フォーミュリア・エグゼシータ」がいる間、このスピリットはブロックされない。",
+    "team": [
+      "ダブルビビッド",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "all",
+          "count": 1,
+          "filter": {
+            "team": "ダブルビビッド"
+          }
+        },
+        "id": "BSC31-X05-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "reserve"
+            ],
+            "count": 2,
+            "to": "trash"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        },
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "id": "BSC31-X05-e2"
+      },
+      {
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownSpiritMatches": {
+            "nameContains": "フォーミュリア・エグゼシータ"
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        },
+        "id": "BSC31-X05-e3"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-X06",
+    "name": "［夏休み］トリックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある、カード名：「［夏休み］トリックスター」以外の系統：「私服」を持つスピリットカード3枚までを、コストを支払わずに召喚できる。\nLv2･Lv3『自分のアタックステップ』\n系統：「私服」を持つ自分のスピリットがBPを比べるとき、自分の手札1枚を破棄することで、BPを比べずにブロックされなかったものとして扱う。",
+    "team": [
+      "レジェンドール"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 3,
+          "upTo": true,
+          "dest": "summon",
+          "pay": "free",
+          "ask": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "私服",
+            "nameExcludes": "［夏休み］トリックスター"
+          }
+        },
+        "id": "BSC31-X06-e1"
+      },
+      {
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleResolve",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "optional": true,
+        "subjectFilter": {
+          "family": "私服"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "treatAsUnblocked"
+          }
+        },
+        "id": "BSC31-X06-e2"
+      }
+    ]
+  }
+]

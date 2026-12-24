@@ -85,6 +85,7 @@ const VERIFIED: Record<string, string> = {
     "BS42-095": "nexusDeployByReserveOneCoreForPid はプレイヤーがネクサス配置時に reserveOneCorePay: true を選んだときだけリザーブ1コアをトラッシュに置いて配置する（RuleValidator.validateSetNexus が検証する）",
     "BS43-CP03": "「ことで」は magicFreeGrant の onUse（アタック中にマジックを無償使用することでブロックされない。Q7153）。無償で使うかコストを払って使うかはマジック使用時に必ず聞き、払って使えば onUse は解決しない",
     "SD41-002": "flashSummonFromHand の discardHandCost: 2 はプレイヤーがフラッシュ召喚を選んだときに手札2枚破棄を検証・実行する（summonExtraDiscardPlan / validateTrashSummon）",
+    "BSC31-021": "「ことで」は flashSummonFromHand（payment: reserveOnly）の召喚コストと置くコアをリザーブから使う手順の言い直しで、払うかはフラッシュ召喚を選んだ時点で決まる",
 }
 
 function countGates(node: unknown): number {

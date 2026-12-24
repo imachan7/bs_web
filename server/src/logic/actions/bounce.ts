@@ -1411,9 +1411,15 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
 }
 
 function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
-    const { state, owner, self } = ctx
+    const { state, owner, self, sourceName } = ctx
         if (!self) return
         const player = state.players[owner]
+        // 場に健在な自身をコストとしてデッキの上に戻す形（BSC31-013-3）。破壊待機・トラッシュの形は下の既存経路
+        if (!isTrashWaiting(self) && battlers(player).some((s) => s.instanceId === self.instanceId)) {
+            returnSpiritToDeckTop(state, owner, self, sourceName)
+            recordMoved(state, [self.cardId])
+            return
+        }
         // returnDestroyedSelfToHand と同じ形：破壊待機状態ならそこからデッキトップへ、既にトラッシュならそこから
         if (isTrashWaiting(self)) {
             if (self.waiting?.kourinLeaveDone !== true && self.bunshinOf === undefined && (self.kourinOrigins?.length ?? 0) > 0) {
