@@ -366,7 +366,7 @@ function stepAdd(step: AddStepState): void {
                 finishAdd(state, movedCardIds, destHostIds, true)
                 return
             }
-            const canStop = req.kind === "any" || req.kind === "upTo"
+            const canStop = req.kind === "any" || req.kind === "upTo" || action.optional === true
             if (state.interactiveTargets && (canStop || cands.length > need)) {
                 suspend(state, {
                     pid: owner,
@@ -374,7 +374,7 @@ function stepAdd(step: AddStepState): void {
                     prompt: `${sourceName}：煌臨元カードとして追加するカードを選んでください`,
                     candidates: cands.map((c) => c.inst.instanceId),
                     optional: canStop,
-                    ...(canStop ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
+                    ...(canStop ? { resolveOnSkip: true as const, skipLabel: doneCount > 0 ? "これで決める" : "追加しない" } : {}),
                     action: {
                         type: "moveKourinOriginAddInternal",
                         action,
@@ -443,7 +443,7 @@ function stepAdd(step: AddStepState): void {
                 finishAdd(state, movedCardIds, destHostIds, true)
                 return
             }
-            const canStop = req.kind === "any" || req.kind === "upTo"
+            const canStop = req.kind === "any" || req.kind === "upTo" || action.optional === true
             if (state.interactiveTargets && (canStop || cands.length > need)) {
                 if (action.source.from.length === 1) {
                     const zone = action.source.from[0]!
@@ -455,7 +455,7 @@ function stepAdd(step: AddStepState): void {
                         cardZone: zone,
                         cardIndices: cands.map((c) => c.index),
                         optional: canStop,
-                        ...(canStop ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
+                        ...(canStop ? { resolveOnSkip: true as const, skipLabel: doneCount > 0 ? "これで決める" : "追加しない" } : {}),
                         action: {
                             type: "moveKourinOriginAddInternal",
                             action,
@@ -476,7 +476,7 @@ function stepAdd(step: AddStepState): void {
                         candidates: [],
                         options: cands.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${c.zone === "hand" ? "手札" : "トラッシュ"}）`),
                         optional: canStop,
-                        ...(canStop ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
+                        ...(canStop ? { resolveOnSkip: true as const, skipLabel: doneCount > 0 ? "これで決める" : "追加しない" } : {}),
                         action: {
                             type: "moveKourinOriginAddInternal",
                             action,
