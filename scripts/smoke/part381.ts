@@ -58,7 +58,7 @@ console.log("=== 3. すべて：後から出たスピリットにも効き、配
     s.players.p1.field.spirits.push(mine)
     assert(cantActByTimed(s, later), "解決後に出た相手のコスト1にも効く")
     assert(!cantActByTimed(s, mine), "既定の陣営（相手）以外には効かない")
-    const view = viewFor(s, "p2")
+    const view = viewFor(s, { kind: "player", pid: "p2" })
     assert(view.timedEffects.length === 1 && cantActByTimed(view, view.players.p2.field.spirits[0]!), "クライアントに送る盤面でも同じ判定になる")
 }
 
@@ -108,7 +108,7 @@ console.log("=== 7. 色：記録した直後から写しに反映され、ター
     assert(!instHasColor(x, "blue"), "前提：赤単色")
     resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "color", color: "blue" }], duration: "turn", side: "own", count: 1 }, x.instanceId)
     assert(instHasColor(x, "blue") && instHasColor(x, "red"), "記録した直後から青としても扱う（元の赤も残る）")
-    assert(instHasColor(viewFor(s, "p2").players.p1.field.spirits[0]!, "blue"), "配信した盤面でも青としても扱う")
+    assert(instHasColor(viewFor(s, { kind: "player", pid: "p2" }).players.p1.field.spirits[0]!, "blue"), "配信した盤面でも青としても扱う")
     endTurn(s)
     assert(!instHasColor(x, "blue"), "ターン終了で消える")
 }

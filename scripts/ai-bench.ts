@@ -83,7 +83,7 @@ function vsOld(): void {
     const burstHook = (pid: PlayerId) => (move: { action: { type: string; option?: string; handIndex?: number } }, state: GameState): void => {
         const a = move.action
         const decide = (kind: string, cardId: string, usable: boolean, replaced: boolean): void => {
-            const view = viewFor(state, pid)
+            const view = viewFor(state, { kind: "player", pid })
             const moves = pruneMoves(view, pid, enumerateLegalMoves(state, pid))
             const alt = OLD_POLICY.pick(view, pid, moves)
             decs.push({ bk: burstKind(cardId), turn: state.turn, kind, card: getCard(cardId).name, ctype: getCard(cardId).type, usable, altOld: alt?.reason ?? "-", summonsAvail: moves.filter((m) => m.action.type === "summon").length, replaced })

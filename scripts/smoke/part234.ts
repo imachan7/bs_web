@@ -345,7 +345,7 @@ console.log("=== ウッド・ゴレムLv2：Lv2効果は止めるが、レベル
 
     // 「Lv1のネクサスを破壊する」には当たらない
     // 画面に渡すビューでも実レベルが出る（効果判定専用の置き換えはビューに載せない）
-    const viewedNexus = viewFor(s, "p2").players.p2.field.nexuses[0]!
+    const viewedNexus = viewFor(s, { kind: "player", pid: "p2" }).players.p2.field.nexuses[0]!
     assert(currentLevel(viewedNexus).level === 2, "ビュー越しに見てもLv2（画面のレベル表示が下がらない）")
 
     resolveAction(s, "p1", null, { type: "destroy", nexus: "only", count: 1, levelFilter: [1] })

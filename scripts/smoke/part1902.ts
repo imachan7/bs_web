@@ -200,8 +200,8 @@ console.log("=== 4. BS41-CP02: 【輝石奥義・地】（e4: トラッシュシ
         "取り除かれた2枚は相手の excludedCards にある",
     )
     assert(cp02.isRested === false, "CP02-e4: 自分の緑スピリット（CP02自身）が回復した")
-    const v1 = viewFor(s, "p1")
-    const v2 = viewFor(s, "p2")
+    const v1 = viewFor(s, { kind: "player", pid: "p1" })
+    const v2 = viewFor(s, { kind: "player", pid: "p2" })
     assert(v1.players.p2.excludedCards.length === 2 && v2.players.p2.excludedCards.length === 2, "Q6664: 除外カードは両プレイヤーから公開情報として見える")
 
     // 4b. 対話モード（interactiveTargets: true）：トラッシュ1枚＋手元1枚を選んで除外し、指定した緑スピリットを回復

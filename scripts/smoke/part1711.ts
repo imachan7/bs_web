@@ -78,7 +78,7 @@ console.log("=== 1. N2・F15（BS38-RVX06）: 動く場面（自アタックス�
     assert(instanceSymbolCount(imajin) === 0, "symbolCount 省略のためシンボルは与えられない（0のまま）")
 
     // サーバーと画面（viewFor）の双方が同じ instCantAttack でアタック可能と判定
-    const v1 = viewFor(s, "p1")
+    const v1 = viewFor(s, { kind: "player", pid: "p1" })
     const imajinView = v1.players.p1.field.spirits.find((sp) => sp.instanceId === imajin.instanceId)!
     assert(!instCantAttack(s, "p1", imajin) && !instCantAttack(v1, "p1", imajinView), "サーバー・画面ともアタック可能")
     assert(validateAttack(s, "p1", imajin.instanceId) === null, "validateAttack が異魔神のアタックを受理する")
@@ -97,7 +97,7 @@ console.log("=== 1. N2・F15（BS38-RVX06）: 動く場面（自アタックス�
     assert(s.battle === null, "バトルが終了している")
 
     // 同一ターン2回目のアタックは不可（サーバー・画面とも一致）
-    const v2 = viewFor(s, "p1")
+    const v2 = viewFor(s, { kind: "player", pid: "p1" })
     const imajinView2 = v2.players.p1.field.spirits.find((sp) => sp.instanceId === imajin.instanceId)!
     assert(instCantAttack(s, "p1", imajin) && instCantAttack(v2, "p1", imajinView2), "2回目はサーバー・画面ともアタック不可")
     assert(validateAttack(s, "p1", imajin.instanceId) !== null, "validateAttack が2回目のアタックを拒否する")

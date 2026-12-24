@@ -164,18 +164,18 @@ console.log("=== 5. peekOpponentBurst：持ち主の View にだけ中身が出�
     s.players.p2.burst = BURST_SPIRIT
     s.players.p2.burstSet = true
     resolveAction(s, "p1", null, { type: "peekOpponentBurst" })
-    assert(viewFor(s, "p1").players.p1.peekedOpponentBurstCardId === BURST_SPIRIT, "持ち主には見える")
-    assert(viewFor(s, "p2").players.p1.peekedOpponentBurstCardId === undefined, "相手の View には出ない")
-    assert(viewFor(s, "p2").players.p2.peekedOpponentBurstCardId === undefined, "相手自身の欄にも出ない")
-    assert(viewFor(s, "p1").players.p2.burst === null, "相手のバーストの中身そのものは従来どおり伏せたまま")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p1.peekedOpponentBurstCardId === BURST_SPIRIT, "持ち主には見える")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).players.p1.peekedOpponentBurstCardId === undefined, "相手の View には出ない")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).players.p2.peekedOpponentBurstCardId === undefined, "相手自身の欄にも出ない")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.burst === null, "相手のバーストの中身そのものは従来どおり伏せたまま")
     // 発動して無くなったら控えは消える
     s.players.p2.burst = null
     s.players.p2.burstSet = false
-    assert(viewFor(s, "p1").players.p1.peekedOpponentBurstCardId === undefined, "バーストが無くなったら表示されない")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p1.peekedOpponentBurstCardId === undefined, "バーストが無くなったら表示されない")
     // 別のカードに入れ替わっても表示されない
     s.players.p2.burst = PLAIN_SPIRIT
     s.players.p2.burstSet = true
-    assert(viewFor(s, "p1").players.p1.peekedOpponentBurstCardId === undefined, "入れ替わったら表示されない")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p1.peekedOpponentBurstCardId === undefined, "入れ替わったら表示されない")
 }
 
 console.log("=== 6. peekOpponentBurst：相手がバーストを置いていなければ不発 ===")
@@ -216,7 +216,7 @@ console.log("=== 7. payAssistByExhaust：印刷コスト8以上の通常召喚�
     assert(err === null, `支援つきで召喚できる（実際: ${String(err)}）`)
     assert(nex.isRested === true, "ネクサスが疲労した")
     assert(s.players.p1.reserve === noAssistReserve + 2, "リザーブの減りが2少ない")
-    assert(viewFor(s, "p1").players.p1.payAssistUsedThisTurn?.includes(nex.instanceId) === true, "使用記録が View に出る")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p1.payAssistUsedThisTurn?.includes(nex.instanceId) === true, "使用記録が View に出る")
 
     // 2回目は使えない（ターンに1回）。疲労を戻しても使えない
     nex.isRested = false

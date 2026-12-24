@@ -22,6 +22,10 @@ export interface Room {
     players: Partial<Record<PlayerId, RoomPlayer>>
     game: GameState | null
     ai?: { pid: PlayerId } // AI戦のとき、AI が座っている席。無ければ人間同士の対戦
+    // 誰が観戦できるか（spectators.ts）。合言葉ルームは一覧に出さず、同じ合言葉を入れた人にだけ案内する
+    spectateAccess: { kind: "anyone" } | { kind: "passphrase"; word: string } | { kind: "none" }
+    spectators: Map<string, PlayerId> // 観戦者の socketId → 画面の下側に出すプレイヤー
+    shownHands: Set<PlayerId> // 観戦者に手札を見せると答えた対戦者
     lastActivityAt?: number // 最後に盤面が配信された時刻（admin.ts が放置の判定に使う）
 }
 
@@ -54,6 +58,9 @@ export class RoomManager {
             },
             game: null,
             ai: { pid: "p2" },
+            spectateAccess: { kind: "none" },
+            spectators: new Map(),
+            shownHands: new Set(),
         }
         this.rooms.set(roomId, room)
         return { room, playerId: "p1" }
@@ -84,7 +91,7 @@ export class RoomManager {
     // （2026-08-13 利用者報告）。ロビーの「対戦ルームに入る」は待機中も押せるため、
     // 2回押すと同じ人が p1 と p2 の両方に座り、自分対自分で何も操作できない状態になっていた。
     // 対戦が始まった後は取り消せない（席を空けると進行中のゲームが壊れるため）
-    // regulation は部屋を新しく作るときだけ使う（既にある部屋は作った人の選択のまま）
+    // regulation と spectateAccess は部屋を新しく作るときだけ使う（既にある部屋は作った人の選択のまま）
     join(
         roomId: string,
         socketId: string,
@@ -92,10 +99,11 @@ export class RoomManager {
         deck: DeckSpec,
         playerRef?: string,
         regulation: Regulation = NO_REGULATION,
-    ): { room: Room; playerId: PlayerId } | { cancelled: PlayerId } | { error: string } {
+        spectateAccess: Room["spectateAccess"] = { kind: "passphrase", word: roomId },
+    ): { room: Room; playerId: PlayerId } | { cancelled: PlayerId } | { error: string; full?: Room } {
         let room = this.rooms.get(roomId)
         if (!room) {
-            room = { roomId, regulation, players: {}, game: null }
+            room = { roomId, regulation, players: {}, game: null, spectateAccess, spectators: new Map(), shownHands: new Set() }
             this.rooms.set(roomId, room)
         }
 
@@ -115,7 +123,7 @@ export class RoomManager {
             : !room.players.p2
               ? "p2"
               : null
-        if (!seat) return { error: "このルームは満員です" }
+        if (!seat) return { error: "このルームは満員です", full: room }
 
         room.players[seat] = { socketId, name, deck, connected: true, ...(playerRef !== undefined && { playerRef }) }
         return { room, playerId: seat }

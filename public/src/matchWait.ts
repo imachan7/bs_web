@@ -12,6 +12,8 @@ export type WaitHandlers = {
     onMatched: (roomId: string) => void
     onFailed: (message: string) => void
     onGone?: () => void
+    // 同じ合言葉の部屋が対戦中なら、その卓。待っている間、問い合わせのたびに呼ぶ
+    onSpectatable?: (roomId: string | null) => void
 }
 export type WaitExtra = { host?: { name: string }; joinOnly?: boolean; regulation?: Regulation }
 
@@ -39,7 +41,7 @@ export function waitForOpponent(pool: string, deck: DeckChoice, handlers: WaitHa
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ ticket, pool, ...deck, ...extra }),
             })
-            const body = (await res.json()) as { ticket?: string; waiting?: number; roomId?: string; gone?: boolean; error?: string }
+            const body = (await res.json()) as { ticket?: string; waiting?: number; roomId?: string; spectate?: string; gone?: boolean; error?: string }
             if (stopped) return
             failures = 0
             if (body.error) {
@@ -56,6 +58,7 @@ export function waitForOpponent(pool: string, deck: DeckChoice, handlers: WaitHa
             }
             ticket = body.ticket
             handlers.onWaiting(body.waiting ?? 1)
+            handlers.onSpectatable?.(body.spectate ?? null)
         } catch {
             if (stopped) return
             if (++failures >= MAX_FAILURES) {

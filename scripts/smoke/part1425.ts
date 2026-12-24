@@ -220,8 +220,8 @@ console.log("=== 3. N7: 枕返しキッド（flipDeckTop・デッキ表裏）成
     )
     handleAction(s, "p1", { type: "resolveChoice", option: "相手のデッキ" })
 
-    const v1 = viewFor(s, "p1")
-    const v2 = viewFor(s, "p2")
+    const v1 = viewFor(s, { kind: "player", pid: "p1" })
+    const v2 = viewFor(s, { kind: "player", pid: "p2" })
     assert(v1.players.p2.deckTopFaceUpCardId === MIKAGE, "3a: p1視点で相手デッキトップの表向きカードが見える")
     assert(v2.players.p2.deckTopFaceUpCardId === MIKAGE, "3a: p2視点でも相手自身のデッキトップの表向きカードが見える")
     assert(v1.players.p2.deckFaceUpCards?.length === 1 && v1.players.p2.deckFaceUpCards[0]?.index === 0, "3a: deckFaceUpCards[0]がindex 0")
@@ -232,7 +232,7 @@ console.log("=== 3. N7: 枕返しキッド（flipDeckTop・デッキ表裏）成
     if (s.pendingChoice?.kind === "target") {
         handleAction(s, "p1", { type: "resolveChoice", instanceId: oppSp.instanceId })
     }
-    const vAfterBounce = viewFor(s, "p1")
+    const vAfterBounce = viewFor(s, { kind: "player", pid: "p1" })
     assert(vAfterBounce.players.p2.deckTopFaceUpCardId === undefined, "3b: デッキ上に戻したカードは裏向き")
     assert(
         vAfterBounce.players.p2.deckFaceUpCards?.length === 1 &&
@@ -243,10 +243,10 @@ console.log("=== 3. N7: 枕返しキッド（flipDeckTop・デッキ表裏）成
 
     // 3c (Q5569): 1枚ドローするとindex 0(裏向き)が抜けて、表向きだったMIKAGEが再びindex 0(トップ)になり、さらにドローすると表向き印は消える
     draw(s, "p2", 1)
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === MIKAGE, "3c: 1枚ドローで表向きカードがトップに戻る")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === MIKAGE, "3c: 1枚ドローで表向きカードがトップに戻る")
     draw(s, "p2", 1)
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === undefined, "3c: 表向きカードをドローすると印は消える")
-    assert(viewFor(s, "p1").players.p2.deckFaceUpCards === undefined, "3c: deckFaceUpCardsも空になる")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === undefined, "3c: 表向きカードをドローすると印は消える")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckFaceUpCards === undefined, "3c: deckFaceUpCardsも空になる")
 }
 {
     // 3d (Q5570): すでに表向きのデッキトップをもう一度ひっくり返すと裏向きに戻る
@@ -254,9 +254,9 @@ console.log("=== 3. N7: 枕返しキッド（flipDeckTop・デッキ表裏）成
     s.players.p2.deck = [MIKAGE, VANILLA]
     const makura = put(s, "p1", MAKURA, 1)
     resolveAction(s, "p1", makura, { type: "flipDeckTop", side: "opponent" })
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === MIKAGE, "3d: 1回目で表向き")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === MIKAGE, "3d: 1回目で表向き")
     resolveAction(s, "p1", makura, { type: "flipDeckTop", side: "opponent" })
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === undefined, "3d: 2回目で裏向きに戻る")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === undefined, "3d: 2回目で裏向きに戻る")
 }
 {
     // 3e (Q5572): 表向きのデッキトップをオープンしてデッキに戻すと裏向きになる
@@ -264,7 +264,7 @@ console.log("=== 3. N7: 枕返しキッド（flipDeckTop・デッキ表裏）成
     s.players.p2.deck = [MIKAGE, VANILLA, NADESHIKO]
     const makura = put(s, "p1", MAKURA, 1)
     resolveAction(s, "p1", makura, { type: "flipDeckTop", side: "opponent" })
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === MIKAGE, "3e: 事前に表向き")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === MIKAGE, "3e: 事前に表向き")
     resolveAction(s, "p2", put(s, "p2", VANILLA, 1), {
         type: "sequence",
         actions: [
@@ -272,7 +272,7 @@ console.log("=== 3. N7: 枕返しキッド（flipDeckTop・デッキ表裏）成
             { type: "revealRest", destPid: "p2", rest: "deckTop" },
         ],
     })
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === undefined, "3e: オープンしてデッキに戻すと裏向きになる")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === undefined, "3e: オープンしてデッキに戻すと裏向きになる")
 }
 {
     // 3f: シャッフルすると表向き印はすべて消える
@@ -280,9 +280,9 @@ console.log("=== 3. N7: 枕返しキッド（flipDeckTop・デッキ表裏）成
     s.players.p2.deck = [MIKAGE, VANILLA, NADESHIKO]
     const makura = put(s, "p1", MAKURA, 1)
     resolveAction(s, "p1", makura, { type: "flipDeckTop", side: "opponent" })
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === MIKAGE, "3f: シャッフル前は表向き")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === MIKAGE, "3f: シャッフル前は表向き")
     resolveAction(s, "p2", put(s, "p2", VANILLA, 1), { type: "shuffleDeck" })
-    assert(viewFor(s, "p1").players.p2.deckFaceUpCards === undefined, "3f: シャッフルで表向き印は消える")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckFaceUpCards === undefined, "3f: シャッフルで表向き印は消える")
 }
 {
     // 3g: 対話モードで「自分のデッキ」を選んだ場合も表向きになり双方から見える
@@ -292,8 +292,8 @@ console.log("=== 3. N7: 枕返しキッド（flipDeckTop・デッキ表裏）成
     s.phase = "attack"
     handleAction(s, "p1", { type: "attack", instanceId: makura.instanceId })
     handleAction(s, "p1", { type: "resolveChoice", option: "自分のデッキ" })
-    assert(viewFor(s, "p1").players.p1.deckTopFaceUpCardId === NADESHIKO, "3g: 自分のデッキトップが表向き（自分視点）")
-    assert(viewFor(s, "p2").players.p1.deckTopFaceUpCardId === NADESHIKO, "3g: 自分のデッキトップが表向き（相手視点）")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p1.deckTopFaceUpCardId === NADESHIKO, "3g: 自分のデッキトップが表向き（自分視点）")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).players.p1.deckTopFaceUpCardId === NADESHIKO, "3g: 自分のデッキトップが表向き（相手視点）")
 }
 
 console.log("=== 4. N7: 枕返しキッド 成立しない場面 ===")
@@ -303,7 +303,7 @@ console.log("=== 4. N7: 枕返しキッド 成立しない場面 ===")
     s.players.p2.deck = []
     const makura = put(s, "p1", MAKURA, 1)
     resolveAction(s, "p1", makura, { type: "flipDeckTop", side: "opponent" })
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === undefined, "4a: 空デッキでは表向きにならない")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === undefined, "4a: 空デッキでは表向きにならない")
 }
 {
     // 4b: ブロック時にはアタック時効果は発動しない
@@ -318,8 +318,8 @@ console.log("=== 4. N7: 枕返しキッド 成立しない場面 ===")
     handleAction(s, "p2", { type: "pass" })
     declareBlock(s, "p2", blocker.instanceId)
     assert(s.pendingChoice?.kind !== "option", "4b: ブロック時にflipDeckTopは誘発しない")
-    assert(viewFor(s, "p1").players.p1.deckTopFaceUpCardId === undefined, "4b: p1デッキは裏向きのまま")
-    assert(viewFor(s, "p1").players.p2.deckTopFaceUpCardId === undefined, "4b: p2デッキは裏向きのまま")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p1.deckTopFaceUpCardId === undefined, "4b: p1デッキは裏向きのまま")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.deckTopFaceUpCardId === undefined, "4b: p2デッキは裏向きのまま")
 }
 
 console.log("=== 5. F29: 戦国姫 御影（ownLifeOneToSelf + noOwnBurst）成立する場面 ===")

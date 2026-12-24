@@ -30,8 +30,8 @@ console.log("=== 1. コアを外す手・置く手がアルティメットに出
 
 console.log("=== 2. 盤面評価がアルティメットを数える ===")
 {
-    const base = evaluateBoard(viewFor(scene(false), "p1"), "p1")
-    const withUlt = evaluateBoard(viewFor(scene(true), "p1"), "p1")
+    const base = evaluateBoard(viewFor(scene(false), { kind: "player", pid: "p1" }), "p1")
+    const withUlt = evaluateBoard(viewFor(scene(true), { kind: "player", pid: "p1" }), "p1")
     assert(withUlt > base, `アルティメットぶん評価が上がる（${base} → ${withUlt}）`)
 }
 
@@ -39,7 +39,7 @@ console.log("=== 3. アルティメットがいる盤面で1手選べる ===")
 {
     const s = scene(true)
     const moves = enumerateLegalMoves(s, "p1")
-    const picked = pickBestMove(viewFor(s, "p1"), "p1", moves)
+    const picked = pickBestMove(viewFor(s, { kind: "player", pid: "p1" }), "p1", moves)
     assert(picked !== null, "手を1つ選べる")
 }
 

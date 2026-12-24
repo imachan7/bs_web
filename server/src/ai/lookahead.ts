@@ -36,7 +36,7 @@ export const LOOKAHEAD_KINDS: ReadonlySet<string> = new Set(
 // 決め手を持つ側（選択待ちの回答者・フラッシュの優先権者・ブロック側）を旧方針で1手進める。進められなければ false
 function advanceOnce(sim: GameState): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const view = viewFor(sim, pid)
+        const view = viewFor(sim, { kind: "player", pid })
         const moves = pruneMoves(view, pid, enumerateLegalMoves(sim, pid))
         const move = pickBestMove(view, pid, moves)
         if (!move) continue
@@ -53,7 +53,7 @@ function trialView(state: GameState, me: PlayerId, move: AiMove): GameView | nul
         for (let i = 0; sim.winner === null && (sim.battle || sim.pendingChoice); i++) {
             if (i >= MAX_TRIAL_STEPS || !advanceOnce(sim)) return null
         }
-        return viewFor(sim, me)
+        return viewFor(sim, { kind: "player", pid: me })
     } catch {
         return null
     }
@@ -101,9 +101,9 @@ export function lookaheadPick(state: GameState, me: PlayerId, moves: AiMove[]): 
     if (targets.length === 0) return null
     // 試行値は相手の手札が空の複製で測るので、基準も同じ複製で測る（実局面で測ると試行側だけ手札の項で +15〜20 有利になる。分析 2026-11-20）。
     // 旧方針の手は先読みの対象外の種類でも必ず試行し、上書きは旧の手の試行値＋MARGIN 以上のときだけ（同点・僅差は旧に任せる）
-    const old = pickBestMove(viewFor(state, me), me, moves)
+    const old = pickBestMove(viewFor(state, { kind: "player", pid: me }), me, moves)
     const oldValue = old ? trialMove(state, me, old) : null
-    const base = oldValue ?? evaluateBoard(viewFor(determinize(state, me), me), me)
+    const base = oldValue ?? evaluateBoard(viewFor(determinize(state, me), { kind: "player", pid: me }), me)
     const started = Date.now()
     let best: AiMove | null = null
     let bestValue = base + LOOKAHEAD_MARGIN - 1
@@ -118,7 +118,7 @@ export function lookaheadPick(state: GameState, me: PlayerId, moves: AiMove[]): 
     }
     if (best && traceSink) {
         try {
-            const view = viewFor(state, me)
+            const view = viewFor(state, { kind: "player", pid: me })
             const info = (m: AiMove) => {
                 const v = trialView(state, me, m)
                 return { type: m.action.type, reason: m.reason, trial: v ? evaluateBoard(v, me) : null, parts: v ? evaluateBreakdown(v, me) : null }

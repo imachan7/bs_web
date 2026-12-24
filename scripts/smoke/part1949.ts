@@ -115,7 +115,7 @@ console.log("=== 1. 4枚以下なら何も戻らない / 5枚以上なら4枚残
     assert(s.pendingChoice!.prompt.includes("あと 4 枚"), `プロンプト確認: ${s.pendingChoice!.prompt}`)
 
     // Q7046: p1 視点の viewFor の pendingChoice に相手の手札の cardId が一切含まれないこと
-    const p1View = viewFor(s, "p1")
+    const p1View = viewFor(s, { kind: "player", pid: "p1" })
     const choiceJson = JSON.stringify(p1View.pendingChoice)
     assert(!choiceJson.includes("BS01-002") && !choiceJson.includes("BS43-040") && !choiceJson.includes("BS43-084"), `Q7046: 相手手札のcardIdが漏れていないこと`)
     assert(p1View.pendingChoice?.keepZonePick?.handIndices.length === 3, "keepZonePickに手札枚数分の添字がある")

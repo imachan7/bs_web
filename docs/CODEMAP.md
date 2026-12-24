@@ -3175,6 +3175,20 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MatchQueueEntry`（型）：---- ランダムマッチの待機キュー ----
 - `MatchQueue`（class）
 
+## server/src/spectators.ts
+
+- `MAX_SPECTATORS`（const）：配信の量の上限（Cloud Run の同時接続は80）
+- `SpectateTable`（型）
+- `spectateAccessOf`（fn）：待ち合わせの場所（matchTickets の pool）から、誰が観戦できる卓かを決める。
+- `canSpectate`（fn）
+- `spectateTables`（fn）：ロビーの一覧に出す卓。合言葉ルームは載せない
+- `passphraseTable`（fn）：同じ合言葉で対戦中の卓（同じ合言葉の卓がいくつもあれば、いちばん新しいもの）
+- `spectatorViewer`（fn）
+- `findSpectated`（fn）
+- `addSpectator`（fn）：入れないときは理由を返す。入れたら null
+- `Spectate`（型）
+- `createSpectate`（fn）
+
 ## server/src/type.ts
 
 - `PlayerId`（型）：プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
@@ -3205,6 +3219,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TimedRecord`（型）：期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。追加順に意味がある（後から掛けた方が勝つもの）
 - `PlayerRuleDef`（型）：プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）
 - `PlayerView`（型）
+- `Viewer`（型）：盤面を見る人。観戦者の bottom は画面の下側に出すプレイヤー（並びだけに使う）、
 - `GameView`（型）
 
 ## server/src/types/auraCondition.ts
@@ -4035,6 +4050,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `installRegulationUi`（fn）
 - `openBanlistModal`（fn）
 - `closeBanlistModal`（fn）
+
+## public/src/ui/spectate.ts
+
+- `noteSpectatedView`（fn）
+- `sideWord`（fn）：画面に出す「あなた／自分」と「相手」。観戦中はどちらも対戦者の名前にする。
+- `isSpectating`（fn）
+- `spectateStepText`（fn）：中央の案内。バトル中は battle-info の側に出すので null
+- `spectateBattleText`（fn）
+- `renderSpectateButtons`（fn）：対戦の操作のボタンを消し、観戦のボタンだけを出す。描画がボタンを出し終えたあとに呼ぶ
+- `spectatedHandEls`（fn）：観戦中の下側の手札。見せていない対戦者の分は中身が届かないので、枚数だけ裏向きで並べる
+- `SpectateTableRow`（型）
+- `spectateRow`（fn）：「いまのロビー」の一覧に、公開ルームと並べて出す行
+- `offerSpectate`（fn）
+- `installSpectate`（fn）
+- `spectatorsBadge`（fn）：相手の情報の行は描くたびに中身を作り直すので、同じ要素を差し直してもらう（ui/infoPanels.ts）
 
 ## public/src/ui/spiritLayout.ts
 

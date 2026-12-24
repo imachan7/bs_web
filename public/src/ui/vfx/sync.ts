@@ -20,6 +20,7 @@ import { playLandingPulse, showAceSummonCutin } from "./summon"
 import { playUltimateTriggerVfx } from "./uTrigger"
 import { classifyEffectEvent, playAttackDeclaration, playBlockClash, playCardEffectTrigger, playLifeDamageVfx } from "./battle"
 import { SignatureSpec } from "./common"
+import { isSpectating, sideWord } from "../spectate"
 import { PASSIVE_KEYWORDS, detectKeywordFromText } from "./keywords"
 import { VfxQueueStep, captureCardRects, cardElementById, collectFieldInstances, currentVfxMode, enqueueVfxSteps, isPcVfxEnabled, primaryColorOf, secondaryColorOf } from "./queue"
 
@@ -692,7 +693,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         }
         if (isPcVfxEnabled() && currentVfxMode() === "on" && view.turn === 1 && !view.winner) {
             const mine = view.turnPlayer === view.you
-            showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
+            showPhaseRibbon(`${sideWord(mine, "あなた")}のターン`, `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
         }
         return
     }
@@ -761,7 +762,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     tone: "gold",
                     holdMs: 1350,
                     run: () => {
-                        showAceSummonCutin(c, c1, c2, bp, spec, isMine ? "あなたの召喚" : "相手の召喚", isMine)
+                        showAceSummonCutin(c, c1, c2, bp, spec, `${sideWord(isMine, "あなた")}の召喚`, isMine)
                     },
                 })
                 majorCutinShown = true
@@ -820,7 +821,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 if (origin) {
                     queue.push({
                         badge: "ソウルコア除外",
-                        label: isMine ? "自分のソウルコア" : "相手のソウルコア",
+                        label: `${sideWord(isMine, "自分")}のソウルコア`,
                         tone: "gold",
                         holdMs: 780,
                         noStretch: true,
@@ -973,7 +974,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         run: () => {
                             showPhaseRibbon(
                                 `${ev.cardName}を残した`,
-                                isMine ? "ブレイヴ残留" : "相手のブレイヴ残留",
+                                isSpectating() ? `${sideWord(isMine, "")}のブレイヴ残留` : isMine ? "ブレイヴ残留" : "相手のブレイヴ残留",
                                 isMine ? "mine" : "opp",
                                 false,
                             )
@@ -986,7 +987,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         const cnt = ev.cardIds.length
                         queue.push({
                             badge: "デッキ破棄",
-                            label: `${isMine ? "自分" : "相手"} ${cnt}枚`,
+                            label: `${sideWord(isMine, "自分")} ${cnt}枚`,
                             tone: "blue",
                             holdMs: 760,
                             derived: markDerived(),
@@ -1000,7 +1001,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         const amt = ev.amount
                         queue.push({
                             badge: "ライフ",
-                            label: `${isMine ? "自分" : "相手"} -${amt}`,
+                            label: `${sideWord(isMine, "自分")} -${amt}`,
                             tone: "crimson",
                             holdMs: 800,
                             derived: markDerived(),
@@ -1023,7 +1024,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                             deferredHeld = true
                             queue.push({
                                 badge: "ドロー",
-                                label: `${isMine ? "自分" : "相手"} +${cnt}枚`,
+                                label: `${sideWord(isMine, "自分")} +${cnt}枚`,
                                 tone: "blue",
                                 holdMs: 720,
                                 derived: markDerived(),
@@ -1042,7 +1043,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         const ids = [...ev.cardIds]
                         queue.push({
                             badge: "オープン",
-                            label: `${isMine ? "自分" : "相手"} ${ids.length}枚公開`,
+                            label: `${sideWord(isMine, "自分")} ${ids.length}枚公開`,
                             tone: "gold",
                             holdMs: 1180,
                             derived: markDerived(),
@@ -1198,7 +1199,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 const showCenterNotice = burstSetLogged && mode === "on" && !majorCutinShown && isIdle
                 queue.push({
                     badge: "バーストセット",
-                    label: isMine ? "自分" : "相手",
+                    label: sideWord(isMine, "自分"),
                     tone: "gold",
                     holdMs: 780,
                     noStretch: true,
@@ -1207,8 +1208,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         playBurstSetVfx(isMine)
                         if (showCenterNotice) {
                             showPhaseRibbon(
-                                isMine ? "バーストをセット" : "相手がバーストをセット",
-                                isMine ? "あなたのバースト" : "相手のバースト",
+                                isSpectating() ? `${sideWord(isMine, "")}がバーストをセット` : isMine ? "バーストをセット" : "相手がバーストをセット",
+                                `${sideWord(isMine, "あなた")}のバースト`,
                                 "burst",
                                 true,
                             )
@@ -1287,9 +1288,9 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         if (mode === "on" && !majorCutinShown && (queue.length === 0 || !isIdle)) {
             if (view.turn !== snap.current.turn) {
                 const mine = view.turnPlayer === view.you
-                showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
+                showPhaseRibbon(`${sideWord(mine, "あなた")}のターン`, `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
             } else if (view.phase === "attack" && snap.current.phase !== "attack") {
-                showPhaseRibbon("アタックステップ", view.turnPlayer === view.you ? "攻撃フェイズ" : "防御フェイズ", "attack", isIdle)
+                showPhaseRibbon("アタックステップ", isSpectating() ? `${view.players[view.turnPlayer].name}の攻撃` : view.turnPlayer === view.you ? "攻撃フェイズ" : "防御フェイズ", "attack", isIdle)
             }
         }
     }

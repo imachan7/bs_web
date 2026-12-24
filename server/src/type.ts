@@ -493,7 +493,7 @@ export interface PlayerView {
     deckCount: number
     deckTopFaceUpCardId?: string // デッキの1番上が表向きのとき、そのカードID（両者に公開。N7・BS33-045）
     deckFaceUpCards?: { index: number; cardId: string }[] // デッキの中の表向きカードの位置とカードID（両者に公開。N7・BS33-045）
-    hand: string[] | null // 自分のみ。相手は null
+    hand: string[] | null // 自分のみ。相手は null。観戦者には「見せる」と答えた人の分だけ
     handCount: number
     trashCards: string[]
     excludedCards: string[] // 除外ゾーン（ゲーム外）。公開情報のため自分/相手ともに配信する
@@ -524,6 +524,12 @@ export interface PlayerView {
     soulCore: SoulCoreLocation | null // 公開情報のため自分/相手ともに配信する（どのコアが[ソウルコア]かの所在。案B-insideなので数値には既に含まれている。docs/design/SOULCORE.md）
 }
 
+// 盤面を見る人。観戦者の bottom は画面の下側に出すプレイヤー（並びだけに使う）、
+// shownHands は観戦者に手札を見せると答えた対戦者（docs/design/SPECTATE.md）
+export type Viewer =
+    | { kind: "player"; pid: PlayerId }
+    | { kind: "spectator"; bottom: PlayerId; shownHands: readonly PlayerId[] }
+
 export interface GameView {
     gameId: string
     matchDate: MonthDay // GameState と同じ（公開情報）
@@ -537,7 +543,8 @@ export interface GameView {
     log: string[]
     logTotal: number // state.log の全行数。log は末尾60行だけなので、GameEvent の logAt と突き合わせるのに要る
     winner: PlayerId | null
-    you: PlayerId
+    you: PlayerId // 観戦中は下側に出すプレイヤー（操作できる人ではない）
+    spectating?: true // 観戦者への配信。操作できるかは、画面ではこの欄だけで決める
     timedEffects: TimedRecord[] // 公開情報
     extraMainStep?: true // BS15-X04 Lv2 の追加メインステップ中（「アタックステップへ」ボタンを出さない）
     gx08ExtraMain?: true // GX08 の追加メインステップ中（入れ替わりターンでもこの直後は追加アタックステップへ進む）
