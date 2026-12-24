@@ -84,7 +84,7 @@ export function withBoundCount(a: EffectAction, n: number): EffectAction {
 // if の中の discard にも届く（同じ出来事の中だけで使う）
 export function withEventSubjectCost(a: EffectAction, n: number | undefined): EffectAction {
     if (n === undefined) return a
-    if (a.type === "discard" && a.countCounter === "eventSubjectCost") {
+    if (a.type === "discard" && a.side !== "either" && a.countCounter === "eventSubjectCost") {
         const { countCounter: _c, ...rest } = a
         return { ...rest, count: n }
     }

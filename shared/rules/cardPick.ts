@@ -11,6 +11,7 @@ import { cardFamilies, cardHasFamily } from "./keywordState"
 import { isMagicCard } from "./magicAs"
 import { isImajinBrave } from "./imajin"
 import { cardHasAccel } from "./targetFilter"
+import { resolveSelfCostAs } from "./selfCostAs"
 
 export function grantedZoneNames(board: Board, pid: PlayerId, cardId: string): string[] {
     const c = card(cardId)
@@ -94,14 +95,16 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.typeTag !== undefined && !(c.typeTags ?? []).includes(pick.typeTag)) return false
-    // costOverride が未指定でも、board/pid が渡されていれば selfCostAs（BS41-CP04-1）を全ゾーンで反映する
+    // costOverride が未指定でも、board/pid が渡されていれば selfCostAs（BS41-CP04-1・SD41-RVX01-1）を全ゾーンで反映する
     const fallbackCost =
         costOverride === undefined && board !== undefined && pid !== undefined
             ? (() => {
                   const e = c.effects.find((ef) => ef.kind === "selfCostAs")
                   if (!e || e.kind !== "selfCostAs") return c.cost
+                  const v = resolveSelfCostAs(board, pid, e)
+                  if (v === undefined) return c.cost
                   noteCoverage(e, "selfCostAs")
-                  return e.counter === "ownLife" ? board.players[pid].life : c.cost
+                  return v
               })()
             : c.cost
     const costs = costOverride === undefined ? [fallbackCost] : Array.isArray(costOverride) ? costOverride : [costOverride]

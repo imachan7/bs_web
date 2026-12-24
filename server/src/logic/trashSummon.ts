@@ -18,6 +18,7 @@ import { checkMainTiming, validatePaySources, validateSummonCores, validateSummo
 import { soulCoreInReserve} from "./soulCore"
 import { fireSummonSequence} from "./summon"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust, summonDenial } from "./summonGate"
+import { askPlayerSummonLifeToll, paySummonLifeToll } from "./lifeToll"
 import { createSummoned} from "./summonInstance"
 import { payVoidToll} from "./summonSurcharge"
 import { takeFromTrash} from "./zones/trash"
@@ -248,6 +249,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     const card = getCard(cardId)
     // SD36-005：疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
     // （操作そのものを resume に入れ、答えを載せてやり直す）
+    if (askPlayerSummonLifeToll(state, pid, card, "trash", action)) return null
     if (askSummonConditionExhaustPick(state, pid, card, "trash", action)) return null
     const permit = activeTrashSummonPermit(state, pid, cardId)
     // 計測の検査（part160）は kind を文字列のまま探すので、分けて書く
@@ -283,6 +285,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, paidWithSoulCore === true)
     payVoidToll(state, pid, card)
     const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, opts.paySources, maintain, opts.paySoulCoreFromReserve)
+    if (!paySummonLifeToll(state, pid, card.cardId, { from: "trash", cause: "normal" })) return null
     paySummonConditionIgnoreByExhaust(state, pid, card, "trash", opts.conditionExhaustSourceId)()
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
     const levelNote = opts.level !== undefined && opts.level > 1? `Lv${opts.level}で`: ""

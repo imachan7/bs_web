@@ -421,6 +421,12 @@ export interface PendingChoice {
         // しない（召喚に欄が増えたとき足し忘れても型検査で気づけず黙って抜けるため）
         resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
     }
+    summonLifeTollConfirm?: {
+        // globalConstraint "lifeToll"（gate:"summon"：SD40-001）の支払い確認待ち。
+        // **action は解決しない**。承諾なら lifeTollPaid:true を付けて同じ召喚操作をやり直し、
+        // 辞退なら手札に残したままコストを払わず終了する
+        resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
+    }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
         // **action は解決しない**。答えを soulAnswers に足して finishBlockDeclaration をやり直す

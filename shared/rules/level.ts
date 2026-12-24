@@ -572,11 +572,13 @@ export function instColors(inst: CardInstance): Color[] {
 // 無色になるか。「アタックしている」かどうかは見ない＝呼び出し側が attackerInstanceId で見る。
 // 指定アタックは宣言の時点（まだ state.battle が無い）で判定するため、ここには混ぜない
 // （2026-11-16 ユーザー確認。#579 解決順の誘発から継続へ移した理由・#582 指定アタックの装甲判定）
-export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" = "attacker"): boolean {
+export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" | "always" = "attacker"): boolean {
     const player = board.players[pid]
     for (const src of effectSources(board, pid)) {
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "colorlessGrant") continue
+            // 常時無色（SD41-RVX01-3）は whileAttacking/whileBattling を持たないエントリだけ
+            if (role === "always" && (effect.whileAttacking === true || effect.whileBattling === true)) continue
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
             if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue

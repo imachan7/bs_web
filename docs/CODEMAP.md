@@ -266,6 +266,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCardInHand`（fn）
 - `matchesPick`（fn）
 
+## shared/rules/combineBan.ts
+
+- `isCombineBanned`（fn）：新規合体が combineBan で禁じられているか。
+- `isExistingCombineBanned`（fn）：すでに成立している合体が combineBan により分離すべきか。
+
 ## shared/rules/constraints.ts
 
 - `ConstraintWithSource`（型）：指定インスタンスが現在レベルで持つ制約定義の一覧（RuleValidator の validateBlock が参照する）
@@ -678,6 +683,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noteLifeGuardTotal`（fn）：実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す（アタック・効果・コスト支払いすべて。recordLifeLoss から呼ぶ）。
 - `noteLifeGuardedDealt`（fn）：per:"sourceWhileActive" の累計に足す。ライフが減る前の盤面でこの制限が効いていたかを見るので、呼び出し側が
 
+## shared/rules/lifeToll.ts
+
+- `LifeTollRequirement`（型）
+- `normalLifeOfBoard`（fn）：ライフにある通常のコアの数（[ソウルコア]はボイドに置けないため除く。Q16881）
+- `lifeTollTotalCount`（fn）
+- `lifeTollRequirementsForSummonEffect`（fn）：召喚時/配置時効果（『このスピリット/ブレイヴの召喚時』『このネクサスの配置時』）を発揮するときに必要なライフ支払い一覧。
+- `lifeTollRequirementsForSummon`（fn）：召喚するとき（1枚につき）に必要なライフ支払い一覧（SD40-001）。
+- `lifeTollSummonDenial`（fn）：召喚前の可否判定（summonDenial が呼ぶ）：通常のライフコアが足りなければ召喚不可（Q16881）
+
 ## shared/rules/magicAs.ts
 
 - `MagicCheckZone`（型）
@@ -776,6 +790,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `continuousEffectReaches`（fn）：相手の継続効果（相手に与える制約・常時のBP増減・期間つきの範囲効果・指定アタック）が、この個体に届くか。
 - `hasFullEffectImmunity`（fn）
 - `hasNexusEffectImmunity`（fn）：お互いのネクサスすべてが、発生源の持ち主から見た相手の against 種別効果（バースト除く）を受けないか（BSC22-X04-2・Q11778・Q11779）
+
+## shared/rules/selfCostAs.ts
+
+- `anyBraveOnField`（fn）：お互いの場にブレイヴ（合体中・スピリット状態とも）が1つ以上あるか
+- `resolveSelfCostAs`（fn）：条件を満たしていれば置き換え後のコスト、満たさなければ undefined を返す
 
 ## shared/rules/setBurst.ts
 
@@ -2292,6 +2311,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireOpponentLifeLost`（fn）：相手側だけ（バトルのライフダメージは段が分かれていて、ownLifeLost の段のあとにここを呼ぶ）
 - `fireLifeLostTriggers`（fn）：両側を1回ずつ。並びは経路の従来どおりに呼び出し側が選ぶ（必須の引数。既定は作らない）：
 - `fireLifeReducedByEffect`（fn）
+
+## server/src/logic/lifeToll.ts
+
+- `LIFE_TOLL_OPT_PAY`（const）
+- `LIFE_TOLL_OPT_SKIP`（const）
+- `payLifeTolls`（fn）：ライフの通常コア合計 count 個をボイドに置き、ライフ0敗北判定・ライフ減少時誘発/バーストを処理する。
+- `checkSummonEffectLifeToll`（fn）：『召喚時』/『配置時』効果の発揮前ゲート。
+- `askPlayerSummonLifeToll`（fn）：プレイヤーの通常召喚（doSummon / doSummonFromTrash）の確認待ち。
+- `askEffectSummonLifeTollChoice`（fn）：効果による召喚の確認待ち（1枚につき）。
+- `paySummonLifeToll`（fn）：召喚成立直前に呼ぶライフ支払い。支払い後に敗北したら false を返す
+- `proceedNormalSummonLifeToll`（fn）：通常召喚（doSummon）のライフ代価確認と支払い。続行できるときだけ true を返す
 
 ## server/src/logic/magic/cast.ts
 

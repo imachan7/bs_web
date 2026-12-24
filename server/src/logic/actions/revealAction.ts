@@ -22,6 +22,7 @@ import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
+import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUnits, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -377,6 +378,28 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 if (asked) return
                 if (inZone) takeOut()
             }
+            // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：ライフのコアをボイドに置くか確認
+            if (action.placeCores === undefined) {
+                const inZone = action.fromRevealed === true || action.fromDeck === true
+                if (inZone) putBack()
+                const lifeRes = askEffectSummonLifeTollChoice(
+                    state,
+                    owner,
+                    card,
+                    "revealed",
+                    (lifeTollChoice) => ({ ...action, lifeTollChoice }),
+                    ctx.self ? ctx.self.instanceId : null,
+                    action.lifeTollChoice,
+                    ctx.chosenOption,
+                )
+                if (lifeRes === "suspended") return
+                if (lifeRes === "decline") {
+                    if (inZone) takeOut()
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                    return
+                }
+                if (inZone) takeOut()
+            }
             // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
             if (action.placeCores === undefined) {
                 const inZone = action.fromRevealed === true || action.fromDeck === true
@@ -447,6 +470,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+            if (!paySummonLifeToll(state, owner, cardId, { from: "revealed", cause: "effect" })) return
             if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
             payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
             const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
