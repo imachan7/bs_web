@@ -493,11 +493,15 @@ export function payingPreludeReturnedCores(view: GameView, paying: PayingState):
     return summonPreludeReturnedCores(view, view.you, cardId, paying.preludeTargets)
 }
 
-// kind:"summonExtraDiscard"（X13-12）：召喚の追加コストで破棄できる手札。exceptIndex＝召喚するカード自身（手札から出すとき）
-export function summonExtraDiscardPlan(view: GameView, card: CardData, exceptIndex: number | null): { count: number; eligible: number[] } | null {
+// 召喚のために破棄する手札（kind:"summonExtraDiscard"（X13-12）と、手札の破棄で払うフラッシュ召喚（SD41-002））。
+// exceptIndex＝召喚するカード自身（手札から出すとき）。flashFree＝いまコストを払わないフラッシュ召喚で出そうとしているか
+export function summonExtraDiscardPlan(view: GameView, card: CardData, exceptIndex: number | null, flashFree: boolean): { count: number; eligible: number[] } | null {
     const extra = card.effects.find((e) => e.kind === "summonExtraDiscard")
-    if (extra?.kind !== "summonExtraDiscard") return null
+    const flash = flashFree ? card.effects.find((e) => e.kind === "flashSummonFromHand" && e.payment === "free" && e.discardHandCost !== undefined) : undefined
+    const count = extra?.kind === "summonExtraDiscard" ? extra.count : flash?.kind === "flashSummonFromHand" && flash.payment === "free" ? flash.discardHandCost : undefined
+    if (count === undefined) return null
+    const cardType = extra?.kind === "summonExtraDiscard" ? extra.cardType : undefined
     const eligible = (view.players[view.you].hand ?? []).flatMap((id, i) =>
-        i !== exceptIndex && (extra.cardType === undefined || master(id).type === extra.cardType) ? [i] : [])
-    return { count: extra.count, eligible }
+        i !== exceptIndex && (cardType === undefined || master(id).type === cardType) ? [i] : [])
+    return { count, eligible }
 }

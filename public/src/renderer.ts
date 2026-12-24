@@ -1450,7 +1450,7 @@ export function render(view: GameView, ui: UiState): void {
         const { count, picked, cardId, optional } = ui.extraDiscardPick
         $("targeting-info").textContent = optional === true
             ? `${master(cardId).name}の召喚：破棄してコストに充てる手札を選んでください（${picked.length}/${count}枚・0枚可）`
-            : `${master(cardId).name}の召喚：追加コストで破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
+            : `${master(cardId).name}の召喚：破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
     } else if (ui.awakenSoulPick !== null) {
         const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenSoulPick!.instanceId)
         const awakenName = awakenInst ? master(awakenInst.cardId).name : ""

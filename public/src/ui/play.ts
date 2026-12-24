@@ -190,7 +190,7 @@ export function magicRequiresSoulCore(v: GameView, card: CardData, requestedTimi
 }
 
 // トラッシュ一覧の「召喚」ボタンから支払い画面を開く（F8：BS31-088-2 の summonFromTrash）
-export function startTrashSummon(trashIndex: number): void {
+export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): void {
     if (!view || view.pendingChoice) return
     if (!view.trashSummonable?.includes(trashIndex)) return
     const cardId = view.players[view.you].trashCards[trashIndex]
@@ -209,9 +209,24 @@ export function startTrashSummon(trashIndex: number): void {
     const isFreeFlashTrash =
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
+    // 手札の破棄で払う召喚（SD41-002）：支払いの欄を開く前に、破棄する手札を選ぶ（手札から出すときと同じ選び方）
+    const discardPlan = summonExtraDiscardPlan(view, card, null, isFreeFlashTrash)
+    if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
+        ui.extraDiscardPick = {
+            handIndex: -1, // 召喚するカードはトラッシュにある
+            cardId,
+            eligible: discardPlan.eligible,
+            count: discardPlan.count,
+            picked: [],
+            resume: (picked) => startTrashSummon(trashIndex, picked),
+        }
+        rerender()
+        return
+    }
     ui.paying = {
         handIndex: trashIndex,
         fromTrash: true,
+        ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
         ...(isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
         assigned: {},
         discardHandIndices: [],
@@ -392,7 +407,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     const oppReserveAllowance = reserveOnlySummon !== true && !actAsMagic && !isSoulSoku && altSummonNexusInstanceIds === undefined && isSummonableCardType(card.type) ? oppReservePayAllowance(view, view.you, card) : 0
     // kind:"summonExtraDiscard"（X13-12）：破棄する手札を選ぶ余地があれば、支払いの欄を開く前に選ばせる
     // （欄を開いた後だと、スマホでは欄が手札を隠して押せない）
-    const discardPlan = actAsMagic ? null : summonExtraDiscardPlan(view, card, fromTegamoto === true ? null : handIndex)
+    const discardPlan = actAsMagic ? null : summonExtraDiscardPlan(view, card, fromTegamoto === true ? null : handIndex, mode?.kind === "flashSummon")
     if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
         ui.targeting = null
         ui.braveSummonSelect = null
