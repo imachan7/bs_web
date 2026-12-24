@@ -40,7 +40,7 @@ import type { IfCond } from "./ifCond"
 import type { AccelAction } from "./effectActionAccel"
 export type { CardPick } from "./cardPick"
 export type { KourinAddHost, KourinOriginAddSource, KourinOriginCount, KourinOriginDest, KourinOriginHost, KourinOriginSource, MoveKourinOriginAction, MoveKourinOriginAddAction, MoveKourinOriginFromOriginAction } from "./kourinOrigin"
-export type { IfCond } from "./ifCond"
+export type { IfCond, StackedOntoInfo } from "./ifCond"
 
 // removeCores.emptiedSoFar＝1体ずつ選ぶ再入までに0個にした体数（入口で記録をこの値から数え直す。以前は入口で0に戻して過少に数えた。#437 R8-4）
 

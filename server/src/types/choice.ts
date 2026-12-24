@@ -411,6 +411,7 @@ export interface PendingChoice {
         blockerPid: PlayerId
         blockerInstanceId: string
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
+        heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
     }
     summonConditionExhaustPick?: {

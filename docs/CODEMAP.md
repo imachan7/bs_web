@@ -20,6 +20,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockDestroyTolls`（fn）：blockCost destroyOwnSpirit の「破壊1体ぶん」を、記録の count だけ並べたもの。発生源ごとに別の破壊として1体ずつ払う
 - `blockDestroyCostOf`（fn）
 - `blockDestroyCandidates`（fn）：blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
+- `blockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit の「重疲労1体ぶん」を、記録の count だけ並べたもの（destroyOwnSpirit と同じ形。BS42-0…
+- `blockHeavyExhaustRequired`（fn）
+- `blockHeavyExhaustCandidates`（fn）：blockCost heavyExhaustOwnSpirit で重疲労させられるスピリット。ブロックするスピリット自身は除き、
+- `blockHeavyExhaustPayable`（fn）：重疲労の支払いが全部まかなえるか（発生源ごとに候補がいて、候補の和集合が支払い数に足りるか。destroyOwnSpirit と同じ数え方）
 - `blockExhaustSpiritRequired`（fn）：このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
 - `blockExhaustSpiritCandidates`（fn）：制約 blockExhaustSpirit で疲労コストとして選べる自分のスピリット一覧。
 - `blockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
@@ -1598,6 +1602,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `askBlockDiscardIfNeeded`（fn）：対話時に、ブロックの追加コストで破棄する手札を選ぶ余地があれば選択待ちを立てて true を返す。
 - `applyBlockDiscardTolls`（fn）：選んだ（または非対話で自動決定した）手札をまとめて破棄する。元のインデックスがずれないよう降順で抜く
 
+## server/src/logic/blockHeavyExhaustToll.ts
+
+- `payBlockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで
+- `heavyExhaustBlockToll`（fn）：重疲労はアタッカー側の効果として耐性・帰属を見る（候補判定 blockHeavyExhaustCandidates と同じ発生源）
+
 ## server/src/logic/blockSpiritCoreToll.ts
 
 - `payBlockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash：自分のスピリット1体のコアすべてをトラッシュに置く支払いを、発生源ごとに1回ずつ払う（from 番目から）。
@@ -1840,6 +1849,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEventCards`（fn）
 - `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える。
 - `withLifeReducedCount`（fn）：「減ったライフ1つにつき〜」「自分のライフがN以上減っていたとき」。減った数は eventInfo に載せて運び、
+- `withStackedOnto`（fn）：「系統：「神銃」を持つスピリット状態のブレイヴに《煌臨》していたとき」（BS42-036-2 等）。
 - `withCoresGainedCount`（fn）：「増えたコア1個につき」。増えた数は出来事の引数で運び、適用の直前に count へ掛け合わせて書き換える。
 - `withBoundCount`（fn）：sequence.bindCount で解決開始時に1回だけ数えた値を、actions 内の countCounter:"boundCount" へ展開して運ぶ（BS34-009-…
 - `withEventSubjectCost`（fn）：「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
@@ -3099,6 +3109,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/ifCond.ts
 
 - `IfCond`（型）：last＝GameState.lastMoved に pick を満たすカードが1枚以上
+- `StackedOntoInfo`（型）：《煌臨》で重ねる直前の重ね先の情報。state の一時欄には置かず、煌臨時誘発の引数と
 
 ## server/src/types/internalAction.ts
 
