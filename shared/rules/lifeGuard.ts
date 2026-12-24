@@ -61,6 +61,8 @@ function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery): boolean {
     if (g.byOpponentOnly && q.actorPid === q.pid) return false
     if (g.effectSource?.sourceTypes && !effectSourceTypeMatches(g.effectSource.sourceTypes, q.sourceType, q.extraSourceTypes)) return false
     if (g.per === "spirit" && !guardIndividual(g, q.sourceInstance)) return false
+    // spiritPerAttack：バトル中だけ。減らすのがスピリット（アルティメットは対象外）でなければ当たらない
+    if (g.per === "spiritPerAttack" && (!board.battle || !q.sourceInstance || card(q.sourceInstance.cardId).type !== "spirit")) return false
     if (g.per === "sourceWhileActive" && !q.sourceInstance) return false
     // 持ち主の引き方：付与キーワード（keywordExclude）は持ち主基準で見るので、減らす側（actorPid）を渡す
     if (g.source && !(q.sourceInstance && matchesTarget(board, q.actorPid, q.sourceInstance, g.source))) return false
@@ -92,6 +94,8 @@ export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; 
                 ? (g.used ?? 0)
                 : g.per === "spirit"
                   ? (guardIndividual(g, q.sourceInstance)?.lifeDealtThisTurn?.[q.pid] ?? 0)
+                  : g.per === "spiritPerAttack"
+                    ? (q.sourceInstance ? (board.battle?.lifeDealtByInstance?.[q.sourceInstance.instanceId]?.[q.pid] ?? 0) : 0)
                   : g.per === "sourceWhileActive" && effect
                     ? (q.sourceInstance?.lifeDealtGuardedThisTurn?.[effect.id]?.[q.pid] ?? 0)
                     : g.per === "turnTotal" && effect

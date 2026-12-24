@@ -1,0 +1,504 @@
+[
+  {
+    "cardId": "BS43-RV003",
+    "name": "天槍の勇者アーク",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」が発揮するとき、手札にあるこのスピリットカードを破棄するか、コストを支払わずに召喚することで、このターンの間、お互いのデッキは破棄されない。\nLv1･Lv2･Lv3\nお互いのデッキは破棄されず、お互いのライフは、アタックごとにスピリット1体から1しか減らない。\nLv2･Lv3\nこのスピリットは相手の効果ではフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS43-RV003-e1",
+        "kind": "spiritBeforeOpponentMill",
+        "levels": null
+      },
+      {
+        "id": "BS43-RV003-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-RV003-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "max": 1,
+          "per": "spiritPerAttack"
+        }
+      },
+      {
+        "id": "BS43-RV003-e4",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV006",
+    "name": "天鎌の勇者ザンバ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "夜族",
+      "妖蛇",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」が発揮するとき、手札にあるこのスピリットカードを破棄するか、コストを支払わずに召喚することで、このターンの間、お互いのデッキは破棄されない。\nLv1･Lv2･Lv3\nお互いのデッキは破棄されず、お互いのライフは、アタックごとにスピリット1体から1しか減らない。\nLv2･Lv3\nこのスピリットは相手の効果ではフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS43-RV006-e1",
+        "kind": "spiritBeforeOpponentMill",
+        "levels": null
+      },
+      {
+        "id": "BS43-RV006-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-RV006-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "max": 1,
+          "per": "spiritPerAttack"
+        }
+      },
+      {
+        "id": "BS43-RV006-e4",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV011",
+    "name": "天刃の勇者ヴォルザ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」が発揮するとき、手札にあるこのカードを破棄するか、コストを支払わずに召喚することで、このターンの間、お互いのデッキは破棄されない。\nLv1･Lv2\nお互いのデッキは破棄されず、お互いのライフは、アタックごとにスピリット1体から1しか減らない。\nLv2\nこのスピリットは、相手の効果でコア2個以下にならない。",
+    "effects": [
+      {
+        "id": "BS43-RV011-e1",
+        "kind": "spiritBeforeOpponentMill",
+        "levels": null
+      },
+      {
+        "id": "BS43-RV011-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-RV011-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "max": 1,
+          "per": "spiritPerAttack"
+        }
+      },
+      {
+        "id": "BS43-RV011-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV016",
+    "name": "天弓の勇者ウル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」が発揮するとき、手札にあるこのスピリットカードを破棄するか、コストを支払わずに召喚することで、このターンの間、お互いのデッキは破棄されない。\nLv1･Lv2･Lv3\nお互いのデッキは破棄されず、お互いのライフは、アタックごとにスピリット1体から1しか減らない。\nLv2･Lv3\nこのスピリットは相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "BS43-RV016-e1",
+        "kind": "spiritBeforeOpponentMill",
+        "levels": null
+      },
+      {
+        "id": "BS43-RV016-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-RV016-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "max": 1,
+          "per": "spiritPerAttack"
+        }
+      },
+      {
+        "id": "BS43-RV016-e4",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV021",
+    "name": "天剣の勇者リュート",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "想獣",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」が発揮するとき、手札にあるこのカードを破棄するか、コストを支払わずに召喚することで、このターンの間、お互いのデッキは破棄されない。\nLv1･Lv2･Lv3\nお互いのデッキは破棄されず、お互いのライフは、アタックごとにスピリット1体から1しか減らない。\nLv2･Lv3\nこのスピリットは相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "BS43-RV021-e1",
+        "kind": "spiritBeforeOpponentMill",
+        "levels": null
+      },
+      {
+        "id": "BS43-RV021-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-RV021-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "max": 1,
+          "per": "spiritPerAttack"
+        }
+      },
+      {
+        "id": "BS43-RV021-e4",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RV027",
+    "name": "天斧の勇者カイオー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "獣頭",
+      "剣獣",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」が発揮するとき、手札にあるこのカードを破棄するか、コストを支払わずに召喚することで、このターンの間、お互いのデッキは破棄されない。\nLv1･Lv2\nお互いのデッキは破棄されず、お互いのライフは、アタックごとにスピリット1体から1しか減らない。\nLv2\nこのスピリットは、相手の効果でコア2個以下にならない。",
+    "effects": [
+      {
+        "id": "BS43-RV027-e1",
+        "kind": "spiritBeforeOpponentMill",
+        "levels": null
+      },
+      {
+        "id": "BS43-RV027-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS43-RV027-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "max": 1,
+          "per": "spiritPerAttack"
+        }
+      },
+      {
+        "id": "BS43-RV027-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      }
+    ]
+  }
+]

@@ -49,6 +49,12 @@ export function recordLifeLoss(state: GameState, pid: PlayerId, amount: number, 
     if (actorPidForGuard) noteLifeGuardedDealt(state, { pid, amount, cause, actorPid: actorPidForGuard, sourceType, sourceInstance: sourceInstance ?? undefined }, amount)
     if (!sourceInstance) return
     addLifeDealt(sourceInstance, pid, amount)
+    // lifeGuard per:"spiritPerAttack" 用：このバトルでこのスピリットが減らした量（効果分も含む）
+    if (state.battle && amount > 0) {
+        const byInstance = (state.battle.lifeDealtByInstance ??= {})
+        const byPlayer = (byInstance[sourceInstance.instanceId] ??= {})
+        byPlayer[pid] = (byPlayer[pid] ?? 0) + amount
+    }
 }
 
 // ライフ置換（コアが別の経路で動いた）のときだけ、グローバルな記録なしで累計だけ足す
