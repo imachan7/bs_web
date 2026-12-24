@@ -7,6 +7,7 @@ import type { CoresProtectedRule } from "../../server/src/types/coresProtected"
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card, isTokenCard } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { checkAuraCondition } from "./bp"
 import { activeConstraints, hasGlobalConstraint, timedBattleContents } from "./constraints"
 import { entryActive } from "./effectStop"
 import { battlers, currentLevel, effectSources, instLevels, instMinLevelCores } from "./level"
@@ -175,6 +176,7 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && sourcePid === board.turnPlayer) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, sourcePid, effect.condition, inst, card(inst.cardId).type)) continue
                 if (c.side === "own" && ownerPid !== sourcePid) continue
                 if (c.side === "opponent" && ownerPid === sourcePid) continue
                 if (c.battle === "participants" && !isInCurrentBattle(board, target)) continue

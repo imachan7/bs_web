@@ -110,7 +110,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     // 煌臨元カードを動かすマジック（BS40-091 セイクリッドウィング）：対象に取れる【煌臨中】スピリットの該当煌臨元カードが1枚もなければ使用できない（Q6456）
     if (action.type === "moveKourinOrigin") {
         if (action.source.from !== "kourinOrigin") {
-            if (action.source.from !== "self" && (action.source.count.kind === "any" || action.source.count.kind === "upTo")) return false
+            if (action.source.from !== "self" && action.source.from !== "eventTarget" && (action.source.count.kind === "any" || action.source.count.kind === "upTo")) return false
             return null
         }
         return kourinOriginPositioned(state, pid, null, undefined, action.source, action.dest, "magic", undefined).length === 0
