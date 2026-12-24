@@ -6,16 +6,17 @@ export type AccelUseAs = "use" | "resolve"
 export type AccelUsePay = "printed" | "free"
 export type AccelUseAfter = "asPrinted" | "stay"
 
-// 効果から【アクセル】を使用／発揮する（BS42_PARTS.md §1。BS42-026-1・061-2）。
+// 効果から【アクセル】を使用／発揮する（BS42_PARTS.md §1。BS42-026-1・061-2・X05-2）。
 // 4軸（from・as・pay・after）はすべて必須で、省略時の既定値は作らない
 export type UseAccelAction = {
     type: "useAccel"
-    from: "trash" | "revealed"
+    from: "trash" | "revealed" | "field" | "handOrField"
     as: AccelUseAs
     pay: AccelUsePay
     after: AccelUseAfter
     pick?: CardPick
     optional?: true
+    candidateKeys?: Runtime<string[]>
 }
 
 export type AccelAction =

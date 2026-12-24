@@ -254,6 +254,7 @@ export function createGame(
         log: [],
         winner: null,
         endAttackStepAfterBattle: false,
+        swappedStepsPid: null,
         timedEffects: [],
         endStepLocks: [],
         attacksThisTurn: 0,
@@ -1343,6 +1344,9 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
                 : r,
         ),
         ...(state.extraMainStep ? { extraMainStep: true as const } : {}),
+        ...(state.gx08ExtraMain ? { gx08ExtraMain: true as const } : {}),
+        ...(state.inExtraAttackStep ? { inExtraAttackStep: true as const } : {}),
+        ...(state.swappedStepsPid !== null ? { swappedStepsPid: state.swappedStepsPid } : {}),
         ...(state.secondMainStep ? { secondMainStep: true as const } : {}),
         ...((() => {
             // validateEndTurn の戻り値そのままを理由として渡す（#926）。自分のターン以外では呼ばない

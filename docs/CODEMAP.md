@@ -819,6 +819,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
 
+## shared/rules/stepOrder.ts
+
+- `StepOrderState`（型）
+- `NORMAL_STEP_ORDER`（const）
+- `SWAPPED_STEP_ORDER`（const）：【煌革命】（BS42-X05）：リフレッシュステップとアタックステップを入れ替えた進行順（Q6817）
+- `stepOrderFor`（fn）：そのターンのステップ順を返す
+- `nextStep`（fn）：現在の状態から、次に進むべきステップを返す（エンドステップの次は null）。
+- `stepOrderIndex`（fn）：画面の通知キュー等でステップの前後比較に使う順番値
+
 ## shared/rules/summonExhaustChoice.ts
 
 - `SummonExhaustChoice`（型）
@@ -2030,6 +2039,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `stripTegamotoForAccel`（fn）：カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）
+- `useAccelViable`（fn）：pay のコストとして useAccel が成立するか（BS42-X05-2）
 
 ## server/src/logic/keywords/awaken.ts
 
@@ -3119,7 +3129,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AccelUseAs`（型）
 - `AccelUsePay`（型）
 - `AccelUseAfter`（型）
-- `UseAccelAction`（型）：効果から【アクセル】を使用／発揮する（BS42_PARTS.md §1。BS42-026-1・061-2）。
+- `UseAccelAction`（型）：効果から【アクセル】を使用／発揮する（BS42_PARTS.md §1。BS42-026-1・061-2・X05-2）。
 - `AccelAction`（型）
 
 ## server/src/types/effectCounter.ts
@@ -3798,6 +3808,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PcThemeId`（型）
 - `installPcThemeSwitcher`（fn）
 - `isDevHost`（fn）：手元の開発環境（localhost）か。テスト用の部品を本番に出さないために見る
+
+## public/src/ui/phaseBar.ts
+
+- `renderPhaseBar`（fn）
 
 ## public/src/ui/play.ts
 

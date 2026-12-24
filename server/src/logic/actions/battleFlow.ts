@@ -151,6 +151,14 @@ const extraTurnStepsHandler: ActionHandler<"extraTurnSteps"> = (ctx) => {
     log(state, `${sourceName}：このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う。`)
 }
 
+// 【煌革命】（BS42-X05）：次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う（Q6817・Q6818）
+const swapOpponentStepsHandler: ActionHandler<"swapOpponentSteps"> = (ctx) => {
+    const { state, owner, sourceName } = ctx
+    const target = opponentOf(owner)
+    state.swappedStepsPid = target
+    log(state, `${sourceName}：次の【煌革命】までの間、${state.players[target].name}はリフレッシュステップとアタックステップを入れ替えて行う。`)
+}
+
 const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // 妖機妃ソール：破壊時に相手ターンのアタックステップを終了させる（onlyOpponentTurn）。
@@ -1962,6 +1970,7 @@ const handlers = {
     skipBpCompare: skipBpCompareHandler,
     extraAttackStep: extraAttackStepHandler,
     extraTurnSteps: extraTurnStepsHandler,
+    swapOpponentSteps: swapOpponentStepsHandler,
     endAttackStep: endAttackStepHandler,
     endTurn: endTurnHandler,
     endAttackStepAfterBattle: endAttackStepAfterBattleHandler,
