@@ -83,10 +83,10 @@ const VALID_TRIGGERS = (() => {
 // 使わないため、借りる／止める器の対象にもならない。
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
     onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時", "召喚/煌臨時"],
-    onKourin: ["煌臨時", "煌臨/アタック時"],
+    onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
     onDeploy: ["配置時"],
     onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
-    onDestroy: ["破壊時", "召喚/破壊時"],
+    onDestroy: ["破壊時", "召喚/破壊時", "煌臨/破壊時"],
     onVanish: ["消滅時", "消滅/破壊時"],
     onBlock: ["ブロック時", "バトル時", "ブロック/破壊時"],
     onBlocked: ["アタック時", "ブロック時", "バトル時"],
