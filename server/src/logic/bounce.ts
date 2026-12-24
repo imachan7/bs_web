@@ -66,7 +66,7 @@ export function withBounceBraveCantRemain(on: boolean, run: () => void): void {
     }
 }
 
-export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true }): boolean {
+export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true; skipDeckOrderPick?: true }): boolean {
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
@@ -89,7 +89,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     let dest = to === "hand" && bouncesToDeckTop(state) ? "deckTop" as const : to
     const redirected = to === "hand" && bounceRedirectToDeckBottom(state, ownerPid, inst)
     if (redirected) dest = "deckBottom"
-    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(orderOpts?.coresToTrash ? { coresToTrash: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}) }
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(orderOpts?.coresToTrash ? { coresToTrash: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -372,7 +372,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             } else {
                 const top = pb.to === "deckTop"
                 if (!isTokenCard(inst.cardId)) {
-                    returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [inst.cardId, ...kourinOrigins], top)
+                    returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [inst.cardId, ...kourinOrigins], top, pb.skipDeckOrderPick === true)
                 }
                 log(state, `${prefix}${player.name}の${name}はデッキの一番${top ? "上" : "下"}に戻った。`)
                 emitEvent(state, {

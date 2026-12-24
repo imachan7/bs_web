@@ -180,7 +180,8 @@ export type EffectAction =
  | { type: "placeUnder"; count: number; countBonusKeyword?: "dokuba"; placedEventFired?: Runtime<true>} // 相手のデッキの上から1枚ずつ、置く側が選んだ相手のスピリット/アルティメットの下へ裏向きで置くのを count 回（【毒刃】。BS27）。選ぶたびに残り枚数を action に載せて再入する。countBonusKeyword＝発生源に合体中のブレイヴの keywordCountBonus を最初の1回だけ足す。placedEventFired は内部用（cardPlacedUnderOpponent の出来事は1回の解決で1回だけ出すための印。再入側で立てる）
  | { type: "moveUnder" } // 直前の指定（designate。recordTargets の先頭）の個体の下のカードすべてを、それ以外の相手のスピリット/アルティメット1体の下へ裏向きのまま移す（BS27-078。Q25334：指定した個体が破壊されなくても移す）。移し先が居なければ何もしない（下のカードは指定した個体が場を離れるとき破棄される）
  | { type: "discardUnder"; count: number } // 発生源のスピリットの下のカードcount枚を持ち主のトラッシュへ破棄（BS19-X02）。pay の cost に書ける
- | MoveKourinOriginAction // 煌臨元カードを動かす器（N1。types/kourinOrigin.ts）。pay の cost・reviveOnDestroy.cost にも書ける
+ | MoveKourinOriginAction // N1（types/kourinOrigin.ts）
+ | { type: "castKourinOriginMagic"; thenSummonSpiritFree: true }
  | KourinByEffectAction // 効果で《煌臨》させる器（KOURIN.md §7.2。types/kourin.ts）
  // 対象スピリットのコアを持ち主のリザーブへ。drawIfEmptied＝**この効果で**対象のコアが0個になったときだけ自分がドロー。leaveAtLeast＝この数を下回らないところまでしか取り除かない。dest:"void"はボイド（消滅）、"trash"は持ち主のトラッシュ。anySide の自動選択は実効BP最大（同値は相手側優先）。all＝countを無視
  | { type: "exhaustAndForceBlock"; picked?: Runtime<PickedTargets>; filter?: TargetFilter } // アタックしていない相手（アタッカー側）のスピリット1体を疲労させ、ブロック前のフラッシュ後のブロック宣言をそのスピリットで行う。2026-10-23 ユーザー裁定。使う側＝防御側
@@ -384,6 +385,7 @@ export type EffectAction =
  | { type: "millUntilMagicCastFree"; maxCount?: number; discardCardType: "spirit" | "nexus" | "magic" } // 自分の手札の指定種別カード1枚を破棄して（任意コスト。該当なしはno-op）、自分のデッキを上からマジックカードが出るまで破棄し、出たらそのフラッシュ効果をコストを支払わずに発揮する（出ないままデッキ切れなら何も起きない）。maxCountは**省略時は上限なし**（デッキ枚数に上限が無いため、固定値を書くと原文に無い天井になる）
  | { type: "opponentLifeToReserve"; count: number; soulChoiceTarget?: Runtime<string>; tegamotoGuardDecided?: Runtime<true>; lifeGuardCap?: Runtime<number> } // お互いのフィールド+リザーブ+トラッシュのコア合計を比べ、多かった方の持ち主が、少ない方と同じ合計になるまでボイドへ置く（同数なら不発）。取り先は多かった方が選ぶ（coresDownToLimit へ委譲。CHOOSER_RULES.md）
  | { type: "returnFieldAndHandToDeckBottom"; picked?: Runtime<PickedTargets>; targetPid?: Runtime<PlayerId>; pickedHandIndices?: Runtime<number[]>} // 対象プレイヤーの手札を非公開で先にデッキの下へ戻し、スピリット/アルティメット/ネクサスは待機状態にして誘発後に戻される側が順番を決めてデッキの下へ戻す（Q5410・Q29480）。Q29481（手札で相手の効果を受けない個別カードを見せて除く選択）は該当カードを足すときに対応する
+ | { type: "keepAndReturnRest"; side: "opponent"; keep: number; zones: ("hand" | "tegamoto" | "field")[]; to: "deckBottom"; keptFieldIds?: Runtime<string[]>; keptHandIndices?: Runtime<number[]>; keptTegamotoIndices?: Runtime<number[]>; picked?: Runtime<PickedTargets>; kourinPhase?: Runtime<"kept" | "rest">; restNonFieldDone?: Runtime<true> } // 相手の手札・手元・フィールド（合体ブレイヴ個別可）から keep 枚を残すカードとして指定し、指定外を自分が決めた順でデッキの下へ戻す（BS43-X04・Q7044〜Q7050）
  | { type: "suppressOpponentBurst"; cond?: IfCond; action: EffectAction } // 解決時点で cond を満たす（省略時は常に）とき、この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止する（F10。2026-12-14 ユーザー確認）
  | { type: "consecutiveAttack" } // バトル終了後、このスピリットで疲労状態でも続けてもう1回アタックする（BS38-CP01【ダブルドライブ】。Q20592〜Q20598）。バトル中は再開スタック末尾へ内部アクションを積み、clearBattle・アタックステップ終了判定の直後に実行する
  | { type: "change"; then: EffectAction; swap: { filter: ResolvedTargetFilter; state: "refreshed" } } // 【チェンジ】：then を派生効果まで解決し終えた後、このカードを破棄するか、swap.filter に合う自分のスピリットと swap.state 状態で入れ替える（SD42。Q1137〜Q1144）

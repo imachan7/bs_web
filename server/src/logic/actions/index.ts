@@ -17,6 +17,7 @@ import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
+import keepAndReturnRest from "./keepAndReturnRest"
 import buff from "./buff"
 import control from "./control"
 import coreGain from "./coreGain"
@@ -76,6 +77,7 @@ import kourinHandlers from "../keywords/kourin"
 import kourinAddHandlers from "../keywords/kourinAdd"
 import kourinByEffectHandlers from "../keywords/kourinByEffect"
 import kourinLeaveSummonHandlers from "../keywords/kourinLeaveSummon"
+import kourinOriginMagicHandlers from "../keywords/kourinOriginMagic"
 import soutenHandlers from "../keywords/souten"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
@@ -93,6 +95,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...braveActions,
     ...burstActivate,
     ...bounce,
+    ...keepAndReturnRest,
     ...buff,
     ...control,
     ...coreGain,
@@ -159,6 +162,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...kourinAddHandlers,
     ...kourinByEffectHandlers,
     ...kourinLeaveSummonHandlers,
+    ...kourinOriginMagicHandlers,
     ...soutenHandlers,
     ...fieldMagic,
     ...extraTurn,

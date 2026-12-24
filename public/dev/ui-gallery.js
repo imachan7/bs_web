@@ -5892,6 +5892,49 @@ const SCENES = [
       c.notes.push(`ブロック追加コスト選択表示 OK: ${prompt}`)
     },
   },
+  // BS43 u14d（X04）：Sバーストで残す4枚を選ぶ場面（盤面のカード＋相手の手札（裏向き）・手元）
+  {
+    id: "bs43X04KeepPick",
+    name: "40f BS43-X04 闇輝石六将 機械獣神フェンリグ（残す4枚を選ぶ選択）",
+    turn: "opp", phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        burst: "BS43-X04",
+        field: { spirits: [], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 6,
+        hand: ["BS01-117", "BS01-002", "BS01-002"],
+        tegamoto: ["BS37-001"],
+        deck: ["BS01-002", "BS01-002", "BS01-002", "BS01-002", "BS01-002"],
+        field: {
+          spirits: [
+            { cardId: "SD06-001", cores: 2 },
+            { cardId: "BS01-002", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      // 相手がダブルドロー（2枚ドロー）を使う
+      await clickSel(c.B, '#hand .card[data-card-id="BS01-117"]', 1500)
+      await press(c.B, "メイン効果を使う")
+      await pressOpt(c.B, "決定")
+      // 自分の Sバースト（フェンリグ）を発動し、召喚のコア置きを終える
+      await press(c.A, "発動する")
+      await pressOpt(c.A, "召喚")
+      await pressOpt(c.A, "この配分で置く")
+      await pressOpt(c.A, "決定")
+      // 残す4枚の選択待ち（盤面の対象＋手札の裏向き札・手元）が出る
+      await waitSel(c.A, '#choice-options button[data-option^="hand:"]', 3000)
+      await waitSel(c.A, "#opp-spirits .card.targetable", 3000)
+      const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
+      if (!prompt.includes("残すカードを選んでください（あと 4 枚）")) throw new Error(`残す4枚選択の案内が想定外: ${prompt}`)
+      c.notes.push(`残す4枚選択表示 OK: ${prompt}`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく
