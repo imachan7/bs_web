@@ -599,7 +599,8 @@ function accelCostModMatches(
     cardData: CardData,
 ): boolean {
     if (!entryActive(board, pid, source, effect, level)) return false
-    if (effect.cardColor !== undefined && !accelEffectiveColors(board, pid, cardData).includes(effect.cardColor)) return false
+    // 色を無いものとして扱っていても、コストの条件は印刷の色で見る（無色化は使用の効果にだけ掛かる）
+    if (effect.cardColor !== undefined && !cardData.colors.includes(effect.cardColor)) return false
     if (effect.phaseTurn) {
         if (board.phase !== effect.phaseTurn.phase) return false
         if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) return false

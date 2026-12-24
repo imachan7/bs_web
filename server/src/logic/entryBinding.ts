@@ -25,5 +25,6 @@ export function bindEntry<T extends EffectDef>(effect: T, src: CardInstance): T 
         }
         return out
     }
-    return JSON.stringify(effect.action).includes('"whileEntry":true') ? { ...effect, action: walk(effect.action) as typeof effect.action } : effect
+    // EffectDef の種類が多く、絞り込んだ型のまま展開すると型の計算が上限を超える（TS2590）
+    return JSON.stringify(effect.action).includes('"whileEntry":true') ? ({ ...(effect as object), action: walk(effect.action) } as T) : effect
 }

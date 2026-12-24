@@ -122,6 +122,8 @@ export const KEYWORD_REGISTRY = {
     koureijutsu: { label: "煌霊術", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュからコスト別に無償召喚", color: "#8A4FBF", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
     kourin: { label: "煌臨", grant: "labelOnly" },
+    // BS42-X05。挙動は activated（flashBattle・whileKourin）の pay(moveCards sameCost:4) → swapOpponentSteps（Q6817・Q6818）
+    kourinKakumei: { label: "煌革命", grant: "labelOnly", labeled: true, vfx: { caption: "相手のリフレッシュとアタックを入れ替え", color: "#D93B3B", style: "awaken" } },
     // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
     kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
     // BS41-045。挙動は constraintGrant（whileKourin・回復状態の【煌臨中】スピリットすべてに相手の効果耐性）

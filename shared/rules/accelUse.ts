@@ -5,20 +5,20 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { matchesPick } from "./cardPick"
-import { battleLockedByConstraint, hasGlobalConstraint, timedPlayerRules, zoneSpiritEffectsDisabled } from "./constraints"
+import { battleLockedByConstraint, hasGlobalConstraint, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
 import { entryActive } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { currentLevel, effectSources } from "./level"
 import { cardHasAccel } from "./targetFilter"
 
 export type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
-export type AccelZone = "hand" | "trash" | "revealed" | "opponentTrash"
+export type AccelZone = "hand" | "trash" | "revealed" | "opponentTrash" | "field"
 
 // カードがこのゾーンで持っている【アクセル】（印刷分＋場からの handAccelGrant 付与分）を一元で返す。
 // trash では alsoFromTrash: true のみ返す（BS42-XX01-1）。hand では印刷【アクセル】を持たないカードに限り handAccelGrant を付与する（BS42-XX01-3）
 export function accelOf(board: Board, pid: PlayerId, cardId: string, zone: AccelZone): HandActivatedDef[] {
     const c = card(cardId)
-    const ownDisabled = (zone === "hand" || zone === "trash") && zoneSpiritEffectsDisabled(board, cardId)
+    const ownDisabled = zone === "trash" ? trashCardEffectsDisabled(board, cardId, pid) : zone === "hand" && zoneSpiritEffectsDisabled(board, cardId)
     const own: HandActivatedDef[] = ownDisabled
         ? []
         : c.effects.filter(

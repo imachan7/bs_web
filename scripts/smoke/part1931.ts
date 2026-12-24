@@ -7,6 +7,7 @@ import {
     getCard,
     handleAction,
     viewFor,
+    refreshLevelAsOverrides,
 } from "./helpers"
 import type { GameState } from "./helpers"
 import { attachBrave as attachBraveInst } from "../../server/src/logic/brave"
@@ -260,9 +261,9 @@ console.log("=== 3. BS42-071 海賊の神皇グリードッグ・パイレート
     handleAction(state, "p2", { type: "pass" })
     const kErr = handleAction(state, "p1", { type: "kourin", handIndex: 0, targetInstanceId: base.instanceId })
     assert(kErr === null, `対話モード煌臨成功: ${kErr ?? "ok"}`)
-    assert(state.pendingChoice !== null && state.pendingChoice.cardZone === "hand" && state.pendingChoice.cardOwner === "p2", "相手手札選択で中断")
+    assert(state.pendingChoice !== null && state.pendingChoice.cardZone === "reveal" && state.revealedCards?.cardIds.length === 3, "相手の手札3枚すべてを見て選ぶ")
     const v = viewFor(state, "p1")
-    assert((v.pendingChoice?.cardIds?.length ?? 0) === 2, "viewForで相手手札の候補cardIdsが見える")
+    assert(v.revealedCards?.cardIds.length === 3 && v.pendingChoice?.cardIndices?.length === 2, "選べるのはマジックの2枚だけで、残りも見える")
 
     // BS14-090（index 1）を選んで破棄
     handleAction(state, "p1", { type: "resolveChoice", cardIndex: 1 })
@@ -270,7 +271,36 @@ console.log("=== 3. BS42-071 海賊の神皇グリードッグ・パイレート
     assert(state.pendingChoice!.options!.every((o) => !o.includes("バースト")), "バースト効果は選択肢に出ない（Q6779）")
     // 発揮を断る（スキップ）
     handleAction(state, "p1", { type: "resolveChoice" })
-    assert(state.players.p2.trashCards.includes(FLASH_MAGIC_BURST), "断ってもカードは相手トラッシュに破棄されたまま")
+    assert(state.players.p2.trashCards.includes(FLASH_MAGIC_BURST) && state.players.p2.hand.length === 2, "断ってもカードは相手トラッシュに破棄されたまま。残り2枚は手札に戻る")
+}
+
+{
+    // Q6779：トラッシュにあるカードの効果を使えない間（BS34-055 降魔明王）は、破棄はするが発揮できない。トラッシュからの使用（XX01）もできない
+    const state = setupBattle(false)
+    const base = createInstance(COST5_KENJU, 1, 2)
+    const p2Sp = createInstance(RED_VANILLA, 1, 3)
+    state.players.p1.field.spirits.push(base)
+    state.players.p1.hand = [GREEDOG]
+    state.players.p1.trashCards = [FRANKELLY]
+    state.players.p1.soulCore = { zone: "reserve" }
+    state.players.p2.field.spirits.push(p2Sp, createInstance("BS34-055", 1, 1))
+    state.players.p2.hand = [PURPLE_ACCEL_CORE]
+    refreshLevelAsOverrides(state)
+    handleAction(state, "p1", { type: "attack", instanceId: base.instanceId })
+    handleAction(state, "p2", { type: "pass" })
+    assert(handleAction(state, "p1", { type: "useHandAbility", handIndex: 0, effectId: "BS42-XX01-e1", fromTrash: true }) !== null, "トラッシュの効果を使えない間は、XX01 をトラッシュから使えない")
+    assert(handleAction(state, "p1", { type: "kourin", handIndex: 0, targetInstanceId: base.instanceId }) === null, "煌臨する")
+    assert(state.players.p2.trashCards.includes(PURPLE_ACCEL_CORE) && p2Sp.cores === 3, "Q6779：破棄はするが、その効果は発揮できない")
+}
+
+{
+    // 色を無いものとして扱っていても（BS42-026 Lv2）、X02 の「紫の【アクセル】」には当たる
+    const state = setupBattle(false)
+    state.players.p1.field.spirits.push(createInstance(DAIMZARK, 1, 1), createInstance("BS42-026", 1, 5))
+    refreshLevelAsOverrides(state)
+    const eff = getCard(PURPLE_ACCEL_CORE).effects.find((e) => e.kind === "handActivated")!
+    if (eff.kind !== "handActivated" || !("pay" in eff.cost)) throw new Error("【アクセル】でない")
+    assert(handAbilityEffectiveCost(state, "p1", eff.cost.pay, eff.cost.reduction, getCard(PURPLE_ACCEL_CORE), "hand") <= 2, "無色として扱う間もコスト2(紫1)になる")
 }
 
 {
@@ -299,7 +329,7 @@ console.log("=== 3. BS42-071 海賊の神皇グリードッグ・パイレート
     state.players.p2.hand = [RED_VANILLA] // マジックもアクセルもなし
 
     handleAction(state, "p1", { type: "attack", instanceId: greedog.instanceId })
-    assert(state.players.p2.hand.length === 1 && state.players.p2.trashCards.length === 0, "対象が無ければ見るだけで破棄しない")
+    assert(state.players.p2.hand.length === 1 && !state.players.p2.trashCards.includes(RED_VANILLA), `対象が無ければ見るだけで破棄しない（手札 ${state.players.p2.hand.length}・トラッシュ ${state.players.p2.trashCards.join(",")}）`)
 
     // もう1回、相手手札にマジックがある状態で合体時Lv2アタック
     const state2 = setupBattle(false)

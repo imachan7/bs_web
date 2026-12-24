@@ -194,11 +194,11 @@
           "keepScope": true,
           "actions": [
             {
-              "type": "moveCards",
+              "type": "discard",
               "from": "hand",
               "side": "opponent",
-              "dest": "trash",
               "count": 1,
+              "chooserIsSource": true,
               "pick": {
                 "anyOf": [
                   {
@@ -239,11 +239,11 @@
           "keepScope": true,
           "actions": [
             {
-              "type": "moveCards",
+              "type": "discard",
               "from": "hand",
               "side": "opponent",
-              "dest": "trash",
               "count": 1,
+              "chooserIsSource": true,
               "pick": {
                 "anyOf": [
                   {

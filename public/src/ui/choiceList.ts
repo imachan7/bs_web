@@ -85,7 +85,8 @@ export function renderLeadOptionsChoice(
     if (footer.childElementCount > 0) host.appendChild(footer)
 }
 
-export const OPTION_CARD_ZONE_LABELS: Record<"hand" | "trash" | "tegamoto", string> = {
+export const OPTION_CARD_ZONE_LABELS: Record<"hand" | "trash" | "tegamoto" | "field", string> = {
+    field: "フィールド",
     hand: "手札",
     trash: "トラッシュ",
     tegamoto: "手元",
@@ -95,7 +96,7 @@ export function renderOptionCardsChoice(
     host: HTMLElement,
     choice: PendingChoice,
     skipBtn: HTMLButtonElement | null,
-    appendCard: (b: HTMLButtonElement, cardId: string, zone: "hand" | "trash" | "tegamoto") => void,
+    appendCard: (b: HTMLButtonElement, cardId: string, zone: "hand" | "trash" | "tegamoto" | "field") => void,
     formatHtml: (text: string) => string,
 ): void {
     const btns = (choice.options ?? []).map((opt, i) => {

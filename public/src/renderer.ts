@@ -1,5 +1,7 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { isWaiting } from "../../shared/rules/waiting"
+import { nextStep } from "../../shared/rules/stepOrder"
+import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
 import { hasUsableTrashAccel, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
@@ -864,18 +866,7 @@ export function render(view: GameView, ui: UiState): void {
     const turnInfo = $("turn-info")
     turnInfo.textContent = `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
     turnInfo.dataset.turn = myTurn ? "mine" : "opp"
-    document.querySelectorAll(".phase-step").forEach(el => {
-        el.classList.remove("active")
-        if ((el as HTMLElement).dataset.phase === view.phase) {
-            el.classList.add("active")
-        }
-    })
-    // 第2メインステップはアタックの後の専用チップで示す（phaseは"main"を使い回すため、
-    // activeだけをメインチップから第2メインチップへ付け替える）
-    if (view.secondMainStep) {
-        document.querySelector('.phase-step[data-phase="main"]')?.classList.remove("active")
-        document.querySelector('.phase-step[data-phase="second-main"]')?.classList.add("active")
-    }
+    renderPhaseBar(view)
 
     // フラッシュ状態の表示（ボーダーとパルス）
     const board = $("board")
@@ -907,7 +898,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // 「お互い、アタックステップは行えず」（ルナティックシール）。サーバーも同じ判定で弾く
     // 先攻1ターン目と第2メインステップにはアタックステップが無い
-    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && !view.extraMainStep && !view.secondMainStep && view.turn > 1)
+    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && nextStep(view) === "attack")
     // ターン終了ボタンは「必ずアタック」で拒否される間も disabled で出したままにし、
     // サーバーからの理由（validateEndTurn の戻り値そのまま）を近くに一言出す（#926）。
     // title 属性だけにしない（スマホには hover が無い）。
@@ -915,6 +906,8 @@ export function render(view: GameView, ui: UiState): void {
     const showEndTurn = myTurn && !view.battle && (view.phase === "main" || view.phase === "attack") && !pendingChoiceActive
     show("btn-end-turn", showEndTurn)
     const endTurnButton = $("btn-end-turn") as HTMLButtonElement
+    // 入れ替わりターンのアタックステップを終える操作は同じボタンを使い、名前だけ「メインへ」にする
+    endTurnButton.textContent = view.phase === "attack" && nextStep(view) === "main" ? "メインへ" : "ターン終了"
     endTurnButton.disabled = endTurnBlockedReason !== null
     // スマホでは理由をボタンの下に足さない（#930 レビュー。375×553 で下端が切れた）。
     // 短い理由を data 属性に入れ、表示は battle-mobile.css の :disabled::after が担う（(a) 案）。
@@ -1814,7 +1807,7 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
 // 同時誘発の解決順・カード選択の札：左にカードの絵、右にカード名（太字）とその効果の文
 function appendTriggerOrderCard(
     b: HTMLButtonElement,
-    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" },
+    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" | "field" },
     you: PlayerId,
 ): void {
     const card = master(src.cardId)
