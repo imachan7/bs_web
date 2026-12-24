@@ -42,7 +42,7 @@ import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -1443,7 +1443,8 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     const excludeSoul = action.soulCore !== undefined && "exclude" in action.soulCore
     // downTo なしの count 個は相手のライフから直接取る（BS22-X05 の聖命の置き換え）
     const rawWanted = typeof action.downTo === "number" ? player.life - action.downTo : (action.count as number)
-    const wanted = excludeSoul ? Math.min(rawWanted, normalLifeOf(state, opp)) : rawWanted
+    const bonus = !action.lifeTriggersByCaller && rawWanted > 0 ? spiritEffectLifeLossBonus(state, owner, srcType) : 0
+    const wanted = excludeSoul ? Math.min(rawWanted + bonus, normalLifeOf(state, opp)) : rawWanted + bonus
     const n = lifeLossAllowed(state, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
     if (wanted <= 0) {
         log(state, `${sourceName}：${player.name}のライフ${excludeSoul ? "に[ソウルコア]以外のコアがなかった" : `はすでに${String(action.downTo)}個以下だった`}。`)

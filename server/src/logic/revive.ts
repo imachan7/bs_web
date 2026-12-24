@@ -798,18 +798,21 @@ function tryReviveOnDestroy(
     // （applyRevived の後）に doKourinByMode で行うので、ここでは選んだ1枚を運ぶだけ
     let kourinStackCardId: string | undefined
 
-    // cost.kourinStack で重ねられる手札の添字一覧。条件は無視できず（Q6415）、
+    // cost.kourinStack で重ねられる手札の添字一覧。条件は無視できず（Q6415。BS42-025 は mode.condition:"ignore"）、
     // [ソウルコア]の扱いもその回の重ね方どおりに判定する（KOURIN.md §4）
     const kourinStackCandidates = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
     ): number[] => {
         const mode = effect.cost?.kourinStack
         if (!mode) return []
-        return player.hand.flatMap((id, i) =>
-            typeof kourinCheckCard(state, ownerPid, id, mode, inst.instanceId, { allowWaitingTarget: true }) === "string"
+        return player.hand.flatMap((id, i) => {
+            if (mode.pick && !matchesPick(id, mode.pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid)) {
+                return []
+            }
+            return typeof kourinCheckCard(state, ownerPid, id, mode, inst.instanceId, { allowWaitingTarget: true }) === "string"
                 ? []
-                : [i],
-        )
+                : [i]
+        })
     }
 
     const applyCost = (
@@ -1920,6 +1923,7 @@ function tryReviveOnDestroy(
             // BS07ブラックリチュアル：場に留める（手札へ戻す）前に破壊時効果を先に発揮させる
             noteCoverage(effect, "reviveOnDestroy")
             const redirected = applyRevived(effect.revived)
+            applyKourinStackAfterRevive(effect)
             log(
                 state,
                 `${player.name}の${name}は、${getCard(source.cardId).name}の効果で${effect.onVanishByOpponent === true || context?.vanishedByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,

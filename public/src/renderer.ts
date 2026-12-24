@@ -1346,13 +1346,11 @@ export function render(view: GameView, ui: UiState): void {
                 : ui.paying.forBlock !== undefined
                 ? `ブロックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : `コアの支払い：残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
-        if (alt.kind === "mill") {
-            // 配置コストはコアかデッキ破棄のどちらか一方（併用不可）なので、枚数ではなく方法を選ぶ
+        if (alt.kind === "mill" || alt.kind === "reserveOneCore") {
             const on = alt.used > 0
-            $("targeting-info").innerHTML =
-                `${base}／配置コストの払い方：` +
-                `<button data-altpay="toggle">${on ? "☑" : "☐"} デッキを上から${alt.max}枚破棄して払う</button>` +
-                (on ? "（コアは置くコアぶんだけ必要です）" : "")
+            const btn = alt.kind === "mill" ? `デッキを上から${alt.max}枚破棄して払う` : "リザーブのコア1個をトラッシュに置いて配置する"
+            const note = alt.kind === "mill" ? "（コアは置くコアぶんだけ必要です）" : "（コストはリザーブ1個だけ必要です）"
+            $("targeting-info").innerHTML = `${base}／配置コストの払い方：<button data-altpay="toggle">${on ? "☑" : "☐"} ${btn}</button>${on ? note : ""}`
         } else {
             $("targeting-info").textContent = base
         }
@@ -1445,7 +1443,7 @@ export function render(view: GameView, ui: UiState): void {
         const { count, picked, cardId, optional } = ui.extraDiscardPick
         $("targeting-info").textContent = optional === true
             ? `${master(cardId).name}の召喚：破棄してコストに充てる手札を選んでください（${picked.length}/${count}枚・0枚可）`
-            : `${master(cardId).name}の召喚：追加コストで破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
+            : `${master(cardId).name}の召喚：破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
     } else if (ui.awakenSoulPick !== null) {
         const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenSoulPick!.instanceId)
         const awakenName = awakenInst ? master(awakenInst.cardId).name : ""
@@ -1811,7 +1809,7 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
 // 同時誘発の解決順・カード選択の札：左にカードの絵、右にカード名（太字）とその効果の文
 function appendTriggerOrderCard(
     b: HTMLButtonElement,
-    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" },
+    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" | "field" },
     you: PlayerId,
 ): void {
     const card = master(src.cardId)

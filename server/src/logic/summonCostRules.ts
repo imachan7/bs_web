@@ -1,5 +1,6 @@
 // 概念: 手札からの召喚コストを「このターン1枚だけ」変える期間つき効果の使い切り（BS23-003・084）。コストの計算側は shared/cost.ts・shared/rules/activation.ts
 import { noteCoverage } from "../../../shared/coverage"
+import { canDiscardHand } from "../../../shared/rules"
 import type { CardData, GameState, PlayerId, PlayerRuleDef } from "../type"
 import { getCard } from "./GameState"
 
@@ -29,16 +30,21 @@ export function consumeHandCostDelta(state: GameState, pid: PlayerId, cardId: st
     }
 }
 
-// summonExtraDiscard：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使うカードは除く）。
+// summonExtraDiscard／flashSummonFromHand(discardHandCost)：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使うカードは除く）。
 // indices 省略時は条件に合う手札の末尾から自動で選ぶ（UI で選ばせるまでの簡略化。AI・手元からの召喚が通る）
-export function summonExtraDiscardPlan(state: GameState, pid: PlayerId, handIndex: number, card: CardData, indices?: number[], costDiscardIndices?: number[]): { error: string } | { indices: number[] } {
+export function summonExtraDiscardPlan(state: GameState, pid: PlayerId, handIndex: number, card: CardData, indices?: number[], costDiscardIndices?: number[], flashDiscardCount?: number): { error: string } | { indices: number[] } {
     const extra = card.effects.find((e) => e.kind === "summonExtraDiscard")
-    if (extra === undefined || extra.kind !== "summonExtraDiscard") return { indices: [] }
+    const count = extra !== undefined && extra.kind === "summonExtraDiscard" ? extra.count : (flashDiscardCount ?? 0)
+    const cardType = extra !== undefined && extra.kind === "summonExtraDiscard" ? extra.cardType : undefined
+    if (count <= 0) return { indices: [] }
+    if (flashDiscardCount !== undefined && flashDiscardCount > 0 && !canDiscardHand(state, pid)) {
+        return { error: "手札を破棄できないため召喚できません" }
+    }
     const hand = state.players[pid].hand
-    const ok = (i: number) => i !== handIndex && hand[i] !== undefined && (extra.cardType === undefined || getCard(hand[i]!).type === extra.cardType) && !(costDiscardIndices ?? []).includes(i)
-    const picked = indices ?? hand.map((_, i) => i).filter(ok).slice(-extra.count)
-    if (picked.length !== extra.count || new Set(picked).size !== picked.length || !picked.every(ok)) {
-        return { error: `手札の${extra.cardType === "spirit" ? "スピリット" : ""}カード${extra.count}枚を破棄しなければ召喚できません` }
+    const ok = (i: number) => i !== handIndex && hand[i] !== undefined && (cardType === undefined || getCard(hand[i]!).type === cardType) && !(costDiscardIndices ?? []).includes(i)
+    const picked = indices ?? hand.map((_, i) => i).filter(ok).slice(-count)
+    if (picked.length !== count || new Set(picked).size !== picked.length || !picked.every(ok)) {
+        return { error: `手札の${cardType === "spirit" ? "スピリット" : ""}カード${count}枚を破棄しなければ召喚できません` }
     }
     return { indices: picked }
 }

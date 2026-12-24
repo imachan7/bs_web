@@ -394,6 +394,7 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
                 prompt: `${sourceName}：${verb}する${zoneText}【アクセル】を選んでください`,
                 candidates: [],
                 options: entries.map((e, i) => `${i + 1}. ${getCard(e.cardId).name}（${e.kind === "hand" ? "手札" : "フィールド"}）`),
+                optionCards: entries.map((e) => ({ cardId: e.cardId, zone: e.kind })),
                 optional: action.optional === true,
                 action: { ...action, candidateKeys: entries.map((e) => e.key) },
                 selfInstanceId: self ? self.instanceId : null,

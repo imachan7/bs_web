@@ -23,8 +23,8 @@ import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSu
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
+import { doSetNexus } from "./setNexus"
 import { doKourin } from "./keywords/kourin"
-import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
 import { proceedNormalSummonLifeToll } from "./lifeToll"
 import { doPlayerSummonAction } from "./playerSummon"
@@ -47,7 +47,6 @@ import {
     summonMinCores,
     summonLevelCostBonus, summonLv1Lock,
     opponentOf,
-    placedCoresForSummon,
     checkNoMutationAfterSuspend,
     noteBraveHostChoice,
     noteHandleActionEntry,
@@ -75,6 +74,7 @@ import { ifCondMet } from "./ifCond"
 import type { ActionCtx } from "./actions/types"
 import { doUseHandBurstEffect } from "./handBurstEffect"
 import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
+import { directedAttackEffectIds } from "../../../shared/rules/attack"
 import {
     AWAKEN_FROM_RESERVE,
     timedContentsOn,
@@ -128,10 +128,7 @@ import {
     hasFunsaiOnBlock,
     hasKyoshuOnBlock,
     instColors,
-    millDeck,
-    fireNexusDeployed,
     payCost,
-    payCostWithSoul,
     refreshLevelAsOverrides,
     resolveAction,
     resolveFunsai,
@@ -153,11 +150,9 @@ import {
     validateDetachBrave,
     validateMoveCore,
     validateSwapSoulCore,
-    nexusMillPayAmount,
     validatePass,
     validateResshinsokuSummon,
     validateSetBurst,
-    validateSetNexus,
     validateSummon,
     validateTakeLife,
     renjinActive,
@@ -406,7 +401,7 @@ function dispatchAction(
         case "setBurst":
             return doSetBurst(state, pid, action.handIndex)
         case "setNexus":
-            return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores)
+            return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
         case "castMagic":
             return doCastMagic(
                 state,
@@ -809,8 +804,10 @@ export function doSummon(
     }
     const soulSokuFromReserve = isSoulSoku && soulCoreInReserve(player)
     const soulSokuBase = isSoulSoku ? 1 : 0
-    // summonExtraDiscard の破棄対象も、抜く前のインデックスで確定させる
-    const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices)
+    // summonExtraDiscard／flashSummonFromHand(discardHandCost) の破棄対象も、抜く前のインデックスで確定させる
+    const flashEntryForDiscard = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, flashZone) : undefined
+    const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
+    const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     const extraIds = "indices" in extraPlan ? extraPlan.indices.map((i) => player.hand[i]!) : []
     const payPlan = planSummonPayment(state, pid, {
         card,
@@ -1088,81 +1085,6 @@ function doSetBurst(state: GameState, pid: PlayerId, handIndex: number): string 
     placeBurst(state, pid, cardId)
     player.burstSetThisTurn = true
     queueHandReduced(state, pid, 1)
-    return null
-}
-
-function doSetNexus(
-    state: GameState,
-    pid: PlayerId,
-    handIndex: number,
-    paySources?: PaySource[],
-    level?: number,
-    millPay?: number,
-    paySoulCoreFromReserve?: boolean, // リザーブの[ソウルコア]を配置コスト支払い1個ぶんとして使う
-    placeSoulCoreFromReserve?: boolean, // リザーブの[ソウルコア]を維持コアとして配置したネクサスに置く
-    cores?: number,
-): string | null {
-    const error = validateSetNexus(state, pid, handIndex, paySources, level, millPay, paySoulCoreFromReserve, placeSoulCoreFromReserve, cores)
-    if (error) return error
-
-    const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
-    const card = getCard(cardId)
-    const cost = effectiveCost(state, pid, card)
-    // レベル指定があればそのレベルぶんのコアを置いて配置する（省略時はLv1。ネクサスのLv1は0コアが多い）。《真界放》の waiver 配置は doSummon と同じ
-    const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
-
-    // 配置コストをデッキ破棄で支払う場合（コア払いとの併用はできないので全額かゼロ。枚数は validateSetNexus と同じ関数で出す）
-    const millPaid = nexusMillPayAmount(state, pid, cost, maintain, paySources, millPay)
-    if (millPaid > 0) {
-        millDeck(state, pid, millPaid)
-        log(state, `${player.name}は配置コスト${millPaid}を、デッキ${millPaid}枚の破棄で支払った。`)
-    }
-    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - millPaid, paySources, maintain, paySoulCoreFromReserve)
-    // [ソウルコア]を維持コアとして置く（2026-10-06）
-    const soulFromFieldToMaintainNexus = paySources?.some((s) => s.soulCoreToMaintain === true) === true
-    // 自動配置（paySources未指定）も維持コアはソウルコア優先（doSummonと同じ・#1096）
-    const autoPlaceSoulNexus = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined // false＝使わない明示（#1715）
-    const placeSoulOnNexus = (placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player)
-    // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
-    player.reserve -= maintain - placedFromField - (placeSoulOnNexus && (placeSoulCoreFromReserve === true || autoPlaceSoulNexus) ? 1 : 0)
-    player.hand.splice(handIndex, 1)
-    queueHandReduced(state, pid, 1)
-
-    const nexusInst = createInstance(cardId, state.turn, maintain)
-    player.field.nexuses.push(nexusInst)
-    if (placeSoulOnNexus && placeSoulCoreOnSummoned(player, nexusInst)) {
-        log(state, `${player.name}はリザーブの[ソウルコア]を${card.name}の維持コアとして置いた。`)
-    }
-    const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
-    const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
-    log(state, `${player.name}は${card.name}を${levelNote}配置した。（コスト${cost}）`)
-    // 『このネクサスの配置時』と「自分のネクサスが配置されたとき」を発火する。
-    // 2026-08-28 発覚：以前はここで onSummon を発火しておらず、ネクサスの『配置時』効果が実戦で一度も発揮されなかった。
-    // ownSpiritSummoned のフィールドイベントは field.spirits だけが対象でネクサスには意図的に効かないため、スピリットとは別の経路
-    const presentedHand = soulTrashed ? presentSoulCoreTrashedHandCards(state, pid) : undefined
-    fireNexusDeployed(state, pid, nexusInst, true, soulTrashed)
-    if (soulTrashed && !state.winner) {
-        if (state.pendingChoice) {
-            pushResumeFrames(state, [
-                {
-                    kind: "action",
-                    selfInstanceId: null,
-                    actorPid: pid,
-                    action: {
-                        type: "resolveSoulCoreTrashedAfterEffect",
-                        trashedPids: [pid],
-                        effectId: "deploy",
-                        settled: true,
-                        ...(presentedHand !== undefined ? { presentedByPid: { [pid]: presentedHand } } : {}),
-                    },
-                },
-            ])
-        } else {
-            resolveSoulCoreTrashedHandItems(state, [pid], presentedHand !== undefined ? { [pid]: presentedHand } : undefined)
-        }
-    }
     return null
 }
 
@@ -1473,11 +1395,13 @@ function doAttack(
         const targetPid = r.byEffectOf === "opponent" ? opponentOf(pid) : pid
         if (!preventedFor.includes(targetPid)) preventedFor.push(targetPid)
     }
+    const directedByEffectIds = targetSpiritInstanceId !== undefined ? directedAttackEffectIds(state, pid, inst, findBattler(state.players[opponentOf(pid)], targetSpiritInstanceId)) : []
     state.battle = {
         attackerInstanceId: instanceId,
         blockerInstanceId: null,
         directed: targetSpiritInstanceId !== undefined,
         ...(targetSpiritInstanceId !== undefined ? { directedTargetInstanceId: targetSpiritInstanceId, directedSeq: ++state.eventSeq } : {}),
+        ...(directedByEffectIds.length > 0 ? { directedByEffectIds } : {}),
         ...(mustTarget ? { directedMustTarget: { ...(mustTarget.maxBp !== undefined ? { maxBp: mustTarget.maxBp } : {}) } } : {}),
         ...(preventedFor.length > 0 ? { attackStepEndPreventedFor: preventedFor } : {}),
     }

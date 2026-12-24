@@ -450,6 +450,13 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, true))) {
+                moves.push({
+                    action: { type: "setNexus", handIndex, level: o.level, reserveOneCorePay: true, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                    reason: `${card.name}をリザーブ1コアでLv${o.level}配置`,
+                    ...(o.added ? { added: true as const } : {}),
+                })
+            }
         }
         if (isMagicCard(card, "hand", state, pid)) {
             // 対象を取らない形で通るならそれを使う（対象が要る効果は解決中に選択待ちが立つ）。

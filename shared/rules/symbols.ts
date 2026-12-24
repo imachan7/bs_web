@@ -11,7 +11,7 @@ import type {
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { battlers, cardMatchesSummonPick } from "./level"
+import { battlers, cardMatchesSummonPick, instColors } from "./level"
 import { spiritHasFamily } from "./keywordState"
 
 // ---- シンボル ----
@@ -197,6 +197,50 @@ export function countTrashColorSymbols(board: Board, pid: PlayerId, color: Color
         }
     }
     return count
+}
+
+// 【闇奥義・地獄】ほか（BS42-X03-3・Q6804〜Q6810）：指定した自分の領域（field / tegamoto / trash）の
+// カードが指定色のみ（無色扱いは阻害せず枚数にも数えない・合体ブレイヴは個別に数え、煌臨元とセット中バーストは数えない）で
+// 合計 atLeast 枚以上あるか
+export function ownCardsOnlyColor(
+    board: Board,
+    pid: PlayerId,
+    spec: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number },
+): boolean {
+    const p = board.players[pid]
+    let count = 0
+    for (const zone of spec.zones) {
+        if (zone === "field") {
+            const fieldCards = [
+                ...p.field.spirits,
+                ...p.field.ultimates,
+                ...p.field.nexuses,
+                ...p.field.combinedBraves,
+                ...p.field.magics,
+            ]
+            for (const inst of fieldCards) {
+                const colors = instColors(inst)
+                if (colors.length === 0) continue
+                if (colors.some((c) => c !== spec.color)) return false
+                count++
+            }
+        } else if (zone === "tegamoto") {
+            for (const cardId of p.tegamoto) {
+                const colors = card(cardId).colors
+                if (colors.length === 0) continue
+                if (colors.some((c) => c !== spec.color)) return false
+                count++
+            }
+        } else {
+            for (const cardId of p.trashCards) {
+                const colors = card(cardId).colors
+                if (colors.length === 0) continue
+                if (colors.some((c) => c !== spec.color)) return false
+                count++
+            }
+        }
+    }
+    return count >= spec.atLeast
 }
 
 // 画面用：シンボル1つずつを「数えられる色の集合」で返す。「◯色としても扱う」を持つ個体のシンボルは

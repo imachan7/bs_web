@@ -84,6 +84,20 @@ console.log("=== 1. X05-1《煌臨：コスト6以上》＆ X05-2 手札/フィ�
     assert(s.players.p1.reserve === 6, `フィールドから手元へ置いたスピリットのコア2個がリザーブに戻る（実際: ${s.players.p1.reserve}）`)
 }
 {
+    // 1a': 手札から《煌臨》する（コスト6以上）。煌臨時にも【アクセル】を発揮して回復する。コスト5以下・相手のターンでは重ねられない
+    const s = mkState({ phase: "attack" })
+    const base = addSpirit(s, "p1", RED6, 3)
+    const low = addSpirit(s, "p1", VANILLA, 1)
+    addSpirit(s, "p2", VANILLA, 1)
+    s.players.p1.hand = [HATTER, ACCEL_FLASH]
+    assert(handleAction(s, "p1", { type: "attack", instanceId: base.instanceId }) === null, "コスト6でアタック")
+    assert(handleAction(s, "p2", { type: "pass" }) === null, "相手はパス")
+    assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: low.instanceId }) !== null, "X05-e1: コスト1には重ねられない")
+    assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: base.instanceId }) === null, "X05-e1: コスト6に重ねられる")
+    assert(base.cardId === HATTER && s.players.p1.soulCore?.zone === "trash", "X05-e1: [ソウルコア]をトラッシュに置いて重なる")
+    assert(!base.isRested && s.players.p1.tegamoto.includes(ACCEL_FLASH), "X05-e2a: 煌臨時に手札の【アクセル】を発揮して回復する")
+}
+{
     // 1b: 手札の【アクセル】を発揮 → 手元へ置かれ、マッドハッター回復
     const s = mkState({ phase: "attack" })
     const hatter = addSpirit(s, "p1", HATTER, 3)
@@ -413,4 +427,4 @@ console.log("=== 4. §5.1 の全組み合わせ（現行実装の注意点） ==
     assert(nextStep(s) === "refresh", `次はリフレッシュ（next=${nextStep(s)}）`)
 }
 
-console.log("✅ part1933 完了")
+console.log("すべてのチェックに合格しました 🎉（part1933）")

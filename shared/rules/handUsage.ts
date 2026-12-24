@@ -6,6 +6,7 @@ import { card } from "../cardDb"
 import {
     canCastMagicBySoulCoreOnly,
     canPayNexusCostByMill,
+    canPayNexusCostByReserveOneCore,
     canPaySummonCostByHandDiscard,
     cantSummonByCostDenial,
     currentSummonCost,
@@ -265,11 +266,15 @@ function buildSummonOption(
         reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
             ? minCostWithMill
             : 0
+    const nexusReserveOneCoreMax =
+        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByReserveOneCore(board, pid) && reserve >= 1
+            ? Math.max(0, minCostWithMill - 1)
+            : 0
     const assistMax =
         reserveOnlyLabel === undefined && !isSoulSoku
             ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
             : 0
-    const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + nexusMillMax + assistMax)
+    const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + Math.max(nexusMillMax, nexusReserveOneCoreMax) + assistMax)
     // リザーブ固定（#1756）は通常コアだけで足りるときだけ使える（[ソウルコア]は通常召喚側で選ぶ）
     const usable =
         denial === null &&

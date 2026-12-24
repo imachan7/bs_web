@@ -2,7 +2,7 @@
 // viewFor が本人にだけ渡し、handUsageOptions / tegamotoUsageOptions が denial に合流させる。
 import { currentSummonCost, optionalSummonCosts } from "../../../shared/cost"
 import { checkMainTimingError, magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
-import { cantSpiritStateBrave, isMagicCard, magicEffectsOf } from "../../../shared/rules"
+import { activeFlashSummonFromHand, cantSpiritStateBrave, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { isFlashFreeSummon } from "../../../shared/rules/flashSummon"
 import { handUseDenialKey, modeTakesOptionalCost } from "../../../shared/rules/handUsage"
 import { summonModesFor, type SummonMode } from "../../../shared/rules/summonModes"
@@ -51,7 +51,9 @@ function summonNonPaymentDenial(
         return "コストを支払わなければ召喚できません"
     }
     if (zone === "hand") {
-        const extra = summonExtraDiscardPlan(state, pid, index, card)
+        const flashEntry = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, "hand") : undefined
+        const flashDiscardCount = flashEntry?.payment === "free" ? flashEntry.discardHandCost : undefined
+        const extra = summonExtraDiscardPlan(state, pid, index, card, undefined, undefined, flashDiscardCount)
         if ("error" in extra) return extra.error
     }
     return tenshoCandidateDenial(state, pid, card, 1)

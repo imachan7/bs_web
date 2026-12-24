@@ -5,27 +5,31 @@
 // 手札から押す《煌臨》も効果による《煌臨》も、その回の重ね方（KourinMode）を
 // 引数で受け取る同じ手順（doKourinByMode → stackKourin）を通る（§4.5）
 import { noteCoverage } from "../../../../shared/coverage"
+import { entryActive } from "../../../../shared/rules/effectStop"
 import { kourinCheck, kourinCheckCard, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
+import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
-import { resolveAction } from "../EffectModules"
+import { eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
-import type { CardInstance, GameState, KourinMode, PlayerId, StackedOntoInfo } from "../../type"
+import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
+import type { CollectedTrigger } from "../blockDeclared"
+import { takeCostItems } from "../derivedSettle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
 import { ownKourinStackedHandItems } from "../handFreeSummon"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { battlers, bravesOf } from "../../../../shared/rules/level"
+import { battlers, bravesOf, currentLevel } from "../../../../shared/rules/level"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
 import { isMoveKourinOriginAdd, runMoveKourinOriginAdd } from "./kourinAdd"
-import { summonFreeFromKourinOrigin } from "../summon"
+import { collectSummonTriggerItems, finishSummonSequence, summonFreeFromKourinOrigin } from "../summon"
 import { summonDenial } from "../summonGate"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "../GameState"
+import { findBattler, findNexus, getCard, log, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { checkNexusDeplete } from "../nexusVanish"
@@ -141,10 +145,83 @@ function hasOnKourinTrigger(state: GameState, pid: PlayerId, target: CardInstanc
     )
 }
 
-function finishKourinTriggers(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean, stackedOnto?: StackedOntoInfo): void {
+function finishKourinTriggers(
+    state: GameState,
+    pid: PlayerId,
+    targetInstanceId: string,
+    fromLife: boolean,
+    stackedOnto?: StackedOntoInfo,
+    summonedOriginInstanceId?: string,
+): void {
     if (state.winner) return
     const player = state.players[pid]
     const target = findBattler(player, targetInstanceId) ?? findNexus(player, targetInstanceId)
+    const summonedOrigin =
+        summonedOriginInstanceId !== undefined
+            ? (findBattler(player, summonedOriginInstanceId) ?? player.field.combinedBraves.find((b) => b.instanceId === summonedOriginInstanceId))
+            : undefined
+    const kourinExtraItems = (t: CardInstance) => [
+        ...(hasOnKourinTrigger(state, pid, t)
+            ? [{
+                  key: `kourin:${t.instanceId}`,
+                  label: `${player.name}の${getCard(t.cardId).name}`,
+                  action: { type: "resolveKourinTriggers" as const, instanceId: t.instanceId, ...(stackedOnto ? { stackedOnto } : {}) },
+                  selfInstanceId: t.instanceId,
+                  actorPid: pid,
+                  first: true as const,
+              }]
+            : []),
+        ...ownKourinStackedHandItems(state, pid, t),
+    ]
+    if (summonedOrigin !== undefined) {
+        // 煌臨元カードが召喚された場合（BS42-X01。Q6793）：『煌臨時』・「《煌臨》したとき」と、
+        // 召喚した煌臨元の『召喚時』・「召喚されたとき」・手札誘発・貸与召喚時を1つの列へまとめ、
+        // ターンプレイヤーが解決順を決める
+        refreshLevelAsOverrides(state)
+        const items: CollectedTrigger[] = []
+        const checks: EventBurstCheck[] = []
+        if (target) {
+            fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, kourinExtraItems(target), undefined, undefined, items)
+            checks.push({ pid, event: "ownKourinStacked", subject: { pid, cardId: target.cardId } })
+        }
+        const summoned = collectSummonTriggerItems(state, pid, summonedOrigin, items, { includeGrantedInItems: true })
+        if (summoned !== null) checks.push(...summoned.checks)
+        resolveInOrder(state, [...items, ...takeCostItems(state)], {
+            skip: (i) => i.skip?.() === true,
+            resolve: (i) => i.run(),
+            frame: (i) => i.frame,
+            askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+        })
+        if (state.winner) return
+        const summonTail: SummonTail | undefined = summoned !== null ? { stage: 0, paidCost: summoned.summoningPaid } : undefined
+        const tailFrames: ResumeFrame[] = [
+            ...(summonTail !== undefined
+                ? [{ kind: "action" as const, selfInstanceId: summonedOrigin.instanceId, actorPid: pid, action: { type: "summonSequence" as const, tail: summonTail } }]
+                : []),
+            ...(fromLife ? [{ kind: "action" as const, actorPid: pid, action: { type: "kourinLifeLostInternal" as const }, selfInstanceId: null }] : []),
+        ]
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [eventBurstsFrame(state, checks), ...tailFrames])
+            return
+        }
+        fireEventBursts(state, checks)
+        if (state.winner) return
+        if (state.pendingChoice) {
+            if (tailFrames.length > 0) pushResumeFrames(state, tailFrames)
+            return
+        }
+        if (summonTail !== undefined) {
+            finishSummonSequence(state, pid, summonedOrigin, summonTail)
+            if (state.winner) return
+        }
+        if (!fromLife) return
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "action", actorPid: pid, action: { type: "kourinLifeLostInternal" }, selfInstanceId: null }])
+        } else {
+            fireKourinLifeLost(state, pid)
+        }
+        return
+    }
     if (target) {
         refreshLevelAsOverrides(state)
         // 『煌臨時』と「自分が《煌臨》したとき」は同じ列で、複数あればターンプレイヤーが
@@ -152,20 +229,7 @@ function finishKourinTriggers(state: GameState, pid: PlayerId, targetInstanceId:
         // 重ね先は主体（selfOverride）として渡すが効果の対象（targetInstanceId）にはしない
         // （渡すと placeCores 等が重ね先を指定対象として読み、条件に合わないとき無言で
         // 不発になる。BS40-061-2。「重ねるとき」も同じ）
-        const extraItems = [
-            ...(hasOnKourinTrigger(state, pid, target)
-                ? [{
-                      key: `kourin:${target.instanceId}`,
-                      label: `${player.name}の${getCard(target.cardId).name}`,
-                      action: { type: "resolveKourinTriggers" as const, instanceId: target.instanceId, ...(stackedOnto ? { stackedOnto } : {}) },
-                      selfInstanceId: target.instanceId,
-                      actorPid: pid,
-                      first: true as const,
-                  }]
-                : []),
-            ...ownKourinStackedHandItems(state, pid, target),
-        ]
-        fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, extraItems)
+        fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, kourinExtraItems(target))
     }
     if (!fromLife || state.winner) return
     if (state.pendingChoice) {
@@ -175,7 +239,15 @@ function finishKourinTriggers(state: GameState, pid: PlayerId, targetInstanceId:
     }
 }
 
-function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean, originCardId?: string, stackedOnto?: StackedOntoInfo): void {
+function finishKourinAfterSeparate(
+    state: GameState,
+    pid: PlayerId,
+    targetInstanceId: string,
+    fromLife: boolean,
+    originCardId?: string,
+    stackedOnto?: StackedOntoInfo,
+    originFreeSummonEffectId?: string,
+): void {
     if (state.winner) return
     const player = state.players[pid]
     const target = findBattler(player, targetInstanceId) ?? findNexus(player, targetInstanceId)
@@ -190,10 +262,10 @@ function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstan
         } else if (depleted) {
             checkNexusDeplete(state, pid, target, pid)
         } else {
-            // 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果（【装填】等。Q1115・KOURIN.md §7.3）
-            resolvePostStackOriginEffects(state, pid, target, originCardId, fromLife, () => {
-                finishKourinTriggers(state, pid, targetInstanceId, fromLife, stackedOnto)
-            }, stackedOnto)
+            // 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果（【装填】・BS42-X01 等。Q1115・Q6793・KOURIN.md §7.3）
+            resolvePostStackOriginEffects(state, pid, target, originCardId, fromLife, (summonedOriginInstanceId) => {
+                finishKourinTriggers(state, pid, targetInstanceId, fromLife, stackedOnto, summonedOriginInstanceId)
+            }, stackedOnto, originFreeSummonEffectId)
             return
         }
     }
@@ -338,24 +410,51 @@ function stackKourin(
     }
     const target = checked.candidates.find((s) => s.instanceId === targetInstanceId)!
 
-    // 【煌封印】（F5。KOURIN.md §6）：印刷が「トラッシュに置くことで」で、重ねる先が
-    // 【煌封印】を持ち、ライフに置ける場所に[ソウルコア]があり、《封印》が禁止されて
-    // いないときだけ、置く直前に持ち主へ置き先を聞く。すでにライフにあるときは
-    // 聞かずに通常どおりトラッシュへ払う（Q6466）。非対話（AI・自動進行）はトラッシュ
+    // soulWhen（SD41-007-2）と【煌封印】（F5。KOURIN.md §6）：
+    // 印刷が「トラッシュに置くことで」のとき、soulWhen に合う重ね先なら[ソウルコア]を置かずに重ねるか選べる。
+    // 非対話時は置かずに重ねる。トラッシュに置けない状態（すでにトラッシュにある等）なら聞かずに置かない扱い。
+    // 【煌封印】はライフに置ける場所に[ソウルコア]があり《封印》が禁止されていないときだけ置き先を聞く
     if (
         soulChoiceDone !== true &&
         mode.soul === "asPrinted" &&
-        checked.effect.soul === "trash" &&
-        state.interactiveTargets
+        checked.effect.soul === "trash"
     ) {
-        const soulEffect = kourinSoulToLifeEffect(state, pid, target)
         const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
-        if (
+        const soulEffect = kourinSoulToLifeEffect(state, pid, target)
+        const canTrash = place !== undefined && judgeKourinSoul(place, "trash").ok
+        const canLife =
             soulEffect !== null &&
             place !== undefined &&
             judgeKourinSoul(place, "life").ok &&
             fuuinDenial(state, pid) === null
-        ) {
+        const soulWhenMatch =
+            checked.effect.soulWhen !== undefined &&
+            matchesTarget(state, pid, target, checked.effect.soulWhen.onto)
+
+        if (soulWhenMatch) {
+            if (!state.interactiveTargets || (!canTrash && !canLife)) {
+                return stackKourin(state, pid, kourinCardId, targetInstanceId, { ...mode, soul: "keep" }, passFlash, true)
+            }
+            if (canLife && soulEffect !== null) noteCoverage(soulEffect, "kourinSoulToLife")
+            const options = [
+                "トラッシュに置かない",
+                ...(canTrash ? ["トラッシュに置く"] : []),
+                ...(canLife ? ["ライフに置く"] : []),
+            ]
+            suspend(state, {
+                pid,
+                kind: "option",
+                prompt: `${getCard(kourinCardId).name}：[ソウルコア]をトラッシュに置きますか？`,
+                candidates: [],
+                optional: false,
+                action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode },
+                selfInstanceId: target.instanceId,
+                options,
+            })
+            return "pending"
+        }
+
+        if (state.interactiveTargets && canLife && soulEffect !== null) {
             noteCoverage(soulEffect, "kourinSoulToLife")
             suspend(state, {
                 pid,
@@ -415,6 +514,14 @@ function stackKourin(
         families: grantedFamilies(state, pid, target),
         names: [getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
     }
+    // 重ねる直前のLv・アタック中状態で kourinOriginFreeSummon（BS42-X01-2）の成立を捕捉する
+    const preStackLevel = currentLevel(target).level
+    const originFreeSummonEffectId = getCard(target.cardId).effects.find(
+        (e) =>
+            e.kind === "kourinOriginFreeSummon" &&
+            entryActive(state, pid, target, e, preStackLevel) &&
+            (e.whileSelfAttacking !== true || state.battle?.attackerInstanceId === target.instanceId),
+    )?.id
 
     // 2. カードを差し替え（同じ instanceId を維持）
     takeKourinCardFromZone(state, pid, kourinCardId, mode)
@@ -439,13 +546,25 @@ function stackKourin(
     separateBravesLostCondition(state)
     separateBravesOverLimit(state)
 
-    // 4. 維持コア確認 → 消滅でなければ煌臨元の直後効果（【装填】等）→ onKourin → ライフ減少後（Q1048）
+    // 4. 維持コア確認 → 消滅でなければ煌臨元の直後効果（【装填】・BS42-X01 等）→ onKourin → ライフ減少後（Q1048）
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", actorPid: pid, action: { type: "kourinAfterSeparateInternal", targetInstanceId: target.instanceId, fromLife, originCardId: oldCardId, stackedOnto }, selfInstanceId: null },
+            {
+                kind: "action",
+                actorPid: pid,
+                action: {
+                    type: "kourinAfterSeparateInternal",
+                    targetInstanceId: target.instanceId,
+                    fromLife,
+                    originCardId: oldCardId,
+                    stackedOnto,
+                    ...(originFreeSummonEffectId !== undefined ? { originFreeSummonEffectId } : {}),
+                },
+                selfInstanceId: null,
+            },
         ])
     } else {
-        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId, stackedOnto)
+        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId, stackedOnto, originFreeSummonEffectId)
     }
 
     passFlash(state, pid)
@@ -766,10 +885,14 @@ const handlers = {
         stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash)
     },
     kourinSoulChoiceInternal: (ctx, action) => {
-        // 【煌封印】の置き先の答え。ライフならその回の重ね方の soul を "life" にして
-        // 同じ手順を続ける（§6）。トラッシュなら印刷どおり
+        // soulWhen（SD41-007-2）と【煌封印】の置き先の答え。
+        // 「トラッシュに置かない」なら soul:"keep"、「ライフに置く」なら soul:"life"、それ以外は印刷どおり
         const mode: KourinMode =
-            ctx.chosenOption === "ライフに置く" ? { ...action.mode, soul: "life" } : action.mode
+            ctx.chosenOption === "トラッシュに置かない"
+                ? { ...action.mode, soul: "keep" }
+                : ctx.chosenOption === "ライフに置く"
+                  ? { ...action.mode, soul: "life" }
+                  : action.mode
         const passFlash = mode.timing === "byEffect" ? () => {} : passFlashAfterKourin
         stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, mode, passFlash, true)
     },
@@ -779,10 +902,10 @@ const handlers = {
         if (target) fireTrigger(ctx.state, ctx.owner, target, "onKourin", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.stackedOnto)
     },
     kourinAfterSeparateInternal: (ctx, action) => {
-        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto)
+        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto, action.originFreeSummonEffectId)
     },
     kourinAfterPostStackInternal: (ctx, action) => {
-        finishKourinTriggers(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.stackedOnto)
+        finishKourinTriggers(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.stackedOnto, action.summonedOriginInstanceId)
     },
     kourinLifeLostInternal: (ctx) => {
         fireKourinLifeLost(ctx.state, ctx.owner)

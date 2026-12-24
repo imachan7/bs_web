@@ -1,7 +1,7 @@
 // アタック可否の共有判定（サーバー validateAttack・画面 fieldCard.ts・アタック代替 attackInsteadDenial で共有）
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
-import { activeConstraints } from "./constraints"
+import { activeConstraints, activeConstraintsWithSource } from "./constraints"
 import { braveKindRules } from "./braveKind"
 
 // 異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
@@ -14,4 +14,27 @@ export function instCantAttack(board: Board, pid: PlayerId, inst: CardInstance):
         if (!allowed) return true
     }
     return false
+}
+
+// 指定アタックを許可した canDirectAttack 制約の発生元効果 ID 一覧（BS42-RV002-e2→e3）
+export function directedAttackEffectIds(
+    board: Board,
+    pid: PlayerId,
+    attacker: CardInstance,
+    target: CardInstance | undefined,
+): string[] {
+    if (target === undefined) return []
+    return [
+        ...new Set(
+            activeConstraintsWithSource(board, pid, attacker)
+                .filter((c) => {
+                    if (c.constraint.type !== "canDirectAttack" || c.effectId === undefined) return false
+                    if (c.constraint.targetFilter === "rested" && !target.isRested) return false
+                    if (c.constraint.targetFilter === "recovered" && target.isRested) return false
+                    if (c.constraint.targetFilter === "singleCore" && target.cores !== 1) return false
+                    return true
+                })
+                .map((c) => c.effectId!),
+        ),
+    ]
 }
