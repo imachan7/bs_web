@@ -46,9 +46,10 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
     // （pushResumeFrames は積んだ順に実行されるので、後から積んだ then が後になる）
     const runThen = (activatedCardId: string, trackId?: string): void => {
         if (action.then === undefined) return
-        // 起導の後続（「そのバースト発動後、〜」）は、発生源が場にいて発揮できるLvのときだけ（Q952・Q954）。
+        // 起導・煌起導の後続（「そのバースト発動後、〜」）は、発生源が場にいて発揮できるLvのときだけ（Q952・Q954）。
+        // 煌起導（BS43-039）は起導扱いしない（Q6948）ので via は付けないが、後続のLv判定は同じ。
         // バースト発動自体は止めない。選択待ちが残れば再開フレームに判定を添えて運ぶ
-        const guard = action.via === "kido" && action.thenLevels !== undefined ? (self ? { instanceId: self.instanceId, levels: action.thenLevels } : null) : undefined
+        const guard = action.thenLevels !== undefined ? (self ? { instanceId: self.instanceId, levels: action.thenLevels } : null) : undefined
         if (guard === null) {
             clearKidoBurstRemovedCount(state, trackId)
             return

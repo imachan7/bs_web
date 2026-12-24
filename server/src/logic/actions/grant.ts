@@ -767,7 +767,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                     player.trashCards.push(discarded)
                     queueHandReduced(state, owner, 1)
                     log(state, `${player.name}は手札の${getCard(discarded).name}を破棄し、${card.name}を手元に置かずに召喚する。`)
-                    notifyHandDiscardedByEffect(state, owner, 1)
+                    notifyHandDiscardedByEffect(state, owner, [discarded], self?.instanceId)
                     tryFreeSummonOnHandDiscard(state, owner, discarded, srcType, owner)
                     if (state.pendingChoice) {
                         pushSameEffectContinuation(state, [
