@@ -61,6 +61,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costModTotal`（fn）：コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 - `reductionGrantSymbols`（fn）
 - `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
+- `OncePerTurnMagicUseKind`（型）
+- `activeOncePerTurnMagicSources`（fn）：今有効な restriction:"oncePerTurnAll" を持つ発生源（個体と効果エントリ）を列挙する。
 - `oncePerTurnMagicLimitReached`（fn）：「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
 - `hasMagicCostLock`（fn）：コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
 - `hasMagicColorBan`（fn）：色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
@@ -2129,7 +2131,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `announceBurstActivation`（fn）：発動した時点でバーストは公開される。効果の解決（対象選択を含む）より前に相手へ見せる
 - `continueBurstActivation`（fn）
 - `finishBurstActivation`（fn）：発揮し終えたバーストの行き先（docs/design/BURST.md）。summon{from:"burst"} はアクション自身が場へ出すので
-- `burstEffectBlocked`（fn）：noBurstEffectForPid：効果の解決だけを飛ばす。宣言は成立済みなのでカードはトラッシュへ行き、発動後の誘発も起きる
+- `burstEffectBlocked`（fn）：noBurstEffectForPid・oncePerTurnAll(countsBurst:true)：効果の解決だけを飛ばす。宣言は成立済みなのでカードはトラッシュへ行き、発動…
 - `fireOwnBurstActivated`（fn）：バーストの解決がすべて終わった後（ownBurstActivated）。**発動開始時点で場にいた発生源にだけ発火させる**
 - `markSummonEffectResolved`（fn）：召喚時効果を発揮した印（効果を解決した・確認で「発動する」を押した）。入れ子のどの段でも、その発生源の分に付ける
 - `finishSummonEffect`（fn）：召喚時効果を解決しきった地点で呼ぶ（選択を挟んだときは handleAction の事後フック）。
@@ -2633,6 +2635,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordMagicUse`（fn）：このターンのマジック使用（回数は magicRestriction 用、カードIDは26系「このターンに【X】を持つマジックカードを使用していたなら」用）
 - `recordMagicUsed`（fn）
 - `recordAccelUsed`（fn）：このターンの手札【アクセル】使用回数（F15。BS40-064 Lv2「お互い、ターンに1回しか手札の【アクセル】を使用できない」用）
+- `recordMagicBurstUsed`（fn）：マジックのバースト効果の発揮を countsBurst:true の発生源に記録する（Q3029・Q3030）
 - `lastTargetsOf`（fn）
 - `recordSummoned`（fn）：直前に効果で召喚した個体（instanceId。kourinByEffect target:"lastSummoned" 用。BS41-CP08）
 - `lastSummonedOf`（fn）
