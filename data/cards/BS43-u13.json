@@ -674,6 +674,153 @@
     ]
   },
   {
+    "cardId": "BS43-RVX05",
+    "name": "終焉の騎神ラグナ・ロック",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "戦騎",
+      "殻人",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "green",
+      "white"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札/手元にあるこのカードは、自分のカード名：「鉄騎皇イグドラシル」がアタックしたとき、コストを支払わずに召喚できる。\nフラッシュ：\n【アクセル：コスト5(緑2白2)】\n(この効果は手札から使用できる)\n相手のスピリットすべてを疲労させる。\nこの効果発揮後、このカードは手元に置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア6個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS43-RVX05-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritAttacked",
+        "attackerName": "鉄騎皇イグドラシル",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ]
+      },
+      {
+        "id": "BS43-RVX05-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "green",
+            "green",
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "all": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RVX05-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 6
+        }
+      },
+      {
+        "id": "BS43-RVX05-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS43-RVX05-e4",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS43-RVX05-e5",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS43-RVX05-e4",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS43-RVX06",
     "name": "翼神機グラン・ウォーデン",
     "type": "spirit",

@@ -23,7 +23,7 @@ export type PresentedHandCard = { cardId: string; count: number }
 export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
-    zone?: "hand" | "trash"
+    zone?: "hand" | "trash" | "tegamoto"
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
@@ -975,6 +975,7 @@ export type ResumeFrame =
           queue: string[] // これから召喚する影武者の cardId（handIndex は持たず使う直前に引き直す）
           currentTargetId?: string // 直前に召喚したスピリットの instanceId（次の影武者の条件判定と最終的な付け替え先）
           beforeSpiritIds?: string[] // 直前の召喚前の holder の field.spirits の instanceId 一覧
+          kourinSource?: { instanceId: string; effectId: string } // 【煌空蝉】（summonFrom:"kourinOrigin"）の発生源。召喚後も Lv2 以上で有効かを判定する（Q7038）
           effectId?: string
           burst?: { pid: PlayerId; cardId: string }
           flashEffect?: true
@@ -996,6 +997,7 @@ export type KagemushaResume = {
     stage: "choose" | "addMore" | "order" | "freePay"
     fieldOptions?: { label: string; instanceId: string }[]
     handOptions?: { label: string; cardId: string }[]
+    kourinOptions?: { label: string; sourceInstanceId: string; effectId: string; cardId: string; originIndex: number }[]
     freePay?: {
         cardId: string
         nexusOptions: { label: string; instanceId: string }[]

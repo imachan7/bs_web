@@ -10,6 +10,7 @@ import { handSwapWithFieldInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
+import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import battleFlow from "./battleFlow"
 import consecutiveAttack from "./consecutiveAttack"
@@ -170,6 +171,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
+    kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     ...millInterruptHandlers,
 }
 

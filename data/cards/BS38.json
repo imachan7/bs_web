@@ -12858,7 +12858,8 @@
                   "pick": {
                     "cardType": "ultimate"
                   },
-                  "count": 3
+                  "count": 3,
+                  "max": "none"
                 }
               },
               {

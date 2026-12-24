@@ -251,25 +251,33 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "freeSummonFromHand" // 手札/トラッシュ/手元にあるこのカード自身の効果（「できる」＝任意）。自分のスピリットが破壊/消滅/バウンスされた列に並ぶ（SD42-008・BS43-X06 等）
+          levels: null // 手札のカードにレベルは無いので常にnull
+          event: "ownSpiritDestroyed"
+          cause: { destroyed: "any" | "opponent" | "opponentEffect"; vanished: "none" | "opponent" | "opponentEffect" } // 破壊・消滅それぞれの対象範囲（省略不可。opponentEffect＝相手の効果のみ・バトルのBP比べは含まない）
+          zones?: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（省略時は ["hand"]）
+          filter?: TargetFilter // 破壊/消滅された自分のスピリットの絞り込み（色・コスト）
+          alsoOnReturnByOpponent?: true // 相手の効果で手札かデッキに戻るときも同じ filter で誘発する（BS37-047-1。Q6023）
+          byOpponentSpirit?: true // 相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
+          then?: EffectAction // 召喚に成功したときに続けて解決する効果
+          reviveDestroyedIfName?: { name: string; rested: boolean } // 召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
+          uniqueByName?: never
+      }
+    | {
+          id: string
           kind: "freeSummonFromHand" // 手札にあるこのカード自身の効果（「できる」＝任意）。event の出来事で誘発した効果の列に並ぶ
           levels: null // 手札のカードにレベルは無いので常にnull
-          // ownSpiritDestroyed＝破壊で誘発した列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）／ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／opponentSpiritVanishedByOwnEffect＝自分の効果で相手のスピリット/アルティメットが消滅した列に並ぶ（BS38-016）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）／opponentSoulCoreTrashed＝相手の[ソウルコア]が相手のトラッシュに置かれたとき、その効果発揮後（派生効果前に提示・解決後に召喚。Q5733〜Q5740）／opponentBurstActivated＝相手のバースト発動後（効果解決終了後。Q11697）／ownNexusDeployed＝自分のネクサスが配置されたとき（通常・効果・復活いずれも含む）
-          event: "ownSpiritDestroyed" | "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated" | "ownNexusDeployed"
+          // ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／opponentSpiritVanishedByOwnEffect＝自分の効果で相手のスピリット/アルティメットが消滅した列に並ぶ（BS38-016）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）／opponentSoulCoreTrashed＝相手の[ソウルコア]が相手のトラッシュに置かれたとき、その効果発揮後（派生効果前に提示・解決後に召喚。Q5733〜Q5740）／opponentBurstActivated＝相手のバースト発動後（効果解決終了後。Q11697）／ownNexusDeployed＝自分のネクサスが配置されたとき（通常・効果・復活いずれも含む）
+          event: "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated" | "ownNexusDeployed"
           keywordActivatedFilter?: Keyword // ownKeywordActivated 限定：発揮されたキーワードで絞る（BSC23-043-1：onstage）
           zones?: ("hand" | "trash")[] // 誘発するゾーン（省略時は ["hand"]）
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
           returnAttackerAsCost?: true // ownAttackEnded 限定：アタックしたそのスピリットを手札に戻すことをコストにする（BS34-XX02-1）
           oncePerEvent?: true // ownAttackEnded 限定：1回のアタック終了につき1枚まで召喚する
-          filter?: TargetFilter // ownSpiritDestroyed 限定：破壊された自分のスピリットの絞り込み（色・コスト）
-          byOpponent?: true // ownSpiritDestroyed 限定：相手によって破壊されたとき（相手の効果またはBP比べ）だけ
-          alsoOnReturnByOpponent?: true // ownSpiritDestroyed＋byOpponent 限定：相手の効果で手札かデッキに戻るときも同じ filter で誘発する（BS37-047-1。Q6023）
-          byOpponentSpirit?: true // ownSpiritDestroyed 限定：相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
-          byOpponentEffectOnly?: true // ownSpiritDestroyed 限定：相手の効果で破壊されたときだけ（バトルのBP比べは含まない。BSC25-016）
           phase?: Phase // ownMagicUsed 限定
           turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
           magicPick?: CardPick // ownMagicUsed 限定
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
-          reviveDestroyedIfName?: { name: string; rested: boolean } // ownSpiritDestroyed 限定：召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
           uniqueByName?: never
       }
     | {
@@ -290,7 +298,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -317,7 +324,30 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「手札/手元にあるこのカードは、自分のカード名：「◯◯」がアタックしたとき、コストを支払わずに召喚できる」（BS43-RVX05-1）。
+          // アタック宣言の列に並ぶ。アタックしたスピリットの名前（完全一致）と誘発するゾーンは必須
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSpiritAttacked"
+          attackerName: string
+          zones: ("hand" | "tegamoto")[]
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -342,7 +372,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -370,7 +399,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -394,7 +422,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -420,7 +447,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -446,7 +472,6 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
-          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never

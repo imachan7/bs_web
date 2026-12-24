@@ -1,4 +1,4 @@
-// smoke パート1941（BS43 u13：《煌臨》の残り7枚。BS43-019/033/041/057/090/X01/RVX06。RVX05はtegamoto未投入のため未実装）
+// smoke パート1941（BS43 u13：《煌臨》の残り8枚。BS43-019/033/041/057/090/X01/RVX05/RVX06）
 import {
     assert,
     createGame,
@@ -20,7 +20,9 @@ const C041 = "BS43-041"
 const C057 = "BS43-057"
 const C090 = "BS43-090"
 const CX01 = "BS43-X01"
+const CRVX05 = "BS43-RVX05"
 const CRVX06 = "BS43-RVX06"
+const YGG = "SD01-026" // 鉄騎皇イグドラシル（白・コスト6）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1）
 const DEAD5 = "BS36-016" // 戊の四騎龍ホワイトライダー（紫・コスト5・死竜）
 const CLAW5 = "BS01-069" // 征空の翼アクィリーズ（緑・コスト5・爪鳥）
@@ -46,7 +48,9 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(C057).name === "大煌天使ミカファール", "057")
     assert(getCard(C090).name === "クェーサーレイン" && getCard(C090).type === "magic", "090")
     assert(getCard(CX01).name === "創龍神グラン・ジークフリード", "X01")
+    assert(getCard(CRVX05).name === "終焉の騎神ラグナ・ロック", "RVX05")
     assert(getCard(CRVX06).name === "翼神機グラン・ウォーデン", "RVX06")
+    assert(getCard(YGG).name === "鉄騎皇イグドラシル", "YGG")
     assert(getCard(DEAD5).family.includes("死竜") && getCard(DEAD5).cost === 5, "DEAD5")
     assert(getCard(CLAW5).family.includes("爪鳥") && getCard(CLAW5).colors.includes("green") && getCard(CLAW5).cost === 5, "CLAW5")
     assert(getCard(CLAW3).family.includes("爪鳥") && getCard(CLAW3).cost === 3, "CLAW3")
@@ -437,7 +441,81 @@ console.log("=== 6. BS43-X01 ===")
     assert(s2.players.p2.life === 5, "ジークフリードなしではライフは減らない")
 }
 
-console.log("=== 7. BS43-RVX06 ===")
+console.log("=== 7. BS43-RVX05 ===")
+{
+    // e1+e3: 鉄騎皇イグドラシルのアタック時、手札から無償召喚→召喚時ボイドから6コア
+    const s = game("rvx05-e1-hand")
+    const ygg = put(s, "p1", YGG, 1)
+    s.players.p1.hand = [CRVX05]
+    attack(s, "p1", ygg.instanceId)
+    const summoned = s.players.p1.field.spirits.find((sp) => sp.cardId === CRVX05)
+    assert(summoned !== undefined, "手札からRVX05が無償召喚された")
+    assert((summoned?.cores ?? 0) >= 7, `召喚時にボイドから6コア置かれた (cores=${summoned?.cores})`)
+
+    // 手元からも召喚できる
+    const s2 = game("rvx05-e1-tegamoto")
+    const ygg2 = put(s2, "p1", YGG, 1)
+    s2.players.p1.tegamoto = [CRVX05]
+    attack(s2, "p1", ygg2.instanceId)
+    assert(s2.players.p1.field.spirits.some((sp) => sp.cardId === CRVX05), "手元からRVX05が無償召喚された")
+
+    // 別のスピリットのアタックでは出ない／トラッシュからは出ない
+    const s3 = game("rvx05-e1-ng")
+    const other = put(s3, "p1", VANILLA, 1)
+    s3.players.p1.hand = [CRVX05]
+    attack(s3, "p1", other.instanceId)
+    assert(s3.players.p1.hand.includes(CRVX05), "イグドラシル以外のアタックでは出ない")
+
+    const s4 = game("rvx05-e1-trash")
+    const ygg4 = put(s4, "p1", YGG, 1)
+    s4.players.p1.trashCards = [CRVX05]
+    attack(s4, "p1", ygg4.instanceId)
+    assert(!s4.players.p1.field.spirits.some((sp) => sp.cardId === CRVX05), "トラッシュからは召喚できない")
+}
+{
+    // e2: 【アクセル】で相手スピリットすべて疲労→手元へ
+    const s = game("rvx05-e2")
+    const atk = put(s, "p1", VANILLA, 1)
+    const opp1 = put(s, "p2", VANILLA, 1)
+    const opp2 = put(s, "p2", GATLING, 1)
+    s.players.p1.hand = [CRVX05]
+    attack(s, "p1", atk.instanceId)
+    handleAction(s, "p2", { type: "pass" })
+    assert(handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: "BS43-RVX05-e2" }) === null, "RVX05アクセル使用")
+    assert(opp1.isRested && opp2.isRested, "相手スピリットすべて疲労")
+    assert(s.players.p1.tegamoto.includes(CRVX05), "発揮後手元に置かれた")
+}
+{
+    // e4/e5: Lv2アタック時ターン1回回復（2回目は回復しない）／Lv1では回復しない
+    const s = game("rvx05-e4")
+    const me = put(s, "p1", CRVX05, 2) // Lv2
+    attack(s, "p1", me.instanceId)
+    assert(!me.isRested, "アタック時に回復した")
+    handleAction(s, "p2", { type: "pass" })
+    handleAction(s, "p1", { type: "pass" })
+    handleAction(s, "p2", { type: "takeLife" })
+    // 同ターン2回目のアタックでは回復しない
+    attack(s, "p1", me.instanceId)
+    assert(me.isRested, "同ターン2回目は回復しない")
+
+    // ブロック時も回復する（e5）
+    const sb = game("rvx05-e5-block")
+    sb.turnPlayer = "p2"
+    const oppAtk = put(sb, "p2", VANILLA, 1)
+    const blocker = put(sb, "p1", CRVX05, 2)
+    attack(sb, "p2", oppAtk.instanceId)
+    handleAction(sb, "p1", { type: "pass" })
+    handleAction(sb, "p2", { type: "pass" })
+    assert(handleAction(sb, "p1", { type: "block", instanceId: blocker.instanceId }) === null, "RVX05でブロック")
+    assert(!blocker.isRested, "ブロック時に回復した")
+
+    const s2 = game("rvx05-e4-lv1")
+    const me2 = put(s2, "p1", CRVX05, 1) // Lv1
+    attack(s2, "p1", me2.instanceId)
+    assert(me2.isRested, "Lv1では回復しない")
+}
+
+console.log("=== 8. BS43-RVX06 ===")
 {
     // e1: 白コスト5以上へ通常《煌臨》
     const s = game("rvx06-e1")
