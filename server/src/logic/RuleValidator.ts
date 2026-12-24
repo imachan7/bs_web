@@ -2,8 +2,9 @@
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { braveKindRules } from "../../../shared/rules/braveKind"
 import { isEndStepLocked } from "../../../shared/rules/endStepLock"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
-import { magicUseTaxDenial } from "./effectTax"
+import { accelUseTaxDenial, magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
 import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
@@ -39,7 +40,7 @@ import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets,
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handAccelUseDenial, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { accelOf, cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handAccelUseDenial, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
@@ -799,23 +800,27 @@ export function validateUseHandAbility(
     effectId: string,
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
+    fromTrash?: boolean,
 ): string | null {
     const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
-    const banned = handCardBanned(state, pid, cardId)
-    if (banned) return banned
+    const zone = fromTrash ? "trash" : "hand"
+    const cardId = fromTrash ? player.trashCards[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : "手札にカードがありません"
+    if (!fromTrash) {
+        const banned = handCardBanned(state, pid, cardId)
+        if (banned) return banned
+    }
     const card = getCard(cardId)
-    const accelDenial = handAccelUseDenial(state, pid, card)
+    const accelDenial = handAccelUseDenial(state, pid, card, zone)
     if (accelDenial) return accelDenial
-    const effect = zoneSpiritEffectsDisabled(state, cardId) ? undefined : card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
+    const effect =
+        accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
+        (!fromTrash && !zoneSpiritEffectsDisabled(state, cardId)
+            ? card.effects.find((e) => e.kind === "handActivated" && !("pay" in e.cost) && e.id === effectId)
+            : undefined)
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
-    if (effect.phase !== undefined && state.phase !== effect.phase) {
-        return "このステップでは使用できません"
-    }
-    if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) {
-        return "このターンでは使用できません"
-    }
+    if (effect.phase !== undefined && state.phase !== effect.phase) return "このステップでは使用できません"
+    if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) return "このターンでは使用できません"
     if (effect.timing !== "flash" && effect.timing !== "main" && effect.timing !== "onOpponentMagicUse") {
         const exhaustive: never = effect.timing
         throw new Error(`未対応の handActivated timing: ${String(exhaustive)}`)
@@ -823,17 +828,13 @@ export function validateUseHandAbility(
     // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
     const timingError = handAbilityTimingError(state, pid, effect.timing, card.type, cardId)
     if (timingError) return timingError
-    if ("discardSelf" in effect.cost) {
-        if (!canDiscardHand(state, pid)) return "手札を破棄できません"
-    } else if ("pay" in effect.cost) {
-        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
-        const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
-        if (payError) return payError
-    } else {
-        const exhaustive: never = effect.cost
-        throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
+    if ("discardSelf" in effect.cost) return canDiscardHand(state, pid) ? null : "手札を破棄できません"
+    if ("pay" in effect.cost) {
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone)
+        return accelUseTaxDenial(state, pid, !fromTrash) ?? validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve) ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
     }
-    return null
+    const exhaustive: never = effect.cost
+    throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
 }
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
@@ -1085,7 +1086,7 @@ export function validateCastMagic(
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
         : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve)
     if (payError) return payError
-    return null
+    return reserveTaxPayDenial(state, pid, "magic", !fromTegamoto, magicCost, paySources, useSoulCoreOnly)
 }
 
 // メインステップの任意合体（docs/design/BRAVE.md §6.4）。
@@ -1730,9 +1731,9 @@ export function validateEndTurn(state: GameState, pid: PlayerId): string | null 
         return "ターンを終了できるステップではありません"
     }
     if (state.battle) return "バトルの解決中です"
-    // BS15-X04 の追加メインステップの後にアタックステップは無い
+    // BS15-X04 の追加メインステップ・第2メインステップ・入れ替わりターンのメインステップの後にアタックステップは無いため、mustAttack はターン終了を妨げない
+    if (state.phase === "main" && nextStep(state) !== "attack") return null
     if (state.extraMainStep) return null
-    // 第2メインステップの後にもアタックステップは無いため、mustAttack はターン終了を妨げない
     if (state.secondMainStep) return null
 
     // 先攻1ターン目はアタック自体が禁止のため、mustAttack はターン終了を妨げない

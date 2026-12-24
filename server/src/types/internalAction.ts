@@ -53,6 +53,7 @@ export type InternalAction =
  | { type: "applyAttackLifeDamageInternal"; attackerPid: PlayerId; attackerInstanceId: string; damage: number; dest: "reserve" | "trash" | "redirectedVoid"; victimPid?: PlayerId } // 内部専用。アタックによるライフ減少で[ソウルコア]を含めるかの選択待ちから再開する（battleResolve.ts。Q990・Q22728）
  | { type: "applyAttackLifeDamageGuardInternal"; attackerPid: PlayerId; attackerInstanceId: string; askAgain?: true } // 内部専用。アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちから再開する（battleResolve.ts）
  | { type: "accelActivated"; cardId: string } // 内部専用。アクセルのカードが手元に置かれた直後に redirectUsedMagic ハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"accel"、keywordCardId:cardId）を発火する（keywords/accel.ts。#1514・BS42_PARTS.md §1）
+ | { type: "returnFieldAccelToTegamoto"; instanceId: string; cardId: string; fireActivated?: true } // 内部専用。フィールドの【アクセル】を発揮した後にそのスピリット/ブレイヴを手元へ置く（BS42-X05-2・Q6819）
  | { type: "accelRepeatAfter"; cardId: string; effectId: string; sourceInstanceId: string; confirmed?: true } // 内部専用。【アクセル】の効果発揮後に手元でもう1度だけ同じ効果を発揮するかの確認と解決（F31。BS40-RV010-2。Q6439・Q6440）
  | { type: "resolveCoreStepReplace"; sourceInstanceId: string; effectId: string } // 内部専用。コアステップのコア増加を置き換える効果の選択待ちから再開する（N4。BS40-042-3）
  | { type: "keywordResolvedWrap"; keyword: Keyword; instanceId: string; action: EffectAction; record?: Runtime<KeywordResolvedRecord> } // 内部専用。【フレンド】【増食】のエントリの解決を包み、keywordResolvedAfter を末尾に付ける（§4.2 F。logic/keywords/keywordResolved.ts）。record は解決で起きたことの記録で、包みが作って内側の revealOpen／moveCards と末尾の keywordResolvedAfter に同じ参照を渡す。確認を断れば包んだ列ごと解決されないので、出来事は起きない（2026-12-19 ユーザー確認）

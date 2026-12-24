@@ -535,6 +535,9 @@ export interface GameView {
     you: PlayerId
     timedEffects: TimedRecord[] // 公開情報
     extraMainStep?: true // BS15-X04 Lv2 の追加メインステップ中（「アタックステップへ」ボタンを出さない）
+    gx08ExtraMain?: true // GX08 の追加メインステップ中（入れ替わりターンでもこの直後は追加アタックステップへ進む）
+    inExtraAttackStep?: true // 追加アタックステップ中（入れ替わりターンでもこの直後はエンドステップへ進む）
+    swappedStepsPid?: PlayerId | null // 【煌革命】（BS42-X05）でリフレッシュステップとアタックステップが入れ替わっているプレイヤー（公開情報）
     endTurnBlockedReason?: string // 自分のターンで validateEndTurn が拒否する理由（終了ボタンを disabled で出し、理由を近くに出す。#926）
     secondMainStep?: true // 第2メインステップ中（「アタックステップへ」ボタンを出さず、メインのフェーズ表示を「第2メイン」に切り替える）
     endStepLocks: EndStepLock[] // 公開情報。両者に配信する（画面にカウンターとして出す）

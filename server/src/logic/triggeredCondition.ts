@@ -27,6 +27,7 @@ import {
     ownTeamAtLeast,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { ownCardsOnlyColor } from "../../../shared/rules/symbols"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { countSymbols, countTrashColorSymbols, ownFieldOnlySymbolColor, ownTrashOnlySymbolColor } from "../../../shared/rules/symbols"
 import { findSpiritAny } from "./EffectModules"
@@ -240,6 +241,9 @@ export function triggeredConditionMet(
         // BS15共通器：発生源の持ち主のフィールドが指定色1色だけのときのみ発火
         const { ownFieldOnlyColor: color, spiritsOnly} = cond
         return ownFieldOnlyColor(state, owner, color, spiritsOnly === true)
+    } else if ("ownCardsOnlyColor" in cond) {
+        // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上
+        return ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
     } else if ("ownFieldOnlySymbolColor" in cond) {
         // 【輝石奥義・天】（F10）：シンボルが指定色だけ＋その色が count 個以上（Q6468・Q6469）
         return (

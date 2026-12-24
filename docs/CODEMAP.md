@@ -64,7 +64,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasMagicFreeGrant`（fn）：マジック無償化（kind: "magicFreeGrant"）の判定。使用者pid自身のフィールドに、
 - `findMagicFreeGrantSource`（fn）：hasMagicFreeGrant の実体。無償化を成立させている**発生源のinstanceId**を返す（無ければ null）。
 - `findAccelFreeGrant`（fn）：手札の【アクセル】無償化（magicFreeGrant の scope:"allAccelHand"／"allMagicAndAccelHand"。BS37-X05・BS39-X0…
-- `accelCostModTotal`（fn）：手札の【アクセル】の総コスト増減（kind:"accelCostMod"。BS37-077-2）。
+- `accelCostReplace`（fn）：手札の【アクセル】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2）
+- `accelCostModTotal`（fn）：手札の【アクセル】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
 - `isSelfInBattle`（fn）：発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
 - `findSokuFreeSummonSource`（fn）：【神速】での召喚の無償化（kind: "sokuFreeSummon"）の判定。フラッシュタイミングの手札からの召喚で、
 - `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"magic"）：pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
@@ -165,6 +166,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/accelUse.ts
 
+- `HandActivatedDef`（型）
+- `AccelZone`（型）
+- `accelOf`（fn）：カードがこのゾーンで持っている【アクセル】（印刷分＋場からの handAccelGrant 付与分）を一元で返す。
 - `handAccelUseDenial`（fn）
 
 ## shared/rules/activatedCondition.ts
@@ -512,11 +516,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `HandUsageOption`（型）
 - `HandUsageContext`（型）
 - `HandUseDenialOp`（型）
-- `handUseDenialKey`（fn）：viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions が共用するキー
+- `handUseDenialKey`（fn）：viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions / trashAccelOptions が共用するキー
 - `modeTakesOptionalCost`（fn）：「コストNとして召喚できる」を一緒に選べる召喚の方式。コストを払う方式だけで、通常の召喚はこの外で扱う
 - `handUseDenialReason`（fn）：どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
 - `handUsageOptions`（fn）：手札のカードで今できる使い方の一覧を返す（光り・押したときの選択・スマホの欄で共有）
 - `tegamotoUsageOptions`（fn）：手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
+- `trashAccelOptions`（fn）：トラッシュから直接使える【アクセル】（alsoFromTrash:true。BS42-XX01-1）の選択肢一覧。
+- `hasUsableTrashAccel`（fn）
 
 ## shared/rules/imajin.ts
 
@@ -818,6 +824,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/stepCondition.ts
 
 - `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
+
+## shared/rules/stepOrder.ts
+
+- `StepOrderState`（型）
+- `NORMAL_STEP_ORDER`（const）
+- `SWAPPED_STEP_ORDER`（const）：【煌革命】（BS42-X05）：リフレッシュステップとアタックステップを入れ替えた進行順（Q6817）
+- `stepOrderFor`（fn）：そのターンのステップ順を返す
+- `nextStep`（fn）：現在の状態から、次に進むべきステップを返す（エンドステップの次は null）。
+- `stepOrderIndex`（fn）：画面の通知キュー等でステップの前後比較に使う順番値
 
 ## shared/rules/summonExhaustChoice.ts
 
@@ -1858,7 +1873,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EffectTaxOpts`（型）
 - `hasEffectTax`（const）
-- `magicUseTaxDenial`（fn）：blocksUse なマジック使用税（BS35-X02-1）：払えなければマジックカード自体を使用できない
+- `magicUseTaxDenial`（fn）：blocksUse なマジック使用税（BS35-X02-1・BS42-077-2）：払えなければマジックカード自体を使用できない
+- `accelUseTaxDenial`（fn）：blocksUse な【アクセル】使用税（BS42-077-2・Q20628）：払えなければ【アクセル】自体を使用できない
+- `blocksUseReserveTaxCount`（fn）：blocksUse なリザーブ→トラッシュ課税（BS42-077-2）の合計コア数。カード自身の使用コストと合算して払えるか検証する
+- `reserveTaxPayDenial`（fn）：blocksUse なリザーブ→トラッシュ課税を使用コストと合算して検証する（Q20628）
 - `withEffectTax`（fn）：払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）
@@ -2030,6 +2048,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `stripTegamotoForAccel`（fn）：カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）
+- `useAccelViable`（fn）：pay のコストとして useAccel が成立するか（BS42-X05-2）
 
 ## server/src/logic/keywords/awaken.ts
 
@@ -3127,7 +3146,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AccelUseAs`（型）
 - `AccelUsePay`（型）
 - `AccelUseAfter`（型）
-- `UseAccelAction`（型）：効果から【アクセル】を使用／発揮する（BS42_PARTS.md §1。BS42-026-1・061-2）。
+- `UseAccelAction`（型）：効果から【アクセル】を使用／発揮する（BS42_PARTS.md §1。BS42-026-1・061-2・059-1・071-2・XX01-1・X05-2）。
 - `AccelAction`（型）
 
 ## server/src/types/effectCounter.ts
@@ -3586,6 +3605,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OPTION_CARD_ZONE_LABELS`（const）
 - `renderOptionCardsChoice`（fn）
 - `renderZoneCardsChoice`（fn）
+- `isZoneCardsChoice`（fn）
+- `zoneCardsForChoice`（fn）
 - `renderScrollableChoiceList`（fn）
 
 ## public/src/ui/coreAllocSheet.ts
@@ -3807,6 +3828,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `installPcThemeSwitcher`（fn）
 - `isDevHost`（fn）：手元の開発環境（localhost）か。テスト用の部品を本番に出さないために見る
 
+## public/src/ui/phaseBar.ts
+
+- `renderPhaseBar`（fn）
+
 ## public/src/ui/play.ts
 
 - `confirmExtraCost`（fn）：器BM（BS13-043 鳥人イカロッシュ）／器BU（BS13-047 深海大帝ノーグ・デンス）：
@@ -3819,6 +3844,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryResolveCardChoice`（fn）：pendingChoiceが自分宛かつkind:"card"・cardZone:"hand"、クリックしたhandIndexが候補内なら
 - `onBurstSetClick`（fn）：バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は
 - `onHandAbilityClick`（fn）
+- `onTrashAccelClick`（fn）：トラッシュから直接使う【アクセル】（BS42-XX01-1）。手札の onHandAbilityClick と同じ支払いUIへ入る
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
 - `executeHandUsageOption`（fn）：共有の handUsageOptions / tegamotoUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
 - `proceedHandSummon`（fn）：召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）

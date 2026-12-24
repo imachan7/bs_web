@@ -108,9 +108,21 @@ export function submitPaying(): void {
         ui.paying = null
         return
     }
-    // トラッシュからの召喚（F8：BS31-088-2 の summonFromTrash）
+    // トラッシュからの【アクセル】使用（BS42-XX01-1）またはトラッシュからの召喚（F8：BS31-088-2 の summonFromTrash）
     if (pay.fromTrash === true) {
         const paySources: PaySource[] = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, pay.soulPayMode)
+        if (pay.forHandAbility !== undefined) {
+            send({
+                type: "useHandAbility",
+                handIndex: pay.handIndex,
+                effectId: pay.forHandAbility.effectId,
+                fromTrash: true,
+                ...(paySources.length > 0 ? { paySources } : {}),
+                ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+            })
+            ui.paying = null
+            return
+        }
         send({
             type: "summonFromTrash",
             trashIndex: pay.handIndex,

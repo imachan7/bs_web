@@ -8,7 +8,7 @@ import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
-import { effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
+import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
@@ -316,9 +316,11 @@ function resumeAccelEffect(state: GameState, info: NonNullable<PendingChoice["ma
     const accel = info.accel
     if (!accel) return
     const card = getCard(info.cardId)
-    const effect = card.effects.find(
-        (e): e is Extract<EffectDef, { kind: "handActivated" }> => e.kind === "handActivated" && e.id === accel.effectId,
-    )
+    const effect =
+        card.effects.find(
+            (e): e is Extract<EffectDef, { kind: "handActivated" }> => e.kind === "handActivated" && e.id === accel.effectId,
+        ) ??
+        accelOf(state, info.casterPid, info.cardId, "hand").find((e) => e.id === accel.effectId)
     if (!effect) {
         finishMagicUseOrDefer(state, accel.magicUseId)
         return
