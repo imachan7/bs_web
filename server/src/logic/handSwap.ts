@@ -48,6 +48,7 @@ export function swapCardWithFieldSpirit(
     delete target.magicFreeUseCount
     delete target.kyoshuUsed
     delete target.noOnSummon
+    delete target.deckSideCores
 
     refreshLevelAsOverrides(state)
     return { oldCardId }

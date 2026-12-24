@@ -12,6 +12,7 @@ export function removeFromField(state: GameState, pid: PlayerId, inst: CardInsta
         const i = zone.findIndex((x) => x.instanceId === inst.instanceId)
         if (i === -1) continue
         zone.splice(i, 1)
+        delete inst.deckSideCores // デッキの横のコアはボイドに戻る（Q12885）
         // 分身の上に分身を重ねている個体が場を離れたとき、重ねた分身は疲労状態で分離する（BS25-023）。
         // 分離した分身が待機に入っていなければ、離れた個体のバトルを引き継ぐ（Q4774）
         const separated = separateStackedBunshin(state, pid, inst)

@@ -1,0 +1,349 @@
+[
+  {
+    "cardId": "CB01-008",
+    "name": "完全生命体イフ（第4型）",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットが相手のスピリット/アルティメットに消滅/破壊されたとき、このスピリットを消滅/破壊した相手のスピリット/アルティメット1体を破壊する。\nLv2\nこのスピリットが相手のマジックの効果で消滅/破壊されたとき、そのマジックの同じ効果を自分が発揮できる。",
+    "effects": [
+      {
+        "id": "CB01-008-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "selfOnly": true,
+        "leaveCause": "battler",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "eventTargetOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB01-008-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "selfOnly": true,
+        "leaveCause": "magic",
+        "optional": true,
+        "action": {
+          "type": "repeatCauseMagicEffect"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-051",
+    "name": "タワーに集まる邪悪",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\nフラッシュ『お互いのアタックステップ』\n自分の手札にあるカード名に「魔王獣」を含むスピリットカード1枚を破棄できる。\nこの効果で破棄したカードの持つ『このスピリットのアタック時』効果1つを発揮する。\nLv2『自分のドローステップ』\nドローの枚数を+1枚する。",
+    "effects": [
+      {
+        "id": "CB01-051-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": [
+                "魔王獣"
+              ]
+            }
+          },
+          "costOnly": true,
+          "then": {
+            "type": "fireLastMovedTrigger",
+            "trigger": "onAttack"
+          }
+        }
+      },
+      {
+        "id": "CB01-051-e2",
+        "kind": "drawStepBonus",
+        "levels": [
+          2
+        ],
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-X01",
+    "name": "超大魔王獣マガタノオロチ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊することで、このスピリットに赤のシンボル1つを追加する。\nLv2･Lv3『自分のアタックステップ』\n自分のトラッシュにあるカード名に「魔王獣」を含む自分のスピリットカードが持つ『このスピリットのアタック時』効果すべてを、このスピリットが得る。",
+    "effects": [
+      {
+        "id": "CB01-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "maxBp": "selfBp"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "whileEntry": true,
+            "content": [
+              {
+                "type": "symbolAdd",
+                "color": "red",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB01-X01-e2",
+        "kind": "gainTrashTriggers",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "nameIncludes": [
+            "魔王獣"
+          ]
+        },
+        "trigger": "onAttack"
+      }
+    ]
+  },
+  {
+    "cardId": "CB01-X04",
+    "name": "初代ウルトラマン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカードを召喚するとき、自分はボイドからコア3個をデッキの横に置く。\nデッキの横に置かれているコアは、このスピリットの効果以外に使用できない。\nLv1･Lv2『お互いのエンドステップ』\nデッキの横にあるコア1個をボイドか自分のネクサスに置く。\nコアが0個になったとき、相手のスピリット/アルティメット1体を破壊し、このスピリットを手札に戻す。\nLv2『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB01-X04-e1",
+        "kind": "initSelfDeckSideCores",
+        "levels": null,
+        "count": 3
+      },
+      {
+        "id": "CB01-X04-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "both",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "spendSelfDeckSideCore",
+          "onZero": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "return",
+                "to": "hand",
+                "target": "self"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB01-X04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxCostAsSelf": true
+          }
+        }
+      }
+    ]
+  }
+]
