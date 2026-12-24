@@ -5575,6 +5575,34 @@ const SCENES = [
       await find(c.A, "フィールド", "#choice-options button")
     },
   },
+  {
+    id: "trashAccel",
+    name: "39a BS42-XX01 トラッシュの【アクセル】を使う",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, hand: [GRIP, FILL[0]], trashCards: ["BS42-XX01", "BS01-002"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+      opp: base({ reserve: 3, field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content [data-trash-accel]")
+    },
+  },
+  {
+    id: "oppHandPick",
+    name: "39b BS42-071 相手の手札すべてを見て1枚を破棄する",
+    phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, field: { spirits: [{ cardId: "BS42-071", cores: 4, braves: ["BS42-077"] }], nexuses: [] } }),
+      opp: base({ hand: ["BS01-002", "BS01-116", "BS37-013", "BS01-030"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS42-071"]', 1200)
+    },
+  },
   // BS42 u13 点検場面
   {
     id: "sd41_002_trash",
