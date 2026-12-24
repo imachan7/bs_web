@@ -1338,6 +1338,17 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.actorPid ?? pending.pid)
     }
 
+    if (pending.keepZonePick !== undefined && option !== undefined) {
+        if (!(pending.options ?? []).includes(option)) {
+            return "選択できない対象です"
+        }
+        state.pendingChoice = null
+        const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.actorPid ?? pending.pid)
+    }
+
     if (instanceId !== undefined && !pending.candidates.includes(instanceId)) {
         return "選択できない対象です"
     }

@@ -1916,7 +1916,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/eventCards.ts
 
 - `withEventCards`（fn）
-- `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える。
+- `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」「相手の手札が1度に2枚以上増えていた」。
 - `withLifeReducedCount`（fn）：「減ったライフ1つにつき〜」「自分のライフがN以上減っていたとき」。減った数は eventInfo に載せて運び、
 - `withStackedOnto`（fn）：「系統：「神銃」を持つスピリット状態のブレイヴに《煌臨》していたとき」（BS42-036-2 等）。
 - `withCoresGainedCount`（fn）：「増えたコア1個につき」。増えた数は出来事の引数で運び、適用の直前に count へ掛け合わせて書き換える。
@@ -3752,6 +3752,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashBurstReveal`（fn）
 - `renderBurst`（fn）：バーストエリア（docs/design/BURST.md）。セットされているか否かは公開情報（burstSet）だが、
 - `renderBattle`（fn）
+
+## public/src/ui/keepZonePick.ts
+
+- `renderKeepZonePick`（fn）
 
 ## public/src/ui/kourinOriginsModal.ts
 

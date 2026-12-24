@@ -17,6 +17,7 @@ import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
+import keepAndReturnRest from "./keepAndReturnRest"
 import buff from "./buff"
 import control from "./control"
 import coreGain from "./coreGain"
@@ -93,6 +94,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...braveActions,
     ...burstActivate,
     ...bounce,
+    ...keepAndReturnRest,
     ...buff,
     ...control,
     ...coreGain,
