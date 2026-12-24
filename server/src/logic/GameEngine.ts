@@ -74,6 +74,7 @@ import { ifCondMet } from "./ifCond"
 import type { ActionCtx } from "./actions/types"
 import { doUseHandBurstEffect } from "./handBurstEffect"
 import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
+import { directedAttackEffectIds } from "../../../shared/rules/attack"
 import {
     AWAKEN_FROM_RESERVE,
     timedContentsOn,
@@ -1469,11 +1470,13 @@ function doAttack(
         const targetPid = r.byEffectOf === "opponent" ? opponentOf(pid) : pid
         if (!preventedFor.includes(targetPid)) preventedFor.push(targetPid)
     }
+    const directedByEffectIds = targetSpiritInstanceId !== undefined ? directedAttackEffectIds(state, pid, inst, findBattler(state.players[opponentOf(pid)], targetSpiritInstanceId)) : []
     state.battle = {
         attackerInstanceId: instanceId,
         blockerInstanceId: null,
         directed: targetSpiritInstanceId !== undefined,
         ...(targetSpiritInstanceId !== undefined ? { directedTargetInstanceId: targetSpiritInstanceId, directedSeq: ++state.eventSeq } : {}),
+        ...(directedByEffectIds.length > 0 ? { directedByEffectIds } : {}),
         ...(mustTarget ? { directedMustTarget: { ...(mustTarget.maxBp !== undefined ? { maxBp: mustTarget.maxBp } : {}) } } : {}),
         ...(preventedFor.length > 0 ? { attackStepEndPreventedFor: preventedFor } : {}),
     }

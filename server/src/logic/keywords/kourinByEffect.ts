@@ -108,7 +108,7 @@ export function kourinByEffectCandidates(
 
     const out: KourinByEffectCandidate[] = []
     for (const zone of action.card.from) {
-        const list = zone === "hand" ? player.hand : player.trashCards
+        const list = zone === "hand" ? player.hand : zone === "tegamoto" ? player.tegamoto : player.trashCards
         for (let i = 0; i < list.length; i++) {
             const cardId = list[i]!
             if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) continue
@@ -258,8 +258,8 @@ function promptCardOrProceed(
         kind: "option",
         prompt: `${sourceName}：《煌臨》するカードを選んでください`,
         candidates: [],
-        options: deduped.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${c.from === "hand" ? "手札" : "トラッシュ"}）`),
-        optionCards: deduped.map((c) => ({ cardId: c.cardId, zone: c.from === "hand" ? ("hand" as const) : ("trash" as const) })),
+        options: deduped.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${c.from === "hand" ? "手札" : c.from === "tegamoto" ? "手元" : "トラッシュ"}）`),
+        optionCards: deduped.map((c) => ({ cardId: c.cardId, zone: c.from === "hand" ? ("hand" as const) : c.from === "tegamoto" ? ("tegamoto" as const) : ("trash" as const) })),
         optional: canSkip,
         ...(canSkip ? { skipLabel: "煌臨しない" } : {}),
         action: {
@@ -302,7 +302,12 @@ const handlers = {
             let selected: { from: KourinMode["from"]; cardId: string } | undefined
             if (chosenCardIndex !== undefined && action.card !== "thisCard" && action.card.from.length === 1) {
                 const zone = action.card.from[0]!
-                const list = zone === "hand" ? state.players[owner].hand : state.players[owner].trashCards
+                const list =
+                    zone === "hand"
+                        ? state.players[owner].hand
+                        : zone === "tegamoto"
+                          ? state.players[owner].tegamoto
+                          : state.players[owner].trashCards
                 const cardId = list[chosenCardIndex]
                 if (cardId !== undefined) selected = { from: zone, cardId }
             } else if (chosenOption !== undefined && internal.candidateKeys !== undefined) {

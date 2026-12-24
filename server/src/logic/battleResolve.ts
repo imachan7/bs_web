@@ -445,7 +445,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
 function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker", opponentId?: string): void {
     const blockedByDirected = role === "attacker" && state.battle?.blockedByDirectedTarget === true
     fireTrigger(state, pid, inst, "onBattleEnd", role, opponentId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, role === "attacker", blockedByDirected)
-    fireFieldEventTriggers(state, pid, "ownSpiritBattleEnded", { pid, inst }, instColors(inst))
+    fireFieldEventTriggers(state, pid, "ownSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)
     if (instIsCombined(inst)) {
         fireFieldEventTriggers(state, pid, "ownCombinedSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)
     }
