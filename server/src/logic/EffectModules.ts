@@ -18,6 +18,7 @@ import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
 import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
 import { tryOfferMillInterruptForAction } from "./millInterrupt"
+import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeWrapVoidCoreEffectRepeat, noteVoidCoreGained } from "./voidCoreEffectRepeat"
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type {
@@ -1532,7 +1533,7 @@ function hasCorePlacedWatcher(state: GameState): boolean {
             }
         }
     }
-    return false
+    return hasVoidCoreEffectRepeatCard(state)
 }
 
 function snapshotCorePlaces(state: GameState): CorePlaces {
@@ -1600,6 +1601,7 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
     let handDelivered = false
     for (const { pid, gained, lifeUp, places, info } of entries) {
         if (gained > 0) {
+            noteVoidCoreGained(state, pid)
             let excess = places.reduce((a, p) => a + p.n, 0) - gained
             for (let i = places.length - 1; i >= 0 && excess > 0; i--) {
                 const cut = Math.min(excess, places[i]!.n)
@@ -1650,6 +1652,8 @@ export function resolveAction(
     paySoulCoreFromReserve?: boolean,
     // magicBeforeOpponentMill（BS41-092）の確認を済ませた再開フレームから来たとき true（二重確認を防ぐ）
     millInterruptChecked?: true,
+    // voidCoreEffectRepeat（BS42-XX02-2）の2回目の解決で true（さらに包まない）
+    skipVoidCoreRepeat?: true,
 ): void {
     // 相手の「デッキ破棄効果」発揮前に手札から使用できるマジック（BS41-092）。一番外側の入口で1回だけ聞く
     if (
@@ -1690,7 +1694,8 @@ export function resolveAction(
     const opp = opponentOf(owner)
     // 効果の id。一番外側の効果が発行し、入れ子はそれを引き継ぐ。中断からの再開は resumeEffectId で同じ効果の続きになる
     // （derivedSettle：効果の中で待機に入ったカードの列は、この id の効果が終わってから解決する）
-    const effectId = state.currentEffectSource?.effectId ?? state.resumeEffectId ?? randomId()
+    const prevResumeEffectId = state.resumeEffectId
+    const effectId = state.currentEffectSource?.effectId ?? prevResumeEffectId ?? randomId()
     if (state.currentEffectSource === undefined) delete state.resumeEffectId
     interruptOtherEffectDrawStreaks(state, effectId)
     const sourceName = self ? getCard(selfIsSource ? self.cardId : sourceCardId!).name : "効果"
@@ -1732,6 +1737,25 @@ export function resolveAction(
     const activeUsedVia =
         usedVia ??
         (outerEffectSource?.pid === owner && self === null && srcCardId === outerEffectSource.cardId ? outerEffectSource.usedVia : undefined)
+    if (isOutermostEffect && skipVoidCoreRepeat !== true) {
+        const isResume = prevResumeEffectId !== undefined && !(srcType === "magic" && state.holdDerivedFor === prevResumeEffectId)
+        const wrapped = maybeWrapVoidCoreEffectRepeat({
+            state,
+            owner,
+            self,
+            action,
+            effectId,
+            targetInstanceId,
+            sourceColors,
+            sourceType: srcType,
+            sourceCardId: srcCardId,
+            sourceInstanceId: srcInstanceId,
+            inBurst,
+            usedVia: activeUsedVia,
+            isResume,
+        })
+        if (wrapped !== null) action = wrapped
+    }
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
@@ -1825,8 +1849,14 @@ export function resolveAction(
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
-    // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない
-    const coreSnapshot = isOutermostEffect && hasCorePlacedWatcher(state) ? snapshotCorePlaces(state) : undefined
+    // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。
+    // voidCoreEffectRepeatInternal(wrap) は直下の子 resolveAction で取り、その出口の fireCoreGainEvents が包みへ報告する
+    const takeCoreSnapshot =
+        hasCorePlacedWatcher(state) &&
+        (isOutermostEffect
+            ? !(action.type === "voidCoreEffectRepeatInternal" && action.stage === "wrap")
+            : consumeVoidCoreWrapSnapshotCapture() || (action.type === "voidCoreEffectRepeatInternal" && action.stage === "fire"))
+    const coreSnapshot = takeCoreSnapshot ? snapshotCorePlaces(state) : undefined
     handler(ctx, action)
     // 「その後」の次の手は、前の手で変わった盤面の継続効果を見る（発生源が場を離れた・条件の体数が変わった等）。
     // 更新点（合体・召喚・期限つき効果の記録）を通らない変化もあるので、手ごとに組み直す（2026-11-03 ユーザーと決定）
