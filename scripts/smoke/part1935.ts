@@ -13,7 +13,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB, currentLevel } from "../../server/src/logic/GameState"
-import { kourinCheck, kourinCheckCard } from "../../shared/rules/kourin"
+import { kourinCheck, kourinCheckCard, kourinTargetCostOptions } from "../../shared/rules/kourin"
 import type { KourinMode } from "../../server/src/type"
 
 const C001 = "BS43-001"
@@ -377,6 +377,10 @@ console.log("=== 9. 087：配置/破壊時オープン／全体コスト+2 ===")
     const t1 = put(c1, "p1", TENREI3, 1)
     c1.players.p1.hand = [TENREI_KOURIN5]
     assert(!canStack(c1, "p1", TENREI_KOURIN5, t1.instanceId), "087-e3: Lv1では効かない")
+    // 「+2する」は2枚なら+4
+    put(c, "p1", C087, 1)
+    const costs = kourinTargetCostOptions(c, "p1", TENREI_KOURIN5, target2).map((o) => o.cost)
+    assert(costs.length > 0 && costs.every((x) => x === 5), "087-e3: 2枚あれば+4（コスト1→5）")
 }
 
 console.log("=== 10. RV017：自身を煌臨元へ／コスト6扱い ===")

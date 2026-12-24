@@ -110,7 +110,7 @@ export function kourinTargetCostOptions(
     kourinCardId: string,
     target: CardInstance,
 ): { cost: number; effect: Extract<EffectDef, { kind: "kourinTargetCostAs" }> }[] {
-    const options: { cost: number; effect: Extract<EffectDef, { kind: "kourinTargetCostAs" }> }[] = []
+    const hits: Extract<EffectDef, { kind: "kourinTargetCostAs" }>[] = []
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const e of card(source.cardId).effects) {
@@ -121,10 +121,12 @@ export function kourinTargetCostOptions(
             if (e.costAs.phaseTurn !== null && !phaseTurnMatches(board, pid, e.costAs.phaseTurn)) continue
             if (e.costAs.whileAttacking && board.battle?.attackerInstanceId !== source.instanceId) continue
             if (!kourinCardMatches(kourinCardId, e.costAs.kourinCardFilter)) continue
-            const cost = "set" in e.costAs.cost ? e.costAs.cost.set : instBaseCost(target) + e.costAs.cost.add
-            if (!options.some((o) => o.cost === cost && o.effect.id === e.id)) options.push({ cost, effect: e })
+            hits.push(e)
         }
     }
+    // 「+N する」は発生源の数だけ重なり、「Nにできる」を選んだ値にも足す（087 が2枚なら+4、007 と 087 なら 6+2）
+    const add = hits.reduce((n, e) => n + ("add" in e.costAs.cost ? e.costAs.cost.add : 0), 0)
+    const options = hits.map((e) => ({ cost: ("set" in e.costAs.cost ? e.costAs.cost.set : instBaseCost(target)) + add, effect: e }))
     return options
 }
 
