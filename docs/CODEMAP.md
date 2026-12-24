@@ -24,15 +24,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockHeavyExhaustRequired`（fn）
 - `blockHeavyExhaustCandidates`（fn）：blockCost heavyExhaustOwnSpirit で重疲労させられるスピリット。ブロックするスピリット自身は除き、
 - `blockHeavyExhaustPayable`（fn）：重疲労の支払いが全部まかなえるか（発生源ごとに候補がいて、候補の和集合が支払い数に足りるか。destroyOwnSpirit と同じ数え方）
-- `blockSpiritCoreToVoidTolls`（fn）：blockCost spiritCoreToVoid の「ボイドに置く1個ぶん」を、記録の count だけ並べたもの（BS43-X02・Q7028〜Q7031）
-- `blockSpiritCoreToVoidRequired`（fn）
-- `blockSpiritCoreToVoidCapacity`（fn）：blockCost spiritCoreToVoid で1体のスピリットからボイドに置ける通常コアの最大個数。
-- `blockSpiritCoreToVoidCandidates`（fn）
-- `blockSpiritCoreToVoidPayable`（fn）：blockCost spiritCoreToVoid の支払いが全部まかなえるか（画面・サーバー・AI で同じ関数を読む）
-- `blockSpiritCoreToTrashTolls`（fn）：blockCost spiritCoreToTrash の「トラッシュに置く1個ぶん」を、記録の count だけ並べたもの（CB02-018・019・Q12917・Q12918）
-- `blockSpiritCoreToTrashCapacity`（fn）
-- `blockSpiritCoreToTrashCandidates`（fn）
-- `blockSpiritCoreToTrashPayable`（fn）：blockCost spiritCoreToTrash の支払いが全部まかなえるか（画面・サーバー・AI で同じ関数を読む）
+- `SpiritCoreMoveToll`（型）：blockCost spiritCoreToVoid／spiritCoreToTrash の「スピリットのコア1個ぶん」。rec は発生源の記録
+- `blockSpiritCoreMoveTolls`（fn）：記録の count だけ並べる。同じ内容から出た分は同じ参照（BS43-X02・Q7028〜Q7031。CB02-018・019・Q12917・Q12918）
+- `blockSpiritCoreMoveRequired`（fn）
+- `blockSpiritCoreMoveCapacity`（fn）：1体のスピリットから払えるコアの最大個数。[ソウルコア]はボイドに置けず（トラッシュには置ける）、ブロックするスピリット自身は消滅できない（Lv1維持コア以上を残す。Q7029）。
+- `blockSpiritCoreMoveCandidates`（fn）
+- `blockSpiritCoreMovePayable`（fn）：支払いが全部まかなえるか（画面・サーバー・AI で同じ関数を読む）
 - `blockExhaustSpiritRequired`（fn）：このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
 - `blockExhaustSpiritCandidates`（fn）：制約 blockExhaustSpirit で疲労コストとして選べる自分のスピリット一覧。
 - `blockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
@@ -1698,15 +1695,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payBlockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで
 - `heavyExhaustBlockToll`（fn）：重疲労はアタッカー側の効果として耐性・帰属を見る（候補判定 blockHeavyExhaustCandidates と同じ発生源）
 
-## server/src/logic/blockSpiritCoreToTrashToll.ts
+## server/src/logic/blockSpiritCoreMoveToll.ts
 
-- `payBlockSpiritCoreToTrashTolls`（fn）：blockCost spiritCoreToTrash：自分のスピリットのコアを合わせて count 個トラッシュに置く（1個ずつ from 番目から）。
-- `payBlockSpiritCoreToTrashToll`（fn）：コア除去はアタッカー側の効果（相手によってトラッシュに置かれた扱い。Q12917・Q12918）。帰属は rec の発生源
-
-## server/src/logic/blockSpiritCoreToVoidToll.ts
-
-- `payBlockSpiritCoreToVoidTolls`（fn）：blockCost spiritCoreToVoid：自分のスピリットの通常コアを合わせて count 個ボイドに置く（1個ずつ from 番目から）。
-- `payBlockSpiritCoreToVoidToll`（fn）：コア除去はアタッカー側の効果（相手によってボイドに置かれた扱い。Q7030・Q7031）。帰属は rec の発生源
+- `payBlockSpiritCoreMoveTolls`（fn）：自分のスピリットのコアを、合わせて必要な個数だけボイドかトラッシュに置く（1個ずつ from 番目から）。
+- `payBlockSpiritCoreMoveToll`（fn）：コア除去はアタッカー側の効果（相手によって置かれた扱い。Q7030・Q7031・Q12917・Q12918）。帰属は rec の発生源
 
 ## server/src/logic/blockSpiritCoreToll.ts
 
