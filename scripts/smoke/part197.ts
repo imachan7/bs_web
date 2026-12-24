@@ -738,7 +738,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 if (event === "anyHandAdded" && anyHandInfo !== undefined) {
                     while (s.players.p2.hand.length < anyHandInfo.handCountAfter) s.players.p2.hand.push("BS01-002")
                 }
-                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}) }
+                const soutenInfo = event === "ownSoutenCombined" && sourceInst !== undefined ? { soutenBraveInstanceId: sourceInst.instanceId } : undefined
+                if (event === "ownSoutenCombined") s.players.p1.hand.push("BS01-002")
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

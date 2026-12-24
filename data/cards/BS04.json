@@ -4302,7 +4302,8 @@
      2,
      3
     ],
-    "restriction": "oncePerTurnAll"
+    "restriction": "oncePerTurnAll",
+    "alsoAccel": false
    },
    {
     "id": "BS04-074-e2",

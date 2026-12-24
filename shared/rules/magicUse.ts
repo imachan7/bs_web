@@ -3,7 +3,7 @@
 import type { CardData, Color, EffectAction, PaySource, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, ownFieldSymbolColors } from "../cost"
+import { hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, oncePerTurnMagicLimitReached, ownFieldSymbolColors } from "../cost"
 import { magicConditionFailure } from "../magicCondition"
 import { handCardBanned, magicUseBanKind, timedMagicLocked } from "./constraints"
 import { summonPayPlan } from "./coreGate"
@@ -22,7 +22,7 @@ export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardD
     const banKind = magicUseBanKind(board, pid, cardData.colors, cardData.cost, fromHand)
     if (banKind === "color") return "効果により、この色のマジックは使用できません"
     if (banKind === "cost") return "効果により、このマジックは使用できません"
-    if (hasMagicRestriction(board, pid, "oncePerTurnAll", fromHand) && (board.magicUsedThisTurn[pid] ?? 0) >= 1) {
+    if (oncePerTurnMagicLimitReached(board, pid, "magic")) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
     }
     if (hasMagicRestriction(board, pid, "oncePerTurnOpponent", fromHand) && (board.magicUsedThisTurn[pid] ?? 0) >= 1) {

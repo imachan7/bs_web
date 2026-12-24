@@ -10,6 +10,7 @@ import type { ActionRegistry } from "../actions/types"
 import { attachBrave } from "../brave"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { createInstance, getCard, log, pushResumeFrames, suspend } from "../GameState"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { summonFreeFromKourinOrigin } from "../summon"
 import { summonDenial } from "../summonGate"
@@ -35,11 +36,11 @@ function applySoutenCombine(
     target: CardInstance,
     originCardId: string,
     effect: SoutenCombineEffect,
-): void {
+): CardInstance | undefined {
     const origins = target.kourinOrigins
-    if (!origins) return
+    if (!origins) return undefined
     const idx = origins.indexOf(originCardId)
-    if (idx < 0) return
+    if (idx < 0) return undefined
     noteCoverage(effect, "soutenCombine")
     origins.splice(idx, 1)
     if (origins.length === 0) delete target.kourinOrigins
@@ -50,6 +51,7 @@ function applySoutenCombine(
         `${state.players[pid].name}は【装填】で煌臨元カードの${getCard(originCardId).name}を${getCard(target.cardId).name}に合体させた。`,
     )
     refreshLevelAsOverrides(state)
+    return braveInst
 }
 
 // 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果の単一入口（KOURIN.md §7.3）。
@@ -89,7 +91,10 @@ export function resolvePostStackOriginEffects(
             })
             return
         }
-        applySoutenCombine(state, pid, target, originCardId, souten)
+        const braveInst = applySoutenCombine(state, pid, target, originCardId, souten)
+        if (braveInst !== undefined) {
+            fireFieldEventTriggers(state, pid, "ownSoutenCombined", { pid, inst: target }, undefined, undefined, undefined, { soutenBraveInstanceId: braveInst.instanceId })
+        }
         if (state.pendingChoice) {
             pushResumeFrames(state, [
                 {
@@ -254,7 +259,10 @@ const handlers = {
                 (target.kourinOrigins ?? []).includes(action.originCardId) &&
                 braveCombineCandidates(state, owner, action.originCardId).includes(target.instanceId)
             ) {
-                applySoutenCombine(state, owner, target, action.originCardId, souten)
+                const braveInst = applySoutenCombine(state, owner, target, action.originCardId, souten)
+                if (braveInst !== undefined) {
+                    fireFieldEventTriggers(state, owner, "ownSoutenCombined", { pid: owner, inst: target }, undefined, undefined, undefined, { soutenBraveInstanceId: braveInst.instanceId })
+                }
             }
         } else {
             log(state, `${getCard(action.originCardId).name}は合体せず、煌臨元カードのまま残った。`)
