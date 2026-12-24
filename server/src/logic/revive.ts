@@ -2,6 +2,7 @@
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
 import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
+import { applyExhaustAnyCost, exhaustAnyCostCandidates } from "./reviveExhaustAny"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { createSummoned } from "./summonInstance"
@@ -1071,6 +1072,10 @@ function tryReviveOnDestroy(
                 },
             })
         }
+        // 「このスピリット以外のスピリット1体を疲労させることで」（CB02-025-2 Q12930）。自分・相手どちらでも可
+        if (effect.cost?.exhaustAnyOne) {
+            return applyExhaustAnyCost(state, ownerPid, inst, effect, source, costSourceType(source), (oppPid, s) => costResisted("exhaust", oppPid, s, source), pickCostTarget)
+        }
         // 「相手の〜1体を手札に戻すことで」（BS41-CP07）。耐性で戻せなければ支払い不可＝不発
         if (effect.cost?.returnOpponentOne) {
             const candidates = returnOppCandidates(effect, source)
@@ -1531,6 +1536,9 @@ function tryReviveOnDestroy(
         if (cost.exhaustOpponentOne) {
             const has = exhaustOpponentCostCandidates(effect, source).length > 0
             return has ? null : "疲労させられる相手のスピリットがいない"
+        }
+        if (cost.exhaustAnyOne) {
+            return exhaustAnyCostCandidates(state, ownerPid, inst, effect, (oppPid, s) => costResisted("exhaust", oppPid, s, source)).length > 0 ? null : "疲労させられるスピリットがいない"
         }
         if (cost.returnOpponentOne) return returnOppCandidates(effect, source).length > 0 ? null : "手札に戻せる相手のスピリット/アルティメットがいない"
         if (cost.destroyOwnNexusOne) {

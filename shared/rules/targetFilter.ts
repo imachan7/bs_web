@@ -332,6 +332,15 @@ export function matchesTarget(
         const edge = costEdge(pool, filter.highestCost === true)
         if (edge === undefined || !instAllCosts(inst).includes(edge)) return false
     }
+    if (filter.highestCores) {
+        const { highestCores: _hco, ...baseFilter } = filter
+        const pool = fieldCandidates(board.players[ownerPid], baseFilter).filter(
+            (s) => !isTrashWaiting(s) && matchesTarget(board, ownerPid, s, baseFilter, selfInstanceId),
+        )
+        if (pool.length === 0) return false
+        const maxCores = Math.max(...pool.map((s) => s.cores))
+        if (inst.cores !== maxCores) return false
+    }
     return true
 }
 
@@ -380,9 +389,10 @@ function resolveSelfOnBoard(board: Board, selfInstanceId: string | undefined): {
 // コストは normalizeFilter（印刷コスト1個）と違い、付与コスト込みの総当たり：「どれかのコスト同士が条件を満たせば一致」
 // （shared/block.ts の旧 costAtMostAttacker・GameEngine の旧 noRestWhenBlockingCost と同じ見方）
 export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInstance): ResolvedTargetFilter {
-    const { maxCostAsSelf, sameCostAsSelf, costNotSameAsSelf, maxLevelAsSelf, ...rest } = filter
+    const { maxCostAsSelf, maxCostAsSelfIgnoringBraves, sameCostAsSelf, costNotSameAsSelf, maxLevelAsSelf, ...rest } = filter
     const out: ResolvedTargetFilter = rest
     if (maxCostAsSelf) out.cost = { ...out.cost, max: Math.max(...instAllCosts(self)) }
+    if (maxCostAsSelfIgnoringBraves) out.costIgnoringBraves = { max: Math.max(...instAllCosts(self)) }
     if (sameCostAsSelf) out.cost = { ...out.cost, in: instAllCosts(self) }
     if (costNotSameAsSelf) out.cost = { ...out.cost, notIn: [...(out.cost?.notIn ?? []), ...instAllCosts(self)] }
     if (maxLevelAsSelf) out.level = Array.from({ length: currentLevel(self).level }, (_, i) => i + 1)

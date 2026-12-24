@@ -319,7 +319,7 @@ console.log("=== 7. Lv2・Lv3 ブロックコスト（blockCost spiritCoreToVoid
     passFlashBoth(sSplit)
     assert(canBlock(sSplit, "p2", b1, "p1", atkS) === null, "b1から1個＋b2から1個の合計2個でブロック可能")
     assert(handleAction(sSplit, "p2", { type: "block", instanceId: b1.instanceId }) === null, "ブロック宣言（支払い選択待ちへ）")
-    assert(sSplit.pendingChoice?.pid === "p2" && sSplit.pendingChoice.blockExhaustPick?.spiritCoreToVoidTollIndex === 0, "1個目の支払い先を選ぶ待ちが立つ")
+    assert(sSplit.pendingChoice?.pid === "p2" && sSplit.pendingChoice.blockExhaustPick?.spiritCoreMoveTollIndex === 0, "1個目の支払い先を選ぶ待ちが立つ")
     assert(handleAction(sSplit, "p2", { type: "resolveChoice", instanceId: b1.instanceId }) === null, "1個目をb1からボイドへ")
     // b1は残り1個（維持コア1）なので2個目はb2のみが候補 → 自動でb2から1個ボイドへ行き、ブロック宣言が完了する
     assert(sSplit.pendingChoice === null, "2個目も払い終えて選択待ちが解消する")
