@@ -152,8 +152,8 @@ console.log("=== 5. F20 064-1 動く：上2枚を自分だけが見て1枚を下
     assert(s.pendingChoice?.pid === "p1", "メインステップ開始時に確認が出る")
     handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![0]! })
     assert(s.pendingChoice?.kind === "card" && s.pendingChoice?.cardZone === "deck", "デッキの上から選ぶ選択待ちになる")
-    const mine = viewFor(s, "p1").pendingChoice
-    const theirs = viewFor(s, "p2").pendingChoice
+    const mine = viewFor(s, { kind: "player", pid: "p1" }).pendingChoice
+    const theirs = viewFor(s, { kind: "player", pid: "p2" }).pendingChoice
     assert(JSON.stringify(mine?.cardIds) === JSON.stringify([VANILLA, MAGIC]), "自分には上2枚の内容が見える")
     assert(theirs?.cardIds === undefined && !JSON.stringify(theirs).includes(MAGIC), "相手には内容が見えない")
     // 2枚目（マジック）をデッキの下へ

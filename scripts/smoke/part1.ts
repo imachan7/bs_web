@@ -528,7 +528,7 @@ console.log("=== 複合効果（1タイミングに複数エントリ、配列�
 }
 
 console.log("=== ビュー（情報秘匿）の確認 ===")
-const view = viewFor(state, "p1")
+const view = viewFor(state, { kind: "player", pid: "p1" })
 assert(view.players.p1.hand !== null, "自分の手札は見える")
 assert(view.players.p2.hand === null, "相手の手札は見えない")
 assert(view.players.p2.handCount === state.players.p2.hand.length, "相手の手札枚数は見える")

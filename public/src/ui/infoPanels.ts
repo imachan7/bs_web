@@ -29,7 +29,7 @@ import {
     blockFieldCoreTollCount,
     blockHeavyExhaustRequired,
     blockSpiritCoreRequired,
-    blockSpiritCoreToVoidRequired,
+    blockSpiritCoreMoveRequired,
     blockPayCost,
     blockReserveToTrashCount,
     canBlock,
@@ -37,6 +37,7 @@ import {
     mustBlockDuty,
 } from "../../../shared/block"
 import { master, UiState, $ } from "../renderer"
+import { isSpectating, sideWord, spectateBattleText, spectatorsBadge } from "./spectate"
 
 // BS31-004-1 で指定され、いまブロックできる防御側の個体 ID 列（宣言済みの個体は除く）。
 // shared/block.ts の designatedBlockerIds をサーバー（RuleValidator.designatedBlockers）と共有する
@@ -71,7 +72,7 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
         blockExhaustSpiritRequired(view, attackerPid, attacker) ||
         blockHeavyExhaustRequired(view, attacker) ||
         blockSpiritCoreRequired(view, attackerPid, attacker) ||
-        blockSpiritCoreToVoidRequired(view, attacker)
+        blockSpiritCoreMoveRequired(view, attacker)
     ) {
         return null
     }
@@ -191,7 +192,7 @@ export function renderInfo(
             ? [["burst-status", "バーストはこのターンセット済み"]]
             : []) as [string, string][]),
         ["deck-n", `デッキ ${displayDeck}枚`],
-        ["hand-count", isSelf ? `手札 ${displayHand}枚` : `相手手札 ${displayHand}枚`],
+        ["hand-count", isSelf || isSpectating() ? `手札 ${displayHand}枚` : `相手手札 ${displayHand}枚`],
         ["trash-n", `トラッシュ ${displayTrash}枚`],
         // 除外ゾーン（公開情報）。あるときだけ枚数を出し、中身はトラッシュパネルの除外タブで見る（#1717）
         ...((p.excludedCards.length > 0 ? [["excluded-n", `除外 ${p.excludedCards.length}枚`]] : []) as [string, string][]),
@@ -253,12 +254,14 @@ export function renderInfo(
         if (cls === "deck-n") markMillCount(span, "deck", pid, displayDeck, "デッキ ", "枚")
         if (cls === "trash-n") {
             markMillCount(span, "trash", pid, displayTrash, "トラッシュ ", "枚")
-            if (isSelf && ((view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid))) span.classList.add("usable")
+            if (isSelf && !view.spectating && ((view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid))) span.classList.add("usable")
         }
         next.appendChild(span)
     }
     // ソウルコア等の <img> は旧要素を使い回す（作り直すとちらつく。#1592）
     preserveImages(el, next)
+    const spectators = isSelf ? null : spectatorsBadge()
+    if (spectators) next.append(spectators)
     el.replaceChildren(...next.childNodes)
     renderMat(view, ui, pid, isSelf)
     refreshMillTexts()
@@ -399,7 +402,9 @@ export function renderBattle(view: GameView): void {
     }
 
     let message: string
-    if (blocked) {
+    if (view.spectating) {
+        message = spectateBattleText(view, `⚔ ${m.name}（BP${bp}）`, blockerText)
+    } else if (blocked) {
         // ブロック宣言後の追加フラッシュ
         if (isDefender) {
             if (view.isFlashTiming && hasPriority) {
@@ -450,9 +455,9 @@ export function renderBattle(view: GameView): void {
 
     // ディバインチェイン等でフラッシュ封印中の場合、封じられている側の視点で追記
     if (timedFlashLocked(view, view.you, true)) {
-        message += " あなたはフラッシュ封印中（手札のカードを使用できない）。"
+        message += ` ${sideWord(true, "あなた")}はフラッシュ封印中（手札のカードを使用できない）。`
     } else if (timedFlashLocked(view, view.you === "p1" ? "p2" : "p1", true)) {
-        message += " 相手はフラッシュ封印中（手札のカードを使用できない）。"
+        message += ` ${sideWord(false, "")}はフラッシュ封印中（手札のカードを使用できない）。`
     }
 
     // 何が起きているか（最初の「！」「。」まで）と、何をすればよいかを分けて出す。スマホは後ろを小さくする（長い1文だと何が起きたか分からなかった。2026-11-24 ユーザー）

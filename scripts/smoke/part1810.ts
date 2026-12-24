@@ -110,7 +110,7 @@ console.log("=== 1. アタック中のスピリットに煌臨：コア・アタ
     assert(s.players.p2.field.ultimates.length === 0, "煌臨時で相手のアルティメットが破壊された")
     assert(s.players.p2.life === 4, `煌臨時で相手のライフが4に減る: ${s.players.p2.life}`)
     // 公開情報：相手視点の view でも kourinOrigins が見える（Q1068）
-    const oppView = viewFor(s, "p2")
+    const oppView = viewFor(s, { kind: "player", pid: "p2" })
     const seen = oppView.players.p1.field.spirits.find((x) => x.instanceId === atk.instanceId)
     assert(seen?.kourinOrigins?.join(",") === JUKKAN5, "相手視点でも煌臨元が見える")
     void oppUlt

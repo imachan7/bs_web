@@ -1,8 +1,8 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
 import { setBattler } from "./battler"
-import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreToVoidTolls } from "../../../shared/block"
+import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreMoveTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
-import { payBlockSpiritCoreToVoidToll, payBlockSpiritCoreToVoidTolls } from "./blockSpiritCoreToVoidToll"
+import { payBlockSpiritCoreMoveToll, payBlockSpiritCoreMoveTolls } from "./blockSpiritCoreMoveToll"
 import { heavyExhaustBlockToll, payBlockHeavyExhaustTolls } from "./blockHeavyExhaustToll"
 import { applyCoreCapExcess } from "./coreCap"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -452,16 +452,16 @@ function resolveChoiceInner(
     // ブロックのコスト（blockExhaustSpirit）で疲労させるスピリットの選択待ち。action は解決しない
     if (pending.blockExhaustPick) {
         if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
-        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex, spiritCoreToVoidTollIndex, heavyTollIndex } = pending.blockExhaustPick
+        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex, spiritCoreMoveTollIndex, heavyTollIndex } = pending.blockExhaustPick
         const chosen = findBattler(state.players[blockerPid], instanceId)
         state.pendingChoice = null
         if (!state.battle || !chosen) return null
         const afterSpiritCore = () =>
-            payBlockSpiritCoreToVoidTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
-        if (spiritCoreToVoidTollIndex !== undefined) {
-            const rec = blockSpiritCoreToVoidTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreToVoidTollIndex]
-            if (rec) payBlockSpiritCoreToVoidToll(state, blockerPid, chosen, rec)
-            payBlockSpiritCoreToVoidTolls(state, blockerPid, blockerInstanceId, spiritCoreToVoidTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+            payBlockSpiritCoreMoveTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+        if (spiritCoreMoveTollIndex !== undefined) {
+            const toll = blockSpiritCoreMoveTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreMoveTollIndex]
+            if (toll) payBlockSpiritCoreMoveToll(state, blockerPid, chosen, toll)
+            payBlockSpiritCoreMoveTolls(state, blockerPid, blockerInstanceId, spiritCoreMoveTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         } else if (spiritCoreTollIndex !== undefined) {
             const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
             if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)

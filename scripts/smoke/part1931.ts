@@ -262,7 +262,7 @@ console.log("=== 3. BS42-071 海賊の神皇グリードッグ・パイレート
     const kErr = handleAction(state, "p1", { type: "kourin", handIndex: 0, targetInstanceId: base.instanceId })
     assert(kErr === null, `対話モード煌臨成功: ${kErr ?? "ok"}`)
     assert(state.pendingChoice !== null && state.pendingChoice.cardZone === "reveal" && state.revealedCards?.cardIds.length === 3, "相手の手札3枚すべてを見て選ぶ")
-    const v = viewFor(state, "p1")
+    const v = viewFor(state, { kind: "player", pid: "p1" })
     assert(v.revealedCards?.cardIds.length === 3 && v.pendingChoice?.cardIndices?.length === 2, "選べるのはマジックの2枚だけで、残りも見える")
 
     // BS14-090（index 1）を選んで破棄

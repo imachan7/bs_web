@@ -26,7 +26,7 @@ console.log("=== 1. ルナティックシール中：アタックステップへ
 {
     const s = game("lock", true)
     assert(handleAction(s, "p1", { type: "nextPhase" }) !== null, "アタックステップは行えない")
-    assert(viewFor(s, "p1").endTurnBlockedReason === undefined, "画面のターン終了ボタンも押せる")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).endTurnBlockedReason === undefined, "画面のターン終了ボタンも押せる")
     assert(handleAction(s, "p1", { type: "endTurn" }) === null && s.turnPlayer === "p2", "ウィル・オーブがいてもターンを終了できる")
 }
 

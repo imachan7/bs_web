@@ -96,7 +96,7 @@ try {
         const bp = effectiveBp(s, "p1", me)
         assert(bp === baseBp + 6000, `常時auraでBP+6000（期待=${baseBp + 6000}、実際=${bp}）`)
 
-        const view = viewFor(s, "p1")
+        const view = viewFor(s, { kind: "player", pid: "p1" })
         const viewMe = view.players.p1.field.spirits.find((x) => x.instanceId === me.instanceId)!
         const viewBp = sharedEffectiveBp(view, "p1", viewMe)
         assert(viewBp === bp, `クライアントビューでも同じBP（期待=${bp}、実際=${viewBp}）`)

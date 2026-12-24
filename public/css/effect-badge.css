@@ -126,6 +126,35 @@
     border: 1px solid #5c5c5c;
 }
 
+/* 【チェンジ】：金の「C」の付いた札。コストと軽減シンボルは右に続く黒から赤への帯に書く */
+.kwb-change {
+    background: linear-gradient(100deg, #1a0a08 0 30%, #7d1510 62%, #e0461a);
+    color: #fff;
+    font-style: italic;
+    border: 1px solid #f3d38a;
+    border-radius: 3px 0 0 3px;
+    margin-right: 0;
+    text-shadow: 0 1px 2px #000;
+}
+.kwb-change::before {
+    content: "C";
+    margin-right: .12em;
+    font-size: 1.3em;
+    font-weight: 900;
+    line-height: 1;
+    color: #f6c94a;
+    flex-shrink: 0;
+}
+.kwb-change-cost {
+    background: linear-gradient(90deg, #140505 0 45%, #a80f14);
+    color: #fff;
+    border: 1px solid #f3d38a;
+    border-left: 0;
+    border-radius: 0 3px 3px 0;
+    margin-left: 0;
+    white-space: nowrap;
+}
+
 /* 【アクセル】の軽減シンボル（文字と同じ高さで並べる） */
 .effect-sym {
     width: 1.15em;

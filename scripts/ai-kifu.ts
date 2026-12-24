@@ -92,7 +92,7 @@ class Recorder {
                 this.out.push(board(state, state.turnPlayer))
             }
             const policy = this.policies?.[pid]
-            const view = viewFor(state, pid)
+            const view = viewFor(state, { kind: "player", pid })
             let moves = enumerateLegalMoves(state, pid)
             if (policy && policy.pickState === undefined && this.label(pid) === "旧") moves = moves.filter((m) => m.action.type !== "setBurst")
             moves = pruneMoves(view, pid, moves)

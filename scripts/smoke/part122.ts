@@ -220,7 +220,7 @@ console.log("=== BS04-088 栄光の表彰台：クライアントの支払いUI�
     // クライアントのカード辞書を入れる（共有ルール層の参照先が master へ差し替わるので、この節の最後に戻す）
     setCardDb(loadAllCards())
     const paying = { handIndex: 0, assigned: {}, discardHandIndices: [], millPay: 0 }
-    const alt = payingAltPay(viewFor(s, "p1"), paying)
+    const alt = payingAltPay(viewFor(s, { kind: "player", pid: "p1" }), paying)
     assert(alt.kind === "mill", `デッキ破棄が選択肢に出る（実際: ${String(alt.kind)}）`)
     assert(alt.max === cost, `選べるのは全額（${String(cost)}枚）だけ（実際: ${String(alt.max)}）`)
 
@@ -228,7 +228,7 @@ console.log("=== BS04-088 栄光の表彰台：クライアントの支払いUI�
     const few = setup("t122-podium-8b", "BS03-113", cost)
     putNexus(few, "p1", "BS04-088", 0)
     few.players.p1.deck = few.players.p1.deck.slice(0, cost - 1)
-    const altFew = payingAltPay(viewFor(few, "p1"), paying)
+    const altFew = payingAltPay(viewFor(few, { kind: "player", pid: "p1" }), paying)
     assert(altFew.kind === null, `デッキが足りなければ選択肢に出ない（実際: ${String(altFew.kind)}）`)
     setCardLookup(getCard) // 共有ルール層の参照先をサーバー側へ戻す（以降のパートに影響させない）
     assert(

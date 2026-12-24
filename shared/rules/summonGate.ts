@@ -310,6 +310,8 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         for (const p of both) {
             for (const { effect } of globalConstraintsOf(board, p, "noFreeSummonByEffect", true)) {
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
+                if (effect.constraint.opponentOnly === true && p === a.pid) continue
                 if (!effect.constraint.kinds.includes(card.type)) continue
                 if (effect.constraint.burst === "allowed" && isBurst) continue
                 if (effect.constraint.maxCost !== undefined && currentCost > effect.constraint.maxCost) continue

@@ -100,7 +100,7 @@ console.log("=== 1. N1: inDateRange（通常の範囲・年またぎ・2/29） =
     const jst = japanMonthDay(new Date(Date.UTC(2026, 11, 31, 15, 0, 0)))
     assert(jst.month === 1 && jst.day === 1, "日本標準時の月日に直す（UTC 12/31 15:00 → 1/1）")
     const s = createGame("jst", { p1: "a", p2: "b" }, { p1: "green", p2: "red" })
-    assert(s.matchDate.month >= 1 && s.matchDate.month <= 12 && viewFor(s, "p1").matchDate === s.matchDate, "対戦を作るとき matchDate が入り、GameView にも渡る")
+    assert(s.matchDate.month >= 1 && s.matchDate.month <= 12 && viewFor(s, { kind: "player", pid: "p1" }).matchDate === s.matchDate, "対戦を作るとき matchDate が入り、GameView にも渡る")
 }
 
 console.log("=== 2. N2: P16-03-e1 緑のスピリットを疲労状態で召喚できる（期間内） ===")

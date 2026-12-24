@@ -66,7 +66,7 @@ console.log("=== 1. 動く場面：相手スピリット3体でアタックし�
     assert(effectiveBp(s, "p2", blocker) === 18000, `前提：ブロッカーのBPは18000（実際:${effectiveBp(s, "p2", blocker)}）`)
 
     // AI の combatBp はアタック前から BP比べ時の +6000 を見込む
-    assert(combatBp(viewFor(s, "p1"), "p1", jow, "attacker") === 21000, `combatBpはBP比べ込みで21000（実際:${combatBp(viewFor(s, "p1"), "p1", jow, "attacker")}）`)
+    assert(combatBp(viewFor(s, { kind: "player", pid: "p1" }), "p1", jow, "attacker") === 21000, `combatBpはBP比べ込みで21000（実際:${combatBp(viewFor(s, { kind: "player", pid: "p1" }), "p1", jow, "attacker")}）`)
 
     handleAction(s, "p1", { type: "nextPhase" }) // メイン→アタック
     handleAction(s, "p1", { type: "attack", instanceId: jow.instanceId })

@@ -54,27 +54,27 @@ console.log("=== 1. ウィル・オーブ Lv1 がいる間は理由が入る（�
     const s = game("blocked-main")
     put(s, "p1", TARGET, 1)
     assert(
-        viewFor(s, "p1").endTurnBlockedReason === "ウィル・オーブは必ずアタックしなければなりません",
+        viewFor(s, { kind: "player", pid: "p1" }).endTurnBlockedReason === "ウィル・オーブは必ずアタックしなければなりません",
         "メインステップ：理由は validateEndTurn の戻り値そのまま",
     )
-    assert(viewFor(s, "p1").endTurnBlockedReason === validateEndTurn(s, "p1"), "理由は validateEndTurn の戻り値と一致")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).endTurnBlockedReason === validateEndTurn(s, "p1"), "理由は validateEndTurn の戻り値と一致")
     s.phase = "attack"
     assert(
-        viewFor(s, "p1").endTurnBlockedReason === "ウィル・オーブは必ずアタックしなければなりません",
+        viewFor(s, { kind: "player", pid: "p1" }).endTurnBlockedReason === "ウィル・オーブは必ずアタックしなければなりません",
         "アタックステップ：理由は同じ",
     )
     // 相手の view には出ない（自分のターンの情報で、相手に漏らさない）
-    assert(viewFor(s, "p2").endTurnBlockedReason === undefined, "相手の view には理由が出ない")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).endTurnBlockedReason === undefined, "相手の view には理由が出ない")
 }
 
 console.log("=== 2. ウィル・オーブがいなくなると理由が消える ===")
 {
     const s = game("blocked-gone")
     const orb = put(s, "p1", TARGET, 1)
-    assert(viewFor(s, "p1").endTurnBlockedReason !== undefined, "いる間は理由がある")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).endTurnBlockedReason !== undefined, "いる間は理由がある")
     destroySpirit(s, "p1", orb.instanceId, "destroy")
     assert(validateEndTurn(s, "p1") === null, "いなくなればターン終了できる")
-    assert(viewFor(s, "p1").endTurnBlockedReason === undefined, "いなくなれば理由は消える")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).endTurnBlockedReason === undefined, "いなくなれば理由は消える")
 }
 
 console.log("=== 3. 通常のスピリットだけでは理由は入らない ===")
@@ -82,7 +82,7 @@ console.log("=== 3. 通常のスピリットだけでは理由は入らない ==
     const s = game("not-blocked")
     put(s, "p1", VANILLA, 1)
     assert(validateEndTurn(s, "p1") === null, "バニラだけではターン終了できる")
-    assert(viewFor(s, "p1").endTurnBlockedReason === undefined, "バニラだけでは理由は入らない")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).endTurnBlockedReason === undefined, "バニラだけでは理由は入らない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1321）")

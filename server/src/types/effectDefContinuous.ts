@@ -1353,9 +1353,10 @@ export type EffectDefContinuous =
           turn?: "own" | "opponent" // 指定時、持ち主がturnPlayerのとき(own)／でないとき(opponent)のみ有効
       } & (
           | {
-                restriction: "banAll" // 相手の手札からのマジック（alsoAccel:true なら【アクセル】も）使用を全面禁止（CB01 FC1-5c・CB01-046-3。Q12863）
+                restriction: "banAll" // 手札からのマジック（alsoAccel:true なら【アクセル】も、accelOnly:true なら【アクセル】のみ）使用を全面禁止（CB01 FC1-5c・CB01-046-3 Q12863／FC2-8b・CB02-046-1・CB02-051-2/3）
                 alsoAccel: boolean
-                opponentOnly: true
+                accelOnly?: true // true＝手札の【アクセル】使用のみ禁止（通常のマジックカードは使用可。FC2-8b）
+                opponentOnly?: true // 省略＝お互い／true＝発生源の持ち主から見た相手のみ
                 fromHandOnly: true
                 countsBurst?: never
             }

@@ -31,7 +31,7 @@ function setup(seed: string) {
 // サーバーとクライアントの答えが一致することを確かめる。戻り値は「発動できるか」
 function bothAgree(s: GameState, pid: PlayerId, inst: ReturnType<typeof createInstance>, label: string): boolean {
     const serverOk = validateActivateAbility(s, pid, inst.instanceId, EFFECT) === null
-    const clientOk = activatableAbility(viewFor(s, pid) as never, pid, inst) !== null
+    const clientOk = activatableAbility(viewFor(s, { kind: "player", pid }) as never, pid, inst) !== null
     assert(
         serverOk === clientOk,
         `${label}：サーバー（${serverOk ? "可" : "不可"}）とクライアント（${clientOk ? "可" : "不可"}）が一致する`,
