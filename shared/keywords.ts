@@ -105,6 +105,8 @@ export const KEYWORD_REGISTRY = {
     juka: { label: "呪歌", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時に相手をデッキ下へ", color: "#B57AE0", style: "curse" } },
     // 実挙動は revive.ts が保持判定で合成（#1274）
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
+    // BS32-031〜。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"kagemusha"）
+    kagemusha: { label: "影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を付け替え", color: "#5A6B8A", style: "speed" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
     // BS42-CP04〜09。挙動は step（attack/own・selfHasSoulCore）の kourinByEffect（soul:"asPrinted"・condition:"asPrinted"。Q6855〜Q6875）
@@ -192,6 +194,8 @@ export const KEYWORD_REGISTRY = {
     shinGekitotsu: { label: "真・激突", grant: "paired", labeled: true, vfx: { caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" } },
     // 手札とトラッシュから系統「神皇」のスピリット1枚ずつを無償召喚（Q6285）
     shingun: { label: "神軍", grant: "labelOnly", labeled: true, vfx: { caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" } },
+    // BSC30-011。【影武者】とは別枠（Q12128）。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"shinKagemusha"）
+    shinKagemusha: { label: "真・影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を付け替え", color: "#5A6B8A", style: "speed" } },
     // BS34-X01。挙動は triggered の pay→directAttack（maxTargets:2）＋battleWon（perBattleOpponentLeft）
     shinRenjin: { label: "真・連刃", grant: "labelOnly", vfx: { caption: "2体まで指定して同時にアタック", color: "#D9432F", style: "clash" } },
     // 【聖命】とは別枠（Q4903）

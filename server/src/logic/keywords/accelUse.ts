@@ -17,7 +17,7 @@ import { queueHandReduced } from "../fieldEventTriggers"
 import { takeFromTrash } from "../zones/trash"
 import { resolveMagic } from "../magic/cast"
 import { beginMagicUse, finishMagicUseOrDefer } from "../magic/inUse"
-import { findMagicNegateSource, payMagicNegate } from "../magic/negate"
+import { findMagicNegateSource, magicNegateOptions, payMagicNegate } from "../magic/negate"
 import { bindMagicUseId } from "../magic/usedTriggers"
 import { lastMovedOf, recordAccelUsed } from "../record"
 import { repeatAccelAfter, takeAccelGrants } from "./accel"
@@ -285,7 +285,7 @@ export function runAccelUse(
                     kind: "option",
                     prompt: `${getCard(negate.inst.cardId).name}：${card.name}の【アクセル】の効果を無効にしますか？`,
                     candidates: [],
-                    options: ["無効にする"],
+                    options: magicNegateOptions(negate),
                     optional: true,
                     confirm: true,
                     magicNegate: {
