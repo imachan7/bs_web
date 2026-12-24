@@ -12,7 +12,7 @@ import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
@@ -149,6 +149,14 @@ const extraTurnStepsHandler: ActionHandler<"extraTurnSteps"> = (ctx) => {
     }
     state.extraTurnStepsPending = true
     log(state, `${sourceName}：このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う。`)
+}
+
+// 【煌革命】（BS42-X05）：次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う（Q6817・Q6818）
+const swapOpponentStepsHandler: ActionHandler<"swapOpponentSteps"> = (ctx) => {
+    const { state, owner, sourceName } = ctx
+    const target = opponentOf(owner)
+    state.swappedStepsPid = target
+    log(state, `${sourceName}：次の【煌革命】までの間、${state.players[target].name}はリフレッシュステップとアタックステップを入れ替えて行う。`)
 }
 
 const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
@@ -361,9 +369,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                 : action.dest === "void"
                   ? "void"
                   : action.dest === "reserve"
-                    ? lifeCoresRedirectToVoid(state, opp, spiritLifeSource(owner, ctx.srcType, self))
-                        ? "redirectedVoid"
-                        : "reserve"
+                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self)) ?? "reserve")
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()
@@ -1962,6 +1968,7 @@ const handlers = {
     skipBpCompare: skipBpCompareHandler,
     extraAttackStep: extraAttackStepHandler,
     extraTurnSteps: extraTurnStepsHandler,
+    swapOpponentSteps: swapOpponentStepsHandler,
     endAttackStep: endAttackStepHandler,
     endTurn: endTurnHandler,
     endAttackStepAfterBattle: endAttackStepAfterBattleHandler,

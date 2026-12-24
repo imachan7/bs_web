@@ -2,7 +2,8 @@
 // ライフからコアを外す入口はここ1つ。ライフに[ソウルコア]があるときの扱いは
 // 公式 Q988（【封印】で自分の[ソウルコア]を自分のライフに置く）・Q990・Q991・Q22727・Q22728 で決まる。
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
-import { activeConstraints, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
+import { activeConstraints, hasGlobalConstraint, hostsOf, timedPlayerRules } from "../../../shared/rules"
+import { unknownCondition } from "../../../shared/unknownCondition"
 import { stampSoulCorePlaced } from "./soulCore"
 import { requestChoice } from "./targeting"
 
@@ -12,23 +13,48 @@ export function spiritEffectLifeLossBonus(state: GameState, actorPid: PlayerId, 
     return timedPlayerRules(state, actorPid).reduce((sum, rule) => sum + (rule.type === "spiritEffectLifeLossBonusForPid" ? rule.amount : 0), 0)
 }
 
-// 継続効果（BS35-073 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）へ振り替える（Q22727・Q22728）
-export function opponentLifeDamageToVoid(state: GameState, victimPid: PlayerId): boolean {
-    return hasGlobalConstraint(state, "opponentLifeDamageToVoid", (effect, pid) => {
+// 継続効果（BS35-073・SD42-011 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）またはトラッシュ（trash）へ振り替える（Q22727・Q22728）
+export function opponentLifeDamageRedirectDest(state: GameState, victimPid: PlayerId): "redirectedVoid" | "trash" | null {
+    let dest: "redirectedVoid" | "trash" | null = null
+    hasGlobalConstraint(state, "opponentLifeDamageToVoid", (effect, pid, source) => {
         if (pid === victimPid) return false
         if (effect.phase !== undefined && state.phase !== effect.phase) return false
         if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === pid)) return false
-        return true
+        if (effect.constraint.type !== "opponentLifeDamageToVoid") return false
+        if (effect.constraint.whileAttacking) {
+            const atk = state.battle?.attackerInstanceId
+            if (atk === undefined) return false
+            const isAtk = source.instanceId === atk || hostsOf(state.players[pid], source).some((h) => h.instanceId === atk)
+            if (!isAtk) return false
+        }
+        if (effect.constraint.dest === "void") {
+            dest = "redirectedVoid"
+            return true
+        }
+        if (effect.constraint.dest === "trash") {
+            dest = "trash"
+            return false
+        }
+        unknownCondition("opponentLifeDamageToVoid.dest", effect.constraint.dest)
+        return false
     })
+    return dest
 }
 
-// 相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
+// 相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドまたはトラッシュに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
 // source＝ライフを減らしたスピリット（持ち主つき）。lifeDamageToVoid の付与はそのスピリットのアタックにも効果にも効く。
-// ソウルコアは takeLifeCores の redirectedVoid でリザーブへ回る
-export function lifeCoresRedirectToVoid(state: GameState, victimPid: PlayerId, source: { pid: PlayerId; inst: CardInstance } | null): boolean {
-    if (opponentLifeDamageToVoid(state, victimPid)) return true
-    if (source === null || source.pid === victimPid) return false
-    return activeConstraints(state, source.pid, source.inst).some((c) => c.type === "lifeDamageToVoid")
+// ソウルコアは takeLifeCores の redirectedVoid でリザーブへ回る（trash はトラッシュへ置ける）
+export function lifeCoresRedirectDest(
+    state: GameState,
+    victimPid: PlayerId,
+    source: { pid: PlayerId; inst: CardInstance } | null,
+): "redirectedVoid" | "trash" | null {
+    const globalDest = opponentLifeDamageRedirectDest(state, victimPid)
+    if (globalDest === "redirectedVoid") return "redirectedVoid"
+    if (source !== null && source.pid !== victimPid && activeConstraints(state, source.pid, source.inst).some((c) => c.type === "lifeDamageToVoid")) {
+        return "redirectedVoid"
+    }
+    return globalDest
 }
 
 // 効果の発生源がスピリットのときだけ、lifeCoresRedirectToVoid の source にする

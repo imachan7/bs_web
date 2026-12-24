@@ -38,7 +38,8 @@ import { endBattleNow } from "../battleResolve"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
-import { toAttackPhase } from "../PhaseManager"
+import { endTurn, toAttackPhase } from "../PhaseManager"
+import { nextStep } from "../../../../shared/rules/stepOrder"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
@@ -1169,7 +1170,8 @@ const forceEndMainStepHandler: ActionHandler<"forceEndMainStep"> = (ctx, action)
     } else {
         log(state, `${sourceName}：${state.players[state.turnPlayer].name}のメインステップを終了させた。`)
     }
-    toAttackPhase(state)
+    if (nextStep(state) === "attack") toAttackPhase(state)
+    else endTurn(state)
 }
 
 // バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。

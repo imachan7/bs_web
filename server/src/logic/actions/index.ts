@@ -61,6 +61,7 @@ import fuuin from "../keywords/fuuin"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
 import accelUse from "../keywords/accelUse"
+import change from "../keywords/change"
 import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
 import ikkidachi from "../keywords/ikkidachi"
@@ -141,6 +142,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...keywordResolved,
     ...accel,
     ...accelUse,
+    ...change,
     ...keywordRepeat,
     ...onstage,
     ...ikkidachi,

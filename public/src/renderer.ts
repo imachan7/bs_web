@@ -1,7 +1,9 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { isWaiting } from "../../shared/rules/waiting"
+import { nextStep } from "../../shared/rules/stepOrder"
+import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
-import type { HandUsageOption } from "../../shared/rules/handUsage"
+import { hasUsableTrashAccel, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
 import { summonPayOffOptions } from "../../shared/summonPayOff"
@@ -16,7 +18,7 @@ import { holdDeferredStat, setDeferredStatsListener } from "./ui/deferredStats"
 import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
-import { OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, type ChoiceFilterUi } from "./ui/choiceList"
+import { isZoneCardsChoice, OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, zoneCardsForChoice, type ChoiceFilterUi } from "./ui/choiceList"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
@@ -864,18 +866,7 @@ export function render(view: GameView, ui: UiState): void {
     const turnInfo = $("turn-info")
     turnInfo.textContent = `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
     turnInfo.dataset.turn = myTurn ? "mine" : "opp"
-    document.querySelectorAll(".phase-step").forEach(el => {
-        el.classList.remove("active")
-        if ((el as HTMLElement).dataset.phase === view.phase) {
-            el.classList.add("active")
-        }
-    })
-    // 第2メインステップはアタックの後の専用チップで示す（phaseは"main"を使い回すため、
-    // activeだけをメインチップから第2メインチップへ付け替える）
-    if (view.secondMainStep) {
-        document.querySelector('.phase-step[data-phase="main"]')?.classList.remove("active")
-        document.querySelector('.phase-step[data-phase="second-main"]')?.classList.add("active")
-    }
+    renderPhaseBar(view)
 
     // フラッシュ状態の表示（ボーダーとパルス）
     const board = $("board")
@@ -907,7 +898,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // 「お互い、アタックステップは行えず」（ルナティックシール）。サーバーも同じ判定で弾く
     // 先攻1ターン目と第2メインステップにはアタックステップが無い
-    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && !view.extraMainStep && !view.secondMainStep && view.turn > 1)
+    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && nextStep(view) === "attack")
     // ターン終了ボタンは「必ずアタック」で拒否される間も disabled で出したままにし、
     // サーバーからの理由（validateEndTurn の戻り値そのまま）を近くに一言出す（#926）。
     // title 属性だけにしない（スマホには hover が無い）。
@@ -915,6 +906,8 @@ export function render(view: GameView, ui: UiState): void {
     const showEndTurn = myTurn && !view.battle && (view.phase === "main" || view.phase === "attack") && !pendingChoiceActive
     show("btn-end-turn", showEndTurn)
     const endTurnButton = $("btn-end-turn") as HTMLButtonElement
+    // 入れ替わりターンのアタックステップを終える操作は同じボタンを使い、名前だけ「メインへ」にする
+    endTurnButton.textContent = view.phase === "attack" && nextStep(view) === "main" ? "メインへ" : "ターン終了"
     endTurnButton.disabled = endTurnBlockedReason !== null
     // スマホでは理由をボタンの下に足さない（#930 レビュー。375×553 で下端が切れた）。
     // 短い理由を data 属性に入れ、表示は battle-mobile.css の :disabled::after が担う（(a) 案）。
@@ -1117,10 +1110,8 @@ export function render(view: GameView, ui: UiState): void {
             appendInlineSkip()
             show("choice-options", true)
         }
-    } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "trash" || myPendingChoice.cardZone === "tegamoto" || myPendingChoice.cardZone === "reveal" || myPendingChoice.cardZone === "deck")) {
-        const owner = view.players[myPendingChoice.cardOwner ?? view.you]
-        const zoneCards = myPendingChoice.cardZone === "tegamoto" ? owner.tegamoto : myPendingChoice.cardZone === "trash" ? owner.trashCards : myPendingChoice.cardZone === "reveal" ? (view.revealedCards?.cardIds ?? []) : null
-        renderZoneCardsChoice(choiceOptionsEl, myPendingChoice, zoneCards, makeInlineSkip(), (b, cardId) => appendTriggerOrderCard(b, { cardId }, view.you))
+    } else if (myPendingChoice && isZoneCardsChoice(myPendingChoice, view.you)) {
+        renderZoneCardsChoice(choiceOptionsEl, myPendingChoice, zoneCardsForChoice(view, myPendingChoice), makeInlineSkip(), (b, cardId) => appendTriggerOrderCard(b, { cardId }, view.you))
         show("choice-options", true)
     } else if (ui.extraDiscardPick?.optional === true) {
         renderHandPickBar(ui.extraDiscardPick.picked.length, ui.extraDiscardPick.count, choiceOptionsEl)
@@ -1562,7 +1553,7 @@ export function render(view: GameView, ui: UiState): void {
     // 自分のトラッシュのEXシンボル枚数（《継召》の素材）。黄色バッジでボタン右下に、色ごとの内訳も並べる
     const myTrashExCount = view.players[you].trashCards.filter((id) => master(id).symbolEx === true).length
     const trashBtn = $("btn-toggle-trash")
-    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0)
+    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, you))
     const exBadge = trashBtn.querySelector<HTMLDivElement>(".count-badge.ex-badge")
     if (myTrashExCount > 0) {
         const badge = exBadge ?? document.createElement("div")
@@ -1816,7 +1807,7 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
 // 同時誘発の解決順・カード選択の札：左にカードの絵、右にカード名（太字）とその効果の文
 function appendTriggerOrderCard(
     b: HTMLButtonElement,
-    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" },
+    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" | "field" },
     you: PlayerId,
 ): void {
     const card = master(src.cardId)

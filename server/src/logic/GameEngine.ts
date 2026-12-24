@@ -55,6 +55,7 @@ import {
     findBattler,
 } from "./GameState"
 import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
 import { destroyCombinedBrave, separateBravesCantCombine, swapImajinSlots } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
@@ -158,7 +159,6 @@ import {
     renjinObligation,
     blockerDesignateOffer,
     designatedBlockers,
-    validateUseHandAbility,
 } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
 import { effectActiveAtLevel } from "./EffectModules"
@@ -421,7 +421,7 @@ function dispatchAction(
             return error
         }
         case "useHandAbility":
-            return doUseHandAbility(state, pid, action.handIndex, action.effectId, passFlashPriority, action.paySources, action.paySoulCoreFromReserve)
+            return doUseHandAbility(state, pid, action.handIndex, action.effectId, passFlashPriority, action.paySources, action.paySoulCoreFromReserve, action.fromTrash)
         case "handSwapWithField":
             return doHandSwapWithField(state, pid, action.handIndex, action.effectId, passFlashPriority, action.targetInstanceId)
         case "kourin":
@@ -461,6 +461,7 @@ function dispatchAction(
             // 「お互い、アタックステップは行えず」
             if (isEndStepLocked(state, "attackStep")) return "効果により、アタックステップは行えません"
             if (state.extraMainStep) return "追加のメインステップの後は、アタックステップへ進めません"
+            if (nextStep(state) !== "attack") return "メインステップの後はアタックステップではありません"
             // 「相手のメインステップ終了時に使用できる」マジックの確認を挟む
             if (offerOpponentMainEndMagic(state, pid) === "suspended") return null
             toAttackPhase(state)
@@ -469,12 +470,14 @@ function dispatchAction(
         case "endTurn": {
             const error = validateEndTurn(state, pid)
             if (error) return error
-            // メインから直接ターン終了しても「相手のメインステップ終了時」は来る。使われたらアタックステップで止め、ターンプレイヤーへ返す。
+            // メインから直接ターン終了しても「相手のメインステップ終了時」は来る。
+            // 通常ターンで使われたらアタックステップで止め、入れ替わりターンではそのままリフレッシュ→エンドへ進む。
             // 第2メインステップと先攻1ターン目の終了はアタックステップへ繋がらないため確認しない
-            if (state.phase === "main" && !state.extraMainStep && state.secondMainStep !== true && state.turn !== 1 && !isEndStepLocked(state, "attackStep")) {
+            const afterMain = state.phase === "main" ? nextStep(state) : null
+            if (afterMain === "refresh" || (afterMain === "attack" && !isEndStepLocked(state, "attackStep"))) {
                 const offered = offerOpponentMainEndMagic(state, pid, true)
                 if (offered === "suspended") return null
-                if (offered === "used") {
+                if (offered === "used" && afterMain === "attack") {
                     toAttackPhase(state)
                     return null
                 }

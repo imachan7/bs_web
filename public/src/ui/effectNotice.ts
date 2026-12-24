@@ -1,5 +1,6 @@
 // 画面と同期する統一通知キュー（画面が正。古いステップの通知は出さず履歴にだけ残す）
 import type { GameEvent, GameView, Phase } from "../../../server/src/type"
+import { stepOrderIndex } from "../../../shared/rules/stepOrder"
 import { escapeHtml, master } from "../renderer"
 import { effectInlineHtml, effectSections } from "../effectText"
 
@@ -41,16 +42,6 @@ const MAX_DRAIN_INTERVAL_MS = 650
 const VISIBLE_MINE_MS = 6000
 const VISIBLE_OPP_MS = 9000
 
-const PHASE_ORDER: Record<Phase, number> = {
-    start: 0,
-    core: 1,
-    draw: 2,
-    refresh: 3,
-    main: 4,
-    attack: 5,
-    end: 6,
-}
-
 const PHASE_LABELS: Record<Phase, string> = {
     start: "スタート",
     core: "コア",
@@ -73,9 +64,7 @@ let lastTurn = 0
 let historyOpen = false
 
 function stepOrderOf(view: GameView, phaseOverride?: Phase): number {
-    const phase = phaseOverride ?? view.phase
-    if (phase === "main" && phaseOverride === undefined && (view.secondMainStep || view.extraMainStep)) return 5.5
-    return PHASE_ORDER[phase]
+    return stepOrderIndex(view, phaseOverride)
 }
 
 function phaseLabelOf(view: GameView, phaseOverride?: Phase): string {

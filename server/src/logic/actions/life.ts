@@ -1,6 +1,6 @@
 // ライフを減らすアクション（ライフを増やすのは placeCores の to:"life"）
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
@@ -30,7 +30,7 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
     const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
     const effectiveAllowed = cap !== undefined ? Math.min(allowed, cap) : allowed
     const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
-    const dest = lifeCoresRedirectToVoid(state, opp, spiritLifeSource(ctx.owner, ctx.srcType, ctx.self)) ? "redirectedVoid" : "reserve"
+    const dest = lifeCoresRedirectDest(state, opp, spiritLifeSource(ctx.owner, ctx.srcType, ctx.self)) ?? "reserve"
     const soulDecision = lifeSoulInclusionDecision(state, ctx.owner, opp, effectiveAllowed, dest, nextAction, ctx.self, sourceName, ctx.chosenOption)
     if (soulDecision === "asked") {
         finishHandLifeGuardThenPay(state, thenPay)
@@ -41,6 +41,9 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
     if (dest === "redirectedVoid") {
         if (soulTaken) target.reserve += 1
         log(state, `${sourceName}：${target.name}のライフのコア${moved}個を${soulTaken ? "ボイド（[ソウルコア]はリザーブ）" : "ボイド"}に置いた。`)
+    } else if (dest === "trash") {
+        target.trashCores += moved
+        log(state, `${sourceName}：${target.name}のライフのコア${moved}個をトラッシュに置いた。`)
     } else {
         target.reserve += moved
         log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)
