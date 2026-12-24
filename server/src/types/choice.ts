@@ -959,6 +959,7 @@ export type ResumeFrame =
           attackerSnapshot: CardInstance
           dealt: number
           lifeTriggers: boolean // 「ライフが減ったとき」系を発火するか（ライフ0で敗北が決まったときは発火しない）
+          loserPid?: PlayerId // ライフを減らされた側（省略時は defenderPid。BS42-092 の相手への振り替え時は attackerPid）
           // lifeDamageReplace の確認・解決の続き。ライフが lifeBefore より減っていれば置換が成立、減っていなければ通常のライフ減少をする
           // noLifeReduction＝ライフを動かさない置換（F12①）。実行したかは executed（確認の答え・非対話の解決が明示的に載せる）だけで見る
           settle?: { lifeBefore: number; noLifeReduction?: true; executed?: boolean }

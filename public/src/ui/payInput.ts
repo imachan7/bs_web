@@ -120,6 +120,7 @@ export function submitPaying(): void {
             ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
             placeSoulCoreFromReserve: pay.placeSoulCore === true,
             ...(pay.exReductionTrashIndices && pay.exReductionTrashIndices.length > 0 ? { exReductionTrashIndices: pay.exReductionTrashIndices } : {}),
+            ...(pay.extraDiscardHandIndices && pay.extraDiscardHandIndices.length > 0 ? { extraDiscardHandIndices: pay.extraDiscardHandIndices } : {}),
         })
         ui.paying = null
         return
@@ -188,6 +189,7 @@ export function submitPaying(): void {
         pay.mode,
         pay.preludeTargets?.filter((t) => t.instanceIds.length > 0),
         pay.extraDiscardHandIndices && pay.extraDiscardHandIndices.length > 0 ? pay.extraDiscardHandIndices : undefined,
+        pay.reserveOneCorePay === true ? true : undefined,
     )
     ui.paying = null
 }
@@ -200,6 +202,8 @@ export function changeAltPay(delta: number): void {
     const alt = payingAltPay(view, ui.paying)
     if (alt.kind === "mill") {
         ui.paying.millPay = ui.paying.millPay > 0 ? 0 : alt.max
+    } else if (alt.kind === "reserveOneCore") {
+        ui.paying.reserveOneCorePay = ui.paying.reserveOneCorePay !== true
     } else if (alt.kind === "handDiscard" && delta < 0) {
         ui.paying.discardHandIndices.pop()
     }

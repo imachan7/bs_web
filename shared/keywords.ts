@@ -118,6 +118,8 @@ export const KEYWORD_REGISTRY = {
     kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     // BS40（BS40-X01）。【覚醒】とは別枠（Q6443。KEYWORD_INCLUDES に入れない）。挙動は activated の pay(moveSoulCore)
     koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
+    // SD41-X01。挙動は triggered（onKourin）の moveCards（from:"trash", dest:"summon", pay:"free", picksOptional:true, picks: コスト0/1/3/6/9。Q16916）
+    koureijutsu: { label: "煌霊術", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュからコスト別に無償召喚", color: "#8A4FBF", style: "awaken" } },
     // 《煌臨》を持つ＝kind:"kourin" エントリを持つ（保持判定は level.ts の cardHasKourin。付与するカードは無く、付与しても重ねる手順は生まれない）
     kourin: { label: "煌臨", grant: "labelOnly" },
     // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
@@ -139,6 +141,8 @@ export const KEYWORD_REGISTRY = {
     meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
     // 保持は Lv 条件のみで判定し selfHasSoulCore を読まない（2026-12-14 ユーザー回答）
     mugenba: { label: "無限刃", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアの刃", color: "#D4A64A", style: "batto" } },
+    // SD40-X01。挙動は triggered（onAttack）の directAttack（battleOpponentLeftEffectId）＋battleWon（perBattleOpponentLeft。Q16896〜Q16899）
+    mugenEn: { label: "無限焔", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック撃破でライフ貫通＆回復", color: "#D9432F", style: "clash" } },
     // 挙動は pay のコスト lineUp＋keywords/myUnit.ts
     myUnit: { label: "マイユニット", grant: "labelOnly", labeled: true, vfx: { caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" } },
     // 起動効果（activated の attackInstead）に付ける

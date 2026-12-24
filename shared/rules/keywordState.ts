@@ -19,7 +19,7 @@ import { unknownCondition } from "../unknownCondition"
 import { countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
-import { timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
+import { canDiscardHand, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive } from "./effectStop"
 import { bravesOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
@@ -570,6 +570,7 @@ export function flashSummonFromHandConditionMet(
 ): boolean {
     const me = board.players[pid]
     if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
+    if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
     const c = e.condition
     if (c === undefined) return true
     if (c.ownLifeLostThisTurn && board.lifeLostThisTurn?.[pid] !== true) return false
@@ -596,7 +597,8 @@ export function activeFlashSummonFromHand(
     if (zoneSpiritEffectsDisabled(board, cardId)) return undefined
     for (const e of card(cardId).effects) {
         if (e.kind !== "flashSummonFromHand") continue
-        if ((e.from ?? "hand") !== zone) continue
+        const from = e.from ?? "hand"
+        if (from !== zone && !(from === "handOrTrash" && zone === "hand")) continue
         if (e.phaseTurn !== undefined) {
             if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) continue
         }

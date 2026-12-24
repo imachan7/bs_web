@@ -771,6 +771,12 @@ export type EffectDefTrigger =
                 timing: "withLifeCrush" // その効果のライフ減少と同時に解決する（ライフ減少が無い経路では公開ゾーンの移動直前に解決）
                 action: EffectAction
             }
+          | {
+                by: "anyDeckOpen" // お互いのどの効果でデッキからオープンされたときでも（F-SD2。SD40-004-1・SD40-X03-1。Q16887・Q16906）
+                timing: "immediate"
+                dest: "hand"
+                optional: true
+            }
       ))
     | {
           id: string

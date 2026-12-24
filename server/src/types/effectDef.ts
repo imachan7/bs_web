@@ -161,12 +161,13 @@ export type EffectDef =
     | {
           id: string
           kind: "flashSummonFromHand"
-          from?: "hand" | "tegamoto"
+          from?: "hand" | "tegamoto" | "handOrTrash" // "handOrTrash" は手札とトラッシュの両方からフラッシュ召喚できる（F-SD4。SD41-002）
           keyword?: Keyword
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: FlashSummonCondition
           payment: "free" // コストを支払わずに召喚する（余分コスト summonSurcharge は払う・上に置くコアは通常どおり。BS35-033・確定規則133行）
+          discardHandCost?: number // 自分の手札をこの枚数破棄することを召喚コストとする（手札から使うときは自身以外の枚数。F-SD4。SD41-002）
           then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name"

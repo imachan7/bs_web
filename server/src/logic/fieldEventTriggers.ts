@@ -178,6 +178,9 @@ export function claimGroupOnce(state: GameState, key: string | undefined): void 
     if (key !== undefined && state.destroyGroup && !state.destroyGroup.used.includes(key)) state.destroyGroup.used.push(key)
 }
 
+// 個体が場に出た（重ねた）ことを見る誘発
+const ARRIVAL_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "ownKourinStacked"])
+
 export function fireFieldEventTriggers(
     state: GameState,
     pid: PlayerId,
@@ -453,6 +456,9 @@ export function fireFieldEventTriggers(
                 const subjectId = selfOverride?.inst.instanceId ?? eventInfo?.pendingDestructionOf
                 if (selfTarget.instanceId !== subjectId) continue
             }
+            // 自分自身が召喚された／《煌臨》したときは発揮しない。すでに場にいるときに発揮する効果のため
+            // （Q6745・Q6960・CONFIRMED_RULES 2026-12-03）。「このスピリット自身が」と書かれた節は selfOnly／eventTargetIsSelf を持つ
+            if (ARRIVAL_EVENTS.has(event) && selfOverride?.inst.instanceId === inst.instanceId && effect.selfOnly !== true && effect.eventTargetIsSelf !== true) continue
             if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
             // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：exceptContinuous）。
             // fieldEvent は誘発なので止める。継続効果は止めない（isNonContinuousEntry）。
@@ -1394,7 +1400,7 @@ export function fireQueuedHandGained(state: GameState): void {
 }
 
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
-// 通常の配置（GameEngine.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
+// 通常の配置（setNexus.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
 // いずれからも呼ぶ。ネクサスを1つ置くたびに1回発火する（「配置されるたび」）
 export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId): void {
     if (state.winner) return
