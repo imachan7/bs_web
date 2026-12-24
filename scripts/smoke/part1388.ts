@@ -20,7 +20,7 @@ assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA
 // 構築済みデッキの商品を取り込んだら、そのまま選べるレシピ（data/constants.ts）も足す（2026-12-23 SD36 で忘れた）
 // 取り込み途中の SD は、商品の全カードと構成（商品ページの保存が要る。docs/design/KOURIN_ERA.md）が
 // 揃うまでレシピを作れないので、理由つきでここに書く。レシピが入ったら外す（残ると下で落ちる）
-const RECIPE_PENDING: string[] = ["SD40", "SD41"] // 段3 で取り込み中。レシピは Claude が足す
+const RECIPE_PENDING: string[] = ["SD40", "SD41", "SD42"] // 段3・4 で取り込み中。レシピは Claude が足す
 const recipeKeys = Object.keys(DECK_RECIPES)
 const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))
 const hasRecipe = (s: string) => recipeKeys.some((k) => k.startsWith(s.toLowerCase()))
