@@ -315,7 +315,7 @@ console.log("=== 047 ソフィア ===")
     s.players.p1.soulCore = { zone: "reserve" }
     s.players.p1.hand = ["BSC31-047", PRIV2]
     ok(act(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId }), "047-e1: コスト3以上に煌臨")
-    assert(host.cardId === "BSC31-047" && s.players.p1.soulCore?.zone === "trash", "047-e1: 重なりソウルコアはトラッシュ")
+    assert(host.cardId === "BSC31-047" && String(s.players.p1.soulCore?.zone) === "trash", "047-e1: 重なりソウルコアはトラッシュ")
     assert(hasCard(s, "p1", PRIV2), "047-e2: 詩姫コスト6以下を無償召喚できる")
     assert(!onField(s, "p2", opp) && s.players.p2.hand.includes(RED1), "047-e2: 召喚したコスト以下を手札へ戻す")
     const s2 = game("047-host-cost2", "attack")

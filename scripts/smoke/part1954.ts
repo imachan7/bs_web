@@ -268,7 +268,7 @@ console.log("=== 010 歌姫の覇王バンリ・ゼル ===")
     placeBurst(s, "p1", "BSC30-013")
     const reserveBefore = s.players.p2.reserve
     attack(s, "p1", me, "010 Lv3でアタック")
-    assert(s.players.p1.soulCore?.zone === "trash", "010-e2: ソウルコアをトラッシュへ")
+    assert(String(s.players.p1.soulCore?.zone) === "trash", "010-e2: ソウルコアをトラッシュへ")
     assert(s.players.p2.life === 4 && s.players.p2.reserve === reserveBefore + 1, `010-e2: Sバースト後に相手ライフのコアをリザーブへ（life=${s.players.p2.life} reserve=${s.players.p2.reserve}/${reserveBefore} burst=${s.players.p1.burst} field=${fieldCards(s, "p1")} flash=${s.isFlashTiming} pending=${s.pendingChoice?.prompt ?? "なし"}）`)
     const s2 = game("010-no-soul", "attack")
     const me2 = put(s2, "p1", "BSC31-010", 3)

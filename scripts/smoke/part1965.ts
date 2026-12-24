@@ -435,11 +435,10 @@ console.log("=== X04 フォーミュリア ===")
     const s = game("x04-direct", "attack")
     const me = put(s, "p1", "BSC31-X04", 1)
     const target = put(s, "p2", RED1, 1, true)
-    ok(act(s, "p1", { type: "attack", instanceId: me.instanceId, targetInstanceId: target.instanceId }), "X04-e1: 疲労状態を指定してアタック（Q12206）")
+    ok(act(s, "p1", { type: "attack", instanceId: me.instanceId, targetSpiritInstanceId: target.instanceId }), "X04-e1: 疲労状態を指定してアタック（Q12206）")
     closeFlash(s)
     assert(act(s, "p2", { type: "block", instanceId: target.instanceId }) !== null, "X04-e1: 疲労状態の指定先はブロックできない")
-    takeLifeAndResolve(s, "p2")
-    assert(s.players.p2.life === 3, "X04-e1: 指定アタックがライフに通る（シンボル2つ）")
+    assert(!onField(s, "p2", target) && s.players.p2.life === 5, "X04-e1: 指定した疲労スピリットとバトルして破壊する")
 }
 {
     const s = game("x04-life", "attack")
