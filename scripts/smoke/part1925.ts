@@ -333,6 +333,7 @@ console.log("=== 11. BS43-RV024 女帝ペンプレス（ペンタン扱い・開
     // e3: Lv2で手札/トラッシュのペンタン（RV22元4軽減3→コスト3化で実効0）がコスト3になる
     assert(zoneCardCostAs(s, "p1", getCard(RV22), "hand") === 3, "RV024-e3: 手札の郵便ペンタンがコスト3化")
     assert(zoneCardCostAs(s, "p1", getCard(RV22), "trash") === 3, "RV024-e3: トラッシュの郵便ペンタンもコスト3化")
+    assert(zoneCardCostAs(s, "p1", getCard(RV24), "hand") === 3 && zoneCardCostAs(s, "p1", getCard(RV24), "trash") === 3, "RV024-e3: 「ペンタン」として扱う2枚目の女帝ペンプレスもコスト3化")
     assert(effectiveCost(s, "p1", getCard(RV22)) === 0, "RV024-e3: 軽減3込みで実効コスト0")
     // Lv1では元コストのまま（RV22: 4-3=1）
     emp.cores = 1
