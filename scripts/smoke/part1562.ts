@@ -49,7 +49,7 @@ function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType
 
 // ボタン（クライアント）とサーバー検証が同じ答えかを見る
 function parity(s: GameState, inst: ReturnType<typeof createInstance>, effectId: string, expected: boolean, label: string): void {
-    const button = activatableAbility(viewFor(s, "p1"), "p1", viewFor(s, "p1").players.p1.field.spirits.find((x) => x.instanceId === inst.instanceId) ?? viewFor(s, "p1").players.p1.field.nexuses.find((x) => x.instanceId === inst.instanceId)!)
+    const button = activatableAbility(viewFor(s, { kind: "player", pid: "p1" }), "p1", viewFor(s, { kind: "player", pid: "p1" }).players.p1.field.spirits.find((x) => x.instanceId === inst.instanceId) ?? viewFor(s, { kind: "player", pid: "p1" }).players.p1.field.nexuses.find((x) => x.instanceId === inst.instanceId)!)
     const server = validateActivateAbility(s, "p1", inst.instanceId, effectId)
     assert((button?.effectId === effectId) === expected, `${label}：ボタンは${expected ? "出る" : "出ない"}`)
     assert((server === null) === expected, `${label}：サーバーは${expected ? "受理" : "拒否"}（${server ?? "受理"}）`)

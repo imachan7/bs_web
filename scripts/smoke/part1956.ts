@@ -241,7 +241,7 @@ console.log("=== 2. 【EXドライブ】の共通制約（枚数不足・Lv1・�
         sOrder.players.p1.excludedCards.length === 4 && sOrder.players.p1.excludedCards.includes(TRASH_IMMUNE),
         "デッキ上2枚＋トラッシュ2枚＝4枚がexcludedCardsに入る",
     )
-    const oppView = viewFor(sOrder, "p2")
+    const oppView = viewFor(sOrder, { kind: "player", pid: "p2" })
     assert(oppView.players.p1.excludedCards.length === 4, "除外されたカードは相手ビューからも確認できる（Q18058）")
 }
 

@@ -94,7 +94,7 @@ console.log("=== 1. 左右に神皇が合体中：相手は手札のマジック
         assert(handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, `${attackSide}: アタック宣言`)
 
         // 画面とサーバーの共通判定関数が禁止を返す（GameView 経由でも一致）
-        const viewP2 = viewFor(s, "p2")
+        const viewP2 = viewFor(s, { kind: "player", pid: "p2" })
         assert(handCardBanned(s, "p2", FLASH_MAGIC) !== null, `${attackSide}: サーバー側 handCardBanned が真`)
         assert(handCardBanned(viewP2, "p2", FLASH_MAGIC) !== null, `${attackSide}: 画面側(GameView) handCardBanned が真`)
 

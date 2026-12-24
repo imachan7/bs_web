@@ -28,14 +28,14 @@ for (const blues of [0, 1, 3]) {
     for (let i = 0; i < blues; i++) s.players.p1.field.spirits.push(createInstance(BLUE, s.turn, 1))
     refreshLevelAsOverrides(s)
     const want = blues === 0 ? 8 : 3 - blues
-    const need = payingStageNeeds(viewFor(s, "p1"), { ...pay })
+    const need = payingStageNeeds(viewFor(s, { kind: "player", pid: "p1" }), { ...pay })
     assert(need.cost === want, `手札から：画面のコストは${want}（実際: ${need.cost}）`)
     assert(need.cost === effectiveCost(s, "p1", getCard(MAXIMUS)), "サーバーの計算と同じ")
     s.players.p1.reserve = need.cost + need.place
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) === null, "画面の必要数ちょうどで召喚できる")
 
     s.players.p1.trashCards = [MAXIMUS]
-    const trash = payingStageNeeds(viewFor(s, "p1"), { ...pay, fromTrash: true })
+    const trash = payingStageNeeds(viewFor(s, { kind: "player", pid: "p1" }), { ...pay, fromTrash: true })
     assert(trash.cost === effectiveCost(s, "p1", getCard(MAXIMUS), false, [], false, false, false, "trash"), `トラッシュから：手札限定の効果は効かない（${trash.cost}）`)
 }
 

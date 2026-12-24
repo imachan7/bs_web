@@ -82,12 +82,12 @@ for (const [label, cardId] of [
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) === null, `${label}: 1回目使用後に召喚`)
 
     // 召喚後、まだこの発生源では0回なのでクライアントビュー・サーバーともに使用可能
-    const viewBefore = viewFor(s, "p1")
+    const viewBefore = viewFor(s, { kind: "player", pid: "p1" })
     assert(magicUseRestriction(viewBefore, "p1", getCard(DOUBLE_DRAW), "main", undefined, true) === null, `${label}: 画面判定も召喚後もう1回使える`)
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, `${label}: 召喚後にもう1回使える`)
 
     // その次の使用は画面ビュー・サーバーともに拒否
-    const viewAfter = viewFor(s, "p1")
+    const viewAfter = viewFor(s, { kind: "player", pid: "p1" })
     assert(magicUseRestriction(viewAfter, "p1", getCard(DOUBLE_DRAW), "main", undefined, true) !== null, `${label}: 画面判定で召喚後2回目は不可`)
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) !== null, `${label}: サーバー判定で召喚後2回目は拒否`)
 }
@@ -101,8 +101,8 @@ console.log("=== 2. 先に出ていれば1回だけ。相手も自分も別々�
     s.players.p2.hand = [POWER_AURA, POWER_AURA]
 
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "p1の1回目マジック成功")
-    assert(magicUseRestriction(viewFor(s, "p1"), "p1", getCard(POWER_AURA), "flash", undefined, true) !== null, "p1は画面判定で2回目不可")
-    assert(magicUseRestriction(viewFor(s, "p2"), "p2", getCard(POWER_AURA), "flash", undefined, true) === null, "p2はまだ0回なので画面判定で使用可能")
+    assert(magicUseRestriction(viewFor(s, { kind: "player", pid: "p1" }), "p1", getCard(POWER_AURA), "flash", undefined, true) !== null, "p1は画面判定で2回目不可")
+    assert(magicUseRestriction(viewFor(s, { kind: "player", pid: "p2" }), "p2", getCard(POWER_AURA), "flash", undefined, true) === null, "p2はまだ0回なので画面判定で使用可能")
 
     // アタックステップに入り、フラッシュでp2が1回使い、2回目で止まることを確認（p1も2回目は止まる）
     assert(handleAction(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
@@ -110,7 +110,7 @@ console.log("=== 2. 先に出ていれば1回だけ。相手も自分も別々�
     assert(handleAction(s, "p2", { type: "castMagic", handIndex: 0 }) === null, "p2の1回目フラッシュ成功")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) !== null, "p1はすでに1回使用済みなのでフラッシュ不可")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "p1パス")
-    assert(magicUseRestriction(viewFor(s, "p2"), "p2", getCard(POWER_AURA), "flash", undefined, true) !== null, "p2も1回使用後は画面判定で2回目不可")
+    assert(magicUseRestriction(viewFor(s, { kind: "player", pid: "p2" }), "p2", getCard(POWER_AURA), "flash", undefined, true) !== null, "p2も1回使用後は画面判定で2回目不可")
     assert(handleAction(s, "p2", { type: "castMagic", handIndex: 0 }) !== null, "p2の2回目フラッシュは拒否")
 }
 
@@ -122,12 +122,12 @@ console.log("=== 3. 2体目を後から出したとき（1体目の記録で止�
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "1体目の下で1回目マジック成功")
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) === null, "2体目のフォクシンを後から召喚")
 
-    assert(oncePerTurnMagicLimitReached(viewFor(s, "p1"), "p1", "magic"), "2体目が0回でも1体目の記録で画面判定も止まる")
+    assert(oncePerTurnMagicLimitReached(viewFor(s, { kind: "player", pid: "p1" }), "p1", "magic"), "2体目が0回でも1体目の記録で画面判定も止まる")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) !== null, "1体目の記録で2回目マジックは拒否される")
 
     // 1体目が場を離れると、残った2体目は0回なのでもう1回使え、その後止まる
     s.players.p1.field.spirits = s.players.p1.field.spirits.filter((x) => x.instanceId !== first.instanceId)
-    assert(!oncePerTurnMagicLimitReached(viewFor(s, "p1"), "p1", "magic"), "1体目が離れると2体目の記録(0回)により使用可能")
+    assert(!oncePerTurnMagicLimitReached(viewFor(s, { kind: "player", pid: "p1" }), "p1", "magic"), "1体目が離れると2体目の記録(0回)により使用可能")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "2体目の下で1回目マジック成功")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) !== null, "2体目の下での2回目マジックは拒否")
 }
@@ -184,7 +184,7 @@ console.log("=== 5. Q3030: 使っていないターンのバースト→同じ�
     assert(s.players.p1.burst === null && s.players.p1.life === 5, "絶甲氷盾のバースト効果が発揮した")
     assert(s.players.p1.reserve < reserveBefore + 1, "コストを支払ってフラッシュ効果まで発揮した")
     assert(s.turn === 3, "同じターン3のまま")
-    assert(oncePerTurnMagicLimitReached(viewFor(s, "p1"), "p1", "magic"), "Q3030: バースト＋フラッシュ後は画面判定でも別のマジック不可")
+    assert(oncePerTurnMagicLimitReached(viewFor(s, { kind: "player", pid: "p1" }), "p1", "magic"), "Q3030: バースト＋フラッシュ後は画面判定でも別のマジック不可")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) !== null, "Q3030: 同じターンに別のマジックは使用不可")
 }
 {
@@ -245,7 +245,7 @@ console.log("=== 7. 次のターンには0に戻る ===")
     s.phase = "main"
     s.players.p1.reserve = 20
     s.players.p1.hand = [DOUBLE_DRAW, DOUBLE_DRAW]
-    assert(magicUseRestriction(viewFor(s, "p1"), "p1", getCard(DOUBLE_DRAW), "main", undefined, true) === null, "次ターンは画面判定でも0に戻り使用可能")
+    assert(magicUseRestriction(viewFor(s, { kind: "player", pid: "p1" }), "p1", getCard(DOUBLE_DRAW), "main", undefined, true) === null, "次ターンは画面判定でも0に戻り使用可能")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "次ターンの1回目マジック成功")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) !== null, "次ターンの2回目マジックは再び拒否")
 }
@@ -255,9 +255,9 @@ console.log("=== 8. BSC30-005（alsoAccel:true, countsBurst:false）の画面・
     const s = game("bsc30-005-shared-view")
     put(s, "p2", NUE, 1)
     s.players.p1.hand = [DOUBLE_DRAW, RED_ACCEL_MAIN]
-    assert(handAccelUseDenial(viewFor(s, "p1"), "p1", getCard(RED_ACCEL_MAIN), "hand") === null, "使用前は画面判定でもアクセル可能")
+    assert(handAccelUseDenial(viewFor(s, { kind: "player", pid: "p1" }), "p1", getCard(RED_ACCEL_MAIN), "hand") === null, "使用前は画面判定でもアクセル可能")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "メインで1回目マジック使用")
-    assert(handAccelUseDenial(viewFor(s, "p1"), "p1", getCard(RED_ACCEL_MAIN), "hand") !== null, "使用後は画面判定でもアクセル不可")
+    assert(handAccelUseDenial(viewFor(s, { kind: "player", pid: "p1" }), "p1", getCard(RED_ACCEL_MAIN), "hand") !== null, "使用後は画面判定でもアクセル不可")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1957）")

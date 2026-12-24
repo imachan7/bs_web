@@ -57,7 +57,7 @@ console.log("=== 1. マジック：ソウルコアのみのスピリットから
     moveSoulCore(s.players.p1, { zone: "instance", instanceId: host.instanceId })
     s.players.p1.reserve = 1 // 通常コア1（ソウルコアは場）
     s.players.p1.hand = [MAGIC]
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     assert(v.costSpendable?.[host.instanceId] === 0, "通常コアの上限は0（ソウルコアのみ）")
     assert(soulCoreSelectableOn(v, paying(), host.instanceId), "画面でソウルコアが選べる")
     assert(costSpendableField(s, "p1") === 1, `払いに使える場のコアはソウルコア込みで1（実際: ${String(costSpendableField(s, "p1"))}）`)
@@ -75,7 +75,7 @@ console.log("=== 2. 召喚：同じ形でもソウルコアを選んで払える
     moveSoulCore(s.players.p1, { zone: "instance", instanceId: host.instanceId })
     s.players.p1.reserve = 2 // コスト2（赤シンボルで軽減1）＋維持1＝2を、ソウルコア1＋リザーブ1で賄う想定でも足りる数
     s.players.p1.hand = [TARGET]
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     assert(soulCoreSelectableOn(v, paying(), host.instanceId), "召喚の支払いでも画面でソウルコアが選べる")
     const err = act(s, "p1", { type: "summon", handIndex: 0, paySources: [{ instanceId: host.instanceId, count: 1, includeSoulCore: true }] })
     assert(err === null, `召喚コストにソウルコアを使える（実際: ${String(err)}）`)
@@ -92,7 +92,7 @@ console.log("=== 3. 下限あり：ソウルコアのみで下限に触れるな
     s.turnPlayer = "p2" // 天守閣の下限は相手のターン
     s.players.p1.reserve = 0
     s.players.p1.hand = [MAGIC]
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     assert(!soulCoreSelectableOn(v, paying(), host.instanceId), "下限で取り除けないソウルコアは画面で選べない")
     assert(validatePaySources(s, "p1", 1, [{ instanceId: host.instanceId, count: 1, includeSoulCore: true }]) !== null, "サーバーも同じ支払いを弾く")
     assert(costSpendableField(s, "p1") === 0, "払いに使える場のコアは0")
@@ -108,7 +108,7 @@ console.log("=== 4. 下限あり：通常コア＋ソウルコアの合計が下
     s.turnPlayer = "p2"
     s.players.p1.reserve = 0
     s.players.p1.hand = [MAGIC]
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     assert(soulCoreSelectableOn(v, paying(), host.instanceId), "割り当て0ならソウルコア1個は選べる")
     const assigned = paying()
     assigned.assigned = { [host.instanceId]: 1 }

@@ -38,11 +38,11 @@ console.log("=== 2. ステップ条件（soulCoreIn）がサーバー状態で�
     s.players.p1.soulCore = { zone: "life" }
     assert(stepConditionMet(s, "p1", inst, cond, undefined) === true, "ソウルコアがライフでは封印中条件が成立")
     // クライアントへ配信される視点（相手の手札 null・デッキは枚数だけ）でも同じ答えになる
-    const view = viewFor(s, "p2")
+    const view = viewFor(s, { kind: "player", pid: "p2" })
     assert(stepConditionMet(view, "p1", inst, cond, undefined) === true, "相手視点のGameViewでも封印中条件が成立")
     assert(stepConditionMet(view, "p1", inst, "handNotGreaterThanOpponent", undefined) === (s.players.p1.hand.length <= s.players.p2.hand.length), "手札枚数の条件もGameViewで判定できる")
     s.players.p2.deck = []
-    assert(stepConditionMet(viewFor(s, "p1"), "p1", inst, { opponentDeckNotEmpty: true }, undefined) === false, "相手デッキ0枚はGameViewのdeckCountで判定できる")
+    assert(stepConditionMet(viewFor(s, { kind: "player", pid: "p1" }), "p1", inst, { opponentDeckNotEmpty: true }, undefined) === false, "相手デッキ0枚はGameViewのdeckCountで判定できる")
 }
 
 console.log("=== 3. 合体条件の表示文言（左右・全軸） ===")
