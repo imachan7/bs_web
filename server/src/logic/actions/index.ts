@@ -81,8 +81,10 @@ import returnAllToDeckBottom from "./returnAllToDeckBottom"
 import moveCoresFromSpirit from "./moveCoresFromSpirit"
 import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
 import lifeTollResume from "./lifeTollResume"
+import voidCoreEffectRepeat from "../voidCoreEffectRepeat"
 
 const ACTION_HANDLERS: ActionRegistry = {
+    ...voidCoreEffectRepeat,
     ...lifeTollResume,
     ...battleFlow,
     ...consecutiveAttack,
