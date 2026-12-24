@@ -75,6 +75,9 @@ import type { Board } from "../../../../shared/board"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
+    if (action.side === "either") {
+        return state.players[owner].tegamoto.length + state.players[opponentOf(owner)].tegamoto.length >= action.count
+    }
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {

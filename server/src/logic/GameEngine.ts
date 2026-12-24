@@ -26,6 +26,7 @@ import { doHandSwapWithField } from "./handSwap"
 import { doKourin } from "./keywords/kourin"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
+import { proceedNormalSummonLifeToll } from "./lifeToll"
 import { doPlayerSummonAction } from "./playerSummon"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
@@ -662,18 +663,12 @@ export function doSummon(
     const cardId = player.hand[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
     const card = getCard(cardId)
+    const summonFrom = fromTegamoto === true ? "tegamoto" : "hand"
     // SD36-005：疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
-    // （宣言時点で聞き、答えを持ってこの操作をやり直す。入れ替え召喚は疲労の支払いが無いので聞かない）
     if (resumeAction !== undefined && substituteInstanceId === undefined && preludeResolution === undefined) {
-        const asked = askSummonConditionExhaustPick(
-            state,
-            pid,
-            card,
-            fromTegamoto === true ? "tegamoto" : "hand",
-            resumeAction,
-        )
-        if (asked) return null
+        if (askSummonConditionExhaustPick(state, pid, card, summonFrom, resumeAction)) return null
     }
+    if (!proceedNormalSummonLifeToll(state, pid, card, summonFrom, resumeAction, substituteInstanceId, preludeResolution)) return null
     const preludePrep =
         substituteInstanceId === undefined
             ? prepareSummonPreludeBeforeMove(state, pid, cardId, preludeTargets, resumeAction, preludeResolution)

@@ -1,5 +1,6 @@
 // 誘発の発火とマジックの解決（EffectModules.ts から分割。2026-08-10）
 import { bindEntry } from "./entryBinding"
+import { checkSummonEffectLifeToll } from "./lifeToll"
 import { levelStillMet } from "./levelRecheck"
 //
 // EffectModules.ts が4640行まで肥大化し、読み書き（とくにサブエージェントへの委譲）の
@@ -172,13 +173,30 @@ export function fireSummonTrigger(
     byBurst: boolean = summonedByBurst(state, owner),
     paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C。IfCond が読む）
     paidOriginalCost?: boolean, // 軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01。Q6084）
+    skipLifeToll = false,
 ): void {
     // globalConstraint "noSummonTriggerByCost"（BS08共鳴する音叉の塔）：コストが低いスピリットの
     // 『このスピリットの召喚時』効果は発揮されない
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、この封じにも掛からない（Q19757・Q19758）
-    if (!headingRewritesOn(state, owner, selfInstance).summonToAttack && noSummonTriggerByCost(state, selfInstance, owner)) {
+    const rewrites = headingRewritesOn(state, owner, selfInstance)
+    if (!rewrites.summonToAttack && noSummonTriggerByCost(state, selfInstance, owner)) {
         log(state, `${getCard(selfInstance.cardId).name}：召喚時効果は発揮されなかった。`)
         return
+    }
+    // globalConstraint "lifeToll"（gate:"summonEffect"：BS42-003・BS42-009）：
+    // 発揮できる『このスピリット/ブレイヴの召喚時』効果があるときだけ、ライフをボイドに置くか確認する
+    if (!skipLifeToll && !rewrites.summonToAttack && hasActiveOnSummonTrigger(state, owner, selfInstance, onlyEffectIds, byBurst)) {
+        const resumeAction: EffectAction = {
+            type: "summonEffectLifeTollResume",
+            instanceId: selfInstance.instanceId,
+            ...(byFushi ? { byFushi: true as const } : {}),
+            ...(onlyEffectIds !== undefined ? { onlyEffectIds } : {}),
+            ...(byBurst ? { byBurst: true as const } : {}),
+            ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
+            ...(paidOriginalCost ? { paidOriginalCost: true as const } : {}),
+        }
+        const gate = checkSummonEffectLifeToll(state, owner, selfInstance, false, resumeAction)
+        if (gate !== "proceed") return
     }
     // 召喚時効果の中で別のスピリットが召喚されたら積み重ねる。選択待ちで止まったら、handleAction の事後フックが内側から順に閉じる
     ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: currentLevel(selfInstance).level, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance) })
@@ -188,6 +206,31 @@ export function fireSummonTrigger(
         delete state.resolvingSummonTriggerPid
         finishSummonEffect(state)
     }
+}
+
+// 召喚された個体に発揮可能な『召喚時』効果があるか（lifeToll の確認を出すべきかの先読み）
+function hasActiveOnSummonTrigger(
+    state: GameState,
+    owner: PlayerId,
+    inst: CardInstance,
+    onlyEffectIds?: string[],
+    byBurst?: boolean,
+): boolean {
+    if (instEffectsSuppressed(inst) || instNonContinuousEffectsSuppressed(inst) || nexusEffectsStopped(state, owner, inst)) return false
+    const level = currentLevel(inst).level
+    const rewrites = headingRewritesOn(state, owner, inst)
+    const side = sideOf("onSummon", undefined)
+    const ownHit = getCard(inst.cardId).effects.some((effect) => {
+        if (effect.kind !== "triggered") return false
+        if (!firesAt(effect, "onSummon", side, rewrites)) return false
+        if (onlyEffectIds !== undefined && !onlyEffectIds.includes(effect.id)) return false
+        if (!entryActive(state, owner, inst, effect, level, inst)) return false
+        if (effect.burstSummonOnly && byBurst !== true) return false
+        if (effect.turn === "own" && owner !== state.turnPlayer) return false
+        if (effect.turn === "opponent" && owner === state.turnPlayer) return false
+        return true
+    })
+    return ownHit || (onlyEffectIds === undefined && hasGrantedSummonTrigger(state, owner, inst))
 }
 
 // 付与された『召喚時』（継続付与・この個体への一時付与）があるか。効果の中の召喚で、誘発しない件を列に積まないための先読み
