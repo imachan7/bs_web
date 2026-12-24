@@ -1,4 +1,5 @@
 // バックグラウンド常駐デーモンおよびスロット別ディスパッチ・完了待機の実行エンジン。
+import { execFileSync } from "node:child_process"
 import { appendFileSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { axNew, axRead, axSend, axStatus } from "./driver.mjs"
@@ -216,6 +217,26 @@ export async function dispatchPrompt(paths, {
     }
 }
 
+// Mac の画面がロックされている間は Gemini.app の窓が無く、操作できない。送らずに溜めておき、外れたら次の周期で送る
+// （2026-12-23：NEW_CHAT_TIMEOUT を30分繰り返して気づかなかった）
+export function screenLocked() {
+    if (process.env.BS_GEMINI_AX_MOCK) return process.env.BS_GEMINI_LOCK_MOCK === "1"
+    const out = execFileSync("/usr/sbin/ioreg", ["-n", "Root", "-d1", "-a"], { encoding: "utf8" })
+    return /ScreenIsLocked<\/key>\s*<true\/>/.test(out)
+}
+let heldByLock = false
+function holdWhileLocked(paths) {
+    const waiting = readdirSync(paths.workersDir).filter((w) => {
+        const q = join(paths.workersDir, w, "queue")
+        return existsSync(q) && readdirSync(q).some((n) => n.endsWith(".md"))
+    })
+    if (waiting.length === 0) return false
+    const locked = screenLocked()
+    if (locked !== heldByLock) logEvent(paths, "INFO", locked ? `画面がロックされているので送信を止める 待ち=${waiting.join(",")}` : "画面のロックが外れたので送信を再開する")
+    heldByLock = locked
+    return locked
+}
+
 // 各スロットの queue 先頭を1件ずつ処理する。処理中会話のスロットは飛ばし、別スロットは並列で先に送る。
 export async function processQueuesOnce(paths, options = {}) {
     ensureDirectories(paths)
@@ -223,6 +244,7 @@ export async function processQueuesOnce(paths, options = {}) {
     ingestIncomingMailFiles(paths)
 
     if (!existsSync(paths.workersDir)) return []
+    if (holdWhileLocked(paths)) return []
     const results = []
     for (const work of readdirSync(paths.workersDir).sort()) {
         const wDirs = ensureWorkerDirs(paths, work)

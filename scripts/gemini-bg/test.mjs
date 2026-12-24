@@ -165,6 +165,11 @@ try {
     writeFileSync(join(paths.toGeminiDir, "01-req-a.md"), "work: a / BS32 u01 の依頼です\n実装お願いします")
     writeFileSync(join(paths.toGeminiDir, "02-req-b.md"), "work: b / BS32 u02 の依頼です\n設計お願いします")
 
+    // 画面がロックされている間は送らずに溜め、外れたら同じ依頼を送る
+    process.env.BS_GEMINI_LOCK_MOCK = "1"
+    assert.deepEqual(await processQueuesOnce(paths), [])
+    delete process.env.BS_GEMINI_LOCK_MOCK
+
     const r1 = await processQueuesOnce(paths)
     assert.equal(r1.length, 2)
     assert.ok(r1.every((x) => x.ok && x.action === "new"))

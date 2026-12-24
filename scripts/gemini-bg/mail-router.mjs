@@ -192,7 +192,8 @@ export function decideConversationAction({ parsed, slotState, liveConversationsB
     if (!existingId) {
         return { action: "new", reason: "スロットに紐付く会話がまだ無い" }
     }
-    if (liveConversationsById && !liveConversationsById.has(existingId)) {
+    // 1件も読めないときは、サイドバーが閉じているだけ（2026-12-23）。消えたと決めず、一覧を開いてから探す送信側に任せる
+    if (liveConversationsById && liveConversationsById.size > 0 && !liveConversationsById.has(existingId)) {
         // 続きの連絡を黙って新しいチャットへ送ると、前後の話が無いまま届く（2026-12-16 a・c で発生）。
         // 新しいチャットにしたいときは送る側が --new を付ける
         return { action: "missing", reason: `前回の会話 ${existingId} がサイドバーに見つからない（新しいチャットにするなら --new で依頼の全文を送る）` }

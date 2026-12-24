@@ -604,6 +604,19 @@ static BOOL openConversationById(AXUIElementRef axApp, NSString *convId) {
     return YES;
 }
 
+// 「使用量上限」の設定の窓が前に出ていると、先頭の窓をチャットとして扱えず NEW_CHAT_TIMEOUT を繰り返す
+// （2026-12-23・24。15分止まった）。操作の前に閉じる。閉じるのはこの題の窓だけ
+static void closeUsageLimitWindow(AXUIElementRef axApp) {
+    NSArray *wins = axAttr(axApp, kAXWindowsAttribute);
+    for (id w in wins) {
+        NSString *title = axStr((__bridge AXUIElementRef)w, kAXTitleAttribute);
+        if (![title isEqualToString:@"使用量上限"]) continue;
+        id button = axAttr((__bridge AXUIElementRef)w, kAXCloseButtonAttribute);
+        if (button) AXUIElementPerformAction((__bridge AXUIElementRef)button, kAXPressAction);
+        [NSThread sleepForTimeInterval:0.3];
+    }
+}
+
 int main(int argc, const char * argv[]) {
     @autoreleasepool {
         if (!AXIsProcessTrusted()) {
@@ -663,6 +676,7 @@ int main(int argc, const char * argv[]) {
         NSRunningApplication *app = ensureGeminiRunning(YES);
         if (!app) failWith(@"GEMINI_NOT_RUNNING", @"Gemini.app を起動できませんでした", YES, 1);
         AXUIElementRef axApp = AXUIElementCreateApplication(app.processIdentifier);
+        closeUsageLimitWindow(axApp);
         id winObj = ensureMainWindow(axApp, frontBefore);
         if (!winObj) {
             CFRelease(axApp);
