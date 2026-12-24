@@ -40,13 +40,28 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1。bothSides・side は 3b で動かす
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword?: Keyword // ラベル参照用（【煌空蝉】等）
           levels: number[] | null
           turn?: "own" | "opponent"
           phase?: Phase
           sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
           includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
-          to: "self" | "chosenOwn" | "side" | "summoned"
+          to: "self" | "chosenOwn" | "side"
+          requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
+          optional?: true
+      }
+    | {
+          id: string
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword?: Keyword // ラベル参照用（【煌空蝉】等）
+          levels: number[] | null
+          turn?: "own" | "opponent"
+          phase?: Phase
+          sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
+          includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
+          to: "summoned"
+          summonFrom: "hand" | "kourinOrigin" // 召喚元の場（手札＝【影武者】、煌臨元＝【煌空蝉】）
           requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
           optional?: true
       }
@@ -1508,4 +1523,13 @@ export type EffectDefContinuous =
           id: string
           kind: "alsoRefreshAtOpponentRefreshStep" // 『相手のリフレッシュステップ』自分もリフレッシュステップを行う（BS25-033-3）。トラッシュのコアのリザーブ戻しと全回復を行うが、『自分のリフレッシュステップ』に書かれた効果は発揮しない（Q4794）
           levels: number[] | null
+      }
+    | {
+          id: string
+          kind: "coreCap" // 対象スピリット上のコア個数上限（【虚空域】BS43-X02。Q7025〜Q7026・Q7032・Q30234）。settleRuleProcessing で超過分を持ち主のリザーブへ戻す
+          keyword?: Keyword
+          levels: number[] | null
+          side: "opponent"
+          filter: ResolvedTargetFilter
+          max: number
       }

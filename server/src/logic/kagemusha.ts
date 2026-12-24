@@ -1,13 +1,18 @@
-// 【影武者】（targetRedirect to:"summoned"）の手札候補収集・確認・複数枚提示と順番決定・召喚再開（BS32 u07・N2）
-// docs/design/TARGET_REDIRECT.md §1・Q955〜Q968
+// 【影武者】・【煌空蝉】（targetRedirect to:"summoned"）の候補収集・確認・召喚再開（BS32 u07・N2／BS43 u14c）
+// docs/design/TARGET_REDIRECT.md §1・Q955〜Q968／BS43_PARTS.md §7.3・Q7035〜Q7042
 import type { CardInstance, CardType, EffectAction, GameState, KagemushaResume, PendingChoice, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../type"
 import { currentLevel, effectSourceTypeMatches, effectSources, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { summonMinCores } from "../../../shared/rules/summonLevelCost"
+import { braveCombineCandidates } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
-import type { ActionCtx } from "./actions/types"
+import type { ActionCtx, ActionHandler } from "./actions/types"
 import { findBattler, findInstanceAnywhere, getCard, log, pushResumeFrames, setWaitingEvent, suspend } from "./GameState"
 import { resolveAction } from "./EffectModules"
-import { summonFromHandFreeCandidateMatches } from "./summon"
+import { summonFreeFromKourinOrigin, summonFromHandFreeCandidateMatches } from "./summon"
+import { summonDenial } from "./summonGate"
+import { canPayFreeSummonSurcharge } from "./summonSurcharge"
+import { resolveAskedBraveCombineChoice } from "./braveCombineChoice"
 import { newRecordScope } from "./record"
 import { exhaustDenial } from "./exhaustGate"
 import { exhaustNexus } from "./state/exhaust"
@@ -16,14 +21,66 @@ export type RedirectEffect = Extract<NonNullable<ReturnType<typeof getCard>["eff
 type RelaxEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "kagemushaIncludesRelax" }>
 type FreeByExhaustEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "kagemushaFreeByExhaust" }>
 export interface FieldRedirectOffer { source: CardInstance; effect: RedirectEffect; options: string[] }
+export interface KourinOriginRedirectOffer {
+    source: CardInstance
+    effect: Extract<RedirectEffect, { to: "summoned" }>
+    origins: { cardId: string; originIndex: number }[]
+}
 
 const DUMMY_PAY_SUMMON = { type: "summon" as const, from: "hand" as const, payCost: true as const, summonedBy: "kagemusha" }
 const DUMMY_FREE_SUMMON = { type: "summon" as const, from: "hand" as const, summonedBy: "kagemusha" }
 const NORMAL_PAY_LABEL = "通常どおりコストを支払って召喚する"
 
-// カードが持つ【影武者】（to:"summoned" の targetRedirect）エントリを返す
+// カードが持つ手札の【影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
 export function kagemushaEffectOf(cardId: string): RedirectEffect | undefined {
-    return getCard(cardId).effects.find((e): e is RedirectEffect => e.kind === "targetRedirect" && e.to === "summoned")
+    return getCard(cardId).effects.find((e): e is RedirectEffect => e.kind === "targetRedirect" && e.to === "summoned" && e.summonFrom === "hand")
+}
+
+function canSummonKourinOriginRedirect(state: GameState, holder: PlayerId, cardId: string): boolean {
+    const card = getCard(cardId)
+    if (card.type !== "spirit" && card.type !== "ultimate" && card.type !== "brave") return false
+    if (summonDenial(state, { pid: holder, cardId, from: "kourinOrigin", cause: "effect" }) !== null) return false
+    if (card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 && canPayFreeSummonSurcharge(state, holder, card, 0)) {
+        return true
+    }
+    return canPayFreeSummonSurcharge(state, holder, card, summonMinCores(state, holder, card))
+}
+
+// 場の【煌空蝉】（to:"summoned", summonFrom:"kourinOrigin"）で召喚できる煌臨元カード候補を収集する（BS43_PARTS.md §7.3）
+export function kourinOriginRedirectCandidates(
+    state: GameState,
+    holder: PlayerId,
+    srcType: CardType | undefined,
+    ids: string[],
+    srcExtraTypes?: CardType[],
+): KourinOriginRedirectOffer[] {
+    const spirits = state.players[holder].field.spirits
+    const out: KourinOriginRedirectOffer[] = []
+    for (const source of effectSources(state, holder)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "targetRedirect" || effect.to !== "summoned" || effect.summonFrom !== "kourinOrigin") continue
+            if (!entryActive(state, holder, source, effect, level)) continue
+            if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (!effectSourceTypeMatches(effect.sourceTypes as never, srcType, srcExtraTypes)) continue
+            const inc = effect.includes
+            if (inc === "bothSides") continue
+            const involved =
+                inc === "self"
+                    ? ids.includes(source.instanceId)
+                    : spirits.some((s) => ids.includes(s.instanceId) && (inc === "own" || matchesTarget(state, holder, s, inc.filter as unknown as ResolvedTargetFilter)))
+            if (!involved) continue
+            const rawOrigins = source.kourinOrigins ?? []
+            const origins: { cardId: string; originIndex: number }[] = []
+            for (let i = 0; i < rawOrigins.length; i++) {
+                const cardId = rawOrigins[i]!
+                if (canSummonKourinOriginRedirect(state, holder, cardId)) origins.push({ cardId, originIndex: i })
+            }
+            if (origins.length > 0) out.push({ source, effect, origins })
+        }
+    }
+    return out
 }
 
 // 場の有効な kagemushaIncludesRelax（BS32-X04：系統「主君」/「家臣」ならソウルコアなしでも【影武者】可）
@@ -145,7 +202,37 @@ function fieldOptionsFrom(state: GameState, holder: PlayerId, fieldOffers: Field
     return out
 }
 
-// 場の付け替えと手札の【影武者】を1回の確認にまとめて並べる（TARGET_REDIRECT.md §1：1つの指定で付け替えは1回）。
+function kourinOptionsFrom(
+    kourinOffers: KourinOriginRedirectOffer[],
+): NonNullable<KagemushaResume["kourinOptions"]> {
+    const out: NonNullable<KagemushaResume["kourinOptions"]> = []
+    const usedLabels = new Set<string>()
+    for (const offer of kourinOffers) {
+        const seenCardIds = new Set<string>()
+        for (const o of offer.origins) {
+            if (seenCardIds.has(o.cardId)) continue
+            seenCardIds.add(o.cardId)
+            const name = getCard(o.cardId).name
+            let label = `【煌空蝉】${name}を召喚する`
+            if (usedLabels.has(label)) {
+                let n = 2
+                while (usedLabels.has(`【煌空蝉】${name}(${n})を召喚する`)) n++
+                label = `【煌空蝉】${name}(${n})を召喚する`
+            }
+            usedLabels.add(label)
+            out.push({
+                label,
+                sourceInstanceId: offer.source.instanceId,
+                effectId: offer.effect.id,
+                cardId: o.cardId,
+                originIndex: o.originIndex,
+            })
+        }
+    }
+    return out
+}
+
+// 場の付け替えと手札の【影武者】・場の【煌空蝉】を1回の確認にまとめて並べる（TARGET_REDIRECT.md §1：1つの指定で付け替えは1回）。
 // 確認は持ち主にだけ出し、相手の画面には手札や影武者の存在を見せない（GameState.maskPendingChoiceForOpponent）
 export function askRedirectOrKagemusha(
     ctx: ActionCtx,
@@ -153,11 +240,13 @@ export function askRedirectOrKagemusha(
     ids: string[],
     fieldOffers: FieldRedirectOffer[],
     handCardIds: string[],
+    kourinOffers: KourinOriginRedirectOffer[] = [],
 ): void {
     const { state, owner, self } = ctx
     const holder = owner === "p1" ? "p2" : "p1"
     const fieldOptions = fieldOptionsFrom(state, holder, fieldOffers)
     const handOptions = uniqueHandOptions(handCardIds, "を召喚する")
+    const kourinOptions = kourinOptionsFrom(kourinOffers)
     const cur = state.currentEffectSource
     const info: KagemushaResume = {
         holder,
@@ -167,7 +256,8 @@ export function askRedirectOrKagemusha(
         action,
         stage: "choose",
         ...(fieldOptions.length > 0 ? { fieldOptions } : {}),
-        handOptions,
+        ...(handOptions.length > 0 ? { handOptions } : {}),
+        ...(kourinOptions.length > 0 ? { kourinOptions } : {}),
         presented: [],
         ...(cur?.effectId !== undefined ? { effectId: cur.effectId } : {}),
         ...(cur?.burst === true && cur.cardId !== undefined ? { burst: { pid: cur.pid, cardId: cur.cardId } } : {}),
@@ -186,15 +276,17 @@ export function askRedirectOrKagemusha(
         ...(state.waitingEvent !== undefined ? { waitingEvent: state.waitingEvent } : {}),
     }
     const prompt =
-        fieldOptions.length > 0
-            ? `${ctx.sourceName}：対象の付け替えまたは【影武者】を使いますか？`
-            : `${ctx.sourceName}：【影武者】で手札のスピリットを召喚しますか？`
+        fieldOptions.length === 0 && handOptions.length === 0 && kourinOptions.length > 0
+            ? `${ctx.sourceName}：【煌空蝉】で煌臨元カードを召喚しますか？`
+            : fieldOptions.length === 0 && kourinOptions.length === 0
+              ? `${ctx.sourceName}：【影武者】で手札のスピリットを召喚しますか？`
+              : `${ctx.sourceName}：対象の付け替え${handOptions.length > 0 ? "または【影武者】" : ""}${kourinOptions.length > 0 ? "・【煌空蝉】" : ""}を使いますか？`
     suspend(state, {
         pid: holder,
         kind: "option",
         prompt,
         candidates: [],
-        options: [...fieldOptions.map((o) => o.label), ...handOptions.map((o) => o.label)],
+        options: [...fieldOptions.map((o) => o.label), ...handOptions.map((o) => o.label), ...kourinOptions.map((o) => o.label)],
         optional: true,
         resolveOnSkip: true,
         skipLabel: fieldOptions.length > 0 ? "付け替えない" : "使わない",
@@ -350,6 +442,11 @@ export function resolveKagemushaChoice(state: GameState, pending: PendingChoice,
             reenterOriginal(state, info, fieldPick.instanceId)
             return null
         }
+        const kourinPick = info.kourinOptions?.find((o) => o.label === option)
+        if (kourinPick) {
+            launchKourinOriginRedirectSummon(state, info, kourinPick)
+            return null
+        }
         const handPick = info.handOptions?.find((o) => o.label === option)
         if (!handPick) return "選択できない候補です"
         askAddMoreOrOrder(state, info, [handPick.cardId])
@@ -450,13 +547,95 @@ function launchKagemushaSummon(
     else delete state.resumeEffectId
 }
 
-// 再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】を1枚ずつ召喚し、最後に元の効果へ再入する
+function launchKourinOriginRedirectSummon(
+    state: GameState,
+    info: KagemushaResume,
+    pick: NonNullable<KagemushaResume["kourinOptions"]>[number],
+): void {
+    const srcInst = findBattler(state.players[info.holder], pick.sourceInstanceId)
+    const srcEff = srcInst
+        ? getCard(srcInst.cardId).effects.find((e) => e.kind === "targetRedirect" && e.id === pick.effectId)
+        : undefined
+    if (srcEff) noteCoverage(srcEff, "targetRedirect")
+    const sourceName = srcInst ? `${getCard(srcInst.cardId).name}の【煌空蝉】` : "【煌空蝉】"
+    const beforeSpiritIds = state.players[info.holder].field.spirits.map((s) => s.instanceId)
+    // 続きのフレームを先に積むことで、召喚の派生（召喚時効果等）が元の効果の解決後に回る（Q7039・Q7040）
+    const nextFrame: Extract<ResumeFrame, { kind: "kagemushaStep" }> = {
+        ...toStepFrame(info, []),
+        beforeSpiritIds,
+        kourinSource: { instanceId: pick.sourceInstanceId, effectId: pick.effectId },
+    }
+    pushResumeFrames(state, [nextFrame])
+    const prevEffectId = state.resumeEffectId
+    if (info.effectId !== undefined) state.resumeEffectId = info.effectId
+    resolveAction(
+        state,
+        info.holder,
+        srcInst ?? null,
+        {
+            type: "kourinOriginRedirectSummonInternal",
+            sourceInstanceId: pick.sourceInstanceId,
+            cardId: pick.cardId,
+            originIndex: pick.originIndex,
+            sourceName,
+        },
+        undefined,
+        srcInst ? getCard(srcInst.cardId).colors : getCard(pick.cardId).colors,
+        "spirit",
+        undefined,
+        undefined,
+        srcInst?.cardId ?? pick.cardId,
+    )
+    if (prevEffectId !== undefined) state.resumeEffectId = prevEffectId
+    else delete state.resumeEffectId
+}
+
+export const kourinOriginRedirectSummonInternalHandler: ActionHandler<"kourinOriginRedirectSummonInternal"> = (ctx, action) => {
+    const { state, owner } = ctx
+    const braveChoice =
+        action.braveChoice === "asked"
+            ? resolveAskedBraveCombineChoice(state, owner, action.cardId, ctx.targetInstanceId)
+            : action.braveChoice
+    summonFreeFromKourinOrigin(
+        state,
+        owner,
+        action.sourceName,
+        action.sourceInstanceId,
+        action.cardId,
+        {
+            ...(braveChoice !== undefined ? { braveChoice } : {}),
+            ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
+            ...(action.placeSoulCore ? { placeSoulCore: true as const } : {}),
+            originIndex: action.originIndex,
+        },
+        (progress) => ({
+            type: "kourinOriginRedirectSummonInternal",
+            sourceInstanceId: action.sourceInstanceId,
+            cardId: action.cardId,
+            originIndex: action.originIndex,
+            sourceName: action.sourceName,
+            ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
+        }),
+    )
+}
+
+// 再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】または【煌空蝉】を召喚し、最後に元の効果へ再入する
 export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, { kind: "kagemushaStep" }>): void {
     let currentTargetId = frame.currentTargetId
     if (frame.beforeSpiritIds !== undefined) {
         const before = new Set(frame.beforeSpiritIds)
         const summoned = state.players[frame.holder].field.spirits.find((s) => !before.has(s.instanceId))
-        if (summoned) {
+        if (frame.kourinSource !== undefined) {
+            // Q7036・Q7038：召喚先がスピリット（ブレイヴのスピリット状態を含む）であり、
+            // かつ発生源が召喚後も場にいてその効果（Lv2以上）を維持しているときだけ対象を変更する
+            const srcInst = state.players[frame.holder].field.spirits.find((s) => s.instanceId === frame.kourinSource!.instanceId)
+            const srcEff = srcInst
+                ? getCard(srcInst.cardId).effects.find((e): e is RedirectEffect => e.kind === "targetRedirect" && e.id === frame.kourinSource!.effectId)
+                : undefined
+            if (summoned && srcInst && srcEff && entryActive(state, frame.holder, srcInst, srcEff, currentLevel(srcInst).level)) {
+                currentTargetId = summoned.instanceId
+            }
+        } else if (summoned) {
             currentTargetId = summoned.instanceId
             const eff = kagemushaEffectOf(summoned.cardId)
             if (eff) noteCoverage(eff, "targetRedirect")
@@ -539,7 +718,7 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
     if (currentTargetId !== undefined) {
         const targetSpirit = findBattler(state.players[frame.holder], currentTargetId)
         if (targetSpirit) {
-            log(state, `${getCard(targetSpirit.cardId).name}に効果の対象を変更した（【影武者】）。`)
+            log(state, `${getCard(targetSpirit.cardId).name}に効果の対象を変更した（${frame.kourinSource !== undefined ? "【煌空蝉】" : "【影武者】"}）。`)
         }
     }
     const info: KagemushaResume = {
