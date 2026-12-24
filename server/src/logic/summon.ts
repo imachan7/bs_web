@@ -1365,8 +1365,8 @@ export function summonFreeFromKourinOrigin(
         origins.splice(idx, 1)
         if (origins.length === 0) delete host.kourinOrigins
     } else {
-        const trashIdx = player.trashCards.lastIndexOf(cardId)
-        player.trashCards.splice(trashIdx, 1)
+        // 召喚はトラッシュへ移る前から始まっているので、トラッシュで効果を受けない保護は掛からない
+        takeFromTrash(state, owner, player.trashCards.lastIndexOf(cardId), "rule")
     }
     refreshLevelAsOverrides(state)
     const paid = payFreeSummonSurchargeKeeping(state, owner, card, false, maintain - (progress.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player) ? 1 : 0))
