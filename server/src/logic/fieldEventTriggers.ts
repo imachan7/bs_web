@@ -1394,7 +1394,7 @@ export function fireQueuedHandGained(state: GameState): void {
 }
 
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
-// 通常の配置（GameEngine.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
+// 通常の配置（setNexus.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
 // いずれからも呼ぶ。ネクサスを1つ置くたびに1回発火する（「配置されるたび」）
 export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId): void {
     if (state.winner) return

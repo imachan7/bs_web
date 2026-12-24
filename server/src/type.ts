@@ -472,6 +472,9 @@ export type PlayerRuleDef =
     | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
     | { type: "noBurstSetForPid" } // このプレイヤーはバーストを新たにセットできない（F11。BS40-CP03。セット済みのバーストはそのまま。Q6482。判定は shared/rules/setBurst.ts と setBurstFromHand ハンドラ）
     | { type: "noFuuinForPid" } // このプレイヤーは《封印》できない（F33。BS40-XX02。期間はゲーム中＝timedEffect duration:"game"。今ライフにある[ソウルコア]はそのまま。Q6462。判定は logic/keywords/fuuinGate.ts の fuuinDenial 1か所）
+    | { type: "redirectAttackLifeDamageToOpponent"; attackerBraveSymbols: number } // このプレイヤーが、シンボル数が attackerBraveSymbols 個のブレイヴと合体している相手のスピリットのアタックによってライフを減らすとき、自分のライフを減らすかわりに相手のライフを減らす（F-Wh2。BS42-092）
+    | { type: "nexusDeployByReserveOneCoreForPid" } // このターンの間、自分の手札のネクサスカードをメインステップの配置で、自分のリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できる（F-B5。BS42-095。Q25551〜Q25553）
+    | { type: "spiritEffectLifeLossBonusForPid"; amount: number } // このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +amount 個する（F-R8。BS42-CP01-3）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

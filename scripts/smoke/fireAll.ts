@@ -2632,7 +2632,7 @@ for (const card of targets) {
                         const opener =
                             "keyword" in e
                                 ? findOpener(e.keyword, e.sameTeam === true)
-                                : "keywordLabelContains" in e
+                                : "keywordLabelContains" in e || "by" in e
                                   ? findOpener("hogeki", false)
                                   : (() => {
                                         const c = CARDS.find((x) => x.name === e.sourceName)

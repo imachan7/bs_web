@@ -49,6 +49,7 @@ import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates
 import {
     canCastMagicBySoulCoreOnly,
     canPayNexusCostByMill,
+    canPayNexusCostByReserveOneCore,
     canPaySummonCostByHandDiscard,
     effectiveCost,
     exTrashReductionCandidateIndices,
@@ -485,7 +486,9 @@ export function validateSummon(
             return "1コスト以上支払わなければ召喚できません"
         }
     }
-    const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices)
+    const flashEntryForDiscard = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, flashZone) : undefined
+    const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
+    const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     if ("error" in extraPlan) return extraPlan.error
     // レベル指定時はそのレベルのコア数を置く（省略時はLv1）。
     // ダイレクトブレイヴは合体状態のLv1が0コアなので、置くコアの検証も要らない（§5.3）
@@ -648,6 +651,7 @@ export function validateSetNexus(
     paySoulCoreFromReserve?: boolean,
     placeSoulCoreFromReserve?: boolean,
     cores?: number,
+    reserveOneCorePay?: boolean,
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
@@ -665,6 +669,14 @@ export function validateSetNexus(
     const placeError = validateSummonLevel(card, level) ?? validateSummonCores(state, pid, card, cores)
     if (placeError) return placeError
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
+    // BS42-095 トランプオブパイレーツ：リザーブのコア1個をトラッシュに置くことでコストを支払わずに配置
+    if (reserveOneCorePay === true) {
+        if (!canPayNexusCostByReserveOneCore(state, pid)) return "リザーブのコア1個でコストを支払わずに配置できる効果がありません"
+        if (millPay !== undefined && millPay > 0) return "デッキ破棄による支払いとは併用できません"
+        if (player.reserve < 1) return "リザーブにコアがありません"
+        const fieldAssigned = (paySources ?? []).reduce((s, p) => s + p.count, 0)
+        if (fieldAssigned > maintain) return "コスト分のコア1個はリザーブからトラッシュに置く必要があります"
+    }
     // 配置コストを「コスト1につきデッキ1枚破棄」で払える（置くコアは不可）。
     // **コア払いとの併用はできない**ので、配置の時点でどちらか一方に決める（millPay は 0 か実効コスト）
     if (millPay !== undefined && millPay > 0 && !canPayNexusCostByMill(state, pid)) {
@@ -674,7 +686,7 @@ export function validateSetNexus(
         return `配置コストはコアとデッキ破棄のどちらか一方で支払います（デッキで払うなら${cost}枚）`
     }
     if (millPay !== undefined && millPay > player.deck.length) return "デッキの残り枚数が足りません"
-    const millPaid = nexusMillPayAmount(state, pid, cost, maintain, paySources, millPay)
+    const millPaid = reserveOneCorePay === true ? 0 : nexusMillPayAmount(state, pid, cost, maintain, paySources, millPay)
     // [ソウルコア]の使い方の排他と維持コアとして置けるか（2026-10-06）
     if (paySoulCoreFromReserve === true && placeSoulCoreFromReserve === true) {
         return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
@@ -687,10 +699,11 @@ export function validateSetNexus(
         return "このネクサスはコアを置かないため[ソウルコア]を維持コアにできません"
     }
     // フィールドのコアはコストにも「置くコア」にも充当できる（need = cost + maintain）
-    const payError = validatePaySources(state, pid, cost + maintain - millPaid, paySources, paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const costNeed = reserveOneCorePay === true ? 1 : cost - millPaid
+    const payError = validatePaySources(state, pid, costNeed + maintain, paySources, paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
     if (payError) {
         const label = millPaid > 0 ? "置くコア" : "コスト+置くコア"
-        return payError === "コアが足りません" ? `コアが足りません（${label}で${cost + maintain - millPaid}個必要）` : payError
+        return payError === "コアが足りません" ? `コアが足りません（${label}で${costNeed + maintain}個必要）` : payError
     }
     return null
 }
