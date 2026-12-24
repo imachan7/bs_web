@@ -8,6 +8,7 @@ import type {
  AuraCounter,
  BattleState,
  CardInstance,
+ CardPick,
  CardType,
  Color,
  EffectDef,
@@ -28,7 +29,6 @@ import type {
 import type { ConstraintDef } from "./constraintDef"
 import type { HandFreeSummonInfo, PresentedHandCard } from "./choice"
 import type { SummonedFrom } from "./cardInstance"
-import type { CardPick } from "./cardPick"
 import type { MoveKourinOriginAddAction, MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
 import type { IfCond, StackedOntoInfo } from "./ifCond"
@@ -46,7 +46,7 @@ export type InternalAction =
  | { type: "kourinByEffectInternal"; action: KourinByEffectAction; stage: "ask" | "pickCard" | "pickTarget"; eventTargetId?: string; sourceCardId?: string; candidateKeys?: { from: KourinMode["from"]; cardId: string }[]; selectedCard?: { from: KourinMode["from"]; cardId: string }; targetIds?: string[] } // 内部専用。効果による《煌臨》（KOURIN.md §7.2）の任意確認・カード選択・重ね先選択からの再開（logic/keywords/kourinByEffect.ts）
  | { type: "kourinStepStartInternal"; cardId: string; candidateIds?: string[] } // 内部専用。ステップ開始時の《煌臨》（BS43-010）の提示と対象選択の答え（candidateIds があるときは対象選択の再開。logic/keywords/kourin.ts）
  | { type: "kourinSoulChoiceInternal"; cardId: string; targetInstanceId: string; mode: KourinMode; discardCandidates?: string[] } // 内部専用。【煌封印】（F5）の[ソウルコア]の置き先選択（トラッシュ／ライフ）と、BS43-002 の手札破棄の選択（discardCandidates＝破棄するカードの候補）から重ねる手順を再開する（logic/keywords/kourin.ts。KOURIN.md §6）
- | { type: "resolveKourinTriggers"; instanceId: string; stackedOnto?: StackedOntoInfo } // 内部専用。重ねたスピリット自身の『煌臨時』を「《煌臨》したとき」（ownKourinStacked）と同じ列の1項目として解決する（logic/keywords/kourin.ts。Q1115・Q1067）
+ | { type: "resolveKourinTriggers"; instanceId: string; stackedOnto?: StackedOntoInfo; beforeOpened?: true } // 内部専用。重ねたスピリット自身の『煌臨時』を「《煌臨》したとき」（ownKourinStacked）と同じ列の1項目として解決する（logic/keywords/kourin.ts。Q1115・Q1067）。beforeOpened＝beforeOnKourinOpen（CB01-055）確認済み印
  | { type: "kourinLifeLostInternal" } // 内部専用。ライフの[ソウルコア]を使った《煌臨》の onKourin が選択待ちになったあと、ライフ減少後の誘発・バーストを再開する（logic/keywords/kourin.ts。Q1048）
  | { type: "kourinDeckOrderInternal"; ownerPid: PlayerId; cardIds: string[]; top: boolean } // 内部専用。《煌臨》していたスピリットと煌臨元カードをデッキへ戻すときの順番選択（logic/keywords/kourin.ts。Q1040）
  | { type: "kourinLeaveSummonInternal"; items: { pid: PlayerId; instanceId: string; byOpponentEffect: boolean; bottomSummon?: { cardType: CardType; skipOnSummon: boolean } }[]; stage: "bottom" | "hostAsk" | "hostPick" | "origin" | "summon" | "deployNexus"; deploy?: { cardId: string }; hostDone?: true; originIndex?: number; remainingOriginIds?: string[]; summon?: { cardId: string; originIndex?: number; skipOnSummon?: true; sourceName: string; nextStage: "hostPick" | "origin"; braveChoice?: BraveCombineChoice }; placeCores?: number; placeSoulCore?: true } // 内部専用。場を離れる直前の煌臨元カード召喚（KOURIN.md §5）の選択待ち・召喚途中からの再開（logic/keywords/kourinLeaveSummon.ts）
@@ -91,7 +91,7 @@ export type InternalAction =
  | { type: "openBothSummonStep"; effectOwner: PlayerId; phase: "opp" | "own"; oppCardId: string; ownCardId: string; oppAdded?: true; ownAdded?: true; pick?: CardPick; summoned: { pid: PlayerId; instanceId: string }[]; asked?: true; placeCores?: number; placeSoulCore?: true; surchargePrepaid?: true; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid" } // **内部専用**。openBothSummon で開いた2枚を相手・自分の順に無償召喚するか決め、不召喚は持ち主のデッキ下へ戻す途中経過（logic/actions/openBothSummon.ts）
  | { type: "openBothSummonFinish"; summoned: { pid: PlayerId; instanceId: string }[] } // **内部専用**。openBothSummon で場に出た両者のスピリットの召喚時効果をターンプレイヤーの指定順で解決する（Q17966）
  | { type: "revealApplyOne"; cardId: string; srcPid: PlayerId; fromRevealed?: true; fromDeck?: true; dest?: "hand" | "summon" | "summonOrPlace" | "cast" | "placeNexus" | "tegamoto" | "deckBottom" | "activateBurst" | "trash"; ignoreBurstCondition?: true; ignoreSummonCondition?: true; tensho?: "asIfDone" | "none"; noSummonEffects?: true; skipOnSummon?: true; orHand?: true; returnToDeckBottomAtEndStep?: true; destroyAtBattleEnd?: true; pay?: "cost"; asPaidOriginalCost?: true; surchargePrepaid?: true; placeCores?: number; placeSoulCore?: true; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; declinable?: true; millDeckCount?: number; summonedFrom?: SummonedFrom; summonedBy?: string; exhausted?: true; keywordResolvedRecord?: Runtime<KeywordResolvedRecord> } // 内部専用：revealで選ばれた1枚を dest へ送る。fromDeck＝デッキから抜く。placeCores・surchargePrepaid・declinable・millDeckCount は内部用。summonedFrom＝召喚元の上書き（省略時は公開ゾーン経由として "deck"。分身の表返しは "field"）
- | { type: "revealRest"; destPid: PlayerId; rest?: "trash" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "hand"; pool?: string[]; placed?: number; keywordResolvedRecord?: Runtime<KeywordResolvedRecord> } // 内部専用：revealで選ばれなかった残りをrest先へ送る。デッキへ戻すときは1枚ずつ順番を選ばせる（destPidが持ち主。相手のデッキでも選ぶのはctx.owner）
+ | { type: "revealRest"; destPid: PlayerId; rest?: "trash" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "hand"; orderBy?: "deckOwner"; pool?: string[]; placed?: number; keywordResolvedRecord?: Runtime<KeywordResolvedRecord> } // 内部専用：revealで選ばれなかった残りをrest先へ送る。デッキへ戻すときは順番を1回で選ばせる（destPidが持ち主。選ぶのはctx.owner、orderBy:"deckOwner" のときだけ持ち主。BSC31-028・029）
  | { type: "summonBatchFlush" } // 内部専用：オープンから複数体を同時に召喚し終えたあと、後回しにした召喚時効果をまとめて発揮する（summon.ts flushSummonBatch）
  | { type: "revealFinishSummon"; noSummonEffects?: true; skipOnSummon?: true; asPaidOriginalCost?: true } // 内部専用：revealApplyOneのdest:summon（tensho既定）で【転召】の対象選択から中断したときの続き。selfが召喚済みのインスタンス
  | { type: "declareOpenedSummon"; candidates: { index: number; exhausted?: true }[]; cursor: number; declared: { index: number; exhausted?: true }[] } // 内部専用：revealOpen で特定カード名（openedBy sourceName timing:"onHandReturn"）によりオープンされたカードの召喚宣言を1枚ずつ取る（BS38-002・006。Q6095）
@@ -163,3 +163,4 @@ export type InternalAction =
  | { type: "voidCoreEffectRepeatInternal"; stage: "wrap" | "after" | "fire"; action?: EffectAction; repeatAction: EffectAction; sourceCardId: string; sourceType: CardType; sourceColors: Color[]; sourceInstanceId?: string; selfInstanceId: string | null; effectId?: string; targetInstanceId?: string; usedVia?: string; gained?: boolean; startedDestroyWaiting?: true; startedVanishWaiting?: true } // 内部専用。voidCoreEffectRepeat（BS42-XX02-2。BS42_PARTS.md §8.1）の包み・解決後判定・2回目の実行
  | { type: "kourinOriginRedirectSummonInternal"; sourceInstanceId: string; cardId: string; originIndex: number; sourceName: string; braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true } // 内部専用。targetRedirect（to:"summoned", summonFrom:"kourinOrigin"）の煌臨元無償召喚と選択待ちからの再開（BS43-X03【煌空蝉】）
  | { type: "keepAndReturnReorderInternal"; targetPid: PlayerId; preDeck: string[]; nonFieldCardIds: string[]; fieldScheduledCardIds: string[]; desiredOrder: { cardId: string; kind: "nonField" | "field" }[] } // 内部専用。keepAndReturnRest（BS43-X04・Q7044）で手札・手元・フィールドの戻しがすべて完了した後、実際にデッキの下に加わったカードを決めた順番へ並べ直す
+ | { type: "beforeOnKourinOpenInternal"; sourceInstanceId: string; effectId: string; openCount: number; groups: CardPick[]; stage: "ask" | "open" | "pick"; chosenIndices?: number[] } // 内部専用。beforeOnKourinOpen（CB01-055。FC1-6）の任意確認・オープン・指定カード各1枚回収＋残り破棄（logic/keywords/beforeOnKourinOpen.ts）

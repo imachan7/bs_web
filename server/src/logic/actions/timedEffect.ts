@@ -49,7 +49,7 @@ function recordWhileEntry(ctx: Parameters<ActionHandler<"timedEffect">>[0], reco
     const w = record.whileEntry
     const kind = record.content[0]?.type
     ctx.state.timedEffects = ctx.state.timedEffects.filter(
-        (r) => !(r.whileEntry?.sourceInstanceId === w.sourceInstanceId && r.whileEntry.effectId === w.effectId && r.whileEntry.slot === w.slot && r.content[0]?.type === kind),
+        (r) => !(r.whileEntry?.sourceInstanceId === w.sourceInstanceId && r.whileEntry.effectId === w.effectId && r.whileEntry.slot === w.slot && r.whileEntry.copyKey === w.copyKey && r.content[0]?.type === kind),
     )
     recordFrom(ctx, record)
 }
@@ -1625,6 +1625,18 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
             return
         }
         log(state, apply(state, owner, subject, action))
+        return
+    }
+    // いまのバトルでアタックしている自分のスピリット/アルティメット。「このスピリット」と書いていない『アタック時』の
+    // 「相手は〜しなければブロックできない」は、発揮したカードが場にいなくてもそのバトルに掛かる（Q23705）
+    if (action.target === "battleAttacker") {
+        const attackerId = state.battle?.attackerInstanceId
+        const attacker = attackerId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === attackerId) : undefined
+        if (attacker === undefined) {
+            log(state, `${sourceName}：対象がいなかった。`)
+            return
+        }
+        log(state, apply(state, owner, attacker, action))
         return
     }
     if (action.target === "self" && !action.content.some((c) => c.type === "bp")) {

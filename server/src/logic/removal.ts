@@ -45,6 +45,7 @@ import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
+import { leaveCauseOf } from "./leaveCause"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
@@ -327,6 +328,8 @@ function enterDestroyWaiting(
         cause === "deplete"
             ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
             : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
+    const leaveCause = leaveCauseOf(state, ownerPid, context)
+    if (leaveCause !== undefined) waiting.leaveCause = leaveCause
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
     // ⚠️ 復活チェックは**ここではやらない**。「フィールドに残る」は破壊を無効にするのではなく

@@ -2,6 +2,7 @@
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
+import { keepSlotOnChoice, keepSlotOnFrame } from "./magic/slot"
 import { isGrantedEffectStillActive } from "./keywords/souha"
 import { currentRecordScope } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
@@ -344,7 +345,8 @@ export function suspend(state: GameState, choice: PendingChoice): void {
     const withScope = state.recordScope !== undefined && withBurst.recordScope === undefined ? { ...withBurst, recordScope: state.recordScope } : withBurst
     const withLeave: PendingChoice = state.waitingEvent !== undefined && withScope.waitingEvent === undefined ? { ...withScope, waitingEvent: state.waitingEvent } : withScope
     const withEffect: PendingChoice = src?.effectId !== undefined && withLeave.effectId === undefined ? { ...withLeave, effectId: src.effectId } : withLeave
-    state.pendingChoice = state.flashEffect && withEffect.flashEffect === undefined ? { ...withEffect, flashEffect: true } : withEffect
+    const withSlot = keepSlotOnChoice(state, withEffect)
+    state.pendingChoice = state.flashEffect && withSlot.flashEffect === undefined ? { ...withSlot, flashEffect: true } : withSlot
     // 新しい中断の始まり。ここから積まれるフレームは、既にスタックにある古いフレームより前に入る
     state.resumeInsertAt = 0
     if (DEBUG_CHECKS) suspendFingerprint = boardFingerprint(state)
@@ -418,7 +420,7 @@ export function pushResumeFrames(state: GameState, frames: ResumeFrame[]): void 
         const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
         const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
         const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
-        state.resumeStack.splice(state.resumeInsertAt++, 0, g)
+        state.resumeStack.splice(state.resumeInsertAt++, 0, keepSlotOnFrame(state, g))
     }
 }
 

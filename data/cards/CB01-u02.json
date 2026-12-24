@@ -2073,7 +2073,7 @@
         "optional": false,
         "action": {
           "type": "timedEffect",
-          "target": "self",
+          "target": "battleAttacker",
           "duration": "battle",
           "content": [
             {

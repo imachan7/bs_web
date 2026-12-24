@@ -260,7 +260,7 @@ export interface DestroyContext {
     bpCompare?: true // バトルでないBP比べ（一騎打）による破壊。相手の効果による破壊にはしない（Q972・Q973）が、相手起因の破壊（バースト・byOpponent）には数える（Q974）。sourcePid／sourceInstanceId は比べた相手の個体、sourceType は付けない
     byKagemushaEffect?: true // 【影武者】で対象を付け替えられた効果による破壊・消滅（BS33-033-2）。action.picked.redirectedTo と一致する個体にだけ破壊・消滅の入口が立てる
     burstTrackId?: string // 起導で発動したバースト効果の追跡 id。待機に写して確定時に相手スピリットの破壊/消滅数を数える（BSC21-X01-2）
-    battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true; renjin?: true } // byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。renjin＝【連刃】が立っていたバトルでアタッカーとBPを比べ破壊されたブロッカー。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
+    battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true; renjin?: true; jugekiBy?: string } // jugekiBy＝【呪撃】を発揮した個体。byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。renjin＝【連刃】が立っていたバトルでアタッカーとBPを比べ破壊されたブロッカー。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
 }
 
 // kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
@@ -431,7 +431,7 @@ export type TimedRecord = {
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
     sourceType?: CardType // amountCounter を数え直すとき、数える効果の発生源の種別（スリーカードの sourceTypes 判定に要る）
-    whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number } // 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
+    whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number; copyKey?: string } // copyKey＝別のカードから得た効果のとき、どのカードの写しか（写しごとに重なる。gainedTriggers.ts）。 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
     whileCondition?: AuraCondition // 記録を置いた側（ownerPid）基準でこの条件が成り立つ間だけ効く記録（timedContentsFor／timedRecordsOn が読むたびに判定。BSC18-032-3「【歌】が自分のフィールドにある間」。timedEffect の同名の欄から写す）
     sourceColors?: Color[] // 「すべて」の Lv の置き換えを計算し直すたびに耐性（装甲を含む）を判定するため

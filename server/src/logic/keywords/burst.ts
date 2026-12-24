@@ -10,6 +10,7 @@ import { matchesBurstDestroyed, stampKidoBurst, withBurstActivatedFromHand, with
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
+import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "./burstMagicEffect"
 import { applyKidoTargetAll } from "./kidoTargetAll"
 import { stripBurstSelfMove } from "./opponentDiscardedBurst"
@@ -211,7 +212,7 @@ function tryBurstThenPay(
             state,
             pid,
             `${card.name}：コスト${cost}を支払って効果を発揮しますか？`,
-            entry.action,
+            withMagicSlot(entry.action, thenPay),
             null,
             undefined,
             { sourceCardId: cardId },
@@ -219,7 +220,7 @@ function tryBurstThenPay(
         if (state.pendingChoice) state.pendingChoice.burstThenPay = { pid, cost, cardId, timing: thenPay, ...(drawn !== undefined ? { drawn } : {}), ...(colorless ? { colorless: true as const } : {}) }
         return
     }
-    payMagicCostThenResolve(state, pid, cardId, cost, entry.action, {
+    payMagicCostThenResolve(state, pid, cardId, cost, withMagicSlot(entry.action, thenPay), {
         drawnSeed: drawn,
         usedVia: "burst",
         ...(colorless ? { colorless: true as const } : {}),
@@ -254,14 +255,14 @@ function tryBurstMagicFreeOrThenPay(
         announceBurstMagicEffect(state, pid, cardId, entry.timing as "main" | "flash")
         // マジックの「使用」ではないのでresolveMagicは通さない（Q22399。docs/design/BURST.md §7.1）
         // 経路は "burst"（バースト発動時の発揮。BS29-078 の if が ctx.usedVia で読む）
-        resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, colorless ? [] : magicEffectiveColors(state, pid, card, true), "magic", undefined, undefined, cardId, undefined, undefined, undefined, "burst")
+        resolveAction(state, pid, null, withMagicSlot(markPayConfirmed(entry.action), entry.timing), undefined, colorless ? [] : magicEffectiveColors(state, pid, card, true), "magic", undefined, undefined, cardId, undefined, undefined, undefined, "burst")
     }
     if (!state.interactiveTargets) {
         // 非対話の既定：無償でフラッシュがあればそれ、無ければ無償でメイン（2026-09-28ユーザー決定）
         if (flashEntry) return resolveFree(flashEntry)
         if (mainEntry) return resolveFree(mainEntry)
         if (canPay && payEntry) {
-            payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action, {
+            payMagicCostThenResolve(state, pid, cardId, payCost, withMagicSlot(payEntry.action, payEntry.timing), {
                 drawnSeed: drawn,
                 usedVia: "burst",
                 ...(colorless ? { colorless: true as const } : {}),

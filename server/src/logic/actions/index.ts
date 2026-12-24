@@ -35,10 +35,14 @@ import gameRestart from "./gameRestart"
 import mill from "./mill"
 import pay from "./pay"
 import peekHand from "./peekHand"
+import revealHandGroups from "./revealHandGroups"
 import flipDeckTop from "./flipDeckTop"
 import repeatBurst from "./repeatBurst"
 import combinedAttackRepeat from "./combinedAttackRepeat"
 import placeCores from "./placeCores"
+import selfDeckSideCore from "./selfDeckSideCore"
+import causeMagic from "./causeMagic"
+import movedCardTrigger from "./movedCardTrigger"
 import voidGainedCores from "./voidGainedCores"
 import soulCoreEffects from "./soulCoreEffects"
 import removeCores from "./removeCores"
@@ -75,6 +79,7 @@ import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
 import kourinHandlers from "../keywords/kourin"
+import beforeOnKourinOpenHandlers from "../keywords/beforeOnKourinOpen"
 import kourinAddHandlers from "../keywords/kourinAdd"
 import kourinByEffectHandlers from "../keywords/kourinByEffect"
 import kourinLeaveSummonHandlers from "../keywords/kourinLeaveSummon"
@@ -122,10 +127,14 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...mill,
     ...pay,
     ...peekHand,
+    ...revealHandGroups,
     ...flipDeckTop,
     ...repeatBurst,
     ...combinedAttackRepeat,
     ...placeCores,
+    ...selfDeckSideCore,
+    ...causeMagic,
+    ...movedCardTrigger,
     ...voidGainedCores,
     ...soulCoreEffects,
     ...removeCores,
@@ -161,6 +170,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...forcedBlock,
     ...underCards,
     ...kourinHandlers,
+    ...beforeOnKourinOpenHandlers,
     ...kourinAddHandlers,
     ...kourinByEffectHandlers,
     ...kourinLeaveSummonHandlers,

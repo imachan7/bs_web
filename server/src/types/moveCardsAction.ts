@@ -42,6 +42,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     // alsoFrom:"tegamoto" は「手元/トラッシュにある〜を召喚できる」（BS42-021-2）で、
     // 候補は置き場名つきの同じ一覧で出す
     from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
+    orderBy?: never // 戻す順番を決める人は、オープンしたカードをデッキへ戻す枝だけ（下の MoveCardsOtherAction）
     alsoFrom?: "trash" | "tegamoto"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。alsoFrom のゾーン決定後に付ける
     dest: "summon" | "summonOrPlace"
@@ -102,8 +103,8 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
     // pay は配置・使用の枝だけ（召喚の枝の "free" は召喚以外の枝に書けない）
     // random は手札→デッキ下の裏向きランダム戻し専用（BS42-X04-2）
-    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; pay?: never; random?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
-    | { from: "trash" | "hand" | "tegamoto"; dest: "excluded"; keyword?: never; pay?: never; random?: never } // トラッシュ/手札/手元のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2）
+    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; pay?: never; random?: never; orderBy?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
+    | { from: "trash" | "hand" | "tegamoto"; dest: "excluded"; keyword?: never; pay?: never; random?: never; orderBy?: never } // トラッシュ/手札/手元のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2）
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "placeNexus"
@@ -112,6 +113,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         picks?: never
         picksOptional?: never
         random?: never
+        orderBy?: never
     }
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
@@ -121,6 +123,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         picks?: never
         picksOptional?: never
         random?: never
+        orderBy?: never
     }
     | {
         from: "hand"
@@ -130,15 +133,40 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         keyword?: never
         picks?: never
         picksOptional?: never
+        orderBy?: never
     }
     | {
-        from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+        // オープンしたカードをデッキへ戻す「残り」。orderBy:"deckOwner"＝戻す順番はデッキの持ち主が決める
+        // （「オープンしたカードは相手が（好きな順番で）デッキの下に戻す」BSC31-028・029）。
+        // 書かないときは今までどおり効果の使用者が決める（#1784）
+        from: "revealed"
+        dest: "deckTop" | "deckBottom" | "deckTopOrBottom"
+        orderBy?: "deckOwner"
+        pay?: never
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+        random?: never
+    }
+    | {
+        from: "trash" | "hand" | "deck" | "fieldMagic" | "tegamoto"
         dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
         pay?: never
         keyword?: never
         picks?: never
         picksOptional?: never
         random?: never
+        orderBy?: never
+    }
+    | {
+        from: "revealed"
+        dest: "hand" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        pay?: never
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+        random?: never
+        orderBy?: never
     }
     | (
         {
@@ -147,6 +175,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
             pay?: never
             keyword?: never
             random?: never
+            orderBy?: never
             slotPicked?: Runtime<(number | null)[]>
             slotAsking?: Runtime<true>
             picksQueue?: Runtime<string[]>

@@ -827,6 +827,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasFullEffectImmunity`（fn）
 - `hasNexusEffectImmunity`（fn）：お互いのネクサスすべてが、発生源の持ち主から見た相手の against 種別効果（バースト除く）を受けないか（BSC22-X04-2・Q11778・Q11779）
 
+## shared/rules/revealGroups.ts
+
+- `BeforeOnKourinOpenEntry`（型）
+- `extractRevealHandGroups`（fn）：EffectAction の木から revealHandGroups.groups をすべて取り出す（無ければ空配列）
+- `cardMatchingGroupIndices`（fn）：各カードが groups のどの添字に一致するかを返す
+- `canAssignCardsToGroups`（fn）：chosen の各カードに互いに異なるグループ番号を1つずつ割り当てられるか（二部マッチング）
+- `maxMatchingCardsForGroups`（fn）：非対話用：最大枚数となるカードの添字列を返す（元の並び順を保つ）
+- `selectableIndicesForGroups`（fn）：対話トグル選択用（FC1-1）：既に選択中の添字（解除可能）＋追加しても割り当て可能な未選択の添字
+- `additionalCandidatesForGroups`（fn）：1枚ずつ追加選択用（FC1-6）：未選択かつ追加しても割り当て可能な添字
+- `findBeforeOnKourinOpenSources`（fn）：場の beforeOnKourinOpen の発生源のうち、ステップ・ターン・対象スピリットの条件を満たすものをすべて返す
+
 ## shared/rules/selfCostAs.ts
 
 - `anyBraveOnField`（fn）：お互いの場にブレイヴ（合体中・スピリット状態とも）が1つ以上あるか
@@ -1493,6 +1504,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/fireEffect.ts
 
 - `fireEffectHasCandidate`（fn）：候補判定（マジックの使用可否 targetMissing と共用）：自分のスピリットのうち、この fireEffect で発揮させられる効果を持つものがいるか
+- `groupEffects`（fn）
 
 ## server/src/logic/actions/legacyMoves.ts
 
@@ -1995,6 +2007,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `resolveForcedBlock`（fn）
 
+## server/src/logic/gainedTriggers.ts
+
+- `gainedTrashTriggers`（fn）：gainId：得させている継続効果の id。後回しにした誘発の Lv の見直しは、このカードが持つこの効果で行う
+
 ## server/src/logic/gameRestart.ts
 
 - `restartGame`（fn）：除外ゾーン（excludedCards）とライフのコアは動かさない。
@@ -2010,6 +2026,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/handBurstEffect.ts
 
 - `resolveMagicBurstEffect`（fn）：マジックカードのバースト効果を発揮する共通本体（handBurstEffectGrant・BS36-043 allowBurstInsteadOfFlash 共用）。
+- `fireMagicBurstEffect`（fn）：上のうち、カードを動かさない部分（CB01-008 は原因のマジックがどこにあっても発揮する）
 - `doUseHandBurstEffect`（fn）：発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
 
 ## server/src/logic/handFreeSummon.ts
@@ -2112,6 +2129,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/awaken.ts
 
 - `validateAwaken`（fn）
+
+## server/src/logic/keywords/beforeOnKourinOpen.ts
+
+- `runBeforeOnKourinOpen`（fn）：resolveKourinTriggers の入口から呼ばれる。割り込み候補があれば解決列を積んで true を返す
 
 ## server/src/logic/keywords/bofu.ts
 
@@ -2400,6 +2421,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectTosshinTriggers`（fn）：破壊待機の列へ【突進】の次の対象指定を並べる（Q5954・Q5964・Q5965）。
 - `tryTosshinChainBlock`（fn）：【突進】で指定した次のスピリットへブロック宣言タイミングから強制ブロックさせる（Q5954・Q5962・Q5966・Q5967）。
 
+## server/src/logic/leaveCause.ts
+
+- `leaveCauseOf`（fn）
+- `leaveCauseOn`（fn）
+- `causeBattlerId`（fn）
+- `bindCauseMagic`（fn）：発揮し直すマジックを action に入れる（選択待ち・再開を挟んでも一緒に運ばれる）
+
 ## server/src/logic/leaveField.ts
 
 - `removeFromField`（fn）：場にいなければ false（何も動かさない）
@@ -2539,6 +2567,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resumeMagicEntryHandler`（const）：選択待ちで止まったマジックの、残りのエントリ1つ（runMagicActions が積む内部専用）
 - `runMagicActions`（fn）：マジックの効果エントリを1周ぶん解決する。resolveMagicEffects が1〜2回呼ぶ
 - `magicMirrorRepeatHandler`（const）：このフラッシュタイミングで相手が直前に使用したマジックの効果を、自分が使用したものとして
+
+## server/src/logic/magic/slot.ts
+
+- `withMagicSlot`（fn）
+- `magicSlotFor`（fn）
+- `keepSlotOnChoice`（fn）：中断して積む選択待ち・再開フレームへ印を写す（再開では外側の効果が無いので引き継げない）
+- `keepSlotOnFrame`（fn）
 
 ## server/src/logic/magic/targetRequirement.ts
 
@@ -3004,6 +3039,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `confirmPromptIfOptional`（fn）：optional な誘発の残りは、再開時も**発動確認から**始める（確認なしの自動発動を防ぐ）。
 - `isStillOnField`（fn）：発生源がまだ持ち主のフィールドに居るか（スピリット／ネクサスのどちらでも）。
 - `notifySpiritCoresRemovedByOpponent`（fn）：フィールドイベント誘発「自分のスピリット上のコアが相手の効果でリザーブ/トラッシュへ置かれたとき」
+- `stampOnAttackMill`（fn）：『このスピリットのアタック時』から解決するアクション木の中のデッキ破棄に fromOnAttack を貼る
 
 ## server/src/logic/uTrigger.ts
 
@@ -3231,6 +3267,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `UseAccelAction`（型）：効果から【アクセル】を使用／発揮する（BS42_PARTS.md §1。BS42-026-1・061-2・059-1・071-2・XX01-1・X05-2）。
 - `AccelAction`（型）
 
+## server/src/types/effectActionBorrowed.ts
+
+- `BorrowedEffectAction`（型）
+
+## server/src/types/effectActionDeckSide.ts
+
+- `DeckSideCoreAction`（型）
+
+## server/src/types/effectActionScheduled.ts
+
+- `ScheduledAction`（型）
+
 ## server/src/types/effectCounter.ts
 
 - `EffectCounter`（型）：効果の実行内容。EffectModules のアクションハンドラと 1:1 で対応する。
@@ -3326,6 +3374,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MoveKourinOriginFromOriginAction`（型）
 - `MoveKourinOriginAddAction`（型）
 - `MoveKourinOriginAction`（型）
+
+## server/src/types/leaveCause.ts
+
+- `MagicSlot`（型）：破壊／消滅の原因になった相手の個体・マジック（待機の控え WaitingState.leaveCause。CB01-008）
+- `LeaveCause`（型）
 
 ## server/src/types/lifeGuard.ts
 
