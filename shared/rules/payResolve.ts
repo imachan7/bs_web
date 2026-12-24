@@ -123,6 +123,7 @@ export const ACTIVATED_PAY_TYPES = [
     "sequence",
     "fireEffect",
     "lifeCrush",
+    "excludeDeckAndTrash",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -230,6 +231,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
 export function activatedPayUnsupportedReason(action: PayAction): string | null {
     if (action.limitByKeyword !== undefined) return "起動 pay に limitByKeyword（強襲の代替支払い）は書けない（共有判定の範囲外）"
     for (const side of ["cost", "then"] as const) {
+        if (side === "then" && action.costOnly === true) continue
         const a = action[side]
         if (!ACTIVATED_PAY_TYPE_SET.has(a.type)) {
             return `起動 pay の ${side} に共有判定の範囲外の type "${a.type}" がある（対応は ${ACTIVATED_PAY_TYPES.join(" / ")} のみ。#1529）`
@@ -1342,6 +1344,8 @@ export function canPayResolveShared(
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":
             return magicFreeUseCandidates(board, owner, action).all.length > 0
+        case "excludeDeckAndTrash":
+            return deckCountOf(board.players[owner]) >= action.deckRemaining
         default:
             return false
     }
@@ -1365,6 +1369,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     bpMinus: "指定できるスピリットがいない",
     endBattle: "バトル中ではない",
     negateOpponentEffectsOnOwnOne: "指定できるスピリットがいない",
+    excludeDeckAndTrash: "デッキの枚数が足りない",
 }
 
 function destroyUnpayableReasonShared(a: Extract<EffectAction, { type: "destroy" }>): string {
