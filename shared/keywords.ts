@@ -58,6 +58,8 @@ export const KEYWORD_REGISTRY = {
     change: { label: "チェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "効果発揮後に入れ替え", color: "#E05232", style: "speed" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
     chimei: { label: "地鳴", grant: "labelOnly", labeled: true, vfx: { caption: "大地振動", color: "#B87A3A", style: "clash" } },
+    // BS43-RVX01。回数上限のないバトル終了時のネクサス疲労回復＋相手ライフ1減少（挙動は triggered onBattleEnd）
+    chokyoshu: { label: "超強襲", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサス疲労で回復・ライフ1減少", color: "#D9662F", style: "assault" } },
     // 挙動は triggered（onAttack/onBlock・封印中・疲労相手スピ1手札戻しでライフ1減＋ボイド1ずつ神皇/十冠。Q16832〜Q16834）
     choyaku: { label: "跳躍", grant: "labelOnly", labeled: true, vfx: { caption: "バウンスでライフ減＆コアブースト", color: "#5EB870", style: "speed" } },
     // 宣言レコードを持つが Lv 条件を尊重するため labeled:true

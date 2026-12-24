@@ -19,6 +19,16 @@ export type UsedMagicDestAction =
       }
     | {
           type: "redirectUsedMagic"
+          to: "trash"
+          includeFieldPlaced?: true
+          after: {
+              kind: "summonInstead"
+              require: "none"
+          }
+          magicUseId?: Runtime<string>
+      }
+    | {
+          type: "redirectUsedMagic"
           to: "summonFree"
           includeFieldPlaced?: true
           magicUseId?: Runtime<string>
