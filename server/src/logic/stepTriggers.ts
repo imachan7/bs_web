@@ -18,6 +18,8 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { moveCardCandidates } from "./actions/moveCards"
 import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { stepConditionMet } from "../../../shared/rules/stepCondition"
+import { kourinCheckCard } from "../../../shared/rules/kourin"
+import { offerKourinStepStart } from "./keywords/kourin"
 
 // バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
 // kind: "battleWon" かつ role 一致（role:"any"はどちらの役割でも一致）かつレベル条件を満たす効果を実行する
@@ -254,12 +256,13 @@ export function fireStepTriggers(
     }
     if (step === "end" && timing === "enter") firing.push(...collectTrashReturns(state, "end"), ...collectTrashSummons(state), ...collectAtEndStepActions(state))
     if (step === "attack" && timing === "enter") firing.push(...collectTrashReturns(state, "attack"), ...collectOpponentAttackStartMagics(state))
+    if (timing === "enter") firing.push(...collectKourinStepStarts(state, step))
     // ドローステップのドローの前にだけ（Q4763。ドローの後の subStep:"after" には集めない）
     if (step === "draw" && timing === "enter" && subStep === "before") firing.push(...collectHandDrawBonuses(state))
     const restartsAtStart = state.gameRestartCount ?? 0
     resolveInOrder(state, firing, {
         // 集めたあとに場を離れた発生源は発火させない（先に解決した効果で破壊されうる）。ゲームが再開されたら残りはすべて飛ばす
-        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" ? !state.players[e.pid].hand.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
+        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" || e.kind === "kourinStepStart" ? !state.players[e.pid].hand.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
         resolve: (e) => withWaitingEvent(state, undefined, () => {
             if (e.kind === "trashReturn") {
                 resolveTrashReturn(state, e)
@@ -275,6 +278,10 @@ export function fireStepTriggers(
             }
             if (e.kind === "opponentAttackStartMagic") {
                 offerOpponentAttackStartMagic(state, e.pid, e.cardId)
+                return
+            }
+            if (e.kind === "kourinStepStart") {
+                offerKourinStepStart(state, e.pid, e.cardId)
                 return
             }
             if (e.kind === "atEndStep") {
@@ -316,7 +323,7 @@ export function fireStepTriggers(
             if (state.effectFizzled) revertOnceUsed(state, e.inst, e.effect.id, "stepUsedTurn")
             delete state.effectFizzled
         }),
-        frame: (e) => e.kind === "trashReturn" ? trashReturnFrame(state, e) : e.kind === "trashSummon" ? trashSummonFrame(state, e) : e.kind === "handDrawBonus" ? handDrawBonusFrame(state, e) : e.kind === "opponentAttackStartMagic" ? ({ kind: "opponentAttackStartMagic" as const, pid: e.pid, cardId: e.cardId }) : e.kind === "atEndStep" ? ({
+        frame: (e) => e.kind === "trashReturn" ? trashReturnFrame(state, e) : e.kind === "trashSummon" ? trashSummonFrame(state, e) : e.kind === "handDrawBonus" ? handDrawBonusFrame(state, e) : e.kind === "opponentAttackStartMagic" ? ({ kind: "opponentAttackStartMagic" as const, pid: e.pid, cardId: e.cardId }) : e.kind === "kourinStepStart" ? ({ kind: "action" as const, selfInstanceId: null, actorPid: e.pid, action: { type: "kourinStepStartInternal" as const, cardId: e.cardId } }) : e.kind === "atEndStep" ? ({
             kind: "action" as const,
             selfInstanceId: e.selfInstanceId ?? null,
             action: e.action,
@@ -340,10 +347,10 @@ export function fireStepTriggers(
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
         askOrder: {
             pid: state.turnPlayer,
-            label: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" ? `${state.players[e.pid].name}の${getCard(e.cardId).name}` : e.kind === "atEndStep" ? `${state.players[e.pid].name}の${e.sourceCardId ? getCard(e.sourceCardId).name : "効果"}` : `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}`,
+            label: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" || e.kind === "kourinStepStart" ? `${state.players[e.pid].name}の${getCard(e.cardId).name}` : e.kind === "atEndStep" ? `${state.players[e.pid].name}の${e.sourceCardId ? getCard(e.sourceCardId).name : "効果"}` : `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}`,
             // ⚠️ **カード単位**で見る（同じカードの複数エントリはテキスト順で決まっており同時発揮ではない）。
             // 持ち主が違えば別扱い（自分と相手の同名ネクサスは順序が結果を変えうる）
-            key: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" ? `${e.pid}:${e.cardId}` : e.kind === "atEndStep" ? `${e.pid}:${e.sourceCardId ?? ""}` : `${e.pid}:${e.inst.cardId}`,
+            key: (e) => e.kind === "kourinStepStart" ? `${e.pid}:${e.cardId}:${e.occurrence}` : e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" ? `${e.pid}:${e.cardId}` : e.kind === "atEndStep" ? `${e.pid}:${e.sourceCardId ?? ""}` : `${e.pid}:${e.inst.cardId}`,
         },
     })
     // ステップの誘発を解決しきったら、次のステップへ進む前に、宣言されたバーストを適用する（効果の中から呼ばれたときは何もしない）
@@ -358,6 +365,7 @@ type StepFiring =
     | { kind: "trashSummon"; pid: PlayerId; cardId: string }
     | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
     | { kind: "opponentAttackStartMagic"; pid: PlayerId; cardId: string }
+    | { kind: "kourinStepStart"; pid: PlayerId; cardId: string; occurrence: number }
     | { kind: "atEndStep"; pid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string }
 type TrashReturn = Extract<StepFiring, { kind: "trashReturn" }>
 type TrashSummon = Extract<StepFiring, { kind: "trashSummon" }>
@@ -392,6 +400,27 @@ function collectOpponentAttackStartMagics(state: GameState): StepFiring[] {
     return state.players[holderPid].hand
         .filter((cardId) => canUseOpponentAttackStartMagic(state, holderPid, cardId))
         .map((cardId) => ({ kind: "opponentAttackStartMagic" as const, pid: holderPid, cardId }))
+}
+
+// 両者の手札から、ステップ開始時の《煌臨》（BS43-010。window.timing:"stepStart"）を集める。
+// 同じカードが2枚あれば1枚ずつ聞く（occurrence で列の要素を分ける）。
+// 重ねられるかどうかは共通判定（kourinCheckCard の stepStart）で見る
+function collectKourinStepStarts(state: GameState, step: Phase): StepFiring[] {
+    const out: StepFiring[] = []
+    for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)] as PlayerId[]) {
+        const seen = new Map<string, number>()
+        for (const cardId of state.players[pid].hand) {
+            const occurrence = seen.get(cardId) ?? 0
+            seen.set(cardId, occurrence + 1)
+            const effect = getCard(cardId).effects.find((e) => e.kind === "kourin")
+            if (!effect || effect.kind !== "kourin") continue
+            if (effect.window.timing !== "stepStart" || effect.window.phase !== step) continue
+            const checked = kourinCheckCard(state, pid, cardId, { from: "hand", soul: "asPrinted", condition: "asPrinted", timing: "stepStart" })
+            if (typeof checked === "string") continue
+            out.push({ kind: "kourinStepStart", pid, cardId, occurrence })
+        }
+    }
+    return out
 }
 
 // ターンプレイヤーのトラッシュから、指定ステップ開始時に手札へ戻るカードを集める（kind:"trashReturnAtStep"）。

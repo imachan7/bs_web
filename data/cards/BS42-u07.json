@@ -98,12 +98,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -202,12 +206,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -313,12 +321,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -416,12 +428,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -532,12 +548,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -646,12 +666,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -794,7 +818,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {
@@ -859,7 +886,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {
@@ -940,7 +970,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {
@@ -1033,7 +1066,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {
@@ -1131,7 +1167,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {
@@ -1247,7 +1286,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {

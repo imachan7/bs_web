@@ -18,6 +18,7 @@ const GATE_TYPES = new Set([
 const GATE_KINDS = new Set([
     "magicNegate",
     "deckMillNegate",
+    "spiritBeforeOpponentMill", // millInterrupt が破棄/無償召喚/使わないを必ず聞く（BS43-RV003 等）
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
     "exhaustPreventByPay",
@@ -41,6 +42,7 @@ const GATE_KINDS = new Set([
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
     "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
     "kourin",
+    "kourinSoulByHandDiscard", // stackKourin が払い方（通常／手札破棄）と破棄する手札を対話で必ず聞く（BS43-002）
     "summonPrelude", // 召喚前の選択は支払いシートで対象を選んだ時点が確認（0個も選べる。BSC26-018） // 《煌臨》はプレイヤーが手札のカードと煌臨元を選んで実行する操作そのものが支払い確認になる
 ])
 // cost 欄があるときだけ関門になる kind

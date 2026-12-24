@@ -151,7 +151,7 @@ console.log("=== 2. 重ねる先（§4.2）：種類・許可・制限 ===")
         id: "test-nexus-grant",
         kind: "kourinOntoGrant",
         levels: null,
-        grant: { onto: "self", filter: {} },
+        grant: { onto: "self", filter: {}, phaseTurn: "any", minCores: 0, conditionIgnoreWhen: null },
     })
     try {
         assert(canKourinOnto(s, "p1", CP04, free, AS_PRINTED, nexus), "許可のあるネクサスには重ねられる")
@@ -191,7 +191,7 @@ console.log("=== 2. 重ねる先（§4.2）：種類・許可・制限 ===")
             id: "test-brave-grant",
             kind: "kourinOntoGrant",
             levels: null,
-            grant: { onto: "self", filter: { color: "yellow" } },
+            grant: { onto: "self", filter: { color: "yellow" }, phaseTurn: "any", minCores: 0, conditionIgnoreWhen: null },
         })
         try {
             assert(!canKourinOnto(s, "p1", CP04, free, AS_PRINTED, brave), "黄のカードしか重ねられない許可では赤は重ねられない（BS43-077）")

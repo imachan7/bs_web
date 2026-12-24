@@ -56,7 +56,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         },
         "alsoFromTegamoto": true
       },
@@ -149,12 +150,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "both"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       },
       {
