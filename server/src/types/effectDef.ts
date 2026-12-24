@@ -202,7 +202,7 @@ export type EffectDef =
           soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）
-          window: { phase: Phase; turn: "own" | "opponent" | "both" }
+          window: { phase: Phase; turn: "own" | "opponent" | "both"; timing: "flash" | "stepStart" } // timing はフラッシュ／ステップ開始時（BS43-010。フラッシュでは重ねられない）。省略しない（#2007 u08）
           soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
           alsoFromTegamoto?: true // 手元からでも《煌臨》できる（F-R6。BS42-013-2）
       }
@@ -224,6 +224,13 @@ export type EffectDef =
           keyword?: Keyword // 【煌封印】のラベル
           levels: number[] | null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // 効果文のステップ（『自分のアタックステップ』）
+      }
+    | {
+          id: string
+          kind: "kourinSoulByHandDiscard" // このスピリットに《煌臨》でカードを重ねるとき、手札discardCount枚を破棄することで[ソウルコア]をトラッシュに置いたものとして扱える（BS43-002。トラッシュにあってもよい Q6876）。置く直前に持ち主が払い方を選ぶ（logic/keywords/kourin.ts の stackKourin）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // 効果文のステップ（『自分のアタックステップ』）
+          discardCount: number
       }
     | {
           id: string

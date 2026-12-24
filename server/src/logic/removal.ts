@@ -1627,18 +1627,32 @@ export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerI
     fireFieldEventTriggers(state, ownerPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
     fireFieldEventTriggers(state, opponentOf(ownerPid), "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
     const revive = suppressOwnEffects ? null : nexusReviveSource(state, ownerPid, inst, byOpponentEffect)
-    const extraItems: FieldEventExtraItem[] = revive
+    const extraItems: FieldEventExtraItem[] = [
+        // 破壊されたネクサス自身の『破壊時』（BS43-087『配置/破壊時』）。スピリットと同じく列の先頭グループ
+        ...(!suppressOwnEffects && getCard(inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onDestroy")
+            ? [{
+                  key: `selfOnDestroy:${inst.instanceId}`,
+                  label: `${state.players[ownerPid].name}の${getCard(inst.cardId).name}（破壊時）`,
+                  action: { type: "resolveOwnDestroyTriggers" as const, instanceId: inst.instanceId, ...(byOpponentEffect ? { byOpponent: true as const } : {}) },
+                  selfInstanceId: inst.instanceId,
+                  actorPid: ownerPid,
+                  requiresPendingDestructionOf: inst.instanceId,
+                  first: true as const,
+              }]
+            : []),
+        ...(revive
         ? [
               {
                   key: `nexusRevive:${revive.source.instanceId}`,
                   label: `${getCard(revive.source.cardId).name}（フィールドに残す）`,
-                  action: { type: "applyNexusReviveOnDestroy", instanceId: inst.instanceId, byOpponentEffect },
+                  action: { type: "applyNexusReviveOnDestroy" as const, instanceId: inst.instanceId, byOpponentEffect },
                   selfInstanceId: inst.instanceId,
                   actorPid: ownerPid,
                   requiresPendingDestructionOf: inst.instanceId,
               },
           ]
-        : []
+        : []),
+    ]
     // 破壊されたネクサス自身は破壊待機状態でまだ場にいるので、そのネクサス自身が持つ形も走査に含まれる。
     // eventColors を渡さないと fieldEvent.colorFilter が常に外れる
     fireFieldEventTriggers(state, ownerPid, "ownNexusDestroyed", undefined, instColors(inst), undefined, undefined, { byOpponentEffect, ...guard, eventTargetIds: [inst.instanceId] }, undefined, extraItems, undefined, undefined, items)

@@ -485,7 +485,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {

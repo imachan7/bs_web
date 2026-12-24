@@ -57,7 +57,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "own"
+          "turn": "own",
+          "timing": "flash"
         }
       },
       {
