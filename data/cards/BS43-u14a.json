@@ -1,0 +1,568 @@
+[
+  {
+    "cardId": "BS43-071",
+    "name": "選ばれし探索者アレックス",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "遊撃隊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "セットしている/トラッシュにあるこのカードは、一切の効果を受けない。\n【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nその後、自分はデッキから1枚ドローするか、ボイドからコア1個を自分のリザーブに置く。\nこのバトルが終了したとき、アタックステップを終了する。\nLv1･Lv2\nこのスピリットのシンボルは赤/紫/緑/黄/青としても扱う。",
+    "effects": [
+      {
+        "id": "BS43-071-e1",
+        "kind": "burstSetImmunity"
+      },
+      {
+        "id": "BS43-071-e2",
+        "kind": "trashImmunity"
+      },
+      {
+        "id": "BS43-071-e3",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "デッキから1枚ドローする",
+                  "actions": [
+                    {
+                      "type": "draw",
+                      "count": 1
+                    }
+                  ]
+                },
+                {
+                  "label": "ボイドからコア1個を自分のリザーブに置く",
+                  "actions": [
+                    {
+                      "type": "placeCores",
+                      "from": "void",
+                      "to": "reserve",
+                      "count": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "endAttackStepAfterBattle"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-071-e4",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "yellow",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-086",
+    "name": "黄の聖遺物",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分がマジックカードを使用したとき、自分はデッキから1枚ドローする。\nLv2\n相手によって自分のライフが減るとき、自分のデッキを上から1枚オープンする。\nそのカードが黄のマジックカードのとき、自分のライフは減らない。\nオープンしたカードは手札に加える。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS43-086-e1",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS43-086-e2",
+        "kind": "lifeLossReveal",
+        "levels": [
+          2
+        ],
+        "pick": {
+          "cardType": "magic",
+          "color": "yellow"
+        },
+        "noStack": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-094",
+    "name": "フルハウス",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのマジックカードは、一切の効果を受けない。\nメイン：\n異なるコスト2つを指定し、自分の手元に、指定したコストの系統：「四道」を持つカード2枚と、別の指定したコストの系統：「四道」を持つカード3枚があるとき、相手のスピリット/アルティメット/ネクサスすべてを手札に戻す。\nフラッシュ：\nこのターンの間、スピリット1体をBP+4000する。",
+    "effects": [
+      {
+        "id": "BS43-094-e1",
+        "kind": "trashImmunity"
+      },
+      {
+        "id": "BS43-094-e2",
+        "kind": "magic",
+        "timing": "main",
+        "condition": {
+          "ownTegamotoCostGroupCounts": {
+            "family": "四道",
+            "counts": [
+              3,
+              2
+            ]
+          }
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "all": true,
+          "nexus": "also",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS43-094-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 4000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-X05",
+    "name": "土の熾天使ラムディエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、相手のスピリット1体をBP-10000し、BP0になったとき破壊する。\nこの効果発揮後、このカードをトラッシュに置かずに、コストを支払わずに召喚できる。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\nこのスピリットは手札に戻る。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS43-X05-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS43-X05-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "trash",
+              "after": {
+                "kind": "summonInstead",
+                "require": "none"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-X05-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "revived": {
+          "toHand": true
+        },
+        "oncePerTurn": true,
+        "onceScope": "name"
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-XX01",
+    "name": "道化神トリックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "道化神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "トラッシュにあるこのスピリットカードは、一切の効果を受けない。\nLv1･Lv2『このスピリットの召喚時』\n自分の手札/手元のカードすべてをゲームから除外する。\nその後、自分はデッキから4枚ドローする。\nこの効果はターンに1回しか使えない。\nLv2『お互いのアタックステップ』\n自分のスピリットがBPを比べるとき、自分の手札1枚を破棄することで、BPを比べずにバトルを終了させる。",
+    "effects": [
+      {
+        "id": "BS43-XX01-e1",
+        "kind": "trashImmunity"
+      },
+      {
+        "id": "BS43-XX01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": "all",
+              "dest": "excluded"
+            },
+            {
+              "type": "moveCards",
+              "from": "tegamoto",
+              "count": "all",
+              "dest": "excluded"
+            },
+            {
+              "type": "draw",
+              "count": 4
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-XX01-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleResolve",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "skipBpCompare"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS43-RVX01",
+    "name": "凶龍爆神ガンディノス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "地竜",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nブレイヴの「BP+」を無視して、BP10000以下の相手のスピリット1体を破壊し、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3【超強襲】『このスピリットのアタック時』\nバトル終了時、このスピリットは、自分のネクサス1つを疲労させることで回復する。\nそうしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS43-RVX01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 10000,
+                "bpIgnoresBraves": true
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-RVX01-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "keyword": "chokyoshu",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": "selfWasAttacker",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "refresh",
+                "target": "self",
+                "recordOnlyRefreshed": true
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "lastTargetMatches": {}
+                },
+                "then": {
+                  "type": "opponentLifeToReserve",
+                  "count": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

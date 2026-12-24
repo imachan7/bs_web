@@ -10,7 +10,7 @@ import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
-import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
+import { combinedGateOk, effectStoppedFor, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
@@ -44,7 +44,7 @@ import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cor
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreToVoidPayable, blockSpiritCoreToVoidRequired, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -796,6 +796,8 @@ export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: Ca
 export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
+    // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
+    if (effectStoppedFor(state, pid, card)) return "効果により、このマジックの効果は発揮されません"
     const player = state.players[pid]
     // battleLock "magic"（BS16-X06）：手札・手元どちらの経路でも「使用」自体を止める。バースト発動は別経路なので掛からない
     if (timedMagicLocked(state, pid, fromHand, card.cardId)) return "効果により、このバトルの間マジックを使用できません"
@@ -1516,7 +1518,7 @@ export function validateBlock(
     let fieldCoreToll = 0
     for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
         if (c.type !== "blockCost") continue
-        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit") continue
+        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid") continue
         if (c.cost === "reserveCoreToTrash") {
             timedReserveToll += c.count
             continue
@@ -1550,6 +1552,10 @@ export function validateBlock(
         if (pools.some((pool) => pool.length === 0) || union.size < heavyTolls.length) {
             return heavyTolls.length === 1 ? "重疲労させるスピリットがいないためブロックできません" : `重疲労させるスピリットが${String(heavyTolls.length)}体いないためブロックできません`
         }
+    }
+    // blockCost spiritCoreToVoid：ボイドに置けるスピリットのコアが足りなければブロックできない（BS43-X02・Q7029〜Q7031）
+    if (!blockSpiritCoreToVoidPayable(state, pid, instanceId, costAttacker)) {
+        return "ボイドに置けるスピリットのコアが足りないためブロックできません"
     }
     const selfToll = blockSelfCoreToll(state, pid, inst)
     if (selfToll > 0 && (inst.cores < selfToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll, cause: "cost", actorPid: pid }) < selfToll)) {
@@ -1756,7 +1762,7 @@ function hasLegalBlocker(
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk)) return false
+            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk) || blockSpiritCoreToVoidRequired(state, atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
         return true
@@ -1826,7 +1832,8 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
         blockFieldCoreTollCount(state, attacker) === 0 &&
         !blockExhaustSpiritRequired(state, opponentOf(pid), attacker) &&
         !blockHeavyExhaustRequired(state, attacker) &&
-        !blockSpiritCoreRequired(state, opponentOf(pid), attacker)
+        !blockSpiritCoreRequired(state, opponentOf(pid), attacker) &&
+        !blockSpiritCoreToVoidRequired(state, attacker)
     const affected = !tollFree
         ? []
         : legal.filter(
@@ -1908,6 +1915,7 @@ export function blockerDesignateOffer(
         blockExhaustSpiritRequired(state, attackerPid, attacker) ||
         blockHeavyExhaustRequired(state, attacker) ||
         blockSpiritCoreRequired(state, attackerPid, attacker) ||
+        blockSpiritCoreToVoidRequired(state, attacker) ||
         blockDestroyTolls(state, attacker).length > 0
     ) {
         return null

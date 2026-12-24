@@ -1,7 +1,7 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
-import { burstActivationBlockedFor, markSummonEffectResolved } from "../keywords/burst"
+import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
@@ -125,7 +125,7 @@ export const PAYABLE_TYPES = [
     "moveCards", "destroyBlockerAfterBattle",
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
-    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
+    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel",
@@ -502,6 +502,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         if (action.to !== "hand") {
             if (action.to === "deckBottom" && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "deckBottom", true) === null
+            // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）：バーストが無ければ払えない
+            if (action.to === "deckBottom" && action.target === "opponentBurst") {
+                const burstCardId = state.players[opponentOf(owner)].burst
+                return burstCardId !== null && !burstCardIgnoresEffects(burstCardId)
+            }
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
             return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (typeof action.count === "number" ? action.count : 1)
         }
@@ -535,6 +540,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return achievable >= need
     },
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
+    skipBpCompare: (state) => state.battle !== null,
     // 「ドローするかわりに〜できる」の、ドローしない側（BSC29-011）。まだドローしていないドローステップでだけ成り立つ
     skipDrawStep: (state) => state.phase === "draw" && state.drawStepSkipped !== true,
     // 【連刃】：自分のアタック中で、まだブロックが確定していないときだけ成立（BS31-X01）
@@ -816,6 +822,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     summon: "バーストのカードを召喚できない",
     lifeCrush: "相手のライフを減らせない",
     treatAsUnblocked: "ブロックしたスピリットがいない",
+    skipBpCompare: "バトル中ではない",
     skipDrawStep: "ドローをやめられない",
     renjin: "【連刃】を発揮できるアタック中ではない",
     directAttack: "指定アタックできる相手がいない",

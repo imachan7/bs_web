@@ -1,0 +1,148 @@
+[
+  {
+    "cardId": "BS43-X02",
+    "name": "虚神帝アンゴル・モーゼス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "虚神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【虚空域】\n相手のスピリットすべては、コアを3個以上にできない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある系統：「虚神」を持つスピリットカード1枚を、コストを支払わずに召喚するか、条件を無視して、系統：「神将」を持つ自分のスピリットに《煌臨》で重ねられる。\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットがアタックしたとき、相手は、相手のスピリットのコア2個をボイドに置かなければブロックできない。",
+    "effects": [
+      {
+        "id": "BS43-X02-e1",
+        "kind": "coreCap",
+        "keyword": "kokuuiki",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "side": "opponent",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "max": 2
+      },
+      {
+        "id": "BS43-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "コストを支払わずに召喚する",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "hand",
+                  "dest": "summon",
+                  "pay": "free",
+                  "count": 1,
+                  "pick": {
+                    "cardType": "spirit",
+                    "family": "虚神"
+                  }
+                }
+              ]
+            },
+            {
+              "label": "条件を無視して《煌臨》で重ねる",
+              "actions": [
+                {
+                  "type": "kourinByEffect",
+                  "card": {
+                    "from": [
+                      "hand"
+                    ],
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": "虚神"
+                    }
+                  },
+                  "target": {
+                    "choose": {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "family": "神将"
+                    }
+                  },
+                  "soul": "asPrinted",
+                  "condition": "ignore"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS43-X02-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "ownOnly": true,
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "spiritCoreToVoid",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

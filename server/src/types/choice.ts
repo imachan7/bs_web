@@ -416,6 +416,15 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
+        spiritCoreToVoidTollIndex?: number // 疲労でなくスピリットのコアをボイドへ（blockCost spiritCoreToVoid。BS43-X02）。blockSpiritCoreToVoidTolls の何個目の支払いか
+    }
+    coreCapSoulPick?: {
+        // 継続効果 coreCap（【虚空域】BS43-X02）で上限を超えたスピリットに[ソウルコア]が乗っているとき、
+        // [ソウルコア]を残すかリザーブに置くかを持ち主に聞く待ち。**action は解決しない**。
+        // 回答後に超過コアをリザーブへ戻し、settleRuleProcessing の続きを実行する
+        ownerPid: PlayerId
+        instanceId: string
+        max: number
     }
     summonConditionExhaustPick?: {
         // 召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるかの選択待ち

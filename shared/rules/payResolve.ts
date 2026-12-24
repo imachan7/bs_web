@@ -1195,6 +1195,11 @@ export function canPayResolveShared(
                         bounceDenial(board, owner, self, "deckBottom", true, ctx?.effectSource) === null
                     )
                 }
+                // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）。クライアント側はセット有無だけ見える
+                if (action.to === "deckBottom" && action.target === "opponentBurst") {
+                    const oppPlayer = board.players[opponentOf(owner)] as { burst?: string | null; burstSet?: boolean }
+                    return "you" in board ? oppPlayer.burstSet === true : oppPlayer.burst !== null && oppPlayer.burst !== undefined
+                }
                 return returnToDeckTopCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (typeof action.count === "number" ? action.count : 1)
             }
             if (action.costBudget !== undefined) return true

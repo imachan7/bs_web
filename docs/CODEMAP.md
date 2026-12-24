@@ -24,6 +24,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockHeavyExhaustRequired`（fn）
 - `blockHeavyExhaustCandidates`（fn）：blockCost heavyExhaustOwnSpirit で重疲労させられるスピリット。ブロックするスピリット自身は除き、
 - `blockHeavyExhaustPayable`（fn）：重疲労の支払いが全部まかなえるか（発生源ごとに候補がいて、候補の和集合が支払い数に足りるか。destroyOwnSpirit と同じ数え方）
+- `blockSpiritCoreToVoidTolls`（fn）：blockCost spiritCoreToVoid の「ボイドに置く1個ぶん」を、記録の count だけ並べたもの（BS43-X02・Q7028〜Q7031）
+- `blockSpiritCoreToVoidRequired`（fn）
+- `blockSpiritCoreToVoidCapacity`（fn）：blockCost spiritCoreToVoid で1体のスピリットからボイドに置ける通常コアの最大個数。
+- `blockSpiritCoreToVoidCandidates`（fn）
+- `blockSpiritCoreToVoidPayable`（fn）：blockCost spiritCoreToVoid の支払いが全部まかなえるか（画面・サーバー・AI で同じ関数を読む）
 - `blockExhaustSpiritRequired`（fn）：このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
 - `blockExhaustSpiritCandidates`（fn）：制約 blockExhaustSpirit で疲労コストとして選べる自分のスピリット一覧。
 - `blockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
@@ -63,6 +68,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canPaySummonCostByHandDiscard`（fn）：BS08ビクティム（kind:"summonCostHandDiscardPay"）：スピリットの召喚コストを
 - `hasMagicFreeGrant`（fn）：マジック無償化（kind: "magicFreeGrant"）の判定。使用者pid自身のフィールドに、
 - `findMagicFreeGrantSource`（fn）：hasMagicFreeGrant の実体。無償化を成立させている**発生源のinstanceId**を返す（無ければ null）。
+- `findMagicFreeGrant`（fn）：無償化を成立させている発生源と、そのエントリ自体を返す（onUse の解決側が、
 - `findAccelFreeGrant`（fn）：手札の【アクセル】無償化（magicFreeGrant の scope:"allAccelHand"／"allMagicAndAccelHand"。BS37-X05・BS39-X0…
 - `accelCostReplace`（fn）：手札の【アクセル】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2）
 - `accelCostModTotal`（fn）：手札の【アクセル】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
@@ -438,6 +444,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/effectStop.ts
 
+- `effectStoppedFor`（fn）
 - `entryConditionMet`（fn）：condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
 - `entryActive`（fn）：effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetE…
 - `continuousNegatedFor`（fn）：N10（BSC23-034-2）：その個体について無効化された相手の継続効果か（発生源個体＋effectId で突合）
@@ -640,7 +647,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cardHasTeam`（fn）：カードが指定チームを持つか（kind:"allTeams"＝「すべてのチームを持つ」は全チームに当たる。カード単体で見る場所用）
 - `isVanillaCard`（fn）：カードに効果の記述を持たない（バニラ）か
 - `isTrashCardProtected`（fn）：トラッシュにあるこのカードが、一切の効果を受けない（kind:"trashImmunity"）か。
-- `isBurstSetDiscardImmune`（fn）：トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
+- `isBurstSetImmune`（fn）：トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
+- `isBurstSetDiscardImmune`（fn）：セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。
 - `isTrashReturnAtStep`（fn）
 - `instIsVanilla`（fn）：インスタンス単位のバニラ判定：カード静的（効果テキストが空）‖ 継続付与された「バニラとしても扱う」
 - `instEffectsSuppressed`（fn）：この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:
@@ -1657,6 +1665,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payBlockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで
 - `heavyExhaustBlockToll`（fn）：重疲労はアタッカー側の効果として耐性・帰属を見る（候補判定 blockHeavyExhaustCandidates と同じ発生源）
 
+## server/src/logic/blockSpiritCoreToVoidToll.ts
+
+- `payBlockSpiritCoreToVoidTolls`（fn）：blockCost spiritCoreToVoid：自分のスピリットの通常コアを合わせて count 個ボイドに置く（1個ずつ from 番目から）。
+- `payBlockSpiritCoreToVoidToll`（fn）：コア除去はアタッカー側の効果（相手によってボイドに置かれた扱い。Q7030・Q7031）。帰属は rec の発生源
+
 ## server/src/logic/blockSpiritCoreToll.ts
 
 - `payBlockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash：自分のスピリット1体のコアすべてをトラッシュに置く支払いを、発生源ごとに1回ずつ払う（from 番目から）。
@@ -1760,6 +1773,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `doResolveChoice`（fn）：pendingChoice（効果解決中のプレイヤー選択）への応答を処理する。
 - `runActionFrame`（fn）：効果アクションのフレーム1つを、ガードを確かめてから解決する（再開スタックの消化と、derivedSettle の出口の列が使う）
+
+## server/src/logic/coreCap.ts
+
+- `enforceCoreCaps`（fn）：継続効果 coreCap による超過コアをリザーブへ戻す。
+- `applyCoreCapExcess`（fn）：超過したコアを持ち主のリザーブへ戻す（トラッシュではない）。[ソウルコア]の残し方は keepSoulCore で決める
 
 ## server/src/logic/coreGainCap.ts
 
@@ -2108,7 +2126,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `finishSummonEffect`（fn）：召喚時効果を解決しきった地点で呼ぶ（選択を挟んだときは handleAction の事後フック）。
 - `fireEventBursts`（fn）：kind:"burst" の走査本体（docs/design/BURST.md）。fireFieldEventTriggers の末尾から呼ぶほか、
 - `eventBurstsFrame`（fn）：バーストの確認を後回しにするフレーム。条件を満たした時点でセットされていたカードを控える
-- `burstCardIgnoresEffects`（fn）：セットしているバーストカード自身が「効果を受けない」耐性を持つか。持つなら発動を止める効果をすべて無視して発動できる（Q7012）。
+- `burstCardIgnoresEffects`（fn）：セットしているバーストカード自身が「効果を受けない」耐性を持つか（shared/rules/level.ts の isBurstSetImmune へ一本化。BS43-071 Q7…
 - `burstActivationBlockedFor`（fn）：条件無視発動（activateBurstIgnoringCondition）のセット中バーストが、払う前に成立判定で見る「発動できない」一式。
 - `fireBurstOnEvent`（fn）
 - `uHandColors`（fn）：【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
@@ -2262,6 +2280,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kyoshuUsedOf`（fn）
 - `setKyoshuUsed`（fn）
 - `kyoshuAlternativePays`（fn）：【強襲】のコストの代替支払い（kind:"kyoshuAlternativePayGrant"）のうち今有効な付与。
+- `daikyoshuMillBonusTotal`（fn）：このスピリットの【大強襲】で破棄する枚数への加算（kind:"daikyoshuMillBonus"。BS43-RV031-3）。
 
 ## server/src/logic/keywords/myUnit.ts
 
@@ -2292,8 +2311,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KeywordRevealCostModResult`（型）
 - `resolveKeywordRevealCostMod`（fn）：N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
 - `AddOpenedToHandAction`（型）
-- `offerAnyDeckOpenToHand`（fn）：デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）の
-- `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま手札に加えられるものだけ。addOpenedToHand の items は必ずこれで作る
+- `AnyDeckOpenItem`（型）
+- `offerAnyDeckOpenToHand`（fn）：デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）と
+- `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
 - `stepAnyDeckOpenToHand`（fn）
 
 ## server/src/logic/keywords/opponentDiscardedBurst.ts
@@ -2397,6 +2417,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasNoDefeatAtZeroLife`（fn）：ライフが0になっても敗北しない継続効果（BS32-XX02-1。Q5484〜Q5488・Q12487）。
 - `settleLifeZero`（fn）：ライフが0以下になったときの勝敗の確定。勝敗はここでだけ決める（各経路に散らばっていて、書き忘れた経路で負けにならなかった。#437 R10）。
 - `settleAllLifeZero`（fn）：1つの操作の最後の網：ターンプレイヤーから順に見る
+- `tryLifeLossRevealGuard`（fn）：BS43-086 黄の聖遺物 Lv2（kind:"lifeLossReveal"）：相手によって自分のライフが減るとき、デッキ上1枚をオープンし、
 
 ## server/src/logic/lifeReducedTriggers.ts
 
@@ -2419,7 +2440,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/magic/cast.ts
 
 - `resolveMagic`（fn）
-- `consumeOncePerBattleMagicFree`（fn）：oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。
+- `consumeOncePerBattleMagicFree`（fn）：oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録し、
 - `usableMagicTarget`（fn）
 - `doCastMagic`（fn）
 - `offerOpponentMainEndMagic`（fn）：kind:"magic" usableAtOpponentMainEnd（BS15-079プロボケイション）：相手（＝これからアタックステップに
@@ -2643,7 +2664,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `suspendReturnMoveOrderIfNeeded`（fn）：待機時誘発の解決後に、まだ戻す待機に残っているカードが2枚以上あれば戻される側へ順番を聞く（Q29480）
 - `applyReturnMoveOrderChoice`（fn）
 - `returnBurstToDeckBottom`（fn）：セット中のバーストを非公開のまま（カード名を出さず）持ち主のデッキの一番下へ戻す（BS34-079-2）
-- `moveReturnedNexusIfNexus`（fn）：戻す待機のネクサスなら実際にデッキの上/下へ移して true を返す（移動手順は returnNexusToDeckTop / Bottom と揃える）
+- `moveReturnedNexusIfNexus`（fn）：戻す待機のネクサスなら実際に手札／デッキの上/下へ移して true を返す（移動手順は returnNexusToHand / DeckTop / Bottom と揃える）
 
 ## server/src/logic/revive.ts
 

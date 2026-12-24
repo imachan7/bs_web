@@ -318,7 +318,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             bounceNexusOnly(ctx, action)
             return
         }
-        if (action.nexus) {
+        if (action.nexus && !action.all) {
             returnToHandNexusOrSpirit(ctx, action)
             return
         }
@@ -332,7 +332,15 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             return
         }
         if (action.all) {
-            returnAllTargetsToHand(ctx, { side: action.anySide ? "both" : "opponent", ...(action.filter ? { filter: action.filter } : {}) }, action)
+            returnAllTargetsToHand(
+                ctx,
+                {
+                    side: action.anySide ? "both" : "opponent",
+                    ...(action.filter ? { filter: action.filter } : {}),
+                    ...(action.nexus === "also" ? { nexusAlso: true as const } : {}),
+                },
+                action,
+            )
             return
         }
         // 効果による手札増禁止がフィールドからの手札戻しに掛かるなら発揮しない（BS15-052）
@@ -762,10 +770,10 @@ const returnToHandEachHeavyArmorColorHandler: ActionHandler<"returnToHandEachHea
 // 「すべて」を戻すのは範囲の効果（attempt が "area"）。returnToHand{all} もここを通す
 function returnAllTargetsToHand(
     ctx: ActionCtx,
-    action: { side: "opponent" | "both"; costFilter?: { max?: number; min?: number }; filter?: TargetFilter },
+    action: { side: "opponent" | "both"; costFilter?: { max?: number; min?: number }; filter?: TargetFilter; nexusAlso?: true },
     source: Extract<EffectAction, { type: "return"; to: "hand" }>,
 ): void {
-    const { state, opp, self, sourceName, srcType } = ctx
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
         const bounceDenied = handGainDenial(state, { pid: opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
         if (bounceDenied) {
             log(state, `${sourceName}：${bounceDenied}ため発動しなかった。`)
@@ -789,17 +797,51 @@ function returnAllTargetsToHand(
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) return false
                 if (isResisted(state, pid, s, attemptOf(ctx, "bounce", "area"))) return false
                 return true
-            })) list.push({ pid, s, instanceId: s.instanceId })
+            }, filter)) list.push({ pid, s, instanceId: s.instanceId })
         }
         const settled = settleList(ctx, source, list, attemptOf(ctx, "bounce", "area"))
         if (settled === null) return
         // markBounce は待機させるだけで場を変えないので、一覧のまま順に待機させてよい
         for (const t of settled) {
-            markBounce(state, t.pid, t.s, "hand", sourceName, source.coresToTrash ? { coresToTrash: true } : undefined)
-            moved.push(t.s.cardId)
-            returned++
+            if (markBounce(state, t.pid, t.s, "hand", sourceName, source.coresToTrash ? { coresToTrash: true } : undefined)) {
+                moved.push(t.s.cardId)
+                returned++
+            }
         }
-        // 全部を待機させてから一度に戻す（「戻ったとき」の誘発は全部戻ってからまとめて発揮する）
+        if (action.nexusAlso) {
+            const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+            const nexusFilter = filter ? (({ kinds: _k, ...rest }) => (Object.keys(rest).length > 0 ? rest : undefined))(filter) : undefined
+            for (const pid of sides) {
+                for (const nexus of state.players[pid].field.nexuses) {
+                    if (isReturnWaiting(nexus)) continue
+                    if (!instMatchesCostFilter(nexus, action.costFilter)) continue
+                    if (nexusFilter && !matchesTarget(state, pid, nexus, nexusFilter, self?.instanceId)) continue
+                    if (
+                        nexusImmune ||
+                        boardResistanceAgainst(state, pid, nexus, {
+                            op: "bounce",
+                            scope: "area",
+                            actorPid: owner,
+                            ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                            ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                            ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                        }) !== null
+                    ) {
+                        log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果を受けなかった（効果を受けない状態）。`)
+                        continue
+                    }
+                    if (hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, "hand")) {
+                        log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
+                        continue
+                    }
+                    if (markNexusBounce(state, pid, nexus, "hand")) {
+                        moved.push(nexus.cardId)
+                        returned++
+                    }
+                }
+            }
+        }
+        // 全部を待機させてから一度に戻す（「戻ったとき」の誘発と「手札が増えた」の通知は全部まとめて1回で発揮する）
         flushBounces(state)
         // 戻したカードを lastMoved に書く（「この効果で手札に戻した1体につき」が読む。1体版と同じ）
         recordMoved(state, moved)
@@ -870,8 +912,8 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeBurst && !ordered.includes(burstId)) {
             const burstCardId = state.players[targetPid].burst
             if (burstCardId !== null) {
-                if (targetPid !== owner && burstCardIgnoresEffects(burstCardId)) {
-                    if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバーストは相手の効果を受けないためデッキの下に戻らなかった。`)
+                if (burstCardIgnoresEffects(burstCardId)) {
+                    if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバースト「${getCard(burstCardId).name}」は効果を受けないためデッキの下に戻らなかった。`)
                 } else {
                     remainingIds.push(burstId)
                 }
@@ -955,8 +997,26 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
     action.eachKinds !== undefined ? returnEachKindToDeckTop(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
+// 相手のセット中バースト1つをデッキの下に戻す（BS43-CP02-4）。戻す前に内容を公開する（Q7148）
+function returnOpponentBurstToDeckBottom(ctx: ActionCtx): void {
+    const { state, owner, opp, sourceName } = ctx
+    const burstCardId = state.players[opp].burst
+    if (burstCardId === null) {
+        log(state, `${sourceName}：相手のバーストがセットされていなかった。`)
+        return
+    }
+    if (burstCardIgnoresEffects(burstCardId)) {
+        log(state, `${sourceName}：${state.players[opp].name}のバーストは相手の効果を受けないためデッキの下に戻らなかった。`)
+        return
+    }
+    log(state, `${state.players[opp].name}のバースト「${getCard(burstCardId).name}」が公開された。`)
+    state.players[opp].burstWaiting = { kind: "return", to: "deckBottom", rank: 0, sourceName }
+    flushBounces(state)
+    recordMoved(state, [burstCardId])
+}
+
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBurst" ? returnOpponentBurstToDeckBottom(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
 type DeckBottomReturn = Extract<EffectAction, { type: "return"; to: "deckBottom" }>
 

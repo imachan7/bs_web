@@ -2,7 +2,7 @@
 import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
-import { battlers, ownCoresTotal } from "../../../../shared/rules/level"
+import { battlers, isBurstSetImmune, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
@@ -17,7 +17,7 @@ import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModu
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { entryActive } from "../../../../shared/rules/effectStop"
+import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -430,11 +430,10 @@ export function eventBurstsFrame(state: GameState, checks: EventBurstCheck[]): E
     return { kind: "eventBursts", checks: checks.map((c) => (c.setCardId !== undefined || c.source === "hand" ? c : { ...c, setCardId: state.players[c.pid].burst })) }
 }
 
-// セットしているバーストカード自身が「効果を受けない」耐性を持つか。持つなら発動を止める効果をすべて無視して発動できる（Q7012）。
-// プレイヤーに掛かるコスト（発動の支払いなど）は耐性で防げない（Q7016）ので、ここには入れない。
-// 今のカードプールに該当カードは無い。カードデータに耐性の欄が入ったらここで読む
-export function burstCardIgnoresEffects(_cardId: string): boolean {
-    return false
+// セットしているバーストカード自身が「効果を受けない」耐性を持つか（shared/rules/level.ts の isBurstSetImmune へ一本化。BS43-071 Q7010〜Q7016）。
+// プレイヤーに掛かるコスト（発動の支払いなど）は耐性で防げない（Q7016）ので、burstActivationBlocked では費用判定の後で見る
+export function burstCardIgnoresEffects(cardId: string): boolean {
+    return isBurstSetImmune(cardId)
 }
 
 // 「バーストを発動できない」を1か所にまとめた判定（BURST.md §2。Q7012・Q7015）。true＝発動できない（セットされたまま残る）
@@ -449,12 +448,16 @@ function burstActivationBlocked(
     eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId },
     ignoreProhibition = false,
 ): boolean {
-    if (burstCardIgnoresEffects(burstCardId)) return false
     // noOwnBurst 付きの placeCores で減ったライフ（N14）：その減少では、ライフが減った本人のバーストは発動できない（相手のバーストは別）
     if (eventInfo?.lifeLossByNoOwnBurst === true) return true
     // この破壊では発動できるのは効果の持ち主だけ（BS24-099。破壊後バーストの列だけが渡す）
     if (eventInfo?.destroyBurstForbiddenBy !== undefined && holderPid !== eventInfo.destroyBurstForbiddenBy) return true
     if (burstFeeUnpayable(state, holderPid, burstCardId, origin)) return true
+    // セット中のバースト自身が一切の効果を受けない耐性（BS43-071 Q7012）：発動を止める効果はすべて無視して発動できる（プレイヤー対象の費用判定 Q7016 は上で済んでいる）
+    if (origin === "set" && burstCardIgnoresEffects(burstCardId)) return false
+    // kind:"effectStop"（BS43-036-3）：コスト3のマジックカードのバースト効果も場所を問わず止まる（Q6935）。
+    // 「発動できない」ではなく効果が発揮されないので、【Uハンド】（ignoreProhibition）でも止まる
+    if (effectStoppedFor(state, holderPid, getCard(burstCardId))) return true
     if (ignoreProhibition) return false
     // セット中のバースト自身が相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
     const ignoreOppBan = origin === "set" && getCard(burstCardId).effects.some((e) => e.kind === "burst" && e.ignoreOpponentActivationBan === true)

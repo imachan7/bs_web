@@ -11,6 +11,7 @@ import { canDiscardHand, hasGlobalConstraint, isMagicCard } from "../../../../sh
 import { countedAmount } from "../counted"
 import { currentRecordScope, recordMoved, takeDeferredMilled } from "../record"
 import { chimeiBonus } from "../keywords/chimei"
+import { daikyoshuMillBonusTotal } from "../keywords/kyoshu"
 import { opponentDeckMillBonus } from "../deckMillBonus"
 import { hasDeckMillTax, withDeckMillTax } from "../effectTax"
 
@@ -54,7 +55,9 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         const scope = currentRecordScope(state)
         const beforeLen = state.players[targetPid].trashCards.length
         const until = action.until
-        const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count, srcType)
+        // 【大強襲】の破棄（BS43-RV031-3）：このスピリットの daikyoshuMillBonus 分を足す
+        const daikyoshuBonus = action.daikyoshuMill === true && self ? daikyoshuMillBonusTotal(state, owner, self) : 0
+        const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count + daikyoshuBonus, srcType)
         const actual = millDeck(state, targetPid, millCount, owner, { ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}), ...(action.fromUTriggerHit === true ? { uTriggerHit: true } : {}), ...(action.fromOnAttack === true ? { onAttackEffect: true as const } : {}) }, { ...(until ? { until: (id: string) => matchesPick(id, until) } : {}), ...(action.deferMilledTriggers === true ? { deferMilledTriggers: true as const } : {}) })
         recordMoved(state, state.players[targetPid].trashCards.slice(beforeLen, beforeLen + actual), scope)
         if (chimei && actual > 0 && self) fireFieldEventTriggers(state, owner, "ownChimeiMilled", { pid: owner, inst: self }, undefined, undefined, actual)
