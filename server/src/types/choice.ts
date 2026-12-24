@@ -3,6 +3,7 @@
 import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { GameAction } from "./gameAction"
+import type { SummonEffectRef } from "./summonEffectRef"
 import type { FieldEvent } from "./fieldEvent"
 
 // バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
@@ -441,6 +442,13 @@ export interface PendingChoice {
         // **action は解決しない**。承諾なら lifeTollPaid:true を付けて同じ召喚操作をやり直し、
         // 辞退なら手札に残したままコストを払わず終了する
         resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
+    }
+    summonTakeover?: {
+        // 相手の『召喚時』効果を手札のカードで引き取るかの確認待ち（P17-17。logic/summonEffectTakeover.ts）。
+        // **action は解決しない**。断ったら original（止めていた元の効果）をそのまま解決する
+        cardId: string
+        ref: SummonEffectRef
+        original: Extract<ResumeFrame, { kind: "action" }>
     }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。

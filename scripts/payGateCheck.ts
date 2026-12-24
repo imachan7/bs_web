@@ -20,6 +20,7 @@ const GATE_KINDS = new Set([
     "magicNegate",
     "deckMillNegate",
     "spiritBeforeOpponentMill", // millInterrupt が破棄/無償召喚/使わないを必ず聞く（BS43-RV003 等）
+    "summonEffectTakeover", // summonEffectTakeover.ts が召喚して引き取るかを必ず聞く（P17-17）
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
     "exhaustPreventByPay",
