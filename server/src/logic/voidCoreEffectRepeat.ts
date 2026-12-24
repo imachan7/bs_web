@@ -65,10 +65,8 @@ export function consumeVoidCoreWrapSnapshotCapture(): boolean {
 }
 
 // 場に kind:"voidCoreEffectRepeat" を持つカードがあるか（Lv は見ない。Q29692）。
-// owner を渡したときはそのプレイヤーの場だけを見る
-export function hasVoidCoreEffectRepeatCard(state: GameState, owner?: PlayerId): boolean {
-    const pids: PlayerId[] = owner !== undefined ? [owner] : ["p1", "p2"]
-    for (const pid of pids) {
+export function hasVoidCoreEffectRepeatCard(state: GameState): boolean {
+    for (const pid of ["p1", "p2"] as const) {
         const player = state.players[pid]
         for (const inst of [...battlers(player), ...player.field.nexuses, ...player.field.combinedBraves]) {
             if (getCard(inst.cardId).effects.some((e) => e.kind === "voidCoreEffectRepeat")) return true
