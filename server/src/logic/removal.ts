@@ -542,13 +542,16 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 const seenKey = `${zone}:${cardId}`
                 const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
                 const reviveOpt = effect.reviveDestroyedIfName
+                const reviveAllOpt = effect.reviveAllDestroyedOwn
                 const revive = cause === "destroy" && reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
                 const thenPart =
                     revive
                         ? { then: { type: "reviveDestroyedByHandSummonInternal" as const, targetInstanceId: inst.instanceId, rested: reviveOpt.rested, sourceName: getCard(cardId).name } }
-                        : effect.then !== undefined
-                          ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
-                          : {}
+                        : cause === "destroy" && reviveAllOpt !== undefined
+                          ? { then: { type: "reviveAllDestroyedByHandSummonInternal" as const, rested: reviveAllOpt.rested, optional: reviveAllOpt.optional, sourceName: getCard(cardId).name } }
+                          : effect.then !== undefined
+                            ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
+                            : {}
                 const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : "手札"
                 extraItems.push({
                     groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${zone}:${cardId}:${nth}`, // 1枚につき1回
@@ -1590,14 +1593,15 @@ export function destroyNexus(
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は破壊された。`)
     // 直近に破壊されたネクサスを記録する（「その破壊されたネクサス」を参照する効果用）
     state.lastDestroyedNexus = { pid: ownerPid, cardId: inst.cardId }
+    const effectActorPid = context?.sourceType !== undefined ? context.sourcePid : undefined
     const effectId = context?.effectId ?? state.currentEffectSource?.effectId
     if (effectId !== undefined && inst.waiting.kind === "destroy") {
         // 効果の中：待機に入れるだけ。列と確定は効果の出口（derivedSettle）
         inst.waiting.effectId = effectId
-        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(after ? { after } : {}), ...(context?.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) }
+        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(effectActorPid !== undefined ? { effectActorPid } : {}), ...(after ? { after } : {}), ...(context?.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) }
         return true
     }
-    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, context?.suppressOwnEffects === true)
+    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, context?.suppressOwnEffects === true, effectActorPid)
     return true
 }
 
@@ -1634,12 +1638,15 @@ function byOpponentEffectOf(context: DestroyContext | undefined, ownerPid: Playe
 // ネクサスの破壊で誘発するものを items へ集める（効果の出口では他の破壊の列と1本にするため、集める部分だけ分けてある）
 // suppressOwnEffects（F13③）：破壊されたネクサス自身を発生源とする項目と、「フィールドに残す」項目を出さない
 // （スピリット側の suppressOwnEffects の定義と揃える。Q25387）
-export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerId, inst: CardInstance, byOpponentEffect: boolean, items: CollectedTrigger[], suppressOwnEffects = false): void {
+export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerId, inst: CardInstance, byOpponentEffect: boolean, items: CollectedTrigger[], suppressOwnEffects = false, effectActorPid?: PlayerId): void {
     const collectedFrom = items.length
     const guard = { pendingDestructionOf: inst.instanceId }
     // 破壊した/された側を問わず両陣営のフィールドから。バウンスはここを通らない
-    fireFieldEventTriggers(state, ownerPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
-    fireFieldEventTriggers(state, opponentOf(ownerPid), "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
+    const ownInfo = effectActorPid === ownerPid ? { ...guard, byOwnEffect: true as const } : guard
+    const oppPid = opponentOf(ownerPid)
+    const oppInfo = effectActorPid === oppPid ? { ...guard, byOwnEffect: true as const } : guard
+    fireFieldEventTriggers(state, ownerPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, ownInfo, undefined, undefined, undefined, undefined, items)
+    fireFieldEventTriggers(state, oppPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, oppInfo, undefined, undefined, undefined, undefined, items)
     const revive = suppressOwnEffects ? null : nexusReviveSource(state, ownerPid, inst, byOpponentEffect)
     const extraItems: FieldEventExtraItem[] = [
         // 破壊されたネクサス自身の『破壊時』（BS43-087『配置/破壊時』）。スピリットと同じく列の先頭グループ
@@ -1689,9 +1696,10 @@ export function driveNexusDestruction(
     byOpponentEffect: boolean,
     after?: { actorPid: PlayerId; action: EffectAction },
     suppressOwnEffects = false,
+    effectActorPid?: PlayerId,
 ): void {
     const items: CollectedTrigger[] = []
-    collectNexusDestructionItems(state, ownerPid, inst, byOpponentEffect, items, suppressOwnEffects)
+    collectNexusDestructionItems(state, ownerPid, inst, byOpponentEffect, items, suppressOwnEffects, effectActorPid)
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,
         resolve: (i) => i.run(),

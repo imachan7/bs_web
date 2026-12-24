@@ -1617,7 +1617,9 @@ export function magicUseBanKind(board: Board, pid: PlayerId, colors: Color[], co
         }
     }
     if (cost !== undefined && rules.some((r) => {
-        if (r.type !== "cantUseMagicForPid" || r.costs === undefined) return false
+        if (r.type !== "cantUseMagicForPid") return false
+        if (r.maxCost !== undefined && cost <= r.maxCost) return true
+        if (r.costs === undefined) return false
         const banned = r.costs === "ownerRestedNexuses" ? board.players[foe].field.nexuses.filter((n) => n.isRested).map((n) => card(n.cardId).cost) : r.costs
         return banned.includes(cost)
     })) return "cost"

@@ -1094,6 +1094,7 @@ export type EffectDefContinuous =
           filter?: TargetFilter // コスト・名前のように状態を読まない軸だけ使う（BP軸などは再構築中に自己参照する）
           keywordExclude?: Keyword // 静的に持たないスピリットのみ。一時/継続付与を見ないのは、spiritHasKeywordがeffectsDisabledContinuousを見て自己参照になるため
           blockingOnly?: true
+          blockingSelfOnly?: true // 発生源自身がアタッカーであるバトルで、発生源をブロックしている相手スピリットのみ対象（CB01 FC1-5a・CB01-011-2。Q12814）
           lentOnly?: boolean
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ（phase省略＝そのターンの間ずっと。BS28-015・BS36-070）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS36-070。entryActive が判定）
@@ -1346,6 +1347,13 @@ export type EffectDefContinuous =
           phase?: Phase
           turn?: "own" | "opponent" // 指定時、持ち主がturnPlayerのとき(own)／でないとき(opponent)のみ有効
       } & (
+          | {
+                restriction: "banAll" // 相手の手札からのマジック（alsoAccel:true なら【アクセル】も）使用を全面禁止（CB01 FC1-5c・CB01-046-3。Q12863）
+                alsoAccel: boolean
+                opponentOnly: true
+                fromHandOnly: true
+                countsBurst?: never
+            }
           | {
                 restriction: "oncePerTurnAll" // お互い、ターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：手札耐性では防げない Q12118）
                 alsoAccel: boolean // true＝マジックと【アクセル】を合わせてターンに1回（BSC30-005）／false＝マジックだけ（BS03-079・BS04-074・BS11-045）

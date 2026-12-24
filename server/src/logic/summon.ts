@@ -2,7 +2,8 @@
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
-import { cardHasFamily, cardNameIs, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardHasFamily, cardNameContains, cardNameIs, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { braveCombinableWithHost } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
@@ -26,7 +27,7 @@ import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
-import { opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, opponentEffectSpiritSummonedHandMagicItems, ownBraveSummonedHandKourinItems, ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
+import { opponentBattlerSummonedOrKourinedHandItems, opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, opponentEffectSpiritSummonedHandMagicItems, ownBraveSummonedHandKourinItems, ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../shared/cost"
 import { askSummonMillCount } from "./summonMillCost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
@@ -179,7 +180,7 @@ function trashReturnOnNameSummonedMatches(
     if (e.cost !== undefined && !instMatchesCostFilter(summoned, e.cost)) return false
     if (e.nameIncludes === undefined && e.family === undefined) return e.cost !== undefined
     return (
-        (e.nameIncludes !== undefined && summonedCard.name.includes(e.nameIncludes)) ||
+        (e.nameIncludes !== undefined && cardNameContains(summoned, e.nameIncludes)) ||
         (e.family !== undefined && matchesFamilyFilter(state, pid, summoned, e.family))
     )
 }
@@ -189,7 +190,10 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
     const name = getCard(summoned.cardId).name
     return state.players[pid].trashCards.some((cardId) =>
         getCard(cardId).effects.some((e) => {
-            if (e.kind === "trashReturnOnNameSummoned") return trashReturnOnNameSummonedMatches(state, pid, e, summoned)
+            if (e.kind === "trashReturnOnNameSummoned") {
+                if (e.oncePerTurn && isOnceNameUsed(state, pid, cardId, e.id)) return false
+                return trashReturnOnNameSummonedMatches(state, pid, e, summoned)
+            }
             if (e.kind !== "trashSummonOnNameSummoned") return false
             return (
                 (e.name !== undefined && cardNameIs(summoned, e.name)) ||
@@ -204,27 +208,30 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
 // トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。既定はすべて強制で戻り、optional:true は1枚ずつ確認する（Q20609）
 function returnTrashOnNameSummoned(state: GameState, pid: PlayerId, summoned: CardInstance): void {
     const player = state.players[pid]
-    const optionalCardIds: string[] = []
+    const optionalEntries: { cardId: string; onceEffectId?: string }[] = []
     for (let i = player.trashCards.length - 1; i >= 0; i--) {
         const cardId = player.trashCards[i]
         if (cardId === undefined || trashCardEffectsDisabled(state, cardId, pid)) continue
         const card = getCard(cardId)
         const hit = card.effects.find(
             (e): e is Extract<EffectDefTrigger, { kind: "trashReturnOnNameSummoned" }> =>
-                e.kind === "trashReturnOnNameSummoned" && trashReturnOnNameSummonedMatches(state, pid, e, summoned),
+                e.kind === "trashReturnOnNameSummoned" &&
+                !(e.oncePerTurn && isOnceNameUsed(state, pid, cardId, e.id)) &&
+                trashReturnOnNameSummonedMatches(state, pid, e, summoned),
         )
         if (!hit) continue
         noteCoverage(hit, "trashReturnOnNameSummoned")
         if (hit.optional) {
-            optionalCardIds.push(cardId)
+            optionalEntries.push({ cardId, ...(hit.oncePerTurn ? { onceEffectId: hit.id } : {}) })
             continue
         }
         if (takeFromTrash(state, pid, i, "effect") === null) continue
+        if (hit.oncePerTurn) markOnceNameUsed(state, pid, cardId, hit.id)
         player.hand.push(cardId)
         log(state, `トラッシュの${card.name}は手札に戻った。`)
     }
-    for (const cardId of optionalCardIds) {
-        requestTrashReturn(state, pid, cardId)
+    for (const entry of optionalEntries) {
+        requestTrashReturn(state, pid, entry.cardId, entry.onceEffectId)
     }
 }
 
@@ -566,10 +573,14 @@ export function collectSummonTriggerItems(
             checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: summonedInfo })
         }
     }
-    if (!state.winner && stillOnField() && getCard(inst.cardId).type === "ultimate") items.push(...ownSummonedHandItems(state, pid, "ultimateSummoned"))
+    if (!state.winner && stillOnField() && getCard(inst.cardId).type === "ultimate") {
+        items.push(...ownSummonedHandItems(state, pid, "ultimateSummoned"))
+        items.push(...opponentBattlerSummonedOrKourinedHandItems(state, opponentOf(pid), "ultimate"))
+    }
     // 特定のカード名の自分のスピリットが召喚されたとき（BSC25-028・Q11953）
     if (!state.winner && stillOnField() && getCard(inst.cardId).type === "spirit") {
         items.push(...ownSummonedHandItems(state, pid, "spiritSummoned", undefined, inst.cardId, inst))
+        items.push(...opponentBattlerSummonedOrKourinedHandItems(state, opponentOf(pid), "spirit"))
     }
     // 【招雷】で召喚されたスピリットの『召喚時』と同じ列に並ぶ（BS25-063）
     if (!state.winner && stillOnField() && inst.summonedBy === "shorai") items.push(...ownSummonedHandItems(state, pid, "shoraiSummoned"))

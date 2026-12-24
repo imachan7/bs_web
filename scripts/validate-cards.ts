@@ -2235,7 +2235,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponentEffectOnly は書けない（cause の "opponentEffect" を使う）: ${String(e.id)}`)
                 }
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {

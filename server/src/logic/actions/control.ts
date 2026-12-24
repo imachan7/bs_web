@@ -1801,6 +1801,31 @@ const handlers = {
         stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested)
         log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
     },
+    reviveAllDestroyedByHandSummonInternal: (ctx, action) => {
+        const targets = ctx.state.players[ctx.owner].field.spirits.filter((s) => s.waiting?.kind === "destroy")
+        if (targets.length === 0) return
+        if (action.optional && ctx.state.interactiveTargets && ctx.chosenOption === undefined) {
+            suspend(ctx.state, {
+                pid: ctx.owner,
+                kind: "option",
+                prompt: `${action.sourceName}：破壊された自分のスピリットすべてを${action.rested ? "疲労" : "回復"}状態でフィールドに残しますか？`,
+                candidates: [],
+                options: ["フィールドに残す", "残さない"],
+                optional: false,
+                action,
+                selfInstanceId: null,
+            })
+            return
+        }
+        if (action.optional && ctx.chosenOption !== undefined && ctx.chosenOption !== "フィールドに残す") {
+            log(ctx.state, `${action.sourceName}：破壊された自分のスピリットをフィールドに残さなかった。`)
+            return
+        }
+        for (const inst of targets) {
+            stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested)
+            log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+        }
+    },
     suppressOpponentBurst: suppressOpponentBurstHandler,
     forceEndMainStep: forceEndMainStepHandler,
     markUnblockableByIceWallColorThisTurn: markUnblockableByIceWallColorThisTurnHandler,

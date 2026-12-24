@@ -912,6 +912,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
                         if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
                         if (effect.color !== undefined && !instHasColor(spirit, effect.color)) continue
+                        if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         // costIn（BS32-X02-2）：場の個体は「コストとしても扱う」・合体ブレイヴ分を含む instAllCosts で見る
                         if (!levelCostModCostIn(effect.costIn, instAllCosts(spirit))) continue
                         if (!reaches(targetPid, spirit)) continue
@@ -974,6 +975,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         // 「自分のスピリットをブロックした相手のスピリット」＝現在のバトルのブロッカーのみ
                         if (effect.blockingOnly && state.battle?.blockerInstanceId !== spirit.instanceId) continue
+                        // 「このスピリットをブロックしている相手のスピリット」＝発生源自身がアタッカーで対象がブロッカーのみ（CB01 FC1-5a・Q12814）
+                        if (effect.blockingSelfOnly && (state.battle?.attackerInstanceId !== source.instanceId || state.battle?.blockerInstanceId !== spirit.instanceId)) continue
                         noteCoverage(effect, "spiritEffectsDisabledGrant")
                         spirit.effectsDisabledContinuous = true
                     }

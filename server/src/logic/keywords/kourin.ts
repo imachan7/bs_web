@@ -19,7 +19,7 @@ import { takeCostItems } from "../derivedSettle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
-import { ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
+import { opponentBattlerSummonedOrKourinedHandExtraItems, ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { battlers, bravesOf, currentLevel } from "../../../../shared/rules/level"
@@ -176,6 +176,9 @@ function finishKourinTriggers(
               }]
             : []),
         ...ownKourinStackedHandItems(state, pid, t),
+        ...(getCard(t.cardId).type === "spirit" || getCard(t.cardId).type === "ultimate"
+            ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), getCard(t.cardId).type === "ultimate" ? "ultimate" : "spirit")
+            : []),
     ]
     if (summonedOrigin !== undefined) {
         // 煌臨元カードが召喚された場合（BS42-X01。Q6793）：『煌臨時』・「《煌臨》したとき」と、

@@ -59,6 +59,7 @@ import {
     findSokuFreeSummonSource,
     hasMagicCostLock,
     hasMagicColorBan,
+    hasMagicBanAll,
     hasMagicRestriction,
     oncePerTurnMagicLimitReached,
     magicSurcharge,
@@ -809,6 +810,9 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     // フィールドに発生源があれば、お互いターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：Q12118）
     if (oncePerTurnMagicLimitReached(state, pid, "magic")) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
+    }
+    if (hasMagicBanAll(state, pid, "magic", fromHand)) {
+        return "効果により、手札のマジックカードを使用できません"
     }
     // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）
     if (hasMagicRestriction(state, pid, "oncePerTurnOpponent", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {

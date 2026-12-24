@@ -82,7 +82,7 @@ export type EffectDefCost =
           action: EffectAction
           reduceBy:
               | { kind: "perCount"; amount: number } // 解決で実際に動いた/破壊した対象1つにつき -amount（BS39-040-1）
-              | { kind: "targetCost"; perCost: number } // 解決で実際に疲労させた対象のコスト1につき -perCost（BS39-023-1）
+              | { kind: "targetCost"; perCost: number; source: "exhausted" | "destroyed" } // 解決で実際に疲労させた／破壊した対象のコスト1につき -perCost（BS39-023-1・CB01-052-1）
               | { kind: "fixed"; amount: number } // 解決が成立したとき固定で -amount（BS43-RV004-1）
       } & (
           // 手札/手元の召喚するカード自身の効果（levels は null 固定、pick・phaseTurn は持たない）
@@ -90,12 +90,23 @@ export type EffectDefCost =
                 scope: "self"
                 levels: null
             }
-          // 場の発生源が持ち主の召喚に掛ける効果（levels と pick 必須、phaseTurn は任意）
+          // 場の発生源が持ち主の召喚に掛ける効果（levels と pick 必須、phaseTurn・oncePerTurn は任意）
           | {
                 scope: "field"
                 levels: number[] | null
                 pick: CardPick
                 phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+                oncePerTurn?: never
+                onceScope?: never
+            }
+          | {
+                scope: "field"
+                levels: number[] | null
+                pick: CardPick
+                phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+                // 「この効果はターンに1回しか使えない」＝カード名ごと。個体ごと（「ターンに1回、〜」）のカードはまだ無いので書けない
+                oncePerTurn: true
+                onceScope: "name"
             }
       ))
     | {
@@ -237,6 +248,7 @@ export type EffectDefCost =
           kinds?: ("spirit" | "ultimate")[] // 対象の種類（省くと ["spirit"]。target が opponentNexusesAll のときは無視。BS41-RV004-4 は ["spirit", "ultimate"]）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
           color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
+          nameContains?: string // 指定時はこの文字列をカード名に含む（nameAsGrant 込み）スピリットのみ（CB01 FC1-5e・CB01-054-2）
           costIn?: number[] // 対象をこのコストのスピリットに限る（BS32-X02-2 の 0/2/4/7）。場の個体は instAllCosts、召喚・配置で置くコア数は印刷コストで見る（述語は shared/rules/summonLevelCost.ts の levelCostModCostIn 1か所）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { selfHasSoulCore: true } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2）／発生源に[ソウルコア]が置かれている間だけ（BS32-X02-2）。読みはどちらも entryActive 1か所
       } & (

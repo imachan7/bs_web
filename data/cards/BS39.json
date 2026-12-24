@@ -2231,7 +2231,8 @@
         },
         "reduceBy": {
           "kind": "targetCost",
-          "perCost": 1
+          "perCost": 1,
+          "source": "exhausted"
         }
       },
       {

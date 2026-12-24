@@ -3,6 +3,7 @@
     "activateAbility.ts:doActivateAbility": "コスト支払い・条件の判定（効果の対象ではない）",
     "PhaseManager.ts:applyAttackStepNexusAsSpirit": "ルール処理（ブロック・攻撃・継続効果・誘発の走査）で、効果の対象選択ではない",
     "actions/battleFlow.ts:summonFromHandFreeHandler": "コスト支払い・条件の判定（効果の対象ではない）（手札のブレイヴと同コストの自分のスピリットを破壊するコスト）",
+    "actions/control.ts:handlers": "破壊待機中の自分のスピリットを場に残す処理で、待機中のものだけを集める（CB01-038）",
     "actions/destroy.ts:destroyNexusCandidateCountForPay": "述語 matchesIn が canBeTargeted を含む",
     "actions/destroy.ts:destroyNexusHandler": "述語 matchesIn が canBeTargeted を含む",
     "actions/exhaustRefresh.ts:exhaustCore": "数える・条件を見る（待機中も場にいるので数える）",

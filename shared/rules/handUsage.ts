@@ -12,6 +12,7 @@ import {
     currentSummonCost,
     effectiveCost,
     handAbilityEffectiveCost,
+    hasMagicBanAll,
     hasMagicRestriction,
     magicSurcharge,
     optionalSummonCosts,
@@ -354,6 +355,7 @@ function buildMagicOptions(
         onlyUsableDenial(board, pid, cardId) ??
         (colorLocked ? "効果により、この色のマジックは使用できません" : null) ??
         (timedMagicLocked(board, pid, isHand, cardId) ? "効果により、このバトルの間マジックを使用できません" : null) ??
+        (hasMagicBanAll(board, pid, "magic", isHand) ? "効果により、手札のマジックカードを使用できません" : null) ??
         (magicColorBanned(board, pid, m.colors, m.cost, isHand) ? "効果により、このマジックは使用できません" : null) ??
         handOnlyDenial
 
