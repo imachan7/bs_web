@@ -584,7 +584,8 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         if (zone) delete state.revealedCards
         return
     }
-    // deckTop／deckBottom：戻す順番を1回で選ばせる（使用者(ctx.owner)が選ぶ。公開したのが相手のデッキでも同じ。#1784）
+    // deckTop／deckBottom：戻す順番を1回で選ばせる（使用者(ctx.owner)が選ぶ。公開したのが相手のデッキでも同じ。#1784。
+    // orderBy:"deckOwner" のときだけデッキの持ち主が選ぶ。「オープンしたカードは相手がデッキの下に戻す」BSC31-028・029）
     const toTop = rest === "deckTop"
     const placed = action.placed ?? 0
     const pool = action.pool ? [...action.pool] : [...(state.revealedCards?.cardIds ?? [])]
@@ -604,18 +605,21 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     if (pool.length === 0) return
     if (state.interactiveTargets && pool.length >= 2) {
         state.revealedCards = { pid: action.destPid, cardIds: pool }
+        const chooser = action.orderBy === "deckOwner" ? action.destPid : owner
         suspend(state, {
-            pid: owner,
+            pid: chooser,
             kind: "card",
             prompt: `${sourceName}：${destPlayer.name}のデッキの${toTop ? "上" : "下"}に戻す順番（${pool.length}枚。先に選んだカードが${toTop ? "上" : "下寄り"}）`,
             candidates: [],
             cardZone: "reveal",
-            cardOwner: owner,
+            cardOwner: chooser,
             cardIndices: pool.map((_, i) => i),
             orderPick: { keys: pool.map((_, i) => String(i)), cardIds: [...pool] },
             optional: false,
-            action: { type: "revealRest", destPid: action.destPid, rest, pool, placed, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) },
+            action: { type: "revealRest", destPid: action.destPid, rest, ...(action.orderBy !== undefined ? { orderBy: action.orderBy } : {}), pool, placed, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) },
             selfInstanceId: self ? self.instanceId : null,
+            // 順番を選ぶのが持ち主で、効果の解決は使用者のまま（再開時の ctx.owner を使用者に戻す）
+            ...(chooser !== owner ? { actorPid: owner } : {}),
         })
         return
     }
