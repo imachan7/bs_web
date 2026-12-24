@@ -1,6 +1,7 @@
 // 「直前のアクションで動いたカード」の記録（if の cond.last・カウンタ lastMoved/lastCost・sameCostAsLast が読む）。
 // 効果ごとの枠（recordScope）に分けて持つ。中断しても、ステップの間に別の効果が挟まっても混ざらないため（IF_UNIFY.md §6）
 import type { CardData, CardType, GameState, PlayerId } from "../type"
+import { activeOncePerTurnMagicSources, type OncePerTurnMagicUseKind } from "../../../shared/cost"
 import { randomId } from "../../../shared/randomId"
 
 export function newRecordScope(): string {
@@ -152,14 +153,34 @@ export function recordMagicUse(state: GameState, pid: PlayerId, card: CardData, 
     }
 }
 
+// 今有効な restriction:"oncePerTurnAll" の発生源の個体ごとに使用回数を1足す（Q1911・Q2055・Q3027）
+function bumpOncePerTurnMagicCount(state: GameState, pid: PlayerId, useKind: OncePerTurnMagicUseKind): void {
+    const seen = new Set<string>()
+    for (const { source } of activeOncePerTurnMagicSources(state, useKind)) {
+        if (seen.has(source.instanceId)) continue
+        seen.add(source.instanceId)
+        const prev = source.oncePerTurnMagicCount
+        const next = prev !== undefined && prev.turn === state.turn ? { ...prev } : { turn: state.turn, p1: 0, p2: 0 }
+        next[pid] += 1
+        source.oncePerTurnMagicCount = next
+    }
+}
+
 export function recordMagicUsed(state: GameState, pid: PlayerId, cardId: string): void {
     state.magicUsedThisTurn[pid] = (state.magicUsedThisTurn[pid] ?? 0) + 1
     state.magicIdsUsedThisTurn = { ...(state.magicIdsUsedThisTurn ?? {}), [pid]: [...(state.magicIdsUsedThisTurn?.[pid] ?? []), cardId] }
+    bumpOncePerTurnMagicCount(state, pid, "magic")
 }
 
 // このターンの手札【アクセル】使用回数（F15。BS40-064 Lv2「お互い、ターンに1回しか手札の【アクセル】を使用できない」用）
 export function recordAccelUsed(state: GameState, pid: PlayerId): void {
     state.accelUsedThisTurn[pid] = (state.accelUsedThisTurn[pid] ?? 0) + 1
+    bumpOncePerTurnMagicCount(state, pid, "accel")
+}
+
+// マジックのバースト効果の発揮を countsBurst:true の発生源に記録する（Q3029・Q3030）
+export function recordMagicBurstUsed(state: GameState, pid: PlayerId): void {
+    bumpOncePerTurnMagicCount(state, pid, "magicBurst")
 }
 
 export function lastTargetsOf(state: GameState, scope: string = currentRecordScope(state)): string[] {

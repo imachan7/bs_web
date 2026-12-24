@@ -1,0 +1,643 @@
+[
+  {
+    "cardId": "BSC30-001",
+    "name": "起導武者ホクシン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤＆コスト2以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【煌起導：赤】『このスピリットの煌臨時』\n自分の赤のSバースト1つをただちに発動させる。\nそのバースト発動後、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC30-001-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "red",
+          "cost": {
+            "min": 2
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-001-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "koukidou",
+        "optional": false,
+        "action": {
+          "type": "activateBurstIgnoringCondition",
+          "from": "set",
+          "filter": {
+            "color": "red",
+            "hasSBurst": true
+          },
+          "then": {
+            "type": "setBurstFromHand",
+            "ask": true
+          },
+          "thenLevels": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "id": "BSC30-001-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-005",
+    "name": "雷雲鵺",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのメインステップ』\nお互い、ターンに1回しかマジックカード/【アクセル】を使えない。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札1枚を破棄することで、このスピリットは疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BSC30-005-e1",
+        "kind": "magicRestriction",
+        "restriction": "oncePerTurnAll",
+        "alsoAccel": true,
+        "countsBurst": false,
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main"
+      },
+      {
+        "id": "BSC30-005-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "optional": true,
+        "revived": {
+          "rested": true
+        },
+        "cost": {
+          "handDiscardOne": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-014",
+    "name": "戦国姫 火華",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：黄＆コスト2以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【煌起導：黄】『このスピリットの煌臨時』\n自分の黄のSバースト1つをただちに発動させる。\nそのバースト発動後、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "BSC30-014-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "yellow",
+          "cost": {
+            "min": 2
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-014-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "koukidou",
+        "optional": false,
+        "action": {
+          "type": "activateBurstIgnoringCondition",
+          "from": "set",
+          "filter": {
+            "color": "yellow",
+            "hasSBurst": true
+          },
+          "then": {
+            "type": "setBurstFromHand",
+            "ask": true
+          },
+          "thenLevels": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "id": "BSC30-014-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-018",
+    "name": "双銃リボルティーガン",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "神銃",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\n合体条件：コスト4以上\n【合体時】『お互いのアタックステップ』\nこのブレイヴが【装填】で合体したとき、自分の手札にある赤のスピリットカード1枚を、このスピリットの下に煌臨元カードとして追加できる。\nそうしたとき、系統：「皇獣」/「機獣」を持つ自分のスピリット1体をデッキの上に戻せる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BSC30-018-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "BSC30-018-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BSC30-018-e3",
+        "kind": "fieldEvent",
+        "event": "ownSoutenCombined",
+        "levels": null,
+        "whileCombined": true,
+        "soutenBraveIsSelf": true,
+        "phase": "attack",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveKourinOrigin",
+              "optional": true,
+              "source": {
+                "from": [
+                  "hand"
+                ],
+                "pick": {
+                  "cardType": "spirit",
+                  "color": "red"
+                },
+                "count": {
+                  "kind": "exact",
+                  "count": 1
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": "self"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "deckTop",
+                "side": "own",
+                "count": 1,
+                "upTo": true,
+                "filter": {
+                  "family": [
+                    "皇獣",
+                    "機獣"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC30-X01",
+    "name": "戦国将軍ジークフリード・魁",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "主君",
+      "古竜",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nBP15000以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、BP15000以下の相手のスピリット/アルティメットがいるとき、このターンの間、このスピリットはブロックされず、そのスピリット/アルティメット1体につき、このスピリットに赤シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BSC30-X01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC30-X01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 15000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "opponentSpirits": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "maxBp": 15000
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "timedEffect",
+                    "target": "self",
+                    "duration": "turn",
+                    "content": [
+                      {
+                        "type": "unblockable"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "timedEffect",
+                    "target": "self",
+                    "duration": "turn",
+                    "content": [
+                      {
+                        "type": "symbolAdd",
+                        "color": "red",
+                        "liveCounter": {
+                          "opponentSpirits": {
+                            "kinds": [
+                              "spirit",
+                              "ultimate"
+                            ],
+                            "maxBp": 15000
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC30-X01-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 15000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "opponentSpirits": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "maxBp": 15000
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "timedEffect",
+                    "target": "self",
+                    "duration": "turn",
+                    "content": [
+                      {
+                        "type": "unblockable"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "timedEffect",
+                    "target": "self",
+                    "duration": "turn",
+                    "content": [
+                      {
+                        "type": "symbolAdd",
+                        "color": "red",
+                        "liveCounter": {
+                          "opponentSpirits": {
+                            "kinds": [
+                              "spirit",
+                              "ultimate"
+                            ],
+                            "maxBp": 15000
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -22,7 +22,8 @@ import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandRe
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
-import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
+import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached } from "../../../../shared/cost"
+import { recordMagicBurstUsed } from "../record"
 import { randomId } from "../../../../shared/randomId"
 
 import { countNexusesWeighted, countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
@@ -286,10 +287,12 @@ function tryBurstMagicFreeOrThenPay(
     })
 }
 
-// noBurstEffectForPid：効果の解決だけを飛ばす。宣言は成立済みなのでカードはトラッシュへ行き、発動後の誘発も起きる
+// noBurstEffectForPid・oncePerTurnAll(countsBurst:true)：効果の解決だけを飛ばす。宣言は成立済みなのでカードはトラッシュへ行き、発動後の誘発も起きる
 export function burstEffectBlocked(state: GameState, pid: PlayerId, cardId: string): boolean {
     const card = getCard(cardId)
-    const hit = timedPlayerRules(state, pid).some((r) => r.type === "noBurstEffectForPid" && (r.cost === undefined || (card.cost >= r.cost.min && card.cost <= r.cost.max)))
+    const hit =
+        timedPlayerRules(state, pid).some((r) => r.type === "noBurstEffectForPid" && (r.cost === undefined || (card.cost >= r.cost.min && card.cost <= r.cost.max))) ||
+        (isMagicCard(card, "revealed", state, pid) && oncePerTurnMagicLimitReached(state, pid, "magicBurst"))
     if (hit) log(state, `${card.name}：効果によりバースト効果を発揮できなかった。`)
     return hit
 }
@@ -458,6 +461,9 @@ function burstActivationBlocked(
     // kind:"effectStop"（BS43-036-3）：コスト3のマジックカードのバースト効果も場所を問わず止まる（Q6935）。
     // 「発動できない」ではなく効果が発揮されないので、【Uハンド】（ignoreProhibition）でも止まる
     if (effectStoppedFor(state, holderPid, getCard(burstCardId))) return true
+    // kind:"magicRestriction" restriction:"oncePerTurnAll" countsBurst:true（BS03-079・BS04-074・BS11-045）：
+    // マジックの効果をすでに1回使用したターンは、マジックのバースト効果も発揮できない（Q3029。プレイヤー制限なので【Uハンド】でも止まる）
+    if (isMagicCard(getCard(burstCardId), "revealed", state, holderPid) && oncePerTurnMagicLimitReached(state, holderPid, "magicBurst")) return true
     if (ignoreProhibition) return false
     // セット中のバースト自身が相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
     const ignoreOppBan = origin === "set" && getCard(burstCardId).effects.some((e) => e.kind === "burst" && e.ignoreOpponentActivationBan === true)
@@ -1151,6 +1157,8 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // 入れ子のバースト（reveal からの発動など）は effectId を共有するので、id は載せず drawBaseline の差分を使う
     const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
+    // マジックのバースト効果の発揮を countsBurst:true の発生源に記録する（解決中に召喚された発生源は数えないよう解決前に記録。Q1911・Q3029・Q3030）
+    if (!blocked && !conditionFailed && isMagicCard(card, "revealed", state, d.pid)) recordMagicBurstUsed(state, d.pid)
     resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
     continueBurstActivation(state, {
         kind: "burstFinish",
@@ -1201,7 +1209,8 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     }
     // destroyedMinBp は破壊の出来事が無い経路（ignoreCondition・reveal）では満たせないので不発。
     // ignoreCondition が無視するのは発動の条件（【バースト：〜】の中。Q450）だけで、「〜のとき」は効果の解決時に見る（CONFIRMED_RULES 2026-10-22）
-    const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type, undefined, treatOwnLifeAs) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
+    const conditionMet = burstConditionMet(state, owner, effect.condition, card.type, undefined, treatOwnLifeAs) && effect.destroyedMinBp === undefined
+    const baseAction: EffectAction = conditionMet && !blocked ? markPayConfirmed(effect.action) : { type: "noop" }
     const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
     const kidoStamped = via === "kido" ? stampKidoBurst(prepared) : prepared
     const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(kidoStamped, 0), undefined), via), undefined), origin === "uHand" || origin === "hand"))
@@ -1215,6 +1224,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
     const colorless = !blocked && effect.colorlessWhenVia !== undefined && via === effect.colorlessWhenVia
+    if (!blocked && conditionMet && isMagicCard(card, "revealed", state, owner)) recordMagicBurstUsed(state, owner)
     resolveAction(state, owner, null, actionToRun, undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs, undefined, burstTrackId)
     continueBurstActivation(state, {
         kind: "burstFinish",

@@ -310,7 +310,8 @@ export function hasMagicRestriction(
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "magicRestriction") continue
                 if (effect.restriction !== restriction) continue
-                if (handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
+                // 「お互い、ターンに1回しか〜使えない」（oncePerTurnAll）はプレイヤーに掛かる制限のため、手札耐性では防げない（Q12118）
+                if (restriction !== "oncePerTurnAll" && handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
@@ -326,6 +327,57 @@ export function hasMagicRestriction(
                 noteCoverage(effect, "magicRestriction")
                 return true
             }
+        }
+    }
+    return false
+}
+
+export type OncePerTurnMagicUseKind = "magic" | "accel" | "magicBurst"
+
+// 今有効な restriction:"oncePerTurnAll" を持つ発生源（個体と効果エントリ）を列挙する。
+// 判定（oncePerTurnMagicLimitReached）と加算（record.ts）で同じ条件を使うための唯一の入口
+export function activeOncePerTurnMagicSources(
+    board: Board,
+    useKind: OncePerTurnMagicUseKind,
+): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicRestriction"; restriction: "oncePerTurnAll" }> }[] {
+    const out: { source: CardInstance; effect: Extract<EffectDef, { kind: "magicRestriction"; restriction: "oncePerTurnAll" }> }[] = []
+    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+        const sources = [...battlers(board.players[ownerPid]), ...board.players[ownerPid].field.nexuses]
+        for (const source of sources) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "magicRestriction" || effect.restriction !== "oncePerTurnAll") continue
+                if (useKind === "accel" && !effect.alsoAccel) continue
+                if (useKind === "magicBurst" && !effect.countsBurst) continue
+                if (!entryActive(board, ownerPid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (
+                    effect.requireOwnFamily !== undefined &&
+                    !board.players[ownerPid].field.spirits.some((s) =>
+                        matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
+                    )
+                ) {
+                    continue
+                }
+                out.push({ source, effect })
+            }
+        }
+    }
+    return out
+}
+
+// 「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
+// プレイヤーに掛かる制限なので手札耐性では防げない（Q12118）。
+// 発生源の個体ごとに効果が有効な間に使った回数（oncePerTurnMagicCount）を見て、どれか1体でも上限なら止める（Q1911・Q2055・Q3027）
+export function oncePerTurnMagicLimitReached(board: Board, usingPid: PlayerId, useKind: OncePerTurnMagicUseKind): boolean {
+    for (const { source, effect } of activeOncePerTurnMagicSources(board, useKind)) {
+        const rec = source.oncePerTurnMagicCount
+        const used = rec !== undefined && rec.turn === board.turn ? rec[usingPid] : 0
+        if (used >= 1) {
+            noteCoverage(effect, "magicRestriction")
+            return true
         }
     }
     return false
