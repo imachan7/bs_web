@@ -18,6 +18,7 @@ const GATE_TYPES = new Set([
 const GATE_KINDS = new Set([
     "magicNegate",
     "deckMillNegate",
+    "spiritBeforeOpponentMill", // millInterrupt が破棄/無償召喚/使わないを必ず聞く（BS43-RV003 等）
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
     "exhaustPreventByPay",

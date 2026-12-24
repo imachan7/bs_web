@@ -2493,7 +2493,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/millInterrupt.ts
 
-- `actionMayMillOpponentDeck`（fn）：効果の中身に「相手（マジックの持ち主）のデッキを破棄する」が1つでも含まれるか。if の片側・選択肢の1つ・
+- `actionMayMillAnyDeck`（fn）：効果の中身に「相手（マジックの持ち主）のデッキを破棄する」が1つでも含まれるか。if の片側・選択肢の1つ・
+- `actionMayMillOpponentDeck`（fn）
 - `ActionMillInterruptMeta`（型）
 - `tryOfferMillInterruptForAction`（fn）
 - `tryOfferMillInterruptForFunsai`（fn）
