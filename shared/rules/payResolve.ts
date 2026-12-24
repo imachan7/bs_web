@@ -1058,8 +1058,11 @@ export function canPayResolveShared(
                 card(src.cardId).effects.some((e) =>
                     e.kind === "triggered" && e.trigger === action.trigger && entryActive(board, owner, src, e, level)))
         }
-        case "lifeCrush":
-            return board.players[opponentOf(owner)].life >= 1
+        case "lifeCrush": {
+            const opp = opponentOf(owner)
+            return board.players[opp].life >= 1 &&
+                lifeLossAllowed(board, { pid: opp, amount: 1, cause: "effect", actorPid: owner, sourceInstance: self ?? undefined }) >= 1
+        }
         case "draw": {
             const count =
                 action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : action.count
