@@ -842,12 +842,21 @@ function selfSummonCostConditionMet(
     return unknownCondition("selfSummonCost", _exhaustive)
 }
 
-function zoneCardNameIs(board: Board, cardData: CardData, name: string): boolean {
-    if (cardData.name === name) return true
+// 場以外にあるカードの名前の照合。「〜として扱う」名（自身の nameAsGrant selfInZones）も数える
+function zoneCardNameMatches(board: Board, cardData: CardData, hit: (name: string) => boolean): boolean {
+    if (hit(cardData.name)) return true
     if (zoneSpiritEffectsDisabled(board, cardData.cardId)) return false
-    const found = cardData.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && e.nameIncludes === name)
+    const found = cardData.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && hit(e.nameIncludes))
     if (found) noteCoverage(found, "nameAsGrant")
     return found !== undefined
+}
+
+function zoneCardNameIs(board: Board, cardData: CardData, name: string): boolean {
+    return zoneCardNameMatches(board, cardData, (n) => n === name)
+}
+
+function zoneCardNameContains(board: Board, cardData: CardData, text: string): boolean {
+    return zoneCardNameMatches(board, cardData, (n) => n.includes(text))
 }
 
 // F6（BS31-020-1）・BS31-095-2：pid の zone（手札／トラッシュ）にあるカードのコスト置換値
@@ -913,7 +922,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
             if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
             if (effect.fromHandOnly && zone !== "hand") continue
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
-            if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
+            if (effect.nameContains !== undefined && !zoneCardNameContains(board, cardData, effect.nameContains)) continue
             if (effect.cardName !== undefined && !zoneCardNameIs(board, cardData, effect.cardName)) continue
             if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
             noteCoverage(effect, "costMod")
@@ -1022,7 +1031,7 @@ export function costSetOverride(
     if (zone === "hand") {
         for (const r of timedPlayerRules(board, pid)) {
             if (r.type === "handCostSetForPid" && (r.color === undefined || cardData.colors.includes(r.color)) && (r.cardType === undefined || cardIsType(board, pid, cardData, r.cardType)) && (result === undefined || r.value < result)) result = r.value
-            if (r.type === "summonCostSetOnceForPid" && cardData.type === r.cardType && cardData.name.includes(r.nameContains)) {
+            if (r.type === "summonCostSetOnceForPid" && cardData.type === r.cardType && zoneCardNameContains(board, cardData, r.nameContains)) {
                 const value = board.players[pid].life
                 if (result === undefined || value < result) result = value
             }
@@ -1056,7 +1065,7 @@ export function costSetOverride(
             }
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             // BS07女帝ペンプレスLv2-3：手札のカード名に「ペンタン」を含むスピリットカードのみ
-            if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
+            if (effect.nameContains !== undefined && !zoneCardNameContains(board, cardData, effect.nameContains)) continue
             if (effect.cardName !== undefined && !zoneCardNameIs(board, cardData, effect.cardName)) continue
             if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
             // setToCounter（BS09-067ビッグバンエナジー＝「コストを自分のライフと同じ数にする」）：
