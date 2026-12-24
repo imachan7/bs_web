@@ -74,7 +74,7 @@ function suspendLifeDistribute(
         prompt,
         candidates,
         selectedIds: placedIds,
-        counter: { label: "ライフ配置", current: placedTotal, max: player.life + placedTotal },
+        counter: { label: "置いたコア", current: placedTotal, max: player.life + placedTotal },
         skipLabel: placedTotal > 0 ? `これで完了（${placedTotal}個）` : "置かない",
         optional: true,
         reviveLifeDistribute: {

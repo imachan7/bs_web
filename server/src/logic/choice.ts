@@ -34,7 +34,8 @@ import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
 import { resolveReviveLifeDistribute } from "./reviveLifeDistribute"
-import { applyFushiSummon, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
+import { applyFushiSummon, applyReviveCostPick } from "./revive"
+import { applySpiritMillFreeSummon, declineSpiritMillFreeSummon } from "./millFreeSummon"
 import { applyNexusReviveConfirm } from "./nexusRevive"
 import {
     summonFreeFromTrashIndex,

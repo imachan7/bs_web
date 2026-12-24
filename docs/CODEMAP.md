@@ -2594,6 +2594,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `decideMagicUsedTriggers`（fn）：集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
 - `runMagicUsedTriggers`（fn）：効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
 
+## server/src/logic/millFreeSummon.ts
+
+- `spiritMillFreeSummonOrConfirm`（fn）：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
+- `declineSpiritMillFreeSummon`（fn）
+- `applySpiritMillFreeSummon`（fn）
+
 ## server/src/logic/millInterrupt.ts
 
 - `actionMayMillAnyDeck`（fn）：効果の中身に「相手（マジックの持ち主）のデッキを破棄する」が1つでも含まれるか。if の片側・選択肢の1つ・
@@ -2740,9 +2746,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyReviveEntry`（fn）：集めておいた「フィールドに残る／戻る」エントリを1つだけ適用する（列から選ばれたときに呼ぶ）。
 - `destroyedCostsOf`（fn）：この破壊で【不死】の確認が出るトラッシュのカード位置を列挙する（**副作用なし**）。
 - `destroyedFamiliesOf`（fn）：破壊された個体が【不死：系統】の引き金として持つ系統の一覧（静的な系統。BS13-014 闇騎士アグラヴェイン）
-- `spiritMillFreeSummonOrConfirm`（fn）：器AR：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
-- `declineSpiritMillFreeSummon`（fn）
-- `applySpiritMillFreeSummon`（fn）
 - `applyReviveConfirm`（fn）：保留していた復活の確認で「復活させる」が選ばれたときの後処理。
 - `applyReviveCostPick`（fn）：「フィールドに残る」のコストの選択（reviveCostPick）に答えたときの後処理。
 - `declineReviveConfirm`（fn）：保留していた復活の確認で「復活させない」が選ばれたときの後処理。見送っていた破壊をここで行う

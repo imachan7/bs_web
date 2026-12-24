@@ -12,7 +12,7 @@ import type { CardInstance, CardType, PendingChoice, EffectDef, GameState, Playe
 import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, suspend, findBattler } from "../GameState"
 import { deckMillHandItems } from "../removal"
 import { returnSpiritToDeckBottom } from "../bounce"
-import { spiritMillFreeSummonOrConfirm } from "../revive"
+import { spiritMillFreeSummonOrConfirm } from "../millFreeSummon"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers, fireNexusDeployed, notifyHandGained } from "../fieldEventTriggers"
 import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"

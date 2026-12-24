@@ -6,8 +6,6 @@ import { canPayOwnLifeAnyToLeaving, startOwnLifeAnyToLeavingForDestroy } from ".
 import { applyExhaustAnyCost, exhaustAnyCostCandidates } from "./reviveExhaustAny"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
-import { createSummoned } from "./summonInstance"
-import { placeSummonedOnField } from "./summonPlacement"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
@@ -18,26 +16,22 @@ import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife
 import { noteCoverage, noteGrantedFrom } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { trashCardCostAs, zoneCardCostAs } from "../../../shared/cost"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { coreZoneChoiceId } from "../../../shared/rules/activation"
-import { askSummonCores } from "./summonCores"
-import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
+import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { summonDenial } from "./summonGate"
 import { braveCombineCandidates } from "../../../shared/summon"
-import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
-import { attachBrave } from "./brave"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import type { LifeCoreDest } from "./lifeCores"
-import type { BraveCombineChoice, CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
 import { applyMoveKourinOrigin, doKourinByMode, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
-import { currentLevel, draw, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
+import { currentLevel, draw, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { revertDestroyGroupUsage } from "./triggers"
@@ -52,7 +46,7 @@ import { unpayableLine } from "./actions/pay"
 import { canDiscardBurstOf, discardBurstOf, ownHandDiscardModFor } from "./actions/drawDiscard"
 import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
-import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
+import { moveSoulCore, normalReserveOf, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
@@ -60,7 +54,7 @@ import { returnOpponentCostCandidates } from "./reviveReturnOpponent"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
-import { canExhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
+import { canExhaustNexus, exhaustSpirit, resolveAction, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToSelf } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
@@ -333,112 +327,6 @@ export function destroyedFamiliesOf(inst: CardInstance): string[] {
 }
 
 export { applyFushiSummon, fushiCandidates, fushiSummonOrConfirm } from "./keywords/fushi"
-
-// 器AR：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
-// 召喚できる。さらに、このターンの間、自分のデッキは破棄されない」。「できる」＝任意なので確認を出す
-// （非対話は自動で召喚する。fushiSummonと同じ形）。破棄されたその瞬間にしか呼ばれない
-// （BS13_PLAN.md §1 #27＝トラッシュに残っていてもあとから召喚はできない）
-export function spiritMillFreeSummonOrConfirm(state: GameState, ownerPid: PlayerId, trashIndex: number): void {
-    const cardId = state.players[ownerPid].trashCards[trashIndex]
-    if (cardId === undefined) return
-    if (!canPayFreeSummonSurcharge(state, ownerPid, getCard(cardId))) {
-        log(state, `${getCard(cardId).name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
-        return
-    }
-    if (!state.interactiveTargets) {
-        applySpiritMillFreeSummon(state, { pid: ownerPid, cardId, trashIndex })
-        return
-    }
-    suspend(state, {
-        pid: ownerPid,
-        kind: "option",
-        prompt: `${getCard(cardId).name}：コストを支払わずに召喚しますか？`,
-        candidates: [],
-        options: ["召喚する"],
-        optional: true,
-        confirm: true,
-        spiritMillFreeSummon: { pid: ownerPid, cardId, trashIndex },
-        action: { type: "noop" },
-        selfInstanceId: null,
-    })
-}
-
-export function declineSpiritMillFreeSummon(state: GameState, info: NonNullable<PendingChoice["spiritMillFreeSummon"]>): void {
-    log(state, `${getCard(info.cardId).name}：召喚しなかった。`)
-}
-
-export function applySpiritMillFreeSummon(
-    state: GameState,
-    info: NonNullable<PendingChoice["spiritMillFreeSummon"]>,
-    // 余分を支払い待ち（effectCostPay）で払い済み
-    prepaid?: true,
-    placeCores?: number,
-    placeSoulCore?: true,
-    braveChoice?: BraveCombineChoice,
-): void {
-    const player = state.players[info.pid]
-    const index =
-        player.trashCards[info.trashIndex] === info.cardId
-            ? info.trashIndex
-            : player.trashCards.indexOf(info.cardId)
-    if (index === -1) return
-    const card = getCard(info.cardId)
-    if (braveChoice === undefined) {
-        const askResume = {
-            type: "trashSummonPaidInternal" as const,
-            via: "mill" as const,
-            cardId: info.cardId,
-            trashIndex: index,
-            braveChoice: "asked" as const,
-        }
-        if (askBraveCombineChoice(state, info.pid, info.cardId, askResume, null, { sourceName: card.name })) return
-    }
-    const braveHostId = braveChoiceHostId(braveChoice)
-    const maintain = braveHostId !== undefined ? 0 : placeCores ?? summonMinCores(state, info.pid, card)
-    const resume = {
-        type: "trashSummonPaidInternal",
-        via: "mill",
-        cardId: info.cardId,
-        trashIndex: index,
-        ...(braveChoice !== undefined ? { braveChoice } : {}),
-    } as const
-    if (!prepaid) {
-        const owed = surchargeOwed(state, info.pid, card, false)
-        if (braveHostId === undefined && askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
-        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid), resume, { declinable: true })) return
-    }
-    // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
-    if (prepaid) payVoidToll(state, info.pid, card)
-    const paid = prepaid ? { placedFromField: 0, soulMaintain: placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve" } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain)
-    if (paid === null) {
-        log(state, `${card.name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
-        return
-    }
-    const { placedFromField: placed, soulMaintain } = paid
-    if (takeFromTrash(state, info.pid, index, "effect") === null) return
-    // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（ダイレクトブレイヴ時は 0 コア）
-    const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
-    player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, info.pid, info.cardId, cores, "trash", undefined, undefined, info.pid)
-    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
-    const braveHost = braveHostId !== undefined ? findBattler(player, braveHostId) : undefined
-    if (braveHost !== undefined) {
-        attachBrave(state, info.pid, braveHost, inst, { summoned: true })
-    } else {
-        placeSummonedOnField(state, info.pid, inst)
-    }
-    const braveNote = braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""
-    log(state, `${player.name}は${braveNote}${card.name}をコストを支払わずに召喚した。`)
-    if (!state.winner) resolveTensho(state, info.pid, inst, false, true)
-    if (state.winner) return
-    if (state.pendingChoice) {
-        pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } },
-        ])
-        return
-    }
-    fireSummonSequence(state, info.pid, inst)
-}
 
 // 保留していた復活の確認で「復活させる」が選ばれたときの後処理。
 // ここで初めてコストを支払い、復活先（場に残る／手札へ戻る）を適用する。
