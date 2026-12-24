@@ -61,6 +61,7 @@ import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
+import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
 import {
     canPayResolveShared,
     effectCostDiscountNexusShared,
@@ -401,12 +402,15 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // moveKourinOrigin：候補が枚数ぶんあること。召喚行きは召喚できる候補で数える
     moveKourinOrigin: (state, owner, self, action, _srcColors, srcType, eventTarget) =>
         action.type === "moveKourinOrigin" &&
-        action.source.from === "kourinOrigin" &&
-        kourinOriginPayable(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId) &&
-        (action.dest.to !== "summonFree" ||
-            kourinOriginPositioned(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId).some(
-                (c) => summonDenial(state, { pid: owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null,
-            )),
+        (isMoveKourinOriginAdd(action)
+            // 足す形を cost にする（BS43-008）。取り元と足す先が実在するときだけ払える
+            ? moveKourinOriginAddPayable(state, owner, self, action, srcType, self?.instanceId, eventTarget)
+            : action.source.from === "kourinOrigin" &&
+              kourinOriginPayable(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId) &&
+              (action.dest.to !== "summonFree" ||
+                  kourinOriginPositioned(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId).some(
+                      (c) => summonDenial(state, { pid: owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null,
+                  ))),
     setBurstFromHand: (state, owner, self, action) => {
         if (action.type !== "setBurstFromHand") return false
         const p = state.players[owner]

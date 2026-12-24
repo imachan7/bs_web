@@ -1683,6 +1683,11 @@ const destroyBlockerAfterBattleHandler: ActionHandler<"destroyBlockerAfterBattle
 const resolveOwnDestroyTriggersHandler: ActionHandler<"resolveOwnDestroyTriggers"> = (ctx, action) => {
     const { state } = ctx
     const found = findSpiritAny(state, action.instanceId)
+        ?? (["p1", "p2"] as PlayerId[]).flatMap((pid) => {
+            const inst = state.players[pid].field.nexuses.find((n) => n.instanceId === action.instanceId)
+            return inst ? [{ pid, inst }] : []
+        })[0]
+        ?? null
     // 列に並べたあとで場から消えた／破壊が無かったことになった／消滅待機へ切り替わった個体は発揮しない（CONFIRMED_RULES 19行）
     if (!found || !isDestroyWaiting(found.inst)) return
     // 破壊時点で決めた wasAttacker をそのまま渡す。解決時に引き直さない（付与誘発の selfWasAttacker が読む）

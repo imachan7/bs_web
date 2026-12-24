@@ -257,7 +257,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {

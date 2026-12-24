@@ -84,7 +84,7 @@ const VALID_TRIGGERS = (() => {
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
     onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時", "召喚/煌臨時"],
     onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
-    onDeploy: ["配置時"],
+    onDeploy: ["配置時", "配置/破壊時"],
     onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
     onDestroy: ["破壊時", "召喚/破壊時", "煌臨/破壊時"],
     onVanish: ["消滅時", "消滅/破壊時"],
@@ -702,7 +702,7 @@ const PARTIAL_FILTER_ACTIONS: Record<string, string[]> = {}
 // - `eachFilter` は TargetFilter の配列。配列の要素を1つずつ照らす
 const FILTER_FIELD_NAMES = new Set([
     // 対象選択の絞り込みそのもの
-    "filter", "subjectFilter", "partnerFilter",
+    "filter", "subjectFilter", "partnerFilter", "cardFilter", "kourinCardFilter",
     // 条件の「いる」系
     "ownSpiritMatches", "opponentSpiritMatches", "anySideSpiritMatches", "battleOpponentMatches",
     // globalConstraint／aura の絞り込み
@@ -776,20 +776,40 @@ function checkFilterAxes(
                 !["spirit", "ultimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
                 !window_ || typeof window_["phase"] !== "string" ||
-                !["own", "opponent", "both"].includes(String(window_["turn"]))
+                !["own", "opponent", "both"].includes(String(window_["turn"])) ||
+                !["flash", "stepStart"].includes(String(window_["timing"]))
             if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window の形が不正（全部必須。filter.kinds は書かない。KOURIN.md §4.5）`)
         }
         if (obj["kind"] === "kourinOntoGrant") {
             const grant = obj["grant"] as Record<string, unknown> | undefined
+            const phaseTurn = grant?.["phaseTurn"] as Record<string, unknown> | string | undefined
             const bad =
                 !grant ||
                 !["nexus", "self", "restrictCard", "ignoreCondition"].includes(String(grant["onto"])) ||
-                // ignoreCondition（F6）は filter を書かない。他は filter 必須
+                // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。他は filter 必須
                 (grant["onto"] === "ignoreCondition"
-                    ? grant["filter"] !== undefined
-                    : typeof grant["filter"] !== "object" || grant["filter"] === null) ||
-                (grant["conditionIgnoreWhen"] !== undefined && grant["onto"] !== "self")
+                    ? grant["filter"] !== undefined || typeof grant["cardFilter"] !== "object" || grant["cardFilter"] === null
+                    : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
+                // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須
+                // （制限なしも "any" / 0 / null。他の onto には書かない。#2007 u08）
+                (grant["onto"] === "self"
+                    ? !(phaseTurn === "any" || (typeof phaseTurn === "object" && phaseTurn !== null &&
+                          typeof phaseTurn["phase"] === "string" &&
+                          ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))) ||
+                      typeof grant["minCores"] !== "number" || (grant["minCores"] as number) < 0 ||
+                      !(grant["conditionIgnoreWhen"] === null ||
+                          (typeof grant["conditionIgnoreWhen"] === "object" && grant["conditionIgnoreWhen"] !== null))
+                    : grant["phaseTurn"] !== undefined || grant["minCores"] !== undefined ||
+                      grant["conditionIgnoreWhen"] !== undefined)
             if (bad) add(cardId, `${effectId} の kourinOntoGrant の grant の形が不正（KOURIN.md §4.2）`)
+        }
+        if (obj["kind"] === "kourinSoulByHandDiscard") {
+            const phaseTurn = obj["phaseTurn"] as Record<string, unknown> | undefined
+            const bad =
+                !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
+                !["own", "opponent", "both"].includes(String(phaseTurn["turn"])) ||
+                typeof obj["discardCount"] !== "number" || (obj["discardCount"] as number) < 1
+            if (bad) add(cardId, `${effectId} の kourinSoulByHandDiscard の phaseTurn/discardCount の形が不正（必須。BS43-002）`)
         }
         if (obj["kind"] === "kourinSoulToLife") {
             // 【煌封印】（F5）は phaseTurn 必須（KOURIN.md §6）
@@ -822,12 +842,21 @@ function checkFilterAxes(
         }
         if (obj["kind"] === "kourinTargetCostAs") {
             const costAs = obj["costAs"] as Record<string, unknown> | undefined
-            const phaseTurn = costAs?.["phaseTurn"] as Record<string, unknown> | undefined
+            const cost = costAs?.["cost"] as Record<string, unknown> | undefined
+            const phaseTurn = costAs?.["phaseTurn"] as Record<string, unknown> | null | undefined
             const bad =
-                !costAs || typeof costAs["cost"] !== "number" ||
-                !phaseTurn || typeof phaseTurn["phase"] !== "string" ||
-                !["own", "opponent", "both"].includes(String(phaseTurn["turn"])) ||
-                !(costAs["kourinCardColors"] === "any" || (Array.isArray(costAs["kourinCardColors"]) && costAs["kourinCardColors"].length > 0))
+                !costAs ||
+                // cost は {set:N} か {add:N} のどちらか一方だけ（#2007 u08）
+                !cost || typeof cost !== "object" ||
+                !((typeof cost["set"] === "number" && cost["add"] === undefined) ||
+                    (typeof cost["add"] === "number" && cost["set"] === undefined)) ||
+                !["self", "ownAll"].includes(String(costAs["target"])) ||
+                typeof costAs["kourinCardFilter"] !== "object" || costAs["kourinCardFilter"] === null ||
+                !(phaseTurn === null || (typeof phaseTurn === "object" && phaseTurn !== null &&
+                    typeof phaseTurn["phase"] === "string" &&
+                    ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))) ||
+                typeof costAs["whileAttacking"] !== "boolean" ||
+                costAs["kourinCardColors"] !== undefined
             if (bad) add(cardId, `${effectId} の kourinTargetCostAs の costAs の形が不正（KOURIN.md §4.3）`)
         }
         if ("kourinStack" in obj) {
@@ -840,7 +869,7 @@ function checkFilterAxes(
                 !["asPrinted", "life", "keep", "treatAsPlaced"].includes(String(mode["soul"])) ||
                 !(cond === "asPrinted" || cond === "ignore" ||
                     (typeof cond === "object" && cond !== null && typeof (cond as Record<string, unknown>)["replace"] === "object")) ||
-                !["asPrinted", "byEffect"].includes(String(mode["timing"]))
+                !["asPrinted", "byEffect", "stepStart"].includes(String(mode["timing"]))
             if (bad) add(cardId, `${effectId} の cost.kourinStack の形が不正（from/soul/condition/timing を全部書く。KOURIN.md §4.5）`)
         }
         if (obj["type"] === "moveKourinOrigin") {

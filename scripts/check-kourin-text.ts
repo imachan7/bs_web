@@ -19,9 +19,10 @@ export function checkKourinText(c: CardData, add: (cardId: string, message: stri
             onto: body.includes("対象の自分のアルティメット") ? "ultimate" : "spirit",
             turn: heading.includes("お互い") ? "both" : heading.includes("相手") ? "opponent" : "own",
             phase: heading.includes("メインステップ") ? "main" : "attack",
+            timing: heading.includes("開始時") ? "stepStart" : "flash",
         }
-        const have = { soul: e.soul, onto: e.onto, turn: e.window.turn, phase: e.window.phase }
-        for (const k of ["soul", "onto", "turn", "phase"] as const) {
+        const have = { soul: e.soul, onto: e.onto, turn: e.window.turn, phase: e.window.phase, timing: e.window.timing }
+        for (const k of ["soul", "onto", "turn", "phase", "timing"] as const) {
             if (want[k] !== have[k]) add(c.cardId, `${e.id}：《煌臨》の ${k} が効果文と違う（効果文 ${want[k]}・データ ${have[k]}）`)
         }
         if (Object.keys(e.filter).length === 0) add(c.cardId, `${e.id}：《煌臨》の条件（${condition}）が filter に書かれていない`)

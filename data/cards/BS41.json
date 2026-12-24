@@ -405,7 +405,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -637,7 +638,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -746,7 +748,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -980,7 +983,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -1112,7 +1116,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -1718,7 +1723,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -1842,7 +1848,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -2186,7 +2193,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -2709,7 +2717,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -2917,7 +2926,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -3018,7 +3028,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -3371,7 +3382,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -3816,7 +3828,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -4029,7 +4042,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "opponent"
+          "turn": "opponent",
+          "timing": "flash"
         }
       },
       {
@@ -4195,7 +4209,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -4338,7 +4353,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -4475,7 +4491,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -5247,7 +5264,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -5590,7 +5608,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -5699,7 +5718,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -5864,7 +5884,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -6412,7 +6433,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -6515,7 +6537,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -6884,7 +6907,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -8764,7 +8788,8 @@
           3
         ],
         "grant": {
-          "onto": "ignoreCondition"
+          "onto": "ignoreCondition",
+          "cardFilter": {}
         }
       },
       {
@@ -8866,7 +8891,8 @@
           2
         ],
         "grant": {
-          "onto": "ignoreCondition"
+          "onto": "ignoreCondition",
+          "cardFilter": {}
         }
       },
       {
@@ -8984,7 +9010,8 @@
           3
         ],
         "grant": {
-          "onto": "ignoreCondition"
+          "onto": "ignoreCondition",
+          "cardFilter": {}
         }
       },
       {
@@ -9778,7 +9805,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -10056,7 +10084,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -10325,7 +10354,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -10545,7 +10575,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -10776,7 +10807,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -11000,7 +11032,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -11125,7 +11158,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -11344,7 +11378,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -11727,7 +11762,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "own"
+          "turn": "own",
+          "timing": "flash"
         }
       },
       {

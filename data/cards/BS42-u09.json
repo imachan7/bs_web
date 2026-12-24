@@ -50,7 +50,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -173,7 +174,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -368,7 +370,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -489,7 +492,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "opponent"
+          "turn": "opponent",
+          "timing": "flash"
         }
       },
       {
@@ -608,7 +612,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {

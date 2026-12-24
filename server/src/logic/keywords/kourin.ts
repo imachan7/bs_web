@@ -6,7 +6,7 @@
 // 引数で受け取る同じ手順（doKourinByMode → stackKourin）を通る（§4.5）
 import { noteCoverage } from "../../../../shared/coverage"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { kourinCheck, kourinCheckCard, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
+import { kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
@@ -17,8 +17,8 @@ import type { CollectedTrigger } from "../blockDeclared"
 import { takeCostItems } from "../derivedSettle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
-import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
-import { ownKourinStackedHandItems } from "../handFreeSummon"
+import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
+import { ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { battlers, bravesOf, currentLevel } from "../../../../shared/rules/level"
@@ -302,6 +302,33 @@ export function doKourin(
     return result === "failed" ? "煌臨できません" : null
 }
 
+// ステップ開始時の《煌臨》（BS43-010。window.timing:"stepStart"）の提示。
+// フラッシュでは重ねられず、ステップ開始時の誘発の列（stepTriggers）からだけ呼ばれる。
+// 対話では重ねる先を選ぶか断るかを聞き、非対話では最初の候補に重ねる
+export function offerKourinStepStart(state: GameState, pid: PlayerId, cardId: string): void {
+    if (!state.players[pid].hand.includes(cardId)) return
+    const mode: KourinMode = { from: "hand", soul: "asPrinted", condition: "asPrinted", timing: "stepStart" }
+    const checked = kourinCheckCard(state, pid, cardId, mode)
+    if (typeof checked === "string") return
+    if (!state.interactiveTargets) {
+        doKourinByMode(state, pid, cardId, checked.candidates[0]!.instanceId, mode, () => {})
+        return
+    }
+    suspend(state, {
+        pid,
+        kind: "option",
+        prompt: `${getCard(cardId).name}：ステップ開始時に《煌臨》しますか？`,
+        candidates: [],
+        optional: false,
+        action: { type: "kourinStepStartInternal", cardId, candidateIds: checked.candidates.map((c) => c.instanceId) },
+        selfInstanceId: null,
+        options: [
+            ...checked.candidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}に重ねる`),
+            "煌臨しない",
+        ],
+    })
+}
+
 // その回の重ね方（mode）を引数で受け取る《煌臨》の入口。手札から押す《煌臨》も
 // 効果による《煌臨》（BS40-052）もここを通る（KOURIN.md §4.5）。
 // 対象・条件確認 → 「《煌臨》で重ねるとき」→ [ソウルコア]を置く → 重ねる、の順（§1）
@@ -396,8 +423,10 @@ function stackKourin(
     targetInstanceId: string,
     mode: KourinMode,
     passFlash: (state: GameState, pid: PlayerId) => void,
-    // 【煌封印】の置き先を聞き終えた再開では聞き直さない
-    soulChoiceDone?: true,
+    // 【煌封印】の置き先を聞き終えた再開では聞き直さない。
+    // BS43-002 は discardPending（破棄するカードをこれから選ぶ）／
+    // discardCardIds（選び終えた破棄カード）の2段で運ぶ
+    soulChoice?: true | { discardPending: true } | { discardCardIds: string[] },
 ): "done" | "failed" | "pending" {
     const player = state.players[pid]
     const checked = kourinCardInZone(state, pid, kourinCardId, mode)
@@ -410,12 +439,64 @@ function stackKourin(
     }
     const target = checked.candidates.find((s) => s.instanceId === targetInstanceId)!
 
+    // BS43-002：選び終えた手札を破棄して、[ソウルコア]をトラッシュに置いたものとして重ねる。
+    // 破棄の誘発で選択待ちになったら、破棄済みの扱い（treatAsPlaced）で重ねる手順を再開する
+    if (typeof soulChoice === "object" && "discardCardIds" in soulChoice) {
+        const discardEffect = kourinSoulByHandDiscardEffect(state, pid, target)
+        if (discardEffect) noteCoverage(discardEffect, "kourinSoulByHandDiscard")
+        const discarded: string[] = []
+        for (const cardId of soulChoice.discardCardIds) {
+            const i = player.hand.indexOf(cardId)
+            if (i < 0) continue
+            player.hand.splice(i, 1)
+            player.trashCards.push(cardId)
+            discarded.push(cardId)
+        }
+        if (discarded.length > 0) {
+            log(state, `${player.name}は手札「${discarded.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+            queueHandReduced(state, pid, discarded.length)
+            for (const cardId of discarded) tryFreeSummonOnHandDiscard(state, pid, cardId, getCard(target.cardId).type, pid)
+            notifyHandDiscardedByEffect(state, pid, discarded.length)
+        }
+        const nextMode: KourinMode = { ...mode, soul: "treatAsPlaced" }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [
+                { kind: "action", actorPid: pid, action: { type: "kourinStackInternal", cardId: kourinCardId, targetInstanceId, mode: nextMode }, selfInstanceId: null },
+            ])
+            return "pending"
+        }
+        return stackKourin(state, pid, kourinCardId, targetInstanceId, nextMode, passFlash, true)
+    }
+    if (typeof soulChoice === "object" && "discardPending" in soulChoice) {
+        const discardEffect = kourinSoulByHandDiscardEffect(state, pid, target)
+        const count = discardEffect?.discardCount ?? 1
+        const candidates = [...player.hand]
+        if (mode.from === "hand") {
+            const i = candidates.indexOf(kourinCardId)
+            if (i >= 0) candidates.splice(i, 1)
+        }
+        if (candidates.length <= count || !state.interactiveTargets) {
+            return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardCardIds: candidates.slice(0, count) })
+        }
+        suspend(state, {
+            pid,
+            kind: "option",
+            prompt: `${getCard(target.cardId).name}：破棄する手札を選んでください`,
+            candidates: [],
+            optional: false,
+            action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, discardCandidates: candidates },
+            selfInstanceId: target.instanceId,
+            options: candidates.map((id, i) => `${i + 1}. ${getCard(id).name}`),
+        })
+        return "pending"
+    }
+
     // soulWhen（SD41-007-2）と【煌封印】（F5。KOURIN.md §6）：
     // 印刷が「トラッシュに置くことで」のとき、soulWhen に合う重ね先なら[ソウルコア]を置かずに重ねるか選べる。
     // 非対話時は置かずに重ねる。トラッシュに置けない状態（すでにトラッシュにある等）なら聞かずに置かない扱い。
     // 【煌封印】はライフに置ける場所に[ソウルコア]があり《封印》が禁止されていないときだけ置き先を聞く
     if (
-        soulChoiceDone !== true &&
+        soulChoice !== true &&
         mode.soul === "asPrinted" &&
         checked.effect.soul === "trash"
     ) {
@@ -430,6 +511,14 @@ function stackKourin(
         const soulWhenMatch =
             checked.effect.soulWhen !== undefined &&
             matchesTarget(state, pid, target, checked.effect.soulWhen.onto)
+        const discardEffect = kourinSoulByHandDiscardEffect(state, pid, target)
+        const handAvailable = player.hand.length - (mode.from === "hand" ? 1 : 0)
+        const canDiscard =
+            discardEffect !== null &&
+            handAvailable >= discardEffect.discardCount &&
+            place !== undefined &&
+            judgeKourinSoul(place, "treatAsPlaced").ok
+        const discardLabel = discardEffect ? `手札${discardEffect.discardCount}枚を破棄して置いたものとして扱う` : ""
 
         if (soulWhenMatch) {
             if (!state.interactiveTargets || (!canTrash && !canLife)) {
@@ -440,6 +529,7 @@ function stackKourin(
                 "トラッシュに置かない",
                 ...(canTrash ? ["トラッシュに置く"] : []),
                 ...(canLife ? ["ライフに置く"] : []),
+                ...(canDiscard ? [discardLabel] : []),
             ]
             suspend(state, {
                 pid,
@@ -452,6 +542,34 @@ function stackKourin(
                 options,
             })
             return "pending"
+        }
+
+        if (canDiscard && discardEffect !== null) {
+            if (!state.interactiveTargets) {
+                // 非対話では通常どおり置けるなら置き、置けないときだけ手札を破棄する
+                if (!canTrash && !canLife) {
+                    return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardPending: true })
+                }
+            } else if (!canTrash && !canLife) {
+                return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardPending: true })
+            } else {
+                if (canLife && soulEffect !== null) noteCoverage(soulEffect, "kourinSoulToLife")
+                suspend(state, {
+                    pid,
+                    kind: "option",
+                    prompt: `${getCard(kourinCardId).name}：[ソウルコア]の扱いを選んでください`,
+                    candidates: [],
+                    optional: false,
+                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode },
+                    selfInstanceId: target.instanceId,
+                    options: [
+                        ...(canTrash ? ["トラッシュに置く"] : []),
+                        ...(canLife ? ["ライフに置く"] : []),
+                        discardLabel,
+                    ],
+                })
+                return "pending"
+            }
         }
 
         if (state.interactiveTargets && canLife && soulEffect !== null) {
@@ -881,10 +999,22 @@ const handlers = {
         if (result.status === "failed") ctx.state.effectFizzled = true
     },
     kourinStackInternal: (ctx, action) => {
-        const passFlash = action.mode.timing === "byEffect" ? () => {} : passFlashAfterKourin
+        const passFlash = action.mode.timing === "asPrinted" ? passFlashAfterKourin : () => {}
         stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash)
     },
     kourinSoulChoiceInternal: (ctx, action) => {
+        const passFlash = action.mode.timing === "byEffect" || action.mode.timing === "stepStart" ? () => {} : passFlashAfterKourin
+        // BS43-002：破棄する手札の答え
+        if (action.discardCandidates !== undefined) {
+            const chosen = action.discardCandidates[parseInt(ctx.chosenOption ?? "", 10) - 1]
+            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash,
+                chosen !== undefined ? { discardCardIds: [chosen] } : true)
+            return
+        }
+        if (ctx.chosenOption?.includes("破棄して置いたものとして扱う")) {
+            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { discardPending: true })
+            return
+        }
         // soulWhen（SD41-007-2）と【煌封印】の置き先の答え。
         // 「トラッシュに置かない」なら soul:"keep"、「ライフに置く」なら soul:"life"、それ以外は印刷どおり
         const mode: KourinMode =
@@ -893,8 +1023,17 @@ const handlers = {
                 : ctx.chosenOption === "ライフに置く"
                   ? { ...action.mode, soul: "life" }
                   : action.mode
-        const passFlash = mode.timing === "byEffect" ? () => {} : passFlashAfterKourin
         stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, mode, passFlash, true)
+    },
+    kourinStepStartInternal: (ctx, action) => {
+        if (action.candidateIds === undefined) {
+            offerKourinStepStart(ctx.state, ctx.owner, action.cardId)
+            return
+        }
+        const targetId = action.candidateIds[parseInt(ctx.chosenOption ?? "", 10) - 1]
+        if (targetId === undefined) return // 「煌臨しない」
+        doKourinByMode(ctx.state, ctx.owner, action.cardId, targetId,
+            { from: "hand", soul: "asPrinted", condition: "asPrinted", timing: "stepStart" }, () => {})
     },
     resolveKourinTriggers: (ctx, action) => {
         const player = ctx.state.players[ctx.owner]

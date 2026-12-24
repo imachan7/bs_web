@@ -18,7 +18,7 @@ import { handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
-import { battlers, cardHasColor, currentLevel, effectSources } from "./level"
+import { battlers, cardHasColor, currentLevel, effectSources, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
@@ -64,6 +64,34 @@ function ontoGrantsOf(board: Board, pid: PlayerId, target: CardInstance): Extrac
     )
 }
 
+function phaseTurnMatches(
+    board: Board,
+    pid: PlayerId,
+    phaseTurn: { phase: string; turn: "own" | "opponent" | "both" },
+): boolean {
+    if (board.phase !== phaseTurn.phase) return false
+    if (phaseTurn.turn === "own" && board.turnPlayer !== pid) return false
+    if (phaseTurn.turn === "opponent" && board.turnPlayer === pid) return false
+    return true
+}
+
+// 重ねられる側の許可（onto:"self"）が、いまのステップ・コア数・重ねるカードで使えるか。
+// BS43-085「Lv2『お互いのアタックステップ』コア1個以上のこのネクサスに系統：「武装」を」
+// の3軸（phaseTurn / minCores / filter）をここで全部見る（#2007 u08）
+function selfGrantApplicable(
+    board: Board,
+    pid: PlayerId,
+    target: CardInstance,
+    grant: Extract<EffectDef, { kind: "kourinOntoGrant" }>["grant"],
+    kourinCardId: string,
+): boolean {
+    if (grant.onto !== "self") return false
+    if (!kourinCardMatches(kourinCardId, grant.filter)) return false
+    if (grant.phaseTurn !== "any" && !phaseTurnMatches(board, pid, grant.phaseTurn)) return false
+    if (target.cores < grant.minCores) return false
+    return true
+}
+
 // 重ねるカード側の許可（このカードは filter に合う自分のネクサスにも重ねられる）
 function kourinCardNexusGrant(kourinCardId: string): TargetFilter | null {
     for (const e of card(kourinCardId).effects) {
@@ -73,32 +101,31 @@ function kourinCardNexusGrant(kourinCardId: string): TargetFilter | null {
 }
 
 // F4：この個体を重ねる先にするとき、持ち主が選べるコスト扱いの一覧（本来のコストは含めない）。
-// 自分が《煌臨》するとき・効果文のステップ・重ねるカードの色の制限を全部満たすものだけ。
-// 選んだコストはその《煌臨》の条件判定の間だけ効く（Q6361）
+// target:"self" は重ねる先自身の効果、target:"ownAll" は自分の場の発生源（ネクサス等）から
+// 自分のスピリットすべてへの効果（BS43-087）。ステップ・「アタックしている間」・
+// 重ねるカードの絞り込みを全部満たすものだけ。選んだコストはその《煌臨》の条件判定の間だけ効く（Q6361）
 export function kourinTargetCostOptions(
     board: Board,
     pid: PlayerId,
     kourinCardId: string,
     target: CardInstance,
-): number[] {
-    const level = currentLevel(target).level
-    const costs: number[] = []
-    for (const e of card(target.cardId).effects) {
-        if (e.kind !== "kourinTargetCostAs") continue
-        if (!entryActive(board, pid, target, e, level)) continue
-        const { phaseTurn, kourinCardColors } = e.costAs
-        if (board.phase !== phaseTurn.phase) continue
-        if (phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
-        if (phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
-        if (
-            kourinCardColors !== "any" &&
-            !kourinCardColors.some((col) => cardHasColor(card(kourinCardId), col))
-        ) {
-            continue
+): { cost: number; effect: Extract<EffectDef, { kind: "kourinTargetCostAs" }> }[] {
+    const options: { cost: number; effect: Extract<EffectDef, { kind: "kourinTargetCostAs" }> }[] = []
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const e of card(source.cardId).effects) {
+            if (e.kind !== "kourinTargetCostAs") continue
+            if (!entryActive(board, pid, source, e, level)) continue
+            if (e.costAs.target === "self" && source.instanceId !== target.instanceId) continue
+            if (e.costAs.target === "ownAll" && card(target.cardId).type !== "spirit") continue
+            if (e.costAs.phaseTurn !== null && !phaseTurnMatches(board, pid, e.costAs.phaseTurn)) continue
+            if (e.costAs.whileAttacking && board.battle?.attackerInstanceId !== source.instanceId) continue
+            if (!kourinCardMatches(kourinCardId, e.costAs.kourinCardFilter)) continue
+            const cost = "set" in e.costAs.cost ? e.costAs.cost.set : instBaseCost(target) + e.costAs.cost.add
+            if (!options.some((o) => o.cost === cost && o.effect.id === e.id)) options.push({ cost, effect: e })
         }
-        if (!costs.includes(e.costAs.cost)) costs.push(e.costAs.cost)
     }
-    return costs
+    return options
 }
 
 // 条件（filter）の判定。F4 のコスト扱いを選んだ場合は、そのコストで置き換えて見る
@@ -122,13 +149,10 @@ function matchesKourinCondition(
     // コスト以外の軸は本来の姿で見る。cost 軸だけ外して判定し、コストは選んだ値で見る
     const { cost: _cost, ...rest } = withKinds
     if (!matchesTarget(board, pid, target, rest as unknown as ResolvedTargetFilter)) return false
-    const ok = options.some((c) => matchesCostFilter(c, filter.cost))
+    const hit = options.filter((o) => matchesCostFilter(o.cost, filter.cost!))
+    const ok = hit.length > 0
     if (ok) {
-        for (const e of card(target.cardId).effects) {
-            if (e.kind === "kourinTargetCostAs" && options.includes(e.costAs.cost)) {
-                noteCoverage(e, "kourinTargetCostAs")
-            }
-        }
+        for (const o of hit) noteCoverage(o.effect, "kourinTargetCostAs")
     }
     return ok
 }
@@ -167,9 +191,7 @@ export function canKourinOnto(
         // スピリット状態のブレイヴは印刷の種類に合わないので、重ねられる側の許可が要る
         // （合体中のブレイヴは候補の母集団に入らない）
         if (targetType !== effect.onto) {
-            const allowed = grants.filter(
-                (g) => g.grant.onto === "self" && kourinCardMatches(kourinCardId, g.grant.filter),
-            )
+            const allowed = grants.filter((g) => selfGrantApplicable(board, pid, target, g.grant, kourinCardId))
             if (allowed.length === 0) return false
             for (const g of allowed) noteCoverage(g, "kourinOntoGrant")
         }
@@ -180,9 +202,7 @@ export function canKourinOnto(
         const cardGrant = kourinCardNexusGrant(kourinCardId)
         const byCard =
             cardGrant !== null && matchesTarget(board, pid, target, cardGrant as unknown as ResolvedTargetFilter)
-        const byTarget = grants.filter(
-            (g) => g.grant.onto === "self" && kourinCardMatches(kourinCardId, g.grant.filter),
-        )
+        const byTarget = grants.filter((g) => selfGrantApplicable(board, pid, target, g.grant, kourinCardId))
         if (!byCard && byTarget.length === 0) return false
         for (const g of byTarget) noteCoverage(g, "kourinOntoGrant")
         if (byCard) {
@@ -212,17 +232,22 @@ export function canKourinOnto(
     // 条件。ignore は条件だけを外す。replace はもとの条件を残さず書き換える（Q22826）。
     // 重ねられる側の許可に付いた条件無視（BS43-085）も条件だけを外す
     if (mode.condition === "ignore") return true
-    const conditionIgnoredByTarget = grants.some(
+    const conditionIgnoreGrants = grants.filter(
         (g) =>
             g.grant.onto === "self" &&
-            g.grant.conditionIgnoreWhen !== undefined &&
-            kourinCardMatches(kourinCardId, g.grant.filter) &&
+            g.grant.conditionIgnoreWhen !== null &&
+            selfGrantApplicable(board, pid, target, g.grant, kourinCardId) &&
             matchesTarget(board, pid, target, g.grant.conditionIgnoreWhen as unknown as ResolvedTargetFilter),
     )
-    if (conditionIgnoredByTarget) return true
+    if (conditionIgnoreGrants.length > 0) {
+        for (const g of conditionIgnoreGrants) noteCoverage(g, "kourinOntoGrant")
+        return true
+    }
     // F6：煌臨元になるとき条件を無視できる（BS40-CP01〜03）。条件だけを外し、
     // 重ねる先の種類（上で判定済み）・[ソウルコア]・重ねるカードの制限は残る（Q6463）
-    const ignoreGrants = grants.filter((g) => g.grant.onto === "ignoreCondition")
+    const ignoreGrants = grants.filter(
+        (g) => g.grant.onto === "ignoreCondition" && kourinCardMatches(kourinCardId, g.grant.cardFilter),
+    )
     if (ignoreGrants.length > 0) {
         for (const g of ignoreGrants) noteCoverage(g, "kourinOntoGrant")
         return true
@@ -255,6 +280,24 @@ function kourinCandidatePool(board: Board, pid: PlayerId): CardInstance[] {
     return [...battlers(player), ...player.field.nexuses]
 }
 
+// BS43-002：この個体へ重ねるとき、手札を破棄して[ソウルコア]をトラッシュに置いたものと
+// して扱える効果。現在Lvで有効で、効果文のステップに合うものだけ。
+// 手札の枚数・[ソウルコア]の場所の判定は kourinCheckCard / stackKourin が見る
+export function kourinSoulByHandDiscardEffect(
+    board: Board,
+    pid: PlayerId,
+    target: CardInstance,
+): Extract<EffectDef, { kind: "kourinSoulByHandDiscard" }> | null {
+    const level = currentLevel(target).level
+    for (const e of card(target.cardId).effects) {
+        if (e.kind !== "kourinSoulByHandDiscard") continue
+        if (!entryActive(board, pid, target, e, level)) continue
+        if (!phaseTurnMatches(board, pid, e.phaseTurn)) continue
+        return e
+    }
+    return null
+}
+
 // その回の重ね方で、このカードを重ねられるか。cardId は重ねるカード、
 // targetInstanceId を渡すとその個体に重ねられるかだけを見る。
 // どこから（mode.from）の実在確認は呼び出し側（手札の添字・トラッシュ等）が持ち、
@@ -279,9 +322,17 @@ export function kourinCheckCard(
 
     // いつ。効果で《煌臨》するときは、カードに書かれたステップとフラッシュの
     // タイミングを見ない（条件と[ソウルコア]は見る。Q6566・Q6902・Q12121）
-    if (mode.timing === "asPrinted") {
+    if (mode.timing === "asPrinted" || mode.timing === "stepStart") {
         if (mode.from === "tegamoto" && effect.alsoFromTegamoto !== true) {
             return "このカードは手元から煌臨できません"
+        }
+        // ステップ開始時（BS43-010）はフラッシュでは重ねられず、通常の《煌臨》は
+        // ステップ開始時の誘発では重ねられない。入口が違えば候補にしない（#2007 u08）
+        if (mode.timing === "asPrinted" && effect.window.timing !== "flash") {
+            return "このカードはフラッシュでは煌臨できません"
+        }
+        if (mode.timing === "stepStart" && effect.window.timing !== "stepStart") {
+            return "このカードはステップ開始時には煌臨できません"
         }
         if (board.phase !== effect.window.phase) return "このステップでは煌臨できません"
         if (
@@ -290,7 +341,7 @@ export function kourinCheckCard(
         ) {
             return "このターンでは煌臨できません"
         }
-        if (mode.from === "hand" || mode.from === "tegamoto") {
+        if (mode.timing === "asPrinted" && (mode.from === "hand" || mode.from === "tegamoto")) {
             const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
             if (flashErr) return flashErr
         }
@@ -305,10 +356,20 @@ export function kourinCheckCard(
         effect.soulWhen !== undefined &&
         matchesTarget(board, pid, s, effect.soulWhen.onto) &&
         judgeKourinSoul(place, effect.soulWhen.soul).ok
+    // BS43-002：手札破棄で「トラッシュに置いたものとして」扱える先。
+    // 重ねるカード自身は破棄に数えない（手札から重ねる回は1枚分を引く）。
+    // トラッシュに置く印刷のときだけ（除外する印刷の代わりにはならない）
+    const handAvailable = (board.players[pid].hand?.length ?? 0) - (mode.from === "hand" ? 1 : 0)
+    const canDiscardOn = (s: CardInstance): boolean => {
+        if (mode.soul !== "asPrinted" || effect.soul !== "trash") return false
+        const e = kourinSoulByHandDiscardEffect(board, pid, s)
+        if (!e || handAvailable < e.discardCount) return false
+        return judgeKourinSoul(place, "treatAsPlaced").ok
+    }
 
     const candidates = kourinCandidatePool(board, pid).filter((s) =>
         canKourinOnto(board, pid, cardId, effect, mode, s, opts) &&
-        (baseSoul.ok || canKeepOn(s)),
+        (baseSoul.ok || canKeepOn(s) || canDiscardOn(s)),
     )
     if (!baseSoul.ok && candidates.length === 0) {
         return "[ソウルコア]の扱いの条件を満たさないため煌臨できません"
