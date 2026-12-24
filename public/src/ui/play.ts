@@ -8,7 +8,7 @@ import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, sh
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan } from "./paying"
-import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
+import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
@@ -43,6 +43,11 @@ export function confirmExtraCost(action: GameAction): boolean {
     if (action.type === "attack") {
         const inst = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
         const toll = inst ? attackTollTotal(view, view.you, inst) - (action.paySources ? attackPayTollCount(view, view.you, inst) : 0) : 0
+        // F31-9：手札破棄が要るアタックも宣言前に確認する（破棄する1枚はサーバーの選択待ちで選ぶ）
+        const discard = inst ? attackHandDiscardRequirement(view, view.you, inst).count : 0
+        if (inst && discard > 0) {
+            if (!window.confirm(`${master(inst.cardId).name}のアタックには、手札${discard}枚を破棄する必要があります。\n\n破棄してアタックしますか？`)) return false
+        }
         if (!inst || toll === 0) return true
         return window.confirm(
             `${master(inst.cardId).name}のアタックには、リザーブのコア${toll}個をトラッシュに置く必要があります。\n\n` +

@@ -648,6 +648,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "friendCostOverride" // 発生源自身の【フレンド】のコスト条件（moveCards pick.costIn）を、有効な間だけ costIn に差し替える（F31-4・BSC31-019-2。元のフレンドのエントリは1つのまま。判定は logic/keywords/openedBy.ts の friendCostOverridePick 1か所）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          costIn: number[]
+      }
+    | {
+          id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
       }

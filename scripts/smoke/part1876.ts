@@ -333,7 +333,7 @@ console.log("=== 5. BS40-X05 火の熾天使アラフィエル（F32・e1/e2/e3�
         null,
         undefined,
         { from: "kourinOrigin", host: "ownAll", pick: {}, count: { kind: "exact", count: 1 }, position: "choose" },
-        { to: "summonFree" },
+        { to: "summonFree", exhausted: false, skipOnSummon: false },
         "magic",
         undefined,
     )

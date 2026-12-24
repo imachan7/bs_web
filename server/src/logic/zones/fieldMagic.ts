@@ -9,6 +9,7 @@ import { matchesPick } from "../actions/revealAction"
 import { handGainDenial } from "../handGate"
 import { notifyHandGained } from "../fieldEventTriggers"
 import { recordMoved } from "../record"
+import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
@@ -126,6 +127,7 @@ const handlers = {
         if (redirectMagicInUse(state, owner, sourceCardId, "field", placed.instanceId)) {
             player.field.magics.push(placed)
             log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
+            notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
             return
         }
         // バーストの thenPay から発揮されたマジックはバーストエリアに残っている（finishBurstActivation で二重にトラッシュへ送らないようここで抜く）
@@ -134,6 +136,7 @@ const handlers = {
             player.burstSet = false
             player.field.magics.push(placed)
             log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
+            notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
             return
         }
         const index = player.trashCards.lastIndexOf(sourceCardId)
@@ -144,6 +147,7 @@ const handlers = {
         takeFromTrash(state, owner, index, "rule")
         player.field.magics.push(createInstance(sourceCardId, state.turn, 0))
         log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
+        notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
     },
     trashSelfFromField: (ctx, _action) => {
         const { state, owner, self } = ctx

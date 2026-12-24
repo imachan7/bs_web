@@ -427,6 +427,7 @@ export type EffectDefCost =
           levels: number[] | null
           colorFilter?: Color // scope省略時にこの色のマジックのみ無償化（scope指定時は色不問なので省略する）
           hasBurst?: true // 指定時は【バースト】効果を持つマジックカードだけ無償化する
+          typeTag?: string // 指定時は【タイプ：X】を持つカードだけ無償化する（scope と併用したら両方に合う札だけ。F31-6・BSC31-033-1）
           scope?: "allMagicHandAndTegamoto" | "allMagicHand" | "allAccelHand" | "allMagicAndAccelHand" // 色を問わず、持ち主の手札/手元(tegamoto)または手札のみのマジックカード／【アクセル】を無償化（allAccelHand＝BS37-X05、allMagicAndAccelHand＝BS39-X05）
           summonInsteadOfTegamoto?: true // allAccelHand 等で無償使用した【アクセル】の使い終わりで、手元に置かずにコストを支払わずに召喚できる（BS37-X05）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }

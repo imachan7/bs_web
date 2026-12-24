@@ -473,6 +473,8 @@ export type PlayerRuleDef =
     | { type: "attackStepEndPrevented"; byEffectOf: "opponent"; attackerFilter?: ResolvedTargetFilter } // このターンの間、attackerFilter に合うスピリット/アルティメットがアタックしたとき、byEffectOf 側の効果によってアタックステップを終了できない（BS34-070-2）
     | { type: "cantUseAccelForPid"; fromHandOnly: boolean } // このプレイヤーは【アクセル】を使用できない（F15。BS40-064。fromHandOnly: true は手札からのみ）
     | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
+    | { type: "noEffectDraw" } // 効果でドローできない（ドローステップの通常ドローは引ける。期間は timedEffect の duration が持つ。F31-5・BSC31-024-1）
+    | { type: "skipAttackStepNextTurn" } // 次の自分のターンのアタックステップを行えない（期間は timedEffect duration:"nextOpponentTurn"・side:"opponent" で書く。判定は shared の attackStepSkippedFor 1か所。F31-2・BSC31-008-2）
     | { type: "noBurstSetForPid" } // このプレイヤーはバーストを新たにセットできない（F11。BS40-CP03。セット済みのバーストはそのまま。Q6482。判定は shared/rules/setBurst.ts と setBurstFromHand ハンドラ）
     | { type: "noFuuinForPid" } // このプレイヤーは《封印》できない（F33。BS40-XX02。期間はゲーム中＝timedEffect duration:"game"。今ライフにある[ソウルコア]はそのまま。Q6462。判定は logic/keywords/fuuinGate.ts の fuuinDenial 1か所）
     | { type: "redirectAttackLifeDamageToOpponent"; attackerBraveSymbols: number } // このプレイヤーが、シンボル数が attackerBraveSymbols 個のブレイヴと合体している相手のスピリットのアタックによってライフを減らすとき、自分のライフを減らすかわりに相手のライフを減らす（F-Wh2。BS42-092）

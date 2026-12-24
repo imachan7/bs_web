@@ -143,6 +143,25 @@ export function keywordRevealCost(state: GameState, cardId: string, keyword: Key
     return undefined
 }
 
+// F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。
+// moveCards の候補判定（candidatesForAsk・moveRevealed）が同じ関数で pick を差し替えて読む
+export function friendCostOverridePick(
+    state: GameState,
+    ownerPid: PlayerId,
+    source: CardInstance | null,
+    pick: import("../../type").CardPick | undefined,
+): import("../../type").CardPick | undefined {
+    if (source === null || pick?.costIn === undefined) return pick
+    const level = currentLevel(source).level
+    for (const effect of getCard(source.cardId).effects) {
+        if (effect.kind !== "friendCostOverride") continue
+        if (!entryActive(state, ownerPid, source, effect, level)) continue
+        noteCoverage(effect, "friendCostOverride")
+        return { ...pick, costIn: effect.costIn }
+    }
+    return pick
+}
+
 type KeywordRevealCostModEntry = Extract<EffectDef, { kind: "keywordRevealCostMod" }>
 
 export interface KeywordRevealCostModResult {
@@ -255,11 +274,12 @@ export function resolveKeywordRevealCostMod(
         return { suspended: true, action, consumedOption: false }
     }
     // 非対話（AI・自動テスト）：そのままでは条件に合わないカードが変更で合うようになるときだけ払う
+    const effectivePick = keyword === "friend" ? friendCostOverridePick(state, revealCtx.ownerPid, revealCtx.source, action.pick) : action.pick
     const helpful = choices.find((c) => {
         const base = keywordRevealCost(state, c.cardId, keyword, revealCtx) ?? getCard(c.cardId).cost
-        if (matchesPick(c.cardId, action.pick, base, ctx.sourceCardId, state, zone.pid)) return false
+        if (matchesPick(c.cardId, effectivePick, base, ctx.sourceCardId, state, zone.pid)) return false
         const shifted = Array.isArray(base) ? base.map((n) => Math.max(0, n + c.delta)) : Math.max(0, base + c.delta)
-        return matchesPick(c.cardId, action.pick, shifted, ctx.sourceCardId, state, zone.pid)
+        return matchesPick(c.cardId, effectivePick, shifted, ctx.sourceCardId, state, zone.pid)
     })
     if (helpful !== undefined) {
         const deltas = applyChoice(helpful)

@@ -8,6 +8,7 @@ export type CardPick = {
     cardType?: CardType | CardType[]
     family?: FamilyFilter
     familyAll?: string[]
+    familyExclude?: FamilyFilter // 並べた系統をどれも持たない（印刷系統で見る。付与系統はゾーンのカードでは見ない。F31-7・BSC31-043-2）
     color?: Color | Color[]
     anyOf?: CardPick[]
     noBurst?: true

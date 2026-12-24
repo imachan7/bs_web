@@ -507,6 +507,33 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
+          // F31-13：「〔重複不可〕手札/トラッシュにあるこのカードは、自分のフィールドに【歌】を持つ
+          // マジックカードが置かれたとき、コストを支払わずに召喚できる」（BSC31-X03-1）。
+          // 置かれたマジックのタイプ（typeTag）と誘発するゾーンは必須。uniqueByName:true 必須
+          // （同名が手札とトラッシュの両方にあっても1回の配置で聞くのは1枚だけ。手札を優先する）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownFieldMagicPlaced"
+          typeTag: string
+          zones: ("hand" | "trash")[]
+          uniqueByName: true
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+      }
+    | {
           id: string
           kind: "battleWon"
           role: "attacker" | "blocker" | "any" // ネクサスのバトル結果誘発。any＝どちらの役割でも
@@ -916,6 +943,7 @@ export type EffectDefTrigger =
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 発動できるステップ条件
           revived: { rested: boolean } | { keepState: true } | { toHand: true; braveStay?: "rested" | "refreshed" } | { handOrDeckTop: true; braveStay?: "rested" | "refreshed" } | { toBurst: true } | { toTegamoto: true } // keepState＝破壊時の疲労・回復の状態のまま場に残す（BSC05-011 Lv3「同じ状態で」。待機を解くのは stayOnFieldRevived）。handOrDeckTop＝toHand と同じく場に残らず（コアはリザーブへ）、行き先を持ち主が手札かデッキの上から選ぶ（非対話は手札。選択は handleAction の末尾で出す＝pendingReviveDestinations。braveStay も toHand と同じ）。toBurst の Q3469（解決中は発動不可）は未実装（簡略化）。toTegamoto＝トラッシュではなくオープンして手元に置く（BS42-087-1。Q22819・Q22820）
           then?: EffectAction // 復活が成立した後に解決するアクション（BS19-X05「フィールドに残り、1枚ドローする」）
+          thenOnlyIfSourceOnField?: true // then は、戻す効果を使った発生源自身が場に残っているときだけ解決する（F31-8・BSC31-045-1・Q12200。発生源が2体いて片方を戻したとき、もう1体が使ったなら解決する）
           // false＝回復／true＝疲労。toHand＝場に残らず手札へ（コアはリザーブへ）。braveStay 指定時は合体していたブレイヴを確認なしで指定状態のまま残す。省略時は detachBravesOnLeave へ
           cost?: {
               returnSelfToHand?: true // 発生源自身を手札に戻すことがコスト。発生源が破壊待機中（同時破壊）でも払える（Q2814）。同時に破壊された2体目以降は1回しか払えない（groupOnce）
@@ -926,6 +954,7 @@ export type EffectDefTrigger =
               oneCoreToVoid?: boolean // コア1個の個体は支払い不可＝不発
               oneCoreToTrash?: boolean // コア1個の個体でも支払う（2026-08-14確認。破壊待機中はコアが乗ったままなので成立し、待機解除の後に維持コア割れで消滅する）
               reserveCoresToTrash?: number // 自分のリザーブのコアN個をトラッシュへ（F19・SD38-001）
+              trashCoresToReserve?: number // 自分のトラッシュのコアN個を自分のリザーブへ（F31-10・BSC31-CP02-2。「コア」には[ソウルコア]を含み、含めるかは持ち主が選ぶ）
               fieldOrReserveOneToTrash?: boolean // リザーブに無ければ自分のフィールドから（発生源自身を除く）
               handDiscardOne?: boolean // 手札1枚を破棄。対話では持ち主が選ぶ（2026-11-05 ユーザー確認）、非対話は末尾。払えなければ不発
               handDiscardMany?: number // 手札を指定枚数（2以上）破棄する（BS41-X02-3）。候補が足りなければ不発。対話では持ち主が1枚ずつ選び、選び終わってからまとめて破棄する
@@ -1007,6 +1036,8 @@ export type EffectDefTrigger =
           family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
           kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
           cost?: ResolvedTargetFilter["cost"] // あれば召喚された個体のコストで見る（BSC21-011-1）
+          team?: string // あれば召喚されたカードのチームで見る（F31-3・BSC31-017-1。ほかの軸とは AND）
+          paidCostOnly?: true // コストを支払って召喚されたときだけ（F31-3。召喚の支払い記録 summoningPaid を tail.paidCost で運ぶ）
           optional?: true // 「手札に戻ることができる」（BS39-050 時魔神。Q20609）
           oncePerTurn?: never
           onceScope?: never
@@ -1020,6 +1051,8 @@ export type EffectDefTrigger =
           family?: FamilyFilter
           kinds?: ("spirit" | "ultimate")[]
           cost?: ResolvedTargetFilter["cost"]
+          team?: string
+          paidCostOnly?: true
           optional?: true
           oncePerTurn: true
           onceScope: "name"
@@ -1120,13 +1153,13 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // （alsoOnReturn は bounceStayChoice が scope:"ownAll" も見る）
     ownAll: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
-        "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "oncePerTurn", "condition",
         "alsoVoidCoreToReserve", "alsoOnReturn", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // ownAll と同じ経路だが対象は選んだ1体だけ
     chosenInstance: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
-        "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "oncePerTurn", "condition",
         "alsoVoidCoreToReserve", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // 相手側の発生源の経路。確認・コスト支払い・then・alsoVoidCoreToReserve は
@@ -1160,7 +1193,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
     "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "revealHandCard", "summonBraveFromHand",
-    "kourinStack", "drawOwn",
+    "kourinStack", "drawOwn", "trashCoresToReserve",
 ] as const
 
 // cost の修飾軸→併用必須の本軸（単独で書くと読まれない）

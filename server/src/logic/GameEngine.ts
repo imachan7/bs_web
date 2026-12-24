@@ -91,6 +91,7 @@ import {
     timedPlayerRules,
     resolveSelfRelative,
     hasSuperAwaken,
+    attackStepSkippedFor,
     isEndStepLocked,
     burstSetCoresRequired,
     payAssistCandidates,
@@ -173,6 +174,7 @@ import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceNameUsed } from "./oncePerTurn"
 import { doActivateAbility } from "./activateAbility"
+import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
@@ -460,7 +462,7 @@ function dispatchAction(
             if (state.turn === 1) return "先攻1ターン目はアタックステップがありません"
             if (state.battle) return "バトル中です"
             // 「お互い、アタックステップは行えず」
-            if (isEndStepLocked(state, "attackStep")) return "効果により、アタックステップは行えません"
+            if (isEndStepLocked(state, "attackStep") || attackStepSkippedFor(state, pid)) return "効果により、アタックステップは行えません"
             if (state.extraMainStep) return "追加のメインステップの後は、アタックステップへ進めません"
             if (nextStep(state) !== "attack") return "メインステップの後はアタックステップではありません"
             // 「相手のメインステップ終了時に使用できる」マジックの確認を挟む
@@ -475,7 +477,7 @@ function dispatchAction(
             // 通常ターンで使われたらアタックステップで止め、入れ替わりターンではそのままリフレッシュ→エンドへ進む。
             // 第2メインステップと先攻1ターン目の終了はアタックステップへ繋がらないため確認しない
             const afterMain = state.phase === "main" ? nextStep(state) : null
-            if (afterMain === "refresh" || (afterMain === "attack" && !isEndStepLocked(state, "attackStep"))) {
+            if (afterMain === "refresh" || (afterMain === "attack" && !isEndStepLocked(state, "attackStep") && !attackStepSkippedFor(state, pid))) {
                 const offered = offerOpponentMainEndMagic(state, pid, true)
                 if (offered === "suspended") return null
                 if (offered === "used" && afterMain === "attack") {
@@ -1346,7 +1348,7 @@ function doAwaken(
     return null
 }
 
-function doAttack(
+export function doAttack(
     state: GameState,
     pid: PlayerId,
     instanceId: string,
@@ -1354,6 +1356,7 @@ function doAttack(
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
     allowRested = false,
+    pickedHandIndices: number[] = [],
 ): string | null {
     const error = validateAttack(state, pid, instanceId, targetSpiritInstanceId, paySources, paySoulCoreFromReserve, false, allowRested)
     if (error) return error
@@ -1361,6 +1364,19 @@ function doAttack(
     const player = state.players[pid]
     const inst = findBattler(player, instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
+    // F31-9：手札破棄が要るアタックは、宣言成立（疲労・バトル作成）の前に破棄する。
+    // 対話時に選ぶ余地があれば選択待ちを立て、答えを持ってここへ入り直す
+    if (
+        askAttackDiscardIfNeeded(
+            state,
+            pid,
+            inst,
+            { mode: "attack", targetSpiritInstanceId, paySources, paySoulCoreFromReserve, allowRested },
+            pickedHandIndices,
+        )
+    )
+        return null
+    applyAttackDiscardToll(state, pid, inst, pickedHandIndices)
     const card = getCard(inst.cardId)
 
     const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true

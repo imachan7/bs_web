@@ -277,7 +277,7 @@ export interface PendingChoice {
         effectId: string
         sourceInstanceId: string
         context?: DestroyContext
-        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; kourinOriginKey?: string }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
+        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; soulFromTrash?: boolean; kourinOriginKey?: string }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
         pickedCardIndices?: number[] // trashCardsToHand（count: number）・handDiscardMany で複数枚選ぶ途中の選択済みインデックス
     }
     reviveDestination?: {
@@ -461,6 +461,20 @@ export interface PendingChoice {
         directed: boolean
         coBlockerInstanceId?: string
         soulAnswers: boolean[]
+    }
+    attackDiscardPick?: {
+        // F31-9：アタック／アタックするかわりの起動能力の宣言に要る手札破棄（attackRequiresHandDiscard）で破棄する手札を選ぶ待ち。
+        // **action は解決しない**。選んだ手札を pickedHandIndices に足して、attack なら doAttack、
+        // activate なら doActivateAbility をやり直す（どちらも破棄済みの枚数分だけ要求が減る形で渡す）
+        attackerPid: PlayerId
+        instanceId: string
+        mode: "attack" | "activate"
+        effectId?: string
+        targetSpiritInstanceId?: string
+        paySources?: PaySource[]
+        paySoulCoreFromReserve?: boolean
+        allowRested?: boolean
+        pickedHandIndices: number[]
     }
     blockDiscardPick?: {
         // ブロックの追加コスト（blockCost discardHand／discardMagic。BS13-047・BS26-015ほか）で破棄する手札を選ぶ待ち。

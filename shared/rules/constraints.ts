@@ -15,7 +15,7 @@ import { braveKindRules } from "./braveKind"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
-import { handIgnoresBan } from "./handImmunity"
+import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
 import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -1458,7 +1458,7 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
     const immuneEntry = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
         : data.effects.find((e) => e.kind === "handUseBanImmune")
-    if (battleLockedByConstraint(board, pid, "handCards", cardId, true)) {
+    if (battleLockedByConstraint(board, pid, "handCards", cardId, true) || opponentCantUseHandCardsActive(board, pid, cardId)) {
         if (immuneEntry !== undefined) {
             noteCoverage(immuneEntry, "handUseBanImmune")
         } else {
@@ -1489,6 +1489,13 @@ export function magicUseWindowDenial(board: Board, pid: PlayerId, cardId: string
     const attackerPid = battlers(board.players.p1).some((s) => s.instanceId === attackerId) ? "p1" : "p2"
     if (!isBeforeBlockWindow(board) || attackerPid === pid) return "このマジックは相手のアタックのブロック前のフラッシュタイミングでしか使用できません"
     return null
+}
+
+// F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
+// 記録は duration:"nextOpponentTurn" で置かれ、timedRecordsFor が相手ターン中だけ有効にする。
+// 画面（アタックステップボタン）とサーバー（nextPhase・endTurn・PhaseManager）が同じ判定を読む
+export function attackStepSkippedFor(board: Board, pid: PlayerId): boolean {
+    return timedPlayerRules(board, pid).some((r) => r.type === "skipAttackStepNextTurn")
 }
 
 // このプレイヤーに掛かっている「このターンの間」の制約
@@ -1749,7 +1756,7 @@ export function attackEffectsTollActive(board: Board, attackerPid: PlayerId): bo
 // メインからのターン終了でもアタックステップは必ず来るので、窓の phase は "attack" として数える
 // 「可能ならば」は canDeclare（実際のアタック宣言が通るか。サーバーは validateAttack）で判定する。指定先の絞り込み・指定不可・コア不足の拒否もこれで含まれ、詰みを作らない
 export function mustAttackOnceBlocksEnd(board: Board, pid: PlayerId, canDeclare: (inst: CardInstance, targetId?: string) => boolean): boolean {
-    if (board.attacksThisTurn > 0 || board.turn === 1 || (board as { extraMainStep?: boolean; secondMainStep?: boolean }).extraMainStep || (board as { secondMainStep?: boolean }).secondMainStep || isEndStepLocked(board, "attackStep")) return false
+    if (board.attacksThisTurn > 0 || board.turn === 1 || (board as { extraMainStep?: boolean; secondMainStep?: boolean }).extraMainStep || (board as { secondMainStep?: boolean }).secondMainStep || isEndStepLocked(board, "attackStep") || attackStepSkippedFor(board, pid)) return false
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     let hit: unknown = null
     for (const source of effectSources(board, opp)) {

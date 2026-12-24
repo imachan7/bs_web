@@ -474,7 +474,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             extraItems.push({
                 // 「残る」は破壊誘発元ごとに別の項目として並べる（同時破壊で、どのスピリットから解決するか・どれを残すかを順番選びで選べる）。
                 // 先頭で戻すスピリットを選び終えたもの（pickMany）は確認もコストも残っていないので、同じ鍵にまとめて順番を聞かない
-                key: entry.pickMany ? `revive:${entry.effectId}` : `revive:${entry.effectId}:${inst.instanceId}`,
+                key: entry.pickMany ? `revive:${entry.effectId}` : `revive:${entry.effectId}:${inst.instanceId}:${entry.sourceInstanceId ?? ""}`,
                 label: `${entry.sourceName}（${master.name}がフィールドに残る）`,
                 ...(entry.groupOnce !== undefined ? { groupOnce: entry.groupOnce } : {}),
                 action: {

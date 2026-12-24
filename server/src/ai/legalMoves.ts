@@ -47,6 +47,8 @@ import {
 } from "../logic/RuleValidator"
 import {
     activatableAbilities,
+    attackStepSkippedFor,
+    isEndStepLocked,
     activatedActionResolvable,
     battlers,
     bravesOf,
@@ -743,7 +745,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
         ...burstMoves(state, pid),
     ]
     // 第2メインステップ中と先攻1ターン目にはアタックステップが無い（サーバーに弾られるので候補に出さない）
-    if (nextStep(state) === "attack") moves.push({ action: { type: "nextPhase" }, reason: "アタックステップへ進む" })
+    if (nextStep(state) === "attack" && !isEndStepLocked(state, "attackStep") && !attackStepSkippedFor(state, pid)) moves.push({ action: { type: "nextPhase" }, reason: "アタックステップへ進む" })
     if (validateEndTurn(state, pid) === null) {
         moves.push({ action: { type: "endTurn" }, reason: "ターンを終了する" })
     }
