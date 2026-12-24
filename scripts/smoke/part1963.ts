@@ -96,6 +96,17 @@ function settle(s: GameState, label: string) {
     assert(s.pendingChoice === null, `${label}: 選択待ちが残らない`)
 }
 
+// 順番選択（orderPick）が出るまで、それ以外の選択を先頭で答えて進める
+function settleUntilOrder(s: GameState, label: string) {
+    for (let i = 0; i < 16 && s.pendingChoice && !s.pendingChoice.orderPick; i++) {
+        const pc = s.pendingChoice
+        if (pc.kind === "option") ok(handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! }), `${label}: 選択（${pc.prompt}）`)
+        else if (pc.kind === "target") ok(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! }), `${label}: 対象選択`)
+        else if (pc.kind === "card") ok(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices![0]! }), `${label}: カード選択`)
+        else ok(handleAction(s, pc.pid, { type: "resolveChoice" }), `${label}: 選択を終える`)
+    }
+}
+
 function summon(s: GameState, pid: PlayerId, cardId: string, label: string) {
     s.players[pid].hand = [cardId, ...s.players[pid].hand]
     ok(act(s, pid, { type: "summon", handIndex: 0 }), label)
@@ -340,6 +351,18 @@ console.log("=== 028 マグノリリア・マイザー ===")
     assert(s.players.p2.deck.slice(-3).includes("BSC31-020"), "028-e1: オープンしたカードはデッキの下へ")
 }
 {
+    const s = game("028-order", "main", "p1", true)
+    const opp = put(s, "p2", RED1, 3)
+    const top = [RED1, PRIV2, "BSC31-020"]
+    s.players.p2.deck = [...top, ...s.players.p2.deck]
+    summon(s, "p1", "BSC31-028", "028を召喚（対話）")
+    settleUntilOrder(s, "028-order")
+    assert(s.pendingChoice?.pid === "p2" && s.pendingChoice.orderPick?.cardIds.join() === top.join(), "028-e1: 戻す順番は相手が決める")
+    assert(act(s, "p1", { type: "resolveChoice", order: ["2", "1", "0"] }) !== null, "028-e1: 使用者は順番を決められない")
+    ok(act(s, "p2", { type: "resolveChoice", order: ["2", "1", "0"] }), "相手が順番を答える")
+    assert(s.pendingChoice === null && opp.cores === 1 && s.players.p2.deck.slice(-3).join() === [...top].reverse().join(), "028-e1: 相手が決めた順でデッキの下へ戻り、処理が再開して終わる")
+}
+{
     const s = game("028-destroy")
     const me = put(s, "p1", "BSC31-028", 3)
     s.players.p1.hand = ["BSC31-029"]
@@ -368,6 +391,19 @@ console.log("=== 029 学園の四魔女マグノリリア ===")
     s2.players.p2.hand = [RED1]
     attack(s2, "p1", me2, "029 Lv3でアタック2")
     assert(s2.players.p2.hand.length === 1, "029-e2: 歌4枚では発揮しない")
+}
+{
+    const s = game("029-order", "attack", "p1", true)
+    const me = put(s, "p1", "BSC31-029", 3)
+    for (let i = 0; i < 5; i++) put(s, "p1", SONG, 0)
+    s.players.p2.hand = [RED1, RED1, RED1]
+    const top = [RED1, PRIV2, "BSC31-020"]
+    s.players.p2.deck = [...top, ...s.players.p2.deck]
+    attack(s, "p1", me, "029 Lv3でアタック（対話）")
+    settleUntilOrder(s, "029-order")
+    assert(s.pendingChoice?.pid === "p2" && s.pendingChoice.orderPick?.cardIds.join() === top.join(), "029-e2: 戻す順番は相手が決める")
+    ok(act(s, "p2", { type: "resolveChoice", order: ["2", "1", "0"] }), "相手が順番を答える")
+    assert(s.pendingChoice === null && s.players.p2.hand.length === 1 && s.players.p2.deck.slice(-3).join() === [...top].reverse().join(), "029-e2: 相手が決めた順でデッキの下へ戻り、処理が再開して終わる")
 }
 
 console.log("=== 030 ルーナ・ヴァンディル ===")

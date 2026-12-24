@@ -326,5 +326,16 @@ console.log("=== 047 ソフィア ===")
     s2.players.p1.hand = ["BSC31-047"]
     assert(act(s2, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host2.instanceId }) !== null, "047-e1: コスト2には煌臨できない")
 }
+{
+    const s = game("047-no-summon", "attack")
+    const host = put(s, "p1", "BSC31-004", 1)
+    const opp = put(s, "p2", RED1, 1)
+    attack(s, "p1", host, "コスト4でアタック2")
+    ok(act(s, "p2", { type: "pass" }), "相手が見送る2")
+    s.players.p1.soulCore = { zone: "reserve" }
+    s.players.p1.hand = ["BSC31-047", RED1]
+    ok(act(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId }), "047-e1: 煌臨する")
+    assert(host.cardId === "BSC31-047" && onField(s, "p2", opp) && !s.players.p2.hand.includes(RED1), "047-e2: 召喚しなかったときは手札へ戻す効果も出ない")
+}
 
 console.log("すべてのチェックに合格しました 🎉（part1964）")

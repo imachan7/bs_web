@@ -359,12 +359,24 @@ console.log("=== CP01 リリカ・レム ===")
 }
 {
     const s = game("cp01-attack", "attack")
-    const host = combine(s, "p1", "BSC31-CP01", 2, "BSC31-048")
+    const host = combine(s, "p1", "BSC31-CP01", 2, "BSC31-049")
     attack(s, "p1", host, "合体中Lv2でアタック")
     assert(effectiveBp(s, "p1", host) >= 17000, "CP01-e3: 合体中BP+10000")
     closeFlash(s)
     takeLifeAndResolve(s, "p2")
-    assert(s.players.p2.life === 3, "CP01-e3: ブロックされず黄シンボル追加")
+    assert(s.players.p2.life === 2, "CP01-e4: ブロックされず黄シンボル追加（合体ブレイヴの黄と合わせて3減）")
+}
+{
+    const s = game("cp01-aura", "attack")
+    const host = put(s, "p1", "BSC31-CP01", 2)
+    assert(effectiveBp(s, "p1", host) < 17000, "CP01-e3: アタック前はBP+10000しない")
+    attack(s, "p1", host, "未合体Lv2でアタック")
+    attachBrave(s, "p1", host, createInstance("BSC31-049", s.turn - 1, 0))
+    refreshLevelAsOverrides(s)
+    assert(effectiveBp(s, "p1", host) >= 17000, "CP01-e3: アタック中に合体してもBP+10000する（期間の書いていないアタック時はアタック中ずっと）")
+    closeFlash(s)
+    takeLifeAndResolve(s, "p2")
+    assert(s.players.p2.life === 2, "CP01-e4: ブロックされなかったとき黄シンボル1つを追加（合体ブレイヴの黄と合わせて3減）")
 }
 
 console.log("=== CP03 ブレイン雪 ===")
@@ -471,6 +483,31 @@ console.log("=== X05 ゲイル・フェニーク ===")
     ok(act(s, "p2", { type: "block", instanceId: blk.instanceId }), "ブロック")
     closeFlash(s)
     assert(!me.isRested && s.players.p1.reserve === reserveBefore - 2, "X05-e2: バトル終了時に2コスト払って回復")
+}
+{
+    const s = game("x05-field-pay", "attack", "p1", true)
+    const ally = put(s, "p1", PRIV, 2)
+    const me = put(s, "p1", "BSC31-X05", 3)
+    const blk = put(s, "p2", "BS02-074", 1)
+    s.players.p1.reserve = 1
+    const coresBefore = s.players.p1.reserve + ally.cores + me.cores
+    const trashBefore = s.players.p1.trashCores
+    attack(s, "p1", me, "X05 Lv2でアタック（リザーブ1個）")
+    closeFlash(s)
+    ok(act(s, "p2", { type: "block", instanceId: blk.instanceId }), "ブロック")
+    closeFlash(s)
+    // 支払いは spread（フィールド＋リザーブから選ぶ）なので、フィールドの味方も支払い先の候補に出る
+    let sawFieldCandidate = false
+    for (let i = 0; i < 16 && s.pendingChoice; i++) {
+        const pc = s.pendingChoice
+        if (pc.candidates.includes(ally.instanceId)) sawFieldCandidate = true
+        if (pc.kind === "option") ok(handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! }), `X05-e2: 選択（${pc.prompt}）`)
+        else if (pc.kind === "target") ok(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates.includes(ally.instanceId) ? ally.instanceId : pc.candidates[0]! }), "X05-e2: 支払い先選択")
+        else if (pc.kind === "card") ok(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices![0]! }), "X05-e2: カード選択")
+        else ok(handleAction(s, pc.pid, { type: "resolveChoice" }), "X05-e2: 選択を終える")
+    }
+    assert(sawFieldCandidate, "X05-e2: フィールドのコアも支払い先に選べる")
+    assert(s.pendingChoice === null && !me.isRested && s.players.p1.reserve + ally.cores + me.cores === coresBefore - 2 && s.players.p1.trashCores === trashBefore + 2, "X05-e2: 2コストはフィールドのコアからも払える")
 }
 {
     const s = game("x05-unblockable", "attack")

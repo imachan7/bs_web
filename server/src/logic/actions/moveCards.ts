@@ -197,7 +197,8 @@ function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto"
 export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string, selfInstance?: CardInstance | null): number[] {
     if ((isSummonMove(action) || action.dest === "hand") && action.picks !== undefined) {
         const { picks, picksOptional: _po, ...rest } = action
-        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, targetInstanceId, selfCardId, selfInstance))
+        // picks を外した残りは元の枝のまま（orderBy の枝分けで spread の型が枝を失うため明示する）
+        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, targetInstanceId, selfCardId, selfInstance))
     }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
@@ -790,7 +791,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 }
             }
         }
-        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
+        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.orderBy !== undefined ? { orderBy: action.orderBy } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
         return
     }
     if (dest === "deckTop" || dest === "deckTopOrBottom") return
@@ -1281,7 +1282,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self))
                     .map((x) => x.i)
             }
-            return moveCardCandidates(state, owner, { ...rest, pick: p }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+            return moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
         }
         moveWithPicks(ctx, action, candsForPick)
         return

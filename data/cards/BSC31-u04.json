@@ -904,54 +904,43 @@
         "id": "BSC31-CP01-e2"
       },
       {
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 10000
+        },
+        "id": "BSC31-CP01-e3"
+      },
+      {
         "kind": "triggered",
-        "trigger": "onAttack",
+        "trigger": "onUnblocked",
         "levels": [
           2,
           3
         ],
         "optional": false,
         "action": {
-          "type": "sequence",
-          "actions": [
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "self",
+          "content": [
             {
-              "type": "timedEffect",
-              "duration": "battle",
-              "target": "self",
-              "content": [
-                {
-                  "type": "bp",
-                  "amount": 10000
-                }
-              ]
-            },
-            {
-              "type": "timedEffect",
-              "duration": "battle",
-              "target": "self",
-              "content": [
-                {
-                  "type": "grantTrigger",
-                  "trigger": "onUnblocked",
-                  "action": {
-                    "type": "timedEffect",
-                    "duration": "battle",
-                    "target": "self",
-                    "content": [
-                      {
-                        "type": "symbolAdd",
-                        "color": "yellow",
-                        "count": 1
-                      }
-                    ]
-                  }
-                }
-              ]
+              "type": "symbolAdd",
+              "color": "yellow",
+              "count": 1
             }
           ]
         },
         "whileCombined": true,
-        "id": "BSC31-CP01-e3"
+        "heading": "attack",
+        "id": "BSC31-CP01-e4"
       }
     ]
   },
@@ -1515,10 +1504,12 @@
             "type": "removeCores",
             "side": "own",
             "from": [
+              "field",
               "reserve"
             ],
-            "count": 2,
-            "to": "trash"
+            "to": "trash",
+            "target": "spread",
+            "count": 2
           },
           "then": {
             "type": "refresh",

@@ -866,7 +866,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "deckBottom"
+              "dest": "deckBottom",
+              "orderBy": "deckOwner"
             }
           ],
           "keepScope": true
@@ -1008,7 +1009,8 @@
                 "type": "moveCards",
                 "from": "revealed",
                 "count": "all",
-                "dest": "deckBottom"
+                "dest": "deckBottom",
+                "orderBy": "deckOwner"
               }
             ],
             "keepScope": true

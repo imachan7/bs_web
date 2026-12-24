@@ -846,15 +846,21 @@
               }
             },
             {
-              "type": "return",
-              "to": "hand",
-              "count": 1,
-              "filter": {
-                "kinds": [
-                  "spirit",
-                  "ultimate"
-                ],
-                "maxCostAsLast": true
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxCostAsLast": true
+                }
               }
             }
           ]
