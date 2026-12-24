@@ -901,9 +901,11 @@ function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveCards" }
 
 export const unpayableLine = (sourceName: string, reason: string): string => `${sourceName}：${reason}ため発動しなかった。`
 
-// 【強襲】/【大強襲】のネクサス疲労のコストか（代替支払い kyoshuAlternativePayGrant が効くのはこの形だけ。Q7115）
-function isKyoshuNexusPay(action: Extract<EffectAction, { type: "pay" }>): boolean {
-    return (action.limitByKeyword === "kyoshu" || action.limitByKeyword === "daikyoshu") && action.cost.type === "exhaust" && action.cost.nexusOnly === true
+// 【強襲】/【大強襲】/【超強襲】のネクサス疲労のコストか（代替支払い kyoshuAlternativePayGrant が効くのはこの形だけ。Q7115）
+function isKyoshuNexusPay(
+    action: Extract<EffectAction, { type: "pay" }>,
+): action is Extract<EffectAction, { type: "pay" }> & { limitByKeyword: "kyoshu" | "daikyoshu" | "chokyoshu" } {
+    return action.limitByKeyword !== undefined && action.cost.type === "exhaust" && action.cost.nexusOnly === true
 }
 
 // 代替支払いのうち今払えるもの（発生源を self として cost の成立を見る。
@@ -911,7 +913,7 @@ function isKyoshuNexusPay(action: Extract<EffectAction, { type: "pay" }>): boole
 // 「効果では疲労しない」も含めて既存の判定が見る）
 function kyoshuPayableAlternatives(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "pay" }>) {
     if (!isKyoshuNexusPay(action)) return []
-    return kyoshuAlternativePays(state, owner).filter(({ source, effect }) =>
+    return kyoshuAlternativePays(state, owner, action.limitByKeyword).filter(({ source, effect }) =>
         canPayResolve(state, owner, source, effect.cost, instColors(source), getCard(source.cardId).type),
     )
 }
@@ -1156,7 +1158,7 @@ function judgePay(
         // 支払い方を選んだ後の再判定（#1205 承認時の注意1）：選んだ代替が今も払えなければ不発。
         // 強襲の回数はこの判定を通った後にだけ減らす（payHandler）
         const via = action.kyoshuPayVia
-        const grant = kyoshuAlternativePays(state, owner).find(
+        const grant = kyoshuAlternativePays(state, owner, action.limitByKeyword).find(
             ({ source, effect }) => source.instanceId === via.instanceId && effect.id === via.effectId,
         )
         if (!grant) return { cost: c, reason: "強襲の代替支払いが使えない" }
@@ -1462,7 +1464,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (kyoshuAlt && action.kyoshuPayVia !== undefined && action.kyoshuPayVia !== "nexus" && "pickLabel" in action.kyoshuPayVia) {
         // 発生源の選択から戻ってきた：選んだ個体の付与で払う
         const label = action.kyoshuPayVia.pickLabel
-        const grant = kyoshuAlternativePays(state, owner).find(
+        const grant = kyoshuAlternativePays(state, owner, action.limitByKeyword).find(
             ({ source, effect }) => effect.payLabel === label && source.instanceId === ctx.targetInstanceId,
         )
         if (grant) kyoshuVia = { instanceId: grant.source.instanceId, effectId: grant.effect.id }

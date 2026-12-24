@@ -277,7 +277,8 @@ export function flashBurstReveal(pid: PlayerId, cardId: string): void {
 }
 
 // バーストエリア（docs/design/BURST.md）。セットされているか否かは公開情報（burstSet）だが、
-// 中身のcardIdは自分にしか来ない（相手側は view.players[相手].burst が常にnull。発動を宣言したものだけ burstRevealed で公開される）。
+// 中身のcardIdは自分にしか来ない（相手側は view.players[相手].burst が常にnull。発動を宣言したものと、
+// 相手の効果で表向きにし続けられているもの（BSC30-012）だけ burstRevealed で公開される）。
 // ⚠️ 伏せた相手側の分岐では cardId・カード名を一切 DOM に入れないこと
 export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: boolean): void {
     const player = view.players[pid]
@@ -297,6 +298,9 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
             flash.flipped = true
         }
         el.dataset.cardId = faceUp
+        // 表向きであること（自分の分は相手にも見えていること）を title で示す
+        el.title = isMine ? "表向きのバースト（相手にも見えています）" : "表向きのバースト"
+        el.setAttribute("aria-label", el.title)
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")

@@ -47,6 +47,7 @@ import { cardMatchesSummonPick } from "../../shared/rules/level"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
 import { countCards } from "./countCards"
 import { matchDateFor } from "./matchDateFor"
+import { BUNSHIN_CARD_ID } from "../../server/src/logic/keywords/bunshin"
 import { ULTIMATE_SUBJECT_EVENTS } from "../../server/src/logic/fieldEventTriggers"
 import { loadAllCards } from "../../data/loadCards"
 import { KEYWORDS } from "../../shared/rules"
@@ -333,6 +334,8 @@ function namesIn(node: unknown, acc: Set<string>): void {
 
 function put(s: GameState, pid: PlayerId, card: CardData, cores: number): ReturnType<typeof createInstance> {
     const inst = createInstance(card.cardId, s.turn, cores)
+    // 分身スピリットには必ず裏向きの元のカードがある（場を離れるとトラッシュへ行くのは元のカード）
+    if (card.cardId === BUNSHIN_CARD_ID) inst.bunshinOf = FILLER.spirit.cardId
     s.players[pid].field.spirits.push(inst)
     return inst
 }

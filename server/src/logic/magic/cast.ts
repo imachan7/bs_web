@@ -10,7 +10,7 @@ import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { effectMagicUseDenial } from "./effectUse"
 import { askBothSidesRedirect } from "./redirect"
-import { findHandAccelMagicNegate, findHandKourinMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, executeHandKourinMagicNegate, payMagicNegate } from "./negate"
+import { findHandAccelMagicNegate, findHandKourinMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, executeHandKourinMagicNegate, magicNegateOptions, payMagicNegate } from "./negate"
 import { resolveMagicEffects } from "./resolve"
 import { markOnceNameUsed } from "../oncePerTurn"
 import { askMagicEntryChoice } from "./entryChoice"
@@ -136,7 +136,7 @@ function resolveMagicInner(
                 kind: "option",
                 prompt: `${getCard(negate.inst.cardId).name}：${card.name}の効果を無効にしますか？`,
                 candidates: [],
-                options: ["無効にする"],
+                options: magicNegateOptions(negate),
                 optional: true,
                 confirm: true,
                 magicNegate: {

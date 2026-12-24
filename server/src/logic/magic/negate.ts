@@ -8,7 +8,7 @@ import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
-import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
+import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
@@ -62,6 +62,30 @@ export function magicNegateTurnOverride(state: GameState, ownerPid: PlayerId): "
     return undefined
 }
 
+// cost:{exhaustOwn} で疲労させられる自分のスピリット（絞り込みに合い、回復状態で、コスト疲労が止められていないもの）
+export function magicNegateExhaustCandidates(
+    state: GameState,
+    pid: PlayerId,
+    effect: Extract<EffectDef, { kind: "magicNegate" }>,
+): CardInstance[] {
+    if (!("exhaustOwn" in effect.cost)) return []
+    const filter = effect.cost.exhaustOwn
+    return battlers(state.players[pid]).filter(
+        (s) => !s.isRested && !costExhaustLocked(state, pid, s) && matchesTarget(state, pid, s, filter),
+    )
+}
+
+// 確認の選択肢。exhaustOwn のときは疲労させる1体ごとに分ける（持ち主が選ぶ）
+export function magicNegateOptions(found: {
+    effect: Extract<EffectDef, { kind: "magicNegate" }>
+    exhaustCandidates?: CardInstance[]
+}): string[] {
+    if ("exhaustOwn" in found.effect.cost && found.exhaustCandidates !== undefined) {
+        return found.exhaustCandidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}を疲労させて無効にする`)
+    }
+    return ["無効にする"]
+}
+
 export function findMagicNegateSource(
     state: GameState,
     casterPid: PlayerId,
@@ -72,6 +96,7 @@ export function findMagicNegateSource(
     inst: CardInstance
     effect: Extract<EffectDef, { kind: "magicNegate" }>
     nexusPayer?: CardInstance
+    exhaustCandidates?: CardInstance[]
 } | null {
     const defenderPid = opponentOf(casterPid)
     // 【氷壁】限定の支払い代替・タイミング置換（BS09-062ノルンの泉／BS09-077アイスバーグ）
@@ -92,6 +117,8 @@ export function findMagicNegateSource(
             if (opts?.forBurst && !effect.alsoBurst) continue
             if (opts?.forAccel && !effect.alsoAccel) continue
             if (!entryActive(state, defenderPid, inst, effect, level)) continue
+            // 『このスピリットのアタック時』見出しの下（BSC30-003）：このスピリットがアタックしている間だけ
+            if (effect.during === "selfAttacking" && state.battle?.attackerInstanceId !== inst.instanceId) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             // 【氷壁】を持つスピリットだけ、発揮タイミングを置き換えられる
             const turn = isHyoheki && turnOverride !== undefined ? turnOverride : effect.turn
@@ -110,7 +137,11 @@ export function findMagicNegateSource(
             // 【氷壁】はネクサスの疲労で肩代わりできる（ノルンの泉）。**代替できるときはそちらを優先**して
             // スピリットを回復状態のまま残す（プレイヤー選択の決定的簡略化）
             const payer = isHyoheki && nexusPayer ? nexusPayer : null
-            if ("exhaustSelf" in effect.cost) {
+            let exhaustCandidates: CardInstance[] | undefined
+            if ("exhaustOwn" in effect.cost) {
+                exhaustCandidates = magicNegateExhaustCandidates(state, defenderPid, effect)
+                if (exhaustCandidates.length === 0) continue
+            } else if ("exhaustSelf" in effect.cost) {
                 if (!payer && (inst.isRested || costExhaustLocked(state, defenderPid, inst))) continue
             } else if ("selfCoresToVoid" in effect.cost) {
                 if (inst.cores < effect.cost.selfCoresToVoid || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToVoid, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToVoid) continue
@@ -142,7 +173,7 @@ export function findMagicNegateSource(
             if (isHyoheki) noteKeyword(getCard(inst.cardId).effects, "hyoheki")
             return payer && "exhaustSelf" in effect.cost
                 ? { pid: defenderPid, inst, effect, nexusPayer: payer }
-                : { pid: defenderPid, inst, effect }
+                : { pid: defenderPid, inst, effect, ...(exhaustCandidates !== undefined ? { exhaustCandidates } : {}) }
         }
     }
     return null
@@ -156,12 +187,21 @@ export function payMagicNegate(
         inst: CardInstance
         effect: Extract<EffectDef, { kind: "magicNegate" }>
         nexusPayer?: CardInstance
+        exhaustCandidates?: CardInstance[]
     },
     card: CardData,
+    exhaustPayerInstanceId?: string,
 ): void {
     const { pid, inst, effect } = found
     noteCoverage(effect, "magicNegate")
-    if ("exhaustSelf" in effect.cost) {
+    if ("exhaustOwn" in effect.cost) {
+        const candidates = found.exhaustCandidates ?? magicNegateExhaustCandidates(state, pid, effect)
+        const payer = candidates.find((c) => c.instanceId === exhaustPayerInstanceId) ?? candidates[0]
+        if (payer) {
+            exhaustSpirit(state, pid, payer, { kind: "cost", actorPid: pid, sourceType: undefined })
+            log(state, `${getCard(inst.cardId).name}：${getCard(payer.cardId).name}を疲労させた。`)
+        }
+    } else if ("exhaustSelf" in effect.cost) {
         if (found.nexusPayer) {
             // ノルンの泉：スピリットの代わりにネクサス1つを疲労させる
             exhaustNexus(state, pid, found.nexusPayer, { kind: "cost", actorPid: pid, sourceType: undefined })
@@ -391,6 +431,17 @@ function resumeAccelEffect(state: GameState, info: NonNullable<PendingChoice["ma
     if (effect.timing === "flash" && accel.passFlash) passFlashPriority(state, info.casterPid)
 }
 
+// 確認の答えから、exhaustOwn で疲労させる個体を引く。exhaustOwn でなければ undefined、
+// 選んだ個体がもう候補に無ければ null（無効化せず通常どおり解決する）
+export function chosenExhaustPayer(
+    found: { effect: Extract<EffectDef, { kind: "magicNegate" }>; exhaustCandidates?: CardInstance[] },
+    chosenOption?: string,
+): string | undefined | null {
+    if (!("exhaustOwn" in found.effect.cost)) return undefined
+    const picked = chosenOption !== undefined ? found.exhaustCandidates?.[parseInt(chosenOption, 10) - 1] : undefined
+    return picked?.instanceId ?? null
+}
+
 // pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
 // GameEngine.doResolveChoice から呼ぶ
 export function applyMagicNegateChoice(
@@ -401,11 +452,12 @@ export function applyMagicNegateChoice(
     const card = getCard(info.cardId)
     if (info.accel !== undefined) {
         const found = findMagicNegateSource(state, info.casterPid, card, { forAccel: true })
-        if (!found || info.source.from !== "field" || found.inst.instanceId !== info.source.instanceId) {
+        const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
+        if (!found || info.source.from !== "field" || found.inst.instanceId !== info.source.instanceId || exhaustPayer === null) {
             resumeAccelEffect(state, info)
             return
         }
-        payMagicNegate(state, found, card)
+        payMagicNegate(state, found, card, exhaustPayer)
         // Q6617：無効にされた【アクセル】は手元に置かれず、トラッシュに置かれる
         finishMagicUseOrDefer(state, info.accel.magicUseId)
         if (info.timing === "flash" && info.accel.passFlash) passFlashPriority(state, info.casterPid)
@@ -453,12 +505,13 @@ export function applyMagicNegateChoice(
         return
     }
     const found = findMagicNegateSource(state, info.casterPid, card)
+    const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
     // 確認を出したあとに盤面が変わってコストを払えなくなった場合は、無効化せず通常どおり解決する
-    if (!found || found.inst.instanceId !== info.source.instanceId) {
+    if (!found || found.inst.instanceId !== info.source.instanceId || exhaustPayer === null) {
         resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
         return
     }
-    payMagicNegate(state, found, card)
+    payMagicNegate(state, found, card, exhaustPayer)
     if (state.pendingChoice !== null) {
         pushResumeFrames(state, [
             {

@@ -912,6 +912,28 @@ export function ownSpiritAttackedHandKourinItems(state: GameState, pid: PlayerId
     return items
 }
 
+// 『相手のエンドステップ』に手札から《煌臨》で重ねられるすべて（BSC30-X03-2）。
+// ステップ開始時に手札にあった分だけ集める（そのステップで引いた分は使えない。Q12160）。
+// 煌臨条件・[ソウルコア]の置き先はカードに書かれたとおり（Q12157）
+export function opponentEndStepHandKourinItems(
+    state: GameState,
+): { pid: PlayerId; cardId: string; effectId: string; mode: KourinMode; occurrence: number }[] {
+    const pid = opponentOf(state.turnPlayer)
+    const items: { pid: PlayerId; cardId: string; effectId: string; mode: KourinMode; occurrence: number }[] = []
+    const seen: Record<string, number> = {}
+    for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find(
+            (e) => e.kind === "kourinFromHandOnEvent" && e.event === "opponentEndStep",
+        )
+        if (!effect || effect.kind !== "kourinFromHandOnEvent" || effect.event !== "opponentEndStep") continue
+        if (typeof kourinCheckCard(state, pid, cardId, effect.mode) === "string") continue
+        const occurrence = (seen[cardId] = (seen[cardId] ?? 0) + 1)
+        items.push({ pid, cardId, effectId: effect.id, mode: effect.mode, occurrence })
+    }
+    return items
+}
+
 // 指定名の自分のスピリットがアタックしたとき、手札/手元の「コストを支払わずに召喚できる」すべて（BS43-RVX05-1）。
 // アタック宣言の列に混ぜる
 export function ownSpiritAttackedHandFreeSummonItems(state: GameState, pid: PlayerId, attacker: CardInstance): CollectedTrigger[] {

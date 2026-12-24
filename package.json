@@ -26,7 +26,7 @@
     "validate:text": "tsx scripts/check-text-vs-data.ts --check",
     "validate:size": "tsx scripts/check-file-size.ts",
     "validate:rules": "bash scripts/check-worker-rules.sh",
-    "validate:candidates": "tsx scripts/check-raw-candidates.ts && tsx scripts/audit-hidden-branches.ts",
+    "validate:candidates": "tsx scripts/check-raw-candidates.ts && tsx scripts/audit-hidden-branches.ts && tsx scripts/check-keyword-level.ts",
     "validate:images": "tsx scripts/check-card-images.ts",
     "validate:types": "tsx scripts/check-card-types.ts",
     "gaps:report": "tsx scripts/check-effect-gaps.ts",
