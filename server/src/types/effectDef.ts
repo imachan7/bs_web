@@ -24,6 +24,7 @@ export type ActivatedCondition =
     | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
     | { selfRested: true }
+    | { selfRefreshableByEffect: true } // 疲労状態で、効果で回復できるときだけ（BS43-033【煌飛翔】Q6926。判定は shared/rules/cantRefresh.ts の refreshByEffectDenial）
     | { summonedBy: string }
     | { braveBothSlots: TargetFilter }
 

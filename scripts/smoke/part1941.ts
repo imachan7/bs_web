@@ -13,6 +13,7 @@ import {
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import { activatableAbilities } from "../../shared/rules"
 
 const C019 = "BS43-019"
 const C033 = "BS43-033"
@@ -223,6 +224,38 @@ console.log("=== 2. BS43-033 ===")
     attack(s2, "p1", me2.instanceId)
     handleAction(s2, "p2", { type: "pass" })
     assert(handleAction(s2, "p1", { type: "activateAbility", instanceId: me2.instanceId, effectId: "BS43-033-e3" }) !== null, "Lv1では033 e3起動不可")
+
+    // e3不発（Q6926）: 1回使って回復した後はもう使えない（ボタンも出ない）
+    const s3 = game("033-e3-twice")
+    const me3 = put(s3, "p1", C033, 3, [CLAW5])
+    const opp3a = put(s3, "p2", VANILLA, 1)
+    const opp3b = put(s3, "p2", VANILLA, 1)
+    attack(s3, "p1", me3.instanceId)
+    handleAction(s3, "p2", { type: "pass" })
+    assert(activatableAbilities(s3, "p1", me3).some((a) => a.effectId === "BS43-033-e3"), "疲労状態では033 e3ボタンが出る")
+    assert(handleAction(s3, "p1", { type: "activateAbility", instanceId: me3.instanceId, effectId: "BS43-033-e3" }) === null, "033 e3 1回目")
+    assert(!me3.isRested && (opp3a.isRested !== opp3b.isRested), "回復して相手1体だけ疲労")
+    handleAction(s3, "p2", { type: "pass" }) // 優先権を戻す（優先権ではなく回復状態で落ちることを見る）
+    const reserve3 = s3.players.p1.reserve
+    assert(!activatableAbilities(s3, "p1", me3).some((a) => a.effectId === "BS43-033-e3"), "回復後は033 e3ボタンが出ない")
+    assert(handleAction(s3, "p1", { type: "activateAbility", instanceId: me3.instanceId, effectId: "BS43-033-e3" }) !== null, "回復後は033 e3起動不可")
+    assert(s3.players.p1.reserve === reserve3, "起動不可ではコストを払わない")
+
+    // e3不発（Q6926）: 「効果で回復できない」間は使えない
+    const s4 = game("033-e3-cantrefresh")
+    const me4 = put(s4, "p1", C033, 3, [CLAW5])
+    const opp4 = put(s4, "p2", VANILLA, 1)
+    s4.timedEffects.push({
+        content: [{ type: "cantRefresh" }],
+        target: { kind: "instance", instanceId: me4.instanceId },
+        until: "turn",
+        ownerPid: "p2",
+    })
+    attack(s4, "p1", me4.instanceId)
+    handleAction(s4, "p2", { type: "pass" })
+    assert(!activatableAbilities(s4, "p1", me4).some((a) => a.effectId === "BS43-033-e3"), "回復できない間は033 e3ボタンが出ない")
+    assert(handleAction(s4, "p1", { type: "activateAbility", instanceId: me4.instanceId, effectId: "BS43-033-e3" }) !== null, "回復できない間は033 e3起動不可")
+    assert(me4.isRested && !opp4.isRested, "回復も相手疲労も起きない")
 }
 
 console.log("=== 3. BS43-041 ===")
@@ -270,6 +303,23 @@ console.log("=== 3. BS43-041 ===")
     const me3 = put(s3, "p1", C041, 2, [WHITE1])
     destroySpirit(s3, "p1", me3.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
     assert(s3.pendingChoice === null, "ネクサスが無ければ確認も出ない")
+
+    // e4対話: 配置するネクサスを選んだ後、置くコアを選べて、選んだ後に離れる処理の続きが抜けない
+    const s4 = game("041-e4-cores", true)
+    const me4 = put(s4, "p1", C041, 2, [NEXUS, WHITE1]) // Lv2
+    const reserve4 = s4.players.p1.reserve
+    destroySpirit(s4, "p1", me4.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
+    assert(s4.pendingChoice !== null, "041 e4配置確認待ち")
+    const deployOpt = s4.pendingChoice!.options?.find((o) => o.includes("配置する"))
+    assert(deployOpt !== undefined, `配置選択肢: ${JSON.stringify(s4.pendingChoice?.options)}`)
+    assert(handleAction(s4, "p1", { type: "resolveChoice", option: deployOpt! }) === null, "ネクサスを配置する")
+    assert(s4.pendingChoice !== null && s4.pendingChoice.options?.some((o) => o.startsWith("コア2個")) === true, `置くコアの選択待ち: ${JSON.stringify(s4.pendingChoice?.options)}`)
+    assert(handleAction(s4, "p1", { type: "resolveChoice", option: s4.pendingChoice!.options!.find((o) => o.startsWith("コア2個"))! }) === null, "コア2個を選ぶ")
+    const placed4 = s4.players.p1.field.nexuses.find((n) => n.cardId === NEXUS)
+    assert(placed4 !== undefined && placed4.cores === 2, "選んだコア2個でネクサスが配置された")
+    assert(s4.players.p1.reserve === reserve4 - 2 + 2, "置いたコア2個はリザーブから引かれ、離れたホストのコア2個がリザーブへ戻る")
+    assert(!s4.players.p1.field.spirits.some((sp) => sp.instanceId === me4.instanceId), "選択の後もスピリットは場を離れる")
+    assert(s4.pendingChoice === null, "選択が解消して離れる処理が終わる")
 }
 
 console.log("=== 4. BS43-057 ===")
@@ -318,15 +368,34 @@ console.log("=== 4. BS43-057 ===")
     assert(s.pendingChoice === null, `選択が解消して再開した pending=${JSON.stringify(s.pendingChoice)} field=${s.players.p1.field.spirits.map((sp) => sp.cardId)} trash=${s.players.p1.trashCards}`)
 }
 {
-    // e3不発: 煌臨元に通常スピリットだけでは発揮できない
+    // e3不発: 煌臨元に通常スピリットだけでは起動できない（ボタンも出ない）
     const s = game("057-e3-ng")
     const me = put(s, "p1", C057, 3, [TENREI4, VANILLA])
     put(s, "p2", VANILLA, 1)
     attack(s, "p1", me.instanceId)
     handleAction(s, "p2", { type: "pass" })
-    handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "BS43-057-e3" })
+    assert(!activatableAbilities(s, "p1", me).some((a) => a.effectId === "BS43-057-e3"), "破棄できるカードが無ければ057 e3ボタンが出ない")
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "BS43-057-e3" }) !== null, "破棄できるカードが無ければ057 e3起動不可")
     assert(me.kourinOrigins?.includes(VANILLA) === true, "通常スピリットは破棄されない")
     assert(s.players.p1.field.spirits.length === 1, "召喚もされない")
+
+    // e3候補: 対象が要るのに相手スピリットがいないマジックは候補に出さない
+    const s2 = game("057-e3-target-missing", true)
+    const me2 = put(s2, "p1", C057, 3, [TENREI4, MAGIC_AS, DOUBLE_DRAW]) // Lv2
+    attack(s2, "p1", me2.instanceId)
+    handleAction(s2, "p2", { type: "pass" })
+    assert(handleAction(s2, "p1", { type: "activateAbility", instanceId: me2.instanceId, effectId: "BS43-057-e3" }) === null, "解決できるマジックがあれば057 e3起動")
+    assert(s2.pendingChoice !== null, "破棄する煌臨元の選択待ち")
+    assert(!s2.pendingChoice!.options?.some((o) => o.includes(getCard(MAGIC_AS).name)), `対象不在のマジックは候補に出ない: ${JSON.stringify(s2.pendingChoice?.options)}`)
+    assert(s2.pendingChoice!.options?.some((o) => o.includes(getCard(DOUBLE_DRAW).name)) === true, "解決できるマジックは候補に出る")
+
+    // e3不発: 対象不在のマジックしか無ければサーバーも断る
+    const s3 = game("057-e3-only-target-missing")
+    const me3 = put(s3, "p1", C057, 3, [TENREI4, MAGIC_AS]) // Lv2
+    attack(s3, "p1", me3.instanceId)
+    handleAction(s3, "p2", { type: "pass" })
+    assert(handleAction(s3, "p1", { type: "activateAbility", instanceId: me3.instanceId, effectId: "BS43-057-e3" }) !== null, "対象不在のマジックしか無ければ057 e3起動不可")
+    assert(me3.kourinOrigins?.includes(MAGIC_AS) === true, "対象不在のマジックは破棄されない")
 }
 
 console.log("=== 5. BS43-090 ===")

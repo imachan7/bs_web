@@ -12,6 +12,10 @@ import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { createInstance, getCard, log, pushResumeFrames, summonMinCores, suspend } from "../GameState"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { placeDenial } from "../summonGate"
+import { askSummonCores, summonCoreOptions } from "../summonCores"
+import { payVoidToll } from "../summonSurcharge"
+import { normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve } from "../soulCore"
+import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { summonFreeFromKourinOrigin } from "../summon"
 import { summonDenial } from "../summonGate"
 
@@ -27,7 +31,8 @@ type OriginLeaveEffect = Extract<EffectDef, { kind: "summonKourinOriginsOnLeave"
 
 interface DriveState {
     items: KourinLeaveItem[]
-    stage: "bottom" | "hostAsk" | "hostPick" | "origin" | "summon"
+    stage: "bottom" | "hostAsk" | "hostPick" | "origin" | "summon" | "deployNexus"
+    deploy?: { cardId: string }
     hostDone?: true
     originIndex?: number
     remainingOriginIds?: string[]
@@ -98,6 +103,7 @@ function makeInternalAction(
         originIndex?: number
         remainingOriginIds?: string[]
         summon?: DriveState["summon"]
+        deploy?: DriveState["deploy"]
     },
 ) {
     return {
@@ -108,6 +114,7 @@ function makeInternalAction(
         ...(extra?.originIndex !== undefined ? { originIndex: extra.originIndex } : {}),
         ...(extra?.remainingOriginIds !== undefined ? { remainingOriginIds: extra.remainingOriginIds } : {}),
         ...(extra?.summon !== undefined ? { summon: extra.summon } : {}),
+        ...(extra?.deploy !== undefined ? { deploy: extra.deploy } : {}),
     }
 }
 
@@ -118,6 +125,7 @@ function drive(state: GameState, ds: DriveState): boolean {
     let originIndex = ds.originIndex ?? 0
     let remainingOriginIds = ds.remainingOriginIds
     let summon = ds.summon
+    let deploy = ds.deploy
     let chosenOption = ds.chosenOption
     let braveAnswerId = ds.braveAnswerId
     let placeCores = ds.placeCores
@@ -135,6 +143,7 @@ function drive(state: GameState, ds: DriveState): boolean {
             originIndex = 0
             remainingOriginIds = undefined
             summon = undefined
+            deploy = undefined
             chosenOption = undefined
             continue
         }
@@ -232,7 +241,7 @@ function drive(state: GameState, ds: DriveState): boolean {
             // 煌臨元のネクサスカード1枚を無償配置する形（BS43-041-3。Q6952）
             if (hostEffect?.then === "deployNexusOne") {
                 const deployable = (inst.kourinOrigins ?? []).filter(
-                    (id) => getCard(id).type === "nexus" && placeDenial(id, false) === null,
+                    (id) => getCard(id).type === "nexus" && placeDenial(id, false) === null && summonCoreOptions(state, pid, getCard(id), 0).length > 0,
                 )
                 if (deployable.length === 0) {
                     hostDone = true
@@ -256,28 +265,15 @@ function drive(state: GameState, ds: DriveState): boolean {
                 const answer = chosenOption
                 chosenOption = undefined
                 hostDone = true
-                stage = "origin"
                 const pickedIdx = answer !== undefined ? parseInt(answer, 10) - 1 : 0
                 const pickedId = deployable[pickedIdx]
-                if (pickedId === undefined || (hostEffect.optional && answer === "配置しない")) continue
-                noteCoverage(hostEffect, "summonKourinOriginsOnLeave")
-                const origins = inst.kourinOrigins ?? []
-                origins.splice(origins.indexOf(pickedId), 1)
-                const nexus = createInstance(pickedId, state.turn, summonMinCores(state, pid, getCard(pickedId)))
-                state.players[pid].field.nexuses.push(nexus)
-                log(state, `${state.players[pid].name}は${getCard(inst.cardId).name}の効果で、煌臨元の${getCard(pickedId).name}をコストを支払わずに配置した。`)
-                fireNexusDeployed(state, pid, nexus)
-                if (state.pendingChoice && !state.winner) {
-                    pushResumeFrames(state, [
-                        {
-                            kind: "action",
-                            actorPid: pid,
-                            action: makeInternalAction(items, "origin", { hostDone: true, originIndex }),
-                            selfInstanceId: null,
-                        },
-                    ])
-                    return true
+                if (pickedId === undefined || (hostEffect.optional && answer === "配置しない")) {
+                    stage = "origin"
+                    continue
                 }
+                noteCoverage(hostEffect, "summonKourinOriginsOnLeave")
+                deploy = { cardId: pickedId }
+                stage = "deployNexus"
                 continue
             }
             const summonable = hostEffect ? (inst.kourinOrigins ?? []).filter((id) => canSummonOrigin(state, pid, id)) : []
@@ -310,6 +306,51 @@ function drive(state: GameState, ds: DriveState): boolean {
             noteCoverage(hostEffect, "summonKourinOriginsOnLeave")
             remainingOriginIds = summonable
             stage = "hostPick"
+            continue
+        }
+
+        if (stage === "deployNexus" && deploy !== undefined) {
+            // ほかの「コストを支払わずに配置」（revealApplyOne の placeNexus）と同じ手順：
+            // 置くコアを選ばせ、リザーブから置き、配置時の誘発を通す
+            const cardId = deploy.cardId
+            const card = getCard(cardId)
+            const player = state.players[pid]
+            if (!(inst.kourinOrigins ?? []).includes(cardId)) {
+                deploy = undefined
+                stage = "origin"
+                continue
+            }
+            if (placeCores === undefined && askSummonCores(state, pid, card, 0, makeInternalAction(items, "deployNexus", { hostDone: true, originIndex, deploy }))) return true
+            const maintain = placeCores ?? summonMinCores(state, pid, card)
+            const soul = maintain >= 1 && soulCoreInReserve(player) && (placeSoulCore === true || (placeCores !== undefined && maintain > normalReserveOf(player)))
+            deploy = undefined
+            placeCores = undefined
+            placeSoulCore = undefined
+            stage = "origin"
+            if (player.reserve < maintain - (soul ? 1 : 0) + summonVoidToll(state, card, pid)) {
+                log(state, `${getCard(inst.cardId).name}：リザーブが足りず${card.name}を配置できなかった。`)
+                continue
+            }
+            payVoidToll(state, pid, card)
+            const origins = inst.kourinOrigins ?? []
+            origins.splice(origins.indexOf(cardId), 1)
+            player.reserve -= maintain - (soul ? 1 : 0)
+            const nexus = createInstance(cardId, state.turn, maintain)
+            player.field.nexuses.push(nexus)
+            if (soul) placeSoulCoreOnSummoned(player, nexus)
+            log(state, `${player.name}は${getCard(inst.cardId).name}の効果で、煌臨元の${card.name}をコストを支払わずに配置した。`)
+            fireNexusDeployed(state, pid, nexus)
+            if (state.pendingChoice && !state.winner) {
+                pushResumeFrames(state, [
+                    {
+                        kind: "action",
+                        actorPid: pid,
+                        action: makeInternalAction(items, "origin", { hostDone: true, originIndex }),
+                        selfInstanceId: null,
+                    },
+                ])
+                return true
+            }
             continue
         }
 
@@ -368,6 +409,7 @@ function drive(state: GameState, ds: DriveState): boolean {
                 originIndex = 0
                 remainingOriginIds = undefined
                 summon = undefined
+                deploy = undefined
                 chosenOption = undefined
                 continue
             }
@@ -427,6 +469,7 @@ const handlers = {
             ...(action.originIndex !== undefined ? { originIndex: action.originIndex } : {}),
             ...(action.remainingOriginIds !== undefined ? { remainingOriginIds: action.remainingOriginIds } : {}),
             ...(action.summon !== undefined ? { summon: action.summon } : {}),
+            ...(action.deploy !== undefined ? { deploy: action.deploy } : {}),
             ...(ctx.chosenOption !== undefined ? { chosenOption: ctx.chosenOption } : {}),
             ...(ctx.targetInstanceId !== undefined ? { braveAnswerId: ctx.targetInstanceId } : {}),
             ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),

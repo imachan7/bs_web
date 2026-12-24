@@ -5,6 +5,9 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { hasGlobalConstraint, timedPlayerRules, timedRecordsOn } from "./constraints"
 import { matchesTarget } from "./targetFilter"
+import { battlers } from "./level"
+import { boardResistanceAgainst } from "./resistance"
+import { isTrashWaiting } from "./waiting"
 
 export type RefreshPath = { by: "step" } | { by: "effect"; sourceType: CardType }
 
@@ -33,4 +36,48 @@ export function refreshBlockedByRule(board: Board, ownerPid: PlayerId, inst: Car
         r.content.some((c) => c.type === "cantRefresh" && pathAndInstMatch(c, board, ownerPid, inst, path)),
     )
     return fromField || onInst || timedPlayerRules(board, ownerPid).some((r) => r.type === "cantRefresh" && pathAndInstMatch(r, board, ownerPid, inst, path))
+}
+
+// スクルディアの指定：相手の疲労状態のスピリットから「回復できない」と指定されているか
+export function refreshBlockedByMark(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+    return battlers(board.players[opp]).some((s) => s.isRested && s.noRefreshTargetInstanceId === inst.instanceId)
+}
+
+// 回復そのものを止めるもの全部（refreshSpirit の入口と、起動条件の判定が同じものを見る）。
+// sourceType が無い＝リフレッシュステップの回復で、cantRefresh は PhaseManager が経路つきで見るためここでは見ない
+export function refreshBlocked(board: Board, ownerPid: PlayerId, inst: CardInstance, sourceType?: CardType): boolean {
+    // 破壊待機状態のカードは回復できない（docs/design/TIMING_CHART.md §1.5）
+    if (isTrashWaiting(inst)) return true
+    // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：残り回数がある間はリフレッシュステップ・効果のいずれでも回復しない
+    if ((inst.noRefreshUntilOwnEndSteps ?? 0) > 0) return true
+    // noRefreshUntilGameEnd（BS35-XX01 ヴィリジオラス。Q5840：発生源が場を離れてもゲーム中続く、
+    // Q5842：発生源の色・種別に対する耐性を持つ間は回復できる）
+    if (
+        inst.noRefreshUntilGameEnd?.some(
+            (m) =>
+                boardResistanceAgainst(board, ownerPid, inst, {
+                    op: "other",
+                    scope: "targeted",
+                    actorPid: m.actorPid,
+                    sourceType: m.sourceType,
+                    sourceColors: m.sourceColors,
+                }) === null,
+        )
+    ) {
+        return true
+    }
+    // スクルディアの指定は場面を限っていないので、効果による回復も止める
+    if (refreshBlockedByMark(board, ownerPid, inst)) return true
+    if (sourceType !== undefined && refreshBlockedByRule(board, ownerPid, inst, { by: "effect", sourceType })) return true
+    return false
+}
+
+// 「このスピリットは回復する」を含む起動効果をいま使えるか（BS43-033【煌飛翔】Q6926：
+// すでに回復状態か、回復できないときは発揮できない）。重疲労は疲労状態へ戻るだけで回復ではないので使えない
+export function refreshByEffectDenial(board: Board, ownerPid: PlayerId, inst: CardInstance, sourceType: CardType): string | null {
+    if (!inst.isRested) return "このスピリットはすでに回復状態です"
+    if (inst.heavyRested) return "このスピリットは重疲労状態のため回復できません"
+    if (refreshBlocked(board, ownerPid, inst, sourceType)) return "このスピリットは効果で回復できません"
+    return null
 }

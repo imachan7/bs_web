@@ -10,7 +10,7 @@ import { preventExhaustByPay } from "./exhaustPrevent"
 import { exhaustBoardResistance, exhaustCauseActor, exhaustDenial, type ExhaustCause } from "../exhaustGate"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlockedByRule } from "../../../../shared/rules"
+import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlocked, refreshBlockedByMark } from "../../../../shared/rules"
 
 // コアを置いた履歴を記録する（召喚時の維持コア配置は呼ばない Q11719）。
 // 同ターン内に後から自分の効果で置かれても上書きされないよう、自分の効果以外（!byOwnEffect）のときだけターン番号を残す
@@ -247,33 +247,8 @@ export function refreshSpirit(
     sourceType?: CardType,
     deferSideEvents?: boolean,
 ): boolean {
-    // 破壊待機状態のカードは**回復できない**（docs/design/TIMING_CHART.md §1.5）
-    if (isTrashWaiting(inst)) return false
-    // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：残り回数がある間はリフレッシュステップ・
-    // 効果による回復のいずれも通さない（refreshSpiritの唯一の入口で判定するため両方に効く）
-    if ((inst.noRefreshUntilOwnEndSteps ?? 0) > 0) return false
-    // noRefreshUntilGameEnd（BS35-XX01 ヴィリジオラス。Q5840：発生源が場を離れてもゲーム中続く、
-    // Q5842：発生源の色・種別に対する耐性を持つ間は回復できる）
-    if (
-        inst.noRefreshUntilGameEnd?.some(
-            (m) =>
-                boardResistanceAgainst(state, ownerPid, inst, {
-                    op: "other",
-                    scope: "targeted",
-                    actorPid: m.actorPid,
-                    sourceType: m.sourceType,
-                    sourceColors: m.sourceColors,
-                }) === null,
-        )
-    ) {
-        return false
-    }
-    // スクルディアの指定は場面を限っていないので、効果による回復も止める
-    if (isRefreshBlockedByMark(state, ownerPid, inst)) return false
-    // 効果による回復（sourceType が渡る）だけここで cantRefresh を見る。リフレッシュステップは PhaseManager が見る
-    if (sourceType !== undefined && refreshBlockedByRule(state, ownerPid, inst, { by: "effect", sourceType })) {
-        return false
-    }
+    // 回復を止めるもの全部（判定は shared/rules/cantRefresh.ts の refreshBlocked が1か所で見る）
+    if (refreshBlocked(state, ownerPid, inst, sourceType)) return false
     if (!inst.isRested) return false
     // 重疲労は疲労状態へ1段戻るだけ（回復したことにはならないので誘発もしない）
     if (inst.heavyRested) {
@@ -370,9 +345,7 @@ export function exhaustedEvents(
 // スクルディア：相手のスピリットから「回復できない」と指定されていて、
 // その指定元が**疲労状態で持ち主のフィールドにいる**間は回復しない
 export function isRefreshBlockedByMark(state: GameState, pid: PlayerId, inst: CardInstance): boolean {
-    return battlers(state.players[opponentOf(pid)]).some(
-        (s) => s.isRested && s.noRefreshTargetInstanceId === inst.instanceId,
-    )
+    return refreshBlockedByMark(state, pid, inst)
 }
 
 // BS09-063花の宮殿Lv2：発生源の持ち主から見た相手のネクサスは疲労させられない。

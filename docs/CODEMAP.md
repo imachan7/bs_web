@@ -276,6 +276,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `RefreshPath`（型）
 - `refreshBlockedByRule`（fn）
+- `refreshBlockedByMark`（fn）：スクルディアの指定：相手の疲労状態のスピリットから「回復できない」と指定されているか
+- `refreshBlocked`（fn）：回復そのものを止めるもの全部（refreshSpirit の入口と、起動条件の判定が同じものを見る）。
+- `refreshByEffectDenial`（fn）：「このスピリットは回復する」を含む起動効果をいま使えるか（BS43-033【煌飛翔】Q6926：
 
 ## shared/rules/cardPick.ts
 
@@ -608,6 +611,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kourinOriginCandidates`（fn）：動かせる煌臨元カードの候補。ホストがこの効果を受けない状態なら、その下のカードは動かせない
 - `kourinOriginPositioned`（fn）：位置の指定（top/bottom）で決まる候補だけに絞る。choose は全候補が選べる。
 - `kourinOriginPayable`（fn）：pay の cost／reviveOnDestroy.cost として払えるか（exact はちょうど枚数あること。
+
+## shared/rules/kourinOriginMagic.ts
+
+- `kourinOriginFlashMagicCandidates`（fn）
 
 ## shared/rules/kourinSoul.ts
 
@@ -2521,6 +2528,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/magic/targetRequirement.ts
 
 - `magicTargetMissing`（fn）
+- `kourinOriginResolvableMagicCandidates`（fn）：煌臨元のマジックを破棄して発揮する効果（BS43-057-3）で選べるカード。
 
 ## server/src/logic/magic/usedTriggers.ts
 

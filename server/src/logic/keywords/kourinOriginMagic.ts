@@ -2,24 +2,18 @@
 // 破棄できるのは、フラッシュ効果を持つマジックカード（マジックカードとしても扱うスピリットカードを含む）だけ。
 // 発揮後、そのカードがスピリットカードならコストを支払わずに召喚できる（トラッシュにある間だけ。
 // 巨顔石の森などでトラッシュのカードを使えないときは召喚できない。Q6983）
-import { isMagicCard } from "../../../../shared/rules"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { resolveMagicEffects } from "../magic/resolve"
+import { kourinOriginResolvableMagicCandidates } from "../magic/targetRequirement"
 import { summonFreeFromTrashIndex } from "../summon"
 import { summonDenial } from "../summonGate"
-
-function hasFlashMagicEntry(cardId: string): boolean {
-    return getCard(cardId).effects.some((e) => e.kind === "magic" && e.timing === "flash")
-}
 
 const castKourinOriginMagicHandler: ActionHandler<"castKourinOriginMagic"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenOption } = ctx
     const player = state.players[owner]
     if (!self) return
-    const candidates = (self.kourinOrigins ?? []).filter(
-        (id) => isMagicCard(getCard(id), "trash", state, owner) && hasFlashMagicEntry(id),
-    )
+    const candidates = kourinOriginResolvableMagicCandidates(state, owner, self)
     if (candidates.length === 0) {
         log(state, `${sourceName}：煌臨元にフラッシュ効果を持つマジックカードが無いため発揮しなかった。`)
         return

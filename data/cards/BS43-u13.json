@@ -203,7 +203,14 @@
         "levels": [
           2
         ],
-        "condition": "selfAttacking",
+        "condition": {
+          "allOf": [
+            "selfAttacking",
+            {
+              "selfRefreshableByEffect": true
+            }
+          ]
+        },
         "cost": {
           "reserveToTrash": 2
         },
