@@ -25,5 +25,5 @@ export function bindEntry<T extends EffectDef>(effect: T, src: CardInstance): T 
         }
         return out
     }
-    return JSON.stringify(effect.action).includes('"whileEntry":true') ? { ...effect, action: walk(effect.action) as typeof effect.action } : effect
+    return (JSON.stringify(effect.action).includes('"whileEntry":true') ? { ...effect, action: walk(effect.action) } : effect) as T
 }

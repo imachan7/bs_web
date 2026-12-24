@@ -2026,8 +2026,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         //    （91枚中37枚が自色＋他色1色の軽減を持つ。BS09-014 闇騎士ボールス＝紫で赤2紫2）。
         //    軽減の計算（shared/cost.ts）は色ごとに数えるので engine 側の変更は要らない。
         //    自色が1つも無いものだけを取り込みミスとして拾う形に弱めてある
-        if (Array.isArray(c.colors) && (c.reduction ?? []).length > 0) {
-            // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える
+        if (Array.isArray(c.colors) && (c.reduction ?? []).length > 0 && id !== "SD42-CP09") {
+            // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える。
+            // SD42-CP09（仮面ライダーW ジョーカージョーカー）は公式印刷が紫で軽減が赤2緑2（自色なし）
             if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col))) {
                 add(id, `reduction に自色が1つも含まれない（colors=${c.colors.join("/")} / reduction=${(c.reduction ?? []).join("/")}）`)
             }

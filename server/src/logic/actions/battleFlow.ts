@@ -12,7 +12,7 @@ import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
@@ -361,9 +361,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                 : action.dest === "void"
                   ? "void"
                   : action.dest === "reserve"
-                    ? lifeCoresRedirectToVoid(state, opp, spiritLifeSource(owner, ctx.srcType, self))
-                        ? "redirectedVoid"
-                        : "reserve"
+                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self)) ?? "reserve")
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()

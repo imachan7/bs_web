@@ -54,11 +54,16 @@ export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("
     return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
 }
 
-// アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節があるものだけ。
-// cost: { discardSelf: true } の手札使用効果はアクセルではない。場の個体（matchesTarget）と
+// アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節（【チェンジ】を除く）があるものだけ。
+// cost: { discardSelf: true } の手札使用効果や【チェンジ】はアクセルではない。場の個体（matchesTarget）と
 // ゾーンのカード（matchesPick）・手元置きの出来事（redirectUsedMagic）の判定はここ1か所
 export function cardHasAccel(cardData: CardData): boolean {
-    return cardData.effects.some((e) => e.kind === "handActivated" && "pay" in e.cost)
+    return cardData.effects.some((e) => e.kind === "handActivated" && "pay" in e.cost && e.action.type !== "change")
+}
+
+// 【チェンジ】を持つカードか（SD42。CB04 Q13063：【アクセル】とは別枠）
+export function cardHasChange(cardData: CardData): boolean {
+    return cardData.effects.some((e) => e.kind === "handActivated" && e.action.type === "change")
 }
 
 // バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）

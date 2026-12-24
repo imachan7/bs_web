@@ -54,6 +54,8 @@ export const KEYWORD_REGISTRY = {
     bunshin: { label: "分身", grant: "labelOnly", labeled: true, vfx: { caption: "分身スピリット展開", color: "#36A868", style: "speed" } },
     // BS18-X01。【転召】を含む（KEYWORD_INCLUDES）。バースト召喚時のみ転召（BURST.md §7.4）
     burstTensho: { label: "バースト転召", grant: "labelOnly", vfx: { caption: "バースト継承召喚", color: "#D95A3A", style: "soul" } },
+    // 挙動は handActivated（action.type:"change"）＋keywords/change.ts。SD42（Q1137〜Q1144）。【アクセル】とは別枠
+    change: { label: "チェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "効果発揮後に入れ替え", color: "#E05232", style: "speed" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
     chimei: { label: "地鳴", grant: "labelOnly", labeled: true, vfx: { caption: "大地振動", color: "#B87A3A", style: "clash" } },
     // 挙動は triggered（onAttack/onBlock・封印中・疲労相手スピ1手札戻しでライフ1減＋ボイド1ずつ神皇/十冠。Q16832〜Q16834）

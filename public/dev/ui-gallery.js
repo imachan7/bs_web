@@ -5608,6 +5608,49 @@ const SCENES = [
       await find(c.A, "手札に加える", "#choice-options button")
     },
   },
+  // 【チェンジ】効果発揮後、入れ替える自分のスピリットを選ぶ場面（.targetable＋「破棄する」ボタン）
+  {
+    id: "changeSwapTarget",
+    name: "37e 【チェンジ】SD42-004 ディケイドクウガ（効果発揮後の入れ替え対象選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["SD42-004"],
+        field: {
+          spirits: [
+            { cardId: "SD42-005", cores: 2, isRested: true },
+            { cardId: "SD42-007", cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "SD42-X01", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="SD42-004"]', 500)
+      if (isMobile(c)) {
+        const dockBtn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("チェンジ"))
+        if (dockBtn) {
+          dockBtn.click()
+          await sleep(400)
+        }
+      }
+      await press(c.A, "決定")
+      await waitSel(c.A, "#btn-skip-choice")
+      const skip = c.A.querySelector("#btn-skip-choice")
+      if (!skip || !vis(skip) || (skip.textContent || "").trim() !== "破棄する") {
+        throw new Error(`「破棄する」ボタンが見えない: ${skip?.textContent ?? "なし"}`)
+      }
+      const targets = [...c.A.querySelectorAll("#my-spirits .card.targetable")]
+      if (targets.length !== 2) throw new Error(`入れ替え候補が2体ではない: ${targets.length}`)
+      c.notes.push("入れ替え候補2体 .targetable ＋「破棄する」ボタン OK")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

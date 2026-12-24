@@ -23,6 +23,7 @@ import {
 import { handBurstEffectDenial } from "../handBurstEffect"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
+import { cardHasChange } from "./targetFilter"
 import { kourinCheck } from "./kourin"
 import { oppReservePayAllowance } from "./oppReservePay"
 import { minCostWithSummonPrelude, summonPreludeSpecs } from "./summonPrelude"
@@ -478,7 +479,7 @@ export function handUsageOptions(
         const discardDenial =
             "discardSelf" in handAbility.cost && !canDiscardHand(board, pid) ? "手札を破棄できません" : null
         const denial = pendingDenial ?? banDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial
-        const label = cardHasAccel(m) ? "アクセルを使う" : "効果を使う"
+        const label = cardHasChange(m) ? "チェンジ" : cardHasAccel(m) ? "アクセルを使う" : "効果を使う"
         if ("pay" in handAbility.cost) {
             const abilityCost = handAbilityEffectiveCost(
                 board,

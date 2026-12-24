@@ -8,6 +8,7 @@ import { markPayConfirmed } from "./actions/pay"
 import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { runAccelUse } from "./keywords/accelUse"
+import { runChangeUse } from "./keywords/change"
 
 export function doUseHandAbility(
     state: GameState,
@@ -42,6 +43,15 @@ export function doUseHandAbility(
     }
 
     if ("pay" in effect.cost) {
+        if (effect.action.type === "change") {
+            runChangeUse(
+                state,
+                pid,
+                { from: "hand", as: "use", pay: "printed" },
+                { cardId, effect, handIndex, paySources, paySoulCoreFromReserve, passFlash },
+            )
+            return null
+        }
         runAccelUse(
             state,
             pid,

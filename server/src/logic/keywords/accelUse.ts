@@ -42,10 +42,11 @@ export interface AccelUseInput {
 }
 
 // タイミング不問で発揮・使用できる【アクセル】節を探す（BS38-XX02 Q6162・BS42-061 Q6762）。
-// 相手マジック割り込み専用（timing:"onOpponentMagicUse"）は無効化対象が無いため除外する
+// 相手マジック割り込み専用（timing:"onOpponentMagicUse"）と【チェンジ】は除外する
 export function findOpenAccelEntry(cardId: string): HandActivatedDef | undefined {
     return getCard(cardId).effects.find(
-        (e): e is HandActivatedDef => e.kind === "handActivated" && "pay" in e.cost && e.timing !== "onOpponentMagicUse",
+        (e): e is HandActivatedDef =>
+            e.kind === "handActivated" && "pay" in e.cost && e.timing !== "onOpponentMagicUse" && e.action.type !== "change",
     )
 }
 

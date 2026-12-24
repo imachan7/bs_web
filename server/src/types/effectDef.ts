@@ -107,6 +107,7 @@ export type EffectDef =
     | {
           id: string
           kind: "handActivated" // 手札にあるこのカードを使う効果
+          keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【チェンジ】等。spiritHasLabeledKeyword が参照）
           timing: "flash" | "main" | "onOpponentMagicUse" // main＝自分のメインステップ・バトル外／onOpponentMagicUse＝相手がマジックを使用した効果発揮前の割り込み（BS37-X03）
           phase?: Phase // 指定時、このステップ中のみ使用できる
           turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）

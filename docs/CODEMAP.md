@@ -505,6 +505,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `HandSwapEffect`（型）
 - `HandSwapCheckOk`（型）
+- `canSwapWithFieldSpirit`（fn）：場のスピリット1体が入れ替え対象になれるかの共通判定（BS35-XX02・【チェンジ】共通）。
+- `changeSwapCandidates`（fn）
 - `handSwapCheck`（fn）
 
 ## shared/rules/handUsage.ts
@@ -949,7 +951,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `KindsFilter`（型）：対象インスタンス1体が ResolvedTargetFilter の全条件を満たすかを判定する純粋な述語。
 - `filterKinds`（fn）
-- `cardHasAccel`（fn）：アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節があるものだけ。
+- `cardHasAccel`（fn）：アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節（【チェンジ】を除く）があるものだけ。
+- `cardHasChange`（fn）：【チェンジ】を持つカードか（SD42。CB04 Q13063：【アクセル】とは別枠）
 - `battlerKind`（fn）：バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
 - `battleKindMatches`（fn）：「BPを比べ相手のスピリットだけを破壊したとき」系の既定判定（ULTIMATE_PLAN B1）：
 - `battlePartnerMatchesKinds`（fn）
@@ -1994,6 +1997,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handSwap.ts
 
+- `swapCardWithFieldSpirit`（fn）：場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを手札へ戻す。
 - `doHandSwapWithField`（fn）
 - `handSwapWithFieldInternalHandler`（const）
 
@@ -2085,6 +2089,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/burstMagicEffect.ts
 
 - `announceBurstMagicEffect`（fn）
+
+## server/src/logic/keywords/change.ts
+
+- `ChangeUseFrom`（型）
+- `ChangeUseAs`（型）
+- `ChangeUsePay`（型）
+- `ChangeUseMode`（型）
+- `ChangeUseInput`（型）
+- `runChangeUse`（fn）
 
 ## server/src/logic/keywords/chimei.ts
 
@@ -2323,8 +2336,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/lifeCores.ts
 
 - `spiritEffectLifeLossBonus`（fn）：F-R8（BS42-CP01-3）：このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +N 個する
-- `opponentLifeDamageToVoid`（fn）：継続効果（BS35-073 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）へ振り替える（Q22727・Q22728）
-- `lifeCoresRedirectToVoid`（fn）：相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
+- `opponentLifeDamageRedirectDest`（fn）：継続効果（BS35-073・SD42-011 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）またはトラッシュ（trash）へ振り替える（Q22…
+- `lifeCoresRedirectDest`（fn）：相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドまたはトラッシュに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
 - `spiritLifeSource`（fn）：効果の発生源がスピリットのときだけ、lifeCoresRedirectToVoid の source にする
 - `LifeCoreDest`（型）：void＝元からボイドに置く効果（Q991：[ソウルコア]は置けない）。
 - `normalLifeOf`（fn）：ライフにある通常のコアの数（[ソウルコア]がライフにあれば1個引く）
