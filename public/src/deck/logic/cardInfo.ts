@@ -21,6 +21,7 @@ function braveConditionTermText(term: BraveConditionTerm): string {
     if (term.maxCost !== undefined) parts.push(`コスト${term.maxCost}以下`)
     if (term.minSymbols !== undefined) parts.push(`シンボル${term.minSymbols}つ以上`)
     if (term.symbolColor !== undefined) parts.push(`${COLOR_LABELS[term.symbolColor]}のシンボルを持つ`)
+    if (term.color !== undefined) parts.push(COLOR_LABELS[term.color])
     if (term.cardName !== undefined) parts.push(`「${term.cardName}」`)
     if (term.vanilla) parts.push("効果の記述を持たないスピリット")
     if (term.keyword !== undefined) parts.push(`【${KEYWORD_REGISTRY[term.keyword].label}】を持つ`)

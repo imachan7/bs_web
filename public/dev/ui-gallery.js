@@ -4569,13 +4569,13 @@ const SCENES = [
     board: () => ({
       me: base({
         reserve: 6,
-        hand: ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
+        hand: ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
         field: { spirits: spirits(2, 0, 2), nexuses: [] },
       }),
       opp: base(),
     }),
     run: async (c) => {
-      const ids = ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
+      const ids = ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
       const W = c.A.defaultView
       // ヘッドレスでもホバーで本番の #effect-tooltip を組み立てさせる
       const origMatchMedia = W.matchMedia.bind(W)
@@ -4608,7 +4608,7 @@ const SCENES = [
       c.A.querySelector("#effect-tooltip")?.classList.add("hidden")
       c.A.body.appendChild(panel)
       await sleep(200)
-      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel"]
+      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel", "change", "change-cost", "kourin"]
       for (const k of kinds) {
         if (!panel.querySelector(`.kwb.kwb-${k}`)) throw new Error(`一覧に .kwb-${k} が出ていない`)
       }
@@ -4622,7 +4622,7 @@ const SCENES = [
           throw new Error(`札「${el.textContent.trim()}」が欄からはみ出している（札:${Math.round(er.left)}..${Math.round(er.right)} / 欄:${Math.round(br.left)}..${Math.round(br.right)}）`)
         }
       }
-      c.notes.push(`8種類すべての札（${kinds.join("・")}）表示・折り返し収まり OK`)
+      c.notes.push(`${kinds.length}種類すべての札（${kinds.join("・")}）表示・折り返し収まり OK`)
     },
   },
   // メインステップで神速封印の召喚を選べる（#1756）。方式の一覧から項目が出る
@@ -5688,6 +5688,375 @@ const SCENES = [
     run: async (c) => {
       await lampToOpen(c)
       await find(c.A, "手札に加える", "#choice-options button")
+    },
+  },
+  // 【チェンジ】効果発揮後、入れ替える自分のスピリットを選ぶ場面（.targetable＋「破棄する」ボタン）
+  {
+    id: "changeSwapTarget",
+    name: "37e 【チェンジ】SD42-004 ディケイドクウガ（効果発揮後の入れ替え対象選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["SD42-004"],
+        field: {
+          spirits: [
+            { cardId: "SD42-005", cores: 2, isRested: true },
+            { cardId: "SD42-007", cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "SD42-X01", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="SD42-004"]', 500)
+      if (isMobile(c)) {
+        const dockBtn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("チェンジ"))
+        if (dockBtn) {
+          dockBtn.click()
+          await sleep(400)
+        }
+      }
+      await press(c.A, "決定")
+      await waitSel(c.A, "#btn-skip-choice")
+      const skip = c.A.querySelector("#btn-skip-choice")
+      if (!skip || !vis(skip) || (skip.textContent || "").trim() !== "破棄する") {
+        throw new Error(`「破棄する」ボタンが見えない: ${skip?.textContent ?? "なし"}`)
+      }
+      const targets = [...c.A.querySelectorAll("#my-spirits .card.targetable")]
+      if (targets.length !== 2) throw new Error(`入れ替え候補が2体ではない: ${targets.length}`)
+      c.notes.push("入れ替え候補2体 .targetable ＋「破棄する」ボタン OK")
+    },
+  },
+  // BS43 u12（025）：【アクセル】系統指定（自分の場のスピリットの系統「殻人」が先頭に出る）
+  {
+    id: "bs43U12DeclareFamily",
+    name: "40a BS43-025 百刀衆ウマノオウ（系統指定の選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: ["BS43-025"],
+        field: {
+          spirits: [
+            { cardId: "BS43-025", cores: 1, isRested: true },
+            { cardId: "BS43-025", cores: 1, isRested: true },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="BS43-025"]', 500)
+      const dockBtn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("アクセル"))
+      if (dockBtn) { dockBtn.click(); await sleep(400) }
+      await pressOpt(c.A, "決定")
+      await find(c.A, "殻人", "#choice-options button")
+      c.notes.push("系統指定「殻人」が先頭候補に表示 OK")
+    },
+  },
+  // BS43 u12（049）：【アクセル】誕晶神がいるとき「召喚する／手元に置く」を選ぶ場面
+  {
+    id: "bs43U12SummonInstead",
+    name: "40b BS43-049 不思議王国キングユニコーン（手元に置かず召喚する選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: ["BS43-049"],
+        field: {
+          spirits: [{ cardId: "BS40-CP01", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="BS43-049"]', 500)
+      const dockBtn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("アクセル"))
+      if (dockBtn) { dockBtn.click(); await sleep(400) }
+      await pressOpt(c.A, "決定")
+      await find(c.A, "召喚する", "#choice-options button")
+      await find(c.A, "手元に置く", "#choice-options button")
+      c.notes.push("「召喚する／手元に置く」選択表示 OK")
+    },
+  },
+  // BS43 u12（074）：【アクセル】「手札を破棄して召喚する／手元に置く」を選ぶ場面
+  {
+    id: "bs43U12DiscardSummon",
+    name: "40c BS43-074 死骸銃ドラグヘッド（手札破棄で召喚する選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: ["BS43-074", "SD06-001", "BS17-010"],
+        field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "SD06-001", cores: 3 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="BS43-074"]', 500)
+      const dockBtn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("アクセル"))
+      if (dockBtn) { dockBtn.click(); await sleep(400) }
+      await pressOpt(c.A, "決定")
+      await find(c.A, "手札を破棄して召喚する", "#choice-options button")
+      await find(c.A, "手元に置く", "#choice-options button")
+      c.notes.push("「手札を破棄して召喚する／手元に置く」選択表示 OK")
+    },
+  },
+  // BS43 u14c（X03）：【煌空蝉】相手の効果の対象になるとき、煌臨元カードを選んで召喚する場面
+  {
+    id: "bs43U14cKouutsusemi",
+    name: "40d BS43-X03 忍煌龍ジークフリード・児雷也（【煌空蝉】煌臨元の召喚選択）",
+    turn: "opp",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["SD06-001"],
+        field: {
+          spirits: [
+            { cardId: "BS43-X03", cores: 3, kourinOrigins: ["BS01-023", "BS01-038"] },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 8,
+        hand: ["BS01-146"],
+        field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS01-146"]')
+      await press(c.B, "使う")
+      await pressOpt(c.B, "決定")
+      await pressOpt(c.B, "この支払いで確定")
+      await sleep(500)
+      const oppTarget = c.B.querySelector("#opp-spirits .card.targetable")
+      if (oppTarget) { oppTarget.click(); await sleep(600) }
+      await find(c.A, "原始鳥フェニキオス", "#choice-options button")
+      await find(c.A, "スケル・バイパー", "#choice-options button")
+      const cards = [...c.A.querySelectorAll("#choice-options button.trigger-order-card")]
+      if (cards.length !== 2 || cards.some((b) => !b.querySelector(".trigger-order-text")?.textContent)) throw new Error("煌臨元カードの効果文が出ていない")
+      c.notes.push("【煌空蝉】煌臨元2枚を効果つきで選ぶ表示 OK")
+    },
+  },
+  // BS43 u14b（X02）：ブロック追加コスト（自分のスピリットのコア2個をボイドに置く対象選択）
+  {
+    id: "bs43X02BlockCostPick",
+    name: "40e BS43-X02 虚神帝アンゴル・モーゼス（ブロック追加コスト：ボイドに置くコア2個の選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "SD06-001", cores: 2 },
+            { cardId: "BS01-002", cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: {
+          spirits: [{ cardId: "BS43-X02", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS43-X02"].clickable', 1500)
+      await press(c.A, "パス")
+      await press(c.B, "パス")
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD06-001"].clickable', 1500)
+      await waitSel(c.A, "#my-spirits .card.targetable", 2000)
+      const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
+      if (!prompt.includes("ボイド")) throw new Error(`ボイド支払いの案内が出ていない: ${prompt}`)
+      c.notes.push(`ブロック追加コスト選択表示 OK: ${prompt}`)
+    },
+  },
+  // BS43 u14d（X04）：Sバーストで残す4枚を選ぶ場面（盤面のカード＋相手の手札（裏向き）・手元）
+  {
+    id: "bs43X04KeepPick",
+    name: "40f BS43-X04 闇輝石六将 機械獣神フェンリグ（残す4枚を選ぶ選択）",
+    turn: "opp", phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        burst: "BS43-X04",
+        field: { spirits: [], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 6,
+        hand: ["BS01-117", "BS01-002", "BS01-002"],
+        tegamoto: ["BS37-001"],
+        deck: ["BS01-002", "BS01-002", "BS01-002", "BS01-002", "BS01-002"],
+        field: {
+          spirits: [
+            { cardId: "SD06-001", cores: 2 },
+            { cardId: "BS01-002", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      // 相手がダブルドロー（2枚ドロー）を使う
+      await clickSel(c.B, '#hand .card[data-card-id="BS01-117"]', 1500)
+      await press(c.B, "メイン効果を使う")
+      await pressOpt(c.B, "決定")
+      // 自分の Sバースト（フェンリグ）を発動し、召喚のコア置きを終える
+      await press(c.A, "発動する")
+      await pressOpt(c.A, "召喚")
+      await pressOpt(c.A, "この配分で置く")
+      await pressOpt(c.A, "決定")
+      // 残す4枚の選択待ち（盤面の対象＋手札の裏向き札・手元）が出る
+      await waitSel(c.A, '#choice-options button[data-option^="hand:"]', 3000)
+      await waitSel(c.A, "#opp-spirits .card.targetable", 3000)
+      const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
+      if (!prompt.includes("残すカードを選んでください（あと 4 枚）")) throw new Error(`残す4枚選択の案内が想定外: ${prompt}`)
+      c.notes.push(`残す4枚選択表示 OK: ${prompt}`)
+    },
+  },
+  // BSC30 u04（012）：相手はバーストを表向きにし続ける。既存の「オープンされたバースト」の見た目で出る
+  {
+    id: "bsc30U04BurstFaceUp",
+    name: "43a BSC30-012 サトリモンキ（相手バースト表向き）",
+    board: () => ({
+      me: base({
+        burst: "BS01-134",
+        field: { spirits: [{ cardId: "BSC30-012", cores: 1 }, { cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({
+        burst: "SD06-016",
+        field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [{ cardId: NEXUS, cores: 0 }] },
+      }),
+    }),
+    run: async (c) => {
+      // 自分側：相手バーストが表向き（中身が見える）、自分のバーストは裏向きのまま
+      await waitSel(c.A, '#opp-burst .burst-revealed[data-card-id="SD06-016"]', 3000)
+      if (c.A.querySelector("#my-burst .burst-revealed")) throw new Error("自分のバーストまで表向きになっている")
+      // 相手側：自分のバーストが表向きで、相手（012の持ち主）のバーストは裏向き
+      await waitSel(c.B, '#my-burst .burst-revealed[data-card-id="SD06-016"]', 3000)
+      if (c.B.querySelector("#opp-burst .burst-revealed")) throw new Error("012持ち主のバーストが相手に見えている")
+      c.notes.push("相手バースト表向き表示 OK")
+    },
+  },
+  // P17 u03（EXG01〜06）：【EXドライブ】発動時の除外枚数確認画面
+  {
+    id: "exDriveConfirm",
+    name: "44a P17-EXG01 極限龍神エクストリームドラゴン（【EXドライブ】除外枚数確認）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        deck: Array.from({ length: 12 }, () => "BS01-002"),
+        trashCards: ["BS01-117", "BS01-101"],
+        field: {
+          spirits: [{ cardId: "P17-EXG01", cores: 3 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "SD06-001", cores: 2 },
+            { cardId: "BS01-002", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="SD06-001"].clickable', 1500)
+      await sleep(400)
+      const directBtn = c.A.querySelector('#my-spirits .card[data-card-id="P17-EXG01"] .activate-badge')
+      if (directBtn) {
+        directBtn.click()
+      } else {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="P17-EXG01"]', 2000)
+        await press(c.A, "起動")
+      }
+      await waitSel(c.A, "#choice-options button", 3000)
+      const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
+      if (!prompt.includes("デッキ4枚・トラッシュ2枚をゲームから除外します")) throw new Error(`EXドライブ確認文が想定外: ${prompt}`)
+      c.notes.push(`EXドライブ確認表示 OK: ${prompt}`)
+    },
+  },
+  // P17 u04（P17-06）：メインステップ《煌臨》の対象選択＋6色シンボル表示
+  {
+    id: "p17MainKourin",
+    name: "45a P17-06 創造神ロロ（メインステップ《煌臨》）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["P17-06", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS40-004", cores: 2 },
+            { cardId: "P17-06", cores: 1 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#hand .card[data-card-id="P17-06"].usable')
+      await clickSel(c.A, '#hand .card[data-card-id="P17-06"]')
+      await press(c.A, "煌臨")
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS40-004"].targetable')
+      await find(c.A, "煌臨をやめる")
+      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
+      if (targetables !== 1) throw new Error(`探索者1体だけが対象になるはず（実際: ${targetables}体）`)
+      c.notes.push(`メインステップ《煌臨》対象選択 OK（候補${targetables}体）`)
+    },
+  },
+  // P17 u03（P17-17）：相手の召喚時効果に、手札からの召喚で割り込むかの確認
+  {
+    id: "p17SummonTakeover",
+    name: "47a P17-17 南海の守護神リンクウ（効果を発動しますか）",
+    turn: "opp",
+    phase: "main",
+    board: () => ({
+      me: base({ reserve: 10, hand: ["P17-17", GRIP], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+      opp: base({ reserve: 10, hand: ["BS19-014"], field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS19-014"]')
+      await press(c.B, "召喚")
+      await pressOpt(c.B, "召喚")
+      await find(c.A, "発動する", "#choice-options button", 4000)
+      await find(c.A, "発動しない", "#choice-options button")
+      // 召喚した側の画面に、リンクウの名前もカードも出ない
+      if (c.B.body.textContent.includes("リンクウ") || c.B.querySelector('[data-card-id="P17-17"]')) throw new Error("相手の画面に手札のリンクウが見えている")
+      c.notes.push("効果を発動しますか（発動する／発動しない）OK")
     },
   },
 ]

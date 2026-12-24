@@ -378,12 +378,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "both"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -535,7 +539,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -633,7 +638,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -967,7 +973,10 @@
         ],
         "grant": {
           "onto": "self",
-          "filter": {}
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
         }
       },
       {
@@ -1274,7 +1283,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -1292,6 +1302,7 @@
           "type": "declare",
           "optional": true,
           "what": "family",
+          "lead": "ownBraves",
           "then": {
             "type": "sequence",
             "actions": [

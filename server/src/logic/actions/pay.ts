@@ -1,7 +1,7 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
-import { burstActivationBlockedFor, markSummonEffectResolved } from "../keywords/burst"
+import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
@@ -61,6 +61,7 @@ import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
+import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
 import { useAccelViable } from "../keywords/accelUse"
 import {
     canPayResolveShared,
@@ -124,10 +125,10 @@ export const PAYABLE_TYPES = [
     "moveCards", "destroyBlockerAfterBattle",
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
-    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
+    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel",
+    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "excludeDeckAndTrash",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -408,12 +409,15 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // moveKourinOrigin：候補が枚数ぶんあること。召喚行きは召喚できる候補で数える
     moveKourinOrigin: (state, owner, self, action, _srcColors, srcType, eventTarget) =>
         action.type === "moveKourinOrigin" &&
-        action.source.from === "kourinOrigin" &&
-        kourinOriginPayable(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId) &&
-        (action.dest.to !== "summonFree" ||
-            kourinOriginPositioned(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId).some(
-                (c) => summonDenial(state, { pid: owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null,
-            )),
+        (isMoveKourinOriginAdd(action)
+            // 足す形を cost にする（BS43-008）。取り元と足す先が実在するときだけ払える
+            ? moveKourinOriginAddPayable(state, owner, self, action, srcType, self?.instanceId, eventTarget)
+            : action.source.from === "kourinOrigin" &&
+              kourinOriginPayable(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId) &&
+              (action.dest.to !== "summonFree" ||
+                  kourinOriginPositioned(state, owner, self, eventTarget, action.source, action.dest, srcType, self?.instanceId).some(
+                      (c) => summonDenial(state, { pid: owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null,
+                  ))),
     setBurstFromHand: (state, owner, self, action) => {
         if (action.type !== "setBurstFromHand") return false
         const p = state.players[owner]
@@ -498,6 +502,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         if (action.to !== "hand") {
             if (action.to === "deckBottom" && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "deckBottom", true) === null
+            // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）：バーストが無ければ払えない
+            if (action.to === "deckBottom" && action.target === "opponentBurst") {
+                const burstCardId = state.players[opponentOf(owner)].burst
+                return burstCardId !== null && !burstCardIgnoresEffects(burstCardId)
+            }
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
             return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (typeof action.count === "number" ? action.count : 1)
         }
@@ -531,6 +540,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return achievable >= need
     },
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
+    skipBpCompare: (state) => state.battle !== null,
     // 「ドローするかわりに〜できる」の、ドローしない側（BSC29-011）。まだドローしていないドローステップでだけ成り立つ
     skipDrawStep: (state) => state.phase === "draw" && state.drawStepSkipped !== true,
     // 【連刃】：自分のアタック中で、まだブロックが確定していないときだけ成立（BS31-X01）
@@ -801,6 +811,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     swapLifeSoulCoreWithSelfCore: "ライフの[ソウルコア]と入れ替えられるコアがない",
     discardUnder: "このスピリットの下のカードが足りない",
     moveKourinOrigin: "このスピリットの煌臨元カードが足りない",
+    excludeDeckAndTrash: "デッキの枚数が足りない",
     destroyBlockerAfterBattle: "破壊できるブロックしたスピリットがいない",
     return: "デッキに戻すカードがない",
     returnToBurst: "バーストとしてセットできない",
@@ -812,6 +823,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     summon: "バーストのカードを召喚できない",
     lifeCrush: "相手のライフを減らせない",
     treatAsUnblocked: "ブロックしたスピリットがいない",
+    skipBpCompare: "バトル中ではない",
     skipDrawStep: "ドローをやめられない",
     renjin: "【連刃】を発揮できるアタック中ではない",
     directAttack: "指定アタックできる相手がいない",
@@ -889,9 +901,11 @@ function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveCards" }
 
 export const unpayableLine = (sourceName: string, reason: string): string => `${sourceName}：${reason}ため発動しなかった。`
 
-// 【強襲】/【大強襲】のネクサス疲労のコストか（代替支払い kyoshuAlternativePayGrant が効くのはこの形だけ。Q7115）
-function isKyoshuNexusPay(action: Extract<EffectAction, { type: "pay" }>): boolean {
-    return (action.limitByKeyword === "kyoshu" || action.limitByKeyword === "daikyoshu") && action.cost.type === "exhaust" && action.cost.nexusOnly === true
+// 【強襲】/【大強襲】/【超強襲】のネクサス疲労のコストか（代替支払い kyoshuAlternativePayGrant が効くのはこの形だけ。Q7115）
+function isKyoshuNexusPay(
+    action: Extract<EffectAction, { type: "pay" }>,
+): action is Extract<EffectAction, { type: "pay" }> & { limitByKeyword: "kyoshu" | "daikyoshu" | "chokyoshu" } {
+    return action.limitByKeyword !== undefined && action.cost.type === "exhaust" && action.cost.nexusOnly === true
 }
 
 // 代替支払いのうち今払えるもの（発生源を self として cost の成立を見る。
@@ -899,7 +913,7 @@ function isKyoshuNexusPay(action: Extract<EffectAction, { type: "pay" }>): boole
 // 「効果では疲労しない」も含めて既存の判定が見る）
 function kyoshuPayableAlternatives(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "pay" }>) {
     if (!isKyoshuNexusPay(action)) return []
-    return kyoshuAlternativePays(state, owner).filter(({ source, effect }) =>
+    return kyoshuAlternativePays(state, owner, action.limitByKeyword).filter(({ source, effect }) =>
         canPayResolve(state, owner, source, effect.cost, instColors(source), getCard(source.cardId).type),
     )
 }
@@ -1144,7 +1158,7 @@ function judgePay(
         // 支払い方を選んだ後の再判定（#1205 承認時の注意1）：選んだ代替が今も払えなければ不発。
         // 強襲の回数はこの判定を通った後にだけ減らす（payHandler）
         const via = action.kyoshuPayVia
-        const grant = kyoshuAlternativePays(state, owner).find(
+        const grant = kyoshuAlternativePays(state, owner, action.limitByKeyword).find(
             ({ source, effect }) => source.instanceId === via.instanceId && effect.id === via.effectId,
         )
         if (!grant) return { cost: c, reason: "強襲の代替支払いが使えない" }
@@ -1335,7 +1349,7 @@ export function markPays(action: EffectAction, fields: { confirmed?: true; onceR
         if (v !== null && typeof v === "object") {
             const out: Record<string, unknown> = {}
             for (const [k, x] of Object.entries(v)) out[k] = walk(x)
-            if (out.type === "pay" && (out.tax === undefined || out.confirmed === true)) {
+            if (out.type === "pay" && ((out.tax === undefined && out.confirmAtResolve !== true) || out.confirmed === true)) {
                 if (!(skipRevealOpenConfirmed && (out.cost as { type?: string } | undefined)?.type === "revealOpen")) Object.assign(out, fields)
             }
             return out
@@ -1450,7 +1464,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (kyoshuAlt && action.kyoshuPayVia !== undefined && action.kyoshuPayVia !== "nexus" && "pickLabel" in action.kyoshuPayVia) {
         // 発生源の選択から戻ってきた：選んだ個体の付与で払う
         const label = action.kyoshuPayVia.pickLabel
-        const grant = kyoshuAlternativePays(state, owner).find(
+        const grant = kyoshuAlternativePays(state, owner, action.limitByKeyword).find(
             ({ source, effect }) => effect.payLabel === label && source.instanceId === ctx.targetInstanceId,
         )
         if (grant) kyoshuVia = { instanceId: grant.source.instanceId, effectId: grant.effect.id }
@@ -1482,13 +1496,17 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             fizzle(unpaidLine(pre.reason))
             return
         }
-        // 税は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
-        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax ? { confirmed: true as const } : {}) }
+        // 税・confirmAtResolve は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
+        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve ? { confirmed: true as const } : {}) }
         const prompt = action.tax
             ? `${action.tax.source}：${action.tax.phrase}なければ、${action.tax.target}の効果を発揮できません。${action.tax.verb}ますか？`
             // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
             : action.cost.type === "revealOpen"
             ? `${sourceName}：デッキをオープンしますか？`
+            : action.cost.type === "excludeDeckAndTrash"
+            ? `${sourceName}：デッキ${Math.max(0, state.players[owner].deck.length - action.cost.deckRemaining)}枚・トラッシュ${state.players[owner].trashCards.length}枚をゲームから除外します。発動しますか？`
+            : action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all"
+            ? `${sourceName}：相手の手札をすべて破棄しますか？`
             : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)
             ? `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`

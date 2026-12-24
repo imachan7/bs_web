@@ -1,6 +1,7 @@
 // 候補が多い選択肢（leadOptions の先頭表示＋絞り込み一覧、カード一覧の縦スクロール）の描画。
 // 1〜3個の短い選択肢は renderer.ts 側の既存2列配置のまま変えない。
 import type { PendingChoice } from "../../../server/src/type"
+import type { OptionCardZone } from "../../../server/src/types/choice"
 
 export interface ChoiceFilterUi {
     choiceMoreKey: string | null
@@ -85,18 +86,20 @@ export function renderLeadOptionsChoice(
     if (footer.childElementCount > 0) host.appendChild(footer)
 }
 
-export const OPTION_CARD_ZONE_LABELS: Record<"hand" | "trash" | "tegamoto" | "field", string> = {
+export const OPTION_CARD_ZONE_LABELS: Record<OptionCardZone, string> = {
     field: "フィールド",
     hand: "手札",
     trash: "トラッシュ",
     tegamoto: "手元",
+    kourinOrigin: "煌臨元",
+    burst: "バースト",
 }
 
 export function renderOptionCardsChoice(
     host: HTMLElement,
     choice: PendingChoice,
     skipBtn: HTMLButtonElement | null,
-    appendCard: (b: HTMLButtonElement, cardId: string, zone: "hand" | "trash" | "tegamoto" | "field") => void,
+    appendCard: (b: HTMLButtonElement, cardId: string, zone: OptionCardZone) => void,
     formatHtml: (text: string) => string,
 ): void {
     const btns = (choice.options ?? []).map((opt, i) => {

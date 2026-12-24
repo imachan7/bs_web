@@ -326,7 +326,7 @@
             "to": "trash",
             "count": 1,
             "countCounter": "lastMoved",
-            "target": "spread"
+            "target": "one"
           }
         }
       }

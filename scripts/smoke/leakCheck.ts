@@ -42,6 +42,7 @@ export const ALLOWED_LEAK_PATHS: readonly AllowedLeakRule[] = [
     { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で公開済みカードの支払い対象" },
     { role: "選ぶ人", path: "pendingChoice.action.cardId", actionType: "revealApplyOne", reason: "配置・召喚が決まったカードのコア数を選ぶ待ちで、選ぶ本人にだけ渡る（BS42-063 の手札ネクサス配置。相手視点は maskPendingChoiceForOpponent で action ごと落とす）" },
     { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "revealApplyOne", reason: "同上（配置・召喚するカードの支払い対象。相手視点には effectCostPay ごと届かない）" },
+    { role: "選ぶ人", path: "pendingChoice.orderPick.cardIds[]", actionType: "keepAndReturnRest", reason: "keepAndReturnRest（BS43-X04・Q7044）でデッキの下に戻すことが確定した相手手札の内容を確認しながら順番を選ぶ待ちで、選ぶ本人にだけ渡る" },
 ]
 
 const other = (p: PlayerId): PlayerId => (p === "p1" ? "p2" : "p1")

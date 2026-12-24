@@ -1,14 +1,16 @@
 // 手札から使う効果（kind:"handActivated"・【アクセル】等）。
 // マジックの使用ではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（Q999）。
+import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { noteCoverage } from "../../../shared/coverage"
 import { accelOf } from "../../../shared/rules"
 import type { EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
-import { validateUseHandAbility } from "./RuleValidator"
+import { validateUseHandAbility } from "./handAbilityGate"
 import { markPayConfirmed } from "./actions/pay"
 import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { runAccelUse } from "./keywords/accelUse"
+import { runChangeUse } from "./keywords/change"
 
 export function doUseHandAbility(
     state: GameState,
@@ -33,7 +35,7 @@ export function doUseHandAbility(
         (!fromTrash
             ? card.effects.find(
                   (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
-                      e.kind === "handActivated" && !("pay" in e.cost) && e.id === effectId,
+                      e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId,
               )
             : undefined)
     if (!effect) return "効果が見つかりません"
@@ -50,6 +52,15 @@ export function doUseHandAbility(
     }
 
     if ("pay" in effect.cost) {
+        if (effect.action.type === "change") {
+            runChangeUse(
+                state,
+                pid,
+                { from: "hand", as: "use", pay: "printed" },
+                { cardId, effect, handIndex, paySources, paySoulCoreFromReserve, passFlash },
+            )
+            return null
+        }
         runAccelUse(
             state,
             pid,

@@ -13,11 +13,14 @@ const GATE_TYPES = new Set([
     "detachBrave",
     "skipDrawStep",
     "magicNegate",
+    "castKourinOriginMagic", // kourinOriginMagic.ts が破棄する煌臨元マジックの選択（「発揮しない」含む）を対話では必ず出す（BS43-057-3）
 ])
 // EffectDef の kind
 const GATE_KINDS = new Set([
     "magicNegate",
     "deckMillNegate",
+    "spiritBeforeOpponentMill", // millInterrupt が破棄/無償召喚/使わないを必ず聞く（BS43-RV003 等）
+    "summonEffectTakeover", // summonEffectTakeover.ts が召喚して引き取るかを必ず聞く（P17-17）
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
     "exhaustPreventByPay",
@@ -30,6 +33,7 @@ const GATE_KINDS = new Set([
     "fushiFreeByExhaust",
     "kagemushaFreeByExhaust", // kagemusha.ts（stage:"freePay"）が召喚時にネクサスを疲労させて無償召喚するかを必ず聞く（BS32-066）
     "magicNegatePayByNexusGrant",
+    "kyoshuAlternativePayGrant", // 【強襲】の支払い方の選択肢として pay の確認に出る（BS43-RV028。ネクサスが無くても選べ、疲労中は選べない）
     "payAssistByExhaust",
     "summonPayByNexusExhaustGrant", // 疲労させるネクサスは召喚アクションで1つずつ指定する（0個でもよい。BS32-047）
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
@@ -41,6 +45,7 @@ const GATE_KINDS = new Set([
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
     "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
     "kourin",
+    "kourinSoulByHandDiscard", // stackKourin が払い方（通常／手札破棄）と破棄する手札を対話で必ず聞く（BS43-002）
     "summonPrelude", // 召喚前の選択は支払いシートで対象を選んだ時点が確認（0個も選べる。BSC26-018） // 《煌臨》はプレイヤーが手札のカードと煌臨元を選んで実行する操作そのものが支払い確認になる
 ])
 // cost 欄があるときだけ関門になる kind
@@ -79,6 +84,7 @@ const VERIFIED: Record<string, string> = {
     "BS25-023": "「重ねることで」は bunshinStack アクションが「重ねますか？」の確認（断れる）を必ず出す。重ねる分身がいなければ聞かない",
     "BS25-069": "uTriggerPlacedCostBonus の payUnderCard は uTrigger.ts の段1.5（placedPay）がヒット判定の前に「下のカード1枚を破棄しますか？」の確認（断れる）を札ごとに出す（Q22593）。下のカードが無ければ聞かない",
     "BS42-095": "nexusDeployByReserveOneCoreForPid はプレイヤーがネクサス配置時に reserveOneCorePay: true を選んだときだけリザーブ1コアをトラッシュに置いて配置する（RuleValidator.validateSetNexus が検証する）",
+    "BS43-CP03": "「ことで」は magicFreeGrant の onUse（アタック中にマジックを無償使用することでブロックされない。Q7153）。無償で使うかコストを払って使うかはマジック使用時に必ず聞き、払って使えば onUse は解決しない",
     "SD41-002": "flashSummonFromHand の discardHandCost: 2 はプレイヤーがフラッシュ召喚を選んだときに手札2枚破棄を検証・実行する（summonExtraDiscardPlan / validateTrashSummon）",
 }
 

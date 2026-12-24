@@ -1,7 +1,8 @@
 // 破壊系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
-import { resolveHandKourinHandler } from "../handFreeSummon"
+import { resolveHandFreeMagicHandler, resolveHandKourinHandler } from "../handFreeSummon"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -48,7 +49,7 @@ import {
     voidCoreToOwnTrash,
     placeCoresOnSpirit,
 } from "../EffectModules"
-import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
+import { battlers, displayLevel, effectiveBp, symbolUnitsForInstance, symbolUnitToEntry, fieldCandidates, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -244,7 +245,7 @@ function addToSelfAfter(ctx: ActionCtx, action: DestroyAction, targetPid: Player
     return {
         addToSelf: {
             ...(action.addToSelf === "bpAndSymbols" ? { bp: effectiveBp(ctx.state, targetPid, target) } : {}),
-            symbols: instanceSymbolMarks(target),
+            symbols: symbolUnitsForInstance(target).map(symbolUnitToEntry),
             selfInstanceId: ctx.self.instanceId,
         },
     }
@@ -403,16 +404,15 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 filter.minBp = highest
             }
         }
-        // highestCost／lowestCost（「最もコストの高い／低い相手のスピリット1体を破壊する」。BS35-X06-3・BS38-059-1）：
-        // 候補の扱われているコスト（合体ブレイヴ・増減・alsoCost 込み）の最大値・最小値を cost:{ min, max } へ解決する。
-        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る（Q19465）
-        if (filter !== SELF_REQUIRED && (action.filter?.highestCost || action.filter?.lowestCost)) {
+        // highestCost／lowestCost：この効果を受けるものの中での最大・最小（Q6149・Q6766）。効果を受けないものも数える
+        // matchesTarget の判定（ライフが対象の BS43-060。Q6988）とは数える範囲が違うので、ここで cost へ解決して欄を外す
+        if (filter !== SELF_REQUIRED && (filter.highestCost || filter.lowestCost)) {
+            const highest = filter.highestCost === true
+            delete filter.highestCost
+            delete filter.lowestCost
             const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
-            if (pool.length > 0) {
-                const costs = pool.flatMap(instAllCosts)
-                const edge = action.filter.highestCost ? Math.max(...costs) : Math.min(...costs)
-                filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
-            }
+            const edge = costEdge(pool, highest)
+            if (edge !== undefined) filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
         }
         if (filter === SELF_REQUIRED) {
             log(state, `${sourceName}の破壊効果：BP参照元がいなかった。`)
@@ -1683,6 +1683,11 @@ const destroyBlockerAfterBattleHandler: ActionHandler<"destroyBlockerAfterBattle
 const resolveOwnDestroyTriggersHandler: ActionHandler<"resolveOwnDestroyTriggers"> = (ctx, action) => {
     const { state } = ctx
     const found = findSpiritAny(state, action.instanceId)
+        ?? (["p1", "p2"] as PlayerId[]).flatMap((pid) => {
+            const inst = state.players[pid].field.nexuses.find((n) => n.instanceId === action.instanceId)
+            return inst ? [{ pid, inst }] : []
+        })[0]
+        ?? null
     // 列に並べたあとで場から消えた／破壊が無かったことになった／消滅待機へ切り替わった個体は発揮しない（CONFIRMED_RULES 19行）
     if (!found || !isDestroyWaiting(found.inst)) return
     // 破壊時点で決めた wasAttacker をそのまま渡す。解決時に引き直さない（付与誘発の selfWasAttacker が読む）
@@ -1872,6 +1877,7 @@ const handlers = {
     resolveFushiSummon: resolveFushiSummonHandler,
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveHandKourin: resolveHandKourinHandler,
+    resolveHandFreeMagic: resolveHandFreeMagicHandler,
     attackEndedZoneFreeSummonInternal: attackEndedZoneFreeSummonInternalHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,

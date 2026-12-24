@@ -3,7 +3,7 @@
 // その回の重ね方（KourinMode。引数で渡し、state の一時欄に書かない）を分ける。
 // 5つの軸（条件・[ソウルコア]・重ねる先・いつ・どこから）は互いに独立で、
 // 1つが緩んでもほかは緩まない（§4）。省略時の既定は作らず、全部書いて渡す。
-import type { Color, Phase, ResolvedTargetFilter } from "../type"
+import type { Phase, ResolvedTargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { TargetFilter } from "./targetFilter"
 
@@ -28,7 +28,7 @@ export interface KourinMode {
     condition: "asPrinted" | "ignore" | { replace: TargetFilter }
     // いつ。byEffect＝効果で《煌臨》するので、カードに書かれたステップとフラッシュの
     // タイミングを見ない（条件と[ソウルコア]は見る。Q6566・Q6902・Q12121）
-    timing: "asPrinted" | "byEffect"
+    timing: "asPrinted" | "byEffect" | "stepStart"
 }
 
 // 通常の手札からの《煌臨》の重ね方（全部印刷どおり）
@@ -51,25 +51,42 @@ export type KourinOntoGrant =
     // filter は重ねるカードへの絞り込み（BS43-077「黄のカードしか重ねられない」）。
     // 絞り込みが無ければ filter は空で書く（省略しない）。
     // conditionIgnoreWhen は、この個体がその絞り込みに合うとき条件を無視できる形
-    // （BS43-085「系統：「武装」なら条件無視」。種類・[ソウルコア]・制限は残る）
-    | { onto: "self"; filter: TargetFilter; conditionIgnoreWhen?: TargetFilter }
+    // （BS43-085「系統：「武装」なら条件無視」。種類・[ソウルコア]・制限は残る）。
+    // phaseTurn / minCores / conditionIgnoreWhen は省略せず、制限が無い形も
+    // "any" / 0 / null と書く（書き忘れで無制限にしない。#2007 u08）
+    | {
+          onto: "self"
+          filter: TargetFilter
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } | "any"
+          minCores: number
+          conditionIgnoreWhen: TargetFilter | null
+      }
     // 重ねるカードの制限：このスピリットには、filter に合うカードしか重ねられない
     // （CB02-058「「エテモン」を含むカードしか」。条件を無視する効果でも無視できない。Q13001）
     | { onto: "restrictCard"; filter: TargetFilter }
     // 重ねられる側の条件無視：この個体を煌臨元にするとき、条件（filter）を無視できる
     // （F6。BS40-CP01〜03「煌臨元になるとき条件を無視できる」）。重ねる先の種類・
     // [ソウルコア]・重ねるカードの制限は残る（Q6463）。onto:"self" に空の filter と
-    // 条件無視を書いて代用しない（アルティメット専用の《煌臨》がスピリットに重ねられてしまう）
-    | { onto: "ignoreCondition" }
+    // 条件無視を書いて代用しない（アルティメット専用の《煌臨》がスピリットに重ねられてしまう）。
+    // cardFilter は重ねるカードへの絞り込み（BS43-001等「コスト9以下でカード名に
+    // 「ジークフリード」を含むカードの煌臨元になるとき」）。制限が無いときも {} と書く（#2007 u08）
+    | { onto: "ignoreCondition"; cardFilter: TargetFilter }
 
-// 《煌臨》するとき、重ねる先のこのスピリットをコストNにできる（F4。BS40-004等）。
-// その《煌臨》の条件判定の間だけ・持ち主が選ぶ（Q6361）。併記ではなく置き換えで、
-// 選ばなければ本来のコストのまま。phaseTurn は効果文のステップ（『自分のアタックステップ』等）。
-// kourinCardColors は重ねるカードの色の制限（BS40-034「白のカードを重ねるとき」）。制限が無いときも "any" と書く（書き忘れで無制限にしない）
+// 《煌臨》するとき、重ねる先のコストを変えられる（F4。BS40-004等、#2007 u08 で置き換え）。
+// その《煌臨》の条件判定の間だけ・持ち主が選ぶ（Q6361）。選ばなければ本来のコストのまま。
+// cost は set（コストNとして扱う。併記ではなく置き換え）か add（コスト+Nとして扱う。BS43-087）。
+// target は self（このスピリット。BS43-007・RV017・RV002）か ownAll（自分のスピリットすべて。
+// BS43-087。発生源はネクサスでもよい）。kourinCardFilter は重ねるカードへの絞り込み
+// （色・系統・コスト等。制限が無いときも {} と書く）。
+// phaseTurn は効果文のステップ（『自分のアタックステップ』等）、制限が無ければ null。
+// whileAttacking は『このスピリットのアタック時』（BS43-RV002。この個体がアタックしている間だけ）。
+// どの軸も省略しない（書き忘れで無制限にしない）
 export interface KourinTargetCostAs {
-    cost: number
-    phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
-    kourinCardColors: Color[] | "any"
+    cost: { set: number } | { add: number }
+    target: "self" | "ownAll"
+    kourinCardFilter: TargetFilter
+    phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } | null
+    whileAttacking: boolean
 }
 
 // 効果で《煌臨》させるアクション（KOURIN.md §7.2。BS41 u09）。

@@ -790,7 +790,7 @@
         ],
         "action": {"type": "pay", "cost": {"type": "removeCores",
         "from": ["spirit"], "side": "own", "target": "self", "count": "any", "to": "trash"}, "then": {"type": "removeCores",
-        "from": ["spirit"], "filter": {"symbolCount": 2, "combined": true}, "count": 1, "countCounter": "lastCores", "to": "trash", "target": "spread"}}
+        "from": ["spirit"], "filter": {"symbolCount": 2, "combined": true}, "count": 1, "countCounter": "lastCores", "to": "trash", "target": "one"}}
       },
       {
         "id": "BS12-012-e2",

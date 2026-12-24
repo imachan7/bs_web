@@ -2279,13 +2279,16 @@
     "kind": "freeSummonFromHand",
     "event": "ownSpiritDestroyed",
     "levels": null,
+    "cause": {
+     "destroyed": "opponent",
+     "vanished": "none"
+    },
     "filter": {
      "color": "white",
      "cost": {
       "min": 5
      }
-    },
-    "byOpponent": true
+    }
    },
    {
     "id": "BS26-028-e2",

@@ -163,6 +163,8 @@ export function ifCondMet(
           ? false // バースト適用の直前に withBurstActivatedVia が真偽に解決済み（ここに来たのは起導でない発動・誤用）
           : "lifeReducedAtLeast" in cond
           ? false // 適用の直前に withLifeReducedCount が真偽に解決済み（ここに来たのはライフ減少の出来事の外・誤用）
+          : "burstEventCountAtLeast" in cond
+          ? false // 適用の直前に withBurstEventCount が真偽に解決済み（ここに来たのはバースト出来事の外・誤用）
           : "stackedOnto" in cond
           ? false // 適用の直前に withStackedOnto が真偽に解決済み（ここに来たのは『煌臨時』誘発の外・誤用）
           : "ownTegamotoSameCostAtLeast" in cond

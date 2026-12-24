@@ -42,7 +42,7 @@ import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectDest, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -1380,7 +1380,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         }
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
         const rawDest = action.to ?? "trash"
-        const dest = rawDest === "reserve" && lifeCoresRedirectToVoid(state, owner, null) ? "redirectedVoid" : rawDest
+        const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, owner, null) ?? "reserve") : rawDest
         let taken = n
         let soulTaken = false
         if (dest === "life") {
@@ -1465,7 +1465,7 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     const effectiveN = cap !== undefined ? Math.min(n, cap) : n
     const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
     const rawDest = action.to ?? "reserve"
-    const dest = rawDest === "reserve" && lifeCoresRedirectToVoid(state, opp, spiritLifeSource(owner, srcType, self)) ? "redirectedVoid" : rawDest
+    const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, srcType, self)) ?? "reserve") : rawDest
     let taken = effectiveN
     let soulTaken = false
     if (dest === "life") {

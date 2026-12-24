@@ -5,7 +5,7 @@
 // 主体の個体は無く、使ったカード自身も運ばない（読む節が無いため。ownMagicUsed と同じ主体なしの形）。
 import { isSelfInBattle, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
-import { cardHasAccel, effectSources } from "../../../../shared/rules"
+import { accelNeedsCostDenial, cardHasAccel, effectSources } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -14,6 +14,7 @@ import type { ActionHandler, ActionRegistry } from "../actions/types"
 import { emitEvent, requestCardChoice, requestChoice, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
+import { keywordActivatedHandItems } from "../handFreeSummon"
 import { MAGIC_REPEAT_OPTIONS } from "../magic/resolve"
 import { findOpenAccelEntry, stripTegamotoForAccel } from "./accelUse"
 
@@ -21,10 +22,21 @@ type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
 
 const accelActivatedHandler: ActionHandler<"accelActivated"> = (ctx, action) => {
     const { state, owner } = ctx
-    fireFieldEventTriggers(state, owner, "ownKeywordActivated", undefined, undefined, undefined, undefined, {
-        keyword: "accel",
-        keywordCardId: action.cardId,
-    })
+    fireFieldEventTriggers(
+        state,
+        owner,
+        "ownKeywordActivated",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+            keyword: "accel",
+            keywordCardId: action.cardId,
+        },
+        undefined,
+        keywordActivatedHandItems(state, owner, "accel"),
+    )
 }
 
 // BS38-XX02 黄の起源龍デルフィニュート：
@@ -157,7 +169,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
             return
         }
         const drawCount = ids.length * (action.drawPerPlaced ?? 0)
-        const accels = ids.filter((id) => findOpenAccelEntry(id) !== undefined)
+        const accels = ids.filter((id) => findOpenAccelEntry(id) !== undefined && accelNeedsCostDenial(getCard(id), 0) === null)
         const after: EffectAction[] = []
         if (drawCount > 0) after.push({ type: "draw", count: drawCount })
         if (accels.length > 0) after.push({ ...baseAction, pendingAccels: accels })
@@ -230,27 +242,35 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
     finishPlacement([...placed, ...ids])
 }
 
-// 使用者 pid のフィールドにある、まだ使っていない kind:"accelRepeatGrant" の発生源（F31。BS40-RV010-2）
-function findAccelRepeatGrantSource(state: GameState, pid: PlayerId): CardInstance | null {
+// 使用者 pid のフィールドにある、有効な kind:"accelRepeatGrant" の発生源（F31：BS40-RV010-2・F43-47：BS43-056-3）
+function findAccelRepeatGrantSource(state: GameState, pid: PlayerId): { source: CardInstance; oncePerBattle: boolean } | null {
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "accelRepeatGrant") continue
             if (!entryActive(state, pid, source, effect, level)) continue
-            if (effect.condition === "selfInBattle" && !isSelfInBattle(state, source.instanceId)) continue
-            if (!state.battle || (state.battle.oncePerBattleMagicFreeUsed ?? []).includes(source.instanceId)) continue
+            if (effect.condition === "selfInBattle") {
+                if (!isSelfInBattle(state, source.instanceId)) continue
+            } else if (effect.condition === "selfIsAttacking") {
+                if (!state.battle || state.battle.attackerInstanceId !== source.instanceId) continue
+            } else {
+                unknownCondition("accelRepeatGrant.condition", effect.condition)
+                continue
+            }
+            if (effect.oncePerBattle && (!state.battle || (state.battle.oncePerBattleMagicFreeUsed ?? []).includes(source.instanceId))) continue
             noteCoverage(effect, "accelRepeatGrant")
-            return source
+            return { source, oncePerBattle: effect.oncePerBattle }
         }
     }
     return null
 }
 
 // 手札の【アクセル】を1枚使ったときの、付与の消費。「1枚を無償で使い、その効果をもう1度」は同じ1枚の話なので、
-// もう1度の権利も最初に使った1枚で使い切る（断っても、2枚目には付かない）。戻り値＝もう1度の発生源（解決の前に決めておく）
+// oncePerBattle: true の権利は最初に使った1枚で使い切る（断っても、2枚目には付かない）。oncePerBattle: false（BS43-056-3）は消費しない。
+// 戻り値＝もう1度の発生源（解決の前に決めておく）
 export function takeAccelGrants(state: GameState, pid: PlayerId, card: CardData, accelFree: { sourceInstanceId: string } | null): CardInstance | null {
-    const repeatSource = cardHasAccel(card) ? findAccelRepeatGrantSource(state, pid) : null
-    if (!state.battle) return repeatSource
+    const repeat = cardHasAccel(card) ? findAccelRepeatGrantSource(state, pid) : null
+    if (!state.battle) return repeat?.source ?? null
     const used = (state.battle.oncePerBattleMagicFreeUsed ??= [])
     const freeSource = accelFree === null ? undefined : findInstanceAnywhere(state, accelFree.sourceInstanceId)
     const freeOnce =
@@ -258,10 +278,10 @@ export function takeAccelGrants(state: GameState, pid: PlayerId, card: CardData,
         getCard(freeSource.cardId).effects.some(
             (e) => e.kind === "magicFreeGrant" && (e.scope === "allAccelHand" || e.scope === "allMagicAndAccelHand") && e.oncePerBattle === true,
         )
-    for (const source of [freeOnce ? freeSource : undefined, repeatSource]) {
+    for (const source of [freeOnce ? freeSource : undefined, repeat?.oncePerBattle ? repeat.source : undefined]) {
         if (source && !used.includes(source.instanceId)) used.push(source.instanceId)
     }
-    return repeatSource
+    return repeat?.source ?? null
 }
 
 // 【アクセル】の解決の直後に、もう1度発揮するかの確認へ進む（解決が選択待ちなら、そのあとに回す）

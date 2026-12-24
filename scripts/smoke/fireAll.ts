@@ -38,6 +38,7 @@ import { attachBrave } from "../../server/src/logic/brave"
 import { destroySpirit } from "../../server/src/logic/removal"
 import { millDeck } from "../../server/src/logic/zones/mill"
 import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
+import { accelNeedsCostDenial } from "../../shared/rules/accelUse"
 import { trashCardCostAs, zoneCardCostAs } from "../../shared/cost"
 import { activeConstraints, battleLockedByConstraint, opponentCantReturnFromTrashToHand, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, hostsOf, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition, matchesFamilyFilter, matchesTarget, spiritHasFamily } from "../../shared/rules"
 import { deckCopyLimit } from "../../shared/deckLimit"
@@ -277,6 +278,8 @@ const SUMMON_COST_CANDIDATES: CardData[] = []
 const SUMMON_CONDITION_CARDS = CARDS.filter((c) => c.summonCondition !== undefined)
 // summonNeedsCost は、そのカード自身を効果で召喚する可否判定（summonDenial）で読まれる
 const SUMMON_NEEDS_COST_CARDS = CARDS.filter((c) => ((c.effects ?? []) as EffectDef[]).some((e) => e.kind === "summonNeedsCost"))
+// accelNeedsCost は、そのカード自身の【アクセル】使用時の0コスト可否判定（accelNeedsCostDenial）で読まれる
+const ACCEL_NEEDS_COST_CARDS = CARDS.filter((c) => ((c.effects ?? []) as EffectDef[]).some((e) => e.kind === "accelNeedsCost"))
 
 // 効果の中に書かれた**系統名**をすべて集める（familyFilter / ownFamily / family …）。
 // 「系統：殻虫のスピリット1体につき」のような条件は、盤面にその系統がいないと**一度も発火しない**。
@@ -788,6 +791,10 @@ function readSummonPathEffects(s: GameState): void {
     // summonNeedsCost：そのカードを効果で召喚する可否判定を読む
     for (const c of SUMMON_NEEDS_COST_CARDS) {
         summonDenial(s, { pid: "p1", cardId: c.cardId, from: "hand", cause: "effect" })
+    }
+    // accelNeedsCost：そのカードの【アクセル】を0コストで使う可否判定を読む
+    for (const c of ACCEL_NEEDS_COST_CARDS) {
+        accelNeedsCostDenial(c, 0)
     }
 }
 
@@ -1436,6 +1443,10 @@ function readImmunityGrantEffects(s: GameState, card: CardData, selfInst: Return
 
 // costMod の対象になるカードを実データから選ぶ。selfSummonCost を持つカードは costSetOverride より先に短絡されるため避ける
 function pickCostModTarget(e: Extract<EffectDef, { kind: "costMod" }>): CardData | undefined {
+    if (e.mode === "replace") {
+        const cands = CARDS.filter((c) => e.cardTypeFilter === undefined || c.type === e.cardTypeFilter)
+        return cands[0]
+    }
     const wantTypes =
         e.mode === "set"
             ? e.cardTypeFilter ? [e.cardTypeFilter] : null
@@ -1443,6 +1454,7 @@ function pickCostModTarget(e: Extract<EffectDef, { kind: "costMod" }>): CardData
     const wantFams = e.familyFilter !== undefined ? [e.familyFilter].flat() : null
     const cands = CARDS.filter((c) => {
         if (wantTypes && !wantTypes.includes(c.type)) return false
+        if (e.mode !== "set" && e.magicAsSpiritOnly === true && !(c.type === "spirit" && (c.effects ?? []).some((x) => x.kind === "magicAs"))) return false
         if (e.colorFilter !== undefined) {
             const colors = Array.isArray(e.colorFilter) ? e.colorFilter : [e.colorFilter]
             if (!colors.some((col) => c.colors.includes(col))) return false
@@ -1543,12 +1555,12 @@ function readCostModEffects(s: GameState, card: CardData, effects: EffectDef[]):
         const savedTurn = s.turnPlayer
         const savedPhase = s.phase
         const savedBurstSet = p1.burstSet
-        const turnCond = e.phaseTurn?.turn ?? (e.mode === "set" ? undefined : e.turn)
+        const turnCond = e.mode === "replace" ? undefined : e.phaseTurn?.turn ?? (e.mode === "set" ? undefined : e.turn)
         s.turnPlayer = turnCond === "opponent" ? "p2" : "p1"
-        s.phase = e.phaseTurn?.phase ?? "main"
+        s.phase = e.mode === "replace" ? "main" : e.phaseTurn?.phase ?? "main"
         if (e.mode === "set" && e.condition && "ownBurstSet" in e.condition) p1.burstSet = e.condition.ownBurstSet
-        const usingPid: PlayerId = e.mode !== "set" && e.side === "opponent" ? "p2" : "p1"
-        const target = e.scope === "self" ? card : pickCostModTarget(e)
+        const usingPid: PlayerId = e.mode !== "set" && e.mode !== "replace" && e.side === "opponent" ? "p2" : "p1"
+        const target = e.mode !== "replace" && e.scope === "self" ? card : pickCostModTarget(e)
         try {
             if (target) {
                 const targetObj = getCard(target.cardId)
@@ -2036,7 +2048,9 @@ for (const card of targets) {
                     if (i >= 0) zone.splice(i, 1)
                 }
             }
-            fb.s.players.p1.hand.push(card.cardId)
+            const hasTegamotoOnly = freeSummonEntries.every((e) => e.zones !== undefined && e.zones.includes("tegamoto") && !e.zones.includes("hand"))
+            if (hasTegamotoOnly) fb.s.players.p1.tegamoto.push(card.cardId)
+            else fb.s.players.p1.hand.push(card.cardId)
             fb.s.turnPlayer = "p1"
             fb.s.phase = "main"
             // 破壊される側の駒を先に全部置いてから数える（保存則の基準）
@@ -2255,7 +2269,7 @@ for (const card of targets) {
         // 計測する実行でだけ読む。召喚は自分のメインステップの手続きなので、ターンとフェーズをそれに合わせる
         if (
             process.env["COV_OUT"] &&
-            effects.some((e) => e.kind === "symbolWhenSummoning" || e.kind === "summonConditionIgnore" || e.kind === "summonNeedsCost")
+            effects.some((e) => e.kind === "symbolWhenSummoning" || e.kind === "summonConditionIgnore" || e.kind === "summonNeedsCost" || e.kind === "accelNeedsCost")
         ) {
             s.turnPlayer = "p1"
             s.phase = "main"

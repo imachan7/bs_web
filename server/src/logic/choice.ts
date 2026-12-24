@@ -1,8 +1,11 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
 import { setBattler } from "./battler"
-import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls } from "../../../shared/block"
+import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreToVoidTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
+import { payBlockSpiritCoreToVoidToll, payBlockSpiritCoreToVoidTolls } from "./blockSpiritCoreToVoidToll"
 import { heavyExhaustBlockToll, payBlockHeavyExhaustTolls } from "./blockHeavyExhaustToll"
+import { applyCoreCapExcess } from "./coreCap"
+import { settleRuleProcessing } from "./ruleProcessing"
 import { soulCorePaymentError } from "../../../shared/cost"
 import { isDestroyWaiting, isReturnWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
@@ -77,6 +80,7 @@ import { newRecordScope } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
+import { applySummonEffectTakeover } from "./summonEffectTakeover"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）
@@ -252,7 +256,7 @@ function resolveChoiceInner(
         const info = pending.magicNegate
         state.pendingChoice = null
         if (option !== undefined) {
-            applyMagicNegateChoice(state, info)
+            applyMagicNegateChoice(state, info, option)
         } else {
             log(state, `${getCard(info.cardId).name}の効果を無効にしなかった。`)
             declineMagicNegateChoice(state, info)
@@ -283,7 +287,7 @@ function resolveChoiceInner(
         if (info.magicNegateSourceId !== undefined) {
             if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
             state.pendingChoice = null
-            if (option !== undefined && applyMagicBurstNegateByChoice(state, info)) {
+            if (option !== undefined && applyMagicBurstNegateByChoice(state, info, option)) {
                 if (state.winner) return null
                 return finishChoiceResolution(state, pending.pid)
             }
@@ -409,6 +413,17 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // 相手の『召喚時』効果を引き取るかの確認（P17-17）。断ったことはログに出さない（手札にあることが相手に知れるため）
+    if (pending.summonTakeover) {
+        if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+        const { cardId, ref, original } = pending.summonTakeover
+        state.pendingChoice = null
+        if (option !== undefined) applySummonEffectTakeover(state, pending.pid, cardId, ref)
+        else runActionFrame(state, pending.pid, original)
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // 召喚条件を疲労で無視する発生源の選択待ち（SD36-005）。action は解決せず、
     // 答え（選んだ発生源）を操作に載せて、元の召喚操作と同じ経路でやり直す
     if (pending.summonConditionExhaustPick) {
@@ -421,24 +436,42 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // 継続効果 coreCap（【虚空域】BS43-X02）の[ソウルコア]を残すかどうかの選択待ち。action は解決しない
+    if (pending.coreCapSoulPick) {
+        if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
+        const { ownerPid, instanceId: capInstId, max } = pending.coreCapSoulPick
+        state.pendingChoice = null
+        const target = findBattler(state.players[ownerPid], capInstId)
+        if (target) applyCoreCapExcess(state, ownerPid, target, max, option === "[ソウルコア]を残す")
+        settleRuleProcessing(state)
+        if (state.winner || state.pendingChoice) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // ブロックのコスト（blockExhaustSpirit）で疲労させるスピリットの選択待ち。action は解決しない
     if (pending.blockExhaustPick) {
         if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
-        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex, heavyTollIndex } = pending.blockExhaustPick
+        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex, spiritCoreToVoidTollIndex, heavyTollIndex } = pending.blockExhaustPick
         const chosen = findBattler(state.players[blockerPid], instanceId)
         state.pendingChoice = null
         if (!state.battle || !chosen) return null
-        if (spiritCoreTollIndex !== undefined) {
+        const afterSpiritCore = () =>
+            payBlockSpiritCoreToVoidTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+        if (spiritCoreToVoidTollIndex !== undefined) {
+            const rec = blockSpiritCoreToVoidTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreToVoidTollIndex]
+            if (rec) payBlockSpiritCoreToVoidToll(state, blockerPid, chosen, rec)
+            payBlockSpiritCoreToVoidTolls(state, blockerPid, blockerInstanceId, spiritCoreToVoidTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+        } else if (spiritCoreTollIndex !== undefined) {
             const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
             if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)
-            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, spiritCoreTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, spiritCoreTollIndex + 1, afterSpiritCore)
         } else if (heavyTollIndex !== undefined) {
             const rec = blockHeavyExhaustTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[heavyTollIndex]
             if (rec) heavyExhaustBlockToll(state, blockerPid, chosen, rec)
-            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, heavyTollIndex + 1, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)))
+            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, heavyTollIndex + 1, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, afterSpiritCore))
         } else if (destroyTollIndex === undefined) {
             exhaustBlockToll(state, blockerPid, chosen)
-            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)))
+            payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, afterSpiritCore))
         } else {
             const rec = blockDestroyTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
             if (rec) destroyBlockToll(state, blockerPid, chosen, rec)
@@ -1313,6 +1346,17 @@ function resolveChoiceInner(
             revertActivatedIfSkipped(state, pending)
             log(state, `${pending.sourceCardId !== undefined ? getCard(pending.sourceCardId).name : self ? getCard(self.cardId).name : "効果"}：選択しなかった。`)
         }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.actorPid ?? pending.pid)
+    }
+
+    if (pending.keepZonePick !== undefined && option !== undefined) {
+        if (!(pending.options ?? []).includes(option)) {
+            return "選択できない対象です"
+        }
+        state.pendingChoice = null
+        const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.actorPid ?? pending.pid)
     }

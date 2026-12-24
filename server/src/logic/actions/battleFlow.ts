@@ -12,7 +12,7 @@ import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
@@ -369,9 +369,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                 : action.dest === "void"
                   ? "void"
                   : action.dest === "reserve"
-                    ? lifeCoresRedirectToVoid(state, opp, spiritLifeSource(owner, ctx.srcType, self))
-                        ? "redirectedVoid"
-                        : "reserve"
+                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self)) ?? "reserve")
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()
@@ -1425,11 +1423,11 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
     if (action.tail) finishSummonSequence(state, owner, self, action.tail)
     else if (action.triggerOnly) {
         if (self.waiting !== undefined) return
-        fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true)
+        fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true, false, action.takeover)
     } else {
         // 「手札から召喚したとき」（fromHandOnly）の判定は、確認で止まった後も引き継ぐ
         if (action.fromHand === true) state.summoningFromHand = true
-        fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true)
+        fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true, action.takeover)
     }
 }
 
@@ -1664,9 +1662,16 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
                   ? targetableSpirits(state, opp, (sp) => getCard(sp.cardId).type === "brave")
                   : []
         ).filter(imajinMatch)
+        const ultimates = types.includes("ultimate") && action.imajinOnly !== true ? targetableSpirits(state, opp, undefined, { kinds: ["ultimate"] }) : []
         const braves = (types.includes("brave") || types.includes("combinedBrave") ? oppPlayer.field.combinedBraves : []).filter(imajinMatch)
         const nexuses = types.includes("nexus") && action.imajinOnly !== true ? targetableNexuses(state, opp) : []
-        let candidates: CardInstance[] = [...spirits, ...braves, ...nexuses]
+        const battlerCandidates = [...spirits, ...ultimates]
+        let candidates: CardInstance[] = [...battlerCandidates, ...braves, ...nexuses]
+        // sameColorAsEventSubject（BS43-078-1）：誘発時に colors へ解決された色集合と共通する色を持つ対象だけ
+        if (action.colors !== undefined) {
+            const wantColors = action.colors
+            candidates = candidates.filter((c) => wantColors.some((col) => instColors(c).includes(col)))
+        }
         // maxBpFromSelf（BS12-003鎧竜人ガストン）：selfの実効BP以下のみ（ネクサスはBPが無いので対象外になる）
         if (action.maxBpFromSelf && self) {
             const selfBp = effectiveBp(state, owner, self)
@@ -1680,7 +1685,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
         candidates = candidates.filter((c) => resistanceFor(c, braves, scope, true) === null)
         // 破壊待機状態のカードは、そこからさらに破壊されない（TIMING_CHART §1.5）
         if (op === "destroy") candidates = candidates.filter((c) => !isTrashWaiting(c))
-        return { candidates, spirits, braves, nexuses }
+        return { candidates, spirits: battlerCandidates, braves, nexuses }
     }
     const removeOne = (chosen: CardInstance, spirits: CardInstance[], braves: CardInstance[], scope: "targeted" | "area" = "targeted"): void => {
         const resisted = resistanceFor(chosen, braves, scope, false)

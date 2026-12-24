@@ -1,0 +1,3101 @@
+[
+  {
+    "cardId": "P17-01",
+    "name": "生還者アーマードパンサー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "護将",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに《煌臨》で赤/白のカードを重ねるとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "P17-01-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "white"
+        ]
+      },
+      {
+        "id": "P17-01-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "P17-01-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "selfOnly": true,
+        "stackedPick": {
+          "color": [
+            "red",
+            "white"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-02",
+    "name": "超・龍魔神",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "green",
+      "green"
+    ],
+    "family": [
+      "異魔神",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n左右合体条件：コスト4以上\n【左合体時/右合体時】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を疲労させることで、自分はデッキから1枚ドローする。\n【ダブルドライブ】その後、このブレイヴの左右に系統：「神皇」を持つスピリットが合体しているとき、\n疲労状態の相手のスピリット/アルティメット1体を破壊することで、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "P17-02-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "whileCombined": true,
+        "keyword": "doubleDrive",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "exhaust",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "braveBothSlots": {
+                  "family": "神皇"
+                }
+              },
+              "then": {
+                "type": "pay",
+                "cost": {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "rested": true,
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                },
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-03",
+    "name": "生還者バックラー・ビット",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "護将",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2\nこのスピリットは、相手の効果で破壊されない。\nLv2『お互いのアタックステップ』\nこのスピリットに《煌臨》で赤/緑のカードを重ねるとき、ボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "P17-03-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "P17-03-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "P17-03-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "selfOnly": true,
+        "stackedPick": {
+          "color": [
+            "red",
+            "green"
+          ]
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-04",
+    "name": "生還者スヴェル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "護将",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは紫としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに《煌臨》で紫/白のカードを重ねるとき、煌臨中ではない相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "P17-04-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "purple"
+        ]
+      },
+      {
+        "id": "P17-04-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "P17-04-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "selfOnly": true,
+        "stackedPick": {
+          "color": [
+            "purple",
+            "white"
+          ]
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kourin": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-05",
+    "name": "オルタナティブソウル",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "フラッシュ：\n自分の手札にある《煌臨》を持つスピリットカード1枚を、自分の[ソウルコア]をトラッシュに置かずに、対象の自分のスピリットに《煌臨》で重ねられる。\nこの効果は、メインステップで使えない。",
+    "effects": [
+      {
+        "id": "P17-05-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "mainForbidden": true,
+        "action": {
+          "type": "kourinByEffect",
+          "card": {
+            "from": [
+              "hand"
+            ],
+            "pick": {
+              "cardType": "spirit",
+              "keyword": "kourin"
+            }
+          },
+          "target": {
+            "choose": {}
+          },
+          "soul": "keep",
+          "condition": "asPrinted",
+          "optional": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-06",
+    "name": "創造神ロロ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "創造神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 18000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "メイン《煌臨：「道化神」/「探索者」》『自分のメインステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nこのスピリットは赤/紫/緑/白/黄/青として扱うシンボル1つを得る。\nLv2･Lv3\nこのスピリット以外の【煌臨中】の自分のスピリットすべてに、赤/紫/緑/白/黄/青として扱うシンボル1つを追加する。\n【煌臨中】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "P17-06-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": [
+            "道化神",
+            "探索者"
+          ]
+        },
+        "window": {
+          "phase": "main",
+          "turn": "own",
+          "timing": "main"
+        }
+      },
+      {
+        "id": "P17-06-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "color": {
+          "anyOf": [
+            "red",
+            "purple",
+            "green",
+            "white",
+            "yellow",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "P17-06-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "kourin": true,
+          "excludeSelf": true
+        },
+        "color": {
+          "anyOf": [
+            "red",
+            "purple",
+            "green",
+            "white",
+            "yellow",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "P17-06-e4",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "whileKourin": true,
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-07",
+    "name": "生還者ティベリウス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "護将",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに《煌臨》で緑/青のカードを重ねるとき、このターンの間、相手は効果でスピリットカードを召喚できない。",
+    "effects": [
+      {
+        "id": "P17-07-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "P17-07-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "P17-07-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "stackedPick": {
+          "color": [
+            "green",
+            "blue"
+          ]
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "noSummonByEffectForPid",
+                "cardTypes": [
+                  "spirit"
+                ]
+              }
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-08",
+    "name": "生還者カイトコブラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple",
+      "white"
+    ],
+    "family": [
+      "護将",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに紫/白のカードを《煌臨》するとき、煌臨中ではない相手のスピリットのコア1個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "P17-08-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "white"
+        ]
+      },
+      {
+        "id": "P17-08-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "P17-08-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "selfOnly": true,
+        "stackedPick": {
+          "color": [
+            "purple",
+            "white"
+          ]
+        },
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "side": "opponent",
+          "to": "trash",
+          "target": "spread",
+          "count": 1,
+          "filter": {
+            "kourin": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-09",
+    "name": "生還者シルエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "護将",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに《煌臨》で白/黄のカードを重ねるとき、相手のスピリット1体を指定する。\nこのターンの間、そのスピリットはアタック/ブロックできない。",
+    "effects": [
+      {
+        "id": "P17-09-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "white"
+        ]
+      },
+      {
+        "id": "P17-09-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "P17-09-e3",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "selfOnly": true,
+        "stackedPick": {
+          "color": [
+            "white",
+            "yellow"
+          ]
+        },
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "content": [
+            {
+              "type": "cantAttack"
+            },
+            {
+              "type": "cantBlock"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-10",
+    "name": "勇輝竜ポラカンドス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "輝属",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットは、相手の効果でコア2個以下にならない。",
+    "effects": [
+      {
+        "id": "P17-10-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "P17-10-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "P17-10-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-11",
+    "name": "勇輝獣サフォークシープ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "輝属",
+      "機獣",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のネクサス1つを手札に戻す。\nLv1･Lv2\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2\nこのスピリットは、相手の効果でコア2個以下にならない。",
+    "effects": [
+      {
+        "id": "P17-11-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "P17-11-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "P17-11-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-12",
+    "name": "オファニモン フォールダウンモード",
+    "type": "spirit",
+    "colors": [
+      "yellow",
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "究極体",
+      "天霊",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,P,CP",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：紫/黄＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリットの《煌臨》を持たない煌臨元カード1枚を手札に戻すことで、自分はデッキから2枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊することで、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "P17-12-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": [
+            "purple",
+            "yellow"
+          ],
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "P17-12-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {
+                "keywordExclude": "kourin"
+              },
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "hand"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      },
+      {
+        "id": "P17-12-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-13",
+    "name": "ラグエルモン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "究極体",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C,P,CP",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：完全体》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n相手のネクサスすべてを破壊する。\nこの効果で破壊したネクサス1つにつき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "P17-13-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "完全体"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "P17-13-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "nexus": "only",
+              "all": true
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "countCounter": "lastMoved",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "P17-13-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "nexus": "only",
+              "all": true
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "countCounter": "lastMoved",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "P17-13-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "P17-13-e4",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-14",
+    "name": "白虎の神皇リボル・ティーガType-D",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "神皇",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト5以上》『自分のアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【煌臨中】\nLv1･Lv2【砲撃D】『このスピリットの煌臨/アタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが、系統：「機獣」を持つスピリットカードのとき、相手のライフのコア1個を相手のリザーブに置く。\n《煌臨》を持つスピリットカードのとき、このスピリットは回復する。\nそのカードは手札に加える。",
+    "effects": [
+      {
+        "id": "P17-14-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "P17-14-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "whileKourin": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "cardType": "spirit",
+                    "family": "機獣"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "lifeCrush",
+                "dest": "reserve",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "cardType": "spirit",
+                    "keyword": "kourin"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand"
+            }
+          ]
+        }
+      },
+      {
+        "id": "P17-14-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "whileKourin": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "cardType": "spirit",
+                    "family": "機獣"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "lifeCrush",
+                "dest": "reserve",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "cardType": "spirit",
+                    "keyword": "kourin"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-15",
+    "name": "六輝銃グランツシュタイン",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "神銃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1【装填】\nスピリット状態のこのブレイヴには《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\nLv1\nスピリット状態のこのブレイヴは効果で破壊されず、コスト5になる。\n合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "P17-15-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {},
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "P17-15-e2",
+        "kind": "soutenCombine",
+        "keyword": "souten",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "P17-15-e3",
+        "kind": "immunityGrant",
+        "levels": [
+          1
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "any"
+      },
+      {
+        "id": "P17-15-e4",
+        "kind": "costDelta",
+        "levels": [
+          1
+        ],
+        "target": "self",
+        "setTo": 5
+      },
+      {
+        "id": "P17-15-e5",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "whileCombined": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-16",
+    "name": "猫の手も借りたい剣",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】『自分のアタックステップ開始時』\n自分の手札/トラッシュにある、コスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "P17-16-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "skipOnSummon": true,
+          "pick": {
+            "cardType": "spirit",
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-17",
+    "name": "南海の守護神リンクウ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "相手のスピリット/ブレイヴが『このスピリット/ブレイヴの召喚時』効果を発揮するとき、その効果発揮前に手札にあるこのスピリットカードを召喚することで、その効果を無効にし、このスピリットの効果として発揮する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットのBP以下の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "P17-17-e1",
+        "kind": "summonEffectTakeover",
+        "levels": null,
+        "from": "hand",
+        "sourceTypes": [
+          "spirit",
+          "brave"
+        ]
+      },
+      {
+        "id": "P17-17-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "maxBpFromSelf": true
+        }
+      },
+      {
+        "id": "P17-17-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "maxBpFromSelf": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-18",
+    "name": "［放課後の約束］レイ・オーバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ/セイクリッドソーズ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の【シャイニーハーツ】か【アブソリューツ】か【トワイライトゴシック】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、このスピリットは回復する。\n残ったカードは好きな順番でデッキの上に戻す。",
+    "team": [
+      "シャイニーハーツ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "P17-18-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "team": [
+                  "シャイニーハーツ",
+                  "アブソリューツ",
+                  "トワイライトゴシック"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTop"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-19",
+    "name": "［No.1センター］ノア・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：黄＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【チーム：シャイニーハーツ】\n【煌臨中】\nLv1･Lv2･Lv3『お互いのアタックステップ』\nBP10000以下の相手のスピリットすべてはアタック/ブロックできない。\nLv3『自分のアタックステップ』\nこのスピリットに黄のシンボル1つを追加する。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "P17-19-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "yellow",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "P17-19-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "filterCantAct",
+          "side": "opponent",
+          "filter": {
+            "maxBp": 10000
+          }
+        }
+      },
+      {
+        "id": "P17-19-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          3
+        ],
+        "target": "self",
+        "color": "yellow",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-20",
+    "name": "鎧勇輝リショウ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "輝属",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から1枚破棄することで、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2･Lv3\nこのスピリットは、相手の効果でコア2個以下にならない。",
+    "effects": [
+      {
+        "id": "P17-20-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "deck",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "P17-20-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "P17-20-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-21",
+    "name": "勇輝忍者クロスズ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "輝属",
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を相手が疲労させる。\nLv1･Lv2\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2\nこのスピリットは、相手の効果でコア2個以下にならない。",
+    "effects": [
+      {
+        "id": "P17-21-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "chooserIsTarget": true
+        }
+      },
+      {
+        "id": "P17-21-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "P17-21-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-22",
+    "name": "勇輝の歌姫レムリエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "輝属",
+      "詩姫",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らない。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n系統：「詩姫」/「天霊」を持つ自分のスピリットが破壊されたとき、自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットは、相手の効果でコア2個以下にならない。",
+    "effects": [
+      {
+        "id": "P17-22-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "P17-22-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "family": [
+            "詩姫",
+            "天霊"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "P17-22-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-23",
+    "name": "勇輝海賊グランザ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "輝属",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2\nこのスピリットは、相手の効果でコア2個以下にならない。\nLv2『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト4/5の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P17-23-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "P17-23-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      },
+      {
+        "id": "P17-23-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "costIgnoringBraves": {
+              "min": 4,
+              "max": 5
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-24",
+    "name": "仮面ライダービルド ラビットタンクフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "blue"
+    ],
+    "family": [
+      "仮面",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト3([赤][青]赤1青1)】\n(この効果は手札から使用できる)\nこのバトルの間、アタックしている自分のスピリットをBP+2000する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P17-24-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "仮面ライダービルド ラビットタンクフォーム",
+        "selfInZones": true
+      },
+      {
+        "id": "P17-24-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "red",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "timedEffect",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "attackingOnly": true
+            },
+            "duration": "battle",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 2000
+              }
+            ]
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "P17-24-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG01",
+    "name": "極限龍神エクストリームドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP20000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り8枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、BP30000以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果で破壊したスピリット/アルティメットと同じ数まで、自分はデッキから好きなだけドローする。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 20000
+          }
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG01-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 8
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 30000
+                }
+              },
+              {
+                "type": "draw",
+                "count": 1,
+                "countCounter": "lastDestroyedCount",
+                "upTo": true
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG02",
+    "name": "極限伯爵プレーヌス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り3枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、自分は、相手の手札を2枚になるように内容を見ないで破棄する。\nこの効果で破棄したカード1枚につき、相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "draw",
+          "count": 2
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG02-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 3
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "downTo": 2,
+                "random": true
+              },
+              {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "to": "reserve",
+                "target": "spread",
+                "count": 1,
+                "countCounter": "lastMoved",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG03",
+    "name": "極限王虎ジウ・デアン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット/アルティメット3体を疲労させる。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り5枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、相手のスピリット/アルティメットを好きなだけ疲労させる。\nこのゲーム中、このとき疲労している相手のスピリット/アルティメットすべては回復できない。\nこの効果発揮後、相手のトラッシュにあるカードすべてをゲームから除外する。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "exhaust",
+          "count": 3,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG03-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 5
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "exhaust",
+                "count": "any",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "timedEffect",
+                "duration": "game",
+                "side": "opponent",
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "rested": true
+                },
+                "content": [
+                  {
+                    "type": "cantRefresh"
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "side": "opponent",
+                "dest": "excluded",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG04",
+    "name": "極限機神クライ・ノーティス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り3枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、相手のスピリット/アルティメット/ネクサスすべてを手札に戻す。\nこの効果で合体スピリット/合体アルティメットが手札に戻るとき、ブレイヴはフィールドに残せない。\nその後、ただちにバトルを終了させる。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG04-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent"
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG04-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 3
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "return",
+                "to": "hand",
+                "all": true,
+                "nexus": "also",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "braveCantRemain": true
+              },
+              {
+                "type": "endBattle"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG05",
+    "name": "極限聖霊アークレオー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-12000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り6枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、このターンの間、相手のスピリット/アルティメットすべてのシンボルを0にする。\nその後、自分のライフが5になるように、ボイドからコアを置く。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 12000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG05-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 6
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "content": [
+                  {
+                    "type": "symbolSet",
+                    "scope": "all",
+                    "count": 0
+                  }
+                ]
+              },
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 0,
+                "fillTo": 5
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P17-EXG06",
+    "name": "極限巨人エクスドレモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "極限"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 14000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n最もコストの高い相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3\nフラッシュ【EXドライブ】『相手のアタックステップ』\n[自分のデッキを下から残り3枚＆トラッシュのカードを0枚]になるようにゲームから除外すると、相手のデッキを上から10枚破棄する。\nこの効果でマジックカードが破棄されたとき、このターンを終了させる。\n【EXドライブ】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "P17-EXG06-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "highestCost": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "optional": false
+      },
+      {
+        "id": "P17-EXG06-e2",
+        "kind": "activated",
+        "keyword": "exDrive",
+        "oncePerGameByKeyword": "exDrive",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "excludeDeckAndTrash",
+            "deckRemaining": 3
+          },
+          "costOnly": true,
+          "confirmAtResolve": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 10
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "last": {
+                    "cardType": "magic"
+                  }
+                },
+                "then": {
+                  "type": "endTurn"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

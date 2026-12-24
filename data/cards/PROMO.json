@@ -4007,6 +4007,7 @@
       {
         "id": "P055-e1",
         "kind": "kyoshuAlternativePayGrant",
+        "forKeywords": ["kyoshu", "daikyoshu"],
         "levels": [
           1,
           2,

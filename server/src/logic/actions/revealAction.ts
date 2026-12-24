@@ -28,7 +28,7 @@ import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUn
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
-import { activateBurstCard } from "../keywords/burst"
+import { activateBurstCard, burstCardIgnoresEffects } from "../keywords/burst"
 import { attachBrave } from "../brave"
 import { recordMoved } from "../record"
 import { countedAmount } from "../counted"
@@ -42,7 +42,7 @@ type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>[
 export // バーストエリアのカードを外して返す（オープンしたら元のバーストではなくなる）
 function takeOwnBurst(player: PlayerState): string[] {
     const cardId = player.burst
-    if (cardId === null) return []
+    if (cardId === null || burstCardIgnoresEffects(cardId)) return []
     player.burst = null
     player.burstSet = false
     return [cardId]
@@ -666,9 +666,11 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     const openCount =
         action.untilMatch !== undefined && from !== "burst"
             ? (() => {
+                  const limit = action.untilMatch.max === "none" ? Infinity : action.untilMatch.max
                   let matched = 0
                   let n = 0
                   for (const id of srcPlayer.deck) {
+                      if (n >= limit) break
                       n++
                       if (matchesPick(id, action.untilMatch.pick, undefined, ctx.sourceCardId, state, srcPid, self)) {
                           matched++

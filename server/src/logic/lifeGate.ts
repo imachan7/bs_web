@@ -1,6 +1,8 @@
 // ライフを減らす処理の入口。制限の判定本体は shared/rules/constraints.ts の lifeLossAllowed（クライアントのアタック判定と共有するため）
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { effectSources, lifeLossAllowed, noteLifeGuardedDealt, noteLifeGuardTotal, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { matchesPick } from "../../../shared/rules/cardPick"
+import { zoneCardCostAs } from "../../../shared/cost"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { ownerPidOfInstance } from "./oncePerTurn"
@@ -9,6 +11,8 @@ import { recordLifeLost } from "./record"
 import { currentLevel, getCard, log, opponentOf } from "./GameState"
 import { tryOwnLifeFloorByCost } from "./EffectModules"
 import { refreshLevelAsOverrides } from "./state/continuous"
+import { notifyHandGained } from "./fieldEventTriggers"
+import { onDeckRemoveTop } from "./zones/deckFaceUp"
 
 export { lifeLossAllowed }
 export type { LifeLossQuery }
@@ -49,6 +53,12 @@ export function recordLifeLoss(state: GameState, pid: PlayerId, amount: number, 
     if (actorPidForGuard) noteLifeGuardedDealt(state, { pid, amount, cause, actorPid: actorPidForGuard, sourceType, sourceInstance: sourceInstance ?? undefined }, amount)
     if (!sourceInstance) return
     addLifeDealt(sourceInstance, pid, amount)
+    // lifeGuard per:"spiritPerAttack" 用：このバトルでこのスピリットが減らした量（効果分も含む）
+    if (state.battle && amount > 0) {
+        const byInstance = (state.battle.lifeDealtByInstance ??= {})
+        const byPlayer = (byInstance[sourceInstance.instanceId] ??= {})
+        byPlayer[pid] = (byPlayer[pid] ?? 0) + amount
+    }
 }
 
 // ライフ置換（コアが別の経路で動いた）のときだけ、グローバルな記録なしで累計だけ足す
@@ -93,4 +103,34 @@ export function settleLifeZero(state: GameState, pid: PlayerId): "alive" | "save
 // 1つの操作の最後の網：ターンプレイヤーから順に見る
 export function settleAllLifeZero(state: GameState): void {
     for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)]) settleLifeZero(state, pid)
+}
+
+// BS43-086 黄の聖遺物 Lv2（kind:"lifeLossReveal"）：相手によって自分のライフが減るとき、デッキ上1枚をオープンし、
+// pick に合うカードなら自分のライフは減らない。成否を問わずオープンしたカードは手札に加える。
+// noStack:true のため2つ以上あっても1度に1回しか発揮しない（Q22840）。自分の効果やコストによる減少では発揮しない。
+export function tryLifeLossRevealGuard(state: GameState, targetPid: PlayerId, actorPid: PlayerId): boolean {
+    if (actorPid === targetPid) return false
+    const player = state.players[targetPid]
+    for (const source of effectSources(state, targetPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "lifeLossReveal") continue
+            if (!entryActive(state, targetPid, source, effect, level)) continue
+            noteCoverage(effect, "lifeLossReveal")
+            if (player.deck.length === 0) return false
+            const revealedId = player.deck.shift()!
+            onDeckRemoveTop(player, 1)
+            const revealedCard = getCard(revealedId)
+            const matched = matchesPick(revealedId, effect.pick, zoneCardCostAs(state, targetPid, revealedCard, "deck"), source.cardId, state, targetPid)
+            player.hand.push(revealedId)
+            const srcCard = getCard(source.cardId)
+            log(
+                state,
+                `${srcCard.name}：デッキの上から「${revealedCard.name}」をオープンし手札に加えた。${matched ? `${player.name}のライフは減らない。` : ""}`,
+            )
+            notifyHandGained(state, targetPid, 1, targetPid, undefined, { causePid: targetPid, causeType: srcCard.type, causeColors: srcCard.colors })
+            return matched
+        }
+    }
+    return false
 }

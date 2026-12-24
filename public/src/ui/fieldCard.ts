@@ -752,6 +752,14 @@ export function fieldCardEl(
                 if (view.pendingChoice?.pid === view.you && (view.pendingChoice.candidates ?? []).includes(brave.instanceId)) {
                     row.classList.add("targetable", "clickable")
                 }
+                if (view.pendingChoice?.pid === view.you && view.pendingChoice.selectedIds?.includes(brave.instanceId)) {
+                    row.classList.add("choice-selected")
+                    const badge = document.createElement("div")
+                    badge.className = "choice-selected-badge"
+                    badge.textContent = "✓"
+                    badge.setAttribute("aria-label", "選択中")
+                    row.appendChild(badge)
+                }
                 const braveMaster = master(brave.cardId)
                 row.style.setProperty("--c-main", `var(--c-${braveMaster.colors[0]})`)
                 row.style.setProperty("--c-sub", `var(--c-${braveMaster.colors[braveMaster.colors.length > 1 ? 1 : 0]})`)

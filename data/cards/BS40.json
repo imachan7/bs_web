@@ -244,12 +244,16 @@
           3
         ],
         "costAs": {
-          "cost": 5,
+          "cost": {
+            "set": 5
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       },
       {
@@ -259,12 +263,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -563,7 +571,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -646,7 +655,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -872,7 +882,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       }
     ]
@@ -1141,12 +1152,16 @@
           3
         ],
         "costAs": {
-          "cost": 5,
+          "cost": {
+            "set": 5
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       },
       {
@@ -1156,12 +1171,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -1457,7 +1476,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -1594,7 +1614,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -1708,7 +1729,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -2197,12 +2219,16 @@
           3
         ],
         "costAs": {
-          "cost": 5,
+          "cost": {
+            "set": 5
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       },
       {
@@ -2212,12 +2238,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -2374,7 +2404,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -2697,7 +2728,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -2803,7 +2835,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -3054,14 +3087,18 @@
           3
         ],
         "costAs": {
-          "cost": 5,
+          "cost": {
+            "set": 5
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "both"
           },
-          "kourinCardColors": [
-            "white"
-          ]
+          "kourinCardFilter": {
+            "color": ["white"]
+          },
+          "whileAttacking": false
         }
       }
     ]
@@ -3248,12 +3285,16 @@
           3
         ],
         "costAs": {
-          "cost": 5,
+          "cost": {
+            "set": 5
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "opponent"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       },
       {
@@ -3263,12 +3304,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "opponent"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -3412,7 +3457,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -3748,7 +3794,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -3929,7 +3976,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -4122,7 +4170,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -4378,12 +4427,16 @@
           3
         ],
         "costAs": {
-          "cost": 5,
+          "cost": {
+            "set": 5
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       },
       {
@@ -4393,12 +4446,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -4953,7 +5010,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -5081,7 +5139,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -5364,12 +5423,16 @@
           3
         ],
         "costAs": {
-          "cost": 5,
+          "cost": {
+            "set": 5
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       },
       {
@@ -5379,12 +5442,16 @@
           3
         ],
         "costAs": {
-          "cost": 6,
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
           "phaseTurn": {
             "phase": "attack",
             "turn": "own"
           },
-          "kourinCardColors": "any"
+          "kourinCardFilter": {},
+          "whileAttacking": false
         }
       }
     ]
@@ -5572,7 +5639,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -6004,7 +6072,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -6099,7 +6168,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -8263,7 +8333,8 @@
           3
         ],
         "grant": {
-          "onto": "ignoreCondition"
+          "onto": "ignoreCondition",
+          "cardFilter": {}
         }
       },
       {
@@ -8375,7 +8446,8 @@
           2
         ],
         "grant": {
-          "onto": "ignoreCondition"
+          "onto": "ignoreCondition",
+          "cardFilter": {}
         }
       },
       {
@@ -8495,7 +8567,8 @@
           3
         ],
         "grant": {
-          "onto": "ignoreCondition"
+          "onto": "ignoreCondition",
+          "cardFilter": {}
         }
       },
       {
@@ -8586,7 +8659,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -8708,7 +8782,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -8831,7 +8906,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -8956,7 +9032,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -9080,7 +9157,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -9202,7 +9280,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -9822,7 +9901,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -10498,7 +10578,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -10661,7 +10742,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -10714,7 +10796,8 @@
         ],
         "whileKourin": true,
         "by": "opponentEffect",
-        "optional": true
+        "optional": true,
+        "then": "summonAll"
       }
     ]
   },
@@ -10768,7 +10851,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -10873,7 +10957,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "opponent"
+          "turn": "opponent",
+          "timing": "flash"
         }
       },
       {
@@ -11005,7 +11090,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {
@@ -11128,7 +11214,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "own"
+          "turn": "own",
+          "timing": "flash"
         }
       },
       {
@@ -11344,7 +11431,8 @@
         },
         "window": {
           "phase": "attack",
-          "turn": "both"
+          "turn": "both",
+          "timing": "flash"
         }
       },
       {

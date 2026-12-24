@@ -60,7 +60,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
             return
         }
         // nth は1枚だけ（デッキの nth 枚目）。count は見ない
-        const count =
+        let count =
             action.nth !== undefined
                 ? 1
                 : action.fillTo !== undefined && action.side !== "opponent"
@@ -71,6 +71,33 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         if (action.countCounter !== undefined && count === 0) {
             log(state, `${sourceName}：カウントが0のためドローしなかった。`)
             return
+        }
+        // upTo：0〜count の好きな枚数を選んで引く（P17-EXG01。revealAction の任意枚数選択と同じ option 形式）
+        if (action.upTo === true && action.drawDoublePaid === undefined) {
+            const max = Math.min(count, state.players[drawer].deck.length)
+            if (max <= 0) {
+                log(state, `${sourceName}：ドローできるカードがないためドローしなかった。`)
+                recordDrawn(state, 0)
+                return
+            }
+            if (state.interactiveTargets) {
+                if (ctx.chosenOption === undefined) {
+                    const options = Array.from({ length: max + 1 }, (_, i) => `${i}枚`)
+                    requestChoice(state, drawer, `${sourceName}：何枚ドローしますか？（0〜${max}枚）`, [], false, action, self, "option", options)
+                    return
+                }
+                const picked = Number.parseInt(ctx.chosenOption, 10)
+                count = Number.isFinite(picked) ? Math.max(0, Math.min(max, picked)) : max
+                if (count === 0) {
+                    log(state, `${sourceName}：ドローしなかった。`)
+                    recordDrawn(state, 0)
+                    return
+                }
+                const { upTo: _u, countCounter: _cc, ...fixed } = action
+                action = { ...fixed, count }
+            } else {
+                count = max
+            }
         }
         // F59（BSC24-X02-1）：条件成立後の任意ドロー（破壊不発時のみドロー確認を出す等）
         if (action.optional === true && !action.confirmed && state.interactiveTargets) {
@@ -174,7 +201,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
                 recordMoved(state, [cardId])
                 log(state, `${target.name}は${zone === "hand" ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
                 if (zone === "hand") {
-                    notifyHandDiscardedByEffect(state, targetPid, 1)
+                    notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
                     tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
                 }
             }
@@ -237,7 +264,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
         recordMoved(state, [cardId])
         log(state, `${target.name}は${fromHand ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
         if (fromHand) {
-            notifyHandDiscardedByEffect(state, targetPid, 1)
+            notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
         }
         left--
@@ -269,7 +296,17 @@ function discardBothHands(ctx: ActionCtx, action: StandardDiscardAction): void {
     }
 }
 
-function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand", sourceInst?: CardInstance | null): void {
+// セット中のバーストを破棄できるか（破棄されない形をまとめて見る）。復活コスト（BSC30-012）の支払い可否でも使う
+export function canDiscardBurstOf(state: GameState, pid: PlayerId, discarderPid: PlayerId): boolean {
+    const cardId = state.players[pid].burst
+    if (cardId === null) return false
+    if (burstCardIgnoresEffects(cardId)) return false
+    if (discarderPid !== pid && isBurstSetDiscardImmune(state, pid, cardId)) return false
+    if (ownBurstDiscardBlocked(state, pid)) return false
+    return true
+}
+
+export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand", sourceInst?: CardInstance | null): void {
     const player = state.players[pid]
     const cardId = player.burst
     if (cardId === null) {
@@ -281,9 +318,9 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
     // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
     // 相手の効果を受けないバーストは戻せない（Q11483）
     if (dest === "hand") {
-        if (discarderPid !== pid && burstCardIgnoresEffects(cardId)) {
+        if (burstCardIgnoresEffects(cardId)) {
             recordMoved(state, [])
-            log(state, `${sourceName}：${player.name}のバーストは相手の効果を受けないため手札に戻らなかった。`)
+            log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
             return
         }
         player.burst = null
@@ -292,6 +329,12 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
         player.hand.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
+        return
+    }
+    // BS43-071：セットしているこのカードは一切の効果を受けない（Q7010・Q7013：自分の効果も相手の効果も受けず、表にして確認させた後、再び裏向きでセットする）
+    if (burstCardIgnoresEffects(cardId)) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
         return
     }
     // BS39-RV006《封印中》：セットしているこのカードは相手によって破棄されない（Q6321：表にして効果を発揮し、裏向きのセットに戻す＝名前をログに出してセットのまま）
@@ -308,6 +351,7 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
     }
     player.burst = null
     player.burstSet = false
+    delete player.burstRevealedCardId
     player.trashCards.push(cardId)
     recordMoved(state, [cardId])
     log(state, `${sourceName}：${player.name}のバーストを破棄した。`)
@@ -508,7 +552,7 @@ function discardHandDownToOrLess(
         recordMoved(state, [cardId])
         log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
         queueHandReduced(state, targetPid, 1)
-        notifyHandDiscardedByEffect(state, targetPid, 1)
+        notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
         tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
         if (target.hand.length > 0) {
             const next: Extract<DiscardAction, { downToOrLess: number }> = {
@@ -602,7 +646,7 @@ function discardHandDownToOrLess(
     if (discarded.length > 0) {
         log(state, `${target.name}は手札「${discarded.join("、")}」を破棄した。`)
         queueHandReduced(state, targetPid, discardedIds.length)
-        notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
+        notifyHandDiscardedByEffect(state, targetPid, discardedIds, ctx.srcInstanceId)
     }
 }
 
@@ -616,7 +660,10 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
     const target = state.players[targetPid]
     if (action.downTo !== undefined) {
         const n = target.hand.length - action.downTo
-        if (n <= 0) log(state, `${sourceName}：${target.name}の手札は${action.downTo}枚以下のため発動しなかった。`)
+        if (n <= 0) {
+            log(state, `${sourceName}：${target.name}の手札は${action.downTo}枚以下のため発動しなかった。`)
+            recordMoved(state, [])
+        }
         // downTo は ownHandDiscardMod で減らさない（印をつけて入り直す）
         else { const { downTo: _, ...rest } = action; ctx.resolve({ ...rest, count: n, handDiscardModApplied: true }) }
         return
@@ -692,7 +739,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             target.hand = keptIds
             log(state, keptIds.length === 0 ? `${target.name}は手札${discardIds.length}枚をすべて破棄した。` : `${target.name}は手札${discardIds.length}枚を破棄した。`)
             queueHandReduced(state, targetPid, discardIds.length)
-            notifyHandDiscardedByEffect(state, targetPid, discardIds.length)
+            notifyHandDiscardedByEffect(state, targetPid, discardIds, ctx.srcInstanceId)
             for (const id of discardIds) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
             return
         }
@@ -720,7 +767,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, targetPid, 1)
-            notifyHandDiscardedByEffect(state, targetPid, 1)
+            notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             // count が2以上（BS32-053-2「カード2枚を破棄する」）は、残りを手札へ戻した上で
             // もう一度見て選ぶ。手札が count 未満ならある分だけになる。
@@ -756,7 +803,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, targetPid, 1)
-            notifyHandDiscardedByEffect(state, targetPid, 1)
+            notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
             // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             return
@@ -813,7 +860,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             }
             log(state, `${target.name}は手札「${discardedRandom.join("、")}」をランダムに破棄した。`)
             queueHandReduced(state, targetPid, discardedIds.length)
-            notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
+            notifyHandDiscardedByEffect(state, targetPid, discardedIds, ctx.srcInstanceId)
             return
         }
         // chooserIsSource：効果文が「自分は相手の**手札すべてを見て**、その中の◯◯カード1枚を破棄する」。
@@ -863,7 +910,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             recordMoved(state, discardedIds)
             if (discardedIds.length > 0) {
                 queueHandReduced(state, targetPid, discardedIds.length)
-                notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
+                notifyHandDiscardedByEffect(state, targetPid, discardedIds, ctx.srcInstanceId)
             }
             return
         }
@@ -934,7 +981,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             `${target.name}は手札「${discarded.join("、")}」を破棄した。`,
         )
         queueHandReduced(state, targetPid, discardedIds.length)
-        notifyHandDiscardedByEffect(state, targetPid, discardedIds.length)
+        notifyHandDiscardedByEffect(state, targetPid, discardedIds, ctx.srcInstanceId)
         return
 }
 
@@ -968,7 +1015,7 @@ const randomOpponentHandMagicDiscardHandler: ActionHandler<"randomOpponentHandMa
         target.trashCards.push(cardId)
         log(state, `${sourceName}：${target.name}の手札から内容を見ないで選んだ「${getCard(cardId).name}」はマジックカードだったため破棄した。`)
         queueHandReduced(state, opp, 1)
-        notifyHandDiscardedByEffect(state, opp, 1)
+        notifyHandDiscardedByEffect(state, opp, [cardId], ctx.srcInstanceId)
         // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
         tryFreeSummonOnHandDiscard(state, opp, cardId, srcType, owner)
     } else {
@@ -1012,14 +1059,14 @@ const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> =
             ownerPlayer.hand.splice(ownerIdx, 1)
             ownerPlayer.trashCards.push(ownerCardId)
             queueHandReduced(state, owner, 1)
-            notifyHandDiscardedByEffect(state, owner, 1)
+            notifyHandDiscardedByEffect(state, owner, [ownerCardId], ctx.srcInstanceId)
             log(state, `${ownerPlayer.name}は手札「${getCard(ownerCardId).name}」を破棄した。`)
         }
         if (oppIdx !== undefined && oppCardId !== undefined) {
             oppPlayer.hand.splice(oppIdx, 1)
             oppPlayer.trashCards.push(oppCardId)
             queueHandReduced(state, opp, 1)
-            notifyHandDiscardedByEffect(state, opp, 1)
+            notifyHandDiscardedByEffect(state, opp, [oppCardId], ctx.srcInstanceId)
             log(state, `${oppPlayer.name}は手札「${getCard(oppCardId).name}」を破棄した。`)
         }
         if (ownerCardId === undefined && oppCardId === undefined) {

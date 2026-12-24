@@ -1,4 +1,5 @@
 // リセット・試写・メイン同期エントリポイント
+import { keywordSourceName } from "./keywordSource"
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
@@ -1228,7 +1229,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 if (!kw || PASSIVE_KEYWORDS.has(kw) || kw === "kyoshu") continue
                 const myName = view.players[view.you].name
                 const actorIsMine = myName ? line.includes(myName) : view.turnPlayer === view.you
-                const srcName = line.split(/[：:の]/)[0]?.replace(/【[^】]+】/g, "").trim() || KEYWORDS[kw].label
+                const srcName = keywordSourceName(line, [view.players.p1.name, view.players.p2.name]) || KEYWORDS[kw].label
                 queue.push({
                     badge: KEYWORDS[kw].label,
                     label: srcName,

@@ -99,6 +99,7 @@ function selectAuditCards(): AuditCardRow[] {
         if (effs.some((e) => e["kind"] === "castRestriction")) add(c, "castRestriction", 15)
         if (effs.some((e) => e["kind"] === "summonExtraDiscard")) add(c, "summonExtraDiscard", 15)
         if (effs.some((e) => e["kind"] === "summonNeedsCost")) add(c, "summonNeedsCost", 15)
+        if (effs.some((e) => e["kind"] === "accelNeedsCost")) add(c, "accelNeedsCost", 15)
         if (c.type === "ultimate") add(c, "ultimate", 20)
         if ((c.family ?? []).includes("呪鬼")) add(c, "juki", 10)
         add(c, `type:${c.type}`, 25)

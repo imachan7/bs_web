@@ -23,6 +23,7 @@ import {
 import { handBurstEffectDenial } from "../handBurstEffect"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
+import { isChangeEntry } from "./targetFilter"
 import { kourinCheck } from "./kourin"
 import { oppReservePayAllowance } from "./oppReservePay"
 import { minCostWithSummonPrelude, summonPreludeSpecs } from "./summonPrelude"
@@ -34,6 +35,7 @@ import {
     magicUseTiming,
 } from "../magicTiming"
 import {
+    accelNeedsCostDenial,
     accelOf,
     battlers,
     canAltSummonFromHand,
@@ -464,12 +466,12 @@ export function handUsageOptions(
     // 3. 手札から使う効果（kind:"handActivated"。印刷アクセル＋handAccelGrant 付与分＋ミーアバット等）
     const nonAccelAbilities = zoneSpiritEffectsDisabled(board, cardId)
         ? []
-        : m.effects.filter((e) => e.kind === "handActivated" && !("pay" in e.cost))
+        : m.effects.filter((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)))
     const handAbilities = [...accelOf(board, pid, cardId, "hand"), ...nonAccelAbilities]
     for (const handAbility of handAbilities) {
         if (handAbility.kind !== "handActivated") continue
         const banDenial = handCardBanned(board, pid, cardId)
-        const accelDenial = "pay" in handAbility.cost ? handAccelUseDenial(board, pid, m, "hand") : null
+        const accelDenial = "pay" in handAbility.cost && !isChangeEntry(handAbility) ? handAccelUseDenial(board, pid, m, "hand") : null
         const phaseDenial =
             handAbility.phase !== undefined && board.phase !== handAbility.phase
                 ? "このステップでは使用できません"
@@ -485,7 +487,7 @@ export function handUsageOptions(
         const serverDenial =
             board.handUseDenials?.[handUseDenialKey("hand", handIndex, { kind: "handAbility", effectId: handAbility.id })] ?? null
         const denial = pendingDenial ?? banDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial ?? serverDenial
-        const label = "pay" in handAbility.cost ? "アクセルを使う" : "効果を使う"
+        const label = isChangeEntry(handAbility) ? "チェンジ" : "pay" in handAbility.cost ? "アクセルを使う" : "効果を使う"
         if ("pay" in handAbility.cost) {
             const abilityCost = handAbilityEffectiveCost(
                 board,
@@ -495,13 +497,15 @@ export function handUsageOptions(
                 m,
                 "hand",
             )
-            const usable = denial === null && reserve >= abilityCost
-            const usableField = denial === null && !usable && reserve + fieldCores >= abilityCost
+            const costDenial = !isChangeEntry(handAbility) ? accelNeedsCostDenial(m, abilityCost) : null
+            const finalDenial = denial ?? costDenial
+            const usable = finalDenial === null && reserve >= abilityCost
+            const usableField = finalDenial === null && !usable && reserve + fieldCores >= abilityCost
             options.push({
                 kind: "handAbility",
                 effectId: handAbility.id,
                 label,
-                denial,
+                denial: finalDenial,
                 usable,
                 usableField,
                 cost: abilityCost,
@@ -691,13 +695,14 @@ export function trashAccelOptions(
             m,
             "trash",
         )
-        const usable = denial === null && reserve >= abilityCost
-        const usableField = denial === null && !usable && reserve + fieldCores >= abilityCost
+        const finalDenial = denial ?? accelNeedsCostDenial(m, abilityCost)
+        const usable = finalDenial === null && reserve >= abilityCost
+        const usableField = finalDenial === null && !usable && reserve + fieldCores >= abilityCost
         options.push({
             kind: "handAbility",
             effectId: handAbility.id,
             label: "アクセルを使う",
-            denial,
+            denial: finalDenial,
             usable,
             usableField,
             cost: abilityCost,

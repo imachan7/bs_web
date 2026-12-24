@@ -19,6 +19,7 @@ import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
 import { isZoneCardsChoice, OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, zoneCardsForChoice, type ChoiceFilterUi } from "./ui/choiceList"
+import { renderKeepZonePick } from "./ui/keepZonePick"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
@@ -1006,6 +1007,9 @@ export function render(view: GameView, ui: UiState): void {
         renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.orderPick, master)
         appendInlineSkip()
         show("choice-options", true)
+    } else if (myPendingChoice?.keepZonePick) {
+        // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札（裏向き）・手元を選ぶ
+        show("choice-options", renderKeepZonePick(choiceOptionsEl, myPendingChoice.keepZonePick, view, master))
     } else if (myPendingChoice?.distributeCores) {
         renderCoreAllocSheet(myPendingChoice, ui.coreAlloc ?? {}, ui.coreAllocOpen || window.innerWidth > 768, choiceOptionsEl)
         show("choice-options", true)
@@ -1817,7 +1821,7 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
 // 同時誘発の解決順・カード選択の札：左にカードの絵、右にカード名（太字）とその効果の文
 function appendTriggerOrderCard(
     b: HTMLButtonElement,
-    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: "hand" | "trash" | "tegamoto" | "field" },
+    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: keyof typeof OPTION_CARD_ZONE_LABELS },
     you: PlayerId,
 ): void {
     const card = master(src.cardId)
