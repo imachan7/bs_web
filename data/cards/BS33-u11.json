@@ -99,6 +99,7 @@
           }
         },
         "to": "summoned",
+        "summonFrom": "hand",
         "optional": true
       },
       {
