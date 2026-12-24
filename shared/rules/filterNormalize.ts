@@ -74,6 +74,7 @@ export function normalizeFilterForPay(
         costNotSameAsSelf,
         costSameAsOwn,
         maxCostAsSelf,
+        maxCostAsSelfIgnoringBraves,
         lowerCostThanSelf,
         maxLv1BpOfSelf,
         sameIceWallColorAs,
@@ -108,6 +109,10 @@ export function normalizeFilterForPay(
     if (maxCostAsSelf) {
         if (!self) return SELF_REQUIRED
         resolved.cost = { max: Math.max(...instAllCosts(self)) }
+    }
+    if (maxCostAsSelfIgnoringBraves) {
+        if (!self) return SELF_REQUIRED
+        resolved.costIgnoringBraves = { max: Math.max(...instAllCosts(self)) }
     }
     if (lowerCostThanSelf) {
         if (!self) return SELF_REQUIRED
