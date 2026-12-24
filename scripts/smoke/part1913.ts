@@ -379,13 +379,15 @@ console.log("=== 8. BS42-094（e1 神銃ブレイヴ無償召喚→そのコス�
 
 console.log("=== 9. BS42-CP03（e1 煌封印 / e2 破壊されず条件無視 / e4 輝石奥義・地） ===")
 {
-    const s = game("cp03-e1-e2")
+    const s = game("cp03-e1-e2", "attack", true)
     const host = put(s, "p1", CP03, coresForLv(CP03, 1))
     s.players.p1.hand = [C070]
     openOwnFlash(s)
-    assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId }) === null, "CP03-e2: 条件を無視して煌臨できる（070は青コスト5以上が対象だがCP03はコスト6青）")
+    assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId }) === null, "CP03-e3: 条件を無視して煌臨できる（070は青コスト5以上が対象だがCP03はコスト6青）")
+    assert(s.pendingChoice?.options?.includes("ライフに置く") === true, "CP03-e1: 【煌封印】でソウルコアの置き先を聞かれる")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "ライフに置く" }) === null, "ライフを選ぶ")
     assert(host.cardId === C070, "重なった")
-    assert(s.players.p1.soulCore.zone === "life" || s.players.p1.soulCore.zone === "trash", "CP03-e1: ソウルコアはライフかトラッシュへ（非対話はどちらか）")
+    assert(s.players.p1.soulCore.zone === "life" && s.players.p1.life === 6, "CP03-e1: ソウルコアをライフに置いてライフ+1")
 
     const s2 = game("cp03-e2-destroy", "main")
     const sp = put(s2, "p1", CP03, coresForLv(CP03, 1))
