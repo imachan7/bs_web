@@ -1312,25 +1312,11 @@ export type EffectDefContinuous =
           combinedOnly?: true // 合体スピリットの『合体アタック時』だけ（【合体時】『アタック時』は入らない）。BS27-028
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
-    | {
+    | ({
           id: string
           kind: "magicRestriction"
           levels: number[] | null
           whileCombined?: WhileCombined
-          restriction:
-              | "oncePerTurnAll" // お互い、ターンに1回しかマジックの効果を使用できない
-              | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
-              | "noReductionOpponent" // 相手は、マジック使用時に軽減シンボルによるコスト軽減ができない
-              | "noReductionOpponentNexus" // 相手は、ネクサス配置時に軽減シンボルによるコスト軽減ができない
-              | "colorLockOpponent" // 相手は、自分（使用者）のフィールドのシンボルと同じ色を含まないマジックカードを使用できない
-              | "reserveOnlyOpponent" // 相手は、マジックのコストをすべてリザーブから支払わなければならない
-              | "noFreeCastOpponent" // 相手は、マジックの無償化を適用できない
-              | "costLimitAll" // お互い、maxCost以下のコストのマジックの効果を使用できない
-              | "noFlashAll" // お互い、マジックカードのフラッシュ効果を使用できない
-              | "trashColorLockOpponent" // 相手は、その相手自身のトラッシュにあるマジックカードと同じ色を含むマジックカードを使用できない
-              | "noFlashOpponent" // 相手は、マジックカードのフラッシュ効果を使用できない
-              | "noSpiritCoresOpponent" // 相手は、マジックのコストを支払うときスピリット上のコアでは支払えない
-              | "colorBanAll" // お互い、colors のいずれかの色のマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
           maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
           colorExclude?: Color // restriction:"colorBanAll"専用：この色を含まないマジックを使用できなくする（F24・BS35-065-2）
@@ -1342,7 +1328,28 @@ export type EffectDefContinuous =
           requireOwnFamily?: FamilyFilter // 指定時、持ち主のフィールドにこの系統を持つスピリットがいる間のみ有効（アルティメットは「スピリット」に数えない）
           phase?: Phase
           turn?: "own" | "opponent" // 指定時、持ち主がturnPlayerのとき(own)／でないとき(opponent)のみ有効
-      }
+      } & (
+          | {
+                restriction: "oncePerTurnAll" // お互い、ターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：手札耐性では防げない Q12118）
+                alsoAccel: boolean // true＝マジックと【アクセル】を合わせてターンに1回（BSC30-005）／false＝マジックだけ（BS03-079・BS04-074・BS11-045）
+            }
+          | {
+                restriction:
+                    | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
+                    | "noReductionOpponent" // 相手は、マジック使用時に軽減シンボルによるコスト軽減ができない
+                    | "noReductionOpponentNexus" // 相手は、ネクサス配置時に軽減シンボルによるコスト軽減ができない
+                    | "colorLockOpponent" // 相手は、自分（使用者）のフィールドのシンボルと同じ色を含まないマジックカードを使用できない
+                    | "reserveOnlyOpponent" // 相手は、マジックのコストをすべてリザーブから支払わなければならない
+                    | "noFreeCastOpponent" // 相手は、マジックの無償化を適用できない
+                    | "costLimitAll" // お互い、maxCost以下のコストのマジックの効果を使用できない
+                    | "noFlashAll" // お互い、マジックカードのフラッシュ効果を使用できない
+                    | "trashColorLockOpponent" // 相手は、その相手自身のトラッシュにあるマジックカードと同じ色を含むマジックカードを使用できない
+                    | "noFlashOpponent" // 相手は、マジックカードのフラッシュ効果を使用できない
+                    | "noSpiritCoresOpponent" // 相手は、マジックのコストを支払うときスピリット上のコアでは支払えない
+                    | "colorBanAll" // お互い、colors のいずれかの色のマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
+                alsoAccel?: never
+            }
+      ))
     | {
           id: string
           kind: "magicRepeatGrant" // 持ち主が使用したマジックの効果を解決後にもう1度だけ発揮する

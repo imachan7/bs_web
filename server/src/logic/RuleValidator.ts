@@ -60,6 +60,7 @@ import {
     hasMagicCostLock,
     hasMagicColorBan,
     hasMagicRestriction,
+    oncePerTurnMagicLimitReached,
     magicSurcharge,
     optionalSummonCosts,
     ownFieldSymbolColors,
@@ -805,8 +806,8 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     const banKind = magicUseBanKind(state, pid, card.colors, card.cost, fromHand)
     if (banKind === "color") return "効果により、この色のマジックは使用できません"
     if (banKind === "cost") return "効果により、このマジックは使用できません"
-    // フィールドに発生源があれば、お互いターンに1回しかマジックの効果を使用できない
-    if (hasMagicRestriction(state, pid, "oncePerTurnAll", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
+    // フィールドに発生源があれば、お互いターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：Q12118）
+    if (oncePerTurnMagicLimitReached(state, pid, "magic")) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
     }
     // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）

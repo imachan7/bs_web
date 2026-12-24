@@ -2749,6 +2749,7 @@
     "id": "BS11-045-e1",
     "kind": "magicRestriction",
     "restriction": "oncePerTurnAll",
+    "alsoAccel": false,
     "levels": [
      1,
      2
