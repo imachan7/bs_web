@@ -143,9 +143,9 @@ export interface CardInstance {
     lentImajinHostId?: string // 上の借り先ホストの instanceId
     teamsAsContinuous?: string[] // 継続的な「チーム：◯◯としても扱う」上書き。refreshLevelAsOverridesが毎回再計算する（grantTeams。BS28-038）
     symbolsForSummonReduction?: { symbols: Color[]; pick?: CardPick } | { designatedCount: number; pick: CardPick } // 「召喚の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル）。pick があるときは召喚中のカードが pick に合うときだけ固定し（BS30-068-1）、pick が無いときは従来どおりスピリットカードの召喚でのみ読む
-    symbolsOverrideContinuous?: Color[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）
+    symbolsOverrideContinuous?: (Color | { anyOf: Color[] })[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"。{ anyOf } は1つのシンボルで複数色のどれとしても扱う形の写し：BS34-039 × P17-06）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）
     symbolsZeroContinuous?: true // 継続的な「シンボルは0になる」上書き（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。refreshLevelAsOverrides が毎回再計算し、symbolsOf と braveCompositeOf が読む
-    symbolsAddedContinuous?: Color[] // 継続的な「シンボルを追加する」（kind:"symbolAddGrant"。BS12初出）。symbolsOverrideContinuousと異なり**加算**で、固定値が有る個体でも固定値+追加分になる。instanceSymbolCount / countSymbols の両方がこの配列の長さぶんを加算する
+    symbolsAddedContinuous?: (Color | { anyOf: Color[] })[] // 継続的な「シンボルを追加する」（kind:"symbolAddGrant"。BS12初出。{ anyOf } は1つのシンボルで複数色のどれとしても扱う形：P17-06）。symbolsOverrideContinuousと異なり**加算**で、固定値が有る個体でも固定値+追加分になる。instanceSymbolCount / countSymbols の両方がこの配列の長さぶんを加算する
     alsoCostsWhenDestroyed?: number[] // 「破壊されたとき、このコストとしても扱う」値（kind:"alsoCostGrant" の whenDestroyedOnly。【不死】の引き金コスト判定だけが読む。BS11-064 闇の聖剣Lv1）
     alsoCostsContinuous?: number[] // 継続付与された「このコストとしても扱う」値（kind:"alsoCostGrant"。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、instHasCost / instMatchesCostFilter が参照する。道化師クラン）
     lentChoiceFamily?: string // 貸与（lendSelfThisTurn 相当）の際にプレイヤーが選んだ系統。仮想発生源にのみ載り、kind:"familyGrant" の familyFromChoice が読む（音鳥クルーク）
@@ -158,7 +158,7 @@ export interface CardInstance {
     // kind:"battleWon" の winnerIsLentBuffTarget が読む。効果文が「**そのスピリットが**、BPを比べ〜したとき」と
     // 前の文を指しているカード用（BS07ニードルショット）。GameState.lastBpBuffTargetId 経由で受け取る
     kyoshuUsed?: { turn: number; count: number; byKeyword?: Partial<Record<"kyoshu" | "daikyoshu", number>> } // 【強襲】/【大強襲】をこのターン何回使ったか（turnがstate.turnと一致する間だけ有効。count は【強襲】、byKeyword は【大強襲】などキーワード別に数える。BS07・BS41）
-    timedSymbolsAdded?: SymbolMark[] // このターンの間の色・究極指定の追加シンボル（timedExtraSymbols と同じく写し。symbolAdd.color）
+    timedSymbolsAdded?: (SymbolMark | { anyOf: Color[] })[] // このターンの間の色・究極・複数色({ anyOf })指定の追加シンボル（timedExtraSymbols と同じく写し。symbolAdd.color）
     timedExtraSymbols?: number // このターンの間の追加シンボル数（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     lifeDealtGuardedThisTurn?: Record<string, Partial<Record<PlayerId, number>>> // lifeGuard per:"sourceWhileActive" 用。キー＝その lifeGuard を持つ効果の id。ターン終了で消える
     lifeDealtThisTurn?: Partial<Record<PlayerId, number>> // このターンにこのスピリットがライフを減らした量。減らされた側のプレイヤーごとの累計（アタック・効果・コストの合算。SD06-010 / BS15共通器はプレイヤーごとに数える）

@@ -152,7 +152,7 @@ console.log("=== 2. F7 PB16-D03-e1：「ノア・フルール」が【オンス�
 
 console.log("=== 3. F8 PB16-D04：シンボル固定（e1 クリスマスパーティ黄2／e2 場が自身と「レイ・オーバ」1体だけの間は黄3） ===")
 {
-    const symbolColors = (s: GameState, inst: ReturnType<typeof createInstance>): string[] => inst.symbolsOverrideContinuous ?? []
+    const symbolColors = (s: GameState, inst: ReturnType<typeof createInstance>) => inst.symbolsOverrideContinuous ?? []
     const s = game("f8-ok")
     s.phase = "attack"
     s.turnPlayer = "p1"

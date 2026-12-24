@@ -771,13 +771,18 @@ function checkFilterAxes(
             // filter.kinds で重ねる先を決める書き方はやめた（onto が正）
             const filter = obj["filter"] as Record<string, unknown> | undefined
             const window_ = obj["window"] as Record<string, unknown> | undefined
+            const windowOk =
+                !!window_ &&
+                (window_["timing"] === "main"
+                    ? window_["phase"] === "main" && window_["turn"] === "own"
+                    : typeof window_["phase"] === "string" &&
+                      ["own", "opponent", "both"].includes(String(window_["turn"])) &&
+                      ["flash", "stepStart"].includes(String(window_["timing"])))
             const bad =
                 !["trash", "exclude"].includes(String(obj["soul"])) ||
                 !["spirit", "ultimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
-                !window_ || typeof window_["phase"] !== "string" ||
-                !["own", "opponent", "both"].includes(String(window_["turn"])) ||
-                !["flash", "stepStart"].includes(String(window_["timing"]))
+                !windowOk
             if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window の形が不正（全部必須。filter.kinds は書かない。KOURIN.md §4.5）`)
         }
         if (obj["kind"] === "kourinOntoGrant") {
@@ -894,7 +899,8 @@ function checkFilterAxes(
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
-                        !["trash", "hand", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        (dest["to"] === "deckBottom" && dest["order"] !== "choose") ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
                 } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
@@ -2378,7 +2384,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06"])
 const AWAITING_MIGRATION = new Set<string>([])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）

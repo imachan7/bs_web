@@ -6001,6 +6001,41 @@ const SCENES = [
       c.notes.push(`EXドライブ確認表示 OK: ${prompt}`)
     },
   },
+  // P17 u04（P17-06）：メインステップ《煌臨》の対象選択＋6色シンボル表示
+  {
+    id: "p17MainKourin",
+    name: "45a P17-06 創造神ロロ（メインステップ《煌臨》）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["P17-06", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS40-004", cores: 2 },
+            { cardId: "P17-06", cores: 1 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#hand .card[data-card-id="P17-06"].usable')
+      await clickSel(c.A, '#hand .card[data-card-id="P17-06"]')
+      await press(c.A, "煌臨")
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS40-004"].targetable')
+      await find(c.A, "煌臨をやめる")
+      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
+      if (targetables !== 1) throw new Error(`探索者1体だけが対象になるはず（実際: ${targetables}体）`)
+      c.notes.push(`メインステップ《煌臨》対象選択 OK（候補${targetables}体）`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく
