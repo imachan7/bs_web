@@ -422,7 +422,7 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
-        spiritCoreToVoidTollIndex?: number // 疲労でなくスピリットのコアをボイドへ（blockCost spiritCoreToVoid。BS43-X02）。blockSpiritCoreToVoidTolls の何個目の支払いか
+        spiritCoreMoveTollIndex?: number // 疲労でなくスピリットのコアをボイド／トラッシュへ（blockCost spiritCoreToVoid・spiritCoreToTrash）。blockSpiritCoreMoveTolls の何個目の支払いか
     }
     coreCapSoulPick?: {
         // 継続効果 coreCap（【虚空域】BS43-X02）で上限を超えたスピリットに[ソウルコア]が乗っているとき、

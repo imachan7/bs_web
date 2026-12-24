@@ -393,6 +393,7 @@ export function hasMagicBanAll(board: Board, usingPid: PlayerId, useKind: "magic
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "magicRestriction" || effect.restriction !== "banAll") continue
                 if (useKind === "accel" && !effect.alsoAccel) continue
+                if (useKind === "magic" && effect.accelOnly) continue
                 if (effect.lentOnly && !isVirtualSource(source)) continue
                 if (effect.opponentOnly && usingPid === ownerPid) continue
                 if (handIgnoresBan(board, usingPid, true, ownerPid, card(source.cardId).type)) continue
