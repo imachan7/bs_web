@@ -3303,6 +3303,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `TimedContent`（型）：期間つき継続効果（timedEffect）の内容。bp の amountCounter は、全体ルールでは計算のたびに数え直す（ダークパワーの Q&A）。
 
+## server/src/types/usedMagicDest.ts
+
+- `UsedMagicDestAction`（型）：F16（BS32-039-1・X05-2・BS38-X01・BS43-049・074）：直前に使用したマジック／【アクセル】カードの行き先を手元または無償召喚へ変える
+
 ## public/src/aiWorker/coverageRecorder.ts
 
 - `startCoverageIfRequested`（fn）：Worker 用の coverageRecorder の差し替え。カバレッジはテストのときだけ取るので、ブラウザでは何もしない

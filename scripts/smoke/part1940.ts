@@ -34,6 +34,9 @@ const ULTIMATE = "BS40-XX02" // 邪神皇デスピアズ・ゾーク（アルテ
 const CHANGE_CARD = "SD42-004" // ディケイドクウガ（赤・【チェンジ】持ち）
 const FREE_ACCEL_TRASH = "BS42-026" // トラッシュの紫アクセルをコストを支払わず発揮するスピリット
 const GREEN_KOURIN_COST5 = "BS41-035" // 緑・《煌臨：コスト5以上》（色・系統不問）
+const YELLOW_KOURIN_COST8 = "BS41-059" // 黄/白・コスト8・《煌臨：白/黄＆コスト5以上》（077の合体条件コスト6以上を満たす）
+const DISCARD_NEXUS = "BS38-065" // 自分の手札が効果で破棄されたときコア+1する青ネクサス
+const DISCARD_FREE_SUMMON = "BS36-056" // 自分の効果で手札から破棄されたとき無償召喚できるスピリット
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -190,7 +193,9 @@ console.log("=== 2. BS43-025 百刀衆ウマノオウ ===")
     const err2 = handleAction(s, "p1", { type: "resolveChoice", option: "殻人" })
     assert(err2 === null, `系統「殻人」を選んで再開できる（${err2 ?? "ok"}）`)
     while (s.pendingChoice !== null && s.pendingChoice.kind === "target") {
-        handleAction(s, "p1", { type: "resolveChoice", instanceId: s.pendingChoice.candidates[0] })
+        const cand = s.pendingChoice.candidates[0]
+        assert(cand !== undefined, "回復対象の候補がある")
+        handleAction(s, "p1", { type: "resolveChoice", instanceId: cand! })
     }
     assert(s.pendingChoice === null, "選択待ちが解消された")
     assert(!k1.isRested && !k2.isRested, "指定系統「殻人」の2体が回復した")
@@ -217,7 +222,9 @@ console.log("=== 3. BS43-049 不思議王国キングユニコーン ===")
     handleAction(s, "p1", { type: "resolveChoice", option: "召喚する" })
     // 対話モードでは召喚時のコア配置選択が入る場合がある
     while (s.pendingChoice !== null && s.pendingChoice.kind === "option") {
-        handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0] })
+        const opt = s.pendingChoice.options?.[0]
+        assert(opt !== undefined, "召喚時の選択肢がある")
+        handleAction(s, "p1", { type: "resolveChoice", option: opt! })
     }
     assert(s.pendingChoice === null, "召喚選択後に解決完了")
     assert(!s.players.p1.tegamoto.includes(C049), "手元に置かれていない")
@@ -300,7 +307,9 @@ console.log("=== 4. BS43-056 不思議王国モックタートル ===")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "1回目062の疲労対象選択")
     handleAction(s, "p1", { type: "resolveChoice", instanceId: opp1.instanceId })
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "option", "056の再発揮確認が出る（1回目）")
-    handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![0] })
+    const repOpt1 = s.pendingChoice!.options?.[0]
+    assert(repOpt1 !== undefined, "再発揮の選択肢がある（1回目）")
+    handleAction(s, "p1", { type: "resolveChoice", option: repOpt1! })
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "1回目再発揮の疲労対象選択")
     handleAction(s, "p1", { type: "resolveChoice", instanceId: opp2.instanceId })
     assert(s.pendingChoice === null, "1回目再発揮が完了")
@@ -312,7 +321,9 @@ console.log("=== 4. BS43-056 不思議王国モックタートル ===")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "2回目062の疲労対象選択")
     handleAction(s, "p1", { type: "resolveChoice", instanceId: opp3.instanceId })
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "option", "同じアタック中でも2回目の再発揮確認が出る")
-    handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![0] })
+    const repOpt2 = s.pendingChoice!.options?.[0]
+    assert(repOpt2 !== undefined, "再発揮の選択肢がある（2回目）")
+    handleAction(s, "p1", { type: "resolveChoice", option: repOpt2! })
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "2回目再発揮の疲労対象選択")
     handleAction(s, "p1", { type: "resolveChoice", instanceId: opp4.instanceId })
     assert(s.pendingChoice === null, "2回目再発揮が完了")
@@ -396,19 +407,29 @@ console.log("=== 6. BS43-068 龍皇海賊団 大砲のシロバンニ ===")
     assert(err === null, `メインステップで068のアクセルを使用できる（${err ?? "ok"}）`)
     // 手札の青ネクサス配置選択（＋配置時のコア選択があれば解決）
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "card", "手札の青ネクサス選択待ち")
-    handleAction(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice!.cardIndices![0] })
+    const handCardIdx = s.pendingChoice!.cardIndices?.[0]
+    assert(handCardIdx !== undefined, "手札の青ネクサス候補がある")
+    handleAction(s, "p1", { type: "resolveChoice", cardIndex: handCardIdx! })
     while (s.pendingChoice !== null && s.pendingChoice.kind === "option") {
-        handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0] })
+        const opt = s.pendingChoice.options?.[0]
+        assert(opt !== undefined, "配置時の選択肢がある")
+        handleAction(s, "p1", { type: "resolveChoice", option: opt! })
     }
     // トラッシュの青ネクサス配置選択（＋配置時のコア選択があれば解決）
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "card", "トラッシュの青ネクサス選択待ち")
-    handleAction(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice!.cardIndices![0] })
+    const trashCardIdx = s.pendingChoice!.cardIndices?.[0]
+    assert(trashCardIdx !== undefined, "トラッシュの青ネクサス候補がある")
+    handleAction(s, "p1", { type: "resolveChoice", cardIndex: trashCardIdx! })
     while (s.pendingChoice !== null && s.pendingChoice.kind === "option") {
-        handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0] })
+        const opt = s.pendingChoice.options?.[0]
+        assert(opt !== undefined, "配置時の選択肢がある")
+        handleAction(s, "p1", { type: "resolveChoice", option: opt! })
     }
     // コスト7以下を2体破壊
     while (s.pendingChoice !== null && s.pendingChoice.kind === "target") {
-        handleAction(s, "p1", { type: "resolveChoice", instanceId: s.pendingChoice.candidates[0] })
+        const cand = s.pendingChoice.candidates[0]
+        assert(cand !== undefined, "破壊対象の候補がある")
+        handleAction(s, "p1", { type: "resolveChoice", instanceId: cand! })
     }
     assert(s.pendingChoice === null, "選択待ち解消")
     assert(s.players.p1.field.nexuses.length === 2, "青ネクサスが2つ配置された")
@@ -488,13 +509,49 @@ console.log("=== 7. BS43-074 死骸銃ドラグヘッド ===")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "card", "破棄する手札1枚を選ぶ待ちになる")
     handleAction(s, "p1", { type: "resolveChoice", cardIndex: 1 }) // BLUE_NEXUS を破棄
     while (s.pendingChoice !== null && s.pendingChoice.kind === "option") {
-        handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0] })
+        const opt = s.pendingChoice.options?.[0]
+        assert(opt !== undefined, "召喚時の選択肢がある")
+        handleAction(s, "p1", { type: "resolveChoice", option: opt! })
     }
     assert(s.pendingChoice === null, "選択待ち解消")
     assert(s.players.p1.trashCards.includes(BLUE_NEXUS), "選んだ手札1枚が破棄された")
     assert(s.players.p1.hand.length === 1 && s.players.p1.hand[0] === VANILLA, "もう1枚は手札に残る")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === C074), "074がスピリット状態で無償召喚された")
     assert(!s.players.p1.tegamoto.includes(C074), "手元には置かれない")
+}
+{
+    // 7-d: 手札破棄が「手札が効果で破棄されたとき」の誘発（BS38-065・BS36-056）を通り、
+    // 破棄誘発の選択待ちを挟んでも続きの074召喚が抜けない（対話モード）
+    const s = game("074-discard-trigger-resume", true)
+    const atk = putSpirit(s, "p1", VANILLA, 1)
+    const nex = putNexus(s, "p1", DISCARD_NEXUS)
+    const nexCoresBefore = nex.cores
+    putSpirit(s, "p2", VANILLA, 3)
+    s.players.p1.hand = [C074, DISCARD_FREE_SUMMON]
+    startAttackFlash(s, atk.instanceId)
+    handleAction(s, "p2", { type: "pass" })
+    handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: handAbilityId(C074) })
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "option", "手札破棄して召喚するかの選択待ち")
+    handleAction(s, "p1", { type: "resolveChoice", option: "手札を破棄して召喚する" })
+    // 手札の残りは BS36-056 の1枚なので即破棄→BS38-065 が発火し、BS36-056 の無償召喚選択待ちで止まる
+    assert(nex.cores === nexCoresBefore + 1, "手札破棄の通知（notifyHandDiscardedByEffect）でBS38-065にコアが1個置かれた")
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "option", "BS36-056の手札破棄時無償召喚の選択待ちで止まる")
+    // BS36-056 の召喚を選ぶ→続きの再開フレームで BS43-074 も無償召喚される（合体先選択が出た場合はスピリット状態で召喚）
+    while (s.pendingChoice !== null) {
+        if (s.pendingChoice.kind === "option") {
+            const opt = s.pendingChoice.options?.[0]
+            assert(opt !== undefined, "破棄誘発・続きの召喚の選択肢がある")
+            handleAction(s, "p1", { type: "resolveChoice", option: opt! })
+        } else if (s.pendingChoice.kind === "target" && s.pendingChoice.optional) {
+            handleAction(s, "p1", { type: "resolveChoice" })
+        } else {
+            break
+        }
+    }
+    assert(s.pendingChoice === null, "選択待ちがすべて解消された")
+    assert(s.players.p1.field.spirits.some((sp) => sp.cardId === DISCARD_FREE_SUMMON), "BS36-056が手札破棄誘発で無償召喚された")
+    assert(s.players.p1.field.spirits.some((sp) => sp.cardId === C074), "破棄誘発の選択待ちを経ても074が無償召喚された")
+    assert(!s.players.p1.tegamoto.includes(C074), "074は手元に置かれていない")
 }
 {
     // 7-b: 手札破棄を断る→手元に置く／他に手札が無い→選択なしで手元に置く
@@ -592,6 +649,20 @@ console.log("=== 8. BS43-077 不思議銃パラソライカ ===")
     const err = handleAction(s, "p1", { type: "kourin", handIndex: 1, targetInstanceId: braveSp.instanceId })
     assert(err === null, `黄の煌臨カードを077に重ねられる（${err ?? "ok"}）`)
     assert(braveSp.cardId === C056, "077に黄の056が煌臨した")
+}
+{
+    // 8-e: 【装填】：077の合体条件（コスト6以上）を満たす黄の《煌臨》カード（BS41-059・コスト8）を重ねると合体する（077-e3）
+    const s = game("077-souten-combine")
+    const braveSp = putSpirit(s, "p1", C077, 2)
+    s.players.p1.soulCore = { zone: "reserve" }
+    s.players.p1.hand = [YELLOW_KOURIN_COST8]
+    startAttackFlash(s, braveSp.instanceId)
+    handleAction(s, "p2", { type: "pass" })
+    const chk = kourinCheck(s, "p1", 0, braveSp.instanceId)
+    assert(typeof chk !== "string", "黄・コスト8のBS41-059が077に煌臨できる")
+    const err = handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: braveSp.instanceId })
+    assert(err === null, `077にBS41-059を煌臨できる（${err ?? "ok"}）`)
+    assert(braveSp.cardId === YELLOW_KOURIN_COST8 && (braveSp.braveRefs?.length ?? 0) === 1, "【装填】（077-e3）により077がBS41-059に合体した")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1940）")

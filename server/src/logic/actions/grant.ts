@@ -11,7 +11,7 @@ import { coreRemovalAllowed } from "../coreGate"
 import { handGainDenial } from "../handGate"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, Color, EffectAction, GameState, PlayerId } from "../../type"
-import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, suspend } from "../GameState"
+import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import {
     bothSidesRedirectKeepPid,
     findSpiritAny,
@@ -35,8 +35,8 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { normalReserveOf, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
-import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex } from "../EffectModules"
-import { queueHandReduced } from "../fieldEventTriggers"
+import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex, tryFreeSummonOnHandDiscard } from "../EffectModules"
+import { notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { recordTargets } from "../record"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { summonDenial } from "../../../../shared/rules/summonGate"
@@ -644,7 +644,7 @@ const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal
 // 手元へ置く（039-1）または無償召喚する（X05-2）。
 // すでに手札や別の領域へ移ったカードは追わない（2026-12-13 決定）。場に置かれるマジックも includeFieldPlaced で拾う（Q5430）
 const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenOption, chosenCardIndex } = ctx
+    const { state, owner, self, sourceName, srcType, chosenOption, chosenCardIndex } = ctx
     if (action.magicUseId === undefined) {
         log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
         return
@@ -673,6 +673,13 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect" }) === null &&
                 availCores >= minCores
             )
+        }
+        // 手札破棄の誘発効果で選択待ちになったあとの再開（BS43-074）：破棄は完了しているため召喚へ進む
+        if (action.summonNow === true && cardHasAccel(card) && !fromField) {
+            if (canSummonInstead()) {
+                summonInstead()
+                return
+            }
         }
         // BS37-X05 ハヌマーリン：手札の【アクセル】を無償使用したとき、手元に置かずにコストを支払わずに召喚できる（任意）。
         // 召喚できない・召喚を断った場合は通常どおり手元に置く
@@ -734,6 +741,19 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                     player.trashCards.push(discarded)
                     queueHandReduced(state, owner, 1)
                     log(state, `${player.name}は手札の${getCard(discarded).name}を破棄し、${card.name}を手元に置かずに召喚する。`)
+                    notifyHandDiscardedByEffect(state, owner, 1)
+                    tryFreeSummonOnHandDiscard(state, owner, discarded, srcType, owner)
+                    if (state.pendingChoice) {
+                        pushSameEffectContinuation(state, [
+                            {
+                                kind: "action",
+                                selfInstanceId: self?.instanceId ?? null,
+                                actorPid: owner,
+                                action: { ...action, summonNow: true, magicUseId: entry.id },
+                            },
+                        ])
+                        return
+                    }
                     summonInstead()
                 }
                 if (action.discardConfirmed === true) {

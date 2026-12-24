@@ -5736,7 +5736,7 @@ const SCENES = [
   // BS43 u12（025）：【アクセル】系統指定（自分の場のスピリットの系統「殻人」が先頭に出る）
   {
     id: "bs43U12DeclareFamily",
-    name: "37f BS43-025 百刀衆ウマノオウ（系統指定の選択）",
+    name: "40a BS43-025 百刀衆ウマノオウ（系統指定の選択）",
     turn: "opp", phase: "attack",
     board: () => ({
       me: base({
@@ -5768,7 +5768,7 @@ const SCENES = [
   // BS43 u12（049）：【アクセル】誕晶神がいるとき「召喚する／手元に置く」を選ぶ場面
   {
     id: "bs43U12SummonInstead",
-    name: "37g BS43-049 不思議王国キングユニコーン（手元に置かず召喚する選択）",
+    name: "40b BS43-049 不思議王国キングユニコーン（手元に置かず召喚する選択）",
     turn: "opp", phase: "attack",
     board: () => ({
       me: base({
@@ -5798,7 +5798,7 @@ const SCENES = [
   // BS43 u12（074）：【アクセル】「手札を破棄して召喚する／手元に置く」を選ぶ場面
   {
     id: "bs43U12DiscardSummon",
-    name: "37h BS43-074 死骸銃ドラグヘッド（手札破棄で召喚する選択）",
+    name: "40c BS43-074 死骸銃ドラグヘッド（手札破棄で召喚する選択）",
     turn: "opp", phase: "attack",
     board: () => ({
       me: base({

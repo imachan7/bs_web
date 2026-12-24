@@ -2,6 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { getAllFamilies, requestChoice } from "../EffectModules"
 import { cardNameIs, instBaseCost, instColors } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -47,17 +48,17 @@ function cardValuesOf(what: DeclareAction["what"], cardId: string): Value[] {
     return [card.cost]
 }
 
-// 系統の自由指定（from/options なし）：自分のスピリットを対象にする効果（refresh 等）なら自分の場のスピリットの系統を、
-// それ以外（SD39-X01【煌転装】等）は自分の全カードに含まれるブレイヴの系統を多い順に先頭へ並べ、
-// 先頭最大8個を leadOptions として渡す（どの場所にあるかは混ぜて数えるため非公開情報は漏れない）
-function orderFamiliesForChoice(state: GameState, pid: PlayerId, all: string[], preferOwnSpirits: boolean): { ordered: string[]; leadOptions: number } {
+// 系統の自由指定（from/options なし）：action.lead の指定に従い、自分の場のスピリットの系統または
+// 自分の全カードに含まれるブレイヴの系統を多い順に先頭へ並べ、先頭最大8個を leadOptions として渡す
+// （ownBraves はどの場所にあるかを混ぜて数えるため非公開情報は漏れない）
+function orderFamiliesForChoice(state: GameState, pid: PlayerId, all: string[], lead: "ownSpirits" | "ownBraves"): { ordered: string[]; leadOptions: number } {
     const p = state.players[pid]
     const counts = new Map<string, number>()
-    if (preferOwnSpirits) {
+    if (lead === "ownSpirits") {
         for (const inst of p.field.spirits) {
             for (const f of getCard(inst.cardId).family) counts.set(f, (counts.get(f) ?? 0) + 1)
         }
-    } else {
+    } else if (lead === "ownBraves") {
         const ownCardIds: string[] = [
             ...p.deck,
             ...p.hand,
@@ -76,6 +77,8 @@ function orderFamiliesForChoice(state: GameState, pid: PlayerId, all: string[], 
             if (card.type !== "brave") continue
             for (const f of card.family) counts.set(f, (counts.get(f) ?? 0) + 1)
         }
+    } else {
+        unknownCondition("declare.lead", lead)
     }
     const leadFamilies = all
         .filter((f) => (counts.get(f) ?? 0) > 0)
@@ -172,7 +175,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
             const what = { color: "色", cardType: "カード種類", family: "系統", name: "カード名", level: "Lv", count: "枚数" }[action.what as string] ?? "コスト"
             const familyOrder =
                 action.what === "family" && !action.from && !action.options
-                    ? orderFamiliesForChoice(state, next, candidates as string[], action.then.type === "refresh")
+                    ? orderFamiliesForChoice(state, next, candidates as string[], action.lead)
                     : null
             requestChoice(
                 state,

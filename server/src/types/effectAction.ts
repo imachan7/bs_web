@@ -38,6 +38,8 @@ export type { KourinByEffectAction, KourinByEffectCardSource, KourinByEffectTarg
 import type { PresentedHandCard } from "./choice"
 import type { IfCond } from "./ifCond"
 import type { AccelAction } from "./effectActionAccel"
+import type { UsedMagicDestAction } from "./usedMagicDest"
+export type { UsedMagicDestAction } from "./usedMagicDest"
 export type { CardPick } from "./cardPick"
 export type { KourinAddHost, KourinOriginAddSource, KourinOriginCount, KourinOriginDest, KourinOriginHost, KourinOriginSource, MoveKourinOriginAction, MoveKourinOriginAddAction, MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 export type { IfCond, StackedOntoInfo } from "./ifCond"
@@ -281,8 +283,7 @@ export type EffectAction =
  // 自動選択は従来どおり、お互い自分フィールドで最多の色を自動指定する
  | { type: "mutualDestroyChoice"; chosenOwn?: Runtime<string>; chosenOpp?: Runtime<string>; awaiting?: Runtime<"own" | "opponent">; keywordExclude?: Keyword; eachOwn?: true } // keywordExclude＝そのキーワードを持たないスピリットだけが候補（一時付与・継続付与も見る）。destroyAllExceptChosenColorsと同じ二段階choice：発生源の持ち主→相手の順にフィールド（両陣営どちらでも可）から1体を指定し、2体（重複可）をそれぞれ破壊する。進捗はchosenOwn/chosenOpp/awaiting。自動選択は各プレイヤーが相手フィールドの実効BP最大（決定的簡略化）
  | { type: "mutualKeepChoice"; chosenOwn?: Runtime<string>; chosenOpp?: Runtime<string>; awaiting?: Runtime<"own" | "opponent">} // mutualDestroyChoiceの否定版：各自は**自分の**フィールドから1体を指定し、その2体を除く両陣営のスピリットすべてを破壊する。破壊待機中のself自身は候補に含めない。自動選択は各自の実効BP最大（決定的簡略化）
- | { type: "redirectUsedMagic"; to: "tegamoto"; includeFieldPlaced?: true; after?: { kind: "summonInstead"; require: { ownFieldHas: TargetFilter } | { discardHand: 1 } }; magicUseId?: Runtime<string>; summonInsteadOfTegamoto?: Runtime<true>; discardConfirmed?: Runtime<true> } // F16（BS32-039-1・X05-2・BS43-049・074）：直前に使用したマジック／【アクセル】カードの行き先を手元へ変える。after.kind:"summonInstead" は条件（ownFieldHas）またはコスト（discardHand）を満たせば手元に置くかわりにコストを支払わずに召喚できる。summonInsteadOfTegamoto は BS37-X05 の外部無償化による置換
- | { type: "redirectUsedMagic"; to: "summonFree"; includeFieldPlaced?: true; magicUseId?: Runtime<string> } // 直前に使用したカードを手元に置かずにコストを支払わずに召喚する（BS32-X05-2・BS38-X01）
+ | UsedMagicDestAction
  | { type: "magicMirrorRepeat" } // 相手が直前に使用したマジックの効果を自分が使用したものとして解決し直す（対象・コストは無償の再現。GameState.lastMagicCast。相手の使用でなければ不発。[マジックミラー]自身は対象にできない＝連鎖ミラー防止）
  | { type: "magicFreeUseFromHandOrTegamoto"; colorFilter?: Color; familyFilter?: FamilyFilter; handOnly?: true; allowBurstInsteadOfFlash?: true } // 手札/手元(tegamoto)のマジック1枚をコストを支払わずに使用（任意。候補0なら不発）。allowBurstInsteadOfFlash＝フラッシュ＋バースト両持ちのときフラッシュ効果のかわりにバースト効果を発揮できる（BS36-043・Q5914・Q5915）。自動選択は手札→手元の順でコスト最大（決定的簡略化）。paidCost=false で解決するので ownMagicUsed の paidCostOnly は連鎖しない。カード側で optional:true と併用する。anyTegamoto＝手元は使用権の無いカードも候補（Q3417）。familyFilter の配列＝OR。handOnly＝「自分の手札にあるマジックカード」だけが対象で、手元は候補に入らない（BS29-X01）
  | { type: "fireMagicFlashFromTegamoto"; cost: number } // 手元の印刷コストが cost と一致しフラッシュ効果を持つマジック1枚の、最初のフラッシュ効果の action を発生源（合体先アルティメット）の効果として直接解決する（BS29-062-3・N5）。「使用」ではない：カードは手元に残し、コストを支払わず、recordMagicUse・useMagicByEffect・effectMagicUseDenial・applyBunsan を通らない（Q20477〜Q20479）。候補0なら不発。非対話は先頭の候補（全てコスト一致なので決定的）
@@ -344,7 +345,12 @@ export type EffectAction =
  | FireEffectAction
  | { type: "fireSoulDrives"; mode: "eachColor"; excludeNames?: string[]; usedColors?: Runtime<Color[]>; awaitingPick?: Runtime<true>} // 他個体の【ソウルドライブ】節を色重複なし・Lv条件あり・コストとタイミング無視で順次発揮させる（Q19439〜Q19441。usedColors・awaitingPick は再開用）
  | { type: "fireSoulDrives"; mode: "pick"; count: number; includeSelf?: true; nameIs?: string; firedCount?: Runtime<number>; awaitingPick?: Runtime<true>} // 自分のアルティメットが持つ【ソウルドライブ】を count 個まで選んで発揮させる（Lv条件あり・タイミングと[ソウルコア]除外条件は無視。includeSelf＝発生源自身も候補。nameIs＝指定カード名のみ候補（BS39-007）。SD36-X02。Q19764〜Q19768。firedCount・awaitingPick は再開用）
- | { type: "declare"; optional?: true; what: "color" | "family" | "cost" | "level" | "name" | "count" | "cardType"; options?: (string | number)[]; from?: "spirits" | "nexuses"; fromSide?: "opponent"; minSameName?: number; chooser?: "opponent" | "each"; autoFrom?: { ownTrash: CardPick }; then: EffectAction; picked?: Runtime<Partial<Record<PlayerId, string | number>>>}
+ | ({ type: "declare"; optional?: true; fromSide?: "opponent"; minSameName?: number; chooser?: "opponent" | "each"; autoFrom?: { ownTrash: CardPick }; then: EffectAction; picked?: Runtime<Partial<Record<PlayerId, string | number>>> } & (
+     | { what: "family"; from?: never; options?: never; lead: "ownSpirits" | "ownBraves" }
+     | { what: "family"; from: "spirits" | "nexuses"; options?: never; lead?: never }
+     | { what: "family"; options: (string | number)[]; from?: never; lead?: never }
+     | { what: "color" | "cost" | "level" | "name" | "count" | "cardType"; options?: (string | number)[]; from?: "spirits" | "nexuses"; lead?: never }
+ ))
  | ({ type: "if"; cond?: IfCond; then: EffectAction; else?: EffectAction; rensa?: true; rensaSymbolSnapshot?: Runtime<Partial<Record<SymbolMark, number>>> } & ({ oncePerTurn?: never; onceScope?: never } | { oncePerTurn: string; onceScope?: "name" })) // 「〜とき／〜なら」（docs/design/IF_UNIFY.md §5）。oncePerTurn は then の「ターンに1回」の枠名（既定は発生源の個体ごと、onceScope:"name" でプレイヤー・カード名ごと＝BS38-X03-2 のアタック/ブロック共有等。条件を満たさなかった発火では枠を使わない。エントリ全体の oncePerTurn との違い。BS22 X01・X13-01）
  | { type: "takeLast"; pick: CardPick; to: "hand" | "summon"; skipOnSummon?: true } // 直前に動いたカード（record.ts）のうち pick に合う最後の1枚を、まだトラッシュにあれば to へ（「その後、トラッシュにあるそのカード」）
  | { type: "grantKeywordToHandCard"; keyword: Keyword; familyFilter?: FamilyFilter; cardType?: "spirit" | "nexus" | "magic"; all?: true } // 自分の手札の条件一致カード1枚に、このターンの間キーワードを付与（PlayerState.tempHandKeywordGrants。自動選択は手札末尾。付与はcardId単位＝同名重複カードにも効く簡略化）。all＝選択を挟まず条件一致する手札カードすべて
