@@ -1371,21 +1371,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         applyLevelAs(spirit, pid)
                     }
                 } else if (effect.target === "ownSpiritsByKeyword") {
-                    // キーワード判定はカード静的のみ（getCard(s.cardId).effectsにkind"keyword"かつ
-                    // keyword一致のエントリがあるか。レベル・付与は見ない）。
-                    // ラベル系キーワード（【連鎖】等）は効果の見出しの keyword フィールドで判定し、
-                    // 現在Lvで「持つ」（Q774。BS19-096）
-                    // kinds 指定時（BS25-050）は対象にアルティメットも含め、一時付与・継続付与で
-                    // 得たキーワードも「持つ」に含める（確定規則2026-09-25。「元から・付与されたもの」）
+                    // 「持つ」は今の Lv で見る（Q20242「Lv3にならないと【強化】を持たない」・Q22494）。付与されたキーワードも含む（確定規則2026-09-25）
                     const kindList = effect.kinds ?? ["spirit"]
                     const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of subjects) {
                         if (effect.attackerOnly && spirit.instanceId !== state.battle?.attackerInstanceId) continue
                         if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
-                        const hasStaticKeyword =
-                            getCard(spirit.cardId).effects.some((e) => e.kind === "keyword" && e.outsideFieldOnly !== true && e.keyword === effect.keywordFilter) ||
-                            (effect.keywordFilter !== undefined && LABELED_KEYWORDS.has(effect.keywordFilter) && spiritHasLabeledKeyword(state, pid, spirit, effect.keywordFilter))
-                        if (!hasStaticKeyword && !(effect.kinds !== undefined && effect.keywordFilter !== undefined && spiritHasKeyword(state, pid, spirit, effect.keywordFilter))) continue
+                        if (effect.keywordFilter === undefined || !spiritHasKeyword(state, pid, spirit, effect.keywordFilter)) continue
                         applyLevelAs(spirit, pid)
                     }
                 } else if (effect.target === "ownSpiritsByFamily") {
