@@ -35,6 +35,7 @@ import gameRestart from "./gameRestart"
 import mill from "./mill"
 import pay from "./pay"
 import peekHand from "./peekHand"
+import revealHandGroups from "./revealHandGroups"
 import flipDeckTop from "./flipDeckTop"
 import repeatBurst from "./repeatBurst"
 import combinedAttackRepeat from "./combinedAttackRepeat"
@@ -75,6 +76,7 @@ import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
 import kourinHandlers from "../keywords/kourin"
+import beforeOnKourinOpenHandlers from "../keywords/beforeOnKourinOpen"
 import kourinAddHandlers from "../keywords/kourinAdd"
 import kourinByEffectHandlers from "../keywords/kourinByEffect"
 import kourinLeaveSummonHandlers from "../keywords/kourinLeaveSummon"
@@ -122,6 +124,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...mill,
     ...pay,
     ...peekHand,
+    ...revealHandGroups,
     ...flipDeckTop,
     ...repeatBurst,
     ...combinedAttackRepeat,
@@ -161,6 +164,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...forcedBlock,
     ...underCards,
     ...kourinHandlers,
+    ...beforeOnKourinOpenHandlers,
     ...kourinAddHandlers,
     ...kourinByEffectHandlers,
     ...kourinLeaveSummonHandlers,

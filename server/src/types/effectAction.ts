@@ -342,6 +342,7 @@ export type EffectAction =
  // what の値を1つ指定し、then の中の declared を実際の値に置き換えて解決する（DECLARE_UNIFY）。picked は再開用
  | { type: "replayOpponentSummonEffect"; chosenId?: Runtime<string>} // バーストのきっかけになった相手の『召喚時』効果を、自分のスピリット1体（選ぶ）が発揮したものとして解決する（BURST.md §7.4。BS18-081）。条件・任意はエントリごとには見ない
  | { type: "revealHandCard"; pick?: CardPick } // 自分の手札の条件に合う1枚を移さずに相手へ見せ、lastMoved に載せる（pay の cost に置く。選べる札は pay が then の解決できるものに絞る）
+ | { type: "revealHandGroups"; groups: CardPick[]; choosing?: Runtime<true>; chosenIndices?: Runtime<number[]> } // FC1-1
  | { type: "revealOpponentBurst"; then?: EffectAction[] } // 相手のバーストを両者に公開する（セットされたまま。lastMoved に載せるので続きは if { last } と discardOpponentBurst）。peekOpponentBurst は持ち主だけが見る別物。then＝オープンしたカードの色で続きを解決する形（BS29-082）。色は recordScope から読まず、then の中の filter.colorNotInRevealed の印を、開いたカードの色で colorNotIn へ置き換えて運ぶ（設計の原則3）
  | FireEffectAction
  | { type: "fireSoulDrives"; mode: "eachColor"; excludeNames?: string[]; usedColors?: Runtime<Color[]>; awaitingPick?: Runtime<true>} // 他個体の【ソウルドライブ】節を色重複なし・Lv条件あり・コストとタイミング無視で順次発揮させる（Q19439〜Q19441。usedColors・awaitingPick は再開用）

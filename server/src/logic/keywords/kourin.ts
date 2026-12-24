@@ -42,6 +42,7 @@ import { requestChoice } from "../targeting"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
 import { currentRecordScope, recordMoved } from "../record"
 import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./kourinOriginEffect"
+import { runBeforeOnKourinOpen } from "./beforeOnKourinOpen"
 import { resolvePostStackOriginEffects } from "./souten"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
@@ -1066,6 +1067,7 @@ const handlers = {
     resolveKourinTriggers: (ctx, action) => {
         const player = ctx.state.players[ctx.owner]
         const target = findBattler(player, action.instanceId) ?? findNexus(player, action.instanceId)
+        if (target && !action.beforeOpened && runBeforeOnKourinOpen(ctx.state, ctx.owner, target, action.stackedOnto)) return
         if (target) fireTrigger(ctx.state, ctx.owner, target, "onKourin", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.stackedOnto)
     },
     kourinAfterSeparateInternal: (ctx, action) => {

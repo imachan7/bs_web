@@ -6036,6 +6036,51 @@ const SCENES = [
       c.notes.push(`メインステップ《煌臨》対象選択 OK（候補${targetables}体）`)
     },
   },
+  // CB01 u03（FC1-1）：『煌臨時』手札の複数グループから各最大1枚を選んで見せる画面
+  {
+    id: "cb01RevealHandGroups",
+    name: "46a CB01-040 ウルトラマンオーブ エメリウムスラッガー（手札グループ公開選択）",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["CB01-040", "BS40-009", "BS40-009", "CB01-045", "CB01-004"],
+        field: {
+          spirits: [
+            { cardId: "CB01-033", cores: 2 },
+            { cardId: "CB01-004", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "CB01-007", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card", 2000)
+      await waitSel(c.A, '#hand .card[data-card-id="CB01-040"].usable', 2500)
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="CB01-040"]')
+        await press(c.A, "煌臨")
+      } else {
+        await clickSel(c.A, '#hand .card[data-card-id="CB01-040"]')
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB01-033"].targetable', 2500)
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB01-033"].targetable', 2500)
+      await waitSel(c.A, '#hand .card[data-card-id="BS40-009"].targetable', 2500)
+      await clickSel(c.A, '#hand .card[data-card-id="BS40-009"].targetable', 2000)
+      await sleep(300)
+      const selected = c.A.querySelectorAll("#hand .card.choice-selected").length
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (selected !== 1) throw new Error(`セブン1枚が選択中のはず（実際: ${selected}）`)
+      if (targetables !== 2) throw new Error(`選択中セブン1枚＋未選択ゼロ1枚の計2枚が押せるはず（実際: ${targetables}）`)
+      c.notes.push(`FC1-1 手札グループ公開選択 OK（選択中:${selected} / 押せる候補:${targetables}）`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく
