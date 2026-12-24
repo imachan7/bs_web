@@ -834,11 +834,11 @@ function checkFilterAxes(
             if (bad) add(cardId, `${effectId} の immunityGrant の by の形が不正（against:"destroy" は by:"opponent"|"any" 必須、他は書かない。F17）`)
         }
         if (obj["type"] === "timedEffect" && obj["duration"] === "game") {
-            // 「ゲーム中」はプレイヤーへの記録だけ（F33。noFuuinForPid）
+            // 「ゲーム中」はプレイヤーへの記録（F33。noFuuinForPid）と個体への回復不可（P17-EXG03）に対応
             const content = obj["content"]
             const bad = !Array.isArray(content) || content.length === 0 ||
-                !content.every((c) => c && typeof c === "object" && (c as Record<string, unknown>)["type"] === "playerRule")
-            if (bad) add(cardId, `${effectId} の timedEffect duration:"game" の content が playerRule だけではない（F33）`)
+                !content.every((c) => c && typeof c === "object" && ((c as Record<string, unknown>)["type"] === "playerRule" || (c as Record<string, unknown>)["type"] === "cantRefresh"))
+            if (bad) add(cardId, `${effectId} の timedEffect duration:"game" の content が playerRule / cantRefresh だけではない（F33）`)
         }
         if (obj["kind"] === "kourinTargetCostAs") {
             const costAs = obj["costAs"] as Record<string, unknown> | undefined

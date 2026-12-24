@@ -616,6 +616,10 @@ function activatableAbilityOf(
                     : undefined
             if (used !== undefined && used.turn === board.turn && used.count >= e.maxPerTurn) continue
         }
+        // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
+        if (e.oncePerGameByKeyword !== undefined && board.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) {
+            continue
+        }
         // コスト省略時は追加コストなし（BS08帝竜騎サイクル）
         if (e.cost === undefined) return { effectId: e.id, costLabel: "効果を発動" }
         if ("exhaustSelf" in e.cost) {

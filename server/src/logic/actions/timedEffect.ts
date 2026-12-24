@@ -453,6 +453,26 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
 // all:true：個体を選ばず、条件をルールとして置く（判定は shared/rules.ts の cantActByTimedRule）
 function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, opp, self, sourceName, srcType, srcColors } = ctx
+    // 「このゲーム中、このとき〜している相手すべては回復できない」（P17-EXG03・Q18076）：
+    // 後から出た個体には掛けず、解決時点で条件に合う個体にだけ until:"game" の個体記録を付ける（耐性は回復判定時にも見る）
+    if (action.duration === "game" && action.content.every((c) => c.type === "cantRefresh")) {
+        const pid = rulePid(ctx, action.side)
+        const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
+        const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
+        if (settled === null) return
+        for (const s of settled) {
+            recordFrom(ctx, {
+                content: action.content,
+                target: { kind: "instance", instanceId: s.instanceId },
+                until: "game",
+                ownerPid: owner,
+                ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+            })
+            log(state, `${sourceName}：このゲーム中、${getCard(s.cardId).name}は回復できなくなった。`)
+        }
+        return
+    }
     const skipOnly = action.duration === "nextRefresh" && action.content.every((c) => c.type === "cantRefresh")
     const nextOwnStartImmune = action.duration === "nextOwnStart" && action.content.every((c) => c.type === "immune")
     // バトル期間のルールとして置けるのは Lv の置き換えと効果の無効化と BP（ほかの content は期間切れの扱いを確かめていない）。
@@ -1426,13 +1446,13 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
             }
         }
     }
-    // 「ゲーム中」はプレイヤーへの記録（noFuuinForPid）だけ。個体への記録は書けない組み合わせ
-    if (action.duration === "game" && !action.content.every((c) => c.type === "playerRule")) {
+    // 「ゲーム中」はプレイヤーへの記録（noFuuinForPid）と個体への回復不可（P17-EXG03：解決時点で該当する個体だけ）に対応
+    if (action.duration === "game" && !action.content.every((c) => c.type === "playerRule" || c.type === "cantRefresh")) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }
-    // cantRefresh は「このターンの間」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
-    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))
+    // cantRefresh は「このターンの間」「ゲーム中」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
+    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "game" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))
     if ((action.duration === "nextRefresh") !== action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
