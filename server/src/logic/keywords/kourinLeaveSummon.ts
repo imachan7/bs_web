@@ -9,7 +9,9 @@ import type { CardInstance, CardType, EffectDef, GameState, PlayerId } from "../
 import type { BraveCombineChoice } from "../../types/effectAction"
 import type { ActionRegistry } from "../actions/types"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
-import { getCard, pushResumeFrames, suspend } from "../GameState"
+import { createInstance, getCard, log, pushResumeFrames, summonMinCores, suspend } from "../GameState"
+import { fireNexusDeployed } from "../fieldEventTriggers"
+import { placeDenial } from "../summonGate"
 import { summonFreeFromKourinOrigin } from "../summon"
 import { summonDenial } from "../summonGate"
 
@@ -227,6 +229,57 @@ function drive(state: GameState, ds: DriveState): boolean {
 
         if (stage === "hostAsk") {
             const hostEffect = hostDone ? undefined : activeHostLeaveEffect(state, pid, inst, byOpponentEffect)
+            // 煌臨元のネクサスカード1枚を無償配置する形（BS43-041-3。Q6952）
+            if (hostEffect?.then === "deployNexusOne") {
+                const deployable = (inst.kourinOrigins ?? []).filter(
+                    (id) => getCard(id).type === "nexus" && placeDenial(id, false) === null,
+                )
+                if (deployable.length === 0) {
+                    hostDone = true
+                    stage = "origin"
+                    chosenOption = undefined
+                    continue
+                }
+                if (hostEffect.optional && state.interactiveTargets && chosenOption === undefined) {
+                    suspend(state, {
+                        pid,
+                        kind: "option",
+                        prompt: `${getCard(inst.cardId).name}：煌臨元のネクサスカード1枚をコストを支払わずに配置しますか？`,
+                        candidates: [],
+                        options: [...deployable.map((id, i) => `${i + 1}. ${getCard(id).name}を配置する`), "配置しない"],
+                        optional: false,
+                        action: makeInternalAction(items, "hostAsk"),
+                        selfInstanceId: inst.instanceId,
+                    })
+                    return true
+                }
+                const answer = chosenOption
+                chosenOption = undefined
+                hostDone = true
+                stage = "origin"
+                const pickedIdx = answer !== undefined ? parseInt(answer, 10) - 1 : 0
+                const pickedId = deployable[pickedIdx]
+                if (pickedId === undefined || (hostEffect.optional && answer === "配置しない")) continue
+                noteCoverage(hostEffect, "summonKourinOriginsOnLeave")
+                const origins = inst.kourinOrigins ?? []
+                origins.splice(origins.indexOf(pickedId), 1)
+                const nexus = createInstance(pickedId, state.turn, summonMinCores(state, pid, getCard(pickedId)))
+                state.players[pid].field.nexuses.push(nexus)
+                log(state, `${state.players[pid].name}は${getCard(inst.cardId).name}の効果で、煌臨元の${getCard(pickedId).name}をコストを支払わずに配置した。`)
+                fireNexusDeployed(state, pid, nexus)
+                if (state.pendingChoice && !state.winner) {
+                    pushResumeFrames(state, [
+                        {
+                            kind: "action",
+                            actorPid: pid,
+                            action: makeInternalAction(items, "origin", { hostDone: true, originIndex }),
+                            selfInstanceId: null,
+                        },
+                    ])
+                    return true
+                }
+                continue
+            }
             const summonable = hostEffect ? (inst.kourinOrigins ?? []).filter((id) => canSummonOrigin(state, pid, id)) : []
             if (!hostEffect || summonable.length === 0) {
                 hostDone = true

@@ -25,7 +25,7 @@ import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
-import { opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, ownBraveSummonedHandKourinItems, ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
+import { opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, opponentEffectSpiritSummonedHandMagicItems, ownBraveSummonedHandKourinItems, ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../shared/cost"
 import { askSummonMillCount } from "./summonMillCost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
@@ -573,6 +573,10 @@ export function collectSummonTriggerItems(
         // 召喚された個体はバースト判定の引数（info）で運び、state の一時欄に置かない（原則3）
         const effectActorPid = state.currentEffectSource?.pid ?? pid
         const summonedByEffectId = state.currentEffectSource?.effectId
+        // 相手の効果でスピリットが召喚されたとき、手札の無償使用マジック（BS43-090-1）も『召喚時』と同じ列に並ぶ（Q25554）
+        if (getCard(inst.cardId).type === "spirit" && inst.summonedBy !== "soku" && inst.summonedBy !== "soulSoku") {
+            items.push(...opponentEffectSpiritSummonedHandMagicItems(state, opponentOf(effectActorPid)))
+        }
         checks.push({
             pid: opponentOf(effectActorPid),
             event: "opponentEffectSummoned",

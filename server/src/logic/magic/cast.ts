@@ -1,7 +1,7 @@
 // マジックの使用（コスト支払いから解決まで）
 import { takeFromTrash } from "../zones/trash"
 import type { CardData, Color, GameState, MagicEntryDef, PlayerId, EffectAction, PaySource, PendingChoice, EffectDef } from "../../type"
-import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler } from "../GameState"
+import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler, pushResumeFrames } from "../GameState"
 import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
@@ -10,7 +10,7 @@ import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { effectMagicUseDenial } from "./effectUse"
 import { askBothSidesRedirect } from "./redirect"
-import { findHandAccelMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, payMagicNegate } from "./negate"
+import { findHandAccelMagicNegate, findHandKourinMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, executeHandKourinMagicNegate, payMagicNegate } from "./negate"
 import { resolveMagicEffects } from "./resolve"
 import { markOnceNameUsed } from "../oncePerTurn"
 import { askMagicEntryChoice } from "./entryChoice"
@@ -23,6 +23,39 @@ import { magicTargetMissing } from "./targetRequirement"
 import { consumeHandCostDelta } from "../summonCostRules"
 import { magicUseTiming } from "../../../../shared/magicTiming"
 import { passFlashPriority, MAGIC_FREE_OPTIONS, COUNT_IS_BODIES } from "../GameEngine"
+
+// 無効化の途中で選択待ちになったとき、「マジックを使用したとき」の誘発を後へ積む
+function pushResumeFramesAfterNegate(
+    state: GameState,
+    owner: PlayerId,
+    cardId: string,
+    timing: "main" | "flash" | "triggerCounter",
+    paidCost: boolean,
+    triggers: ReturnType<typeof decideMagicUsedTriggers>,
+    hitCardId: string | undefined,
+    magicEntries: MagicEntryDef[] | undefined,
+    paidWithSoulCore: boolean | undefined,
+    soulCoreTrashed: boolean | undefined,
+): void {
+    pushResumeFrames(state, [
+        {
+            kind: "action",
+            actorPid: owner,
+            selfInstanceId: null,
+            action: {
+                type: "resumeMagicAfterEffects",
+                cardId,
+                timing,
+                paidCost,
+                triggers,
+                ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                ...(hitCardId !== undefined ? { hitCardId } : {}),
+                ...(magicEntries !== undefined ? { magicEntries } : {}),
+            },
+        },
+    ])
+}
 
 export function resolveMagic(
     state: GameState,
@@ -166,6 +199,49 @@ function resolveMagicInner(
         executeHandAccelMagicNegate(state, handNegate, card)
         runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
         return
+    }
+
+    // 手札から《煌臨》して無効にする割り込み（BS43-RVX06-2）。場・手札【アクセル】の無効化と同じ割り込み口を使う
+    const handKourinNegate = findHandKourinMagicNegate(state, owner)
+    if (handKourinNegate) {
+        if (state.interactiveTargets) {
+            suspend(state, {
+                pid: handKourinNegate.pid,
+                kind: "option",
+                prompt: `${handKourinNegate.card.name}：どのスピリットに《煌臨》して${card.name}の効果を無効にしますか？`,
+                candidates: [],
+                options: handKourinNegate.candidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}に煌臨して無効にする`),
+                optional: true,
+                confirm: true,
+                magicNegate: {
+                    casterPid: owner,
+                    cardId,
+                    timing,
+                    targetInstanceId,
+                    ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
+                    source: { from: "handKourin", cardId: handKourinNegate.cardId, effectId: handKourinNegate.effect.id },
+                    paidCost,
+                    ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                    ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                    triggers,
+                    ...(hitCardId !== undefined ? { hitCardId } : {}),
+                    ...(isUse ? { isUse: true as const } : {}),
+                    ...(magicEntries !== undefined ? { magicEntries } : {}),
+                },
+                action: { type: "noop" },
+                selfInstanceId: null,
+            })
+            return
+        }
+        const target = handKourinNegate.candidates[0]
+        if (target && executeHandKourinMagicNegate(state, handKourinNegate, target.instanceId, card)) {
+            if (state.pendingChoice !== null) {
+                pushResumeFramesAfterNegate(state, owner, cardId, timing, paidCost, triggers, hitCardId, magicEntries, paidWithSoulCore, soulCoreTrashed)
+                return
+            }
+            runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+            return
+        }
     }
 
     if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed)) return

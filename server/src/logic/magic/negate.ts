@@ -12,7 +12,9 @@ import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isVirtual
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
-import { applyMoveKourinOrigin } from "../keywords/kourin"
+import { applyMoveKourinOrigin, doKourinByMode } from "../keywords/kourin"
+import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
+import { kourinCheckCard } from "../../../../shared/rules/kourin"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagicEffects } from "./resolve"
 import { bindMagicUseId, runMagicUsedTriggers } from "./usedTriggers"
@@ -131,7 +133,10 @@ export function findMagicNegateSource(
                 if (millAllowed(state, { pid: defenderPid, count: n, actorPid: defenderPid, sourceType: getCard(inst.cardId).type }) < n) continue
             } else if ("moveKourinOrigin" in effect.cost) {
                 const move = effect.cost.moveKourinOrigin
-                if (!kourinOriginPayable(state, defenderPid, inst, undefined, move.source, move.dest, getCard(inst.cardId).type, inst.instanceId)) continue
+                if (isMoveKourinOriginAdd(move)) {
+                    // 手札のカードを煌臨元カードとして追加するコスト（BS43-X01-2）。判定は pay のコストと同じ関数
+                    if (!moveKourinOriginAddPayable(state, defenderPid, inst, move, getCard(inst.cardId).type, inst.instanceId, undefined)) continue
+                } else if (!kourinOriginPayable(state, defenderPid, inst, undefined, move.source, move.dest, getCard(inst.cardId).type, inst.instanceId)) continue
             }
             // cost:{none} は支払い無し（SD02-014 魔法監視塔Lv2）。そのまま発動できる
             if (isHyoheki) noteKeyword(getCard(inst.cardId).effects, "hyoheki")
@@ -205,17 +210,23 @@ export function payMagicNegate(
         millDeck(state, pid, n, pid, { sourceType: getCard(inst.cardId).type, sourceInstanceId: inst.instanceId })
         log(state, `${getCard(inst.cardId).name}：自分のデッキを上から${n}枚破棄した。`)
     } else if ("moveKourinOrigin" in effect.cost) {
-        applyMoveKourinOrigin({
-            state,
-            owner: pid,
-            self: inst,
-            eventTargetId: undefined,
-            action: effect.cost.moveKourinOrigin,
-            sourceName: getCard(inst.cardId).name,
-            srcType: getCard(inst.cardId).type,
-            srcInstanceId: inst.instanceId,
-            asCost: true,
-        })
+        const move = effect.cost.moveKourinOrigin
+        if (isMoveKourinOriginAdd(move)) {
+            // 手札のカードを選んで煌臨元カードとして追加する（BS43-X01-2）。選択待ちになったら呼び出し側が続きを積む
+            resolveAction(state, pid, inst, { ...move, asCost: true }, undefined, undefined, getCard(inst.cardId).type, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId)
+        } else {
+            applyMoveKourinOrigin({
+                state,
+                owner: pid,
+                self: inst,
+                eventTargetId: undefined,
+                action: move,
+                sourceName: getCard(inst.cardId).name,
+                srcType: getCard(inst.cardId).type,
+                srcInstanceId: inst.instanceId,
+                asCost: true,
+            })
+        }
     }
     if (effect.oncePerTurn) markOnceUsed(state, pid, inst, effect, "magicNegateUsedTurn")
     log(state, `${getCard(inst.cardId).name}の効果で、${card.name}の効果は無効になった。`)
@@ -312,6 +323,50 @@ export function executeHandAccelMagicNegate(
     repeatAccelAfter(state, pid, cardId, effect.id, repeatSource)
 }
 
+export interface HandKourinMagicNegate {
+    pid: PlayerId
+    cardId: string
+    card: CardData
+    effect: Extract<EffectDef, { kind: "kourinFromHandOnEvent"; event: "opponentMagicUsed" }>
+    candidates: CardInstance[]
+}
+
+// 相手がマジックカードを使用したとき、効果発揮前に手札から《煌臨》して無効にできるカード（BS43-RVX06-2）を探す。
+// 重ねる先の候補が1体も無ければ出さない（[ソウルコア]の扱いは mode が決める）
+export function findHandKourinMagicNegate(state: GameState, casterPid: PlayerId): HandKourinMagicNegate | null {
+    const defenderPid = opponentOf(casterPid)
+    const player = state.players[defenderPid]
+    for (const cardId of player.hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (handCardBanned(state, defenderPid, cardId) !== null) continue
+        const card = getCard(cardId)
+        const effect = card.effects.find(
+            (e): e is HandKourinMagicNegate["effect"] => e.kind === "kourinFromHandOnEvent" && e.event === "opponentMagicUsed",
+        )
+        if (!effect) continue
+        const checked = kourinCheckCard(state, defenderPid, cardId, effect.mode)
+        if (typeof checked === "string") continue
+        return { pid: defenderPid, cardId, card, effect, candidates: checked.candidates }
+    }
+    return null
+}
+
+// 手札のカードを重ねてマジックを無効にする。重ねられなければ false（呼び出し側は通常どおり解決する）
+export function executeHandKourinMagicNegate(
+    state: GameState,
+    found: HandKourinMagicNegate,
+    targetInstanceId: string,
+    negatedCard: CardData,
+): boolean {
+    const { pid, cardId, card, effect } = found
+    if (!state.players[pid].hand.includes(cardId)) return false
+    if (typeof kourinCheckCard(state, pid, cardId, effect.mode, targetInstanceId) === "string") return false
+    noteCoverage(effect, "kourinFromHandOnEvent")
+    log(state, `${card.name}の効果で、${negatedCard.name}の効果は無効になった。`)
+    doKourinByMode(state, pid, cardId, targetInstanceId, effect.mode, () => {})
+    return true
+}
+
 function resumeAccelEffect(state: GameState, info: NonNullable<PendingChoice["magicNegate"]>): void {
     const accel = info.accel
     if (!accel) return
@@ -341,6 +396,7 @@ function resumeAccelEffect(state: GameState, info: NonNullable<PendingChoice["ma
 export function applyMagicNegateChoice(
     state: GameState,
     info: NonNullable<PendingChoice["magicNegate"]>,
+    chosenOption?: string,
 ): void {
     const card = getCard(info.cardId)
     if (info.accel !== undefined) {
@@ -353,6 +409,37 @@ export function applyMagicNegateChoice(
         // Q6617：無効にされた【アクセル】は手元に置かれず、トラッシュに置かれる
         finishMagicUseOrDefer(state, info.accel.magicUseId)
         if (info.timing === "flash" && info.accel.passFlash) passFlashPriority(state, info.casterPid)
+        return
+    }
+    if (info.source.from === "handKourin") {
+        const found = findHandKourinMagicNegate(state, info.casterPid)
+        const picked = found && chosenOption !== undefined ? found.candidates[parseInt(chosenOption, 10) - 1] : undefined
+        if (!found || !picked || found.cardId !== info.source.cardId || !executeHandKourinMagicNegate(state, found, picked.instanceId, card)) {
+            resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
+            return
+        }
+        if (state.pendingChoice !== null) {
+            pushResumeFrames(state, [
+                {
+                    kind: "action",
+                    actorPid: info.casterPid,
+                    selfInstanceId: null,
+                    action: {
+                        type: "resumeMagicAfterEffects",
+                        cardId: info.cardId,
+                        timing: info.timing,
+                        paidCost: info.paidCost,
+                        triggers: info.triggers,
+                        ...(info.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                        ...(info.soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                        ...(info.hitCardId !== undefined ? { hitCardId: info.hitCardId } : {}),
+                        ...(info.magicEntries !== undefined ? { magicEntries: info.magicEntries } : {}),
+                    },
+                },
+            ])
+            return
+        }
+        runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
         return
     }
     if (info.source.from === "hand") {

@@ -180,7 +180,8 @@ export type EffectAction =
  | { type: "placeUnder"; count: number; countBonusKeyword?: "dokuba"; placedEventFired?: Runtime<true>} // 相手のデッキの上から1枚ずつ、置く側が選んだ相手のスピリット/アルティメットの下へ裏向きで置くのを count 回（【毒刃】。BS27）。選ぶたびに残り枚数を action に載せて再入する。countBonusKeyword＝発生源に合体中のブレイヴの keywordCountBonus を最初の1回だけ足す。placedEventFired は内部用（cardPlacedUnderOpponent の出来事は1回の解決で1回だけ出すための印。再入側で立てる）
  | { type: "moveUnder" } // 直前の指定（designate。recordTargets の先頭）の個体の下のカードすべてを、それ以外の相手のスピリット/アルティメット1体の下へ裏向きのまま移す（BS27-078。Q25334：指定した個体が破壊されなくても移す）。移し先が居なければ何もしない（下のカードは指定した個体が場を離れるとき破棄される）
  | { type: "discardUnder"; count: number } // 発生源のスピリットの下のカードcount枚を持ち主のトラッシュへ破棄（BS19-X02）。pay の cost に書ける
- | MoveKourinOriginAction // 煌臨元カードを動かす器（N1。types/kourinOrigin.ts）。pay の cost・reviveOnDestroy.cost にも書ける
+ | MoveKourinOriginAction // N1（types/kourinOrigin.ts）
+ | { type: "castKourinOriginMagic"; thenSummonSpiritFree: true }
  | KourinByEffectAction // 効果で《煌臨》させる器（KOURIN.md §7.2。types/kourin.ts）
  // 対象スピリットのコアを持ち主のリザーブへ。drawIfEmptied＝**この効果で**対象のコアが0個になったときだけ自分がドロー。leaveAtLeast＝この数を下回らないところまでしか取り除かない。dest:"void"はボイド（消滅）、"trash"は持ち主のトラッシュ。anySide の自動選択は実効BP最大（同値は相手側優先）。all＝countを無視
  | { type: "exhaustAndForceBlock"; picked?: Runtime<PickedTargets>; filter?: TargetFilter } // アタックしていない相手（アタッカー側）のスピリット1体を疲労させ、ブロック前のフラッシュ後のブロック宣言をそのスピリットで行う。2026-10-23 ユーザー裁定。使う側＝防御側

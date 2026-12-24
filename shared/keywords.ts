@@ -112,12 +112,18 @@ export const KEYWORD_REGISTRY = {
     // BS40-CP01〜03。挙動は triggered（onAttack）の keyword ラベル。条件は ownFieldOnlySymbolColor＋ownColorSymbolsAtLeast（KOURIN.md §6 F10）
     kisekiOugiTen: { label: "輝石奥義・天", grant: "labelOnly", labeled: true, vfx: { caption: "指定色シンボルのみで発揮", color: "#C9A227", style: "radiance" } },
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
+    // BS43-X01。挙動は activated（flashBattle・selfAttacking）の pay（煌臨元「ジークフリード」無償召喚）→ライフ→リザーブ
+    koryuha: { label: "煌龍覇", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元を召喚しライフを削る", color: "#D93B3B", style: "clash" } },
     // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）
     koufuuin: { label: "煌封印", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨のソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
     // BS41-CP04。【激突】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は opponentMustBlock＋onBlocked の kourinByEffect
     kouGekitotsu: { label: "煌激突", grant: "labelOnly", labeled: true, vfx: { caption: "ブロック強制＆ブロック時に煌臨", color: "#E8563A", style: "clash" } },
+    // BS43-033。挙動は activated（flashBattle・selfAttacking）の pay 2コスト→回復＋相手1体疲労
+    kouhishou: { label: "煌飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "2コストで回復し相手を疲労", color: "#5EB870", style: "speed" } },
     // BS40（SD37）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は triggered の revealOpen＋lifeCrush
     kouhogeki: { label: "煌砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
+    // BS43-019。挙動は step（step:"each", beforeStepAction:true）の removeCores＋【煌臨中】消滅時ライフ→トラッシュ
+    koujubaku: { label: "煌呪縛", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" } },
     // BS40（BS40-X01）。【覚醒】とは別枠（Q6443。KEYWORD_INCLUDES に入れない）。挙動は activated の pay(moveSoulCore)
     koukakusei: { label: "煌覚醒", grant: "labelOnly", labeled: true, vfx: { caption: "トラッシュのソウルコアを置き破壊・回復", color: "#D94A32", style: "awaken" } },
     // SD41-X01。挙動は triggered（onKourin）の moveCards（from:"trash", dest:"summon", pay:"free", picksOptional:true, picks: コスト0/1/3/6/9。Q16916）

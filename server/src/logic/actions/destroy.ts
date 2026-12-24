@@ -1,7 +1,7 @@
 // 破壊系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { placeDenial } from "../summonGate"
-import { resolveHandKourinHandler } from "../handFreeSummon"
+import { resolveHandFreeMagicHandler, resolveHandKourinHandler } from "../handFreeSummon"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -1877,6 +1877,7 @@ const handlers = {
     resolveFushiSummon: resolveFushiSummonHandler,
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveHandKourin: resolveHandKourinHandler,
+    resolveHandFreeMagic: resolveHandFreeMagicHandler,
     attackEndedZoneFreeSummonInternal: attackEndedZoneFreeSummonInternalHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,
