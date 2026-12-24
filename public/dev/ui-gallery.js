@@ -6036,6 +6036,27 @@ const SCENES = [
       c.notes.push(`メインステップ《煌臨》対象選択 OK（候補${targetables}体）`)
     },
   },
+  // P17 u03（P17-17）：相手の召喚時効果に、手札からの召喚で割り込むかの確認
+  {
+    id: "p17SummonTakeover",
+    name: "47a P17-17 南海の守護神リンクウ（召喚して引き取りますか）",
+    turn: "opp",
+    phase: "main",
+    board: () => ({
+      me: base({ reserve: 10, hand: ["P17-17", GRIP], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+      opp: base({ reserve: 10, hand: ["BS19-014"], field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS19-014"]')
+      await press(c.B, "召喚")
+      await pressOpt(c.B, "召喚")
+      await find(c.A, "召喚する", "#choice-options button", 4000)
+      await find(c.A, "召喚しない", "#choice-options button")
+      // 召喚した側の画面に、リンクウの名前もカードも出ない
+      if (c.B.body.textContent.includes("リンクウ") || c.B.querySelector('[data-card-id="P17-17"]')) throw new Error("相手の画面に手札のリンクウが見えている")
+      c.notes.push("召喚して引き取りますか（召喚する／召喚しない）OK")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

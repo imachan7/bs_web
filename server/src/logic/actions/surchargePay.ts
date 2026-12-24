@@ -56,6 +56,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.exhausted ? { exhausted: true as const } : {}),
         ...(action.declinable ? { declinable: true as const } : {}),
         ...(action.then !== undefined ? { then: action.then } : {}),
+        ...(action.takeover !== undefined ? { takeover: action.takeover } : {}),
         ...(action.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: action.thenTargetInstanceId } : {}),
         ...(action.millDeckCount !== undefined ? { millDeckCount: action.millDeckCount } : {}),
     }

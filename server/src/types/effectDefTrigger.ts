@@ -779,6 +779,13 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "summonEffectTakeover" // 手札のこのカードは、相手の『召喚時』効果の発揮が決まったとき、発揮前にコストを支払って召喚することで、その効果を無効にし、このスピリットの召喚時効果として発揮する（logic/summonEffectTakeover.ts）
+          levels: null
+          from: "hand"
+          sourceTypes: ("spirit" | "brave")[] // 引き取れる効果を発揮する相手のカードの種別
+      }
+    | {
+          id: string
           kind: "kourinOriginEffect" // 煌臨元カード自身の効果（N2。BS40-RV004・BS41-RV003）：discardedByHost＝このカードに【煌臨中】のスピリット自身の効果で破棄されたとき、discardedByOwnEffect＝自分の効果で破棄されたとき（コストとしての破棄も含む。元の効果の後に派生として解決）
           levels: null
           when: "discardedByHost" | "discardedByOwnEffect"
