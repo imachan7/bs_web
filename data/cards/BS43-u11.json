@@ -1006,6 +1006,7 @@
       {
         "id": "BS43-RV028-e2",
         "kind": "kyoshuAlternativePayGrant",
+        "forKeywords": ["kyoshu", "daikyoshu", "chokyoshu"],
         "levels": [
           1,
           2

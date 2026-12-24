@@ -66,12 +66,15 @@ export function setKyoshuUsed(state: GameState, self: CardInstance, keyword: Kyo
 export function kyoshuAlternativePays(
     state: GameState,
     ownerPid: PlayerId,
+    keyword: "kyoshu" | "daikyoshu" | "chokyoshu",
 ): { source: CardInstance; effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "kyoshuAlternativePayGrant" }> }[] {
     const out: ReturnType<typeof kyoshuAlternativePays> = []
     for (const source of battlers(state.players[ownerPid])) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "kyoshuAlternativePayGrant") continue
+            // 付与が対象にする効果名の範囲（BS43-RV028 は【超強襲】まで。Q7115）
+            if (!effect.forKeywords.includes(keyword)) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             const pt = effect.phaseTurn
             if (pt && (state.phase !== pt.phase || (pt.turn !== "both" && (pt.turn === "own") !== (state.turnPlayer === ownerPid)))) continue

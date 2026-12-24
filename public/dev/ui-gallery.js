@@ -5935,6 +5935,30 @@ const SCENES = [
       c.notes.push(`残す4枚選択表示 OK: ${prompt}`)
     },
   },
+  // BSC30 u04（012）：相手はバーストを表向きにし続ける。既存の「オープンされたバースト」の見た目で出る
+  {
+    id: "bsc30U04BurstFaceUp",
+    name: "43a BSC30-012 サトリモンキ（相手バースト表向き）",
+    board: () => ({
+      me: base({
+        burst: "BS01-134",
+        field: { spirits: [{ cardId: "BSC30-012", cores: 1 }, { cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({
+        burst: "SD06-016",
+        field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [{ cardId: NEXUS, cores: 0 }] },
+      }),
+    }),
+    run: async (c) => {
+      // 自分側：相手バーストが表向き（中身が見える）、自分のバーストは裏向きのまま
+      await waitSel(c.A, '#opp-burst .burst-revealed[data-card-id="SD06-016"]', 3000)
+      if (c.A.querySelector("#my-burst .burst-revealed")) throw new Error("自分のバーストまで表向きになっている")
+      // 相手側：自分のバーストが表向きで、相手（012の持ち主）のバーストは裏向き
+      await waitSel(c.B, '#my-burst .burst-revealed[data-card-id="SD06-016"]', 3000)
+      if (c.B.querySelector("#opp-burst .burst-revealed")) throw new Error("012持ち主のバーストが相手に見えている")
+      c.notes.push("相手バースト表向き表示 OK")
+    },
+  },
   // P17 u03（EXG01〜06）：【EXドライブ】発動時の除外枚数確認画面
   {
     id: "exDriveConfirm",

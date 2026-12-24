@@ -286,7 +286,7 @@ function resolveChoiceInner(
         if (info.magicNegateSourceId !== undefined) {
             if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
             state.pendingChoice = null
-            if (option !== undefined && applyMagicBurstNegateByChoice(state, info)) {
+            if (option !== undefined && applyMagicBurstNegateByChoice(state, info, option)) {
                 if (state.winner) return null
                 return finishChoiceResolution(state, pending.pid)
             }
