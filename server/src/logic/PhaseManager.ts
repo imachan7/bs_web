@@ -8,6 +8,7 @@ import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
@@ -316,7 +317,9 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (skipMain) {
                 delete state.skipMainStepNow
                 log(state, `${player.name}はメインステップを行えない。`)
-                toAttackPhase(state)
+                const afterMain = nextStep({ ...state, phase: "main" })
+                if (afterMain === "attack") toAttackPhase(state)
+                else if (afterMain === "end") endTurn(state)
                 return
             }
             state.phase = "main"
@@ -344,32 +347,65 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
         return
     }
     const segments = turnStartSegments(state)
-    const last = until ?? segments.length - 1
-    for (let i = fromIndex; i <= last; i++) {
-        if (
-            i === CORE_REPEAT_SEGMENT &&
-            !stepSkippedByRule(state, state.turnPlayer, "core") &&
-            tryRepeatCoreStep(state, state.turnPlayer)
-        ) {
-            i = CORE_BEFORE_SEGMENT - 1
-            continue
-        }
-        segments[i]!()
+    const runSegment = (index: number): boolean => {
+        segments[index]!()
         while (!state.winner && !state.pendingChoice && applyDeclaredBursts(state) > 0) {}
-        if (state.winner) return
+        if (state.winner) return false
         if (state.pendingChoice) {
             pushResumeFrames(state, [
                 {
                     kind: "turnStart",
-                    step: i + 1,
+                    step: index + 1,
                     ...(until !== undefined ? { until } : {}),
                     ...(afterExtraStep !== undefined ? { afterExtraStep } : {}),
                 },
             ])
-            return
+            return false
         }
-        if (i !== DRAW_BEFORE_SEGMENT && canEndTurnNow()) {
+        if (index !== DRAW_BEFORE_SEGMENT && canEndTurnNow()) {
             endTurnSkippingEndStep(state)
+            return false
+        }
+        return true
+    }
+    if (until !== undefined) {
+        for (let i = fromIndex; i <= until; i++) {
+            if (
+                i === CORE_REPEAT_SEGMENT &&
+                !stepSkippedByRule(state, state.turnPlayer, "core") &&
+                tryRepeatCoreStep(state, state.turnPlayer)
+            ) {
+                i = CORE_BEFORE_SEGMENT - 1
+                continue
+            }
+            if (!runSegment(i)) return
+        }
+    } else if (fromIndex <= MAIN_SEGMENT) {
+        let step: TurnStartStep = stepOfSegment(fromIndex)
+        let startIdx = fromIndex
+        for (;;) {
+            const [, stepEnd] = STEP_SEGMENT_RANGE[step]
+            for (let i = startIdx; i <= stepEnd; i++) {
+                if (
+                    i === CORE_REPEAT_SEGMENT &&
+                    !stepSkippedByRule(state, state.turnPlayer, "core") &&
+                    tryRepeatCoreStep(state, state.turnPlayer)
+                ) {
+                    i = CORE_BEFORE_SEGMENT - 1
+                    continue
+                }
+                if (!runSegment(i)) return
+            }
+            if (step === "main") break
+            const next = nextStep({ ...state, phase: step })
+            if (next === "core" || next === "draw" || next === "refresh" || next === "main") {
+                step = next
+                startIdx = STEP_SEGMENT_RANGE[next][0]
+                continue
+            }
+            refreshLevelAsOverrides(state)
+            if (next === "attack") toAttackPhase(state)
+            else if (next === "end") endTurn(state, "afterAttackEnd")
             return
         }
     }
@@ -391,6 +427,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
 }
 
 // turnStartSegments の区間番号（BS15-X04 の追加ステップ・BS40-042 の2回目コアステップで使う）
+type TurnStartStep = "start" | "core" | "draw" | "refresh" | "main"
 const CORE_BEFORE_SEGMENT = 1
 const CORE_REPEAT_SEGMENT = 4
 const DRAW_BEFORE_SEGMENT = 5
@@ -398,6 +435,20 @@ const DRAW_GAIN_SEGMENT = 6
 const REFRESH_BEFORE_SEGMENT = 7
 const REFRESH_END_SEGMENT = 9
 const MAIN_SEGMENT = 10
+const STEP_SEGMENT_RANGE: Record<TurnStartStep, readonly [number, number]> = {
+    start: [0, 0],
+    core: [CORE_BEFORE_SEGMENT, CORE_REPEAT_SEGMENT],
+    draw: [DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT],
+    refresh: [REFRESH_BEFORE_SEGMENT, REFRESH_END_SEGMENT],
+    main: [MAIN_SEGMENT, MAIN_SEGMENT],
+}
+function stepOfSegment(index: number): TurnStartStep {
+    if (index === 0) return "start"
+    if (index <= CORE_REPEAT_SEGMENT) return "core"
+    if (index <= DRAW_GAIN_SEGMENT) return "draw"
+    if (index <= REFRESH_END_SEGMENT) return "refresh"
+    return "main"
+}
 const EXTRA_STEP_SEGMENTS = { ドローステップ: [DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT], リフレッシュステップ: [REFRESH_BEFORE_SEGMENT, REFRESH_END_SEGMENT], メインステップ: [MAIN_SEGMENT, MAIN_SEGMENT] } as const
 export const EXTRA_STEP_OPTIONS = Object.keys(EXTRA_STEP_SEGMENTS) as (keyof typeof EXTRA_STEP_SEGMENTS)[]
 
@@ -647,7 +698,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // 終了時の誘発へ進む。「アタックステップは行えず」（BS10-108 ルナティックシール）のときだけ経由しない。
         // 開始時の誘発が選択待ちになったら、選択の解決後にこの関数をやり直す（そのときは phase が "attack"）
         // 第2メインステップ中と先攻1ターン目はアタックステップを経由しない（第2メイン→エンド、1ターン目はメイン→エンド）
-        if (state.phase === "main" && !state.extraMainStep && state.secondMainStep !== true && state.turn !== 1 && !isEndStepLocked(state, "attackStep")) {
+        if (state.phase === "main" && nextStep(state) === "attack" && !isEndStepLocked(state, "attackStep")) {
             toAttackPhase(state)
             if (state.winner) return
             if (state.pendingChoice) {

@@ -817,6 +817,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
 
+## shared/rules/stepOrder.ts
+
+- `StepOrderState`（型）
+- `NORMAL_STEP_ORDER`（const）
+- `stepOrderFor`（fn）：そのターンのステップ順を返す
+- `nextStep`（fn）：現在の状態から、次に進むべきステップを返す（エンドステップの次は null）。
+- `stepOrderIndex`（fn）：画面の通知キュー等でステップの前後比較に使う順番値
+
 ## shared/rules/summonExhaustChoice.ts
 
 - `SummonExhaustChoice`（型）
@@ -3776,6 +3784,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PcThemeId`（型）
 - `installPcThemeSwitcher`（fn）
 - `isDevHost`（fn）：手元の開発環境（localhost）か。テスト用の部品を本番に出さないために見る
+
+## public/src/ui/phaseBar.ts
+
+- `renderPhaseBar`（fn）
 
 ## public/src/ui/play.ts
 

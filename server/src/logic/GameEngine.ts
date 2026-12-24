@@ -56,6 +56,7 @@ import {
     findBattler,
 } from "./GameState"
 import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
+import { nextStep } from "../../../shared/rules/stepOrder"
 import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
 import { destroyCombinedBrave, separateBravesCantCombine, swapImajinSlots } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
@@ -476,7 +477,7 @@ function dispatchAction(
             if (error) return error
             // メインから直接ターン終了しても「相手のメインステップ終了時」は来る。使われたらアタックステップで止め、ターンプレイヤーへ返す。
             // 第2メインステップと先攻1ターン目の終了はアタックステップへ繋がらないため確認しない
-            if (state.phase === "main" && !state.extraMainStep && state.secondMainStep !== true && state.turn !== 1 && !isEndStepLocked(state, "attackStep")) {
+            if (state.phase === "main" && nextStep(state) === "attack" && !isEndStepLocked(state, "attackStep")) {
                 const offered = offerOpponentMainEndMagic(state, pid, true)
                 if (offered === "suspended") return null
                 if (offered === "used") {

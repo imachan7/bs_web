@@ -1,5 +1,7 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { isWaiting } from "../../shared/rules/waiting"
+import { nextStep } from "../../shared/rules/stepOrder"
+import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
 import type { HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
@@ -864,18 +866,7 @@ export function render(view: GameView, ui: UiState): void {
     const turnInfo = $("turn-info")
     turnInfo.textContent = `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
     turnInfo.dataset.turn = myTurn ? "mine" : "opp"
-    document.querySelectorAll(".phase-step").forEach(el => {
-        el.classList.remove("active")
-        if ((el as HTMLElement).dataset.phase === view.phase) {
-            el.classList.add("active")
-        }
-    })
-    // 第2メインステップはアタックの後の専用チップで示す（phaseは"main"を使い回すため、
-    // activeだけをメインチップから第2メインチップへ付け替える）
-    if (view.secondMainStep) {
-        document.querySelector('.phase-step[data-phase="main"]')?.classList.remove("active")
-        document.querySelector('.phase-step[data-phase="second-main"]')?.classList.add("active")
-    }
+    renderPhaseBar(view)
 
     // フラッシュ状態の表示（ボーダーとパルス）
     const board = $("board")
@@ -907,7 +898,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // 「お互い、アタックステップは行えず」（ルナティックシール）。サーバーも同じ判定で弾く
     // 先攻1ターン目と第2メインステップにはアタックステップが無い
-    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && !view.extraMainStep && !view.secondMainStep && view.turn > 1)
+    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && nextStep(view) === "attack")
     // ターン終了ボタンは「必ずアタック」で拒否される間も disabled で出したままにし、
     // サーバーからの理由（validateEndTurn の戻り値そのまま）を近くに一言出す（#926）。
     // title 属性だけにしない（スマホには hover が無い）。
