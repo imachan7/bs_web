@@ -130,6 +130,8 @@ export const KEYWORD_REGISTRY = {
     kourinKakumei: { label: "煌革命", grant: "labelOnly", labeled: true, vfx: { caption: "相手のリフレッシュとアタックを入れ替え", color: "#D93B3B", style: "awaken" } },
     // SD39-X01。挙動は triggered（onKourin）の keyword ラベル（煌転装）
     kouTensou: { label: "煌転装", grant: "labelOnly", labeled: true, vfx: { caption: "系統指定でブレイヴを煌転装", color: "#E8B84B", style: "radiance" } },
+    // BS43-X03。挙動は targetRedirect（to:"summoned", summonFrom:"kourinOrigin"。BS43_PARTS.md §7.3）
+    kouutsusemi: { label: "煌空蝉", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元を召喚し対象を付け替え", color: "#36A868", style: "speed" } },
     // BS41-045。挙動は constraintGrant（whileKourin・回復状態の【煌臨中】スピリットすべてに相手の効果耐性）
     kouyousai: { label: "煌要塞", grant: "labelOnly", labeled: true, vfx: { caption: "回復中の煌臨スピリットに完全耐性", color: "#6A9EC7", style: "shield" } },
     // 数値の加算は keywords/kyoka.ts

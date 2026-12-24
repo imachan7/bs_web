@@ -27,7 +27,7 @@ export type SummonPreludeSpec = {
     sourceInstanceId: string | null
     sourceCardId: string
     sourceName: string
-    op: "destroy" | "exhaust" | "moveCards"
+    op: "destroy" | "exhaust" | "moveCards" | "placeCores"
     side: "own" | "opponent"
     candidateIds: string[]
     minCount: number
@@ -247,6 +247,29 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string):
                 effect,
                 prompt: `${sourceName}：手札に戻すトラッシュのカードを選んでください（${optional ? `${rawMax}枚まで` : `${maxCount}枚`}）`,
             })
+        } else if (action.type === "placeCores") {
+            // 自分のライフのコアを指定個数トラッシュに置く形だけ（BS43-RV004-1）。任意（0か1）で、ライフが足りなければ候補にしない
+            if (action.from !== "life" || action.to !== "trash" || typeof action.count !== "number" || action.count <= 0) {
+                throw new Error(`未対応の summonPrelude placeCores: ${String(action.from)} -> ${String(action.to)}`)
+            }
+            if (board.players[pid].life < action.count) continue
+            const optional = action.upTo === true
+            const amountLabel = effect.reduceBy.kind === "fixed" ? `（コスト-${effect.reduceBy.amount}）` : ""
+            specs.push({
+                effectId: effect.id,
+                sourceInstanceId,
+                sourceCardId,
+                sourceName,
+                op: "placeCores",
+                side: "own",
+                candidateIds: ["life:1"],
+                minCount: optional ? 0 : 1,
+                maxCount: 1,
+                optional,
+                reduceBy: effect.reduceBy,
+                effect,
+                prompt: `${sourceName}：自分のライフのコア${action.count}個をトラッシュに置きますか？${amountLabel}`,
+            })
         } else {
             throw new Error(`未対応の summonPrelude action.type: ${action.type}`)
         }
@@ -338,6 +361,8 @@ export function summonPreludeReduction(
                     total += instBaseCost(inst) * spec.reduceBy.perCost
                 }
             }
+        } else if (spec.reduceBy.kind === "fixed") {
+            total += spec.reduceBy.amount
         } else {
             const _exhaustive: never = spec.reduceBy
             throw new Error(`未対応の summonPrelude reduceBy: ${JSON.stringify(_exhaustive)}`)

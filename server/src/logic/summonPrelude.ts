@@ -19,6 +19,9 @@ import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { summonCostWithPayOff, summonPayOffOptions } from "../../../shared/summonPayOff"
 import { validateSummonPayOff } from "./summonPayOff"
 import { getCard, log } from "./GameState"
+import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { fireLifeLostTriggers } from "./lifeReducedTriggers"
+import { takeLifeCores } from "./lifeCores"
 import { payAutoPlan } from "./payCost"
 import { destroyTargetsBatch } from "./removal"
 import { exhaustSpirit } from "./state/exhaust"
@@ -320,6 +323,31 @@ export function executeSummonPreludes(
                 const inst = battlers(state.players[targetPid]).find((b) => b.instanceId === id)
                 if (!inst) continue
                 exhaustSpirit(state, targetPid, inst, cause)
+            }
+        } else if (spec.op === "placeCores") {
+            const action = spec.effect.action
+            if (action.type !== "placeCores" || action.from !== "life" || action.to !== "trash" || typeof action.count !== "number") {
+                throw new Error(`未対応の summonPrelude placeCores: ${JSON.stringify(action)}`)
+            }
+            const player = state.players[pid]
+            const count = action.count
+            if (player.life < count || !canPayLife(state, lifeCostQuery(pid, count, sourceInst))) continue
+            const { taken } = takeLifeCores(state, pid, count, "trash")
+            if (taken <= 0) continue
+            recordLifeLoss(state, pid, taken, sourceInst, "cost")
+            player.trashCores += taken
+            log(state, `${player.name}は${spec.sourceName}の効果でライフのコア${taken}個をトラッシュに置いた。（残りライフ${player.life}）`)
+            if (settleLifeZero(state, pid) !== "lost") {
+                fireLifeLostTriggers(
+                    state,
+                    pid,
+                    {
+                        lifeReduced: taken,
+                        lifeLossCause: { pid, kind: "effect", sourceType: srcCard.type },
+                        ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
+                    },
+                    "ownFirst",
+                )
             }
         } else {
             const _exhaustive: never = spec.op

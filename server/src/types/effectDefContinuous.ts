@@ -40,13 +40,28 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1。bothSides・side は 3b で動かす
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword?: Keyword // ラベル参照用（【煌空蝉】等）
           levels: number[] | null
           turn?: "own" | "opponent"
           phase?: Phase
           sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
           includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
-          to: "self" | "chosenOwn" | "side" | "summoned"
+          to: "self" | "chosenOwn" | "side"
+          requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
+          optional?: true
+      }
+    | {
+          id: string
+          kind: "targetRedirect" // 設計は docs/design/TARGET_REDIRECT.md §2.1・BS43_PARTS.md §7.3
+          keyword?: Keyword // ラベル参照用（【煌空蝉】等）
+          levels: number[] | null
+          turn?: "own" | "opponent"
+          phase?: Phase
+          sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
+          includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
+          to: "summoned"
+          summonFrom: "hand" | "kourinOrigin" // 召喚元の場（手札＝【影武者】、煌臨元＝【煌空蝉】）
           requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
           optional?: true
       }
@@ -904,7 +919,7 @@ export type EffectDefContinuous =
           colorFilter?: Color // target:"ownAll" の絞り。その色を持つスピリットだけ（familyFilterと併用ならAND）
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
           minBp?: number // target:"ownAll" の絞り。実効BPがこの値以上のスピリットだけ。毎回の再計算で判定するので下がれば外れる
-          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownSymbolColorsAtLeast: number } | { ownFieldOnlySelfAndNamed: { nameContains: string } } | { ownSpiritNameCountAtLeast: { nameContains: string; count: number } } // ownFieldOnlySelfAndNamed＝自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけの間（発生源が名前に合っても数は変えない。PB16-D04-2）。ownSpiritNameCountAtLeast＝カード名に nameContains を含む自分のスピリットが count 体以上いる間（F29・BS40-074-2）。ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）。ownSymbolColorsAtLeast＝自分のフィールドのシンボル色数がこれ以上（1シンボル1色・究極シンボル除外。BS35-XX02-3）
+          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownSymbolColorsAtLeast: number } | { ownFieldOnlySelfAndNamed: { nameContains: string } } | { ownSpiritNameCountAtLeast: { nameContains: string; count: number } } | { ownSpiritNameAttacking: string } // ownSpiritNameAttacking＝指定カード名（完全一致・名前扱い込み）の自分のスピリットがアタックしている間（BS43-RV026-2）。ownFieldOnlySelfAndNamed＝自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけの間（発生源が名前に合っても数は変えない。PB16-D04-2）。ownSpiritNameCountAtLeast＝カード名に nameContains を含む自分のスピリットが count 体以上いる間（F29・BS40-074-2）。ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）。ownSymbolColorsAtLeast＝自分のフィールドのシンボル色数がこれ以上（1シンボル1色・究極シンボル除外。BS35-XX02-3）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝そのターンの間ずっと（BS35-XX02-3）

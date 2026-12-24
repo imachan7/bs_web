@@ -1240,10 +1240,13 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
+        "cause": {
+          "destroyed": "opponentEffect",
+          "vanished": "none"
+        },
         "zones": [
           "trash"
         ],
-        "byOpponentEffectOnly": true,
         "filter": {
           "family": [
             "夜族",

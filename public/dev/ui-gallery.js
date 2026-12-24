@@ -5822,6 +5822,41 @@ const SCENES = [
       c.notes.push("「手札を破棄して召喚する／手元に置く」選択表示 OK")
     },
   },
+  // BS43 u14c（X03）：【煌空蝉】相手の効果の対象になるとき、煌臨元カードを選んで召喚する場面
+  {
+    id: "bs43U14cKouutsusemi",
+    name: "40d BS43-X03 忍煌龍ジークフリード・児雷也（【煌空蝉】煌臨元の召喚選択）",
+    turn: "opp",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["SD06-001"],
+        field: {
+          spirits: [
+            { cardId: "BS43-X03", cores: 3, kourinOrigins: ["BS01-023", "BS01-038"] },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 8,
+        hand: ["BS01-146"],
+        field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS01-146"]')
+      await press(c.B, "使う")
+      await pressOpt(c.B, "決定")
+      await pressOpt(c.B, "この支払いで確定")
+      await sleep(500)
+      const oppTarget = c.B.querySelector("#opp-spirits .card.targetable")
+      if (oppTarget) { oppTarget.click(); await sleep(600) }
+      await find(c.A, "原始鳥フェニキオスを召喚する", "#choice-options button")
+      await find(c.A, "スケル・バイパーを召喚する", "#choice-options button")
+      c.notes.push("【煌空蝉】煌臨元2枚の召喚選択表示 OK")
+    },
+  },
   // BS43 u14b（X02）：ブロック追加コスト（自分のスピリットのコア2個をボイドに置く対象選択）
   {
     id: "bs43X02BlockCostPick",

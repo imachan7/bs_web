@@ -1662,9 +1662,16 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
                   ? targetableSpirits(state, opp, (sp) => getCard(sp.cardId).type === "brave")
                   : []
         ).filter(imajinMatch)
+        const ultimates = types.includes("ultimate") && action.imajinOnly !== true ? targetableSpirits(state, opp, undefined, { kinds: ["ultimate"] }) : []
         const braves = (types.includes("brave") || types.includes("combinedBrave") ? oppPlayer.field.combinedBraves : []).filter(imajinMatch)
         const nexuses = types.includes("nexus") && action.imajinOnly !== true ? targetableNexuses(state, opp) : []
-        let candidates: CardInstance[] = [...spirits, ...braves, ...nexuses]
+        const battlerCandidates = [...spirits, ...ultimates]
+        let candidates: CardInstance[] = [...battlerCandidates, ...braves, ...nexuses]
+        // sameColorAsEventSubject（BS43-078-1）：誘発時に colors へ解決された色集合と共通する色を持つ対象だけ
+        if (action.colors !== undefined) {
+            const wantColors = action.colors
+            candidates = candidates.filter((c) => wantColors.some((col) => instColors(c).includes(col)))
+        }
         // maxBpFromSelf（BS12-003鎧竜人ガストン）：selfの実効BP以下のみ（ネクサスはBPが無いので対象外になる）
         if (action.maxBpFromSelf && self) {
             const selfBp = effectiveBp(state, owner, self)
@@ -1678,7 +1685,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
         candidates = candidates.filter((c) => resistanceFor(c, braves, scope, true) === null)
         // 破壊待機状態のカードは、そこからさらに破壊されない（TIMING_CHART §1.5）
         if (op === "destroy") candidates = candidates.filter((c) => !isTrashWaiting(c))
-        return { candidates, spirits, braves, nexuses }
+        return { candidates, spirits: battlerCandidates, braves, nexuses }
     }
     const removeOne = (chosen: CardInstance, spirits: CardInstance[], braves: CardInstance[], scope: "targeted" | "area" = "targeted"): void => {
         const resisted = resistanceFor(chosen, braves, scope, false)

@@ -4007,7 +4007,10 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
-        "byOpponent": true,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "alsoOnReturnByOpponent": true,
         "filter": {
           "nameContains": "グロリアス・シープ"
