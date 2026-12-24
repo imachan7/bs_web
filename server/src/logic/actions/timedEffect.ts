@@ -4,7 +4,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
 import { currentLevel, getCard, log, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
-import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, instanceSymbolMarks, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
+import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
@@ -26,7 +26,10 @@ type Content = TimedEffect["content"][number]
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
 const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "levelCostUp"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
-const symbolLabel = (s: SymbolMark): string => (s === "ultimate" ? "究極" : COLOR_LABELS[s])
+const symbolLabel = (s: SymbolMark | { anyOf: Color[] }): string =>
+    typeof s !== "string"
+        ? s.anyOf.length === 6 ? "6色" : s.anyOf.map((c) => COLOR_LABELS[c]).join("/")
+        : s === "ultimate" ? "究極" : COLOR_LABELS[s]
 
 // 効果の期間つき記録は、発生源（種別・色）を必ず持たせる。相手の「すべて」の記録を【装甲】などで防ぐ判定（timedRecordsOn）が読むため
 // （以前は多くの記録が持たず、色が分からないので防げなかった：バキュームシンボル。2026-11-12）
@@ -454,6 +457,26 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
 // all:true：個体を選ばず、条件をルールとして置く（判定は shared/rules.ts の cantActByTimedRule）
 function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, opp, self, sourceName, srcType, srcColors } = ctx
+    // 「このゲーム中、このとき〜している相手すべては回復できない」（P17-EXG03・Q18076）：
+    // 後から出た個体には掛けず、解決時点で条件に合う個体にだけ until:"game" の個体記録を付ける（耐性は回復判定時にも見る）
+    if (action.duration === "game" && action.content.every((c) => c.type === "cantRefresh")) {
+        const pid = rulePid(ctx, action.side)
+        const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
+        const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
+        if (settled === null) return
+        for (const s of settled) {
+            recordFrom(ctx, {
+                content: action.content,
+                target: { kind: "instance", instanceId: s.instanceId },
+                until: "game",
+                ownerPid: owner,
+                ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+            })
+            log(state, `${sourceName}：このゲーム中、${getCard(s.cardId).name}は回復できなくなった。`)
+        }
+        return
+    }
     const skipOnly = action.duration === "nextRefresh" && action.content.every((c) => c.type === "cantRefresh")
     const nextOwnStartImmune = action.duration === "nextOwnStart" && action.content.every((c) => c.type === "immune")
     // バトル期間のルールとして置けるのは Lv の置き換えと効果の無効化と BP（ほかの content は期間切れの扱いを確かめていない）。
@@ -1047,12 +1070,16 @@ function placeSymbolAddFromOwn(ctx: Parameters<ActionHandler<"timedEffect">>[0],
         return
     }
     const filter = content.filter as unknown as ResolvedTargetFilter
-    const counts = new Map<SymbolMark, number>()
+    const counts = new Map<string, { color: SymbolMark | { anyOf: Color[] }; count: number }>()
     let total = 0
     for (const sp of fieldCandidates(state.players[owner], filter)) {
         if (!matchesTarget(state, owner, sp, filter, self.instanceId)) continue
-        for (const sym of instanceSymbolMarks(sp)) {
-            counts.set(sym, (counts.get(sym) ?? 0) + 1)
+        for (const unit of symbolUnitsForInstance(sp)) {
+            const sym = symbolUnitToEntry(unit)
+            const key = typeof sym === "string" ? sym : sym.anyOf.join(",")
+            const prev = counts.get(key)
+            if (prev) prev.count++
+            else counts.set(key, { color: sym, count: 1 })
             total++
         }
     }
@@ -1060,7 +1087,7 @@ function placeSymbolAddFromOwn(ctx: Parameters<ActionHandler<"timedEffect">>[0],
         log(state, `${sourceName}：追加するシンボルが無かった。`)
         return
     }
-    const entries: Content[] = [...counts].map(([color, count]) => ({ type: "symbolAdd", color, count }))
+    const entries: Content[] = [...counts.values()].map(({ color, count }) => ({ type: "symbolAdd", color, count }))
     recordFrom(ctx, { content: entries, target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
     const untilLabel = action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"
     log(state, `${sourceName}：${getCard(self.cardId).name}は、${untilLabel}シンボル${total}つを得た。`)
@@ -1440,13 +1467,13 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
             }
         }
     }
-    // 「ゲーム中」はプレイヤーへの記録（noFuuinForPid）だけ。個体への記録は書けない組み合わせ
-    if (action.duration === "game" && !action.content.every((c) => c.type === "playerRule")) {
+    // 「ゲーム中」はプレイヤーへの記録（noFuuinForPid）と個体への回復不可（P17-EXG03：解決時点で該当する個体だけ）に対応
+    if (action.duration === "game" && !action.content.every((c) => c.type === "playerRule" || c.type === "cantRefresh")) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }
-    // cantRefresh は「このターンの間」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
-    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))
+    // cantRefresh は「このターンの間」「ゲーム中」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
+    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "game" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))
     if ((action.duration === "nextRefresh") !== action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return

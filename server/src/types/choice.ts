@@ -862,7 +862,7 @@ export type ResumeFrame =
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先
               thenDrawFixed?: number // destroy.thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」。BS14-010）
-              addToSelf?: { bp?: number; symbols: SymbolMark[]; selfInstanceId: string } // destroy.addToSelf（bp は "bpAndSymbols" のときだけ）：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
+              addToSelf?: { bp?: number; symbols: (SymbolMark | { anyOf: Color[] })[]; selfInstanceId: string } // destroy.addToSelf（bp は "bpAndSymbols" のときだけ）：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
           }
       }
     | {

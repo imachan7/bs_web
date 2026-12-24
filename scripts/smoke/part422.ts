@@ -42,7 +42,7 @@ console.log("=== ポイズンミスト：相手のリザーブが2個なら、�
     assert(s.players.p2.reserve === 0 && s.players.p2.trashCores === 2, "相手のリザーブから同じ2個")
 }
 
-console.log("=== ディルガン：置ける数は絞り込みに合う相手のスピリットのコアの合計まで。合計N個を相手のスピリットから1個ずつ ===")
+console.log("=== ディルガン：置ける数は、選べる相手のスピリット1体のコアの数まで。選んだ1体だけから取る（Q24625 と同じ文） ===")
 {
     const s = game()
     const dilgan = createInstance(DILGAN, s.turn, 5)
@@ -55,17 +55,15 @@ console.log("=== ディルガン：置ける数は絞り込みに合う相手の
     refreshLevelAsOverrides(s)
     resolveAction(s, "p1", dilgan, actionOf(DILGAN, "BS12-012-e1"))
     answerPayConfirm(s, "p1")
-    assert(s.pendingChoice?.options?.join(",") === "0,1,2,3,4,5", "選べるのは0〜5（絞り込みに合う2体の合計3＋2）")
+    assert(s.pendingChoice?.options?.join(",") === "0,1,2,3", "選べるのは0〜3（コアの多いほうの1体の分）")
     act(s, "p1", { type: "resolveChoice", option: "2" })
     assert(dilgan.cores === 3, "自分のコアを2個トラッシュへ")
-    assert(s.pendingChoice?.kind === "target", "対象を1個ずつ選ぶ")
+    assert(s.pendingChoice?.kind === "target", "対象を選ぶ")
     act(s, "p1", { type: "resolveChoice", instanceId: a.instanceId })
-    assert(s.pendingChoice?.kind === "target", "2個目の対象を選ぶ")
-    act(s, "p1", { type: "resolveChoice", instanceId: b.instanceId })
-    assert(!s.pendingChoice && a.cores === 2 && b.cores === 1, "相手の2体から1個ずつ（3→2、2→1）")
+    assert(!s.pendingChoice && a.cores === 1 && b.cores === 2, "選んだ1体から2個（3→1）、もう1体はそのまま")
 }
 
-console.log("=== 妖華吸血爪：破棄した2枚ぶん、相手のスピリットから1個ずつ2個 ===")
+console.log("=== 妖華吸血爪：破棄した2枚ぶん、選んだ相手のスピリット1体だけから2個（Q24988） ===")
 {
     const s = game()
     s.players.p1.hand = [VANILLA, VANILLA, VANILLA]
@@ -78,9 +76,7 @@ console.log("=== 妖華吸血爪：破棄した2枚ぶん、相手のスピリ�
     act(s, "p1", { type: "resolveChoice", cardIndex: 0 })
     act(s, "p1", { type: "resolveChoice" })
     act(s, "p1", { type: "resolveChoice", instanceId: b.instanceId })
-    assert(s.pendingChoice?.kind === "target", "2個目の対象を選ぶ")
-    act(s, "p1", { type: "resolveChoice", instanceId: a.instanceId })
-    assert(!s.pendingChoice && a.cores === 2 && b.cores === 2, "相手の2体から1個ずつ（3→2、3→2）")
+    assert(!s.pendingChoice && a.cores === 3 && b.cores === 1, "選んだ1体から2個（3→1）、もう1体はそのまま")
 }
 
 console.log("=== 王蛇ケツァルカトル：相手のスピリットが1体なら破棄できるのは1枚まで ===")

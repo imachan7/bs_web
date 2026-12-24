@@ -734,6 +734,7 @@ function trashSummonMoves(state: GameState, pid: PlayerId): AiMove[] {
 function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves = [
         ...handMoves(state, pid),
+        ...kourinMoves(state, pid),
         ...trashSummonMoves(state, pid),
         ...abilityMoves(state, pid),
         ...combineBraveMoves(state, pid),

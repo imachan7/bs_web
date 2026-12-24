@@ -5,6 +5,7 @@
 // 手札から押す《煌臨》も効果による《煌臨》も、その回の重ね方（KourinMode）を
 // 引数で受け取る同じ手順（doKourinByMode → stackKourin）を通る（§4.5）
 import { noteCoverage } from "../../../../shared/coverage"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
@@ -749,7 +750,17 @@ function candidateKey(c: KourinOriginCandidate): string {
 }
 
 function destLabel(action: MoveKourinOriginFromOriginAction): string {
-    return action.dest.to === "trash" ? "破棄する" : action.dest.to === "hand" ? "手札に戻す" : action.dest.to === "summonFree" ? "召喚する" : "下に足す"
+    return action.dest.to === "trash"
+        ? "破棄する"
+        : action.dest.to === "hand"
+          ? "手札に戻す"
+          : action.dest.to === "deckBottom"
+            ? "デッキの下に戻す"
+            : action.dest.to === "tegamoto"
+              ? "手元に置く"
+              : action.dest.to === "summonFree"
+                ? "召喚する"
+                : "下に足す"
 }
 
 export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status: "done" | "pending" | "failed"; candidates?: KourinOriginCandidate[] } {
@@ -759,14 +770,22 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
     const moved = params.movedCardIds ?? []
     const isCost = params.asCost === true || action.asCost === true
     const need = count.kind === "exact" ? count.count - done : count.kind === "upTo" ? count.count - done : Number.POSITIVE_INFINITY
-    if (need <= 0) {
+    const finishMoved = (status: "done" | "failed"): { status: "done" | "pending" | "failed" } => {
         recordMoved(state, moved)
-        return { status: "done" }
+        if (action.dest.to === "deckBottom" && moved.length > 0) {
+            const names = moved.map((id) => getCard(id).name).join("・")
+            log(state, `${sourceName}：${state.players[owner].name}は煌臨元カード${names}をデッキの下に戻した。`)
+            returnCardsToDeckWithOrder(state, owner, owner, moved, false)
+            if (state.pendingChoice) return { status: "pending" }
+        }
+        return { status }
+    }
+    if (need <= 0) {
+        return finishMoved("done")
     }
     if (params.chosenKey === "skip") {
         // 好きなだけ／N枚まで：選び終わり。1枚も動かしていなければ不発として扱う（pay の成立判定と揃える）
-        recordMoved(state, moved)
-        return { status: done > 0 ? "done" : "failed" }
+        return finishMoved(done > 0 ? "done" : "failed")
     }
     // 召喚の途中（合体先・置くコアの選択待ち）からの再開
     if (params.summon !== undefined) {
@@ -798,9 +817,9 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
     }
     const candidates = kourinOriginMoveCandidates(params)
     if (candidates.length === 0) {
+        if (count.kind === "all" && done > 0) return finishMoved("done")
+        if (count.kind === "any" || count.kind === "upTo") return finishMoved(done > 0 ? "done" : "failed")
         recordMoved(state, moved)
-        if (count.kind === "all" && done > 0) return { status: "done" }
-        if (count.kind === "any" || count.kind === "upTo") return { status: done > 0 ? "done" : "failed" }
         log(state, `${sourceName}：煌臨元カードが足りなかった。`)
         return { status: "failed" }
     }
@@ -912,7 +931,12 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
         hostOwner.hand.push(chosen.cardId)
         log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を手札に戻した。`)
         notifyHandGained(state, chosen.hostOwnerPid, 1)
-    } else {
+    } else if (action.dest.to === "deckBottom") {
+        // 選んだカードを全部抜き終えてから、まとめてデッキの下へ戻す（2枚以上なら順番を選ぶ：PX17-05）
+    } else if (action.dest.to === "tegamoto") {
+        hostOwner.tegamoto.push(chosen.cardId)
+        log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}をオープンして手元に置いた。`)
+    } else if (action.dest.to === "kourinOrigin") {
         // ほかのカードの下に煌臨元カードとして足す（BS41〜43）。足す先が効果を受けない状態なら動かさない
         const destHost = action.dest.host === "self" ? self : battlers(state.players[owner]).find((s) => s.instanceId === params.eventTargetId) ?? battlers(state.players[owner === "p1" ? "p2" : "p1"]).find((s) => s.instanceId === params.eventTargetId)
         if (!destHost) {
@@ -923,6 +947,9 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
         }
         destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), chosen.cardId] // 足す位置は一番下（末尾）。KOURIN.md §7.1
         log(state, `${sourceName}：煌臨元カード${getCard(chosen.cardId).name}を${getCard(destHost.cardId).name}の下に足した。`)
+    } else {
+        unknownCondition("applyMoveKourinOrigin.dest", action.dest)
+        return { status: "failed" }
     }
     refreshLevelAsOverrides(state)
     const nextMoved = [...moved, ...Array.from({ length: multiplier }, () => chosen.cardId)]

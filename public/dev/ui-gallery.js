@@ -5935,6 +5935,83 @@ const SCENES = [
       c.notes.push(`残す4枚選択表示 OK: ${prompt}`)
     },
   },
+  // P17 u03（EXG01〜06）：【EXドライブ】発動時の除外枚数確認画面
+  {
+    id: "exDriveConfirm",
+    name: "44a P17-EXG01 極限龍神エクストリームドラゴン（【EXドライブ】除外枚数確認）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        deck: Array.from({ length: 12 }, () => "BS01-002"),
+        trashCards: ["BS01-117", "BS01-101"],
+        field: {
+          spirits: [{ cardId: "P17-EXG01", cores: 3 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "SD06-001", cores: 2 },
+            { cardId: "BS01-002", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="SD06-001"].clickable', 1500)
+      await sleep(400)
+      const directBtn = c.A.querySelector('#my-spirits .card[data-card-id="P17-EXG01"] .activate-badge')
+      if (directBtn) {
+        directBtn.click()
+      } else {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="P17-EXG01"]', 2000)
+        await press(c.A, "起動")
+      }
+      await waitSel(c.A, "#choice-options button", 3000)
+      const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
+      if (!prompt.includes("デッキ4枚・トラッシュ2枚をゲームから除外します")) throw new Error(`EXドライブ確認文が想定外: ${prompt}`)
+      c.notes.push(`EXドライブ確認表示 OK: ${prompt}`)
+    },
+  },
+  // P17 u04（P17-06）：メインステップ《煌臨》の対象選択＋6色シンボル表示
+  {
+    id: "p17MainKourin",
+    name: "45a P17-06 創造神ロロ（メインステップ《煌臨》）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["P17-06", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS40-004", cores: 2 },
+            { cardId: "P17-06", cores: 1 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#hand .card[data-card-id="P17-06"].usable')
+      await clickSel(c.A, '#hand .card[data-card-id="P17-06"]')
+      await press(c.A, "煌臨")
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS40-004"].targetable')
+      await find(c.A, "煌臨をやめる")
+      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
+      if (targetables !== 1) throw new Error(`探索者1体だけが対象になるはず（実際: ${targetables}体）`)
+      c.notes.push(`メインステップ《煌臨》対象選択 OK（候補${targetables}体）`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

@@ -275,6 +275,9 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
         const ultTollDenial = effectUltimateSummonTollDenial(board, a.pid, card)
         if (ultTollDenial) return ultTollDenial
+        if (timedPlayerRules(board, a.pid).some((r) => r.type === "noSummonByEffectForPid" && r.cardTypes.includes(card.type))) {
+            return "このターンの間、効果で召喚できません"
+        }
     }
 
     // 効果による召喚は払うコストを持たない（コストを払う効果の召喚も止めてしまう簡略化。Q20364）
