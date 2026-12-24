@@ -378,6 +378,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             // 合体先を聞いたあとなら、その答えを入口のゲートへ渡して二重に聞かない（#1476）
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
+            ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
     }

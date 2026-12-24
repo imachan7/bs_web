@@ -6127,6 +6127,32 @@ const SCENES = [
       c.notes.push("デッキ横のコアの札 OK（自分・相手とも3個と1個）")
     },
   },
+  // CB02 u01（FC2-1a）：【進化】確認→手札の成熟期を選ぶ画面（【超進化】と同じ既存手札選択 UI）
+  {
+    id: "cb02Shinka",
+    name: "50a 【進化】CB02-001 アグモン（手札の成熟期を選ぶ画面）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: ["CB02-003", "CB02-004", GRIP],
+        field: { spirits: [{ cardId: "CB02-001", cores: 3 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await press(c.A, "アタックステップへ")
+      await find(c.A, "発動する", "#choice-options button", 3000)
+      ;(await find(c.A, "発動する", "#choice-options button")).click()
+      await waitSel(c.A, '#hand .card[data-card-id="CB02-003"].targetable', 3000)
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (targetables !== 2) throw new Error(`赤の成熟期2枚が対象になるはず（実際: ${targetables}枚）`)
+      c.notes.push(`【進化】手札選択 OK（候補${targetables}枚）`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

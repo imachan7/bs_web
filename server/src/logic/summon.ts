@@ -11,7 +11,7 @@ import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { currentRecordScope, recordSummoned } from "./record"
 import { settleRuleProcessing } from "./ruleProcessing"
-import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
+import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, KeywordResolvedRecord, PaySource, PlayerId } from "../type"
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
@@ -737,6 +737,7 @@ export function summonFreeFromHandIndex(
         takeover?: SummonEffectRef // 相手から引き取った『召喚時』効果を、召喚した個体の召喚時効果として発揮する（P17-17）
         millDeckCount?: number // F12：選択待ちで確定・破棄済みのデッキ破棄枚数
         asPaidOriginalCost?: true // 無償召喚を「本来のコストを支払ったものとして」扱う（BS36-X01・Q5935）
+        keywordResolvedRecord?: KeywordResolvedRecord // 【進化】【超進化】等の解決完了記録（keywordResolved.ts）
     },
 ): void {
     const player = state.players[owner]
@@ -787,6 +788,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
         ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
         ...(opts?.lifeTollChoice !== undefined ? { lifeTollChoice: opts.lifeTollChoice } : {}),
+        ...(opts?.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: opts.keywordResolvedRecord } : {}),
     }
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：ライフのコアをボイドに置くか確認
     const lifeResHand = askEffectSummonLifeTollChoice(
@@ -918,6 +920,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.takeover !== undefined ? { takeover: opts.takeover } : {}),
         ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
         ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
+        ...(opts?.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: opts.keywordResolvedRecord } : {}),
     }
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true, requireSoul, opts?.sourceKeep)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
@@ -954,6 +957,10 @@ export function summonFreeFromHandIndex(
     const summonScope = currentRecordScope(state)
     const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted, owner)
     recordSummoned(state, [inst.instanceId], summonScope)
+    if (opts?.keywordResolvedRecord !== undefined) {
+        opts.keywordResolvedRecord.summonedInstanceIds.push(inst.instanceId)
+        opts.keywordResolvedRecord.arrivedInstanceIds.push(inst.instanceId)
+    }
     if (soulToPlace) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true

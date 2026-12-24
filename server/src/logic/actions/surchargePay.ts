@@ -59,6 +59,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.takeover !== undefined ? { takeover: action.takeover } : {}),
         ...(action.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: action.thenTargetInstanceId } : {}),
         ...(action.millDeckCount !== undefined ? { millDeckCount: action.millDeckCount } : {}),
+        ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto") {
         const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : summonFreeFromTegamotoIndex

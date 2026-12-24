@@ -20,8 +20,8 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 
 // 解決完了の出来事を起こすキーワード。ほかのラベル付きキーワードは解決の包み方
 // （オープンした札の記録の仕方）が違うので、ここに足すときは記録の意味をそのキーワードでも確かめる
-export function isResolvedKeyword(keyword: Keyword | undefined): keyword is "friend" | "zoushoku" | "hogeki" {
-    return keyword === "friend" || keyword === "zoushoku" || keyword === "hogeki"
+export function isResolvedKeyword(keyword: Keyword | undefined): keyword is "friend" | "zoushoku" | "hogeki" | "shinka" | "choshinka" {
+    return keyword === "friend" || keyword === "zoushoku" || keyword === "hogeki" || keyword === "shinka" || keyword === "choshinka"
 }
 
 // キーワードの解決を出来事の判定で包む。通常の誘発・付与誘発のどちらから発揮しても通す
@@ -76,6 +76,8 @@ const keywordResolvedWrapHandler: ActionHandler<"keywordResolvedWrap"> = (ctx, a
 const keywordResolvedAfterHandler: ActionHandler<"keywordResolvedAfter"> = (ctx, action) => {
     const { state, owner } = ctx
     const record = action.record
+    // 【進化】【超進化】は pay を断った・不発になった場合は召喚されないので出来事を起こさない（FC2-1a）
+    if ((action.keyword === "shinka" || action.keyword === "choshinka") && record.summonedInstanceIds.length === 0) return
     const holder = findInstanceAnywhere(state, action.instanceId)
     if (holder === undefined) return
     fireFieldEventTriggers(
