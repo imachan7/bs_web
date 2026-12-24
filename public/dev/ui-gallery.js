@@ -5822,6 +5822,41 @@ const SCENES = [
       c.notes.push("「手札を破棄して召喚する／手元に置く」選択表示 OK")
     },
   },
+  // BS43 u14b（X02）：ブロック追加コスト（自分のスピリットのコア2個をボイドに置く対象選択）
+  {
+    id: "bs43X02BlockCostPick",
+    name: "40e BS43-X02 虚神帝アンゴル・モーゼス（ブロック追加コスト：ボイドに置くコア2個の選択）",
+    turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "SD06-001", cores: 2 },
+            { cardId: "BS01-002", cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: {
+          spirits: [{ cardId: "BS43-X02", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS43-X02"].clickable', 1500)
+      await press(c.A, "パス")
+      await press(c.B, "パス")
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD06-001"].clickable', 1500)
+      await waitSel(c.A, "#my-spirits .card.targetable", 2000)
+      const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
+      if (!prompt.includes("ボイド")) throw new Error(`ボイド支払いの案内が出ていない: ${prompt}`)
+      c.notes.push(`ブロック追加コスト選択表示 OK: ${prompt}`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

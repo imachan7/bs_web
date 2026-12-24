@@ -112,6 +112,8 @@ export const KEYWORD_REGISTRY = {
     // BS40-CP01〜03。挙動は triggered（onAttack）の keyword ラベル。条件は ownFieldOnlySymbolColor＋ownColorSymbolsAtLeast（KOURIN.md §6 F10）
     kisekiOugiTen: { label: "輝石奥義・天", grant: "labelOnly", labeled: true, vfx: { caption: "指定色シンボルのみで発揮", color: "#C9A227", style: "radiance" } },
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
+    // BS43-X02。挙動は kind:"coreCap"（相手スピリットのコア上限2個・超過分はリザーブへ。Q7025〜Q7026・Q7032・Q30234）
+    kokuuiki: { label: "虚空域", grant: "labelOnly", labeled: true, vfx: { caption: "相手スピリットのコアを2個以下に制限", color: "#8A4FBF", style: "curse" } },
     // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）
     koufuuin: { label: "煌封印", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨のソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
     // BS41-CP04。【激突】とは別枠（KEYWORD_INCLUDES に入れない）。挙動は opponentMustBlock＋onBlocked の kourinByEffect
