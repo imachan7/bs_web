@@ -1193,7 +1193,7 @@
         box-shadow: 0 0 0 2px var(--t-gold), 0 0 12px rgba(212, 168, 83, 0.45);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #mat-trash-self.usable::after {
-        content: "召喚可 ›";
+        content: "使えるカード ›";
         border-color: var(--t-gold);
         background: var(--t-gold);
         color: var(--t-gold-fg);
