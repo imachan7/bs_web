@@ -31,21 +31,24 @@ export function effectStoppedFor(
     targetInst?: CardInstance,
 ): boolean {
     if (checkingEffectStop) return false
+    // 止められるのはスピリット／ネクサス／マジックだけ
+    if (targetCard.type !== "spirit" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
     checkingEffectStop = true
     try {
         for (const stopperPid of ["p1", "p2"] as PlayerId[]) {
             const player = board.players[stopperPid]
-            const sources = [
-                ...player.field.spirits,
-                ...player.field.ultimates,
-                ...player.field.nexuses,
-                ...player.field.combinedBraves,
-                ...player.turnVirtualInstances,
-                ...player.battleVirtualInstances,
-                ...player.gameVirtualInstances,
-                ...player.field.magics,
+            // 配列を作らず直接走査する（entryActive から大量に呼ばれる）
+            const fields = [
+                player.field.spirits,
+                player.field.ultimates,
+                player.field.nexuses,
+                player.field.combinedBraves,
+                player.turnVirtualInstances,
+                player.battleVirtualInstances,
+                player.gameVirtualInstances,
+                player.field.magics,
             ]
-            for (const source of sources) {
+            for (const field of fields) for (const source of field) {
                 if (targetInst !== undefined && source.instanceId === targetInst.instanceId) continue
                 let has = hasEffectStopCache.get(source.cardId)
                 if (has === undefined) {
