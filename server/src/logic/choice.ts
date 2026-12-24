@@ -33,6 +33,7 @@ import { applyBounceStayChoice } from "./bounceStayChoice"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
+import { resolveReviveLifeDistribute } from "./reviveLifeDistribute"
 import { applyFushiSummon, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
 import { applyNexusReviveConfirm } from "./nexusRevive"
 import {
@@ -640,6 +641,14 @@ function resolveChoiceInner(
     // 復活の複数選択（pickMany）。選択中・確定のどちらも action は解決しない
     if (pending.revivePickMany) {
         const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // ライフから離れる対象群への任意数コア配分（ownLifeAnyToLeaving・FC2-5b）。action は解決しない
+    if (pending.reviveLifeDistribute) {
+        const err = resolveReviveLifeDistribute(state, pending, instanceId, flushBounces)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

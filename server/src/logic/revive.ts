@@ -2,6 +2,7 @@
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
 import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
+import { canPayOwnLifeAnyToLeaving, startOwnLifeAnyToLeavingForDestroy } from "./reviveLifeDistribute"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { createSummoned } from "./summonInstance"
@@ -940,7 +941,7 @@ function tryReviveOnDestroy(
                       .map((id, i) => {
                           const c = getCard(id)
                           if (cardType !== undefined && !cardIsType(state, ownerPid, c, cardType)) return -1
-                          if (cardColor !== undefined && !cardHasColor(c, cardColor)) return -1
+                          if (cardColor !== undefined && !cardHasColor(c, cardColor, "hand")) return -1
                           return i
                       })
                       .filter((i) => i !== -1)
@@ -1514,7 +1515,7 @@ function tryReviveOnDestroy(
             const color = cost.handDiscardColor
             const has = player.hand.some((id) => {
                 const c = getCard(id)
-                return (type === undefined || cardIsType(state, ownerPid, c, type)) && (color === undefined || cardHasColor(c, color))
+                return (type === undefined || cardIsType(state, ownerPid, c, type)) && (color === undefined || cardHasColor(c, color, "hand"))
             })
             return has ? null : "手札に破棄できるカードがない"
         }
@@ -1539,6 +1540,7 @@ function tryReviveOnDestroy(
             return has ? null : "破壊できる自分のネクサスがない"
         }
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
+        if (cost.ownLifeAnyToLeaving) return canPayOwnLifeAnyToLeaving(state, ownerPid, source ?? inst) ? null : "ライフを減らせない"
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
         if (cost.discardOpponentBurst) return canDiscardBurstOf(state, opponentOf(ownerPid), ownerPid) ? null : "破棄できる相手のバーストがない"
@@ -1573,7 +1575,7 @@ function tryReviveOnDestroy(
         if (cost.voidOneToSelf) return canPayVoidOneToSelf(state, ownerPid, inst, source)
         if (cost.revealHandCard) {
             const pick = cost.revealHandCard
-            const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid))
+            const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid, undefined, "hand"))
             return has ? null : "見せられる手札がない"
         }
         if (cost.summonBraveFromHand) {
@@ -1911,9 +1913,16 @@ function tryReviveOnDestroy(
                     sourceCardId: source.cardId,
                     sourcePid,
                     ...(effect.perDestroyed || pickedBodies !== undefined ? { perDestroyed: true as const } : {}),
-                    ...(effect.pickMany || effect.reviveGroupAll ? { pickMany: true as const } : {}),
+                    ...(effect.pickMany || effect.reviveGroupAll || effect.cost?.ownLifeAnyToLeaving === true ? { pickMany: true as const } : {}),
                 })
                 continue
+            }
+            if (effect.cost?.ownLifeAnyToLeaving === true) {
+                if (skipUnpayable(effect, source, getCard(source.cardId).name)) continue
+                if (probe === "any" || probe === "confirm") return true
+                if (!startOwnLifeAnyToLeavingForDestroy(state, ownerPid, source, effect, inst, context)) continue
+                markOncePerTurn(effect, source)
+                return true
             }
             // optional は self 由来と同じ扱い（発生源は source 側＝oncePerTurn の記録先）。
             // allowSuspend が渡っていれば**その場で**確認を出す（渡っていなければ従来どおり保留へ）

@@ -86,7 +86,7 @@ export function doActivateAbility(
             prompt: discardPrompt,
         }
     } else if (cost !== undefined && "discardHandColor" in cost) {
-        costPick = { kind: "card", indices: handIndices((cardId) => cardHasColor(getCard(cardId), cost.discardHandColor)), prompt: discardPrompt }
+        costPick = { kind: "card", indices: handIndices((cardId) => cardHasColor(getCard(cardId), cost.discardHandColor, "hand")), prompt: discardPrompt }
     } else if (cost !== undefined && "discardHandKeyword" in cost) {
         costPick = {
             kind: "card",

@@ -289,6 +289,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grantedZoneNames`（fn）
 - `isSpiritCard`（fn）
 - `isSpiritCardInHand`（fn）
+- `cardColorsInZone`（fn）
 - `matchesPick`（fn）
 
 ## shared/rules/combineBan.ts
@@ -1440,6 +1441,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `combineOwnBraveFilteredCandidates`（fn）：combineOwnBrave のブレイヴ候補（braveFromLastTarget 指定時は直前の recordTargets の個体だけ。BS35-087-1）
 - `combineOwnBraveHostIds`（fn）：combineOwnBrave の合体先候補（hostFilter 指定時は TargetFilter で絞る。BS35-087-1）
 - `withDesignatedInstanceIds`（fn）：指定した個体の instanceId を、続く action 内の空の instanceIds へ書き換えて運ぶ（入れ子の directAttack は触らない）
+- `applyFollowBraveOnKeywordSummon`（fn）
 
 ## server/src/logic/actions/budgetPick.ts
 
@@ -1516,6 +1518,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `legacyHandDeckToMoveCards`（fn）：旧 toHand／toDeck → moveCards
 - `legacyDiscardToMoveCards`（fn）：旧 discardSelfChoose → moveCards（手札→トラッシュ）。「好きなだけ」は count:"all"（anyMax があればその数）＋upTo
 - `migrateMoves`（fn）：旧「選ぶ＋送る」の type を入れ子ごと新しい形へ（データの移行と、変換ツールの出力の後処理で使う）。
+
+## server/src/logic/actions/lifeCrushUpTo.ts
+
+- `handleLifeCrushUpTo`（fn）
 
 ## server/src/logic/actions/mill.ts
 
@@ -2758,6 +2764,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `canPayDrawOwnCost`（fn）
 - `payDrawOwnCost`（fn）
+
+## server/src/logic/reviveLifeDistribute.ts
+
+- `canPayOwnLifeAnyToLeaving`（fn）
+- `startOwnLifeAnyToLeavingForDestroy`（fn）
+- `startOwnLifeAnyToLeaving`（fn）
+- `resolveReviveLifeDistribute`（fn）
 
 ## server/src/logic/revivePickMany.ts
 

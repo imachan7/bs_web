@@ -124,7 +124,7 @@ function summonConditionIgnoreSources(
                 if (source.isRested || isWaiting(source) || costExhaustLocked(board, pid, source)) continue
                 if (board.players[pid].field.nexuses.includes(source) && !canExhaustNexus(board, pid)) continue
             }
-            if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
+            if (effect.colorFilter !== undefined && !cardHasColor(card, effect.colorFilter, from === "hand" ? "hand" : "other")) continue
             if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, card, effect.familyFilter)) continue
             if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
             if (effect.nameIncludes !== undefined && !card.name.includes(effect.nameIncludes)) continue
@@ -442,7 +442,7 @@ export function summonFromHandFreeCandidateMatches(
     if (action.combinableWithSelf && (!self || !braveCombinableWithHost(board, owner, self, candidateId))) return false
     if (action.colorFilter !== undefined) {
         const wantedColors = Array.isArray(action.colorFilter) ? action.colorFilter : [action.colorFilter]
-        if (!wantedColors.some((c) => cardHasColor(candidate, c))) return false
+        if (!wantedColors.some((c) => cardHasColor(candidate, c, zone === "hand" ? "hand" : "other"))) return false
     }
     if (action.sameFamilyAsSelf) {
         if (!selfFamily) return false

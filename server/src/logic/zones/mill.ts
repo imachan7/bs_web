@@ -14,7 +14,7 @@ import { deckMillHandItems } from "../removal"
 import { returnSpiritToDeckBottom } from "../bounce"
 import { spiritMillFreeSummonOrConfirm } from "../revive"
 import { resolveMagicEffects } from "../triggers"
-import { fireFieldEventTriggers, fireNexusDeployed } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, fireNexusDeployed, notifyHandGained } from "../fieldEventTriggers"
 import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
 import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, resolveAction } from "../EffectModules"
@@ -210,6 +210,26 @@ export function millDeck(
         const cardId = player.deck.shift()
         if (cardId === undefined) break
         onDeckRemoveTop(player, 1)
+        // FC2-9（CB02-069-1 グレイソード）：相手の効果で破棄される前にトラッシュへ置かず手札へ加え、
+        // このターンの残りの相手によるデッキ破棄を止める（Q26256・Q26257。トラッシュ凍結の影響を受けず、破棄枚数にも数えない）
+        if (byOpponent) {
+            const intercept = getCard(cardId).effects.find(
+                (e) => e.kind === "onMilledFromDeck" && "interceptBeforeTrash" in e && e.interceptBeforeTrash === true,
+            )
+            if (intercept && intercept.kind === "onMilledFromDeck" && "interceptBeforeTrash" in intercept) {
+                noteCoverage(intercept, "onMilledFromDeck")
+                if (intercept.toHand) {
+                    player.hand.push(cardId)
+                    notifyHandGained(state, pid, 1, pid)
+                    log(state, `${player.name}は${getCard(cardId).name}の効果で、破棄されずに手札に加えた。`)
+                }
+                if (intercept.preventFurtherMillThisTurn) {
+                    recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" })
+                    log(state, `${player.name}：このターンの間、デッキは相手の効果で破棄されない。`)
+                }
+                break
+            }
+        }
         player.trashCards.push(cardId)
         milled.push(cardId)
         if (options?.until?.(cardId)) break
@@ -511,7 +531,8 @@ function onMilledByMatches(
     onlyAlsoByUTrigger: true | undefined,
     cause: { sourceType?: CardType; extraSourceTypes?: CardType[] } | undefined,
 ): boolean {
-    switch (effect.by) {
+    const by = effect.by
+    switch (by) {
         case "opponentEffect":
             return byOpponent && (onlyAlsoByUTrigger !== true || effect.alsoByOpponentUTrigger === true)
         case "opponentSpiritEffect":
@@ -529,7 +550,7 @@ function onMilledByMatches(
         case "ownEffect":
             return !byOpponent && onlyAlsoByUTrigger !== true
         default: {
-            const _exhaustive: never = effect.by
+            const _exhaustive: never = by
             throw new Error(`未対応の onMilledFromDeck.by: ${String(_exhaustive)}`)
         }
     }
@@ -555,6 +576,7 @@ export function resolveMilledFromDeck(
         if (trashCardEffectsDisabled(state, cardId, pid)) continue
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck") continue
+            if ("interceptBeforeTrash" in effect && effect.interceptBeforeTrash) continue
             if (!onMilledByMatches(effect, byOpponent, onlyAlsoByUTrigger, cause)) continue
             if (effect.sourceName !== undefined && (sourceCardId === undefined || getCard(sourceCardId).name !== effect.sourceName)) continue
             // F8②（BS29-008-1）：thenAction＝then の代わりに解決するアクション（draw count:2）。

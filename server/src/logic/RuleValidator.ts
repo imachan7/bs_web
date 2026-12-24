@@ -1298,7 +1298,7 @@ export function validateActivateAbility(
         } else if ("discardHandColor" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"
             const color = effect.cost.discardHandColor
-            const hasCard = state.players[pid].hand.some((cardId) => cardHasColor(getCard(cardId), color))
+            const hasCard = state.players[pid].hand.some((cardId) => cardHasColor(getCard(cardId), color, "hand"))
             if (!hasCard) return "破棄できるカードが手札にありません"
         } else if ("exhaustOwnFamilyOne" in effect.cost) {
             const family = effect.cost.exhaustOwnFamilyOne
