@@ -339,6 +339,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     keywordRepeatWrap: () => true,
     keywordRepeatAfter: () => true,
     keywordRepeatFire: () => true,
+    // voidCoreEffectRepeatInternal：内部専用（ボイドからのコア増加によるもう1度の判定）
+    voidCoreEffectRepeatInternal: () => true,
     // destroyBrave：side:"own" は発生源（self＝ホスト）に cardId のブレイヴが合体していれば支払える。
     // 相手側（省略形）は hostKinds・filter・耐性を満たす破壊可能な合体ブレイヴがあるか
     destroyBrave: (state, owner, self, action, srcColors, srcType) => {
