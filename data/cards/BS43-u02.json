@@ -685,8 +685,7 @@
       {
         "id": "BS43-080-e2",
         "kind": "fieldEvent",
-        "event": "opponentLifeLost",
-        "byAttackOnly": true,
+        "event": "ownSpiritDealtLife",
         "levels": [
           2
         ],
