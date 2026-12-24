@@ -20,7 +20,7 @@ import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
-import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
+import { cardColorsInZone, cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
@@ -99,7 +99,7 @@ export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: stri
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
 // state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
 // 渡さない呼び出しは従来どおりカード印刷だけで判定する
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null, zone?: "hand" | "other"): boolean {
     if (!pick) return true
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
@@ -124,14 +124,15 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (!wanted.some((f) => fams.includes(f))) return false
     }
     if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
-    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => card.colors.includes(c))) return false
+    const colors = cardColorsInZone(card, zone)
+    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => colors.includes(c))) return false
     // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
     if (pick.sameColorAsSelfSymbols === true) {
         if (!selfInstance) return false
         const symColors = new Set(instanceSymbolUnits(selfInstance).flat())
-        if (symColors.size === 0 || !card.colors.some((c) => symColors.has(c))) return false
+        if (symColors.size === 0 || !colors.some((c) => symColors.has(c))) return false
     }
-    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid, selfInstance))) return false
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid, selfInstance, zone))) return false
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.symbolless === true && card.symbol.length !== 0) return false

@@ -1,0 +1,119 @@
+// デッキから破棄されたカードを、その場でコストを支払わずに召喚する（BS13-034）
+import { createSummoned } from "./summonInstance"
+import { placeSummonedOnField } from "./summonPlacement"
+import { takeFromTrash } from "./zones/trash"
+import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { askSummonCores } from "./summonCores"
+import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
+import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
+import { attachBrave } from "./brave"
+import type { BraveCombineChoice, PendingChoice, GameState, PlayerId } from "../type"
+import { getCard, log, summonMinCores, pushResumeFrames, suspend, findBattler } from "./GameState"
+import { placeSoulCoreOnSummoned } from "./soulCore"
+import { fireSummonSequence, resolveTensho } from "./EffectModules"
+
+// BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
+// 召喚できる。さらに、このターンの間、自分のデッキは破棄されない」。「できる」＝任意なので確認を出す
+// （非対話は自動で召喚する。fushiSummonと同じ形）。破棄されたその瞬間にしか呼ばれない
+// （BS13_PLAN.md §1 #27＝トラッシュに残っていてもあとから召喚はできない）
+export function spiritMillFreeSummonOrConfirm(state: GameState, ownerPid: PlayerId, trashIndex: number): void {
+    const cardId = state.players[ownerPid].trashCards[trashIndex]
+    if (cardId === undefined) return
+    if (!canPayFreeSummonSurcharge(state, ownerPid, getCard(cardId))) {
+        log(state, `${getCard(cardId).name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
+        return
+    }
+    if (!state.interactiveTargets) {
+        applySpiritMillFreeSummon(state, { pid: ownerPid, cardId, trashIndex })
+        return
+    }
+    suspend(state, {
+        pid: ownerPid,
+        kind: "option",
+        prompt: `${getCard(cardId).name}：コストを支払わずに召喚しますか？`,
+        candidates: [],
+        options: ["召喚する"],
+        optional: true,
+        confirm: true,
+        spiritMillFreeSummon: { pid: ownerPid, cardId, trashIndex },
+        action: { type: "noop" },
+        selfInstanceId: null,
+    })
+}
+
+export function declineSpiritMillFreeSummon(state: GameState, info: NonNullable<PendingChoice["spiritMillFreeSummon"]>): void {
+    log(state, `${getCard(info.cardId).name}：召喚しなかった。`)
+}
+
+export function applySpiritMillFreeSummon(
+    state: GameState,
+    info: NonNullable<PendingChoice["spiritMillFreeSummon"]>,
+    // 余分を支払い待ち（effectCostPay）で払い済み
+    prepaid?: true,
+    placeCores?: number,
+    placeSoulCore?: true,
+    braveChoice?: BraveCombineChoice,
+): void {
+    const player = state.players[info.pid]
+    const index =
+        player.trashCards[info.trashIndex] === info.cardId
+            ? info.trashIndex
+            : player.trashCards.indexOf(info.cardId)
+    if (index === -1) return
+    const card = getCard(info.cardId)
+    if (braveChoice === undefined) {
+        const askResume = {
+            type: "trashSummonPaidInternal" as const,
+            via: "mill" as const,
+            cardId: info.cardId,
+            trashIndex: index,
+            braveChoice: "asked" as const,
+        }
+        if (askBraveCombineChoice(state, info.pid, info.cardId, askResume, null, { sourceName: card.name })) return
+    }
+    const braveHostId = braveChoiceHostId(braveChoice)
+    const maintain = braveHostId !== undefined ? 0 : placeCores ?? summonMinCores(state, info.pid, card)
+    const resume = {
+        type: "trashSummonPaidInternal",
+        via: "mill",
+        cardId: info.cardId,
+        trashIndex: index,
+        ...(braveChoice !== undefined ? { braveChoice } : {}),
+    } as const
+    if (!prepaid) {
+        const owed = surchargeOwed(state, info.pid, card, false)
+        if (braveHostId === undefined && askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
+        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid), resume, { declinable: true })) return
+    }
+    // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
+    if (prepaid) payVoidToll(state, info.pid, card)
+    const paid = prepaid ? { placedFromField: 0, soulMaintain: placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve" } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain)
+    if (paid === null) {
+        log(state, `${card.name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
+        return
+    }
+    const { placedFromField: placed, soulMaintain } = paid
+    if (takeFromTrash(state, info.pid, index, "effect") === null) return
+    // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（ダイレクトブレイヴ時は 0 コア）
+    const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
+    player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
+    const inst = createSummoned(state, info.pid, info.cardId, cores, "trash", undefined, undefined, info.pid)
+    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
+    const braveHost = braveHostId !== undefined ? findBattler(player, braveHostId) : undefined
+    if (braveHost !== undefined) {
+        attachBrave(state, info.pid, braveHost, inst, { summoned: true })
+    } else {
+        placeSummonedOnField(state, info.pid, inst)
+    }
+    const braveNote = braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""
+    log(state, `${player.name}は${braveNote}${card.name}をコストを支払わずに召喚した。`)
+    if (!state.winner) resolveTensho(state, info.pid, inst, false, true)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [
+            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } },
+        ])
+        return
+    }
+    fireSummonSequence(state, info.pid, inst)
+}

@@ -34,7 +34,7 @@ export function wrapKeywordResolved(action: EffectAction, keyword: Keyword, inst
 // 記録が次の解決へ残るので、複製してから付ける。付けるのは記録へ書く revealOpen／
 // moveCards／summon（オープンされたカード自身の immediate 節の召喚）だけで、
 // 入れ子（sequence・if・pay の then 等）の中も辿る
-export function withKeywordResolvedRecord(action: EffectAction, record: KeywordResolvedRecord): EffectAction {
+export function withKeywordResolvedRecord(action: EffectAction, record: KeywordResolvedRecord, keyword?: Keyword): EffectAction {
     const copy = structuredClone(action)
     const visit = (node: unknown): void => {
         if (node === null || typeof node !== "object") return
@@ -44,6 +44,7 @@ export function withKeywordResolvedRecord(action: EffectAction, record: KeywordR
         }
         const obj = node as Record<string, unknown>
         if (obj.type === "revealOpen" || obj.type === "moveCards" || obj.type === "summon" || obj.type === "lifeCrush") obj.keywordResolvedRecord = record
+        if (obj.type === "pay" && keyword !== undefined) obj.resolvedKeyword = keyword
         for (const value of Object.values(obj)) visit(value)
     }
     visit(copy)
@@ -62,7 +63,7 @@ const keywordResolvedWrapHandler: ActionHandler<"keywordResolvedWrap"> = (ctx, a
         type: "sequence",
         keepScope: true,
         actions: [
-            withKeywordResolvedRecord(action.action, record),
+            withKeywordResolvedRecord(action.action, record, action.keyword),
             {
                 type: "keywordResolvedAfter",
                 keyword: action.keyword,

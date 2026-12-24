@@ -805,10 +805,10 @@ export function fireFieldEventTriggers(
             ) {
                 continue
             }
-            // event: "ownKeywordActivated" 限定：発揮されたキーワードで絞る（「自分のスピリットが【増幅】を
-            // 発揮した時」＝keywordActivatedFilter:"zofuku"。イベントpayloadのkeywordと突合）
-            if (effect.keywordActivatedFilter !== undefined && eventInfo?.keyword !== effect.keywordActivatedFilter) {
-                continue
+            // event: "ownKeywordActivated" / "ownKeywordResolved" / "beforeKeywordPay" 限定：発揮されたキーワードで絞る（配列＝OR）
+            if (effect.keywordActivatedFilter !== undefined) {
+                const wanted = Array.isArray(effect.keywordActivatedFilter) ? effect.keywordActivatedFilter : [effect.keywordActivatedFilter]
+                if (eventInfo?.keyword === undefined || !wanted.includes(eventInfo.keyword)) continue
             }
             // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードを印刷の色・系統等で絞る（Q6714）
             if (effect.cardPick !== undefined && (eventInfo?.keywordCardId === undefined || !matchesPick(eventInfo.keywordCardId, effect.cardPick, undefined, inst.cardId, state, pid))) {

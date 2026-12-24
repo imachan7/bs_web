@@ -15,6 +15,7 @@ import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardIn
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
+import { applyFollowBraveOnKeywordSummon } from "./actions/braveActions"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, summonConditionExhaustChosenId, summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, type EffectUltimateSummonTollChoice } from "./effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
@@ -988,6 +989,10 @@ export function summonFreeFromHandIndex(
     // skipTensho指定時のみ例外（BS08雷帝竜騎レイブリッツ／X002極龍帝ジーク・ソル・フリード：
     // 「【転召】させずに召喚できる」の明記あり）
     if (!state.winner && !skipTensho) resolveTensho(state, owner, inst, false, true)
+    // 【超進化】などで召喚されたスピリットへ、元の合体スピリットのブレイヴをそのまま合体させる（FC2-1c・CB03-CP01-2。召喚時効果より前に合体完了する：Q20987・Q20988）
+    if (!state.winner && !state.pendingChoice && opts?.summonedBy !== undefined) {
+        applyFollowBraveOnKeywordSummon(state, owner, inst, opts.summonedBy)
+    }
     // ⚠️ **これも「召喚」なので、召喚時効果と「召喚されたとき」の誘発が発揮される**（2026-08-17 修正）。
     // 以前はどちらも呼ばず「召喚時効果は発揮されない」とログに出していたが、
     // 対象26枚のどのカードにも効果文にその制限は書かれていない
@@ -1302,7 +1307,7 @@ export function summonFromHandFreeCandidateMatches(
     if (action.combinableWithSelf && (!self || !braveCombinableWithHost(state, owner, self, candidateId))) return false
     if (action.colorFilter !== undefined) {
         const wantedColors = Array.isArray(action.colorFilter) ? action.colorFilter : [action.colorFilter]
-        if (!wantedColors.some((c) => cardHasColor(candidate, c))) return false
+        if (!wantedColors.some((c) => cardHasColor(candidate, c, zone === "hand" ? "hand" : "other"))) return false
     }
     if (action.sameFamilyAsSelf) {
         if (!selfFamily) return false
@@ -1334,7 +1339,7 @@ export function summonFromHandFreeCandidateMatches(
     // keywordFilter：このキーワードエントリを静的に持つカードのみ（summonFromTrashFreeと同型。BS08雷帝竜騎レイブリッツ＝転召持ち）
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
     // pick（F26）：候補を CardPick でさらに絞る。判定は moveCards と同じ matchesPick（チーム・【歌】の typeTag 等）
-    if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" || zone === "trash" ? candidateCost : undefined, self?.cardId, state, owner)) return false
+    if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" || zone === "trash" ? candidateCost : undefined, self?.cardId, state, owner, undefined, zone === "hand" ? "hand" : undefined)) return false
     // payCost：通常の召喚コストを支払う効果では、払えないカードは最初から候補にしない
     // （選ばせてから「払えなかった」で不発にすると、ターンに1回の権利だけ失う）。
     // **リザーブだけでなくフィールドのコアも支払いに使える**（通常の召喚と同じ。paySources）。
