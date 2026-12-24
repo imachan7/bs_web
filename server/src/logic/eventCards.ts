@@ -1,6 +1,6 @@
 // 出来事で動いた札（破壊されたカード・Uトリガーで置かれたカード）を、moveCards.onlyEventCard の候補に運ぶ。
 // 札の一覧は action に入れて渡す（中断・フレームを挟んでも一緒に運ばれる）
-import type { BurstDestroyedCond, BurstDestroyedMember, CardType, EffectAction } from "../type"
+import type { BurstDestroyedCond, BurstDestroyedMember, CardType, EffectAction, IfCond, StackedOntoInfo } from "../type"
 
 export function withEventCards(a: EffectAction, ids: string[]): EffectAction {
     if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
@@ -47,6 +47,62 @@ export function withLifeReducedCount(a: EffectAction, n: number | undefined): Ef
     }
     if (a.type === "pay") return { ...a, then: withLifeReducedCount(a.then, n) }
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withLifeReducedCount(x, n)) })) }
+    return a
+}
+
+// 「系統：「神銃」を持つスピリット状態のブレイヴに《煌臨》していたとき」（BS42-036-2 等）。
+// 重ねる直前の重ね先の情報は煌臨時誘発の引数で運び、適用の直前に if.cond の stackedOnto を
+// 真偽へ解決する（lifeReducedAtLeast 方式。state に一時欄を作らない）。info が無い発揮
+// （『召喚時』側・煌臨でない誘発）では条件不一致＝偽。降りる範囲は
+// sequence／simultaneous／if／pay（cost・then）／chooseActionMode
+export function withStackedOnto(a: EffectAction, info: StackedOntoInfo | undefined): EffectAction {
+    const resolveCond = (cond: IfCond): IfCond => {
+        if ("stackedOnto" in cond) {
+            const want = cond.stackedOnto
+            const hit =
+                info !== undefined &&
+                info.kind === want.kind &&
+                (want.family === undefined || info.families.includes(want.family)) &&
+                (want.nameContains === undefined || info.names.some((n) => n.includes(want.nameContains!)))
+            return hit ? { allOf: [] } : { anyOf: [] }
+        }
+        if ("allOf" in cond) {
+            const subs = cond.allOf.map(resolveCond)
+            return subs.every((s, i) => s === cond.allOf[i]) ? cond : { allOf: subs }
+        }
+        if ("anyOf" in cond) {
+            const subs = cond.anyOf.map(resolveCond)
+            return subs.every((s, i) => s === cond.anyOf[i]) ? cond : { anyOf: subs }
+        }
+        return cond
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") {
+        const actions = a.actions.map((x) => withStackedOnto(x, info))
+        return actions.every((x, i) => x === a.actions[i]) ? a : { ...a, actions }
+    }
+    if (a.type === "if") {
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        const then = withStackedOnto(a.then, info)
+        const els = a.else ? withStackedOnto(a.else, info) : a.else
+        return cond === a.cond && then === a.then && els === a.else
+            ? a
+            : { ...a, ...(cond !== undefined ? { cond } : {}), then, ...(els ? { else: els } : {}) }
+    }
+    if (a.type === "pay") {
+        const cost = withStackedOnto(a.cost, info)
+        const then = withStackedOnto(a.then, info)
+        return cost === a.cost && then === a.then ? a : { ...a, cost, then }
+    }
+    if (a.type === "chooseActionMode") {
+        const modes = a.modes.map((m) => {
+            const actions = m.actions.map((x) => withStackedOnto(x, info))
+            const cond = m.cond !== undefined ? resolveCond(m.cond) : m.cond
+            return actions.every((x, i) => x === m.actions[i]) && cond === m.cond
+                ? m
+                : { ...m, actions, ...(cond !== undefined ? { cond } : {}) }
+        })
+        return modes.every((m, i) => m === a.modes[i]) ? a : { ...a, modes }
+    }
     return a
 }
 

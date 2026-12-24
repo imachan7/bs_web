@@ -10,7 +10,7 @@ import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
 import { resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
-import type { CardInstance, GameState, KourinMode, PlayerId } from "../../type"
+import type { CardInstance, GameState, KourinMode, PlayerId, StackedOntoInfo } from "../../type"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
@@ -29,7 +29,7 @@ import { findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from 
 import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { checkNexusDeplete } from "../nexusVanish"
-import { destroySpirit } from "../removal"
+import { destroySpirit, grantedFamilies } from "../removal"
 import { wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
@@ -141,7 +141,7 @@ function hasOnKourinTrigger(state: GameState, pid: PlayerId, target: CardInstanc
     )
 }
 
-function finishKourinTriggers(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean): void {
+function finishKourinTriggers(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean, stackedOnto?: StackedOntoInfo): void {
     if (state.winner) return
     const player = state.players[pid]
     const target = findBattler(player, targetInstanceId) ?? findNexus(player, targetInstanceId)
@@ -157,7 +157,7 @@ function finishKourinTriggers(state: GameState, pid: PlayerId, targetInstanceId:
                 ? [{
                       key: `kourin:${target.instanceId}`,
                       label: `${player.name}の${getCard(target.cardId).name}`,
-                      action: { type: "resolveKourinTriggers" as const, instanceId: target.instanceId },
+                      action: { type: "resolveKourinTriggers" as const, instanceId: target.instanceId, ...(stackedOnto ? { stackedOnto } : {}) },
                       selfInstanceId: target.instanceId,
                       actorPid: pid,
                       first: true as const,
@@ -175,7 +175,7 @@ function finishKourinTriggers(state: GameState, pid: PlayerId, targetInstanceId:
     }
 }
 
-function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean, originCardId?: string): void {
+function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstanceId: string, fromLife: boolean, originCardId?: string, stackedOnto?: StackedOntoInfo): void {
     if (state.winner) return
     const player = state.players[pid]
     const target = findBattler(player, targetInstanceId) ?? findNexus(player, targetInstanceId)
@@ -192,8 +192,8 @@ function finishKourinAfterSeparate(state: GameState, pid: PlayerId, targetInstan
         } else {
             // 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果（【装填】等。Q1115・KOURIN.md §7.3）
             resolvePostStackOriginEffects(state, pid, target, originCardId, fromLife, () => {
-                finishKourinTriggers(state, pid, targetInstanceId, fromLife)
-            })
+                finishKourinTriggers(state, pid, targetInstanceId, fromLife, stackedOnto)
+            }, stackedOnto)
             return
         }
     }
@@ -404,6 +404,16 @@ function stackKourin(
         }
     }
 
+    // 重ねる直前の重ね先の種類・系統（付与含む）・名前を捕捉する（IfCond.stackedOnto。
+    // 【装填】で煌臨元から抜けた後も「ブレイヴに《煌臨》していた」は変わらないので、
+    // 煌臨元カードを数えて代用せず、ここで捕捉した情報を誘発の引数で運ぶ）
+    const stackedOnto: StackedOntoInfo = {
+        kind: getCard(target.cardId).type,
+        cardId: target.cardId,
+        families: grantedFamilies(state, pid, target),
+        names: [getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
+    }
+
     // 2. カードを差し替え（同じ instanceId を維持）
     takeKourinCardFromZone(state, pid, kourinCardId, mode)
     const scope = currentRecordScope(state)
@@ -430,10 +440,10 @@ function stackKourin(
     // 4. 維持コア確認 → 消滅でなければ煌臨元の直後効果（【装填】等）→ onKourin → ライフ減少後（Q1048）
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", actorPid: pid, action: { type: "kourinAfterSeparateInternal", targetInstanceId: target.instanceId, fromLife, originCardId: oldCardId }, selfInstanceId: null },
+            { kind: "action", actorPid: pid, action: { type: "kourinAfterSeparateInternal", targetInstanceId: target.instanceId, fromLife, originCardId: oldCardId, stackedOnto }, selfInstanceId: null },
         ])
     } else {
-        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId)
+        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId, stackedOnto)
     }
 
     passFlash(state, pid)
@@ -764,13 +774,13 @@ const handlers = {
     resolveKourinTriggers: (ctx, action) => {
         const player = ctx.state.players[ctx.owner]
         const target = findBattler(player, action.instanceId) ?? findNexus(player, action.instanceId)
-        if (target) fireTrigger(ctx.state, ctx.owner, target, "onKourin")
+        if (target) fireTrigger(ctx.state, ctx.owner, target, "onKourin", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.stackedOnto)
     },
     kourinAfterSeparateInternal: (ctx, action) => {
-        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId)
+        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto)
     },
     kourinAfterPostStackInternal: (ctx, action) => {
-        finishKourinTriggers(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife)
+        finishKourinTriggers(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.stackedOnto)
     },
     kourinLifeLostInternal: (ctx) => {
         fireKourinLifeLost(ctx.state, ctx.owner)
