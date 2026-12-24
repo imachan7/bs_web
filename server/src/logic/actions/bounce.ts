@@ -1369,14 +1369,14 @@ function returnSelfToTegamoto(ctx: ActionCtx): void {
     const player = state.players[owner]
     // 破壊・消滅待機中（BS42-051-2）：待機を解いて手元へ移す（コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
     if (isTrashWaiting(self)) {
-        if (leaveField(state, owner, self, false)) {
-            detachBravesOnLeave(state, owner, self, false, "tegamoto")
-        }
+        const left = leaveField(state, owner, self, false)
         delete self.waiting
         const kourinOrigins = takeKourinOrigins(self)
         player.tegamoto.push(self.cardId, ...kourinOrigins)
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
+        // 合体ブレイヴの行き先は選択待ちになるので、本体を移し終えてから聞く
+        if (left) detachBravesOnLeave(state, owner, self, false, "tegamoto")
         return
     }
     // 場に健在な個体（効果による手元置き）：通常の戻す手順（markBounce → flushBounces）を通す
