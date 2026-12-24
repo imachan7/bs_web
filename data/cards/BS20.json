@@ -6110,13 +6110,16 @@
     "kind": "freeSummonFromHand",
     "event": "ownSpiritDestroyed",
     "levels": null,
+    "cause": {
+     "destroyed": "opponent",
+     "vanished": "none"
+    },
     "filter": {
      "color": "white",
      "cost": {
       "min": 6
      }
-    },
-    "byOpponent": true
+    }
    },
    {
     "id": "BS20-X04-e2",

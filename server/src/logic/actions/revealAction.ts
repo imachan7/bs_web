@@ -666,9 +666,11 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     const openCount =
         action.untilMatch !== undefined && from !== "burst"
             ? (() => {
+                  const limit = action.untilMatch.max === "none" ? Infinity : action.untilMatch.max
                   let matched = 0
                   let n = 0
                   for (const id of srcPlayer.deck) {
+                      if (n >= limit) break
                       n++
                       if (matchesPick(id, action.untilMatch.pick, undefined, ctx.sourceCardId, state, srcPid, self)) {
                           matched++

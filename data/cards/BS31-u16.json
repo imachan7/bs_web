@@ -333,6 +333,10 @@
     "kind": "freeSummonFromHand",
     "event": "ownSpiritDestroyed",
     "levels": null,
+    "cause": {
+     "destroyed": "any",
+     "vanished": "none"
+    },
     "filter": {
      "family": "妖戒"
     }

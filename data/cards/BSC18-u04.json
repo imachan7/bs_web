@@ -259,13 +259,16 @@
         "kind": "freeSummonFromHand",
         "event": "ownSpiritDestroyed",
         "levels": null,
+        "cause": {
+          "destroyed": "opponent",
+          "vanished": "none"
+        },
         "filter": {
           "family": "詩姫",
           "kinds": [
             "spirit"
           ]
-        },
-        "byOpponent": true
+        }
       },
       {
         "id": "BSC18-026-e2",

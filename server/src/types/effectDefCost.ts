@@ -83,6 +83,7 @@ export type EffectDefCost =
           reduceBy:
               | { kind: "perCount"; amount: number } // 解決で実際に動いた/破壊した対象1つにつき -amount（BS39-040-1）
               | { kind: "targetCost"; perCost: number } // 解決で実際に疲労させた対象のコスト1につき -perCost（BS39-023-1）
+              | { kind: "fixed"; amount: number } // 解決が成立したとき固定で -amount（BS43-RV004-1）
       } & (
           // 手札/手元の召喚するカード自身の効果（levels は null 固定、pick・phaseTurn は持たない）
           | {
@@ -158,6 +159,7 @@ export type EffectDefCost =
           familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。置換の枝と同じ判定）
           cardType?: CardType // 対象カードの種別
           cardTypes?: CardType[] // cardType の複数版（どれかに一致）。Q4338：コストは印刷のコストで見る
+          magicAsSpiritOnly?: true // マジックカードとしても扱うスピリットカード（kind:"magicAs" 持ち）だけ（BS43-051-1・Q6967）
           scope?: "self" // 指定時は「手札にあるこのカード自身」の効果（置換の枝と同じ）
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
@@ -203,6 +205,17 @@ export type EffectDefCost =
           condition?: { soulCoreIn: SoulCoreZoneCond } | { ownNexusAtLeast: number } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } | { ownUltimateAtLeast: number; color?: Color } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownColorSpiritsAtLeast: { color: Color; count: number } } | { ownSpiritWithColorOtherThan: Color } | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } } | { ownFieldHasNames: string[] } | { ownAttackerMatches: TargetFilter } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。ownUltimateAtLeast＝自分のアルティメットがこれ以上いる間だけ有効（アルティメットはスピリットの数に入らない。ULTIMATE_PLAN B1・B7。BS24-010）。color を付けるとその色のアルティメットだけを数える（BS25-007）。ownColorSpiritsAtLeast＝指定色の自分のスピリットがcount体以上いる間だけ有効（色で判定し、シンボル追加だけでは数えない。reductionGrant の同名軸と同じ数え方。BS30-020-1）。ownSpiritWithColorOtherThan＝指定色でない色を持つ自分のスピリットがいる間だけ有効（指定色を含む多色も数える。Q5349。BS31-XX02-1）。ownFieldNameAtLeast＝カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが count 体以上いる間だけ有効（名前扱い込み・待機状態も数える・アルティメットは数えない。F29。BSC19-012-1）。ownFieldHasNames＝指定カード名の自分のスピリットがそれぞれ1体以上いる間だけ有効（数え方は ownFieldNameAtLeast と同じ。SJ15-05-2）。ownAttackerMatches＝自分のアタック中スピリットが条件に合う間だけ有効（AuraCondition の同名軸を共用。BS39-077）
           // scope:"self"用：発生源の持ち主のネクサス数がこれ以上のときのみ有効。ownBurstSet＝バーストセット中(true)／未セット(false)のみ有効
           // ownTrashFamilyCountAtLeast＝トラッシュにある指定系統（配列＝OR）のスピリットカード枚数がcount以上のときのみ有効
+      }
+    | {
+          id: string
+          kind: "costMod" // 置換（総コスト＋軽減シンボルをまとめて置き換える。BS42-X02-2 の accelCostMod と同じ形。BS43-RV025-1）
+          levels: number[] | null
+          mode: "replace"
+          cost: number // 置換後の総コスト
+          reduction: Color[] // 置換後の軽減シンボル
+          cardTypeFilter?: CardType // 対象カードの種別
+          fromHandOnly?: true // 手札にあるカードだけ
+          zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 置き換えが効くゾーン
       }
     | {
           id: string
@@ -406,6 +419,7 @@ export type EffectDefCost =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: "selfInBattle" | "selfIsAttacking" | { selfHasSoulCore: true } // 指定時、条件を満たすときのみ有効（selfIsAttacking＝発生源自身がアタック中のときだけ。BSC25-031 一角魔神）
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】の間だけ有効（entryActive が判定。BS43-054-3）
           oncePerBattle?: true // 指定時、この発生源が無償化できるのは1バトルにつきマジック1枚だけ
           oncePerStep?: true // 指定時、この発生源が無償化できるのは1ステップにつきマジック1枚だけ（Q5344）
       }

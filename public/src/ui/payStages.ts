@@ -1140,7 +1140,14 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
                 for (const cid of spec.candidateIds) {
                     const inst = spirits.find((s) => s.instanceId === cid)
                     const trashCardId = spec.op === "moveCards" ? v.players[v.you].trashCards[Number(cid.slice("trash:".length))] : undefined
-                    const name = inst ? master(inst.cardId).name : trashCardId !== undefined ? master(trashCardId).name : cid
+                    const action = spec.effect.action
+                    const name = inst
+                        ? master(inst.cardId).name
+                        : trashCardId !== undefined
+                          ? master(trashCardId).name
+                          : spec.op === "placeCores" && action.type === "placeCores" && typeof action.count === "number"
+                            ? `ライフのコア${action.count}個をトラッシュへ`
+                            : cid
                     const on = chosen.includes(cid)
                     const detail =
                         spec.reduceBy.kind === "targetCost" && inst

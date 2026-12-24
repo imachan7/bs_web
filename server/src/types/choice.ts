@@ -23,7 +23,7 @@ export type PresentedHandCard = { cardId: string; count: number }
 export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
-    zone?: "hand" | "trash"
+    zone?: "hand" | "trash" | "tegamoto"
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
@@ -416,6 +416,15 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
+        spiritCoreToVoidTollIndex?: number // 疲労でなくスピリットのコアをボイドへ（blockCost spiritCoreToVoid。BS43-X02）。blockSpiritCoreToVoidTolls の何個目の支払いか
+    }
+    coreCapSoulPick?: {
+        // 継続効果 coreCap（【虚空域】BS43-X02）で上限を超えたスピリットに[ソウルコア]が乗っているとき、
+        // [ソウルコア]を残すかリザーブに置くかを持ち主に聞く待ち。**action は解決しない**。
+        // 回答後に超過コアをリザーブへ戻し、settleRuleProcessing の続きを実行する
+        ownerPid: PlayerId
+        instanceId: string
+        max: number
     }
     summonConditionExhaustPick?: {
         // 召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるかの選択待ち
@@ -975,6 +984,7 @@ export type ResumeFrame =
           queue: string[] // これから召喚する影武者の cardId（handIndex は持たず使う直前に引き直す）
           currentTargetId?: string // 直前に召喚したスピリットの instanceId（次の影武者の条件判定と最終的な付け替え先）
           beforeSpiritIds?: string[] // 直前の召喚前の holder の field.spirits の instanceId 一覧
+          kourinSource?: { instanceId: string; effectId: string } // 【煌空蝉】（summonFrom:"kourinOrigin"）の発生源。召喚後も Lv2 以上で有効かを判定する（Q7038）
           effectId?: string
           burst?: { pid: PlayerId; cardId: string }
           flashEffect?: true
@@ -996,6 +1006,7 @@ export type KagemushaResume = {
     stage: "choose" | "addMore" | "order" | "freePay"
     fieldOptions?: { label: string; instanceId: string }[]
     handOptions?: { label: string; cardId: string }[]
+    kourinOptions?: { label: string; sourceInstanceId: string; effectId: string; cardId: string; originIndex: number }[]
     freePay?: {
         cardId: string
         nexusOptions: { label: string; instanceId: string }[]
