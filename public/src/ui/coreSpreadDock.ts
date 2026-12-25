@@ -179,7 +179,7 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
     // 高さは帯の2行ぶんで固定し、場を動かさない（一覧は開いたときだけ下へ伸びる）
     const srcName = pc.sourceCardId ? master(pc.sourceCardId).name : "効果"
     const meter = el("div", "pay-meter")
-    const titleText = s.to === "instance" ? `${srcName}：${s.toName ?? srcName}に置く` : `${srcName}：コアを取り除く`
+    const titleText = s.to === "instance" ? `${s.toName ?? srcName}に置く` : `${srcName}：コアを取り除く`
     meter.append(el("span", "pay-stage-title", titleText))
     const count = el("span", "spread-count")
     // 分母は要求数ではなく実際に取り切れる総数（取り除き済み＋残り）。

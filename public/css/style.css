@@ -4317,7 +4317,9 @@ body:has(#notice-banner:not(.hidden)) {
    取り元7つでシートが画面下にはみ出し「確定する」が見えなくなった）。一覧以外は縮ませない */
 #choice-options .core-spread > .pay-meter,
 #choice-options .core-spread > .pay-hint,
-#choice-options .core-spread > .pay-nav { flex: none; }
+/* 2つのボタンは横に並べる。縦に積むと欄が高くなり、スマホで自分のネクサスの段が隠れて押せない */
+#choice-options .core-spread > .pay-nav { flex: none; flex-direction: row; }
+#choice-options .core-spread > .pay-nav > button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 #choice-options .core-spread .pay-fields { min-height: 0; overflow-y: auto; }
 @media (min-width: 769px) {
     /* 入れ物（#action-buttons-container）は top: 8px・bottom: 18px で高さ 100vh - 26px。
