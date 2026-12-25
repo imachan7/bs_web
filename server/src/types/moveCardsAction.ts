@@ -1,6 +1,6 @@
 // カードを選んで動かす器（moveCards）の型。effectAction.ts の大きさの上限（120KB）のため 2026-12-19 に切り出した。
 // 使う側は従来どおり type.ts（effectAction.ts の再 export）から import する
-import type { Color, EffectCounter, Keyword, TargetFilter } from "../type"
+import type { Color, EffectCounter, EffectPay, Keyword, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { EffectAction, KeywordResolvedRecord, Runtime } from "./effectAction"
 
@@ -78,7 +78,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は
     // コスト支払い召喚（pay:"cost"／"fieldCoresOnly"）との併用が矛盾するため判別共用体で塞ぐ
     | { pay: "free"; asPaidOriginalCost?: true }
-    | { pay: "cost" | "fieldCoresOnly"; asPaidOriginalCost?: never }
+    | { pay: Exclude<EffectPay, "free">; asPaidOriginalCost?: never }
 ) & (
     // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
     // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
@@ -108,7 +108,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "placeNexus"
-        pay?: "cost" | "fieldCoresOnly"
+        pay?: Exclude<EffectPay, "free">
         keyword?: never
         picks?: never
         picksOptional?: never

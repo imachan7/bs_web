@@ -30,6 +30,7 @@ import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
+import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../shared/rules/effectPay"
 import {
     validateActivateAbility,
     validateAttack,
@@ -144,8 +145,9 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     // 候補選択自体は必須でも、コア配置の待ちを「召喚しない」で断れる形
     // （declinable / upTo / cancelable / 支払い付き moveCards）では同じ回り方が起きる。
     // 断れない形（強制召喚）は消滅させてでも払うのが正しいので絞らない（#1949）
+    const effectPay = isValidEffectPay(act.pay) ? act.pay : undefined
     const paymentDeclinable =
-        act.declinable === true || act.upTo === true || act.cancelable === true || act.optional === true || act.ask === true || act.pay === "cost" || act.pay === "fieldCoresOnly"
+        act.declinable === true || act.upTo === true || act.cancelable === true || act.optional === true || act.ask === true || isEffectPayPaid(effectPay)
     if (!choice.optional && !paymentDeclinable) return true
     const isSummonPick =
         act.type === "summon" ||
@@ -170,9 +172,10 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate" && card.type !== "nexus") return true
     const toll = summonVoidToll(state, card, pid)
     if (normalReserveOf(state.players[pid]) < toll) return false
-    const surcharge = state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card)
-    const cost = act.pay === "cost" || act.payCost === true ? effectiveCost(state, pid, card, false, [], false, choice.cardZone === "hand") : 0
-    const need = summonMinCores(state, pid, card) + surcharge + toll + cost
+    const paySpec = effectPay ?? (act.payCost === true ? "cost" : "free")
+    const resolved = resolveEffectPay(state, pid, card, paySpec, { fromHand: choice.cardZone === "hand", effectSummon: true })
+    const surcharge = resolved.paid || state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card)
+    const need = summonMinCores(state, pid, card) + surcharge + toll + resolved.cost
     if (need <= 0) return true
     // 発生源の Lv を保つ召喚（sourceKeepLevel。BSC18-028）は、配置の待ちでも
     // sourceKeep 付きで kept を作る。ここでも同じ制限で数えないと、
