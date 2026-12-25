@@ -1,0 +1,541 @@
+[
+  {
+    "cardId": "BSC31-002",
+    "name": "［夏休み］エマ・ジーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『自分のメインステップ』\nカード名に「夏休み」を含む自分のスピリットが召喚されたとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv3\nフラッシュ『自分のアタックステップ』\nこのスピリットと自分の手札にある系統：「衣装」を持つ「エマ・ジーン」1枚を、同じ状態で入れ替えることができる。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "夏休み",
+          "excludeSelf": true
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "id": "BSC31-002-e1"
+      },
+      {
+        "kind": "swapWithHand",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "family": "衣装",
+          "nameIncludes": "エマ・ジーン"
+        },
+        "id": "BSC31-002-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-003",
+    "name": "［夏休み］グリーフィア・ダルク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ/セイクリッドソーズ】\nLv1･Lv2【マイユニット：海】『このスピリットのアタック時』\n系統：「私服」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、BP7000以下の相手のスピリット1体を手札に戻す。\nLv2\nフラッシュ『自分のアタックステップ』\nこのスピリットと自分の手札にある系統：「衣装」を持つ「グリーフィア・ダルク」1枚を、同じ状態で入れ替えることができる。",
+    "team": [
+      "シャイニーハーツ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "keyword": "myUnit",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 1,
+            "filter": {
+              "family": "私服",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "maxBp": 7000
+            }
+          }
+        },
+        "id": "BSC31-003-e1"
+      },
+      {
+        "kind": "swapWithHand",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "family": "衣装",
+          "nameIncludes": "グリーフィア・ダルク"
+        },
+        "id": "BSC31-003-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-005",
+    "name": "［サマーフレンド］センリ・タイガ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\n自分の【フレンド】でオープンされたこのスピリットカードは、コスト5としても扱う。\nLv2\nフラッシュ『自分のアタックステップ』\nこのスピリットと自分の手札にある系統：「衣装」を持つ「センリ・タイガ」1枚を、同じ状態で入れ替えることができる。\n入れ替えるとき、BP10000以下の相手のスピリット1体を手札に戻す。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "friend",
+        "ownKeywordOnly": true,
+        "timing": "costAs",
+        "cost": 5,
+        "alsoOriginalCost": true,
+        "id": "BSC31-005-e1"
+      },
+      {
+        "kind": "swapWithHand",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "family": "衣装",
+          "nameIncludes": "センリ・タイガ"
+        },
+        "then": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 10000
+          }
+        },
+        "id": "BSC31-005-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-007",
+    "name": "［学園制服］ライザ・ダイノーブ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3\nフラッシュ『自分のアタックステップ』\nこのスピリットと自分の手札にある系統：「制服」を持たない「ライザ・ダイノーブ」1枚を、同じ状態で入れ替えることができる。\n入れ替えるとき、BP4000以下の相手のスピリット1体を破壊する。\nLv2･Lv3\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "swapWithHand",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "familyExclude": "制服",
+          "nameIncludes": "ライザ・ダイノーブ"
+        },
+        "then": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 4000
+          }
+        },
+        "id": "BSC31-007-e1"
+      },
+      {
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfRested": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave"
+          ]
+        },
+        "id": "BSC31-007-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-036",
+    "name": "［夏休み］ローリア・シープス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nLv1･Lv2『自分のアタックステップ』\nこのスピリットを【マイユニット】で並べたとき、このバトルの間、アタックしている自分のスピリットとこのスピリットをBP+3000する。\nLv2\nフラッシュ『お互いのアタックステップ』\nこのスピリットと自分の手札にある系統：「衣装」を持つ「ローリア・シープス」1枚を、同じ状態で入れ替えることができる。",
+    "team": [
+      "プリティアニマルズ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "keywordActivatedFilter": "myUnit",
+        "myUnitPartnerIsSelf": true,
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "attackingOnly": true,
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ]
+            }
+          ]
+        },
+        "id": "BSC31-036-e1"
+      },
+      {
+        "kind": "swapWithHand",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "family": "衣装",
+          "nameIncludes": "ローリア・シープス"
+        },
+        "id": "BSC31-036-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC31-039",
+    "name": "［学園制服］マウ・チュッチュ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある「フォーミュリア・エグゼシータ」と「ゲイル・フェニーク」1枚ずつを手札に戻す。\nLv3\nフラッシュ『お互いのアタックステップ』\nこのスピリットと自分の手札にある系統：「制服」を持たない「マウ・チュッチュ」1枚を、同じ状態で入れ替えることができる。",
+    "team": [
+      "プリティアニマルズ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "picks": [
+            {
+              "nameIncludes": "フォーミュリア・エグゼシータ"
+            },
+            {
+              "nameIncludes": "ゲイル・フェニーク"
+            }
+          ]
+        },
+        "id": "BSC31-039-e1"
+      },
+      {
+        "kind": "swapWithHand",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "familyExclude": "制服",
+          "nameIncludes": "マウ・チュッチュ"
+        },
+        "id": "BSC31-039-e2"
+      }
+    ]
+  }
+]

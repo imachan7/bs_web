@@ -8,6 +8,8 @@ import { validateActivateAbility } from "./RuleValidator"
 import { markPayConfirmed } from "./actions/pay"
 import { bindEntry } from "./entryBinding"
 import { tryOnstageSubstitute } from "./keywords/onstage"
+import { swapWithHandCheck } from "../../../shared/rules/handSwap"
+import { doSwapWithHand } from "./handSwap"
 import { markNameUsedOnceThisTurn, markOncePerBattleUsed, markOnceUsed, markUsedOnceThisTurn, revertOncePerBattleUsed, revertOnceUsed } from "./oncePerTurn"
 import { passFlashPriority } from "./GameEngine"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
@@ -55,6 +57,22 @@ export function doActivateAbility(
         player.field.nexuses.find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
+    // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。判定は共通の swapWithHandCheck、
+    // 入れ替え本体は【チェンジ】等と共用の swapCardWithFieldSpirit（logic/handSwap.ts）
+    const swapEffect = getCard(inst.cardId).effects.find(
+        (e) => e.kind === "swapWithHand" && e.id === effectId,
+    )
+    if (swapEffect && swapEffect.kind === "swapWithHand") {
+        const checked = swapWithHandCheck(state, pid, inst, effectId)
+        if (typeof checked === "string") return checked
+        log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
+        const result = doSwapWithHand(state, pid, inst, checked.effect, checked.handIndices)
+        if (result !== null && result !== "asked") {
+            resolveAction(state, pid, result.inst, result.then, undefined, getCard(result.sourceCardId).colors, "spirit", undefined, undefined, result.sourceCardId, undefined, undefined, result.inst.instanceId)
+        }
+        if (state.battle) passFlashPriority(state, pid)
+        return null
+    }
     const effect = getCard(inst.cardId).effects.find(
         (e) => e.kind === "activated" && e.id === effectId,
     )

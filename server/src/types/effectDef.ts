@@ -202,6 +202,14 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "swapWithHand" // 場のこのスピリットを、自分の手札の pick に合うカード1枚と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。F31-1・BSC31-002等）。判定は shared/rules/handSwap.ts の swapWithHandCheck 1か所（画面・サーバー・AI共通）、入れ替え本体は logic/handSwap.ts の swapCardWithFieldSpirit 共用
+          levels: number[]
+          phaseTurn: { phase: "attack"; turn: "own" | "both" }
+          pick: CardPick
+          then?: EffectAction // 入れ替えが成立した直後に解決する追加効果（005のバウンス・007の破壊）。省略＝追加効果なし
+      }
+    | {
+          id: string
           kind: "kourin" // 《煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
           soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
