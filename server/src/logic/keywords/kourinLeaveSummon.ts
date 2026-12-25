@@ -341,7 +341,7 @@ function drive(state: GameState, ds: DriveState): boolean {
             placeNexusOnField(player, nexus)
             if (soul) placeSoulCoreOnSummoned(player, nexus)
             log(state, `${player.name}は${getCard(inst.cardId).name}の効果で、煌臨元の${card.name}をコストを支払わずに配置した。`)
-            fireNexusDeployed(state, pid, nexus)
+            fireNexusDeployed(state, pid, nexus, [])
             if (state.pendingChoice && !state.winner) {
                 pushResumeFrames(state, [
                     {

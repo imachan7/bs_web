@@ -1,0 +1,150 @@
+// 《神託》（docs/design/GRANDWALKER.md §4）。条件はカードの oracle に書き、いつ・何個置くかはここだけに書く。
+// 誘発は『召喚時』『煌臨時』『配置時』と同じ列に並べ、順番はターンプレイヤーが決める（Q24312）
+import { instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
+import type { ActionHandler, ActionRegistry } from "../actions/types"
+import type { CollectedTrigger } from "../blockDeclared"
+import type { CardInstance, CardPick, GameState, Oracle, PlayerId } from "../../type"
+import type { OracleArrivalKind } from "../../types/grandwalkerAction"
+import { matchesPick } from "../actions/revealAction"
+import { resolveAction, spiritHasFamily } from "../EffectModules"
+import { fireFieldEventTriggers, type FieldEventExtraItem } from "../fieldEventTriggers"
+import { findInstanceAnywhere, getCard, log } from "../GameState"
+import { claimOnce, isOnceUsed } from "../oncePerTurn"
+import { requestActivationConfirm } from "../targeting"
+import { onDeckRemoveTop } from "../zones/deckFaceUp"
+
+const DEPLOY_CARDS = 3
+
+function oracleOf(gw: CardInstance): Oracle {
+    const oracle = getCard(gw.cardId).oracle
+    if (oracle === undefined) throw new Error(`《神託》を持たないカードが創界神ネクサスの置き場にある: ${gw.cardId}`)
+    return oracle
+}
+
+// 効果を無効にされている間は《神託》も止まる（Q632・Q633）
+function oracleActive(state: GameState, pid: PlayerId, gw: CardInstance): boolean {
+    return gw.waiting === undefined && !instEffectsSuppressed(gw) && !instNonContinuousEffectsSuppressed(gw) && !nexusEffectsStopped(state, pid, gw)
+}
+
+function coreRoom(gw: CardInstance): number {
+    const limit = getCard(gw.cardId).coreLimit
+    return typeof limit === "number" ? Math.max(0, limit - gw.cores) : Infinity
+}
+
+// 創界神ネクサスの上のコアを増やす所は、《神託》でもほかの効果でも必ずここを通す。実際に増えた数を返す。
+// 上限は《神託》以外にも効く（Q22925）。「ボイドからコアを増やした」ことにはならないので（Q609・Q610・Q623）、増加の記録も誘発も起こさない
+export function addGrandwalkerCores(state: GameState, gw: CardInstance, count: number, sourceName: string): number {
+    const added = Math.min(count, coreRoom(gw))
+    if (added <= 0) return 0
+    gw.cores += added
+    log(state, `${sourceName}：${getCard(gw.cardId).name}にコア${added}個を置いた。（${gw.cores}個）`)
+    return added
+}
+
+// 系統とコストは場で変わるので、カードではなく個体の今の値で見る
+function instanceMatches(state: GameState, pid: PlayerId, inst: CardInstance, pick: CardPick): boolean {
+    const { family, ...rest } = pick
+    if (family !== undefined && ![family].flat().some((f) => spiritHasFamily(state, pid, inst, f))) return false
+    return matchesPick(inst.cardId, rest, instAllCosts(inst), undefined, state, pid, inst)
+}
+
+// shortcut: 「ステップに1回」はステップの種類で数えるので、同じターンに同じステップが2回あると2回目は使えない。追加のステップと組み合わせるカードを入れるとき、ステップの通し番号に変える
+function onceKey(state: GameState, oracle: Oracle, kind: OracleArrivalKind): string | null {
+    if (oracle.limit === null || !oracle.limit.on.includes(kind)) return null
+    return oracle.limit.per === "turn" ? "oracle" : `oracle:${state.phase}`
+}
+
+function canReceive(state: GameState, pid: PlayerId, gw: CardInstance, kind: OracleArrivalKind): boolean {
+    if (!oracleActive(state, pid, gw) || coreRoom(gw) <= 0) return false
+    const once = onceKey(state, oracleOf(gw), kind)
+    return once === null || !isOnceUsed(state, pid, gw, { id: once }, "triggeredUsedTurn")
+}
+
+function itemOf(state: GameState, pid: PlayerId, gw: CardInstance, action: FieldEventExtraItem["action"]): FieldEventExtraItem {
+    return {
+        key: `oracle:${action.type}:${pid}:${gw.cardId}`,
+        label: `${state.players[pid].name}の${getCard(gw.cardId).name}《神託》`,
+        action,
+        selfInstanceId: gw.instanceId,
+        actorPid: pid,
+    }
+}
+
+// 同時に出た arrived をまとめて渡す。何体いても創界神ネクサス1つにつき1個（Q615・Q627）。
+// placedTogether は arrived と同時に配置されたカードで、置けない（Q626）
+export function oracleArrivalItems(state: GameState, pid: PlayerId, arrived: CardInstance[], kind: OracleArrivalKind, placedTogether: string[]): FieldEventExtraItem[] {
+    return state.players[pid].field.grandwalkers
+        .filter(
+            (gw) =>
+                !placedTogether.includes(gw.instanceId) &&
+                canReceive(state, pid, gw, kind) &&
+                arrived.some((inst) => inst.instanceId !== gw.instanceId && oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick))),
+        )
+        .map((gw) => itemOf(state, pid, gw, { type: "oracleArrival", kind }))
+}
+
+// ネクサスを配置したとき：配置した創界神ネクサス自身の「3枚」と、〔ネクサス〕を条件に持つほかの創界神ネクサスの分
+export function oracleDeployItems(state: GameState, pid: PlayerId, placed: CardInstance, placedTogether: string[]): FieldEventExtraItem[] {
+    const { grandwalkers } = state.players[pid].field
+    const name = getCard(placed.cardId).name
+    const self =
+        grandwalkers.includes(placed) &&
+        oracleActive(state, pid, placed) &&
+        state.players[pid].deck.length > 0 &&
+        !grandwalkers.some((gw) => gw !== placed && getCard(gw.cardId).name === name)
+    return [...(self ? [itemOf(state, pid, placed, { type: "oracleDeploy" })] : []), ...oracleArrivalItems(state, pid, [placed], "deploy", placedTogether)]
+}
+
+// fireFieldEventTriggers を通さない列（召喚・配置）へ積む形
+export function collectOracle(state: GameState, items: FieldEventExtraItem[]): CollectedTrigger[] {
+    return items.map((item) => ({
+        key: item.key,
+        label: item.label,
+        frame: { kind: "action", selfInstanceId: item.selfInstanceId, actorPid: item.actorPid, action: item.action },
+        // 1つの効果の中で1枚ずつ召喚していく処理（手札から「3枚まで」など）も、ルールでは同時の召喚なので1個にまとめる（Q627）。
+        // shortcut: 「召喚する。その後、召喚する」と書かれた1つの効果でも1個になる。その形のカードを《神託》と組み合わせるとき、召喚の段ごとに分ける
+        mergeKey: `${item.key}:${item.selfInstanceId}`,
+        run: () => resolveAction(state, item.actorPid, item.selfInstanceId === null ? null : (findInstanceAnywhere(state, item.selfInstanceId) ?? null), item.action),
+    }))
+}
+
+const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
+    const { state, owner, self } = ctx
+    // 同じ列で先に解決した効果により、場を離れた・無効になった・上限まで増えた・回数を使ったことがある
+    if (self === null || !state.players[owner].field.grandwalkers.includes(self) || !canReceive(state, owner, self, action.kind)) return
+    const name = getCard(self.cardId).name
+    if (state.interactiveTargets && state.players[owner].oracleMode === "ask" && action.confirmed !== true) {
+        requestActivationConfirm(state, owner, `${name}《神託》：コアを置きますか？`, { ...action, confirmed: true }, self)
+        return
+    }
+    const once = onceKey(state, oracleOf(self), action.kind)
+    if (once !== null) claimOnce(state, owner, self, { id: once }, "triggeredUsedTurn")
+    addGrandwalkerCores(state, self, 1, `${name}《神託》`)
+}
+
+const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
+    const { state, owner, self } = ctx
+    const player = state.players[owner]
+    if (self === null || !player.field.grandwalkers.includes(self) || !oracleActive(state, owner, self) || player.deck.length === 0) return
+    const name = getCard(self.cardId).name
+    const count = Math.min(DEPLOY_CARDS, player.deck.length)
+    if (state.interactiveTargets && action.confirmed !== true) {
+        requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self)
+        return
+    }
+    // デッキの破棄ではないので millDeck を通さない（Q614）
+    const placed = player.deck.splice(0, count)
+    onDeckRemoveTop(player, count)
+    player.trashCards.push(...placed)
+    log(state, `${player.name}は${name}の《神託》で、デッキの上から${placed.map((id) => getCard(id).name).join("、")}をトラッシュに置いた。`)
+    const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, pick, undefined, undefined, state, owner))).length
+    addGrandwalkerCores(state, self, hits, `${name}《神託》`)
+    fireFieldEventTriggers(state, owner, "ownOraclePlaced", { pid: owner, inst: self }, undefined, undefined, undefined, { oraclePlacedCardIds: placed })
+}
+
+const handlers = {
+    oracleArrival: oracleArrivalHandler,
+    oracleDeploy: oracleDeployHandler,
+} satisfies Partial<ActionRegistry>
+
+export default handlers

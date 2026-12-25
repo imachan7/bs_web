@@ -1,5 +1,5 @@
 /**
- * カードデータ（JSON）を一時ディレクトリに `satisfies CardData[]` の TS として写し、tsc にかける（#1268）。
+ * カードデータ（JSON）を一時ディレクトリに `satisfies CardDataSource[]` の TS として写し、tsc にかける（#1268）。
  * JSON を import して型を付ける方式では余分な欄の検査が効かない（新鮮なオブジェクトリテラルでないため）ので、写す。
  * 既存の食い違いは data/card-types-baseline.json に固定し、増えたら落とす。減ったら --update で縮める。
  *
@@ -126,8 +126,8 @@ for (const f of files) {
     const name = f.replace(/\.json$/, "").replace(/[^A-Za-z0-9_]/g, "_") + ".ts"
     lines.set(name, body)
     writeFileSync(join(tmp, name),
-        `import type { CardData } from ${JSON.stringify(join(root, "server/src/type.ts"))}\n` +
-        `export const cards = [\n${body.join(",\n")}\n] satisfies CardData[]\n`)
+        `import type { CardDataSource } from ${JSON.stringify(join(root, "server/src/type.ts"))}\n` +
+        `export const cards = [\n${body.join(",\n")}\n] satisfies CardDataSource[]\n`)
 }
 
 let out = ""

@@ -179,7 +179,74 @@
         ],
         "colors": [
           "red"
-        ]
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS44-X07-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "grandwalkerCores",
+                "count": 2
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 6000
+                }
+              }
+            ]
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS44-X07-e3",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "uniqueByName": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "killerFilter": {
+          "family": "星竜",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
       }
     ]
   },
@@ -245,7 +312,81 @@
         ],
         "colors": [
           "purple"
-        ]
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS44-X08-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "reserve",
+            "target": "spread",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS44-X08-e3",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
       }
     ]
   },
@@ -311,7 +452,101 @@
         ],
         "colors": [
           "white"
-        ]
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS44-X09-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "lifeGuard",
+                  "from": "attack",
+                  "max": 0
+                }
+              }
+            ],
+            "duration": "battle",
+            "side": "own"
+          }
+        }
+      },
+      {
+        "id": "BS44-X09-e3",
+        "kind": "step",
+        "ability": "domain",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "family": "機獣",
+                "costIgnoringBraves": {
+                  "min": 6
+                }
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "white",
+                  "count": 1
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable"
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
       }
     ]
   },
@@ -372,6 +607,170 @@
       }
     },
     "coreLimit": null,
-    "effects": []
+    "effects": [
+      {
+        "id": "BS44-XX02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "viableOnly": true,
+            "modes": [
+              {
+                "label": "デッキから1枚ドローする",
+                "actions": [
+                  {
+                    "type": "draw",
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "label": "ボイドからコア1個を自分のリザーブに置く",
+                "actions": [
+                  {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "reserve",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS44-XX02-e2",
+        "kind": "colorAs",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-CP02",
+    "name": "幼き創界神ロロ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔コスト3以上〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕ボイドからコア1個を自分のリザーブに置く。\n【神域】\nLv2\n自分の手札が5枚以下の間、自分の手札は相手の効果を受けない。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS44-CP02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "reserve",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS44-CP02-e2",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownHandAtMost": 5
+        },
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      }
+    ]
   }
 ]

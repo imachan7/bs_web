@@ -28,6 +28,7 @@ import type {
  TimedContent,
 } from "../type"
 import type { ConstraintDef } from "./constraintDef"
+import type { OracleArrivalKind } from "./grandwalkerAction"
 import type { HandFreeSummonInfo, PresentedHandCard } from "./choice"
 import type { SummonedFrom } from "./cardInstance"
 import type { MoveKourinOriginAddAction, MoveKourinOriginFromOriginAction } from "./kourinOrigin"
@@ -36,6 +37,10 @@ import type { IfCond, StackedOntoInfo } from "./ifCond"
 import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, KourinByEffectAction, PickedTargets, Runtime, SummonConditionExhaustChoice, SummonTail, UTriggerProgress } from "./effectAction"
 
 export type InternalAction =
+ // 次の3つの self は、《神託》・【神技】を発揮する創界神ネクサス。confirmed＝「〜しますか？」に「はい」と答えた後の再入
+ | { type: "oracleArrival"; kind: OracleArrivalKind; confirmed?: true }
+ | { type: "oracleDeploy"; confirmed?: true }
+ | { type: "grandwalkerSkillActivated"; source: CardInstance } // source は支払う前の写し（解決の間に場を離れても主体として渡す）
  | { type: "handSwapWithFieldInternal"; handIndex: number; effectId: string } // 内部専用。kind:"handSwapWithField" で候補スピリットが2体以上のとき、対象選択（pendingChoice）から再開する（logic/handSwap.ts）
  | { type: "swapWithHandInternal"; instanceId: string; effectId: string } // 内部専用。kind:"swapWithHand" で手札候補が2枚以上のとき、カード選択（pendingChoice kind:"card"）から再開する。選んだ手札位置は ctx.chosenCardIndex（logic/handSwap.ts）
  | { type: "changeSwapInternal"; cardId: string; swap: { filter: import("../type").ResolvedTargetFilter; state: "refreshed" }; swapMode: import("./effectActionChange").ChangeSwapMode; magicUseId: string; decided?: true } // 内部専用。【チェンジ】の then と派生効果の解決後、入れ替え対象を選ぶ／破棄する手順（logic/keywords/change.ts）
@@ -82,7 +87,7 @@ export type InternalAction =
  | { type: "resolveHandFreeMagic"; pid: PlayerId; cardId: string; effectId: string } // **内部専用**。kind:"freeMagicFromHandOnEvent"（BS43-090-1）で手札のマジック1枚分を解決する。任意確認の答えが ctx.chosenOption に入る
  | { type: "castKourinOriginMagicInternal"; stage: "summon"; cardId: string; trashIndex: number } // **内部専用**。castKourinOriginMagic（BS43-057-3）のフラッシュ効果発揮後、スピリットカードなら無償召喚する段。trashIndex は破棄したカードのトラッシュ内の位置（ずれていたら召喚しない）
  | { type: "resolveSoulCoreTrashedAfterEffect"; trashedPids: PlayerId[]; effectId: string; presentedByPid?: Partial<Record<PlayerId, PresentedHandCard[]>>; settled?: true } // **内部専用**。相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の解決前に提示し、派生効果の解決後に召喚する再開フレーム（BS34-X03-1・Q5740）
- | { type: "summonSequence"; takeover?: SummonEffectRef; byFushi?: true; byBurst?: true; triggerOnly?: true; tail?: SummonTail; paidWithSoulCore?: true; soulCoreTrashed?: true; bySokuAction?: true; flashSummonEffectId?: string; paidOriginalCost?: true; oppFreeSummonChecked?: true; fromHand?: true; exhaust?: import("../../../shared/rules/summonMode").SummonExhaustAnswer } // exhaust＝疲労状態で召喚するかの答え（省略＝未確認。ふつうの召喚は doSummon が答えを持たせる）。byFushi＝【不死】による召喚として「自分のスピリットが召喚されたとき」を発火する（fieldEvent.fushiSummonOnlyの判定に使う）。**内部専用**：【転召】の対象選択で中断したとき、GameEngineがpendingChoice.queueへ積んで選択の解決後に合流させる
+ | { type: "summonSequence"; takeover?: SummonEffectRef; byFushi?: true; byBurst?: true; triggerOnly?: true; tail?: SummonTail; paidWithSoulCore?: true; soulCoreTrashed?: true; bySokuAction?: true; flashSummonEffectId?: string; paidOriginalCost?: true; oppFreeSummonChecked?: true; oracleHandled?: true; fromHand?: true; exhaust?: import("../../../shared/rules/summonMode").SummonExhaustAnswer } // oracleHandled＝《神託》は同時召喚のまとまりが1回だけ受け持つ（Q627）。exhaust＝疲労状態で召喚するかの答え（省略＝未確認。ふつうの召喚は doSummon が答えを持たせる）。byFushi＝【不死】による召喚として「自分のスピリットが召喚されたとき」を発火する（fieldEvent.fushiSummonOnlyの判定に使う）。**内部専用**：【転召】の対象選択で中断したとき、GameEngineがpendingChoice.queueへ積んで選択の解決後に合流させる
  | { type: "useMagicCard"; cardId: string; timing: "main" | "flash" | "triggerCounter"; paidCost: boolean; usedVia?: "majutsu"; inUse?: true; hitCardId?: string; ultimateInstanceId?: string; fromHand?: true; asBurst?: true; magicEntries?: MagicEntryDef[] } // **内部専用**。ゾーンから抜いて支払いを済ませたマジック1枚を「使用」する（支払いの選択の後の続き。magic/effectUse.ts）。ultimateInstanceId＝【トリガーカウンター】で使われたとき、そのUトリガーをヒットさせたアルティメット（BS29-080-1。timedEffect target:"event" の主語として resolveMagic の eventTargetInstanceId へ渡す。targetInstanceId には混ぜない）
  | { type: "uTriggerCounterUse"; cardId: string; guard: boolean; ultimateInstanceId: string; hitCardId?: string } // **内部専用**。ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts）。guard はヒットした札が guardIfHitCard に合ったこと。hitCardId＝カウンターが参照する「ヒットしたカード」（ダブルヒットなら使う側が選んだ1枚）
  | { type: "uTriggerCounterSummonAfter"; cardId: string; before: string[]; ultimateInstanceId: string; hitCardId?: string } // **内部専用**。【トリガーカウンター】のスピリット／ブレイヴの召喚が済んだあと、召喚した個体の■を発揮し、後回しにした召喚時効果を並べる（logic/uTriggerCounter.ts）。ultimateInstanceId＝Uトリガーを発揮したアルティメット（uTriggerAttackerCost の参照用）
@@ -161,7 +166,7 @@ export type InternalAction =
      paidWithSoulCore?: true
  } // 内部専用。summonPrelude（BS39-023 等）の疲労を相手がコスト支払いで防ぐか確認し、防がれた場合は支払いを選び直して召喚を再開する
  | { type: "summonEffectLifeTollResume"; instanceId: string; takeover?: SummonEffectRef; paid?: true; byFushi?: true; onlyEffectIds?: string[]; byBurst?: true; paidWithSoulCore?: true; paidOriginalCost?: true } // 内部専用。globalConstraint "lifeToll"（gate:"summonEffect"）の確認・支払い後に『召喚時』効果を再開する（BS42-003・BS42-009）
- | { type: "nexusDeployLifeTollResume"; instanceId: string; paid?: true; fromHand?: true; paidWithSoulCore?: true } // 内部専用。globalConstraint "lifeToll"（gate:"summonEffect"）の確認・支払い後に『配置時』効果を再開する（BS42-003・BS42-009）
+ | { type: "nexusDeployLifeTollResume"; instanceId: string; placedTogether: string[]; paid?: true; fromHand?: true; paidWithSoulCore?: true } // 内部専用。globalConstraint "lifeToll"（gate:"summonEffect"）の確認・支払い後に『配置時』効果を再開する（BS42-003・BS42-009）
  | { type: "voidCoreEffectRepeatInternal"; stage: "wrap" | "after" | "fire"; action?: EffectAction; repeatAction: EffectAction; sourceCardId: string; sourceType: CardType; sourceColors: Color[]; sourceInstanceId?: string; selfInstanceId: string | null; effectId?: string; targetInstanceId?: string; usedVia?: string; gained?: boolean; startedDestroyWaiting?: true; startedVanishWaiting?: true } // 内部専用。voidCoreEffectRepeat（BS42-XX02-2。BS42_PARTS.md §8.1）の包み・解決後判定・2回目の実行
  | { type: "kourinOriginRedirectSummonInternal"; sourceInstanceId: string; cardId: string; originIndex: number; sourceName: string; braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true } // 内部専用。targetRedirect（to:"summoned", summonFrom:"kourinOrigin"）の煌臨元無償召喚と選択待ちからの再開（BS43-X03【煌空蝉】）
  | { type: "keepAndReturnReorderInternal"; targetPid: PlayerId; preDeck: string[]; nonFieldCardIds: string[]; fieldScheduledCardIds: string[]; desiredOrder: { cardId: string; kind: "nonField" | "field" }[] } // 内部専用。keepAndReturnRest（BS43-X04・Q7044）で手札・手元・フィールドの戻しがすべて完了した後、実際にデッキの下に加わったカードを決めた順番へ並べ直す

@@ -92,7 +92,7 @@
 | `server/src/logic/keywords/kourinAdd.ts` | 7 |
 | `server/src/logic/keywords/shorai.ts` | 1 |
 | `server/src/logic/magic/cast.ts` | 1 |
-| `server/src/logic/magic/negate.ts` | 3 |
+| `server/src/logic/magic/negate.ts` | 1 |
 | `server/src/logic/magic/redirect.ts` | 1 |
 | `server/src/logic/magic/targetRequirement.ts` | 2 |
 | `server/src/logic/nexusVanish.ts` | 1 |
@@ -712,8 +712,6 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `magicNegateNexusPayer` | `return state.players[ownerPid].field.nexuses.find((n) => !n.isRested) ?? null` | 対象にする | 足さない |
-| `payMagicNegate` | `const index = player.field.nexuses.findIndex((n) => n.instanceId === inst.instanceId)` | 対象にする | 足さない（SD02-014 だけが使う「無効にした後、このネクサスをデッキの下へ」。既存の形のまま） |
-| `payMagicNegate` | `const zone = index >= 0 ? player.field.nexuses : player.field.spirits` | 対象にする | 足さない（同上） |
 
 ### server/src/logic/magic/redirect.ts
 

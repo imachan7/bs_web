@@ -93,6 +93,7 @@ import {
 } from "./targetCandidates"
 import { cardNameIs, fieldCandidates, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
+import { canPayGrandwalkerSkill } from "./grandwalker"
 import { isWaiting } from "./waiting"
 
 export type { PayJudgeContext }
@@ -125,6 +126,8 @@ export const ACTIVATED_PAY_TYPES = [
     "fireEffect",
     "lifeCrush",
     "excludeDeckAndTrash",
+    "grandwalkerCores",
+    "chooseActionMode",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -167,6 +170,9 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
     switch (action.type) {
         case "sequence":
             return action.actions.every((a) => payActionSupportedForShared(a, hasCounted))
+        case "chooseActionMode":
+            // 払う前に「どれかを発揮できるか」を見られるのは、発揮できるものだけを選ばせる形だけ
+            return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.oncePerGameInstance === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
         case "draw":
             return true
         case "fireEffect":
@@ -1056,6 +1062,10 @@ export function canPayResolveShared(
     ctx?: PayJudgeContext,
 ): boolean {
     switch (action.type) {
+        case "grandwalkerCores":
+            return self !== null && canPayGrandwalkerSkill(board.players[owner], self, action.count)
+        case "chooseActionMode":
+            return (viableModeIndexesShared(board, owner, self, action, srcColors, srcType, ctx) ?? []).length > 0
         case "fireEffect": {
             if (!("trigger" in action) || action.ofSelf !== true || self === null) return false
             const level = currentLevel(self).level
@@ -1373,6 +1383,8 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     endBattle: "バトル中ではない",
     negateOpponentEffectsOnOwnOne: "指定できるスピリットがいない",
     excludeDeckAndTrash: "デッキの枚数が足りない",
+    grandwalkerCores: "ボイドに置くコアが足りない",
+    chooseActionMode: "発揮できる効果がない",
 }
 
 function destroyUnpayableReasonShared(a: Extract<EffectAction, { type: "destroy" }>): string {

@@ -16,6 +16,7 @@ import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
 import { takeCostItems } from "../derivedSettle"
+import { oracleArrivalItems } from "../grandwalker/oracle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
@@ -179,6 +180,7 @@ function finishKourinTriggers(
         ...(getCard(t.cardId).type === "spirit" || getCard(t.cardId).type === "ultimate"
             ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), getCard(t.cardId).type === "ultimate" ? "ultimate" : "spirit")
             : []),
+        ...oracleArrivalItems(state, pid, [t], "summonOrKourin", []),
     ]
     if (summonedOrigin !== undefined) {
         // 煌臨元カードが召喚された場合（BS42-X01。Q6793）：『煌臨時』・「《煌臨》したとき」と、

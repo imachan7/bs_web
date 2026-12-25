@@ -7,6 +7,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withBurstCost, withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
@@ -376,6 +377,8 @@ export function fireFieldEventTriggers(
         openedCardIds?: string[]
         // event: "ownKeywordResolved" 限定：その解決でトラッシュに置かれたカードの cardId 一覧（moveCards.onlyEventCard の候補に使う。#1567）
         keywordTrashedCardIds?: string[]
+        // event: "ownOraclePlaced" 限定：《神託》でデッキの上からトラッシュに置いた札
+        oraclePlacedCardIds?: string[]
         // event: "ownKeywordResolved" 限定：オープンしたカードの印刷コスト合計（Q5919。filter.maxCostAsOpenedTotal と countCounter:"openedCostTotal" へ bindEventAction が結ぶ。#1567）
         openedCostTotal?: number
         // extraSources で渡した場を離れた個体は、「このスピリットが〜したとき」（eventTargetIsSelf）の
@@ -897,7 +900,7 @@ export function fireFieldEventTriggers(
             if (effect.paidCostOnly && eventInfo?.paidCost !== true) continue
             if (effect.byEffectOnly && eventInfo?.byEffect !== true) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
-            if (effect.placedPick && !eventInfo?.uTriggerPlacedCardIds?.some((id) => matchesPick(id, effect.placedPick!))) continue
+            if (effect.placedPick && !(eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds)?.some((id) => matchesPick(id, effect.placedPick!))) continue
             if (effect.magicPick && !(eventInfo?.magicCardId && matchesPick(eventInfo.magicCardId, effect.magicPick))) continue
             // 「ターンに2回しか使えない」：実際に無償使用した回数（confirmで断った・候補が無かった場合は含まない）で絞る
             if (effect.magicFreeUseMaxPerTurn !== undefined) {
@@ -1452,7 +1455,8 @@ export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId): void 
 // 経路ごとに2行書くと同じ呼び忘れが再発するので、配置の経路はすべてこの1本を通す。
 // **破壊されたネクサスの復活（destroy.ts）とスピリット化の解除（PhaseManager）は「配置」ではない**ので、
 // ここは通さず notifyNexusDeployed だけを呼ぶ（2026-08-28 ユーザー判断）
-export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false): void {
+// placedTogether＝この配置と同時に配置したネクサスの instanceId（inst 自身を含めてもよい。1枚だけの配置なら空）
+export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, placedTogether: string[], fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false): void {
     // ネクサスの『このネクサスの配置時』は `onDeploy`。スピリットの『召喚時』（onSummon）とは
     // **別のカテゴリ**なので分けている（SEMANTICS_AUDIT.md §3.17）。
     // `fireSummonTrigger` を通さないのは、そこで見ている noSummonTriggerByCost（コストの低い
@@ -1461,7 +1465,7 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
     // 器BS16：fromHand（手札から配置したときのみ発火する条件。effect.fromHandOnly）
     if (noSummonTriggerByCost(state, inst, ownerPid, true)) {
         log(state, `${getCard(inst.cardId).name}：配置時効果は発揮されなかった。`)
-        notifyNexusDeployed(state, ownerPid)
+        fireDeployColumn(state, ownerPid, inst, placedTogether, null)
         return
     }
     const level = currentLevel(inst).level
@@ -1478,25 +1482,59 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
         const resumeAction: EffectAction = {
             type: "nexusDeployLifeTollResume",
             instanceId: inst.instanceId,
+            placedTogether,
             ...(fromHand === true ? { fromHand: true as const } : {}),
             ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         }
         const gate = checkSummonEffectLifeToll(state, ownerPid, inst, true, resumeAction)
         if (gate === "blocked") {
-            notifyNexusDeployed(state, ownerPid)
+            fireDeployColumn(state, ownerPid, inst, placedTogether, null)
             return
         }
         if (gate === "suspended") return
     }
-    fireTrigger(state, ownerPid, inst, "onDeploy", undefined, undefined, undefined, undefined, fromHand === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
-    notifyNexusDeployed(state, ownerPid)
+    fireDeployColumn(state, ownerPid, inst, placedTogether, { fromHand: fromHand === true, paidWithSoulCore: paidWithSoulCore === true })
+}
+
+// 配置の誘発を発火する。onDeploy が null なら『配置時』効果は発揮しない（《神託》と「配置されたとき」は止まらない）。
+// 《神託》があるときだけ、『配置時』・《神託》・「配置されたとき」を1つの列に並べてターンプレイヤーが順番を決める（Q24312）。
+// 無いときは従来どおり『配置時』を先に解決する
+export function fireDeployColumn(state: GameState, ownerPid: PlayerId, inst: CardInstance, placedTogether: string[], onDeploy: { fromHand: boolean; paidWithSoulCore: boolean } | null): void {
+    const oracle = collectOracle(state, oracleDeployItems(state, ownerPid, inst, placedTogether))
+    const items: CollectedTrigger[] | undefined = oracle.length > 0 ? [] : undefined
+    if (onDeploy !== null) {
+        fireTrigger(state, ownerPid, inst, "onDeploy", undefined, undefined, undefined, undefined, onDeploy.fromHand, undefined, items, undefined, undefined, undefined, undefined, undefined, undefined, undefined, onDeploy.paidWithSoulCore ? true : undefined)
+    }
+    if (items === undefined) {
+        notifyNexusDeployed(state, ownerPid)
+        return
+    }
+    items.push(...oracle)
+    if (state.winner) return
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, undefined, undefined, ownNexusDeployedHandItems(state, ownerPid), undefined, undefined, items)
+    resolveCollected(state, items)
+}
+
+// 集めた列を解決する。効果の中なら、その効果の出口の列へ積む
+export function resolveCollected(state: GameState, items: CollectedTrigger[]): void {
+    const holdId = heldEffectId(state)
+    if (holdId !== undefined) {
+        holdDerived(state, holdId, items)
+        return
+    }
+    resolveInOrder(state, items, {
+        skip: (i) => i.skip?.() === true,
+        resolve: (i) => i.run(),
+        frame: (i) => i.frame,
+        askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+    })
 }
 
 // filter.eventTargets（「その誘発のまとまりの体」）を、発火元が渡した一覧（instanceIn）に置き換えた action を返す。
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[]; keywordCardId?: string } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; oraclePlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[]; keywordCardId?: string } | undefined,
     handGainerPid?: PlayerId,
 ): EffectAction {
     const bound = withBurstCost(withHandGainerPid(withBurstColor(withEffectOwnerPid(
@@ -1513,7 +1551,7 @@ function bindEventAction(
         eventInfo?.effectOwnerPid,
     ), eventInfo?.burstColors), handGainerPid), eventInfo?.burstCost)
     const action = withOpenedCostTotal(bound, eventInfo?.openedCostTotal)
-    const placed = eventInfo?.uTriggerPlacedCardIds
+    const placed = eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds
     if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
     // その【増食】でトラッシュに置かれたカードすべて（BS36-X05。#1567）
     const trashed = eventInfo?.keywordTrashedCardIds

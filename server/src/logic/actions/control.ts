@@ -1224,7 +1224,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
         placeNexusOnField(player, inst)
         log(state, `${player.name}はバーストとして${card.name}を配置した。`)
-        fireNexusDeployed(state, owner, inst)
+        fireNexusDeployed(state, owner, inst, [])
         return
     }
     if (!isSummonableCardType(card.type)) {

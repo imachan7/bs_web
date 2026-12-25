@@ -684,7 +684,7 @@ export function resolveMilledFromDeck(
                 const inst = createInstance(cardId, state.turn, 0)
                 placeNexusOnField(player, inst)
                 log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに配置された。`)
-                fireNexusDeployed(state, pid, inst)
+                fireNexusDeployed(state, pid, inst, [])
             } else {
                 log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに発揮された。`)
                 // 破棄されたマジックは「使用」ではなく効果だけが発揮される。トラッシュへは既に入れてあるので、

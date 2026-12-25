@@ -356,6 +356,13 @@ export interface Oracle {
     limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy")[] } | null
 }
 export type CardData = CardBase & (NormalBrave | ImajinBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
+// 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
+export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
+// カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
+// CardData の側に書くと effects が2種類の配列の union になり、effects.find(...) の絞り込みが全カードで効かなくなるので、データの検査だけがこの形で見る
+export type CardDataSource =
+    | Exclude<CardData, { nexusKind: "grandwalker" }>
+    | (Omit<Extract<CardData, { nexusKind: "grandwalker" }>, "effects"> & { effects: GrandwalkerEffectDef[] })
 
 // ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 // （案A-outside・2026-10-05 ユーザー確定）。通常のコア操作では絶対に動かず、

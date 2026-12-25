@@ -264,6 +264,13 @@ export function handleAction(
     action: GameAction,
 ): string | null {
     if (state.winner) return "ゲームはすでに終了しています"
+    // 設定を変えるだけなので、選択待ちの途中に送られても待ちに触れないよう、下の後始末を通さない
+    if (action.type === "setOracleMode") {
+        if (action.mode !== "auto" && action.mode !== "ask") return "《神託》の設定の値が正しくありません"
+        state.events = []
+        state.players[pid].oracleMode = action.mode
+        return null
+    }
     ensureBpSeen(state)
 
     // クライアント演出用イベント列は1アクションごとに配信するため、実行前にクリアする
@@ -379,7 +386,7 @@ function flushRevealedCardsIfIdle(state: GameState): void {
 function dispatchAction(
     state: GameState,
     pid: PlayerId,
-    action: GameAction,
+    action: Exclude<GameAction, { type: "setOracleMode" }>,
 ): string | null {
     // 降参はゲームの手順の外側にある操作なので、他のどの検証よりも先に処理する
     if (action.type === "surrender") return doSurrender(state, pid)

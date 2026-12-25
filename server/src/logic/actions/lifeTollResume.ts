@@ -6,7 +6,7 @@ import { lifeTollRequirementsForSummonEffect } from "../../../../shared/rules/li
 import { LIFE_TOLL_OPT_PAY, payLifeTolls } from "../lifeToll"
 import { findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { fireSummonTrigger } from "../triggers"
-import { fireNexusDeployed, notifyNexusDeployed } from "../fieldEventTriggers"
+import { fireDeployColumn, fireNexusDeployed, notifyNexusDeployed } from "../fieldEventTriggers"
 
 const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResume"> = (ctx, action) => {
     const { state, owner, chosenOption } = ctx
@@ -49,7 +49,7 @@ const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume
     if (action.paid !== true) {
         if (chosenOption !== LIFE_TOLL_OPT_PAY) {
             log(state, `${getCard(inst.cardId).name}：ライフのコアをボイドに置かなかったため配置時効果は発揮されなかった。`)
-            notifyNexusDeployed(state, owner)
+            fireDeployColumn(state, owner, inst, action.placedTogether, null)
             return
         }
         const reqs = lifeTollRequirementsForSummonEffect(state, owner, inst, true)
@@ -60,7 +60,7 @@ const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume
             return
         }
     }
-    fireNexusDeployed(state, owner, inst, action.fromHand === true, action.paidWithSoulCore, true)
+    fireNexusDeployed(state, owner, inst, action.placedTogether, action.fromHand === true, action.paidWithSoulCore, true)
 }
 
 export default {

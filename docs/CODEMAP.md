@@ -520,6 +520,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `nexusKindRules`（fn）：ネクサス以外（種類の欄が無い）には、種類による制限が無い
 - `referencedNexuses`（fn）：「自分のネクサスが3つ以上」「自分の白のネクサスがいる間」のように、数える・いる・あるで参照するときのネクサス（Q618・Q635）。
 - `nexusInstances`（fn）：場にいるネクサスの個体すべて。効果の発生源を回すとき・instanceId で個体を探すときに使う。
+- `grandwalkerSkillCost`（fn）：【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08）はここで足す
+- `canPayGrandwalkerSkill`（fn）：[ソウルコア]はボイドに置けないので数えない（Q22727）
 
 ## shared/rules/handGate.ts
 
@@ -1642,6 +1644,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `resolveSummonRepeatPaid`（fn）
 
+## server/src/logic/actions/summonResume.ts
+
+- `summonBatchPaidInternalHandler`（const）
+
 ## server/src/logic/actions/tegamoto.ts
 
 - `MagicFreeUseCandidate`（型）
@@ -2040,6 +2046,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireQueuedHandGained`（fn）：積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
 - `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
+- `fireDeployColumn`（fn）：配置の誘発を発火する。onDeploy が null なら『配置時』効果は発揮しない（《神託》と「配置されたとき」は止まらない）。
+- `resolveCollected`（fn）：集めた列を解決する。効果の中なら、その効果の出口の列へ積む
 - `withBurstColor`（fn）：if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、
 - `bindEventTargets`（fn）
 
@@ -2054,6 +2062,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/gameRestart.ts
 
 - `restartGame`（fn）：除外ゾーン（excludedCards）とライフのコアは動かさない。
+
+## server/src/logic/grandwalker/oracle.ts
+
+- `addGrandwalkerCores`（fn）：創界神ネクサスの上のコアを増やす所は、《神託》でもほかの効果でも必ずここを通す。実際に増えた数を返す。
+- `oracleArrivalItems`（fn）：同時に出た arrived をまとめて渡す。何体いても創界神ネクサス1つにつき1個（Q615・Q627）。
+- `oracleDeployItems`（fn）：ネクサスを配置したとき：配置した創界神ネクサス自身の「3枚」と、〔ネクサス〕を条件に持つほかの創界神ネクサスの分
+- `collectOracle`（fn）：fireFieldEventTriggers を通さない列（召喚・配置）へ積む形
+
+## server/src/logic/grandwalker/skill.ts
+
+- `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
 
 ## server/src/logic/handAbility.ts
 
@@ -2942,7 +2961,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SUMMON_ZONE_LABEL`（const）
 - `resolveTrashSummonNameTrigger`（fn）
 - `startSummonBatch`（fn）：効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
-- `flushSummonBatch`（fn）：全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する
+- `deployWithSummonBatch`（fn）：まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
+- `fireOracleOnSummon`（fn）：召喚の誘発を起こさない召喚（noSummonEffects・tensho:"asIfDone"）でも、《神託》は召喚時効果ではないので発揮する
+- `flushSummonBatch`（fn）：全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する。
 - `countSummonThisTurn`（fn）：このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
 - `fireSummonSequence`（fn）
 - `collectSummonTriggerItems`（fn）：召喚時の誘発（自身の『召喚時』・付与された『召喚時』・場の「召喚されたとき」・手札誘発）を items へ集める。
@@ -3279,6 +3300,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `NexusKind`（型）：ネクサスの種類。種類が共通して持つ決まりは shared/rules/grandwalker.ts の表に置き、カードの effects には書かない
 - `Oracle`（型）：《神託》の条件
 - `CardData`（型）
+- `GrandwalkerEffectDef`（型）：創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
+- `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態
 - `battleBlockerIds`（fn）：バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
@@ -3442,6 +3465,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `HandGainFrom`（型）
 - `GlobalConstraintDef`（型）：kind: "constraint" は発生源自身への制約だが、こちらは発生源の持ち主に関係なく両陣営のスピリット／ネクサスすべてに効く
 
+## server/src/types/grandwalkerAction.ts
+
+- `GrandwalkerAction`（型）：「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalke…
+- `OracleArrivalKind`（型）：《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）
+
 ## server/src/types/ifCond.ts
 
 - `IfCond`（型）：last＝GameState.lastMoved に pick を満たすカードが1枚以上
@@ -3507,6 +3535,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/playerState.ts
 
+- `OracleMode`（型）：《神託》の設定
 - `PlayerState`（型）：プレイヤーの状態
 
 ## server/src/types/soulCoreCond.ts
