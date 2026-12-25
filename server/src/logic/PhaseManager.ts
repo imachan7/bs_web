@@ -254,6 +254,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
         () => {
             state.phase = "draw"
             state.drawStepSkipped = false
+            state.drawStepExtraCount = 0
             if (stepSkippedByRule(state, pid, "draw")) return
             fireStepTriggers(state, "draw", undefined, "enter", "before")
         },
@@ -267,7 +268,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (state.drawStepSkipped) {
                 log(state, `${player.name}は効果のコストとしてドローしなかった。`)
             } else {
-                draw(state, pid, 1 + drawStepBonusFor(state, pid), true)
+                draw(state, pid, 1 + drawStepBonusFor(state, pid) + (state.drawStepExtraCount ?? 0), true)
             }
             if (state.winner) return // デッキ切れ敗北時はステップ誘発を発火させない
             fireStepTriggers(state, "draw", undefined, "enter", "after")

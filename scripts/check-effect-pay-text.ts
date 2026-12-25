@@ -21,6 +21,7 @@ const EFFECT_PAY_ENTRY_KINDS = new Set([
     "freeSummonFromHandOnDiscarded",
     "freeSummonFromHandOnOwnDeckMill",
     "trashSummonOnNameSummoned",
+    "beforeOwnLifeDamagedFromHand",
 ])
 
 const UNSUPPORTED_FIXED_ACTION_TYPES = new Set([
@@ -82,7 +83,7 @@ function collectFromEffects(effects: unknown): {
             if (!entry || typeof entry !== "object") continue
             const rec = entry as Record<string, unknown>
             const kind = typeof rec.kind === "string" ? rec.kind : ""
-            if (EFFECT_PAY_ENTRY_KINDS.has(kind) && !isValidEffectPay(rec.pay)) {
+            if (EFFECT_PAY_ENTRY_KINDS.has(kind) && (kind !== "beforeOwnLifeDamagedFromHand" || rec.mode === "summon") && !isValidEffectPay(rec.pay)) {
                 invalidPays.push(rec.pay)
             }
             if (rec.pay !== undefined && typeof rec.pay === "object" && rec.pay !== null && "fixed" in rec.pay) {

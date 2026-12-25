@@ -258,13 +258,32 @@ export function countAuraCounter(
     )
 }
 // オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
+// F44-18（BS44-053 Lv3）：自分のスピリットすべての【闇奥義・地獄/天獄】の条件（ownCardsOnlyColor）を無視する
+export function isYamiOugiKeyword(keyword: string | undefined): boolean {
+    return keyword === "yamiOugiJigoku" || keyword === "yamiOugiTengoku"
+}
+
+export function yamiOugiConditionIgnored(board: Board, pid: PlayerId): boolean {
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const e of card(source.cardId).effects) {
+            if (e.kind !== "globalConstraint" || e.constraint.type !== "ignoreYamiOugiCondition") continue
+            if (!effectActiveAtLevel(e.levels, level)) continue
+            if (e.condition && !checkAuraCondition(board, pid, e.condition, source)) continue
+            noteCoverage(e, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 export function checkAuraCondition(
     board: Board,
     sourcePid: PlayerId,
     condition: AuraCondition,
     sourceInst?: CardInstance,
     countingSourceType?: CardType, // F25：条件の数え方に重みを通すときの発生源種別（sourceInst があればそちら）
-    opts?: { duringIkkidachi?: true; duringBattleCompare?: true }, // 一騎打／バトルのBP比べの中だけ true（呼び出し側が明示する）
+    opts?: { duringIkkidachi?: true; duringBattleCompare?: true; keyword?: string | undefined }, // 一騎打／バトルのBP比べの中だけ true、keyword は【闇奥義】条件無視の判定用（呼び出し側が明示する）
 ): boolean {
     const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
@@ -328,6 +347,7 @@ export function checkAuraCondition(
         return ownFieldOnlySymbolColor(board, sourcePid, condition.ownFieldOnlySymbolColor)
     }
     if ("ownCardsOnlyColor" in condition) {
+        if (srcType === "spirit" && isYamiOugiKeyword(opts?.keyword) && yamiOugiConditionIgnored(board, sourcePid)) return true
         return ownCardsOnlyColor(board, sourcePid, condition.ownCardsOnlyColor)
     }
     // BS15共通器：発生源の持ち主から見た相手がバーストをセットしている間（false指定時はセットしていない間）

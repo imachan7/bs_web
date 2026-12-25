@@ -62,6 +62,7 @@ export function keywordEntries(
                     byOpponent: undefined,
                     blockedByDirectedTarget: undefined,
                     paidOriginalCost: undefined,
+                    keyword: effect.keyword,
                 })
             ) continue
             const key = JSON.stringify(effect.action)

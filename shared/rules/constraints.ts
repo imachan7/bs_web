@@ -81,7 +81,7 @@ export function activeConstraintsWithSource(
                         // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                         (e.whileOwnBurstSet !== true || board.players[pid].burstSet) &&
                         // BS15共通器：condition／phaseTurn（aura.condition／aura.phaseTurnと同じ判定式。BS15-060バンディット・アームズ）
-                        (e.condition === undefined || (e.keyword === "rensa" && rensaIgnoresCondition(board, pid, inst)) || checkAuraCondition(board, pid, e.condition, inst)) &&
+                        (e.condition === undefined || (e.keyword === "rensa" && rensaIgnoresCondition(board, pid, inst)) || checkAuraCondition(board, pid, e.condition, inst, undefined, { keyword: e.keyword })) &&
                         (e.phaseTurn === undefined || (board.phase === e.phaseTurn.phase && (e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer)))) &&
                         (e.turn === undefined || e.turn === "both" || (e.turn === "own") === (pid === board.turnPlayer)),
                 )
@@ -153,7 +153,7 @@ export function activeConstraintsWithSource(
             if (effect.lentOnly && !isVirtualSource(source)) continue
             // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition, source, card(source.cardId).type)) continue
+            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition, source, card(source.cardId).type, { keyword: effect.keyword })) continue
             if (effect.filter && !grantFilterMatches(board, pid, inst, effect.filter, source.instanceId)) continue
             // keywordFilter（【激突】など）だけ filter に移していない。matchesTarget はラベル系を現在Lvで見るため挙動が変わる
             if (effect.keywordFilter && !spiritHasKeyword(board, pid, inst, effect.keywordFilter)) continue
@@ -181,7 +181,7 @@ export function activeConstraintsWithSource(
             if (continuousNegatedFor(board, inst, source.instanceId, effect.id)) continue // N10
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, oppPid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition, source, card(source.cardId).type)) continue
+            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition, source, card(source.cardId).type, { keyword: effect.keyword })) continue
             if (effect.filter && !matchesTarget(board, pid, inst, effect.filter, source.instanceId)) continue
             if (effect.keywordFilter && !spiritHasKeyword(board, pid, inst, effect.keywordFilter)) continue
             if (effect.phaseTurn) {
@@ -340,7 +340,7 @@ export function hasGlobalConstraint(
                 // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
                 if (effect.whileSelfAttacking === true && !selfIsAttacking(board, pid, inst)) continue
-                if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, inst)) && !checkAuraCondition(board, pid, effect.condition, inst, card(inst.cardId).type)) continue
+                if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, inst)) && !checkAuraCondition(board, pid, effect.condition, inst, card(inst.cardId).type, { keyword: effect.keyword })) continue
                 if (match && !match(effect, pid, inst)) continue
                 noteCoverage(effect, "globalConstraint")
                 return true
