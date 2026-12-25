@@ -6587,11 +6587,9 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#my-spirits .card[data-card-id="SD42-006"].clickable', 800)
       ;(await find(c.A, "発動する", "#choice-options button", 4000)).click()
-      const trashOpt = await find(c.A, "トラッシュ", "#choice-options button", 4000)
-      await find(c.A, "手札", "#choice-options button")
+      await find(c.A, "手札", "#choice-options .card-pick-card", 4000)
       await find(c.A, "入れ替えない", "button")
-      if (isMobile(c) && trashOpt.getBoundingClientRect().height < 44) throw new Error("入れ替え候補ボタンが44px未満")
-      trashOpt.click()
+      await pickCard(c.A, "トラッシュ")
       await waitSel(c.A, '#my-spirits .card[data-card-id="CB04-024"]', 6000)
       if (c.A.querySelector('#my-spirits .card[data-card-id="SD42-006"]')) throw new Error("元のスピリットが場に残っている")
       c.notes.push("手札・トラッシュの両方から選べて、入れ替え完了まで進む OK")
