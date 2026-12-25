@@ -88,8 +88,8 @@ const peekOpponentBurstHandler: ActionHandler<"peekOpponentBurst"> = (ctx) => {
         log(state, `${sourceName}：${target.name}はバーストをセットしておらず、発動しなかった。`)
         return
     }
-    // BS43-071 Q7064：効果を受けないバーストは表にして確認させた後、再び裏向きでセットに戻す（後続の破棄等に繋げない）
-    if (burstCardIgnoresEffects(target.burst)) {
+    // BS43-071 Q7064・BS44-012 Q7168：効果を受けないバーストは表にして確認させた後、再び裏向きでセットに戻す（後続の破棄等に繋げない）
+    if (burstCardIgnoresEffects(state, opp, target.burst, owner)) {
         recordMoved(state, [])
         log(state, `${sourceName}：${target.name}のバースト「${getCard(target.burst).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
         return
@@ -100,13 +100,13 @@ const peekOpponentBurstHandler: ActionHandler<"peekOpponentBurst"> = (ctx) => {
 }
 
 const revealOpponentBurstHandler: ActionHandler<"revealOpponentBurst"> = (ctx, action) => {
-    const { state, opp, sourceName } = ctx
+    const { state, owner, opp, sourceName } = ctx
     const target = state.players[opp]
     if (target.burst === null) {
         log(state, `${sourceName}：${target.name}はバーストをセットしておらず、オープンできなかった。`)
         return
     }
-    if (burstCardIgnoresEffects(target.burst)) {
+    if (burstCardIgnoresEffects(state, opp, target.burst, owner)) {
         recordMoved(state, [])
         log(state, `${sourceName}：${target.name}のバースト「${getCard(target.burst).name}」は効果を受けないためオープンされず、表にして確認させた後、再び裏向きでセットした。`)
         return

@@ -76,7 +76,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { summonSourceType?: CardType; count?: number; lifeReduced?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
+    info?: { summonSourceType?: CardType; fromKourin?: true; trashCountAtDeclare?: number; count?: number; lifeReduced?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null

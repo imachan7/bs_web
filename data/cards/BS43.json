@@ -7046,7 +7046,8 @@
     "effects": [
       {
         "id": "BS43-071-e1",
-        "kind": "burstSetImmunity"
+        "kind": "burstSetImmunity",
+        "from": "any"
       },
       {
         "id": "BS43-071-e2",

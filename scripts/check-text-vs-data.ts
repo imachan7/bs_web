@@ -62,6 +62,7 @@ interface RuleDef {
     name: string
     label: string
     pattern: RegExp
+    matchHeader?: true
     check: (block: TextBlock, matchedSentence: string, entries: CardEffect[], card: Card) => { entryId: string; detail: string } | null
 }
 
@@ -486,6 +487,35 @@ const RULES: RuleDef[] = [
             return null
         },
     },
+    {
+        name: "burst-set-immunity-opponent",
+        label: "「セットしているこのカードは相手の効果を受けない」に burstSetImmunity(from:\"opponent\") があるか",
+        pattern: /セットしているこのカードは相手の効果を受けない/,
+        check: (_block, _sentence, entries) => {
+            const imm = entries.find((e) => e.kind === "burstSetImmunity")
+            if (!imm) {
+                return { entryId: entries[0]?.id ?? "?", detail: `セット時耐性の文言なのに burstSetImmunity が無い` }
+            }
+            if (imm.from !== "opponent") {
+                return { entryId: imm.id, detail: `「相手の効果を受けない」なのに burstSetImmunity.from が "opponent" ではない（${String(imm.from)}）` }
+            }
+            return null
+        },
+    },
+    {
+        name: "burst-also-on-kourin",
+        label: "「召喚/煌臨時』発揮後」のバーストに alsoOnKourin:true があるか",
+        pattern: /召喚\/煌臨時』発揮後/,
+        matchHeader: true,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (e.kind === "burst" && e.alsoOnKourin !== true) {
+                    return { entryId: e.id, detail: `「召喚/煌臨時』発揮後」のバーストなのに alsoOnKourin:true が無い` }
+                }
+            }
+            return null
+        },
+    },
 ]
 
 // ---- 走査 ----
@@ -509,7 +539,8 @@ export function runCheck(cardFilter: string | null = null): Hit[] {
             const sentences = cleaned.split(/[。\n]+/).map((s) => s.trim()).filter(Boolean)
 
             for (const rule of RULES) {
-                for (const sentence of sentences) {
+                const targets = rule.matchHeader ? (block.header ? [block.header] : []) : sentences
+                for (const sentence of targets) {
                     if (!rule.pattern.test(sentence)) continue
                     const res = rule.check(block, sentence, entries, card)
                     if (!res) continue

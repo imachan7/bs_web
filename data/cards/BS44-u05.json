@@ -36,7 +36,72 @@
     "rarity": "M",
     "limited": false,
     "effect": "自分のトラッシュに系統：「星竜」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\nBP13000以下の相手のスピリット/アルティメット2体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\nターンに1回、自分のトラッシュにある、系統：「星竜」を持つコスト8以下のスピリットカード1枚を手札に戻すことで、このスピリットは回復する。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS44-012-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "星竜"
+        }
+      },
+      {
+        "id": "BS44-012-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 13000
+              }
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-012-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "星竜",
+              "cost": {
+                "max": 8
+              }
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "BS44-019",
@@ -77,7 +142,62 @@
     "rarity": "R",
     "limited": false,
     "effect": "自分のトラッシュに系統：「妖蛇」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手による自分のスピリット破壊後】\n相手のスピリット1体のコア3個を相手のリザーブに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS44-019-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "妖蛇"
+        }
+      },
+      {
+        "id": "BS44-019-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 3
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-019-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 1
+        }
+      }
+    ]
   },
   {
     "cardId": "BS44-034",
@@ -121,7 +241,71 @@
     "rarity": "M",
     "limited": false,
     "effect": "自分のトラッシュに系統：「剣獣」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\n相手のスピリット3体を疲労させる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n疲労状態の相手のスピリット1体をデッキの下に戻す。\nLv2･Lv3『このスピリットのアタック時』\n相手のバーストは発動できない。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS44-034-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "剣獣"
+        }
+      },
+      {
+        "id": "BS44-034-e2",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit"
+        ],
+        "alsoOnKourin": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 3
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-034-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      },
+      {
+        "id": "BS44-034-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
   },
   {
     "cardId": "BS44-057",
@@ -164,7 +348,131 @@
     "rarity": "M",
     "limited": false,
     "effect": "自分のトラッシュに系統：「天霊」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\nこのターンの間、相手のスピリットすべてのLv1/Lv2BPを3000にする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのターンの間、相手のスピリット1体をBP-10000する。\nこの効果でBP0になったスピリットを破壊する。\nこの効果でスピリットを破壊したとき、ボイドからコア1個を自分のライフに置く。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS44-057-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "天霊"
+        }
+      },
+      {
+        "id": "BS44-057-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "content": [
+                {
+                  "type": "bpAs",
+                  "levels": [
+                    1,
+                    2
+                  ],
+                  "amount": 3000
+                }
+              ]
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-057-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-057-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS44-064",
@@ -206,7 +514,74 @@
     "rarity": "R",
     "limited": false,
     "effect": "自分のトラッシュに系統：「獣頭」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\nブレイヴのコストを無視して、コスト8以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復する。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS44-064-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "獣頭"
+        }
+      },
+      {
+        "id": "BS44-064-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "costIgnoringBraves": {
+                  "max": 8
+                }
+              }
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-064-e3a",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 1,
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS44-064-e3b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
   },
   {
     "cardId": "BS44-059",
@@ -246,7 +621,41 @@
     "rarity": "C",
     "limited": false,
     "effect": "Lv1･Lv2･Lv3『自分のアタックステップ開始時』\n相手のバースト1つの内容を見て、スピリットカードのとき、そのバーストを手札に戻す。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS44-059-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "peekOpponentBurst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit"
+                }
+              },
+              "then": {
+                "type": "discard",
+                "from": "burst",
+                "side": "opponent",
+                "dest": "hand"
+              }
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS44-X06",
@@ -291,6 +700,70 @@
     "rarity": "X",
     "limited": false,
     "effect": "【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\nこのカードをコストを支払わずに召喚する。\nその後、『このスピリットの召喚/煌臨時』効果を持つ相手のスピリット1体を破壊し、相手のターンなら、そのターンを終了させる。\nLv2･Lv3【闇奥義・天獄】『自分のアタックステップ』\n自分のフィールドと手元が【青のカードのみ＆5枚以上】のとき、自分の青のスピリットがアタックしている間、相手は、軽減シンボルによるコストの軽減ができない。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS44-X06-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit"
+        ],
+        "alsoOnKourin": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "hasTrigger": [
+                  "onSummon",
+                  "onKourin"
+                ]
+              }
+            },
+            {
+              "type": "endTurn",
+              "onlyOpponentTurn": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-X06-e2",
+        "kind": "magicRestriction",
+        "keyword": "yamiOugiTengoku",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "restriction": "noReductionOpponentAll",
+        "condition": {
+          "allOf": [
+            {
+              "ownCardsOnlyColor": {
+                "zones": [
+                  "field",
+                  "tegamoto"
+                ],
+                "color": "blue",
+                "atLeast": 5
+              }
+            },
+            {
+              "ownAttackerMatches": {
+                "color": "blue"
+              }
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

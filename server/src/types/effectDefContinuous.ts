@@ -1352,6 +1352,7 @@ export type EffectDefContinuous =
     | ({
           id: string
           kind: "magicRestriction"
+          keyword?: Keyword // 【闇奥義・天獄】等のキーワード見出し（BS44-X06）
           levels: number[] | null
           whileCombined?: WhileCombined
           maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
@@ -1384,6 +1385,7 @@ export type EffectDefContinuous =
                     | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
                     | "noReductionOpponent" // 相手は、マジック使用時に軽減シンボルによるコスト軽減ができない
                     | "noReductionOpponentNexus" // 相手は、ネクサス配置時に軽減シンボルによるコスト軽減ができない
+                    | "noReductionOpponentAll" // 相手は、すべてのカードの使用・召喚・配置時に軽減シンボルによるコスト軽減ができない（BS44-X06【闇奥義・天獄】）
                     | "colorLockOpponent" // 相手は、自分（使用者）のフィールドのシンボルと同じ色を含まないマジックカードを使用できない
                     | "reserveOnlyOpponent" // 相手は、マジックのコストをすべてリザーブから支払わなければならない
                     | "noFreeCastOpponent" // 相手は、マジックの無償化を適用できない

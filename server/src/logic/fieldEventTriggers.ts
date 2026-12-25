@@ -365,6 +365,8 @@ export function fireFieldEventTriggers(
         burstActivatedByType?: CardType
         // event: "opponentSummonEffectResolved" 限定：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。F6）
         summonSourceType?: CardType
+        // event: "opponentSummonEffectResolved" 限定：『煌臨時』効果の発揮後（BS44 S3。burst の alsoOnKourin:true のみ反応）
+        fromKourin?: true
         // event: "anySpiritRefreshed" 限定：回復させた効果の発生源種別（refreshSpiritのsourceType引数をそのまま渡す。
         // undefined＝リフレッシュステップ・ネクサスの効果由来。refreshSourceTypeFilterの判定に使う。BS14-085賛美するパイプオルガン）
         refreshSourceType?: CardType
@@ -477,6 +479,7 @@ export function fireFieldEventTriggers(
             if (effect.kind !== "fieldEvent") continue
             if (leftFieldSource && eventInfo?.extraSourcesSelfOnly === true && effect.eventTargetIsSelf !== true) continue
             if (effect.event !== event || (event === "ownTensho" && inst.noOnSummon)) continue
+            if (event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(inst)) continue
             // selfOnly：イベントの主体が発生源自身のときだけ（BS13-010 スカルザード・SJ14-14）。

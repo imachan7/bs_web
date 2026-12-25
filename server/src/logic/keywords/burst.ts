@@ -401,12 +401,13 @@ export function finishSummonEffect(state: GameState): void {
     if (src === undefined) return
     if (!src.resolved || state.winner) return
     // アルティメットの召喚時でも出来事は飛ばす（F26。発動できるかはバースト側の summonSourceTypes が決める）。
-    // replayOpponentSummonEffect 用の記録だけは従来どおりアルティメットでは立てない
-    if (src.cardId !== undefined && src.level !== undefined && getCard(src.cardId).type !== "ultimate") state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
+    // replayOpponentSummonEffect 用の記録だけは従来どおりアルティメット・煌臨時では立てない
+    if (src.triggerKind !== "onKourin" && src.cardId !== undefined && src.level !== undefined && getCard(src.cardId).type !== "ultimate") state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
     const opp = opponentOf(src.pid)
     fireFieldEventTriggers(state, opp, "opponentSummonEffectResolved", undefined, src.colors, undefined, undefined, {
         costs: [src.cost],
         ...(src.cardId !== undefined ? { summonSourceType: getCard(src.cardId).type } : {}),
+        ...(src.triggerKind === "onKourin" ? { fromKourin: true as const } : {}),
         ...(src.suppressOpponentBurst === true ? { burstForbiddenFor: opp } : {}),
     })
 }
@@ -435,13 +436,19 @@ export function eventBurstsFrame(state: GameState, checks: EventBurstCheck[]): E
     return { kind: "eventBursts", checks: checks.map((c) => (c.setCardId !== undefined || c.source === "hand" ? c : { ...c, setCardId: state.players[c.pid].burst })) }
 }
 
-// セットしているバーストカード自身が「効果を受けない」耐性を持つか（shared/rules/level.ts の isBurstSetImmune へ一本化。BS43-071 Q7010〜Q7016）。
-// プレイヤーに掛かるコスト（発動の支払いなど）は耐性で防げない（Q7016）ので、burstActivationBlocked では費用判定の後で見る
-export function burstCardIgnoresEffects(cardId: string): boolean {
-    return isBurstSetImmune(cardId)
+// セットしているバーストカード自身が「効果を受けない」耐性を持つか（shared/rules/level.ts の isBurstSetImmune へ一本化。BS43-071 Q7010〜Q7016・BS44-012 Q7167〜Q7172）。
+// プレイヤーに掛かるコスト（発動の支払いなど）は耐性で防げない（Q7016・Q7170）ので、burstActivationBlocked では費用判定の後で見る
+export function burstCardIgnoresEffects(
+    state: GameState,
+    holderPid: PlayerId,
+    cardId: string,
+    effectOwnerPid: PlayerId,
+    trashCountLimit?: number,
+): boolean {
+    return isBurstSetImmune(state, holderPid, cardId, effectOwnerPid, trashCountLimit)
 }
 
-// 「バーストを発動できない」を1か所にまとめた判定（BURST.md §2。Q7012・Q7015）。true＝発動できない（セットされたまま残る）
+// 「バーストを発動できない」を1か所にまとめた判定（BURST.md §2。Q7012・Q7015・Q7167〜Q7172）。true＝発動できない（セットされたまま残る）
 // ignoreProhibition：【Uハンド】は相手の「バーストを発動できない」効果を受けない（Q896〜Q898の注記）。
 // 発動コストの支払い（Q4）と出来事の絞り（N14 の lifeLossByNoOwnBurst・BS24-099 の destroyBurstForbiddenBy）は残る
 function burstActivationBlocked(
@@ -450,7 +457,7 @@ function burstActivationBlocked(
     burstCardId: string,
     origin: BurstOrigin,
     event: BurstEvent,
-    eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId },
+    eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; trashCountAtDeclare?: number },
     ignoreProhibition = false,
 ): boolean {
     // noOwnBurst 付きの placeCores で減ったライフ（N14）：その減少では、ライフが減った本人のバーストは発動できない（相手のバーストは別）
@@ -458,8 +465,14 @@ function burstActivationBlocked(
     // この破壊では発動できるのは効果の持ち主だけ（BS24-099。破壊後バーストの列だけが渡す）
     if (eventInfo?.destroyBurstForbiddenBy !== undefined && holderPid !== eventInfo.destroyBurstForbiddenBy) return true
     if (burstFeeUnpayable(state, holderPid, burstCardId, origin)) return true
-    // セット中のバースト自身が一切の効果を受けない耐性（BS43-071 Q7012）：発動を止める効果はすべて無視して発動できる（プレイヤー対象の費用判定 Q7016 は上で済んでいる）
-    if (origin === "set" && burstCardIgnoresEffects(burstCardId)) return false
+    // Q7172・Q7181：宣言時点で同時破壊・破壊待機のカードはまだトラッシュにないため、トラッシュ条件から除く
+    const queuedBefore = (state.pendingBurstDestroyQueue ?? [])
+        .filter((e) => e.pid === holderPid && e.trashCountBefore !== undefined)
+        .map((e) => e.trashCountBefore!)
+    const trashLimitCandidates = [...queuedBefore, ...(eventInfo?.trashCountAtDeclare !== undefined ? [eventInfo.trashCountAtDeclare] : [])]
+    const trashLimit = trashLimitCandidates.length > 0 ? Math.min(...trashLimitCandidates) : undefined
+    // セット中のバースト自身が一切の効果を受けない耐性（from:"any"、BS43-071 Q7012）：発動を止める効果はすべて無視して発動できる（プレイヤー対象の費用判定 Q7016 は上で済んでいる）
+    if (origin === "set" && burstCardIgnoresEffects(state, holderPid, burstCardId, holderPid, trashLimit)) return false
     // kind:"effectStop"（BS43-036-3）：コスト3のマジックカードのバースト効果も場所を問わず止まる（Q6935）。
     // 「発動できない」ではなく効果が発揮されないので、【Uハンド】（ignoreProhibition）でも止まる
     if (effectStoppedFor(state, holderPid, getCard(burstCardId))) return true
@@ -467,8 +480,11 @@ function burstActivationBlocked(
     // マジックの効果をすでに1回使用したターンは、マジックのバースト効果も発揮できない（Q3029。プレイヤー制限なので【Uハンド】でも止まる）
     if (isMagicCard(getCard(burstCardId), "revealed", state, holderPid) && oncePerTurnMagicLimitReached(state, holderPid, "magicBurst")) return true
     if (ignoreProhibition) return false
-    // セット中のバースト自身が相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
-    const ignoreOppBan = origin === "set" && getCard(burstCardId).effects.some((e) => e.kind === "burst" && e.ignoreOpponentActivationBan === true)
+    // セット中のバースト自身が相手の「バーストを発動できない」効果を受けない（F20 BS40-022 Q6378／S2 burstSetImmunity from:"opponent" BS44-012 Q7167）
+    const ignoreOppBan =
+        origin === "set" &&
+        (getCard(burstCardId).effects.some((e) => e.kind === "burst" && e.ignoreOpponentActivationBan === true) ||
+            burstCardIgnoresEffects(state, holderPid, burstCardId, opponentOf(holderPid), trashLimit))
     // この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止（F10。2026-12-14 ユーザー確認）
     if (!ignoreOppBan && eventInfo?.burstForbiddenFor === holderPid) return true
     // 相手の noBurstActivationByEvent／ByColor／burstOnlyOwnFieldSymbolColors
@@ -545,7 +561,7 @@ function matchBurstForEvent(
     event: FieldEvent,
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
     eventColors: Color[] | undefined,
-    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType },
+    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType; fromKourin?: true },
     fromHand = false,
 ): { effect: Extract<EffectDef, { kind: "burst" }>; alsoOnSource?: NonNullable<DeclaredBurst["alsoOnSource"]> } | undefined {
     const direct = getCard(burstCardId).effects.find(
@@ -623,11 +639,12 @@ function burstEventMatches(
     event: FieldEvent,
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
     eventColors: Color[] | undefined,
-    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType; members?: { families: string[] }[] },
+    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType; fromKourin?: true; members?: { families: string[] }[] },
 ): boolean {
-    // F26：実際の opponentSummonEffectResolved のときだけ発生源の種別で絞る。
+    // F26・S3：実際の opponentSummonEffectResolved のときだけ発生源の種別と煌臨時フラグで絞る。
     // 代替条件（burstAltEventFromOpponentSummon）や起導・条件無視の発動では見ない
     if (effect.event === "opponentSummonEffectResolved" && event === effect.event) {
+        if (eventInfo?.fromKourin === true && effect.alsoOnKourin !== true) return false
         const sourceType = eventInfo?.summonSourceType ?? "spirit"
         if (!(effect.summonSourceTypes ?? ["spirit", "brave"]).includes(sourceType)) return false
     }
