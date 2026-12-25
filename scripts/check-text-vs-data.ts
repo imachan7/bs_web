@@ -293,6 +293,20 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "own-destroyed-cause",
+        label: "「相手によって破壊されたとき」はバトルも含む（byOpponentOnly）。「相手の効果で」は含まない（byOpponentEffectOnly）（Q17787・CONFIRMED_RULES）",
+        pattern: /(?:相手によって[^。]*|相手の効果で[^。]*)(?:消滅|破壊)(?:\/破壊)?されたとき/,
+        check: (_block, sentence, entries) => {
+            const byEffect = /相手の効果で[^。]*(?:消滅|破壊)(?:\/破壊)?されたとき/.test(sentence)
+            for (const e of entries) {
+                if (e.kind !== "fieldEvent" || e.event !== "ownSpiritDestroyed") continue
+                if (byEffect && e.byOpponentOnly === true) return { entryId: e.id, detail: "「相手の効果で」なのに byOpponentOnly（バトルでの破壊でも働く）" }
+                if (!byEffect && e.byOpponentEffectOnly === true) return { entryId: e.id, detail: "「相手によって」なのに byOpponentEffectOnly（バトルでの破壊で働かない）" }
+            }
+            return null
+        },
+    },
+    {
         name: "opponent-life-lost-cause",
         label: "「相手のライフが減ったとき」は原因を問わない（opponentLifeLost）。「アタックによって相手のライフを減らしたとき」を opponentLifeLost で書くなら byAttackOnly（Q6216・#1895）",
         pattern: /相手のライフが減ったとき|アタックによって相手のライフを減らしたとき/,

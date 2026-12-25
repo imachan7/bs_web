@@ -534,7 +534,7 @@ scenario({
     },
     expect: [tired("相手.ウィンガル"), ...flameCost, left("自分.ロクケラトプス"), "自分.トラッシュ: なし → ロクケラトプス", "自分.リザーブ: 10 → 12", "自分.トラッシュのコア: 0 → 2"],
 })
-console.log("=== 33. P057 Lv2：バトルでの破壊（相手の効果ではない）ではトラッシュのコアは動かない ===")
+console.log("=== 33. P057 Lv2：「相手によって」はバトルのBP比較での破壊も含む（Q17787） ===")
 scenario({
     name: "p057-core-battle",
     start: { turn: "opp", phase: "attack", me: { spirits: [{ card: P057, cores: 2 }, { card: ROKU }] }, opp: { spirits: [{ card: WINGAL }] } },
@@ -542,7 +542,7 @@ scenario({
         t.state.players[t.me].trashCores = 3
         oppBattle(t, "ウィンガル", "ロクケラトプス")
     },
-    expect: [tired("相手.ウィンガル"), left("自分.ロクケラトプス"), "自分.トラッシュ: なし → ロクケラトプス", "自分.リザーブ: 10 → 11", "自分.トラッシュのコア: 0 → 3"],
+    expect: [tired("相手.ウィンガル"), left("自分.ロクケラトプス"), "自分.トラッシュ: なし → ロクケラトプス", "自分.リザーブ: 10 → 12", "自分.トラッシュのコア: 0 → 2"],
 })
 console.log("=== 34. P057 Lv1 ではトラッシュのコアは動かない（Lv2･Lv3 の効果） ===")
 scenario({

@@ -4152,7 +4152,7 @@
           3
         ],
         "phase": "attack",
-        "byOpponentEffectOnly": true,
+        "byOpponentOnly": true,
         "action": {
           "type": "placeCores",
           "from": "trash",
