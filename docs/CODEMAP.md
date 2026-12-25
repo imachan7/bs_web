@@ -238,6 +238,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `instCantAttack`（fn）：異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
 - `directedAttackEffectIds`（fn）：指定アタックを許可した canDirectAttack 制約の発生元効果 ID 一覧（BS42-RV002-e2→e3）
+- `attackHandDiscardRequirement`（fn）：F31-9：アタック（アタックするかわりの起動能力を含む）の宣言に要る手札破棄の枚数と、
 
 ## shared/rules/attackLimit.ts
 
@@ -245,6 +246,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackOncePerTurnByCostLimitApplies`（fn）：attackOncePerTurnLimitAppliesのコスト版（BS14-088青玉の巨大迷宮）。
 - `attackTotalOncePerTurnLimitApplies`（fn）：attackOncePerTurnByCostLimitApplies の「合計」版（26RBS02-085）。attackerPid のコストがmaxCost以下のスピリットが
 - `attackTotalBySymbolLimitApplies`（fn）：attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、…
+
+## shared/rules/attackStepGate.ts
+
+- `attackStepSkippedFor`（fn）：F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
+- `attackStepUnavailable`（fn）：pid がいまのターンのアタックステップを行えないか（「お互い、アタックステップは行えず」と、上の「次のターンのアタックステップを行えない」）
 
 ## shared/rules/bounceGate.ts
 
@@ -520,6 +526,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handCardSelfImmune`（fn）：手札にある特定カード1枚自身が相手の効果を受けないか（F14。BS40-X04。Q6423・Q6448〜Q6452）。
 - `handCardImmuneFor`（fn）：手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性の両方）
 - `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける。
+- `opponentCantUseHandCardsActive`（fn）：F31-12：pid の相手の globalConstraint "opponentCantUseHandCards" が有効か。
 
 ## shared/rules/handSwap.ts
 
@@ -1313,6 +1320,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `finishResshinsokuSummon`（fn）：コアの配置がすべて終わったところで、通常の無償召喚と同じ手順で手札から召喚する（Q19299）。
 - `MAGIC_FREE_OPTIONS`（const）：無償化の確認の選択肢。**この並び順に doResolveChoice が依存する**（0=無償で使う / 1=コストを払って使う）
 - `COUNT_IS_BODIES`（const）：count が「対象の体数」を表すアクション。ここに挙げたものだけを「複数体が対象なのに1体しか渡されていない」の判定にかける。
+- `doAttack`（fn）
 - `doBlock`（fn）
 - `payBlockDestroyTolls`（fn）：blockCost destroyOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで破壊する（from 番目から）。
 - `destroyBlockToll`（fn）：破壊はアタッカー側の効果（相手によって破壊された扱い。Q4429 で破壊時効果も発揮する）。帰属は rec（その破壊を求めた記録）の発生源
@@ -1648,6 +1656,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `collectAttackTriggers`（fn）：アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 - `resolveAttackDeclared`（fn）
+
+## server/src/logic/attackDiscardToll.ts
+
+- `AttackDiscardResume`（型）
+- `askAttackDiscardIfNeeded`（fn）：対話時に、破棄する手札を選ぶ余地があれば選択待ちを立てて true を返す。
+- `applyAttackDiscardToll`（fn）：選んだ（または非対話で自動決定した）手札をまとめて破棄する。
 
 ## server/src/logic/battleEndDestroy.ts
 
@@ -2077,6 +2091,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `keywordActivatedHandItems`（fn）：自分のスピリットが指定キーワード（【オンステージ】等）を発揮したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q20942）
 - `ownNexusDeployedHandItems`（fn）：自分のネクサスが配置されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `deckMillHandItems`（fn）：自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
+- `TRASH_SUMMON_OPTION`（const）
+- `notifyOwnFieldMagicPlaced`（fn）：F31-13：自分のフィールドにタイプ（【歌】等）を持つマジックが置かれたとき、
 - `resolveHandFreeSummon`（fn）：破壊・召喚などで誘発した効果の列に並んだ「〜のとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
 - `presentSoulCoreTrashedHandCards`（fn）：相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の解決前に手札の該当カードを提示する（BS34-X03-1・Q5740）
 - `soulCoreTrashedHandItems`（fn）：相手の[ソウルコア]が相手のトラッシュに置かれたとき、手札から召喚できるカードすべて（BS34-X03-1・Q5733）
@@ -2356,6 +2372,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
+- `friendCostOverridePick`（fn）：F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。
 - `KeywordRevealCostModResult`（型）
 - `resolveKeywordRevealCostMod`（fn）：N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
 - `AddOpenedToHandAction`（型）

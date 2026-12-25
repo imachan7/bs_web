@@ -21,7 +21,8 @@ import { resolveAttackDeclared } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
-import { instColors } from "../../../shared/rules"
+import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
+import { attackStepSkippedFor, instColors } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
@@ -75,7 +76,7 @@ import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
 import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
-import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
+import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
@@ -508,6 +509,22 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // F31-9：アタック／アタックするかわりの手札破棄選択。action は解決しない。
+    // 選んだ手札を足して宣言をやり直す（破棄はやり直し側でまとめて行う）
+    if (pending.attackDiscardPick) {
+        if (cardIndex === undefined || !(pending.cardIndices ?? []).includes(cardIndex)) return "選択できない対象です"
+        const info = pending.attackDiscardPick
+        state.pendingChoice = null
+        const picked = [...info.pickedHandIndices, cardIndex]
+        const error =
+            info.mode === "attack"
+                ? doAttack(state, info.attackerPid, info.instanceId, info.targetSpiritInstanceId, info.paySources, info.paySoulCoreFromReserve, info.allowRested === true, picked)
+                : doActivateAbility(state, info.attackerPid, info.instanceId, info.effectId!, undefined, picked)
+        if (error) return error
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // BS20-072 Lv2：アタック時効果発揮のコア支払いの応答。action は解決しない。
     // 置くならリザーブ→トラッシュ、置かないならこのバトルの間アタッカーの『アタック/バトル時』効果を出さない。
     // どちらでも resolveAttackDeclared をやり直す
@@ -541,7 +558,7 @@ function resolveChoiceInner(
         const info = pending.handFreeSummon
         state.pendingChoice = null
         if (option !== undefined) {
-            applyHandFreeSummon(state, info)
+            applyHandFreeSummon(state, option === TRASH_SUMMON_OPTION && info.trashCardId !== undefined ? { ...info, cardId: info.trashCardId, zone: "trash" } : info)
         } else {
             log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : "手札"}から召喚しなかった。`)
             declineHandFreeSummon(state, info)
@@ -1060,7 +1077,7 @@ function resolveChoiceInner(
             // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）。
             // 入れ替わりターン（nextStep === "refresh"）は使われてもアタックステップへ進まず endTurn へ
             if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
-            else if (nextStep(state) === "attack") toAttackPhase(state)
+            else if (nextStep(state) === "attack" && !attackStepSkippedFor(state, state.turnPlayer)) toAttackPhase(state)
             else endTurn(state)
         }
         return finishChoiceResolution(state, pending.pid)

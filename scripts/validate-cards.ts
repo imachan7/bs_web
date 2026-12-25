@@ -901,6 +901,7 @@ function checkFilterAxes(
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
                         !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
                         (dest["to"] === "deckBottom" && dest["order"] !== "choose") ||
+                        (dest["to"] === "summonFree" && (typeof dest["exhausted"] !== "boolean" || typeof dest["skipOnSummon"] !== "boolean")) ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
                 } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
@@ -2237,6 +2238,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 if ((e as { byOpponentEffectOnly?: unknown }).byOpponentEffectOnly !== undefined) {
                     add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponentEffectOnly は書けない（cause の "opponentEffect" を使う）: ${String(e.id)}`)
                 }
+            }
+            if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
+                add(id, `freeSummonFromHand event:"ownFieldMagicPlaced" の typeTag / zones / uniqueByName:true が未指定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)

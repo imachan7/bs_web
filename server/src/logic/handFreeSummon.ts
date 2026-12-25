@@ -1281,6 +1281,63 @@ export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds
     return items
 }
 
+const HAND_SUMMON_OPTION = "手札から召喚する"
+export const TRASH_SUMMON_OPTION = "トラッシュから召喚する"
+
+// F31-13：自分のフィールドにタイプ（【歌】等）を持つマジックが置かれたとき、
+// 手札/トラッシュの「コストを支払わずに召喚できる」（BSC31-X03-1）。
+// 配置は効果解決の途中であることが多いので、その場で確認を出さず再開スタックへ積み、
+// 現在の効果の続きの後に解決する（置かれた直後の誘発列）。
+// 〔重複不可〕：同名は1枚だけ。手札とトラッシュの両方にあれば、どちらから召喚するかを持ち主が選ぶ（非対話は手札）
+export function notifyOwnFieldMagicPlaced(state: GameState, pid: PlayerId, placedCardId: string): void {
+    if (state.winner) return
+    const placed = getCard(placedCardId)
+    const found = new Map<string, { cardId: string; zone: "hand" | "trash"; trashCardId?: string }>()
+    for (const zone of ["hand", "trash"] as const) {
+        const list = zone === "hand" ? state.players[pid].hand : state.players[pid].trashCards
+        for (const cardId of list) {
+            const name = getCard(cardId).name
+            const first = found.get(name)
+            if (first !== undefined && (first.zone === zone || first.trashCardId !== undefined)) continue
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            const effect = getCard(cardId).effects.find(
+                (e) => e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced",
+            )
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownFieldMagicPlaced") continue
+            if (!effect.zones.includes(zone)) continue
+            if (!(placed.typeTags ?? []).includes(effect.typeTag)) continue
+            if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            if (first !== undefined) first.trashCardId = cardId
+            else found.set(name, { cardId, zone })
+        }
+    }
+    const frames: ResumeFrame[] = [...found.values()].map(({ cardId, zone, trashCardId }) => ({
+        kind: "action",
+        selfInstanceId: null,
+        actorPid: pid,
+        action: { type: "resolveHandFreeSummon", pid, cardId, zone, ...(trashCardId !== undefined ? { trashCardId } : {}) },
+    }))
+    if (frames.length === 0) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, frames)
+        return
+    }
+    // 選択待ちが無ければ、その場で順に解決する（非対話は自動召喚、対話は確認待ちになる。
+    // 確認待ちになった残りは再開スタックへ積む）
+    for (let i = 0; i < frames.length; i++) {
+        const frame = frames[i]!
+        if (frame.kind !== "action" || frame.action.type !== "resolveHandFreeSummon") continue
+        resolveHandFreeSummon(state, pid, frame.action.cardId, undefined, undefined, undefined, frame.action.zone ?? "hand", undefined, frame.action.trashCardId)
+        if (state.pendingChoice) {
+            pushResumeFrames(state, frames.slice(i + 1))
+            return
+        }
+    }
+}
+
 // 破壊・召喚などで誘発した効果の列に並んだ「〜のとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
 // 実対戦では確認を出し、非対話では自動で召喚する
 export function resolveHandFreeSummon(
@@ -1292,6 +1349,7 @@ export function resolveHandFreeSummon(
     thenTargetInstanceId?: string,
     zone: "hand" | "trash" | "tegamoto" = "hand",
     destroyBraveInstanceId?: string,
+    trashCardId?: string, // 手札（cardId）のかわりに、トラッシュのこのカードを召喚することも選べる
 ): void {
     if (state.pendingChoice || state.winner) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
@@ -1310,6 +1368,21 @@ export function resolveHandFreeSummon(
         if (summonPayPlan(state, pid, need) === null) return
     } else if (!canPayFreeSummonSurcharge(state, pid, card, minMaintain)) return
     const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : "手札"
+    if (state.interactiveTargets && zone === "hand" && trashCardId !== undefined && state.players[pid].trashCards.includes(trashCardId)) {
+        suspend(state, {
+            pid,
+            kind: "option",
+            prompt: `${card.name}：どちらをコストを支払わずに召喚しますか？`,
+            candidates: [],
+            options: [HAND_SUMMON_OPTION, TRASH_SUMMON_OPTION],
+            optionCards: [{ cardId, zone: "hand" }, { cardId: trashCardId, zone: "trash" }],
+            optional: true,
+            handFreeSummon: { pid, cardId, zone, trashCardId },
+            action: { type: "noop" },
+            selfInstanceId: null,
+        })
+        return
+    }
     if (state.interactiveTargets) {
         suspend(state, {
             pid,

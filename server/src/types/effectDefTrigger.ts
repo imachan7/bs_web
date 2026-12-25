@@ -507,6 +507,33 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
+          // F31-13：「〔重複不可〕手札/トラッシュにあるこのカードは、自分のフィールドに【歌】を持つ
+          // マジックカードが置かれたとき、コストを支払わずに召喚できる」（BSC31-X03-1）。
+          // 置かれたマジックのタイプ（typeTag）と誘発するゾーンは必須。uniqueByName:true 必須
+          // （同名が手札とトラッシュの両方にあっても1回の配置で聞くのは1枚だけ。手札を優先する）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownFieldMagicPlaced"
+          typeTag: string
+          zones: ("hand" | "trash")[]
+          uniqueByName: true
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+      }
+    | {
           id: string
           kind: "battleWon"
           role: "attacker" | "blocker" | "any" // ネクサスのバトル結果誘発。any＝どちらの役割でも
