@@ -513,6 +513,7 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
         const hosts = braveCombineCandidates(state, info.pid, info.cardId)
         if (hosts.length > 0) {
             noteBraveHostChoice(info.pid, info.cardId)
+            const entry = getCard(info.cardId).effects.find((e) => e.kind === "freeSummonFromHand")
             suspend(state, {
                 pid: info.pid,
                 kind: "target",
@@ -522,6 +523,7 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
                 resolveOnSkip: true,
                 action: { type: "summon", from: "hand", bravesOnly: true, combineHandIndex: index },
                 selfInstanceId: null,
+                ...(entry !== undefined ? { effectDefId: entry.id } : {}),
             })
             return true
         }
@@ -824,6 +826,8 @@ export function resolveHandKourin(
                 : `${getCard(cardId).name}をどのスピリットに《煌臨》しますか？`,
             candidates: [],
             options,
+            ...(targetInstanceId === undefined ? { optionCards: [...checked.candidates.map((c) => ({ cardId: c.cardId, zone: "field" as const })), null] } : {}),
+            sourceCardId: cardId,
             optional: false,
             action: { type: "resolveHandKourin", pid, cardId, effectId, ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), mode },
             selfInstanceId: null,

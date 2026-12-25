@@ -2,6 +2,7 @@
     import { favoriteLists, isFavorite, isInFavoriteList, openFavoritePicker, toggleInList } from "../state/favorites.svelte"
     import { filters } from "../state/filters.svelte"
     import { hideTip } from "../state/hoverTip.svelte"
+    import { tr } from "../../../../shared/i18n"
 
     let { cardId, cardName, labeled = false }: { cardId: string; cardName: string; labeled?: boolean } = $props()
     // 追加先リストを選んでいる間は、☆でそのリストへ即追加／解除する（毎回シートで選ばせない。2026-12-20 ユーザー）
@@ -18,14 +19,14 @@
     const filled = $derived(target !== null ? inTarget || inOtherOnly : inAny)
     const label = $derived(
         labeled
-            ? "お気に入りリストを選ぶ"
+            ? tr`お気に入りリストを選ぶ`
             : target === null
-              ? "お気に入りリストに入れる"
+              ? tr`お気に入りリストに入れる`
               : inTarget
-                ? `「${target.name}」から外す`
+                ? tr`「${target.name}」から外す`
                 : inOtherOnly
-                  ? `ほかのリストに入っています。「${target.name}」にも追加`
-                  : `「${target.name}」に追加`,
+                  ? tr`ほかのリストに入っています。「${target.name}」にも追加`
+                  : tr`「${target.name}」に追加`,
     )
 </script>
 
@@ -49,7 +50,7 @@
         else openFavoritePicker(cardId, cardName)
     }}
     onkeydown={(e) => e.stopPropagation()}
->{filled ? "★" : "☆"}{#if labeled}<span>{inAny ? "お気に入り中（リスト選択）" : "お気に入りにする"}</span>{/if}</button>
+>{filled ? "★" : "☆"}{#if labeled}<span>{inAny ? tr`お気に入り中（リスト選択）` : tr`お気に入りにする`}</span>{/if}</button>
 
 <style>
     /* 一覧の密度を壊さないよう、付けていない☆は薄く。付けた★とホバー時ははっきり出す */

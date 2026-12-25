@@ -154,13 +154,16 @@ export type CostPayDecline = {
 // queue は、選択待ち中に中断された「同一トリガー内の残りエントリ」を直列化したもの
 // （fireTrigger / resolveMagic のエントリループが積む。selfInstanceId から self を復元して再開する）。
 // 選択肢に並べるカードの置き場（札の見出しに出す）
-export type OptionCardZone = "hand" | "trash" | "tegamoto" | "field" | "kourinOrigin" | "burst"
+export type OptionCardZone = "hand" | "trash" | "tegamoto" | "field" | "kourinOrigin" | "burst" | "reveal"
+// note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
+export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string }
 
 export interface PendingChoice {
     pid: PlayerId // 選択するプレイヤー
     recordScope?: string
     waitingEvent?: string // 中断した時点の GameState.waitingEvent（再開で戻す）
     effectId?: string // 中断した効果の id（再開で GameState.resumeEffectId へ戻す）
+    effectDefId?: string // 中断した効果の、カードの効果の番号（EffectDef.id。effectId は解決1回ごとの番号で、これとは別）。画面が効果文の節を引く
     burst?: { pid: PlayerId; cardId: string } // 中断した効果がバースト効果そのものだったか（再開時に GameState.resumeBurst へ戻す）
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
@@ -171,7 +174,7 @@ export interface PendingChoice {
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
     options?: string[] // kind:"option" のとき選択肢ラベル一覧（表示ラベル＝そのまま値として使う）
     leadOptions?: number // kind:"option" で候補が多いとき、最初に出す先頭の件数（残りは「ほかの候補から選ぶ」で絞り込み一覧に切り替える）。相手視点ではマスクする
-    optionCards?: { cardId: string; zone: OptionCardZone }[] // 選択肢がカードのときは必ず付ける（名前だけでは効果が分からない）。options と同じ並びでカードと置き場を渡す（相手視点ではマスクする）
+    optionCards?: (OptionCard | null)[] // 選択肢がカードのときは必ず付ける（名前だけでは効果が分からない）。options と同じ並び・同じ数で、カードの付かない選択肢（「配置しない」など）は null（相手視点ではマスクする）
     cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
     cardOwner?: PlayerId // kind:"card" のとき必須：ゾーンの持ち主（今回は常に pid 自身のゾーン＝pidと同値）
     cardIndices?: number[] // kind:"card" のとき必須：cardZone配列内の選択可能インデックス
@@ -756,6 +759,7 @@ export interface OpponentPendingChoice {
     candidates: []
     selfInstanceId: string | null
     sourceCardId?: string
+    effectDefId?: string // sourceCardId を送るときだけ
     effectSource?: { instanceId: string }
 }
 
@@ -772,6 +776,7 @@ export type ResumeFrame =
           // この効果を誘発した待機の出来事（GameState.waitingEvent へ戻す）。null＝誘発の入口が「無し」と明示した／未指定＝pushResumeFrames が積む時点の state から写す
           waitingEvent?: string | null
           burst?: { pid: PlayerId; cardId: string } // 積んだ時点でバースト効果そのものを解決中だった
+          effectDefId?: string // 積んだ時点で解決中だった効果の、カードの効果の番号（PendingChoice.effectDefId と同じ）
           effectId?: string // 積んだ時点で解決中だった効果の id。同じ id のフレームが残るあいだは、その効果の派生を解決しない（derivedSettle）
           // ここから下は fieldEvent 誘発の残りを積むときに使う（2026-08-17）。
           // fieldEvent は「self＝イベント対象／発生源＝エントリを持つカード」がずれることがあり、
@@ -1067,6 +1072,7 @@ export type KagemushaResume = {
     ordered?: string[]
     remaining?: string[]
     effectId?: string
+    effectDefId?: string
     burst?: { pid: PlayerId; cardId: string }
     flashEffect?: true
     sourceCardId?: string

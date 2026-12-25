@@ -1,7 +1,6 @@
 // smoke パート1795（効果エントリと効果文の節対応：手がかり語・nth推測の廃止。#1630）
 import { assert, getCard } from "./helpers"
 import {
-    extractEffectExcerptByHeading,
     matchEffectSections,
 } from "../../shared/rules/effectSectionMatch"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
@@ -55,8 +54,6 @@ console.log("=== 4. 1つに決まらないときは推測せず候補の節を�
     for (const sec of matched) {
         assert(text.includes(sec.lines.join("\n")), `候補節がすべて含まれる: ${sec.heading}`)
     }
-    const excerpt = extractEffectExcerptByHeading(card, "アタック時効果", "Lv3『このスピリットのアタック時』")
-    assert(excerpt !== null && matched.every((sec) => excerpt.includes(sec.lines.join("\n"))), "見出し抜粋でも複数候補をすべてつなぐ")
 }
 
 console.log("=== 5. 全カード×全エントリで一意特定の Lv 食い違いが0件 ===")

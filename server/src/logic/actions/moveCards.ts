@@ -19,7 +19,7 @@ import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
-import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
+import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
@@ -28,6 +28,7 @@ import { selfMillDeckSpec, zoneCardCostAs } from "../../../../shared/cost"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
+import { destVerb } from "../destVerb"
 import { grantedZoneNames, matchesPick } from "./revealAction"
 import { friendCostOverridePick, keywordRevealCost, openedByEntries, resolveKeywordRevealCostMod, resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import type { OpenedByEntry } from "../keywords/openedBy"
@@ -145,34 +146,6 @@ function skipLabelOf(action: MoveCards): { skipLabel?: string } {
     return label === undefined ? {} : { skipLabel: label }
 }
 
-function destLabel(action: MoveCards): string {
-    switch (action.dest) {
-        case "hand":
-            return "手札に戻す"
-        case "deckTop":
-            return "デッキの上に戻す"
-        case "deckBottom":
-            return "デッキの下に戻す"
-        case "placeNexus":
-            return "配置する"
-        case "summon":
-            return "召喚する"
-        case "cast":
-            return "使用する"
-        case "trash":
-            return "破棄する"
-        case "tegamoto":
-            return "手元に置く"
-        case "exMark":
-            return "EXシンボルとして扱う"
-        case "fieldMagic":
-            return "フィールドに置く"
-        case "excluded":
-            return "除外する"
-        default:
-            return "選ぶ"
-    }
-}
 
 // alsoFrom のゾーン選択が済んでいればそちら、まだなら from（deployNexus の pendingZone と同じ形）
 function effectiveFrom(action: MoveCards): MoveCards["from"] {
@@ -559,10 +532,18 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     function deliver(j: number, hostId?: string, hostAsked?: true): void {
         const cardId = zone[j]!
+        const fromZone = effectiveFrom(action)
         // 召喚の余分の支払い待ちで止まったときは、払ったあとの再開で召喚される（待ちが立っていれば失敗ではない）
-        if (!sendOne(ctx, action, pid, j, hostId, hostAsked) && !state.pendingChoice) {
+        const sent = sendOne(ctx, action, pid, j, hostId, hostAsked)
+        if (!sent && !state.pendingChoice) {
             end()
             return
+        }
+        // 手札から破棄されたカード自身の無償召喚（BS36-056・BS09-025 等。#2076）。
+        // discard 経路と同じく1枚ごとに確認し、確認待ちが立てば残りの破棄は下の継続へ回る（Q5928）。
+        // 手元（alsoFrom:"tegamoto"）から破棄した分は「手札にあるこのカード」ではないので対象外
+        if (sent && action.dest === "trash" && fromZone === "hand") {
+            tryFreeSummonOnHandDiscard(state, pid, cardId, ctx.srcType, owner)
         }
         // 進捗の欄（asked・picked・combineIndex）を落として残りを選び直す。picked はそれ以外の枝、
         // combineIndex は召喚の枝だけの欄なので、枝ごとに落とす（#1466）
@@ -643,7 +624,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             pid: chooser,
             ...(chooser !== owner ? { actorPid: owner } : {}),
             kind: "card",
-            prompt: `${sourceName}：${destLabel(action)}カードを選んでください${optional ? "（選ばない場合は終了します）" : ""}`,
+            prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください${optional ? "（選ばない場合は終了します）" : ""}`,
             candidates: [],
             cardZone: cardPickZone(action),
             cardOwner: pid,
@@ -711,7 +692,7 @@ function moveFromFieldOrTrash(ctx: ActionCtx, action: MoveCards): void {
             suspend(state, {
                 pid: owner,
                 kind: "option",
-                prompt: `${sourceName}：${destLabel(action)}マジックをフィールド／トラッシュのどちらから選びますか`,
+                prompt: `${sourceName}：${destVerb(action.dest, action.from)}マジックをフィールド／トラッシュのどちらから選びますか`,
                 candidates: [],
                 options: ["フィールドから選ぶ", "トラッシュから選ぶ"],
                 optional: action.optional === true,
@@ -991,6 +972,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                     prompt: `${sourceName}：オープンしたカードの扱いを選んでください`,
                     candidates: [],
                     options: choices.map((c) => c.label),
+                    optionCards: choices.map((c) => {
+                        if (c.sends.length > 1) return null
+                        const { index, dest } = c.sends[0]!
+                        return { cardId: zone.cardIds[index]!, zone: "reveal" as const, note: dest === "hand" ? "手札に加える" : dest === "placeNexus" ? "配置する" : "召喚する" }
+                    }),
                     optional: action.optional === true,
                     action,
                     selfInstanceId: self ? self.instanceId : null,
@@ -1107,7 +1093,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 suspend(state, {
                     pid: owner,
                     kind: "card",
-                    prompt: `${sourceName}：${dest === "hand" ? "手札に加える" : dest === "summon" || dest === "summonOrPlace" ? "召喚する" : ""}カードを選んでください（好きなだけ。選ばずに終えることもできる）`,
+                    prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください（好きなだけ。選ばずに終えることもできる）`,
                     candidates: [],
                     cardZone: "reveal",
                     cardIndices: pickable,
@@ -1133,7 +1119,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             suspend(state, {
                 pid: owner,
                 kind: "card",
-                prompt: n >= 2 || action.upTo ? `${sourceName}：カードを選んでください（あと${n}枚まで。選ばずに終えることもできる）` : `${sourceName}：カードを選んでください`,
+                prompt: n >= 2 || action.upTo ? `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください（あと${n}枚まで。選ばずに終えることもできる）` : `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください`,
                 candidates: [],
                 cardZone: "reveal",
                 cardIndices: cands,
@@ -1262,7 +1248,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         suspend(state, {
             pid: owner,
             kind: "option",
-            prompt: `${sourceName}：${destLabel(action).endsWith("する") ? `${destLabel(action).slice(0, -2)}しますか` : `${destLabel(action)}か`}？`,
+            prompt: `${sourceName}：${destVerb(action.dest, action.from).endsWith("する") ? `${destVerb(action.dest, action.from).slice(0, -2)}しますか` : `${destVerb(action.dest, action.from)}か`}？`,
             candidates: [],
             options: ["発動する"],
             optional: true,
@@ -1352,10 +1338,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 suspend(state, {
                     pid: owner,
                     kind: "option",
-                    prompt: `${sourceName}：${destLabel(action)}カードを選んでください${canStop ? "（選ばない場合は終了します）" : ""}`,
+                    prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください${canStop ? "（選ばない場合は終了します）" : ""}`,
                     candidates: [],
                     options: entries.map((e, i) => `${i + 1}. ${getCard(e.cardId).name}（${zoneLabel(e.zone)}）`),
-                    optionCards: entries.flatMap((e) => (e.zone === "hand" || e.zone === "trash" || e.zone === "tegamoto" ? [{ cardId: e.cardId, zone: e.zone }] : [])),
+                    optionCards: entries.map((e) => (e.zone === "hand" || e.zone === "trash" || e.zone === "tegamoto" ? { cardId: e.cardId, zone: e.zone } : null)),
                     optional: canStop || action.optional === true,
                     ...(canStop ? { resolveOnSkip: true as const } : {}),
                     action: { ...action, alsoFromCandidateKeys: entries.map((e) => `${e.zone}:${e.index}:${e.cardId}`), ...(canStop ? { asked: true as const } : {}) },
@@ -1402,7 +1388,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             suspend(state, {
                 pid: owner,
                 kind: "option",
-                prompt: `${sourceName}：${destLabel(action)}カードを${zoneLabel(zones[0])}／${zoneLabel(zones[1])}のどちらから選びますか${canStop ? "（選ばない場合は終了します）" : ""}`,
+                prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを${zoneLabel(zones[0])}／${zoneLabel(zones[1])}のどちらから選びますか${canStop ? "（選ばない場合は終了します）" : ""}`,
                 candidates: [],
                 options: zones.map((z) => `${zoneLabel(z)}から選ぶ`),
                 optional: canStop || action.optional === true,
@@ -1630,7 +1616,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             suspend(state, {
                 pid: chooser,
                 kind: "card",
-                prompt: `${sourceName}：${destLabel(action)}カードを選んでください（合計コスト${action.costBudget}まで。残り${left}。選び終えたらスキップ）`,
+                prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください（合計コスト${action.costBudget}まで。残り${left}。選び終えたらスキップ）`,
                 candidates: [],
                 cardZone: cardPickZone(action),
                 cardOwner: zonePid,
@@ -1662,8 +1648,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             pid: chooser,
             kind: "card",
             prompt: optional
-                ? `${sourceName}：${destLabel(action)}カードを選んでください（最大${count}枚。${soFar.length}枚選択済み）`
-                : `${sourceName}：${destLabel(action)}カードを選んでください（${soFar.length + 1}/${count}枚目）`,
+                ? `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください（最大${count}枚。${soFar.length}枚選択済み）`
+                : `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください（${soFar.length + 1}/${count}枚目）`,
             candidates: [],
             cardZone: cardPickZone(action),
             cardOwner: zonePid,

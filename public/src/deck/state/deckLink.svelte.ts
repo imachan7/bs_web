@@ -3,6 +3,7 @@
 // 足した（同じものが棚にあればそれの）先頭のデッキを編集中のデッキとして開く（2026-12-10 ユーザー指示）
 import { importDecksToShelf, loadSaved, saved } from "./savedDecks.svelte"
 import { decodeDeckString, extractDeckLinkPayload, sameDeckCards, type DeckLinkEntry } from "../logic/deckLink"
+import { tr } from "../../../../shared/i18n"
 
 export const linkImportResult = $state<{ errors: string[]; warnings: string[] }>({ errors: [], warnings: [] })
 
@@ -30,23 +31,23 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 export async function importFromDeckLinkText(text: string, opts: { confirmShelf: boolean }): Promise<boolean> {
     const found = extractDeckLinkPayload(text)
     if (!found) {
-        setResult(["デッキのリンク／文字列として読めませんでした"], [])
+        setResult([tr`デッキのリンク／文字列として読めませんでした`], [])
         return false
     }
     let entries: DeckLinkEntry[]
     try {
         entries = await decodeDeckString(found.payload)
     } catch (e) {
-        setResult([e instanceof Error ? e.message : "デッキ文字列が読めませんでした"], [])
+        setResult([e instanceof Error ? e.message : tr`デッキ文字列が読めませんでした`], [])
         return false
     }
     if (entries.length === 0) {
-        setResult(["デッキが入っていませんでした"], [])
+        setResult([tr`デッキが入っていませんでした`], [])
         return false
     }
     // #d= は先頭の1件だけを棚へ足す（#ds=・文字列そのままは全部）
     const targets = found.kind === "d" ? [entries[0]!] : entries
-    if (opts.confirmShelf && !confirm(`${targets.length}件のデッキをマイデッキ棚に追加して、「${targets[0]!.name}」を開きますか？`)) return false
+    if (opts.confirmShelf && !confirm(tr`${targets.length}件のデッキをマイデッキ棚に追加して、「${targets[0]!.name}」を開きますか？`)) return false
     const report = importDecksToShelf(targets)
     setResult(report.errors, [])
     // 名前が重なって「（2）」を付けた／同じものがあって飛ばした場合も、中身が同じ棚のデッキを開く

@@ -54,6 +54,15 @@ const CARDS_JSON = JSON.stringify(ALL_CARDS)
 // 時代ごとの禁止・制限の一覧（#1292）。画面表示と、クライアント／AI戦 Worker の判定データ配布を兼ねる
 // 改定の移り変わりと弾の発売日（年表用）。発売日の出典は公式サイトの商品一覧（2026-12-23）
 const BAN_HISTORY = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../data/banHistory.json"), "utf-8")) as BanHistory
+// 英語表示のデータ（docs/design/LOCALIZATION.md）。英語を選んだ画面だけが取りに来る
+const I18N_DIR = path.resolve(__dirname, "../../data/i18n/en")
+const ENGLISH_JSON = JSON.stringify({
+    ui: {
+        ...JSON.parse(fs.readFileSync(path.join(I18N_DIR, "families.json"), "utf-8")),
+        ...JSON.parse(fs.readFileSync(path.join(I18N_DIR, "ui.json"), "utf-8")),
+    },
+    cards: JSON.parse(fs.readFileSync(path.join(I18N_DIR, "cards.json"), "utf-8")),
+})
 const BANLIST_JSON = JSON.stringify({
     history: {
         ...BAN_HISTORY,
@@ -82,7 +91,7 @@ const BANLIST_JSON = JSON.stringify({
 })
 const ASSET_VERSIONS: Map<string, string> =
     process.env.NODE_ENV === "production"
-        ? scanAssetVersions(PUBLIC_DIR).set("/api/cards", contentVersion(CARDS_JSON)).set("/api/banlist", contentVersion(BANLIST_JSON))
+        ? scanAssetVersions(PUBLIC_DIR).set("/api/cards", contentVersion(CARDS_JSON)).set("/api/banlist", contentVersion(BANLIST_JSON)).set("/api/i18n/en", contentVersion(ENGLISH_JSON))
         : new Map()
 const hasCurrentVersion = (req: express.Request): boolean => isCurrentVersion(ASSET_VERSIONS, req.originalUrl.split("?")[0]!, req.query.v)
 if (ASSET_VERSIONS.size > 0) {
@@ -134,6 +143,10 @@ app.get("/health", (_req, res) => {
 app.get("/api/cards", (req, res) => {
     if (hasCurrentVersion(req)) res.set("Cache-Control", IMMUTABLE_CACHE)
     res.type("json").send(CARDS_JSON)
+})
+app.get("/api/i18n/en", (req, res) => {
+    if (hasCurrentVersion(req)) res.set("Cache-Control", IMMUTABLE_CACHE)
+    res.type("json").send(ENGLISH_JSON)
 })
 app.get("/api/banlist", (req, res) => {
     if (hasCurrentVersion(req)) res.set("Cache-Control", IMMUTABLE_CACHE)

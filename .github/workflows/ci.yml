@@ -57,6 +57,10 @@ jobs:
       - name: ヘルパーの索引が最新か
         run: npm run codemap:check
 
+      # 英語の訳の {0} の過不足・使われていない訳を落とす（訳の無い文は日本語で出るので落とさない）
+      - name: 英語表示の訳の検査
+        run: npm run i18n:check
+
       - name: UI 経由で実行できない漏れの検査
         run: npm run audit:ui
 

@@ -3,11 +3,13 @@
 export * from "./types/effectAction"
 export * from "./types/effectDef"
 export * from "./types/choice"
+export * from "./types/cardPickView"
 // re-export は利用側に届くが、このファイル自身のスコープには入らないので明示的に読む
 import type { EffectDef } from "./types/effectDef"
 import type { MonthDay } from "../../shared/rules/dateRange"
 import type { CardPick, EffectAction, IfCond } from "./types/effectAction"
 import type { PendingChoice } from "./types/choice"
+import type { CardPickView } from "./types/cardPickView"
 import { TargetFilter } from "./types/targetFilter"
 import { CardInstance, KourinThisTurnRecord, SummonThisTurnRecord } from "./types/cardInstance"
 import { Keyword } from "./types/keyword"
@@ -613,6 +615,7 @@ export interface GameView {
     magicUsedThisTurn: Record<PlayerId, number> // このターンの各プレイヤーのマジック使用回数（隠匿情報なし。クライアントのmagicRestriction判定に必要＝作戦参謀フォクシン）
     accelUsedThisTurn: Record<PlayerId, number> // このターンの各プレイヤーの手札【アクセル】使用回数（隠匿情報なし。クライアントの handAccelUseDenial 判定に必要＝F15 BS40-064）
     pendingChoice: PendingChoice | null // 相手視点では candidates を空配列・prompt をマスクして配信（viewFor）
+    cardPick?: CardPickView // 選択待ちのうち「カードから選ぶ欄」で出すもの。見ているだけの人には、二人に見えているカードのときだけ届く
     events: GameEvent[] // クライアント演出用の一時イベント列（隠匿情報なし。viewForがそのまま渡す）
     trashSummonable?: number[] // 自分のトラッシュのうち、いま召喚できるカードのインデックス（kind:"trashSummonGrant"。F8。本人にだけ返す）
     handUseDenials?: Record<string, string> // 自分の手札・手元の使い方ごとの、コア支払い以外の使用不可理由（本人にだけ返す）

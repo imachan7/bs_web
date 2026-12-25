@@ -257,7 +257,7 @@ function drive(state: GameState, ds: DriveState): boolean {
                         prompt: `${getCard(inst.cardId).name}：煌臨元のネクサスカード1枚をコストを支払わずに配置しますか？`,
                         candidates: [],
                         options: [...deployable.map((id, i) => `${i + 1}. ${getCard(id).name}を配置する`), "配置しない"],
-                        optionCards: deployable.map((cardId) => ({ cardId, zone: "kourinOrigin" as const })), // 最後の「配置しない」は札なし
+                        optionCards: [...deployable.map((cardId) => ({ cardId, zone: "kourinOrigin" as const })), null],
                         optional: false,
                         action: makeInternalAction(items, "hostAsk"),
                         selfInstanceId: inst.instanceId,
@@ -371,6 +371,7 @@ function drive(state: GameState, ds: DriveState): boolean {
                     prompt: `${getCard(inst.cardId).name}：召喚する煌臨元カードを選んでください（残り${remaining.length}枚）`,
                     candidates: [],
                     options: remaining.map((id, i) => `${i + 1}. ${getCard(id).name}`),
+                    optionCards: remaining.map((cardId) => ({ cardId, zone: "kourinOrigin" as const })),
                     optional: false,
                     action: makeInternalAction(items, "hostPick", { hostDone: true, remainingOriginIds: remaining }),
                     selfInstanceId: inst.instanceId,

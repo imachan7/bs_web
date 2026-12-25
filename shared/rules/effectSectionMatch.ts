@@ -23,6 +23,7 @@ const TRIGGER_HEADINGS: Record<string, string[]> = {
     onBlock: ["ブロック時", "アタック/ブロック時"],
     onSummon: ["召喚時"],
     onDeploy: ["配置時"],
+    onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
     onDestroy: ["破壊時", "破壊/消滅時"],
     onVanish: ["消滅時", "破壊/消滅時"],
     onBattleEnd: ["バトル終了時", "バトル時"],
@@ -255,21 +256,4 @@ export function effectSectionText(card: CardData, effectId?: string): string {
     const matched = matchEffectSections(card, entry, { stripReminders: true })
     if (matched.length === 0) return card.effect
     return matched.map((s) => s.lines.join("\n")).join("\n")
-}
-
-// 発動中の説明バナー用：見出しの【キーワード】または見出し文字列に合う節だけを返す（複数ならすべてつなぐ）
-export function extractEffectExcerptByHeading(
-    card: CardData | null,
-    processLabel: string,
-    heading: string | undefined,
-): string | null {
-    if (!card?.effect) return null
-    const sections = parseEffectSections(card.effect, { stripReminders: true })
-    if (sections.length === 0) return null
-    const baseKw = processLabel.replace(/（.*）$/, "")
-    let hits = baseKw === "" ? [] : sections.filter((s) => hasKeywordBadgeLabel(s.heading, baseKw))
-    if (hits.length === 0 && heading) {
-        hits = sections.filter((s) => s.heading.includes(heading) || s.headingLines.some((l) => l.startsWith(heading)))
-    }
-    return hits.length > 0 ? hits.map((s) => s.lines.join("\n")).join("\n") : null
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { CardData } from "../../../../server/src/type"
+    import { tr } from "../../../../shared/i18n"
     import { addBlockReason, addCard, deckCards, removeCard } from "../state/deck.svelte"
 
     let { card }: { card: CardData } = $props()
@@ -9,8 +10,8 @@
 
 <!-- 親のタップ（開閉）と、外側タップで閉じる処理に伝えない -->
 <span class="adjust" role="group" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-    <button type="button" class="deck-btn-normal" disabled={count === 0} onclick={() => removeCard(card.cardId)} aria-label="1枚減らす">−</button>
-    <button type="button" class="deck-btn-normal" aria-disabled={blocked !== null} title={blocked ?? ""} onclick={() => addCard(card)} aria-label="1枚増やす">＋</button>
+    <button type="button" class="deck-btn-normal" disabled={count === 0} onclick={() => removeCard(card.cardId)} aria-label={tr`1枚減らす`}>−</button>
+    <button type="button" class="deck-btn-normal" aria-disabled={blocked !== null} title={blocked ?? ""} onclick={() => addCard(card)} aria-label={tr`1枚増やす`}>＋</button>
 </span>
 
 <style>

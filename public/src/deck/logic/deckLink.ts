@@ -3,6 +3,7 @@
 // deflate はデッキ1つでは1字ほど増えるが、棚ごと送るときに弾の接頭辞の繰り返しが縮み、10個で3割短くなる）
 // 版 "1."（読むだけ。#943 で出回った分）：{name, cards} の配列の JSON を deflate-raw で縮めて base64url 化したもの
 // デッキ共有画像（#917）でも同じ文字列を使えるよう、生成と解釈はこのモジュールに寄せる
+import { tr } from "../../../../shared/i18n"
 
 export interface DeckLinkEntry {
     name: string
@@ -112,17 +113,17 @@ function decodeV2(bytes: Uint8Array): DeckLinkEntry[] {
         let n = 0
         let mul = 1
         for (;;) {
-            if (pos >= bytes.length) throw new Error("デッキ文字列の内容が読めませんでした")
+            if (pos >= bytes.length) throw new Error(tr`デッキ文字列の内容が読めませんでした`)
             const b = bytes[pos++]!
             n += (b & 0x7f) * mul
             if ((b & 0x80) === 0) return n
             mul *= 0x80
-            if (mul > 2 ** 35) throw new Error("デッキ文字列の内容が読めませんでした")
+            if (mul > 2 ** 35) throw new Error(tr`デッキ文字列の内容が読めませんでした`)
         }
     }
     const text = (): string => {
         const len = varint()
-        if (pos + len > bytes.length) throw new Error("デッキ文字列の内容が読めませんでした")
+        if (pos + len > bytes.length) throw new Error(tr`デッキ文字列の内容が読めませんでした`)
         const t = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(pos, pos + len))
         pos += len
         return t
@@ -146,7 +147,7 @@ function decodeV2(bytes: Uint8Array): DeckLinkEntry[] {
         }
         decks.push({ name, cards })
     }
-    if (pos !== bytes.length) throw new Error("デッキ文字列の内容が読めませんでした")
+    if (pos !== bytes.length) throw new Error(tr`デッキ文字列の内容が読めませんでした`)
     return decks
 }
 
@@ -160,51 +161,51 @@ export async function encodeDeckString(decks: DeckLinkEntry[]): Promise<string> 
 export async function decodeDeckString(text: string): Promise<DeckLinkEntry[]> {
     const trimmed = text.trim()
     const isV2 = trimmed.startsWith(V2)
-    if (!isV2 && !trimmed.startsWith(V1)) throw new Error("デッキ文字列の版が対応していません（「2.」か「1.」で始まる文字列を使ってください）")
+    if (!isV2 && !trimmed.startsWith(V1)) throw new Error(tr`デッキ文字列の版が対応していません（「2.」か「1.」で始まる文字列を使ってください）`)
     const body = trimmed.slice(2).replace(/=+$/, "")
-    if (body === "" || !/^[A-Za-z0-9_-]+$/.test(body)) throw new Error("デッキ文字列の形式が正しくありません")
+    if (body === "" || !/^[A-Za-z0-9_-]+$/.test(body)) throw new Error(tr`デッキ文字列の形式が正しくありません`)
     let compressed: Uint8Array<ArrayBuffer>
     try {
         compressed = base64UrlToBytes(body)
     } catch {
-        throw new Error("デッキ文字列の形式が正しくありません")
+        throw new Error(tr`デッキ文字列の形式が正しくありません`)
     }
     let raw: Uint8Array
     try {
         raw = await pumpThrough(new DecompressionStream("deflate-raw"), compressed)
     } catch {
-        throw new Error("デッキ文字列を展開できませんでした")
+        throw new Error(tr`デッキ文字列を展開できませんでした`)
     }
     if (isV2) {
         try {
             return decodeV2(raw)
         } catch {
-            throw new Error("デッキ文字列の内容が読めませんでした")
+            throw new Error(tr`デッキ文字列の内容が読めませんでした`)
         }
     }
     let json: string
     try {
         json = new TextDecoder().decode(raw)
     } catch {
-        throw new Error("デッキ文字列の内容が読めませんでした")
+        throw new Error(tr`デッキ文字列の内容が読めませんでした`)
     }
     let parsed: unknown
     try {
         parsed = JSON.parse(json)
     } catch {
-        throw new Error("デッキ文字列の内容が読めませんでした")
+        throw new Error(tr`デッキ文字列の内容が読めませんでした`)
     }
-    if (!Array.isArray(parsed)) throw new Error("デッキ文字列の内容が読めませんでした")
+    if (!Array.isArray(parsed)) throw new Error(tr`デッキ文字列の内容が読めませんでした`)
     const entries: DeckLinkEntry[] = []
     for (const item of parsed) {
-        if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error("デッキ文字列の内容が読めませんでした")
+        if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error(tr`デッキ文字列の内容が読めませんでした`)
         const obj = item as Record<string, unknown>
         if (typeof obj.name !== "string" || typeof obj.cards !== "object" || obj.cards === null || Array.isArray(obj.cards)) {
-            throw new Error("デッキ文字列の内容が読めませんでした")
+            throw new Error(tr`デッキ文字列の内容が読めませんでした`)
         }
         const cards: Record<string, number> = {}
         for (const [cardId, count] of Object.entries(obj.cards as Record<string, unknown>)) {
-            if (typeof count !== "number") throw new Error("デッキ文字列の内容が読めませんでした")
+            if (typeof count !== "number") throw new Error(tr`デッキ文字列の内容が読めませんでした`)
             cards[cardId] = count
         }
         entries.push({ name: obj.name, cards })

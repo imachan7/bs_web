@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { CardData, CardType } from "../../../../server/src/type"
     import { CARD_TYPE_LABELS } from "../../../../data/constants"
+    import { tr, trText } from "../../../../shared/i18n"
     import PoolTile from "./PoolTile.svelte"
 
     let { type, cards, total }: { type: CardType; cards: CardData[]; total: number } = $props()
@@ -8,7 +9,7 @@
 </script>
 
 <section>
-    <h3>{CARD_TYPE_LABELS[type]}　{total}枚</h3>
+    <h3>{tr`${trText(CARD_TYPE_LABELS[type])}　${total}枚`}</h3>
     <div class="grid">
         {#each cards as card (card.cardId)}
             <PoolTile {card} size="md" area="deck" />

@@ -139,6 +139,8 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
                 "option",
                 labels,
                 state.turnPlayer,
+                undefined,
+                { optionCards: pending.map((cardId) => ({ cardId, zone: "reveal" as const })) },
             )
             return
         }

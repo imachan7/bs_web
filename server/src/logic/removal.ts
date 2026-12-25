@@ -1013,6 +1013,10 @@ export function flushCoreDestinations(state: GameState): void {
                 prompt: `破壊されたスピリットのコア${entry.cores}個の行き先を選んでください`,
                 candidates: [],
                 options: entry.options.map((d, i) => label(d, i)),
+                optionCards: entry.options.map((d) => {
+                    const inst = findInstanceAnywhere(state, d)
+                    return inst ? { cardId: inst.cardId, zone: "field" as const, note: `コア${inst.cores}個` } : null
+                }),
                 optional: false,
                 action: { type: "noop" },
                 selfInstanceId: null,

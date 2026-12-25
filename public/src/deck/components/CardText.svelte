@@ -3,61 +3,62 @@
     import { COLOR_LABELS, CARD_TYPE_LABELS, SYMBOL_LABELS } from "../../../../data/constants"
     import { effectLineSegments } from "../../effectText"
     import { SYMBOL_IMG } from "../../ui/deckVisuals"
+    import { cardName, cardText, lang, tr, trText } from "../../../../shared/i18n"
     import { braveBpGain, braveConditionText, braveSlotsText, maxBp } from "../logic/cardInfo"
-    import { cardStore } from "../state/cards.svelte"
+    import { cardStore, NOTE_LABELS } from "../state/cards.svelte"
 
     // 詳細カラムとホバーの欄の共通部分（絵とボタンは含まない）
     let { card }: { card: CardData } = $props()
 
     const note = $derived(cardStore.notes[card.cardId])
-    const NOTE_LABELS = { unimplemented: "未実装", partial: "一部未実装", simplified: "簡略化" }
 
+    const sep = lang() === "en" ? " / " : "・"
     const reductionText = $derived.by(() => {
-        if (card.reduction.length === 0) return "軽減0"
+        if (card.reduction.length === 0) return tr`軽減0`
         const counts = new Map<string, number>()
         for (const c of card.reduction) counts.set(c, (counts.get(c) ?? 0) + 1)
-        return `軽減: ${[...counts].map(([c, n]) => `${SYMBOL_LABELS[c as SymbolMark]}${n}`).join("・")}`
+        return tr`軽減: ${[...counts].map(([c, n]) => `${trText(SYMBOL_LABELS[c as SymbolMark])}${n}`).join(sep)}`
     })
     const lines = $derived.by(() => {
         const bp = maxBp(card)
         const gain = braveBpGain(card)
         const out = [
-            `${card.colors.map((c) => COLOR_LABELS[c]).join("・")} / ${CARD_TYPE_LABELS[card.type]} / コスト${card.cost}（${reductionText}） / シンボル${card.symbol?.length ?? 0}`,
+            tr`${card.colors.map((c) => trText(COLOR_LABELS[c])).join(sep)} / ${trText(CARD_TYPE_LABELS[card.type])} / コスト${card.cost}（${reductionText}） / シンボル${card.symbol?.length ?? 0}`,
         ]
-        if (card.family.length > 0) out.push(`系統: ${card.family.join("・")}`)
+        if (card.family.length > 0) out.push(tr`系統: ${card.family.map(trText).join(sep)}`)
         if (bp !== null && card.type !== "nexus") out.push(`BP${bp}`)
-        if (gain !== null) out.push(`合体時BP+${gain}`)
-        if (card.braveCondition) out.push(`合体条件: ${braveConditionText(card.braveCondition)}`)
-        if (card.braveSlots) out.push(`合体条件: ${braveSlotsText(card.braveSlots)}`)
-        if (card.rarity !== "") out.push(`レアリティ: ${card.rarity}`)
-        if (card.limited) out.push("【禁止カード】デッキに入れられません")
+        if (gain !== null) out.push(tr`合体時BP+${gain}`)
+        if (card.braveCondition) out.push(tr`合体条件: ${braveConditionText(card.braveCondition)}`)
+        if (card.braveSlots) out.push(tr`合体条件: ${braveSlotsText(card.braveSlots)}`)
+        if (card.rarity !== "") out.push(tr`レアリティ: ${card.rarity}`)
+        if (card.limited) out.push(tr`【禁止カード】デッキに入れられません`)
         return out
     })
     const levelText = $derived.by(() => {
         if (card.levels.length === 0) return ""
-        if (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") return card.levels.map((lv) => `Lv${lv.level}(コア${lv.cores}) BP${lv.bp}`).join(" / ")
-        if (card.type === "nexus") return card.levels.map((lv) => `Lv${lv.level}(維持コア${lv.cores})`).join(" / ")
+        if (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") return card.levels.map((lv) => tr`Lv${lv.level}(コア${lv.cores}) BP${lv.bp}`).join(" / ")
+        if (card.type === "nexus") return card.levels.map((lv) => tr`Lv${lv.level}(維持コア${lv.cores})`).join(" / ")
         return ""
     })
     const braveLevelText = $derived(
-        card.type === "brave" && card.braveLevels?.length ? `合体状態: ${card.braveLevels.map((lv) => `BP+${lv.bp}`).join(" / ")}` : "",
+        card.type === "brave" && card.braveLevels?.length ? tr`合体状態: ${card.braveLevels.map((lv) => `BP+${lv.bp}`).join(" / ")}` : "",
     )
 </script>
 
 <div class="text">
     <div class="title">
-        <span>{card.name}（{card.cardId}）</span>
+        <span>{tr`${cardName(card)}（${card.cardId}）`}</span>
     </div>
     <div class="meta">{lines.join("　")}</div>
     {#if levelText}<div class="meta">{levelText}</div>{/if}
     {#if braveLevelText}<div class="meta">{braveLevelText}</div>{/if}
     <div class="effect">
-        {#if card.effect === ""}（効果なし）{:else}{#each effectLineSegments(card.effect, card.colors) as segs, i}{#if i > 0}{"\n"}{/if}{#each segs as s}{#if s.note}<span
+        {#if card.effect === ""}{tr`（効果なし）`}{:else}{#each effectLineSegments(cardText(card), card.colors) as segs, i}{#if i > 0}{"\n"}{/if}{#each segs as s}{#if s.note}<span
                             class="effect-note"
-                            title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">{s.text}</span
-                        >{:else if s.badge}<span class="kwb kwb-{s.badge}">{s.text}</span>{:else if s.symbols}{#each s.symbols as c}<img class="effect-sym" src={SYMBOL_IMG[c]} alt={COLOR_LABELS[c]} />{/each}{:else}{s.text}{/if}{/each}{/each}{/if}
+                            title={tr`補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）`}>{s.text}</span
+                        >{:else if s.badge}<span class="kwb kwb-{s.badge}">{s.text}</span>{:else if s.symbols}{#each s.symbols as c}<img class="effect-sym" src={SYMBOL_IMG[c]} alt={trText(COLOR_LABELS[c])} />{/each}{:else}{s.text}{/if}{/each}{/each}{/if}
     </div>
-    {#if note}<div class="note {note.status}">【{NOTE_LABELS[note.status]}】 {note.note}</div>{/if}
+    {#if note}<div class="note {note.status}">{tr`【${trText(NOTE_LABELS[note.status])}】`} {note.note}</div>{/if}
 </div>
 
 <style>
