@@ -435,6 +435,13 @@ export function checkAuraCondition(
             spiritHasKeywordOrLabel(board, sourcePid, s, condition.ownHasKeyword),
         )
     }
+    // { keywordSpirit: { side, keyword } }：指定陣営に指定キーワード持ちのスピリットがいる（「《煌臨》を持つスピリットがいる間」＝both、「自分の〜」＝own）
+    if ("keywordSpirit" in condition) {
+        const { side, keyword } = condition.keywordSpirit
+        const pids: PlayerId[] =
+            side === "own" ? [sourcePid] : side === "opponent" ? [sourcePid === "p1" ? "p2" : "p1"] : ["p1", "p2"]
+        return pids.some((p) => board.players[p].field.spirits.some((s) => spiritHasKeywordOrLabel(board, p, s, keyword)))
+    }
     // { ownLifeAtMost: number }：自分のライフ（コア数）がこの値以下（BS06鉄拳のカクタスガルー）
     if ("ownLifeAtMost" in condition) {
         return player.life <= condition.ownLifeAtMost

@@ -948,6 +948,8 @@ function costModSetConditionMet(
         return ownFieldHasNamesMet(board, pid, cond.ownFieldHasNames)
     } else if ("ownAttackerMatches" in cond) {
         return checkAuraCondition(board, pid, cond)
+    } else if ("keywordSpirit" in cond) {
+        return checkAuraCondition(board, pid, cond)
     }
     const _exhaustive: never = cond
     return unknownCondition("costMod set", _exhaustive)

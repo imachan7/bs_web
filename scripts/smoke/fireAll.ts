@@ -1119,7 +1119,7 @@ function readGlobalConstraintEffects(s: GameState, card: CardData, selfInst: Ret
         }
         if (typeof e.condition === "object" && e.condition !== null && "ownColorSymbolsAtLeast" in e.condition) {
             const { color, count } = e.condition.ownColorSymbolsAtLeast
-            const sp = VANILLA_BY_COLOR.get(color)
+            const sp = color !== "ultimate" && color !== "god" ? VANILLA_BY_COLOR.get(color) : undefined
             if (sp) {
                 for (let i = 0; i < count; i++) {
                     put(s, "p1", sp, 1)
@@ -1746,7 +1746,22 @@ function fireFieldEvents(
         }
         if (e.magicCostEquals !== undefined) eventInfo.magicCost = e.magicCostEquals
         if (e.magicTiming !== undefined) eventInfo.magicTiming = e.magicTiming
-        if (e.event === "coresGainedFromVoid" || e.event === "lifeCorePlaced") eventInfo.gainerPid = subjectPid
+        if (e.event === "coresGainedFromVoid" || e.event === "lifeCorePlaced") {
+            eventInfo.gainerPid = subjectPid
+            if (e.causedByOwnEffect) eventInfo.causePid = "p1"
+            if (e.alsoOracle) eventInfo.byOracle = true
+        }
+        let tempGwInst: ReturnType<typeof createInstance> | undefined
+        if (e.event === "ownNexusDeployed" && e.nexusKind === "grandwalker") {
+            let gw = s.players.p1.field.grandwalkers[0]
+            if (!gw) {
+                gw = createInstance("BS44-X07", 1, 1)
+                s.players.p1.field.grandwalkers.push(gw)
+                tempGwInst = gw
+            }
+            eventInfo.nexusKind = "grandwalker"
+            eventInfo.eventTargetIds = [gw.instanceId]
+        }
         const needsVanishWaiting = e.event === "opponentSpiritVanished" || e.event === "anySpiritVanished"
         if (needsVanishWaiting) eventInfo.vanishEvent = "fireall-vanish"
         // 状態側の前提（バトル中・直前の【粉砕】結果）
@@ -1788,6 +1803,10 @@ function fireFieldEvents(
         } finally {
             if (needsVanishWaiting) delete subject.waiting
             if (tempBunshinInst) delete tempBunshinInst.bunshinOf
+            if (tempGwInst) {
+                const idx = s.players.p1.field.grandwalkers.indexOf(tempGwInst)
+                if (idx >= 0) s.players.p1.field.grandwalkers.splice(idx, 1)
+            }
         }
         s.turnPlayer = "p1"
         s.phase = "attack"
