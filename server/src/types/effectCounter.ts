@@ -54,7 +54,7 @@ export type EffectCounter =
     | "lastNexusCost" // 直前に破壊した自分のネクサスの印刷コスト（26RSD06-013「破壊したネクサスのコスト1につき」。lastCost は続く破壊で lastMoved が書き換わるので別に持つ）
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）
     | "lastCores" // 直前の removeCores が取り除いたコアの数（logic/record.ts）
-    | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。複数取り元を扱う placeCoresGather の経路だけが記録する）
+    | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。「〜に置ける。そうしたとき、〜」に使う）
     | "lastGrandwalkerCores" // 直前の placeGrandwalkerCores／takeGrandwalkerCores が実際に動かしたコアの数（logic/record.ts）
     | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（matchingGrandwalkers）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
