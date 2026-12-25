@@ -66,6 +66,7 @@ import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
 import exDrive from "../keywords/exDrive"
 import fuuin from "../keywords/fuuin"
+import grandwalkerCores from "../grandwalker/cores"
 import grandwalkerSkill from "../grandwalker/skill"
 import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
@@ -160,6 +161,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...soulDrive,
     ...exDrive,
     ...fuuin,
+    ...grandwalkerCores,
     ...grandwalkerSkill,
     ...oracle,
     ...keywordResolved,

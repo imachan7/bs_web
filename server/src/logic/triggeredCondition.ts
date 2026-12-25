@@ -2,7 +2,7 @@
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる。
 // 貸与された誘発（lendFrom）もここを通す（#1532 C-7）。貸与時の「このスピリット」は
 // 借りて実際にアタックした個体（selfInstance）で読む（selfHasBraveNamed の従来の読み方）。
-import { referencedNexuses } from "../../../shared/rules/grandwalker"
+import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
@@ -85,6 +85,8 @@ export function triggeredConditionMet(
     } else if ("ownFieldHasColorNexus" in cond) {
         // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
         return referencedNexuses(state.players[owner]).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+    } else if ("grandwalkers" in cond) {
+        return matchingGrandwalkers(state, owner, cond.grandwalkers).length > 0
     } else if ("targetSameLevelAsSelf" in cond) {
         // 剣竜ステゴラーサウルス：ブロックしてきたスピリット（targetInstanceId）のLvが
         // selfのLvと同じときのみ発火（未指定/不在なら発火しない）

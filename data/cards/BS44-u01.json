@@ -1,5 +1,402 @@
 [
   {
+    "cardId": "BS44-024",
+    "name": "死蠍王メネスコルピオ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分のトラッシュにある系統：「妖蛇」を持つスピリットカード1枚を手札に戻せる。\nそうしたとき、疲労状態の相手のスピリット1体を破壊する。\nLv2･Lv3『自分のメインステップ』\nターンに1回、自分のカード名：「創界神オシリス」のコア1個をボイドに置くことで、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS44-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "妖蛇"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-024-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "妖蛇"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-024-e3",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "name": "創界神オシリス"
+            },
+            "to": "void",
+            "count": 1,
+            "share": "spread"
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-046",
+    "name": "獣王機ドルドレオン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2【重装甲：紫/緑/白】\nこのスピリットは、相手の紫/緑/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2『自分のアタックステップ』\n自分のライフが3以下の間、このスピリットはブロックされない。\nLv2『このスピリットのアタック時』\n自分の白の創界神ネクサスのコア1個をボイドに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS44-046-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "purple",
+          "green",
+          "white"
+        ]
+      },
+      {
+        "id": "BS44-046-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "ownLifeAtMost": 3
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      },
+      {
+        "id": "BS44-046-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "color": "white"
+            },
+            "to": "void",
+            "count": 1,
+            "share": "spread"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-054",
+    "name": "ペンタン皇帝 ～オリン放浪中～",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "界渡",
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手の創界神ネクサスのコア1個をボイドに置くことで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS44-054-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "opponent"
+            },
+            "to": "void",
+            "count": 1,
+            "share": "spread"
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-058",
+    "name": "砂海の獣人ドルカスガゼル",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\nボイドからコア1個を自分のネクサスか創界神ネクサスに置く。",
+    "effects": [
+      {
+        "id": "BS44-058-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "自分のネクサスにコア1個を置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "nexus",
+                  "target": "one",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "自分の創界神ネクサスにコア1個を置く",
+              "actions": [
+                {
+                  "type": "placeGrandwalkerCores",
+                  "pick": {
+                    "side": "own"
+                  },
+                  "from": "void",
+                  "count": 1,
+                  "share": "spread"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS44-062",
     "name": "さすらいの砂海賊キャプテン・ザトウ",
     "type": "spirit",
@@ -78,6 +475,186 @@
     ]
   },
   {
+    "cardId": "BS44-063",
+    "name": "ピラミッド・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。\nさらに、ターンに1回、自分の創界神ネクサスのコア1個をボイドに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS44-063-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "oncePerTurn": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own"
+                },
+                "to": "void",
+                "count": 1,
+                "share": "spread"
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-068",
+    "name": "大地の蛇サ・タ",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nボイドからコア1個を系統：「エジット」を持つ自分の創界神ネクサスに置く。\n合体条件：コスト4以上\n【合体中】『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。\n自分の創界神ネクサスがあるとき、この効果でリザーブに置くコアを+1個する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS44-068-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "family": "エジット"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "spread"
+        }
+      },
+      {
+        "id": "BS44-068-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "grandwalkers": {
+                "side": "own"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "removeCores",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "spread",
+            "count": 2
+          },
+          "else": {
+            "type": "removeCores",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "spread",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS44-091",
     "name": "ドリームスノー",
     "type": "magic",
@@ -113,6 +690,311 @@
             "maxBp": 7000,
             "bpIgnoresBraves": true
           }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-X01",
+    "name": "太陽神星龍アポロヴルム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：星竜＆コスト3以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n最もBPの高い相手のスピリット/アルティメット1体を破壊できる。\n【界放：2】\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュの[ソウルコア]以外のコア2個か、自分の赤の創界神ネクサスのコア2個をこのスピリットに置くことで、系統：「星竜」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS44-X01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": [
+            "星竜"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "any",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS44-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "highestBp": true
+          }
+        }
+      },
+      {
+        "id": "BS44-X01-e3",
+        "kind": "triggered",
+        "keyword": "kaihou",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "自分のトラッシュの[ソウルコア]以外のコア2個をこのスピリットに置いて回復させる",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "placeCores",
+                    "from": "trash",
+                    "to": "spirit",
+                    "target": "self",
+                    "count": 2,
+                    "excludeSoulCore": true
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "count": 1,
+                    "filter": {
+                      "family": [
+                        "星竜"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分の赤の創界神ネクサスのコア2個をこのスピリットに置いて回復させる",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "color": "red"
+                    },
+                    "to": "self",
+                    "count": 2,
+                    "share": "spread"
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "count": 1,
+                    "filter": {
+                      "family": [
+                        "星竜"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-X04",
+    "name": "月天神獣ファナテック・エルク",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【界放：1】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット3体までを好きな順番でデッキの下に戻す。\n自分の白の創界神ネクサスのコア1個をこのスピリットに置くことで、かわりに、相手のスピリット3体までを好きな順番でデッキの上に戻す。\nLv2･Lv3【超重装甲：紫/白】\nこのスピリットは、相手の紫/白の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体をデッキの上か下に戻す。",
+    "effects": [
+      {
+        "id": "BS44-X04-e1",
+        "kind": "triggered",
+        "keyword": "kaihou",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "相手のスピリット3体までを好きな順番でデッキの下に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckBottom",
+                  "count": 3,
+                  "upTo": true
+                }
+              ]
+            },
+            {
+              "label": "自分の白の創界神ネクサスのコア1個をこのスピリットに置き、かわりにデッキの上に戻す",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "color": "white"
+                    },
+                    "to": "self",
+                    "count": 1,
+                    "share": "spread"
+                  },
+                  "then": {
+                    "type": "return",
+                    "to": "deckTop",
+                    "count": 3,
+                    "upTo": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-X04-e2",
+        "kind": "keyword",
+        "keyword": "superHeavyArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "colors": [
+          "purple",
+          "white"
+        ]
+      },
+      {
+        "id": "BS44-X04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキの上に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckTop",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "デッキの下に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckBottom",
+                  "count": 1
+                }
+              ]
+            }
+          ]
         }
       }
     ]

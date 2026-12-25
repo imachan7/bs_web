@@ -1,5 +1,5 @@
 // 【バースト】のセットと発動
-import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -1266,6 +1266,7 @@ export function burstConditionMet(
     const player = state.players[pid]
     if ("ownLifeAtMost" in condition) return (treatOwnLifeAs ?? player.life) <= condition.ownLifeAtMost
     if ("ownNexusAtLeast" in condition) return countNexusesWeighted(state, pid, undefined, burstCardType) >= condition.ownNexusAtLeast
+    if ("grandwalkers" in condition) return matchingGrandwalkers(state, pid, condition.grandwalkers).length > 0
     if ("ownTrashColorCountAtLeast" in condition) {
         const { color, count } = condition.ownTrashColorCountAtLeast
         return player.trashCards.filter((id) => getCard(id).colors.includes(color)).length >= count

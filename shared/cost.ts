@@ -1,5 +1,5 @@
 // サーバー／クライアント共有のコスト計算層。
-import { nexusInstances, referencedNexuses } from "./rules/grandwalker"
+import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
@@ -901,6 +901,8 @@ function costModSetConditionMet(
         return soulCoreInZone(board, pid, cond.soulCoreIn)
     } else if ("ownNexusAtLeast" in cond) {
         return countNexusesWeighted(board, pid) >= cond.ownNexusAtLeast
+    } else if ("grandwalkers" in cond) {
+        return matchingGrandwalkers(board, pid, cond.grandwalkers).length > 0
     } else if ("ownLifeAtMost" in cond) {
         // BS11-X03 星騎士ハーキュリーΩ：自分のライフが3以下の間だけ
         return board.players[pid].life <= cond.ownLifeAtMost

@@ -2,7 +2,7 @@
 // キーワードごとの処理は keywords/（【バースト】は keywords/burst.ts）、デッキ破棄は zones/mill.ts、疲労・回復は state/exhaust.ts、
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
 import { takeNexusOffField } from "./nexusZone"
-import { nexusInstances, referencedNexuses } from "../../../shared/rules/grandwalker"
+import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { payAutoPlan } from "./payCost"
 import { onDeckRemoveTop } from "./zones/deckFaceUp"
@@ -105,7 +105,7 @@ import {
     ownDistinctTeamSpiritCount,
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
-import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastPlacedCoresOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
+import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
 export type { KeywordInfo }
 export { TENSHO_SUBSTITUTE_REST, TENSHO_SUBSTITUTE_DUMP, TENSHO_SUBSTITUTE_HAND, TENSHO_SUBSTITUTE_HAND_DUMP, tenshoSpecOf, tenshoCandidates, resolveTensho, fireTenshoEvent, flushPendingTenshoEvent, dumpAllCoresTensho, tenshoAfterTargetTrigger, applyTenshoSubstitute, applyTenshoSubstituteCrossSource, tenshoDumpAndDestroy } from "./keywords/tensho"
@@ -1179,6 +1179,8 @@ export function countEffectCounter(
     if (counter === "lastTargetCount") return lastTargetsOf(state).length
     if (counter === "lastCores") return lastCoresCount(state)
     if (counter === "lastPlacedCores") return lastPlacedCoresOf(state)
+    if (counter === "lastGrandwalkerCores") return lastGrandwalkerCoresOf(state)
+    if (typeof counter === "object" && "grandwalkers" in counter) return matchingGrandwalkers(state, owner, counter.grandwalkers).length
     if (counter === "lastEmptiedSpirits") return lastEmptiedSpiritsOf(state)
     if (counter === "lastDrawn") return lastDrawnCount(state)
     if (counter === "lastNexusCost") return lastNexusCostOf(state)

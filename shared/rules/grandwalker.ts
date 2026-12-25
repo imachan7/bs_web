@@ -1,9 +1,13 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
-import type { CardInstance, EffectAction, NexusKind } from "../../server/src/type"
-import type { BoardPlayer } from "../board"
+import type { CardInstance, EffectAction, GrandwalkerCoreTo, GrandwalkerPick, NexusKind, PlayerId } from "../../server/src/type"
+import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
 import { normalCoresOn } from "./coreGate"
+import { matchesFamilyFilter } from "./keywordState"
+import { currentLevel, instColors } from "./level"
+import { cardNameContains, cardNameIs } from "./targetFilter"
+import { isWaiting } from "./waiting"
 
 export interface NexusKindRules {
     // 場の置き場。「ネクサス」を対象にする効果・【強襲】・コアの支払いは field.nexuses だけを見るので、
@@ -57,4 +61,43 @@ export function printedSkillCount(action: EffectAction): number | null {
 // [ソウルコア]はボイドに置けないので数えない（Q22727）
 export function canPayGrandwalkerSkill(player: BoardPlayer, self: CardInstance, printed: number): boolean {
     return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && normalCoresOn(player, self) >= grandwalkerSkillCost(printed)
+}
+
+// この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
+export function grandwalkerCoreRoom(gw: CardInstance): number {
+    const limit = card(gw.cardId).coreLimit
+    return typeof limit === "number" ? Math.max(0, limit - gw.cores) : Infinity
+}
+
+// この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）
+export function grandwalkerTakeableCores(player: BoardPlayer, gw: CardInstance, to: GrandwalkerCoreTo): number {
+    return to === "void" ? normalCoresOn(player, gw) : gw.cores
+}
+
+// 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
+export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInstance, pick: GrandwalkerPick): boolean {
+    if (isWaiting(inst)) return false
+    const colors = instColors(inst)
+    if (pick.color !== undefined && !colors.includes(pick.color)) return false
+    if (pick.onlyColor !== undefined && (colors.length !== 1 || !pick.onlyColor.includes(colors[0]!))) return false
+    if (pick.family !== undefined && !matchesFamilyFilter(board, gwPid, inst, pick.family)) return false
+    if (pick.name !== undefined && !cardNameIs(inst, pick.name)) return false
+    if (pick.nameIncludes !== undefined && !cardNameContains(inst, pick.nameIncludes)) return false
+    if (pick.minCores !== undefined && inst.cores < pick.minCores) return false
+    if (pick.maxCores !== undefined && inst.cores > pick.maxCores) return false
+    if (pick.level !== undefined && currentLevel(inst).level !== pick.level) return false
+    return true
+}
+
+// 置く・使う・数える・いるの全部が読む共通の絞り込み
+export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: GrandwalkerPick): { pid: PlayerId; inst: CardInstance }[] {
+    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+    const pids: PlayerId[] = pick.side === "own" ? [pid] : pick.side === "opponent" ? [opp] : [pid, opp]
+    const out: { pid: PlayerId; inst: CardInstance }[] = []
+    for (const p of pids) {
+        for (const inst of board.players[p].field.grandwalkers) {
+            if (matchesGrandwalker(board, p, inst, pick)) out.push({ pid: p, inst })
+        }
+    }
+    return out
 }

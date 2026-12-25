@@ -71,7 +71,8 @@ function collectActions(node: unknown, out: EffectAction[]): void {
     if (Array.isArray(node)) return node.forEach((v) => collectActions(v, out))
     if (node === null || typeof node !== "object") return
     const o = node as Record<string, unknown>
-    if (typeof o["type"] === "string" && /nexus|"both"|"any"|"all"/i.test(JSON.stringify(o))) out.push(o as unknown as EffectAction)
+    const json = JSON.stringify(o)
+    if (typeof o["type"] === "string" && /nexus|"both"|"any"|"all"/i.test(json) && !/GrandwalkerCores/.test(json)) out.push(o as unknown as EffectAction)
     Object.values(o).forEach((v) => collectActions(v, out))
 }
 {

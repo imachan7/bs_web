@@ -93,7 +93,7 @@ import {
 } from "./targetCandidates"
 import { cardNameIs, fieldCandidates, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
-import { canPayGrandwalkerSkill } from "./grandwalker"
+import { canPayGrandwalkerSkill, grandwalkerCoreRoom, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
 import { isWaiting } from "./waiting"
 
 export type { PayJudgeContext }
@@ -127,6 +127,8 @@ export const ACTIVATED_PAY_TYPES = [
     "lifeCrush",
     "excludeDeckAndTrash",
     "grandwalkerCores",
+    "placeGrandwalkerCores",
+    "takeGrandwalkerCores",
     "chooseActionMode",
 ] as const
 
@@ -600,6 +602,7 @@ function gainToShared(to: PlaceCoresActionShared["to"]): string {
 }
 
 function canMoveSoulFromZoneShared(action: PlaceCoresActionShared): boolean {
+    if ("excludeSoulCore" in action && action.excludeSoulCore === true) return false
     return (action.from === "reserve" || action.from === "trash") && action.to !== "life" && action.to !== "deckSide" && action.to !== action.from
 }
 
@@ -1064,6 +1067,41 @@ export function canPayResolveShared(
     switch (action.type) {
         case "grandwalkerCores":
             return self !== null && canPayGrandwalkerSkill(board.players[owner], self, action.count)
+        case "takeGrandwalkerCores": {
+            if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
+            if (action.to === "ownSpirit" && !board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId))) return false
+            const matches = matchingGrandwalkers(board, owner, action.pick)
+            if (matches.length === 0) return false
+            const takeables = matches.map((m) => grandwalkerTakeableCores(board.players[m.pid], m.inst, action.to))
+            if (action.count === "all" || action.upTo === true) return takeables.some((n) => n >= 1)
+            const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
+            if (need <= 0) return false
+            if (action.share === "one") return takeables.some((n) => n >= need)
+            if (action.share === "spread") return takeables.reduce((a, b) => a + b, 0) >= need
+            return takeables.every((n) => n >= need)
+        }
+        case "placeGrandwalkerCores": {
+            const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
+            if (need < 1) return false
+            const matches = matchingGrandwalkers(board, owner, action.pick).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+            if (matches.length === 0) return false
+            if (action.from === "void") return true
+            const required =
+                action.share === "each"
+                    ? matches.reduce((sum, m) => sum + Math.min(need, grandwalkerCoreRoom(m.inst)), 0)
+                    : action.share === "spread"
+                      ? Math.min(need, matches.reduce((sum, m) => sum + grandwalkerCoreRoom(m.inst), 0))
+                      : Math.min(need, Math.max(...matches.map((m) => grandwalkerCoreRoom(m.inst))))
+            if (required < 1) return false
+            if (action.from === "ownTrash") return normalTrashOf(board.players[owner]) >= required
+            if (action.from === "self") return self !== null && normalCoresOn(board.players[owner], self) >= required
+            const p = board.players[owner]
+            const normalLife = Math.max(0, p.life - (p.soulCore?.zone === "life" ? 1 : 0))
+            return (
+                normalLife >= required &&
+                lifeLossAllowed(board, { pid: owner, amount: required, cause: "effect", actorPid: owner, sourceInstance: self ?? undefined }) >= required
+            )
+        }
         case "chooseActionMode":
             return (viableModeIndexesShared(board, owner, self, action, srcColors, srcType, ctx) ?? []).length > 0
         case "fireEffect": {
@@ -1215,7 +1253,8 @@ export function canPayResolveShared(
                     const oppPlayer = board.players[opponentOf(owner)] as { burst?: string | null; burstSet?: boolean }
                     return "you" in board ? oppPlayer.burstSet === true : oppPlayer.burst !== null && oppPlayer.burst !== undefined
                 }
-                return returnToDeckTopCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (typeof action.count === "number" ? action.count : 1)
+                const need = action.upTo === true ? 1 : typeof action.count === "number" ? action.count : 1
+                return returnToDeckTopCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
             }
             if (action.costBudget !== undefined) return true
             if (action.target === "self") {
@@ -1384,6 +1423,8 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     negateOpponentEffectsOnOwnOne: "指定できるスピリットがいない",
     excludeDeckAndTrash: "デッキの枚数が足りない",
     grandwalkerCores: "ボイドに置くコアが足りない",
+    takeGrandwalkerCores: "創界神ネクサスのコアが足りない",
+    placeGrandwalkerCores: "コアを置ける創界神ネクサスがない",
     chooseActionMode: "発揮できる効果がない",
 }
 

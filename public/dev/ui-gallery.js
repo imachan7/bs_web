@@ -6723,6 +6723,96 @@ const SCENES = [
       if (isMobile(c)) await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X07"]', 500)
     },
   },
+  {
+    id: "gwCoreSpread", name: "61a 創界神2つから合わせてコアを使う（アポロヴルム【界放：2】）", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 2,
+        field: {
+          spirits: [{ cardId: "BS44-X01", cores: 3 }],
+          nexuses: [],
+          grandwalkers: [{ cardId: "BS44-X07", cores: 2 }, { cardId: "BS44-XX02", cores: 2 }],
+        },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS44-X01"].clickable', 1000)
+      for (let i = 0; i < 8 && !c.A.querySelector("#choice-options .core-spread"); i++) {
+        if (await pressOpt(c.A, "界放", 600)) continue
+        if (await pressOpt(c.A, "創界神ネクサス", 600)) continue
+        if (await pressOpt(c.A, "発動する", 600)) continue
+        const firstOpt = [...c.A.querySelectorAll("#choice-options button")].find((b) => vis(b))
+        if (firstOpt) { firstOpt.click(); await sleep(600); continue }
+        await sleep(300)
+      }
+      await waitSel(c.A, "#choice-options .core-spread", 4000)
+      const title = c.A.querySelector("#choice-options .core-spread .pay-stage-title")?.textContent ?? ""
+      if (!title.includes("太陽神星龍アポロヴルムに置く")) throw new Error(`行き先表示が想定外: ${title}`)
+      const targets = [...c.A.querySelectorAll("#my-nexuses .card.targetable")]
+      if (targets.length < 2) throw new Error(`創界神2つが選択候補になっていない: ${targets.length}件`)
+    },
+  },
+  {
+    id: "gwPlacePick", name: "61b 置き先の創界神を選ぶ（大地の蛇サ・タ召喚時）",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-068", GRIP],
+        field: {
+          spirits: spirits(1),
+          nexuses: [],
+          grandwalkers: [{ cardId: "BS44-X08", cores: 1 }, { cardId: "BS44-X08", cores: 2 }],
+        },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-068")
+      if (!hand) throw new Error("召喚するカードが手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+      for (let i = 0; i < 5 && c.A.querySelectorAll("#my-nexuses .card.targetable").length < 2; i++) {
+        if (!(await pressOpt(c.A, "スピリット状態で召喚", 500))) {
+          if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+        }
+      }
+      await waitSel(c.A, "#my-nexuses .card.targetable", 4000)
+      const targets = [...c.A.querySelectorAll("#my-nexuses .card.targetable")]
+      if (targets.length < 2) throw new Error(`置き先の創界神2つが選択候補になっていない: ${targets.length}件`)
+    },
+  },
+  {
+    id: "gwOppTake", name: "61c 相手の創界神のコアをボイドに置く（ペンタン皇帝召喚時）",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-054", GRIP],
+        field: { spirits: spirits(1), nexuses: [] },
+      }),
+      opp: base({
+        field: {
+          spirits: spirits(1),
+          nexuses: [],
+          grandwalkers: [{ cardId: "BS44-X07", cores: 2 }, { cardId: "BS44-X09", cores: 3 }],
+        },
+      }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-054")
+      if (!hand) throw new Error("召喚するカードが手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-spirits .card[data-card-id="BS44-054"]'); i++) {
+        if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+      }
+      await find(c.A, "発動する", "#choice-options button", 4000)
+      await pressOpt(c.A, "発動する", 600)
+      await waitSel(c.A, "#opp-nexuses .card.targetable", 4000)
+      const targets = [...c.A.querySelectorAll("#opp-nexuses .card.targetable")]
+      if (targets.length < 2) throw new Error(`相手の創界神2つが選択候補になっていない: ${targets.length}件`)
+    },
+  },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
   {
     id: "negatarosSwap", name: "56a 合体時アタック時に手札/トラッシュから入れ替えを選ぶ CB04-057 ネガタロス", phase: "attack",
