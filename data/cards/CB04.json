@@ -618,11 +618,11 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
+              "type": "destroyBrave"
             },
             {
-              "type": "destroyBrave"
+              "type": "draw",
+              "count": 1
             }
           ]
         }

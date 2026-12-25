@@ -4983,10 +4983,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 2
-            },
-            {
               "type": "if",
               "cond": {
                 "paidWithSoulCore": true
@@ -5001,6 +4997,10 @@
                   "nameIncludes": "魔王獣"
                 }
               }
+            },
+            {
+              "type": "draw",
+              "count": 2
             }
           ]
         }
