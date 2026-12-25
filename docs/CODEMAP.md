@@ -3503,6 +3503,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EffectDefCost`（型）
 
+## server/src/types/effectDefSelfSummon.ts
+
+- `EffectDefSelfSummon`（型）
+
 ## server/src/types/effectDefTrigger.ts
 
 - `PartnerFilter`（型）：partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
