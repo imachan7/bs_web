@@ -372,6 +372,7 @@ export type EffectAction =
  // **1つのアクションにまとめてあるのが要点**：疲労（コスト）と貸与（効果）を別エントリに分けると確認が2回に割れて「疲労だけして効果が出ない」が起きる（2026-08-10 修正）
  // 既に疲労している場合は支払えないので不発（ログのみ）
  | { type: "lendSelfThisGame" } // 積む先が PlayerState.gameVirtualInstances（消えない）になるだけで、貸与の仕組みは同一
+ | { type: "addDrawStepCount"; amount: number } // F44-21：このドローステップのドロー枚数を +amount 枚する（BS44-083 等。重複可・Q22850）
  | { type: "lendSelfThisBattle" } // 積む先が PlayerState.battleVirtualInstances になるだけで、貸与の仕組みは同一
  | { type: "gainTegamotoImajinSide" } // 自分の手元にある系統：「異魔神」を持つブレイヴカードすべてのシンボルと、【左合体時】/【右合体時】効果すべてをこのバトルの間得る（N5・BS39-X04。Q6293/Q6295/Q29461）
  | { type: "placeSelfOnField"; ask?: true } // ask＝置く前に確認（BSC18-042）。このマジック自身を、破棄条件を満たすまで自分のフィールド（PlayerState.field.magics）に置く。

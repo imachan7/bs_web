@@ -2,11 +2,11 @@
 // 今回追加した複数枚手札破棄（handDiscardMany）の本体
 import { canDiscardHand, instColors, isOnFieldAnyZone } from "../../../shared/rules"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
-import { getCard, log } from "./GameState"
+import { getCard, log, opponentOf } from "./GameState"
 import { resolveAction } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
-import { queueHandReduced } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { trashUnderCards } from "./zones/underCards"
 
@@ -43,6 +43,26 @@ export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: Car
     if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "field", 1) < 1) return false
     inst.cores += 1
     log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を置いた。`)
+    return true
+}
+
+// cost.voidOneToLife の支払い可否と支払い本体（BS44-052-2）
+export function canPayVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): string | null {
+    const src = source ?? inst
+    const srcType = getCard(src.cardId).type
+    if (hasVoidCoreFromLife(state)) return "ライフからライフにコアを置けない"
+    return coreGainBlocked(state, "void", "life", instColors(src)) || coreGainAllowance(state, ownerPid, srcType, "void", "life") < 1 ? "ボイドからライフにコアを置けない" : null
+}
+
+export function payVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): boolean {
+    const src = source ?? inst
+    const srcType = getCard(src.cardId).type
+    if (hasVoidCoreFromLife(state)) return false
+    if (coreGainBlocked(state, "void", "life", instColors(src))) return false
+    if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "life", 1) < 1) return false
+    state.players[ownerPid].life += 1
+    log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を自分のライフに置いた。`)
+    fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentLifeCoreFromVoid", undefined, undefined, undefined, 1)
     return true
 }
 
