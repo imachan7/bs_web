@@ -1,0 +1,1394 @@
+[
+  {
+    "cardId": "BS45-036",
+    "name": "ライラプス・チェイサー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n相手のスピリット1体をデッキの下に戻し、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS45-036-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "target": "self",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-037",
+    "name": "セブンシスターズ マイア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "white",
+      "white"
+    ],
+    "family": [
+      "界渡",
+      "機獣",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「機獣」/「剣獣」を持つ自分のスピリットすべてに“【重装甲：赤/紫】このスピリットは、相手の赤/紫のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。\nLv2･Lv3『このスピリットのブロック時』\nこのスピリットをBP+5000する。\nさらに、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS45-037-e1",
+        "kind": "keywordGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": [
+          "機獣",
+          "剣獣"
+        ],
+        "keyword": "heavyArmor",
+        "colors": [
+          "red",
+          "purple"
+        ]
+      },
+      {
+        "id": "BS45-037-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "block",
+          "amount": 5000
+        }
+      },
+      {
+        "id": "BS45-037-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-082",
+    "name": "機獣魔神",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "異魔神",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体中】【超装甲：黄/青】\nこのスピリットは、相手の黄/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n左合体条件：コスト4以上\n【左合体中】【重装甲：紫/白】\nこのスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS45-082-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": null,
+        "whileCombined": "right",
+        "colors": [
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS45-082-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": null,
+        "whileCombined": "left",
+        "colors": [
+          "purple",
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-043",
+    "name": "バタつきパンタフライ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS45-053",
+    "name": "土の天使モリディエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名に「ラムディエル」を含むスピリットカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。\nLv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-10000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "BS45-053-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "ラムディエル"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTop",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-053-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-054",
+    "name": "エジットの天使アナエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手による自分のスピリット/アルティメット破壊後】\nこのカードをコストを支払わずに召喚する。\nその後、自分のトラッシュにある[ソウルコア]をこのスピリットに置く。\nLv2『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS45-054-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "summon",
+          "from": "burst",
+          "then": {
+            "type": "moveSoulCore",
+            "from": "trash",
+            "to": "instance",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS45-054-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-073",
+    "name": "エジットの天使ティティエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "界渡",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n自分はデッキの下から1枚ドローする。\nLv4･Lv5『自分のメインステップ』\nこのアルティメットに黄シンボル1つを追加する。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS45-073-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "from": "bottom"
+        }
+      },
+      {
+        "id": "BS45-073-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          4,
+          5
+        ],
+        "target": "self",
+        "color": "yellow",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-075",
+    "name": "エジットの天使長ネフェリエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\nLv3･Lv4『このアルティメットの召喚時』\n自分はデッキの下から2枚ドローする。\nLv3･Lv4『お互いのアタックステップ』\nこのアルティメットには、黄のスピリットカードを《煌臨》できる。\nLv4『このアルティメットのアタック/ブロック時』\nターンに1回、ボイドからコア1個を自分のライフに置ける。\nそうしたとき、このアルティメットは回復する。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS45-075-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 2,
+          "from": "bottom"
+        }
+      },
+      {
+        "id": "BS45-075-e2",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          3,
+          4
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {
+            "color": "yellow"
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          },
+          "minCores": 0,
+          "conditionIgnoreWhen": null
+        }
+      },
+      {
+        "id": "BS45-075-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS45-075-e3",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastPlacedCores",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS45-075-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          4
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS45-075-e3",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastPlacedCores",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-056",
+    "name": "砂海兵スナケッド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のトラッシュにあるネクサスカード1枚を手札に戻す。\nLv2『相手によるこのスピリットの破壊時』\n相手の手札が6枚以上のとき、相手は、相手の手札を2枚になるように破棄する。",
+    "effects": [
+      {
+        "id": "BS45-056-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "nexus"
+          }
+        }
+      },
+      {
+        "id": "BS45-056-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true,
+          "opponentHandAtLeast": 6
+        },
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "downTo": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-060",
+    "name": "砂海兵カンズィール",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリット以外のカード名に「砂海」を含む自分のスピリット/アルティメットが召喚されたとき、ボイドからコア1個を自分のリザーブに置く。\nこの効果は重複しない。\nLv2\n自分の「コスト破壊効果」の上限を+1する。",
+    "effects": [
+      {
+        "id": "BS45-060-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "砂海",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "excludeSelf": true
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS45-060-e2",
+        "kind": "destroyBpThresholdBonus",
+        "levels": [
+          2
+        ],
+        "amount": 1,
+        "metric": "cost",
+        "sourceTypes": [
+          "spirit",
+          "ultimate",
+          "brave",
+          "magic",
+          "nexus"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-065",
+    "name": "スフィンクス・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手の手札1枚につき、相手のデッキを上から1枚破棄する。\nLv2･Lv3『相手によるこのスピリットの破壊時』\nターンに1回、このスピリットは同じ状態でフィールドに残る。\nLv3『自分のエンドステップ』\nこのスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS45-065-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 1,
+          "countCounter": "opponentHand"
+        }
+      },
+      {
+        "id": "BS45-065-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "keepState": true
+        },
+        "oncePerTurn": true
+      },
+      {
+        "id": "BS45-065-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          3
+        ],
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-067",
+    "name": "ナイラック・ハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手による自分のスピリット破壊後】\nコスト5/7/9の相手のスピリット1体ずつを破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック/ブロック時』\nボイドからコア1個を自分のネクサスに置く。",
+    "effects": [
+      {
+        "id": "BS45-067-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "eachFilter": [
+                {
+                  "cost": {
+                    "min": 5,
+                    "max": 5
+                  },
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
+                {
+                  "cost": {
+                    "min": 7,
+                    "max": 7
+                  },
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
+                {
+                  "cost": {
+                    "min": 9,
+                    "max": 9
+                  },
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-067-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "target": "one",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS45-067-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "target": "one",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-068",
+    "name": "砂海戦士バカラシード",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手による自分のスピリット/アルティメット破壊後】\n最もコストの高い相手のスピリット1体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック/ブロック時』\nこのスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS45-068-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "highestCost": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-068-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 5000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-076",
+    "name": "砂海王子ナミルネス",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\nコスト4以下の相手のスピリット1体を破壊する。\nLv3･Lv4･Lv5\nこのアルティメットは相手の効果で破壊されない。\nさらに、自分の手札が4枚以下の間、自分の手札は相手の効果を受けない。\nLv4･Lv5『自分のメインステップ』\nこのアルティメットに青のシンボル1つを追加する。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "BS45-076-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 4
+            },
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS45-076-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS45-076-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "condition": {
+          "ownHandAtMost": 4
+        },
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      },
+      {
+        "id": "BS45-076-e4",
+        "kind": "symbolAddGrant",
+        "levels": [
+          4,
+          5
+        ],
+        "target": "self",
+        "color": "blue",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-077",
+    "name": "砂海の武王ビャッコウラー",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nこの効果でコスト4以上のカードを破棄したとき、ターンに1回、このアルティメットは回復する。\nLv4･Lv5『相手のアタックステップ』\n《煌臨》を持つコスト9以上の相手のスピリットがいる間、自分のスピリット/アルティメットすべてをBP+15000する。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "BS45-077-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cost": {
+                    "min": 4
+                  }
+                }
+              },
+              "oncePerTurn": "BS45-077-e1",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-077-e2",
+        "kind": "aura",
+        "levels": [
+          4,
+          5
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 15000,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          },
+          "condition": {
+            "opponentSpiritMatches": {
+              "keyword": "kourin",
+              "cost": {
+                "min": 9
+              },
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]
