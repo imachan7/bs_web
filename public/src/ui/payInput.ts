@@ -1,5 +1,6 @@
 // コスト支払いの入力（自動／手動の切り替え、コアの割り当て、支払いの送信）
 import type { GameView, PaySource } from "../../../server/src/type"
+import { tr } from "../../../shared/i18n"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
 import { payingAltPay, payingOppReserveMax, spendableNormals } from "./paying"
@@ -29,13 +30,13 @@ export function savePayMode(mode: "auto" | "manual"): void {
 }
 
 export function payModeLabel(mode: "auto" | "manual"): string {
-    return mode === "manual" ? "支払い：手動" : "支払い：自動"
+    return mode === "manual" ? tr`支払い：手動` : tr`支払い：自動`
 }
 
 export function payModeHint(mode: "auto" | "manual"): string {
     return mode === "manual"
-        ? "手動：コストを払うたびに支払い画面を開き、リザーブ・フィールドのコア・[ソウルコア]から支払い元を選びます。\nクリックで「自動」に切り替え"
-        : "自動：[ソウルコア]以外のリザーブのコアで足りるときは、支払い画面を出さずにリザーブから払います（[ソウルコア]は使いません）。\n足りないときは支払い画面を開き、フィールドのコアから選びます。\nクリックで「手動」に切り替え"
+        ? tr`手動：コストを払うたびに支払い画面を開き、リザーブ・フィールドのコア・[ソウルコア]から支払い元を選びます。\nクリックで「自動」に切り替え`
+        : tr`自動：[ソウルコア]以外のリザーブのコアで足りるときは、支払い画面を出さずにリザーブから払います（[ソウルコア]は使いません）。\n足りないときは支払い画面を開き、フィールドのコアから選びます。\nクリックで「手動」に切り替え`
 }
 
 // 支払いモードの内容を確定して送信する。代替コスト（手札破棄／デッキ破棄）も一緒に送る

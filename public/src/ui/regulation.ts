@@ -1,5 +1,6 @@
 // ロビーの「対戦の条件」選択（から・まで・禁止・制限）と一覧モーダル（#1292・#1483。設計は docs/design/BANLIST_ERA.md）
 import { ERAS } from "../../../shared/deckEra"
+import { cardName, tr, trText } from "../../../shared/i18n"
 import { renderBanTimeline, type BanHistoryView } from "./banTimeline"
 import { banlistsFromApi, eraHasBanlist, NO_REGULATION, parseRegulation, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
@@ -140,12 +141,12 @@ function populateEraSelect(select: HTMLSelectElement): void {
     select.replaceChildren()
     const noneOpt = document.createElement("option")
     noneOpt.value = ""
-    noneOpt.textContent = "指定なし"
+    noneOpt.textContent = tr`指定なし`
     select.appendChild(noneOpt)
     ERAS.forEach((era, i) => {
         const opt = document.createElement("option")
         opt.value = String(i)
-        opt.textContent = era.heading
+        opt.textContent = trText(era.heading)
         select.appendChild(opt)
     })
 }
@@ -186,21 +187,23 @@ function syncRegulationControls(reg: Regulation): void {
     if (yesOpt) {
         const heading = reg.to === null ? undefined : ERAS[reg.to]?.heading
         const rev = banlistEras.find((e) => e.era === reg.to)?.rev
-        yesOpt.textContent = heading ? `あり（${heading}）` : "あり"
+        yesOpt.textContent = heading ? tr`あり（${trText(heading)}）` : tr`あり`
     }
     els.banlistSel.disabled = !canBanlist
     els.banlistSel.value = canBanlist && reg.banlist ? "1" : "0"
     if (els.note) {
         if (canBanlist && reg.banlist) {
-            const heading = ERAS[reg.to]?.heading ?? ""
+            const heading = trText(ERAS[reg.to]?.heading ?? "")
             const rev = banlistEras.find((e) => e.era === reg.to)?.rev
-            els.note.textContent = `${heading}の終わり${rev ? `（第${rev}回の改定）` : ""}の禁止・制限を使います`
+            els.note.textContent = rev
+                ? tr`${heading}の終わり（第${rev}回の改定）の禁止・制限を使います`
+                : tr`${heading}の終わりの禁止・制限を使います`
             els.note.classList.remove("hidden")
         } else if (canBanlist) {
             els.note.textContent = ""
             els.note.classList.add("hidden")
         } else {
-            els.note.textContent = reg.to === null ? "「まで」を選ぶと禁止・制限を指定できます" : `${ERAS[reg.to]?.heading ?? ""}の禁止・制限の一覧はまだありません`
+            els.note.textContent = reg.to === null ? tr`「まで」を選ぶと禁止・制限を指定できます` : tr`${trText(ERAS[reg.to]?.heading ?? "")}の禁止・制限の一覧はまだありません`
             els.note.classList.remove("hidden")
         }
     }
@@ -214,6 +217,9 @@ export function installRegulationUi(): void {
     const els = regulationControlEls()
     if (els && !els.fromSel.dataset.installed) {
         els.fromSel.dataset.installed = "1"
+        els.fromSel.setAttribute("aria-label", tr`開始時代（から）`)
+        els.toSel.setAttribute("aria-label", tr`終了時代（まで）`)
+        els.banlistSel.setAttribute("aria-label", tr`禁止・制限`)
         populateEraSelect(els.fromSel)
         populateEraSelect(els.toSel)
         selectedRegulation = decodeRegulation(readStore(REGULATION_STORAGE_KEY))
@@ -251,9 +257,8 @@ function formatDate(iso: string): string {
 }
 
 function formatPeriodMeta(data: BanlistEraData): string {
-    const period = data.from && data.to ? `${formatDate(data.from)}〜${formatDate(data.to)}` : ""
-    const rev = `第${data.rev}回改定`
-    return period ? `${period}・${rev}` : rev
+    const period = data.from && data.to ? tr`${formatDate(data.from)}〜${formatDate(data.to)}` : ""
+    return period ? tr`${period}・第${data.rev}回改定` : tr`第${data.rev}回改定`
 }
 
 function hidePreview(): void {
@@ -265,7 +270,7 @@ function createCardButton(name: string, cardId: string | undefined): HTMLButtonE
     const btn = document.createElement("button")
     btn.type = "button"
     btn.className = "bl-card-btn"
-    btn.textContent = name
+    btn.textContent = cardId ? cardName({ cardId, name }) : name
     if (cardId) {
         btn.dataset.cardId = cardId
         btn.addEventListener("click", (e) => {
@@ -288,13 +293,13 @@ function createSection(headingText: string, rows: readonly BanlistCardEntry[]): 
     sec.className = "bl-section"
     const h = document.createElement("h3")
     h.className = "bl-section-head"
-    h.textContent = `${headingText}（${rows.length}）`
+    h.textContent = tr`${headingText}（${rows.length}）`
     sec.appendChild(h)
 
     if (rows.length === 0) {
         const empty = document.createElement("p")
         empty.className = "bl-empty"
-        empty.textContent = "なし"
+        empty.textContent = tr`なし`
         sec.appendChild(empty)
         return sec
     }
@@ -328,7 +333,7 @@ function ensureModal(): HTMLDivElement {
     modal.id = "banlist-modal"
     modal.setAttribute("role", "dialog")
     modal.setAttribute("aria-modal", "true")
-    modal.setAttribute("aria-label", "禁止・制限一覧")
+    modal.setAttribute("aria-label", tr`禁止・制限一覧`)
     modal.addEventListener("click", (e) => {
         if (!(e.target as HTMLElement).closest(".bl-card-btn")) hidePreview()
     })
@@ -368,7 +373,7 @@ export function openBanlistModal(): void {
     const closeTop = document.createElement("button")
     closeTop.type = "button"
     closeTop.className = "bl-close-top"
-    closeTop.setAttribute("aria-label", "閉じる")
+    closeTop.setAttribute("aria-label", tr`閉じる`)
     closeTop.textContent = "×"
     closeTop.addEventListener("click", closeBanlistModal)
 
@@ -377,14 +382,14 @@ export function openBanlistModal(): void {
 
     const tabs = banHistory === null ? null : createTabs()
     if (timelineOpen && banHistory !== null) {
-        title.textContent = "禁止・制限の年表"
-        meta.textContent = "発売日と、改定で入ったカード・外れたカード"
+        title.textContent = tr`禁止・制限の年表`
+        meta.textContent = tr`発売日と、改定で入ったカード・外れたカード`
     } else if (reg.to === null) {
-        title.textContent = "制限なし"
-        meta.textContent = "現行の通常ルール"
+        title.textContent = tr`制限なし`
+        meta.textContent = tr`現行の通常ルール`
         const note = document.createElement("p")
         note.className = "bl-note"
-        note.textContent = "禁止：冥犬ケルル・ベロスのみ、制限なし"
+        note.textContent = tr`禁止：${cardName({ cardId: KERUBEROTH_CARD_ID, name: "冥犬ケルル・ベロス" })}のみ、制限なし`
         body.appendChild(note)
         const list = document.createElement("div")
         list.className = "bl-card-list"
@@ -392,18 +397,19 @@ export function openBanlistModal(): void {
         body.appendChild(list)
     } else {
         const era = banlistEras.find((e) => e.era === reg.to)
-        const heading = era?.heading ?? ERAS[reg.to]?.heading ?? "時代指定"
+        const rawHeading = era?.heading ?? ERAS[reg.to]?.heading
+        const heading = rawHeading ? trText(rawHeading) : tr`時代指定`
         title.textContent = heading
         if (era) {
             meta.textContent = formatPeriodMeta(era)
-            body.appendChild(createSection("禁止", era.banned))
-            body.appendChild(createSection("制限＜1＞", era.limit1))
-            if (era.limit20.length > 0) body.appendChild(createSection("制限＜20＞", era.limit20))
+            body.appendChild(createSection(tr`禁止`, era.banned))
+            body.appendChild(createSection(tr`制限＜1＞`, era.limit1))
+            if (era.limit20.length > 0) body.appendChild(createSection(tr`制限＜20＞`, era.limit20))
         } else {
             meta.textContent = ""
             const empty = document.createElement("p")
             empty.className = "bl-note"
-            empty.textContent = eraHasBanlist(reg.to) ? `${heading}の禁止・制限データを読み込めませんでした` : `${heading}の禁止・制限の一覧はまだありません`
+            empty.textContent = eraHasBanlist(reg.to) ? tr`${heading}の禁止・制限データを読み込めませんでした` : tr`${heading}の禁止・制限の一覧はまだありません`
             body.appendChild(empty)
         }
     }
@@ -419,7 +425,7 @@ export function openBanlistModal(): void {
     const closeBottom = document.createElement("button")
     closeBottom.type = "button"
     closeBottom.className = "bl-close-bottom"
-    closeBottom.setAttribute("aria-label", "閉じる")
+    closeBottom.setAttribute("aria-label", tr`閉じる`)
     closeBottom.textContent = "×"
     closeBottom.addEventListener("click", closeBanlistModal)
     foot.appendChild(closeBottom)
@@ -433,7 +439,7 @@ export function openBanlistModal(): void {
 function createTabs(): HTMLElement {
     const wrap = document.createElement("div")
     wrap.className = "bl-tabs"
-    for (const [text, timeline] of [["この時代の一覧", false], ["年表", true]] as const) {
+    for (const [text, timeline] of [[tr`この時代の一覧`, false], [tr`年表`, true]] as const) {
         const b = document.createElement("button")
         b.type = "button"
         b.textContent = text

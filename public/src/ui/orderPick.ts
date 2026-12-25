@@ -1,6 +1,7 @@
 // デッキへ戻す順番の選択（#1784）。場・手札・公開ゾーンのどれでも同じ欄を出し、
 // 順番を振って「決定」で order として1回に全部送る（1枚ずつ送らない）
 import type { CardData } from "../../../server/src/type"
+import { cardName, tr } from "../../../shared/i18n"
 import { cardImageUrl } from "../cardArt"
 
 let orderPickKey = ""
@@ -29,7 +30,7 @@ export function renderOrderPick(
     if (key !== orderPickKey) { orderPickKey = key; orderPicks = orderPicks.filter((k) => orderPick.keys.includes(k)) }
     const note = document.createElement("div")
     note.className = "order-pick-note"
-    note.textContent = "戻す順にカードを押してください（もう一度押すと外れます）"
+    note.textContent = tr`戻す順にカードを押してください（もう一度押すと外れます）`
     container.appendChild(note)
     const grid = document.createElement("div")
     grid.className = "order-pick-grid"
@@ -48,11 +49,11 @@ export function renderOrderPick(
         if (order >= 0) b.classList.add("order-picked")
         const img = document.createElement("img")
         img.src = faceDown ? "/imgs/card-back.jpg" : cardImageUrl(cardId, "md")
-        img.alt = card?.name ?? "バースト"
+        img.alt = card ? cardName(card) : tr`バースト`
         img.onerror = () => img.remove()
         const name = document.createElement("span")
         name.className = "order-pick-name"
-        name.textContent = card?.name ?? "バースト"
+        name.textContent = card ? cardName(card) : tr`バースト`
         b.append(img, name)
         if (order >= 0) {
             const badge = document.createElement("span")
@@ -69,6 +70,6 @@ export function renderOrderPick(
     confirm.dataset.btnRole = "primary"
     confirm.className = "order-pick-confirm"
     confirm.disabled = orderPicks.length !== total
-    confirm.textContent = orderPicks.length === total ? "決定（この順番で戻す）" : `決定（あと${total - orderPicks.length}枚）`
+    confirm.textContent = orderPicks.length === total ? tr`決定（この順番で戻す）` : tr`決定（あと${total - orderPicks.length}枚）`
     container.appendChild(confirm)
 }
