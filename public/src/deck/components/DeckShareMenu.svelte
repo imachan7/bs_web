@@ -143,6 +143,12 @@
         else picked.delete(name)
     }
 
+    // 1つでも選んでいれば全部外し、0件なら全部選ぶ（ボタンは1つで足りる）
+    function toggleAllPicked(): void {
+        if (picked.size > 0) picked.clear()
+        else for (const d of saved.list) picked.add(d.name)
+    }
+
     async function importPasted(): Promise<void> {
         pasteFailure = ""
         if (!extractDeckLinkPayload(pasteText)) {
@@ -191,6 +197,11 @@
                 送るデッキを選ぶ（{picked.size}/{saved.list.length}）{showPicker ? "▾" : "▸"}
             </button>
             {#if showPicker}
+                {#if saved.list.length > 0}
+                    <button type="button" class="deck-btn-normal pick-all" onclick={toggleAllPicked}>
+                        {picked.size > 0 ? "すべて外す" : "すべて選ぶ"}
+                    </button>
+                {/if}
                 <div class="picker">
                     {#each saved.list as d (d.name)}
                         <label class="pick">
@@ -270,6 +281,7 @@
     }
     .item:disabled { opacity: 0.45; cursor: default; }
     .sub { font-size: 13px; }
+    .pick-all { min-height: 44px; margin-bottom: 8px; padding: 10px 16px; font-size: 13px; }
     .picker { background: #14161f; border-radius: 8px; padding: 6px; margin-bottom: 8px; max-height: 180px; overflow-y: auto; }
     .pick { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; cursor: pointer; }
     .pick input { width: 18px; height: 18px; }
