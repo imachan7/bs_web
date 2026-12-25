@@ -1,0 +1,575 @@
+[
+  {
+    "cardId": "BS44-049",
+    "name": "不思議王国モクバエ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-051",
+    "name": "天使ルルエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のトラッシュのコア1個を自分のライフに置くことで、このターンの間、このスピリットはLv2の相手のスピリットからブロックされない。\nLv2『このスピリットのアタック時』\nカード名に「熾天使」を含む自分のスピリットがいるとき、自分はデッキから1枚ドローする。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-052",
+    "name": "水の天使エフエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nお互い、バースト効果以外でコストを支払わずにスピリットカード/ブレイヴカードを召喚できない。\nLv1･Lv2･Lv3\nこのスピリットが相手の効果で破壊されたとき、ボイドからコア1個を自分のライフに置ける。\nそうしたとき、このスピリットは疲労状態でフィールドに残る。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-055",
+    "name": "水の天使フリージエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、自分のライフのコア1個を自分のスピリットに置くことで、このスピリットは回復する。\nこの効果で自分のバーストは発動できない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-071",
+    "name": "天戦車メルカバー",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "翼船",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-7000する。\nこの効果でBP0になったスピリットを破壊する。\nこの効果でスピリットを破壊したとき、このスピリットはブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": []
+  },
+  {
+    "cardId": "BS44-081",
+    "name": "統一首都ルミナ・エテルナ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のライフが増えたとき、相手のスピリット1体を手札に戻す。\nLv2『自分のアタックステップ』\n系統：「天霊」を持つ自分のスピリットすべては、Lv1の相手のスピリットからブロックされない。",
+    "nexusKind": "normal",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-093",
+    "name": "ヒーリングエイド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n系統：「天霊」を持つ自分のスピリット1体を回復させる。\nさらに、自分のライフが3以下のとき、系統：「天霊」を持つ自分のスピリット1体を回復させる。\nこの効果はターンに1回しか使えない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-094",
+    "name": "エレメンタルマジック",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、相手のスピリット1体をBP-10000する。\nこの効果でBP0になったスピリットを破壊する。\nさらに、カード名の異なる、カード名に「熾天使」を含む自分のスピリットが4体いるとき、このターンの間、相手のスピリット/アルティメットすべてはアタック/ブロックできない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-RV005",
+    "name": "天使長トロン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：天霊＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットのアタック時』\nこのスピリットは《煌臨》を持たない相手のスピリットからブロックされない。\nLv2【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-X05",
+    "name": "水の熾天使ミレディエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：天霊＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nボイドからコア3個を自分のライフに置く。\nこの効果はゲーム中に1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\n自分のライフのコア1個をこのスピリットに置ける。\nそうしたとき、このスピリットは回復し、相手のスピリット1体をデッキの下に戻す。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-061",
+    "name": "砂海の戦士モウサ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\nターンに1回、自分のネクサス1つを疲労させることで、このスピリットは同じ状態でフィールドに残る。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは、「ブロックされない」効果を持つ相手のスピリットすべてをブロックできる。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-066",
+    "name": "オベリスク・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：青＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨/アタック時』\n相手の手札が6枚以上のとき、相手の手札すべてを破棄できる。\nそうしたとき、相手はデッキから2枚ドローできる。\nLv2『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト7以下の相手のスピリット1体を破壊する。\n自分のネクサス1つにつき、破壊する体数を+1体する。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-072",
+    "name": "ジャッカル・アームズ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "造兵",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体中】『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nこの効果で青のカードを破棄したとき、ブレイヴのコストを無視して、コスト5以下の相手のスピリット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": []
+  },
+  {
+    "cardId": "BS44-084",
+    "name": "砂海の人工オアシス",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットが、相手のスピリットを破壊したか、相手のデッキを破棄したとき、ターンに1回、ボイドからコア1個を自分の青のスピリットに置く。\nLv2\n系統：「獣頭」を持つ自分のスピリットすべては、相手のバースト効果を受けない。",
+    "nexusKind": "normal",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-095",
+    "name": "ホーリーアンク",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nコスト4/5の相手のスピリット1体ずつを破壊する。\nこの効果でスピリットを破壊したとき、次の『自分のスタートステップ』まで、相手は、コスト4/5のスピリットカードを召喚できない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-RV006",
+    "name": "轟剣士レーヴェン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "獣頭",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト1/3/5/7/9の相手のスピリット1体ずつを破壊する。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「獣頭」を持つ自分のスピリットすべてをBP+5000する。\nLv2･Lv3【強襲：2】『このスピリットのアタック時』\nこのスピリットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復する。",
+    "effects": []
+  }
+]
