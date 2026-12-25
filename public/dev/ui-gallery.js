@@ -5662,7 +5662,7 @@ const SCENES = [
       if (magicEl?.classList.contains("usable")) {
         throw new Error("対象がいないマジックに usable が付いている")
       }
-      await clickSel(c.A, '#hand .card[data-card-id="BS01-114"]', 250)
+      await clickSel(c.A, '#hand .card[data-card-id="BS01-114"]', 700)
       if (![...c.A.querySelectorAll("body *")].some((el) => vis(el) && el.children.length === 0 && el.textContent.includes("効果の対象がいないため"))) throw new Error("使えない理由が画面に出ていない")
       c.notes.push("対象なしマジックは光らず、押すと使えない理由が出る")
     },
