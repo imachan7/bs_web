@@ -10,6 +10,7 @@ export type EffectCounter =
     | "ownAttacksThisTurn" // 自分のターンならこのターンのアタック回数（state.attacksThisTurn）、相手のターンなら0
     | "exhaustedEnemies" // 相手フィールドの疲労状態スピリット数
     | "opponentHand" // 相手の手札枚数
+    | { opponentHandCards: CardPick } // 相手の手札のうち pick に合う枚数。内容を見た効果（peekOpponentHand count:"all"）の続きでだけ使う
     | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（BS24-112「手札にある/手元に置いてあるカードが合計5枚以上」）
     | "ownSpiritsCostTotal" // 自分のスピリット/アルティメットの印刷コストの合計（合体中のブレイヴは含まない）
     | { ownFieldCostTotal: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットの今のコスト合計（Q5587）

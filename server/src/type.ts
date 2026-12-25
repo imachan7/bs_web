@@ -262,7 +262,7 @@ export interface DestroyContext {
     bpCompare?: true // バトルでないBP比べ（一騎打）による破壊。相手の効果による破壊にはしない（Q972・Q973）が、相手起因の破壊（バースト・byOpponent）には数える（Q974）。sourcePid／sourceInstanceId は比べた相手の個体、sourceType は付けない
     byKagemushaEffect?: true // 【影武者】で対象を付け替えられた効果による破壊・消滅（BS33-033-2）。action.picked.redirectedTo と一致する個体にだけ破壊・消滅の入口が立てる
     burstTrackId?: string // 起導で発動したバースト効果の追跡 id。待機に写して確定時に相手スピリットの破壊/消滅数を数える（BSC21-X01-2）
-    battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true; renjin?: true } // byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。renjin＝【連刃】が立っていたバトルでアタッカーとBPを比べ破壊されたブロッカー。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
+    battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true; renjin?: true; jugekiBy?: string } // jugekiBy＝【呪撃】を発揮した個体。byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。renjin＝【連刃】が立っていたバトルでアタッカーとBPを比べ破壊されたブロッカー。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
 }
 
 // kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
@@ -433,7 +433,7 @@ export type TimedRecord = {
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
     sourceType?: CardType // amountCounter を数え直すとき、数える効果の発生源の種別（スリーカードの sourceTypes 判定に要る）
-    whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number } // 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
+    whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number; copyKey?: string } // copyKey＝別のカードから得た効果のとき、どのカードの写しか（写しごとに重なる。gainedTriggers.ts）。 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
     whileCondition?: AuraCondition // 記録を置いた側（ownerPid）基準でこの条件が成り立つ間だけ効く記録（timedContentsFor／timedRecordsOn が読むたびに判定。BSC18-032-3「【歌】が自分のフィールドにある間」。timedEffect の同名の欄から写す）
     sourceColors?: Color[] // 「すべて」の Lv の置き換えを計算し直すたびに耐性（装甲を含む）を判定するため
@@ -463,7 +463,7 @@ export type PlayerRuleDef =
     | { type: "noSummonByEffectForPid"; cardTypes: CardType[] } // 効果で指定種別のカードを召喚できない（通常の召喚は止めない。コストを払う効果の召喚も止める。P17-07-3）
     | { type: "cantSummonByCostForPid"; from: "hand" | "any"; maxCost?: number; cardTypes: CardType[] } // from＝止める召喚の元（「手札の〜を召喚できない」は hand。BS40-CP01）。現在のコストが maxCost 以下の cardTypes を召喚できない（BS33-004-1。maxCost 省略時はコストを問わず cardTypes の召喚を禁じる。BS39-RVX02）。コストは印刷値でなく召喚する時点の値（Q5500・Q5501）。判定は shared/cost.ts の cantSummonByCostDenial、入口は summonGate.summonDenial
     | { type: "noBurstEffectForPid"; cost?: { min: number; max: number }; declared?: "match" } // バースト効果の解決だけが飛ぶ（発動は成立し、カードはトラッシュへ行く。誘発も起きる）。cost は印刷コストで比べ、省略時はすべてのバースト。declared は declare の then の中だけ（cost に置き換わる）
-    | { type: "cantUseMagicForPid"; colors?: Color[] | "event" | "paid"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）。"paid"は pay の then の中だけ（bindPaidValues が払った個体の場での色へ置き換える。Q20954）
+    | { type: "cantUseMagicForPid"; colors?: Color[] | "event" | "paid"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; maxCost?: number; maxCostFromLastDestroyedTarget?: true; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。maxCost は印刷コストがこの値以下のマジックを禁じる（maxCostFromLastDestroyedTarget:true は直前 destroy で破壊対象にした個体の破壊時点コストへ解決し、0体ならルールを積まない。CB01 FC1-5b・Q12856）。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）。"paid"は pay の then の中だけ（bindPaidValues が払った個体の場での色へ置き換える。Q20954）
     | { type: "effectTaxForPid"; on: "magic" | "burst"; cost: EffectAction; source?: string } // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
     | { type: "ignoreUnblockableForPid" } // このプレイヤーのスピリットは「ブロックされない」効果を持つスピリットもブロックできる
     | { type: "negateOwnBlockConstraintForPid" } // このプレイヤーのスピリットすべての『ブロックできない』効果をこのターンの間無効にする（後から出た個体にも効く。アルティメットは対象外。BSC22-119）
@@ -475,6 +475,8 @@ export type PlayerRuleDef =
     | { type: "attackStepEndPrevented"; byEffectOf: "opponent"; attackerFilter?: ResolvedTargetFilter } // このターンの間、attackerFilter に合うスピリット/アルティメットがアタックしたとき、byEffectOf 側の効果によってアタックステップを終了できない（BS34-070-2）
     | { type: "cantUseAccelForPid"; fromHandOnly: boolean } // このプレイヤーは【アクセル】を使用できない（F15。BS40-064。fromHandOnly: true は手札からのみ）
     | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
+    | { type: "noEffectDraw" } // 効果でドローできない（ドローステップの通常ドローは引ける。期間は timedEffect の duration が持つ。F31-5・BSC31-024-1）
+    | { type: "skipAttackStepNextTurn" } // 次の自分のターンのアタックステップを行えない（期間は timedEffect duration:"nextOpponentTurn"・side:"opponent" で書く。判定は shared の attackStepSkippedFor 1か所。F31-2・BSC31-008-2）
     | { type: "noBurstSetForPid" } // このプレイヤーはバーストを新たにセットできない（F11。BS40-CP03。セット済みのバーストはそのまま。Q6482。判定は shared/rules/setBurst.ts と setBurstFromHand ハンドラ）
     | { type: "noFuuinForPid" } // このプレイヤーは《封印》できない（F33。BS40-XX02。期間はゲーム中＝timedEffect duration:"game"。今ライフにある[ソウルコア]はそのまま。Q6462。判定は logic/keywords/fuuinGate.ts の fuuinDenial 1か所）
     | { type: "redirectAttackLifeDamageToOpponent"; attackerBraveSymbols: number } // このプレイヤーが、シンボル数が attackerBraveSymbols 個のブレイヴと合体している相手のスピリットのアタックによってライフを減らすとき、自分のライフを減らすかわりに相手のライフを減らす（F-Wh2。BS42-092）
@@ -495,7 +497,7 @@ export interface PlayerView {
     deckCount: number
     deckTopFaceUpCardId?: string // デッキの1番上が表向きのとき、そのカードID（両者に公開。N7・BS33-045）
     deckFaceUpCards?: { index: number; cardId: string }[] // デッキの中の表向きカードの位置とカードID（両者に公開。N7・BS33-045）
-    hand: string[] | null // 自分のみ。相手は null
+    hand: string[] | null // 自分のみ。相手は null。観戦者には「見せる」と答えた人の分だけ
     handCount: number
     trashCards: string[]
     excludedCards: string[] // 除外ゾーン（ゲーム外）。公開情報のため自分/相手ともに配信する
@@ -526,6 +528,12 @@ export interface PlayerView {
     soulCore: SoulCoreLocation | null // 公開情報のため自分/相手ともに配信する（どのコアが[ソウルコア]かの所在。案B-insideなので数値には既に含まれている。docs/design/SOULCORE.md）
 }
 
+// 盤面を見る人。観戦者の bottom は画面の下側に出すプレイヤー（並びだけに使う）、
+// shownHands は観戦者に手札を見せると答えた対戦者（docs/design/SPECTATE.md）
+export type Viewer =
+    | { kind: "player"; pid: PlayerId }
+    | { kind: "spectator"; bottom: PlayerId; shownHands: readonly PlayerId[] }
+
 export interface GameView {
     gameId: string
     matchDate: MonthDay // GameState と同じ（公開情報）
@@ -539,7 +547,8 @@ export interface GameView {
     log: string[]
     logTotal: number // state.log の全行数。log は末尾60行だけなので、GameEvent の logAt と突き合わせるのに要る
     winner: PlayerId | null
-    you: PlayerId
+    you: PlayerId // 観戦中は下側に出すプレイヤー（操作できる人ではない）
+    spectating?: true // 観戦者への配信。操作できるかは、画面ではこの欄だけで決める
     timedEffects: TimedRecord[] // 公開情報
     extraMainStep?: true // BS15-X04 Lv2 の追加メインステップ中（「アタックステップへ」ボタンを出さない）
     gx08ExtraMain?: true // GX08 の追加メインステップ中（入れ替わりターンでもこの直後は追加アタックステップへ進む）

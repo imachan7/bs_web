@@ -8,6 +8,7 @@ import type { ConstraintDef, EffectDef, PlayerRuleDef, GlobalConstraintDef, Card
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { attackStepUnavailable } from "./attackStepGate"
 import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
@@ -15,7 +16,7 @@ import { braveKindRules } from "./braveKind"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
-import { handIgnoresBan } from "./handImmunity"
+import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
 import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -579,7 +580,7 @@ export function coresToOpponentReserveGoToTrash(
     board: Board,
     targetPid: PlayerId,
     sourceType: CardType | undefined,
-    source?: { pid?: PlayerId; inst?: CardInstance | null; cardId?: string },
+    source?: { pid?: PlayerId; inst?: CardInstance | null; cardId?: string; instanceId?: string },
 ): boolean {
     if (sourceType !== "spirit" && sourceType !== "brave" && sourceType !== "magic") return false
     for (const owner of ["p1", "p2"] as PlayerId[]) {
@@ -590,7 +591,12 @@ export function coresToOpponentReserveGoToTrash(
                 if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
                 if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 const src = effect.constraint.source
-                if (src !== undefined) {
+                if (src === "self") {
+                    // 合体しているブレイヴの効果も「このスピリットの効果」（合体スピリットは1体）
+                    const ids = [inst, ...bravesOf(board.players[owner], inst)].map((x) => x.instanceId)
+                    const sourceId = source?.instanceId ?? source?.inst?.instanceId
+                    if (sourceId === undefined || !ids.includes(sourceId)) continue
+                } else if (src !== undefined) {
                     if (src.side === "own" && source?.pid !== owner) continue
                     if (sourceType !== src.type) continue
                     if (source?.inst !== undefined && source.inst !== null) {
@@ -1458,7 +1464,7 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
     const immuneEntry = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
         : data.effects.find((e) => e.kind === "handUseBanImmune")
-    if (battleLockedByConstraint(board, pid, "handCards", cardId, true)) {
+    if (battleLockedByConstraint(board, pid, "handCards", cardId, true) || opponentCantUseHandCardsActive(board, pid, cardId)) {
         if (immuneEntry !== undefined) {
             noteCoverage(immuneEntry, "handUseBanImmune")
         } else {
@@ -1617,7 +1623,9 @@ export function magicUseBanKind(board: Board, pid: PlayerId, colors: Color[], co
         }
     }
     if (cost !== undefined && rules.some((r) => {
-        if (r.type !== "cantUseMagicForPid" || r.costs === undefined) return false
+        if (r.type !== "cantUseMagicForPid") return false
+        if (r.maxCost !== undefined && cost <= r.maxCost) return true
+        if (r.costs === undefined) return false
         const banned = r.costs === "ownerRestedNexuses" ? board.players[foe].field.nexuses.filter((n) => n.isRested).map((n) => card(n.cardId).cost) : r.costs
         return banned.includes(cost)
     })) return "cost"
@@ -1747,7 +1755,7 @@ export function attackEffectsTollActive(board: Board, attackerPid: PlayerId): bo
 // メインからのターン終了でもアタックステップは必ず来るので、窓の phase は "attack" として数える
 // 「可能ならば」は canDeclare（実際のアタック宣言が通るか。サーバーは validateAttack）で判定する。指定先の絞り込み・指定不可・コア不足の拒否もこれで含まれ、詰みを作らない
 export function mustAttackOnceBlocksEnd(board: Board, pid: PlayerId, canDeclare: (inst: CardInstance, targetId?: string) => boolean): boolean {
-    if (board.attacksThisTurn > 0 || board.turn === 1 || (board as { extraMainStep?: boolean; secondMainStep?: boolean }).extraMainStep || (board as { secondMainStep?: boolean }).secondMainStep || isEndStepLocked(board, "attackStep")) return false
+    if (board.attacksThisTurn > 0 || board.turn === 1 || (board as { extraMainStep?: boolean; secondMainStep?: boolean }).extraMainStep || (board as { secondMainStep?: boolean }).secondMainStep || attackStepUnavailable(board, pid)) return false
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     let hit: unknown = null
     for (const source of effectSources(board, opp)) {

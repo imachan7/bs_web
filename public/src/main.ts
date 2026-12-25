@@ -32,6 +32,7 @@ import { randomId } from "../../shared/randomId"
 import { checkRegulation, isNoRegulation, regulationLabel, regulationProblems, type Regulation } from "../../shared/rules/regulation"
 import { currentRegulation, installRegulationUi, setBanlistApiData } from "./ui/regulation"
 import { hideKourinOriginsModal, showKourinOriginsModal } from "./ui/kourinOriginsModal"
+import { installSpectate, offerSpectate, sideWord, spectateRow, type SpectateTableRow } from "./ui/spectate"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
 interface SocketLike {
@@ -85,8 +86,9 @@ const socket = io({ autoConnect: false, auth: { playerRef: loadPlayerRef() } })
 // サーバーから切られたときだけ socket.io は自動で再接続しないので、次の操作かタブ復帰で繋ぎ直す。
 // 切断中の emit は socket.io が溜めて再接続後に送るので、押したボタンはそのまま効く
 socket.on("disconnect", (reason: string) => {
-    if (inMatch && reason !== "io server disconnect") showToast("接続が切れました。再接続しています…")
-    if (reason !== "io server disconnect") return
+    if ((inMatch || view?.spectating) && reason !== "io server disconnect") showToast("接続が切れました。再接続しています…")
+    // 観戦が終わって切られたときは繋ぎ直さない（結果の画面を出したまま、課金の時間を延ばさない）
+    if (reason !== "io server disconnect" || view?.spectating) return
     const events = ["pointerdown", "keydown", "visibilitychange"] as const
     const reconnect = () => {
         if (document.visibilityState !== "visible") return
@@ -237,6 +239,7 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
 }
 
 export function send(action: GameAction): void {
+    if (view?.spectating) return
     if (!confirmExtraCost(action)) return
     if (joinMode === "ai" && aiPacer.pending()) {
         // 古い盤面で選んだ操作は送らない。最新の盤面を出して、選び直してもらう
@@ -261,10 +264,10 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
     const trash = (excluded ? view.players[pid].excludedCards : view.players[pid].trashCards) || []
     // タブに枚数を出す（除外があることに気づけるように）
     const tabLabels: [string, string, number][] = [
-        ["tab-my-trash", "自分", view.players[view.you].trashCards.length],
-        ["tab-opp-trash", "相手", view.players[opponentOf(view.you)].trashCards.length],
-        ["tab-my-excluded", "自分の除外", view.players[view.you].excludedCards.length],
-        ["tab-opp-excluded", "相手の除外", view.players[opponentOf(view.you)].excludedCards.length],
+        ["tab-my-trash", sideWord(true, "自分"), view.players[view.you].trashCards.length],
+        ["tab-opp-trash", sideWord(false, ""), view.players[opponentOf(view.you)].trashCards.length],
+        ["tab-my-excluded", `${sideWord(true, "自分")}の除外`, view.players[view.you].excludedCards.length],
+        ["tab-opp-excluded", `${sideWord(false, "")}の除外`, view.players[opponentOf(view.you)].excludedCards.length],
     ]
     for (const [id, label, n] of tabLabels) {
         const btn = document.getElementById(id)
@@ -286,7 +289,7 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
         if (summonableSet?.has(idx) && !firstSummonableIndex.has(cardId)) {
             firstSummonableIndex.set(cardId, idx)
         }
-        if (tab === "mine" && !firstAccelUsable.has(cardId)) {
+        if (tab === "mine" && !view.spectating && !firstAccelUsable.has(cardId)) {
             const opt = trashAccelOptions(view, view.you, idx).find((o) => o.usable || o.usableField)
             if (opt) firstAccelUsable.set(cardId, { idx, effectId: opt.effectId, label: opt.label })
         }
@@ -349,13 +352,15 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
     const tegamotoContent = document.getElementById("tegamoto-content")
     if (!tegamotoContent) return
     const nextTegamoto = document.createElement("div")
+    byId("tab-my-tegamoto").textContent = sideWord(true, "自分")
+    byId("tab-opp-tegamoto").textContent = sideWord(false, "")
 
     const pid = tab === "mine" ? view.you : opponentOf(view.you)
     const tegamoto = view.players[pid].tegamoto || []
     
     tegamoto.forEach((cardId, index) => {
         // 自分の欄は手札と同じ札（今のコスト・使える印）。ネクサスを手元に置く効果は無いので配置の経路は持たない
-        if (tab === "mine") {
+        if (tab === "mine" && !view.spectating) {
             const el = handCardEl(view, ui, cardId, index, "tegamoto")
             if (master(cardId).type !== "nexus") el.classList.add("clickable")
             nextTegamoto.appendChild(el)
@@ -453,6 +458,7 @@ function cancelWaiting(): void {
     showRandomWait(null)
     showPubWait(null)
     hideWaiting()
+    offerSpectate(null)
     void refreshLobby()
 }
 
@@ -519,8 +525,10 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
         onFailed: (message) => {
             stopWaiting = null
             showWait(null)
+            offerSpectate(null)
             showToast(message)
         },
+        onSpectatable: mode === "room" ? offerSpectate : () => {},
         onGone: () => {
             stopWaiting = null
             showWait(null)
@@ -530,6 +538,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
         onMatched: (roomId) => {
             stopWaiting = null
             showWait(null)
+            offerSpectate(null)
             showToast("対戦相手が見つかりました")
             // 盤面を作るデバッグの入口（/api/debug/setup）が要る実際のルームID。入力したルーム名は待ち合わせの名前で、IDとは別（docs/guide/DEBUG_SETUPS.md）
             ;(window as unknown as { ROOM?: string }).ROOM = roomId
@@ -561,6 +570,7 @@ type LobbyInfo = {
     online?: number
     // 部屋の対戦条件も載る（表示は後で。#1483）
     rooms: { pool: string; name: string; since: number; regulation: Regulation; regulationLabel: string }[]
+    tables: SpectateTableRow[]
 }
 let lobbyInfo: LobbyInfo | null = null
 let lobbyTimer: ReturnType<typeof setInterval> | undefined
@@ -570,7 +580,7 @@ function renderLobby(): void {
     byId("lobby-counts").textContent = `ランダムマッチ待ち ${lobbyInfo.random}人・対戦中 ${lobbyInfo.playing}卓`
     const ul = byId("lobby-rooms")
     ul.replaceChildren()
-    if (lobbyInfo.rooms.length === 0) {
+    if (lobbyInfo.rooms.length + lobbyInfo.tables.length === 0) {
         const li = document.createElement("li")
         li.textContent = "公開ルームはありません"
         ul.append(li)
@@ -612,6 +622,7 @@ function renderLobby(): void {
         }
         ul.append(li)
     }
+    ul.append(...lobbyInfo.tables.map(spectateRow))
 }
 
 function renderOnlineCount(online: unknown): void {
@@ -672,6 +683,7 @@ onGame("state", (v: GameView) => {
     ui.combineBrave = null // 合体・交換の対象選択もリセット
     ui.kourinSelect = null // 《煌臨》の対象選択もリセット
     hideKourinOriginsModal()
+    if (v.spectating) return rerender()
     // 効果による召喚・配置は、置く数の選択も含めて手札からの召喚と同じ2段の支払い画面で開く
     openEffectSummonScreen(v)
     driveCardPick(v, send)
@@ -731,6 +743,7 @@ socket.on("debugCards", (cards: CardData[]) => {
     registerDebugCards(cards)
 })
 socket.on("state", (v: GameView) => {
+    if (v.spectating) return
     if (arrival) clearTimeout(arrival.timer)
     arrival = null
     inMatch = !v.winner
@@ -744,6 +757,14 @@ socket.on("resumeFailed", () => {
     inMatch = false
     setInMatch(false)
     if (wasPlaying) showToast("対戦が終了していたため、戻れませんでした")
+})
+
+// 入ろうとした合言葉の部屋がもう2人で対戦中だった
+socket.on("roomFull", ({ roomId }: { roomId: string }) => {
+    if (arrival) clearTimeout(arrival.timer)
+    arrival = null
+    hideWaiting()
+    offerSpectate(roomId)
 })
 
 // ---- 手札クリック ----
@@ -995,6 +1016,8 @@ function closestData(
     e: Event,
     attr: string,
 ): HTMLElement | null {
+    // 盤面・手札・選択肢の操作はどれもここで押した物を調べるので、観戦中の操作はここと send で止まる（閲覧の煌臨元だけ通す）
+    if (view?.spectating && attr !== "data-kourin-origins") return null
     return (e.target as HTMLElement).closest<HTMLElement>(`[${attr}]`)
 }
 
@@ -1031,6 +1054,16 @@ async function init(): Promise<void> {
     })
     installPayStages({ view: () => view, ui, rerender, submitPaying })
     installStatusMenu()
+    installSpectate({
+        emit: (event, payload) => socket.emit(event, payload),
+        on: (event, handler) => socket.on(event, handler),
+        connect: (button, action) => {
+            cancelWaiting()
+            joinMode = "room"
+            connectAndRun(button, action)
+        },
+        view: () => view,
+    })
     installSpiritLayout()
 
     byId("join-btn").addEventListener("click", () => {
@@ -1594,7 +1627,7 @@ async function init(): Promise<void> {
                 return
             }
             const keep = view?.pendingChoice?.braveKeep
-            if (keep && view) {
+            if (keep && view && option === "残す") {
                 openBravePay(view, { forBraveKeep: { option, cardId: keep.cardId, need: keep.need } })
                 rerender()
                 return

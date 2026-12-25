@@ -194,6 +194,7 @@ console.log("=== 3. BS34-X06-1: Sバーストで主君/獣頭以外を全破壊�
     placeBurst(s, "p1", SHIRONAGASU)
     const ownVictim = putSpirit(s, "p1", VANILLA0, 1) // BP2000
     const ownKeep = putSpirit(s, "p1", SHIRONAGASU, 1) // 主君/獣頭
+    const ownBig = putSpirit(s, "p1", "BS43-033", 3) // BP15000。フレイムダンスでは破壊されない
     const oppVictim = putSpirit(s, "p2", VANILLA3, 1) // 非主君/獣頭
     const oppKeep = putUltimate(s, "p2", ULT_RED, 1) // アルティメットは対象外
     s.players.p2.hand = [FLAME_DANCE]
@@ -205,6 +206,7 @@ console.log("=== 3. BS34-X06-1: Sバーストで主君/獣頭以外を全破壊�
         !s.players.p1.field.spirits.some((x) => x.instanceId === ownVictim.instanceId),
         "相手の効果で自分のスピリットが破壊された"
     )
+    assert(!s.players.p1.field.spirits.some((x) => x.instanceId === ownBig.instanceId), "主君/獣頭を持たない自分のスピリットもバーストで破壊される（Q5747）")
     assert(
         s.players.p1.field.spirits.some((x) => x.instanceId === ownKeep.instanceId),
         "主君/獣頭を持つスピリットは残る"

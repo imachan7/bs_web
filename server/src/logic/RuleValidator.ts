@@ -1,7 +1,8 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { braveKindRules } from "../../../shared/rules/braveKind"
-import { isEndStepLocked } from "../../../shared/rules/endStepLock"
+import { } from "../../../shared/rules/endStepLock"
+import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
@@ -36,15 +37,16 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
 import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
+import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreToVoidPayable, blockSpiritCoreToVoidRequired, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -59,6 +61,7 @@ import {
     findSokuFreeSummonSource,
     hasMagicCostLock,
     hasMagicColorBan,
+    hasMagicBanAll,
     hasMagicRestriction,
     oncePerTurnMagicLimitReached,
     magicSurcharge,
@@ -810,6 +813,9 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     if (oncePerTurnMagicLimitReached(state, pid, "magic")) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
     }
+    if (hasMagicBanAll(state, pid, "magic", fromHand)) {
+        return "効果により、手札のマジックカードを使用できません"
+    }
     // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）
     if (hasMagicRestriction(state, pid, "oncePerTurnOpponent", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックカードを使用しているため使用できません"
@@ -1182,6 +1188,16 @@ export function validateActivateAbility(
         state.players[pid].field.nexuses.find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
+    // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）は起動ボタン共用。
+    // 判定は画面・AIと同じ swapWithHandCheck 1か所
+    const swapEffect = getCard(inst.cardId).effects.find(
+        (e) => e.kind === "swapWithHand" && e.id === effectId,
+    )
+    if (swapEffect) {
+        if (state.pendingChoice) return "他の効果の解決中です"
+        const checked = swapWithHandCheck(state, pid, inst, effectId)
+        return typeof checked === "string" ? checked : null
+    }
     const effect = getCard(inst.cardId).effects.find(
         (e) => e.kind === "activated" && e.id === effectId,
     )
@@ -1294,7 +1310,7 @@ export function validateActivateAbility(
         } else if ("discardHandColor" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"
             const color = effect.cost.discardHandColor
-            const hasCard = state.players[pid].hand.some((cardId) => cardHasColor(getCard(cardId), color))
+            const hasCard = state.players[pid].hand.some((cardId) => cardHasColor(getCard(cardId), color, "hand"))
             if (!hasCard) return "破棄できるカードが手札にありません"
         } else if ("exhaustOwnFamilyOne" in effect.cost) {
             const family = effect.cost.exhaustOwnFamilyOne
@@ -1397,6 +1413,11 @@ export function validateAttack(
     }
     if (instCantAttackByFewOwnSpirits(state, pid, inst)) {
         return "自分のフィールドのスピリットが少ないためアタックできません"
+    }
+    // F31-9：手札破棄が要るアタックは、破棄できる手札が足りなければ宣言できない（破棄自体は doAttack）
+    const handDiscard = attackHandDiscardRequirement(state, pid, inst)
+    if (handDiscard.eligibleHandIndices.length < handDiscard.count) {
+        return "手札を破棄できないためアタックできません"
     }
     // アタックにはリザーブのコア1個の支払いが要る。リザーブが空ならアタック不可（支払い自体は GameEngine.doAttack が自動で行う）
     const toll = attackTollTotal(state, pid, inst)
@@ -1527,7 +1548,7 @@ export function validateBlock(
     let fieldCoreToll = 0
     for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
         if (c.type !== "blockCost") continue
-        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid") continue
+        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid" || c.cost === "spiritCoreToTrash") continue
         if (c.cost === "reserveCoreToTrash") {
             timedReserveToll += c.count
             continue
@@ -1562,9 +1583,9 @@ export function validateBlock(
             return heavyTolls.length === 1 ? "重疲労させるスピリットがいないためブロックできません" : `重疲労させるスピリットが${String(heavyTolls.length)}体いないためブロックできません`
         }
     }
-    // blockCost spiritCoreToVoid：ボイドに置けるスピリットのコアが足りなければブロックできない（BS43-X02・Q7029〜Q7031）
-    if (!blockSpiritCoreToVoidPayable(state, pid, instanceId, costAttacker)) {
-        return "ボイドに置けるスピリットのコアが足りないためブロックできません"
+    // blockCost spiritCoreToVoid／spiritCoreToTrash：払えるスピリットのコアが足りなければブロックできない（BS43-X02・Q7029〜Q7031。CB02-018・Q12917・Q12918）
+    if (!blockSpiritCoreMovePayable(state, pid, instanceId, costAttacker)) {
+        return "ブロックのために置くスピリットのコアが足りないためブロックできません"
     }
     const selfToll = blockSelfCoreToll(state, pid, inst)
     if (selfToll > 0 && (inst.cores < selfToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll, cause: "cost", actorPid: pid }) < selfToll)) {
@@ -1708,7 +1729,7 @@ export function validateEndTurn(state: GameState, pid: PlayerId): string | null 
     // 先攻1ターン目はアタック自体が禁止のため、mustAttack はターン終了を妨げない
     if (state.turn === 1) return null
     // アタックステップを行えないターン（ルナティックシール）も同じ。妨げると、アタックもターン終了もできず対戦が止まる
-    if (isEndStepLocked(state, "attackStep")) return null
+    if (attackStepUnavailable(state, pid)) return null
 
     for (const inst of battlers(state.players[pid])) {
         if (mustAttackNow(state, pid, inst)) return `${getCard(inst.cardId).name}は必ずアタックしなければなりません`
@@ -1771,7 +1792,7 @@ function hasLegalBlocker(
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk) || blockSpiritCoreToVoidRequired(state, atk)) return false
+            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk) || blockSpiritCoreMoveRequired(state, atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
         return true
@@ -1842,7 +1863,7 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
         !blockExhaustSpiritRequired(state, opponentOf(pid), attacker) &&
         !blockHeavyExhaustRequired(state, attacker) &&
         !blockSpiritCoreRequired(state, opponentOf(pid), attacker) &&
-        !blockSpiritCoreToVoidRequired(state, attacker)
+        !blockSpiritCoreMoveRequired(state, attacker)
     const affected = !tollFree
         ? []
         : legal.filter(
@@ -1924,7 +1945,7 @@ export function blockerDesignateOffer(
         blockExhaustSpiritRequired(state, attackerPid, attacker) ||
         blockHeavyExhaustRequired(state, attacker) ||
         blockSpiritCoreRequired(state, attackerPid, attacker) ||
-        blockSpiritCoreToVoidRequired(state, attacker) ||
+        blockSpiritCoreMoveRequired(state, attacker) ||
         blockDestroyTolls(state, attacker).length > 0
     ) {
         return null

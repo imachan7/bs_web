@@ -50,6 +50,7 @@ export function activeSummonPreludes(board: Board, pid: PlayerId, cardId: string
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "summonPrelude" || effect.scope !== "field") continue
+            if (effect.oncePerTurn && board.players[pid].onceByNameUsed?.[card(source.cardId).name + effect.id.slice(effect.id.lastIndexOf("-e"))] === board.turn) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.phaseTurn) {
                 if (effect.phaseTurn.phase !== board.phase) continue
@@ -353,11 +354,21 @@ export function summonPreludeReduction(
         } else if (spec.reduceBy.kind === "targetCost") {
             const targetPid = spec.side === "own" ? pid : oppPid
             const spirits = board.players[targetPid].field.spirits
+            const src = spec.reduceBy.source
             for (const id of ids) {
                 if (preventedKeys?.has(preludeTargetKey(spec, id))) continue
                 const inst = spirits.find((s) => s.instanceId === id)
-                // すでに疲労済み、または装甲・疲労耐性で疲労しない相手は「この効果で疲労させた」にならず軽減0（BS39-023）
-                if (inst && (spec.op !== "exhaust" || summonPreludeExhaustEffective(board, pid, spec, targetPid, inst))) {
+                if (!inst) continue
+                const effective =
+                    src === "exhausted"
+                        ? spec.op === "exhaust" && summonPreludeExhaustEffective(board, pid, spec, targetPid, inst)
+                        : src === "destroyed"
+                          ? spec.op === "destroy"
+                          : (() => {
+                                const _exhaustive: never = src
+                                throw new Error(`未対応の summonPrelude targetCost.source: ${String(_exhaustive)}`)
+                            })()
+                if (effective) {
                     total += instBaseCost(inst) * spec.reduceBy.perCost
                 }
             }
@@ -493,12 +504,18 @@ export function minCostWithSummonPrelude(
         } else if (spec.reduceBy.kind === "targetCost") {
             const targetPid = spec.side === "own" ? pid : oppPid
             const spirits = board.players[targetPid].field.spirits
+            const src = spec.reduceBy.source
+            const costIfEffective = (s: CardInstance | undefined): number => {
+                if (!s) return -1
+                if (src === "exhausted") return spec.op === "exhaust" && summonPreludeExhaustEffective(board, pid, spec, targetPid, s) ? instBaseCost(s) : -1
+                if (src === "destroyed") return spec.op === "destroy" ? instBaseCost(s) : -1
+                const _exhaustive: never = src
+                throw new Error(`未対応の summonPrelude targetCost.source: ${String(_exhaustive)}`)
+            }
             const ranked = [...spec.candidateIds].sort((a, b) => {
                 const sa = spirits.find((s) => s.instanceId === a)
                 const sb = spirits.find((s) => s.instanceId === b)
-                const ca = sa && (spec.op !== "exhaust" || summonPreludeExhaustEffective(board, pid, spec, targetPid, sa)) ? instBaseCost(sa) : -1
-                const cb = sb && (spec.op !== "exhaust" || summonPreludeExhaustEffective(board, pid, spec, targetPid, sb)) ? instBaseCost(sb) : -1
-                return cb - ca
+                return costIfEffective(sb) - costIfEffective(sa)
             })
             bestTargets.push({
                 effectId: spec.effectId,

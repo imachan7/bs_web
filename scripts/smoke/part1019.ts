@@ -44,8 +44,8 @@ console.log("=== 1. デッキから条件に合う1枚を選んで召喚し、�
     assert(pc !== null && pc.kind === "card" && pc.cardZone === "deck" && pc.pid === "p1", "デッキからの選択待ちが立つ")
     assert((pc?.cardIndices ?? []).length === 1 && s.players.p1.deck[pc!.cardIndices![0]!] === TODOL, "候補は条件に合うトドールだけ")
     assert(pc?.optional === true, "「できる」は断れる")
-    assert(viewFor(s, "p1").pendingChoice?.cardIds?.[0] === TODOL, "選ぶ本人の view にはデッキの候補が出る")
-    const oppView = viewFor(s, "p2").pendingChoice
+    assert(viewFor(s, { kind: "player", pid: "p1" }).pendingChoice?.cardIds?.[0] === TODOL, "選ぶ本人の view にはデッキの候補が出る")
+    const oppView = viewFor(s, { kind: "player", pid: "p2" }).pendingChoice
     assert(oppView?.cardIds === undefined && (oppView?.cardIndices ?? []).length === 0, "相手の view にはデッキの候補が出ない")
     assert(!JSON.stringify(oppView).includes(TODOL), "相手の view にカードIDが漏れない")
     handleAction(s, "p1", { type: "resolveChoice", cardIndex: pc!.cardIndices![0]! })

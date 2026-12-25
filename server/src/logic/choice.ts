@@ -1,8 +1,8 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
 import { setBattler } from "./battler"
-import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreToVoidTolls } from "../../../shared/block"
+import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreMoveTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
-import { payBlockSpiritCoreToVoidToll, payBlockSpiritCoreToVoidTolls } from "./blockSpiritCoreToVoidToll"
+import { payBlockSpiritCoreMoveToll, payBlockSpiritCoreMoveTolls } from "./blockSpiritCoreMoveToll"
 import { heavyExhaustBlockToll, payBlockHeavyExhaustTolls } from "./blockHeavyExhaustToll"
 import { applyCoreCapExcess } from "./coreCap"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -17,11 +17,12 @@ import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
-import { resolveAttackDeclared } from "./attackDeclared"
+import { resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
-import { instColors } from "../../../shared/rules"
+import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
+import { attackStepSkippedFor, instColors } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
@@ -33,7 +34,9 @@ import { applyBounceStayChoice } from "./bounceStayChoice"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
-import { applyFushiSummon, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
+import { resolveReviveLifeDistribute } from "./reviveLifeDistribute"
+import { applyFushiSummon, applyReviveCostPick } from "./revive"
+import { applySpiritMillFreeSummon, declineSpiritMillFreeSummon } from "./millFreeSummon"
 import { applyNexusReviveConfirm } from "./nexusRevive"
 import {
     summonFreeFromTrashIndex,
@@ -68,12 +71,12 @@ import {
 import { blockerDesignateCandidates, validatePaySources } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
 import { useMagicByEffect } from "./magic/effectUse"
-import { resumeBraveDestroy } from "./brave"
+import { applyBraveToTegamoto, BRAVE_TO_TEGAMOTO, resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
 import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
-import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
+import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
@@ -451,16 +454,16 @@ function resolveChoiceInner(
     // ブロックのコスト（blockExhaustSpirit）で疲労させるスピリットの選択待ち。action は解決しない
     if (pending.blockExhaustPick) {
         if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
-        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex, spiritCoreToVoidTollIndex, heavyTollIndex } = pending.blockExhaustPick
+        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex, spiritCoreMoveTollIndex, heavyTollIndex } = pending.blockExhaustPick
         const chosen = findBattler(state.players[blockerPid], instanceId)
         state.pendingChoice = null
         if (!state.battle || !chosen) return null
         const afterSpiritCore = () =>
-            payBlockSpiritCoreToVoidTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
-        if (spiritCoreToVoidTollIndex !== undefined) {
-            const rec = blockSpiritCoreToVoidTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreToVoidTollIndex]
-            if (rec) payBlockSpiritCoreToVoidToll(state, blockerPid, chosen, rec)
-            payBlockSpiritCoreToVoidTolls(state, blockerPid, blockerInstanceId, spiritCoreToVoidTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+            payBlockSpiritCoreMoveTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+        if (spiritCoreMoveTollIndex !== undefined) {
+            const toll = blockSpiritCoreMoveTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreMoveTollIndex]
+            if (toll) payBlockSpiritCoreMoveToll(state, blockerPid, chosen, toll)
+            payBlockSpiritCoreMoveTolls(state, blockerPid, blockerInstanceId, spiritCoreMoveTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         } else if (spiritCoreTollIndex !== undefined) {
             const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
             if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)
@@ -506,6 +509,22 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // F31-9：アタック／アタックするかわりの手札破棄選択。action は解決しない。
+    // 選んだ手札を足して宣言をやり直す（破棄はやり直し側でまとめて行う）
+    if (pending.attackDiscardPick) {
+        if (cardIndex === undefined || !(pending.cardIndices ?? []).includes(cardIndex)) return "選択できない対象です"
+        const info = pending.attackDiscardPick
+        state.pendingChoice = null
+        const picked = [...info.pickedHandIndices, cardIndex]
+        const error =
+            info.mode === "attack"
+                ? doAttack(state, info.attackerPid, info.instanceId, info.targetSpiritInstanceId, info.paySources, info.paySoulCoreFromReserve, info.allowRested === true, picked)
+                : doActivateAbility(state, info.attackerPid, info.instanceId, info.effectId!, undefined, picked)
+        if (error) return error
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // BS20-072 Lv2：アタック時効果発揮のコア支払いの応答。action は解決しない。
     // 置くならリザーブ→トラッシュ、置かないならこのバトルの間アタッカーの『アタック/バトル時』効果を出さない。
     // どちらでも resolveAttackDeclared をやり直す
@@ -539,7 +558,7 @@ function resolveChoiceInner(
         const info = pending.handFreeSummon
         state.pendingChoice = null
         if (option !== undefined) {
-            applyHandFreeSummon(state, info)
+            applyHandFreeSummon(state, option === TRASH_SUMMON_OPTION && info.trashCardId !== undefined ? { ...info, cardId: info.trashCardId, zone: "trash" } : info)
         } else {
             log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : "手札"}から召喚しなかった。`)
             declineHandFreeSummon(state, info)
@@ -640,6 +659,14 @@ function resolveChoiceInner(
     // 復活の複数選択（pickMany）。選択中・確定のどちらも action は解決しない
     if (pending.revivePickMany) {
         const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // ライフから離れる対象群への任意数コア配分（ownLifeAnyToLeaving・FC2-5b）。action は解決しない
+    if (pending.reviveLifeDistribute) {
+        const err = resolveReviveLifeDistribute(state, pending, instanceId, flushBounces)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -881,7 +908,8 @@ function resolveChoiceInner(
             if (invalid) return invalid
         }
         state.pendingChoice = null
-        if (option !== undefined) applyBraveKeep(state, info, paySources, placeSoulCoreFromReserve)
+        if (option === BRAVE_TO_TEGAMOTO) applyBraveToTegamoto(state, info)
+        else if (option !== undefined) applyBraveKeep(state, info, paySources, placeSoulCoreFromReserve)
         else declineBraveKeep(state, info)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -1050,7 +1078,7 @@ function resolveChoiceInner(
             // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）。
             // 入れ替わりターン（nextStep === "refresh"）は使われてもアタックステップへ進まず endTurn へ
             if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
-            else if (nextStep(state) === "attack") toAttackPhase(state)
+            else if (nextStep(state) === "attack" && !attackStepSkippedFor(state, state.turnPlayer)) toAttackPhase(state)
             else endTurn(state)
         }
         return finishChoiceResolution(state, pending.pid)
@@ -1409,6 +1437,10 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     if (groupOnceUsed(state, frame.groupOnce)) return
     if (frame.requiresRestStateOf !== undefined && !restStateHolds(state, frame.requiresRestStateOf)) return
     if (frame.requiresReturnWaitingOf !== undefined && !isReturnWaiting(findInstanceAnywhere(state, frame.requiresReturnWaitingOf))) return
+    if (frame.requiresActiveOnFieldOf !== undefined) {
+        const activeInst = findInstanceAnywhere(state, frame.requiresActiveOnFieldOf)
+        if (activeInst === undefined || isReturnWaiting(activeInst)) return
+    }
     // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
     // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
     // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
@@ -1567,6 +1599,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "opponentAttackStartMagic") {
             offerOpponentAttackStartMagic(state, frame.pid, frame.cardId)
+            continue
+        }
+        if (frame.kind === "attackDeclared") {
+            resolveAttackTriggers(state, frame.attackerPid, frame.attackerInstanceId, frame.directed, frame.exhausted)
             continue
         }
         if (frame.kind === "turnStart") {

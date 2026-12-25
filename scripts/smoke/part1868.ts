@@ -193,7 +193,7 @@ console.log("=== 4. BS40-063 巨人王者アイオン：Lv2-3 アタック/ブ�
     assert(mRes !== null, "BS40-063-e4: 相手は手札マジックを使えない")
     const aRes = handleAction(s, "p2", { type: "useHandAbility", handIndex: 1, effectId: "BS37-004-e1" })
     assert(aRes !== null, "BS40-063-e4: 相手は手札アクセルを使えない")
-    const uiOpts = handUsageOptions(viewFor(s, "p2"), "p2", 1)
+    const uiOpts = handUsageOptions(viewFor(s, { kind: "player", pid: "p2" }), "p2", 1)
     assert(uiOpts.some((o) => o.kind === "handAbility" && !o.usable && o.denial !== null), "BS40-063-e4: UI でも手札アクセル不可")
 
     // Lv2 アタック時はロックされない
@@ -230,7 +230,7 @@ console.log("=== 5. BS40-064 鯱鎧のハイラム：煌臨・ターン中相手
     // p2 に優先権が戻る：手札アクセルは禁止、マジックは使える
     const accDenied = handleAction(s, "p2", { type: "useHandAbility", handIndex: 0, effectId: "BS37-004-e1" })
     assert(accDenied !== null, "BS40-064-e2: このターンの間、相手は手札のアクセルを使用できない")
-    const uiAcc = handUsageOptions(viewFor(s, "p2"), "p2", 0)
+    const uiAcc = handUsageOptions(viewFor(s, { kind: "player", pid: "p2" }), "p2", 0)
     assert(uiAcc.some((o) => o.kind === "handAbility" && !o.usable && o.denial !== null), "BS40-064-e2: UI でも手札アクセル不可")
     const magOk = handleAction(s, "p2", { type: "castMagic", handIndex: 1, timing: "flash" })
     assert(magOk === null, `BS40-064-e2: マジックカードは禁止されない (${magOk ?? "ok"})`)
@@ -255,7 +255,7 @@ console.log("=== 5. BS40-064 鯱鎧のハイラム：煌臨・ターン中相手
     assert(p1First === null && sLim.accelUsedThisTurn.p1 === 1, `BS40-064-e3: 自分の1回目の手札アクセルは使用可能 (${p1First ?? "ok"})`)
     const p1Second = handleAction(sLim, "p1", { type: "useHandAbility", handIndex: 0, effectId: "BS37-004-e1" })
     assert(p1Second !== null, "BS40-064-e3: 自分の2回目の手札アクセルは不可")
-    const p1Ui = handUsageOptions(viewFor(sLim, "p1"), "p1", 0)
+    const p1Ui = handUsageOptions(viewFor(sLim, { kind: "player", pid: "p1" }), "p1", 0)
     assert(p1Ui.some((o) => o.kind === "handAbility" && !o.usable && o.denial !== null), "BS40-064-e3: UI でも2回目不可")
 
     // 相手側も1回目OK・2回目NG（相手ターンメイン）

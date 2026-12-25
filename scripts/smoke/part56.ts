@@ -33,11 +33,11 @@ console.log("=== §1.3-2 フォクシン: magicUsedThisTurn が GameView に配�
     s.players.p1.hand = ["BS01-115", "BS01-115"] // アウェイクン（赤マジック）2枚
     s.players.p1.reserve = 20
 
-    const viewBefore = viewFor(s, "p1")
+    const viewBefore = viewFor(s, { kind: "player", pid: "p1" })
     assert(viewBefore.magicUsedThisTurn.p1 === 0, "使用前は0がクライアントへ配信される")
 
     assert(act(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "1枚目のマジックは使用できる")
-    const viewAfter = viewFor(s, "p1")
+    const viewAfter = viewFor(s, { kind: "player", pid: "p1" })
     assert(
         viewAfter.magicUsedThisTurn.p1 === 1,
         "使用回数がGameViewに反映される（旧実装ではGameViewに存在せずクライアントが判定できなかった）",

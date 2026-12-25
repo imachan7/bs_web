@@ -41,7 +41,7 @@ import {
     instHasColor,
     instHasCost, matchesFamilyFilter,
     spiritHasFamily,
-    spiritHasKeyword, type DirectAttackFilter, isEndStepLocked
+    spiritHasKeyword, type DirectAttackFilter, attackStepUnavailable
 } from "../../shared/rules"
 import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui/tooltip"
 import { extractEffectExcerptByHeading } from "../../shared/rules/effectSectionMatch"
@@ -57,6 +57,7 @@ import { syncEffectNotice, enqueueNotices, type NoticeInput } from "./ui/effectN
 import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
 import { renderOrderPick } from "./ui/orderPick"
+import { isSpectating, noteSpectatedView, renderSpectateButtons, sideWord, spectateStepText } from "./ui/spectate"
 export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
 import { burstEffectSection, effectInlineHtml } from "./effectText"
@@ -315,11 +316,11 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
         case "effect": return null // 解決中の効果の表示（ui/effectNotice.ts）で出す
         case "draw":
             // 自分のドローは手札の増加で分かるため表示しない。相手のドローのみ通知する
-            return ev.pid === you ? null : `🃏 相手が${ev.count}枚ドロー`
+            return ev.pid === you && !isSpectating() ? null : `🃏 ${sideWord(ev.pid === you, "あなた")}が${ev.count}枚ドロー`
         case "lifeDamage":
             return null // バナーは出さず、ライフ表示のシェイク演出のみ
         case "mill":
-            return `🗑 ${ev.pid === you ? "あなた" : "相手"}のデッキを${ev.cardIds.length}枚破棄`
+            return `🗑 ${sideWord(ev.pid === you, "あなた")}のデッキを${ev.cardIds.length}枚破棄`
         case "returnToHand":
             return `💨 ${ev.cardName} 手札へ戻る`
         case "returnToDeck":
@@ -595,7 +596,7 @@ function renderRevealPanel(view: GameView): void {
     panel.dataset.live = live && live.cardIds.length > 0 ? "1" : ""
     const head = document.createElement("div")
     head.className = "reveal-head"
-    head.textContent = `🔍 ${src.pid === view.you ? "あなた" : "相手"}のカードをオープン中`
+    head.textContent = `🔍 ${sideWord(src.pid === view.you, "あなた")}のカードをオープン中`
     const close = document.createElement("button")
     close.className = "reveal-close"
     close.textContent = "×"
@@ -697,7 +698,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 notices.push({
                     kind: "effect",
                     mine,
-                    title: `${mine ? "あなた" : "相手"}の ${ev.cardName}${ev.heading !== undefined ? ` ${ev.heading.slice(ev.heading.indexOf("『"))}` : "の効果"}${ev.trigger !== undefined ? ` ${ev.trigger}` : ""}`,
+                    title: `${sideWord(mine, "あなた")}の ${ev.cardName}${ev.heading !== undefined ? ` ${ev.heading.slice(ev.heading.indexOf("『"))}` : "の効果"}${ev.trigger !== undefined ? ` ${ev.trigger}` : ""}`,
                     body: "",
                     cardId: ev.cardId,
                     instanceId: ev.instanceId,
@@ -713,7 +714,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 notices.push({
                     kind: "utrigger",
                     mine,
-                    title: `${mine ? "あなた" : "相手"}の ${ev.ultimateName} のUトリガー（コスト${ev.ultimateCost}）${ev.guarded ? "：ガード" : ""}`,
+                    title: `${sideWord(mine, "あなた")}の ${ev.ultimateName} のUトリガー（コスト${ev.ultimateCost}）${ev.guarded ? "：ガード" : ""}`,
                     body: uTriggerNoticeBody(ev),
                     logAt: ev.logAt,
                 })
@@ -725,7 +726,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 kind: "magic",
                 mine,
                 // 「メイン」はステップ名バッジと重複するため見出しには付けない
-                title: `${mine ? "あなた" : "相手"}が ${ev.cardName} を${ev.timing === "triggerCounter" ? "【トリガーカウンター】で使用" : ev.timing === "flash" ? "使用（フラッシュ）" : "使用"}`,
+                title: `${sideWord(mine, "あなた")}が ${ev.cardName} を${ev.timing === "triggerCounter" ? "【トリガーカウンター】で使用" : ev.timing === "flash" ? "使用（フラッシュ）" : "使用"}`,
                 body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
                 icon: ev.timing === "triggerCounter" ? "flash" : ev.timing,
                 cardId: ev.cardId,
@@ -742,7 +743,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             notices.push({
                 kind: "burst",
                 mine,
-                title: `${mine ? "あなた" : "相手"}の ${ev.cardName} バースト発動`,
+                title: `${sideWord(mine, "あなた")}の ${ev.cardName} バースト発動`,
                 body: ev.cardId !== undefined ? burstEffectSection(master(ev.cardId).effect) : "",
                 icon: "burst",
                 cardId: ev.cardId,
@@ -756,7 +757,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             notices.push({
                 kind: "burst",
                 mine,
-                title: `${mine ? "あなた" : "相手"}の ${ev.cardName} の${label}効果を発揮`,
+                title: `${sideWord(mine, "あなた")}の ${ev.cardName} の${label}効果を発揮`,
                 body: magicEffectText(ev.cardId, ev.timing),
                 icon: ev.timing,
                 cardId: ev.cardId,
@@ -828,17 +829,19 @@ function shortEndTurnBlockedReason(reason: string): string {
 export function render(view: GameView, ui: UiState): void {
     // 支払いモード中はホバーの効果ツールチップを抑制する（上の effectTooltipSuppressed）
     suppressEffectTooltip(ui.paying !== null)
+    noteSpectatedView(view)
     const lifeDamagedPids = processNewEvents(view)
     show("lobby", false)
     show("game", true)
 
     const you = view.you
     const opp: PlayerId = you === "p1" ? "p2" : "p1"
+    const spectating = view.spectating === true
     const myTurn = view.turnPlayer === you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
     const isDefender = !!view.battle && !myTurn
     // フラッシュ中で自分が優先権を持つか
-    const hasPriority = view.priorityPlayer === you
+    const hasPriority = view.priorityPlayer === you && !spectating
     const inFlash = !!view.battle && view.isFlashTiming && hasPriority
     // 防御側の応答（ブロック・ライフ受け）が可能か：ブロック宣言はフラッシュタイミングの外
     // （フラッシュ①終了後）でのみ行える。優先権の有無は関係ない
@@ -858,7 +861,7 @@ export function render(view: GameView, ui: UiState): void {
     if (locks.length > 0) {
         $("end-step-lock").textContent = locks
             .map(l => {
-                const whose = l.pid === you ? "自分" : "相手"
+                const whose = sideWord(l.pid === you, "自分")
                 const what = l.locks.map(k => LOCK_LABELS[k] ?? k).join("・")
                 return `🔒 ${master(l.cardId).name}：${whose}のエンドステップ残り${l.remaining}回（${what}）`
             })
@@ -866,7 +869,7 @@ export function render(view: GameView, ui: UiState): void {
     }
 
     const turnInfo = $("turn-info")
-    turnInfo.textContent = `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
+    turnInfo.textContent = spectating ? `観戦中 ターン${view.turn}` : `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
     turnInfo.dataset.turn = myTurn ? "mine" : "opp"
     renderPhaseBar(view)
 
@@ -894,13 +897,13 @@ export function render(view: GameView, ui: UiState): void {
     // （出したままだと押し直して二重に入れてしまう。戻り道は「対象選択をやめる」）
     const payingForChoice = ui.paying?.forBraveKeep !== undefined || ui.paying?.forMeisai !== undefined
     const myPendingChoice =
-        view.pendingChoice && view.pendingChoice.pid === view.you && !payingForChoice ? view.pendingChoice : null
+        view.pendingChoice && view.pendingChoice.pid === view.you && !spectating && !payingForChoice ? view.pendingChoice : null
     const oppPendingChoice =
-        view.pendingChoice && view.pendingChoice.pid !== view.you ? view.pendingChoice : null
+        view.pendingChoice && (view.pendingChoice.pid !== view.you || spectating) ? view.pendingChoice : null
 
     // 「お互い、アタックステップは行えず」（ルナティックシール）。サーバーも同じ判定で弾く
     // 先攻1ターン目と第2メインステップにはアタックステップが無い
-    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && nextStep(view) === "attack")
+    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !attackStepUnavailable(view, view.you) && nextStep(view) === "attack")
     // ターン終了ボタンは「必ずアタック」で拒否される間も disabled で出したままにし、
     // サーバーからの理由（validateEndTurn の戻り値そのまま）を近くに一言出す（#926）。
     // title 属性だけにしない（スマホには hover が無い）。
@@ -1519,6 +1522,12 @@ export function render(view: GameView, ui: UiState): void {
         const name = cardId ? master(cardId).name : ""
         $("targeting-info").textContent =
             `${name ? `${name}：` : ""}対象にする${ui.targeting.side === "opponent" ? "相手" : "自分"}のスピリットを選んでください`
+    } else if (spectating) {
+        if (!pendingChoiceActive) {
+            const step = spectateStepText(view)
+            show("targeting-info", step !== null)
+            $("targeting-info").textContent = step ?? ""
+        }
     } else if (oppHasFlash) {
         show("targeting-info", true)
         $("targeting-info").textContent = "相手がフラッシュタイミングを検討中…"
@@ -1536,7 +1545,7 @@ export function render(view: GameView, ui: UiState): void {
     // フィールド
     saveSpiritScroll()
     renderField("opp-spirits", "opp-nexuses", view, ui, opp, false)
-    renderField("my-spirits", "my-nexuses", view, ui, you, true)
+    renderField("my-spirits", "my-nexuses", view, ui, you, !spectating)
     restoreLeavingSlots()
     layoutSpirits()
     revealBattlingSpirits([view.battle?.attackerInstanceId, view.battle?.blockerInstanceId])
@@ -1556,13 +1565,13 @@ export function render(view: GameView, ui: UiState): void {
     const oppTegamotoCount = view.players[opp].tegamoto?.length ?? 0
     $("btn-my-tegamoto").textContent = `手元(${myTegamotoCount})`
     show("btn-my-tegamoto", myTegamotoCount > 0)
-    $("btn-opp-tegamoto").textContent = `相手の手元(${oppTegamotoCount})`
+    $("btn-opp-tegamoto").textContent = `${sideWord(false, "")}の手元(${oppTegamotoCount})`
     show("btn-opp-tegamoto", oppTegamotoCount > 0)
 
     // 自分のトラッシュのEXシンボル枚数（《継召》の素材）。黄色バッジでボタン右下に、色ごとの内訳も並べる
     const myTrashExCount = view.players[you].trashCards.filter((id) => master(id).symbolEx === true).length
     const trashBtn = $("btn-toggle-trash")
-    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, you))
+    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0 || (!spectating && hasUsableTrashAccel(view, you)))
     const exBadge = trashBtn.querySelector<HTMLDivElement>(".count-badge.ex-badge")
     if (myTrashExCount > 0) {
         const badge = exBadge ?? document.createElement("div")
@@ -1597,6 +1606,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // バトル情報
     renderBattle(view)
+    renderSpectateButtons(view)
 
     // ログ（内容のヒューリスティックでクラスを付与し、視認性を上げる。サーバーの文字列自体は変更しない）
     // 内容が前回と同じなら作り直さない（コア移動のたびに全行を作り直すとちらつく。#1592）
@@ -1641,7 +1651,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // 勝敗
     if (view.winner) {
-        scheduleResultOverlay(view.winner === you ? "勝利" : "敗北")
+        scheduleResultOverlay(spectating ? `${view.players[view.winner].name}の勝利` : view.winner === you ? "勝利" : "敗北")
     } else {
         cancelResultOverlay()
         show("result-overlay", false)
@@ -1902,7 +1912,7 @@ function renderPendingChoiceBanner(
 
     const badge = document.createElement("span")
     badge.className = `choice-ctx-badge${isOpp ? " is-opp" : ""}`
-    badge.textContent = isOpp ? `相手処理中：${processLabel}` : `処理中：${processLabel}`
+    badge.textContent = isOpp ? `${isSpectating() ? `${view.players[choice.pid].name}が` : "相手"}処理中：${processLabel}` : `処理中：${processLabel}`
     head.appendChild(badge)
 
     if (card) {

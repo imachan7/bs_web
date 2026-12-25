@@ -182,8 +182,8 @@ for (const cfg of CFGS) {
     console.log(`=== ${N}: 相手の画面には counter が見えない ===`)
     {
         const { s } = setup(`${N}-view`, cfg, [H[0]!, H[1]!])
-        assert(viewFor(s, "p1").pendingChoice?.counter !== undefined, "持ち主には counter が見える")
-        const opp = viewFor(s, "p2").pendingChoice
+        assert(viewFor(s, { kind: "player", pid: "p1" }).pendingChoice?.counter !== undefined, "持ち主には counter が見える")
+        const opp = viewFor(s, { kind: "player", pid: "p2" }).pendingChoice
         assert(opp === null || opp.counter === undefined, "相手には counter が渡らない")
     }
 }

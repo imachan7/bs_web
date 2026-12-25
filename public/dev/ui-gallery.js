@@ -2550,6 +2550,152 @@ const SCENES = [
       c.notes.push("トラッシュ枚数印・召喚対象のみ召喚ボタン表示 OK")
     },
   },
+  // CB04 u03（FC4-2）：オープンした中から【チェンジ】を選び、コストを支払わずに使って入れ替える
+  {
+    id: "cb04OpenChange", name: "54a CB04-050 海賊レッシャー（オープンした【チェンジ】を使って入れ替える）", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 0, deck: ["SD42-CP09", "BS01-002", "CB04-003", GRIP, GRIP], hand: [],
+        field: { spirits: [{ cardId: "CB04-050", cores: 3 }, { cardId: "SD42-006", cores: 1, isRested: true }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 1 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-050"]', 1200)
+      await press(c.A, "発動する", 1200)
+      await waitSel(c.A, "#choice-options [data-card-index]")
+      if (c.A.querySelectorAll("#choice-options [data-card-index]").length !== 2) throw new Error("【チェンジ】の無いカードが選べてしまう")
+      await clickSel(c.A, '#choice-options [data-card-index="0"]', 1500)
+      const swap = '#my-spirits .card.targetable[data-card-id="SD42-006"]'
+      await waitSel(c.A, swap)
+      await clickSel(c.A, swap, 1500)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD42-CP09"]')
+      await waitSel(c.A, '#hand .card[data-card-id="SD42-006"]')
+      c.notes.push("オープン→【チェンジ】→入れ替え OK")
+    },
+  },
+  // CB04 u03（FC4-2）：アタック中のフラッシュで手札の【チェンジ】を使い、入れ替えずに召喚する
+  {
+    id: "cb04ChangeSummon", name: "54b CB04-X03 激情態（【チェンジ】の後、入れ替えずに召喚する）", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 3, hand: ["CB04-003", GRIP],
+        field: { spirits: [{ cardId: "CB04-X03", cores: 5 }, { cardId: "SD42-006", cores: 1, isRested: true }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: [], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-X03"]', 1200)
+      await press(c.B, "パス")
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-X03"]', 600)
+        ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
+      } else await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-X03"] .activate-badge', 300)
+      await waitSel(c.A, '#hand .card.targetable[data-card-id="CB04-003"]')
+      if (c.A.querySelectorAll("#hand .card.targetable").length !== 1) throw new Error("【チェンジ】の無い手札が選べてしまう")
+      await clickSel(c.A, '#hand .card.targetable[data-card-id="CB04-003"]', 1000)
+      // 本文の「アタックしている自分のスピリットを BP+2000」。候補が1体でも選ぶ画面が出たら押す
+      if ([...c.A.querySelectorAll("#my-spirits .card.targetable")].some(vis)) await clickSel(c.A, "#my-spirits .card.targetable", 900)
+      await find(c.A, "トラッシュに置く", "#choice-options button", 4000)
+      await press(c.A, "召喚する", 900)
+      for (let i = 0; i < 3 && ![...c.A.querySelectorAll('#my-spirits .card[data-card-id="CB04-003"]')].some(vis); i++) {
+        if (!(await pressOpt(c.A, "決定", 700))) await pressOpt(c.A, "召喚", 700)
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB04-003"]')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD42-006"]')
+      c.notes.push("【チェンジ】→召喚 OK（元のスピリットは残る）")
+    },
+  },
+  // CB04 u03（FC4-2）：破壊時に「【チェンジ】を使う」か「召喚する」かを選ぶ
+  {
+    id: "cb04TowerChoice", name: "54c CB04-069 風都タワー（破壊時の2択）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 3, hand: ["SD42-CP10", "CB04-003"],
+        field: { spirits: [{ cardId: "SD42-006", cores: 1, isRested: true }], nexuses: [{ cardId: "CB04-069", cores: 2 }] },
+      }),
+      opp: base({ field: { spirits: [{ cardId: "BSC19-011", cores: 1 }], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BSC19-011"]', 1500)
+      await find(c.A, "コストを支払わずに召喚する", "#choice-options button", 4000)
+      ;(await find(c.A, "支払わずに使用する", "#choice-options button")).click()
+      await sleep(900)
+      await waitSel(c.A, '#hand .card.targetable[data-card-id="SD42-CP10"]')
+      await clickSel(c.A, '#hand .card.targetable[data-card-id="SD42-CP10"]', 1500)
+      const swap = '#my-spirits .card.targetable[data-card-id="SD42-006"]'
+      await waitSel(c.A, swap)
+      await clickSel(c.A, swap, 1500)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD42-CP10"]')
+      c.notes.push("2択→【チェンジ】→入れ替え OK")
+    },
+  },
+  // CB04 u03（FC4-1）：スピリット状態のブレイヴを入れ替え先に選ぶ
+  {
+    id: "cb04BraveSwap", name: "54d CB04-060 リュウタロス（スピリット状態のブレイヴと入れ替える）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 6, hand: ["CB04-041"],
+        field: { spirits: [{ cardId: "CB04-060", cores: 1 }, { cardId: "CB04-064", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 1 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, '#hand .card[data-card-id="CB04-041"]', 500)
+      if (isMobile(c)) (await find(c.A, "チェンジ", "#card-dock-buttons button")).click()
+      await pressOpt(c.A, "決定", 1000)
+      const swap = '#my-spirits .card.targetable[data-card-id="CB04-060"]'
+      await waitSel(c.A, swap)
+      if (c.A.querySelectorAll("#my-spirits .card.targetable").length !== 1) throw new Error("別のカード名を指定したブレイヴが選べてしまう")
+      await clickSel(c.A, swap, 1500)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB04-041"]')
+      await waitSel(c.A, '#hand .card[data-card-id="CB04-060"]')
+      c.notes.push("ブレイヴとの入れ替え OK")
+    },
+  },
+  // CB04 u03（FC4-3）：ライフを減らしたスピリットに手札から《煌臨》するかの確認
+  {
+    id: "cb04LifeKourin", name: "54e CB04-009 ラビットラビット（ライフを減らした後の《煌臨》）", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 3, soulCore: "reserve", hand: ["CB04-009"],
+        field: { spirits: [{ cardId: "CB04-X01", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: [], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-X01"]', 1200)
+      await press(c.B, "パス")
+      await press(c.A, "パス")
+      await press(c.B, "ライフで受ける", 1200)
+      await find(c.A, "煌臨しない", "#choice-options button", 4000)
+      await press(c.A, "煌臨する", 1500)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB04-009"]')
+      c.notes.push("ライフ減少後の《煌臨》 OK")
+    },
+  },
+  // CB04-034：トラッシュから、リザーブのコアだけで払う召喚（場のコアは選べない・[ソウルコア]は要らない）
+  {
+    id: "trashReserveOnly", name: "53a トラッシュから召喚（リザーブだけで支払う）CB04-034 仮面ライダースカル", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        trashCards: ["CB04-034", "BS01-002"],
+        field: { spirits: [{ cardId: "BS01-005", cores: 4 }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(1, 0, 1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content .trash-summon-btn")
+      await clickSel(c.A, "#trash-content .trash-summon-btn", 500)
+      if (c.A.querySelectorAll("#my-spirits .card.payable, #my-spirits .card.targetable").length > 0) throw new Error("場のスピリットのコアが支払いに選べてしまう")
+      c.notes.push("トラッシュから：支払いの欄が開き、場のコアは選べない OK")
+    },
+  },
   // F8（BS31-088-2）：ソウルコア必須の支払いでソウルコアを外した状態（支払う／次へボタンが押せない）
   {
     id: "soulCorePayRequired", name: "21p ソウルコア必須の支払い（ソウルコアを外すと確定不可）",
@@ -4581,13 +4727,13 @@ const SCENES = [
     board: () => ({
       me: base({
         reserve: 6,
-        hand: ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
+        hand: ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
         field: { spirits: spirits(2, 0, 2), nexuses: [] },
       }),
       opp: base(),
     }),
     run: async (c) => {
-      const ids = ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
+      const ids = ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
       const W = c.A.defaultView
       // ヘッドレスでもホバーで本番の #effect-tooltip を組み立てさせる
       const origMatchMedia = W.matchMedia.bind(W)
@@ -4620,7 +4766,7 @@ const SCENES = [
       c.A.querySelector("#effect-tooltip")?.classList.add("hidden")
       c.A.body.appendChild(panel)
       await sleep(200)
-      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel"]
+      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel", "change", "change-cost", "kourin"]
       for (const k of kinds) {
         if (!panel.querySelector(`.kwb.kwb-${k}`)) throw new Error(`一覧に .kwb-${k} が出ていない`)
       }
@@ -4634,7 +4780,7 @@ const SCENES = [
           throw new Error(`札「${el.textContent.trim()}」が欄からはみ出している（札:${Math.round(er.left)}..${Math.round(er.right)} / 欄:${Math.round(br.left)}..${Math.round(br.right)}）`)
         }
       }
-      c.notes.push(`8種類すべての札（${kinds.join("・")}）表示・折り返し収まり OK`)
+      c.notes.push(`${kinds.length}種類すべての札（${kinds.join("・")}）表示・折り返し収まり OK`)
     },
   },
   // メインステップで神速封印の召喚を選べる（#1756）。方式の一覧から項目が出る
@@ -5945,6 +6091,10 @@ const SCENES = [
       await waitSel(c.A, "#opp-spirits .card.targetable", 3000)
       const prompt = (c.A.querySelector(".card-pick-ask")?.textContent || "").trim()
       if (!prompt.includes("残すカードを選んでください")) throw new Error(`残す4枚選択の案内が想定外: ${prompt}`)
+      // 手札2枚 → 手元1枚 → 盤面1体 の順に印を付け、決定まで進める
+      for (const zone of ["oppHandHidden", "oppHandHidden", "tegamoto", "field"]) await clickSel(c.A, `#choice-options .card-pick-card[data-pick-zone="${zone}"]:not(.is-picked)`, 400)
+      await clickSel(c.A, "#choice-options [data-pick-confirm]", 2500)
+      if ((c.A.querySelector(".card-pick-ask")?.textContent || "").includes("残すカードを選んで")) throw new Error("4枚選んでも選択が終わらない")
       c.notes.push(`残す4枚選択表示 OK: ${prompt}`)
     },
   },
@@ -6106,6 +6256,293 @@ const SCENES = [
       await pressOpt(c.A, "決定"); await pressOpt(c.A, "この支払いで確定"); await sleep(500)
       c.A.querySelector("#opp-spirits .card.targetable")?.click()
       await waitSel(c.A, "#card-pick-watch .card-pick-card")
+    },
+  },
+  // CB01 u03（FC1-1）：『煌臨時』手札の複数グループから各最大1枚を選んで見せる画面
+  {
+    id: "cb01RevealHandGroups",
+    name: "46a CB01-040 ウルトラマンオーブ エメリウムスラッガー（手札グループ公開選択）",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["CB01-040", "BS40-009", "BS40-009", "CB01-045", "CB01-004"],
+        field: {
+          spirits: [
+            { cardId: "CB01-033", cores: 2 },
+            { cardId: "CB01-004", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: "CB01-007", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card", 2000)
+      await waitSel(c.A, '#hand .card[data-card-id="CB01-040"].usable', 2500)
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="CB01-040"]')
+        await press(c.A, "煌臨")
+      } else {
+        await clickSel(c.A, '#hand .card[data-card-id="CB01-040"]')
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB01-033"].targetable', 2500)
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB01-033"].targetable', 2500)
+      await waitSel(c.A, '#hand .card[data-card-id="BS40-009"].targetable', 2500)
+      await clickSel(c.A, '#hand .card[data-card-id="BS40-009"].targetable', 2000)
+      await sleep(300)
+      const selected = c.A.querySelectorAll("#hand .card.choice-selected").length
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (selected !== 1) throw new Error(`セブン1枚が選択中のはず（実際: ${selected}）`)
+      if (targetables !== 2) throw new Error(`選択中セブン1枚＋未選択ゼロ1枚の計2枚が押せるはず（実際: ${targetables}）`)
+      c.notes.push(`FC1-1 手札グループ公開選択 OK（選択中:${selected} / 押せる候補:${targetables}）`)
+    },
+  },
+  // CB01-X04：個体ごとのデッキ横のコアの数（札は毒刃・煌臨元と同じ置き場所）
+  {
+    id: "selfDeckSideCores",
+    name: "48a CB01-X04 初代ウルトラマン（デッキの横のコアの残り）",
+    turn: "me",
+    phase: "main",
+    board: () => {
+      const row = [
+        { cardId: "CB01-X04", cores: 1, deckSideCores: 3 },
+        { cardId: "CB01-X04", cores: 3, deckSideCores: 1, isRested: true },
+        { cardId: FILL[0], cores: 2 },
+      ]
+      return { me: base({ field: { spirits: row, nexuses: [] } }), opp: base({ field: { spirits: row, nexuses: [] } }) }
+    },
+    run: async (c) => {
+      for (const side of ["my", "opp"]) {
+        await waitSel(c.A, `#${side}-spirits .card[data-card-id="CB01-X04"] .state-badge`)
+        const texts = [...c.A.querySelectorAll(`#${side}-spirits .card[data-card-id="CB01-X04"] .state-badge`)].map((b) => b.textContent)
+        if (texts.join() !== "デッキ横3,デッキ横1") throw new Error(`${side}：デッキ横のコアの札が想定外: ${texts.join()}`)
+      }
+      c.notes.push("デッキ横のコアの札 OK（自分・相手とも3個と1個）")
+    },
+  },
+  // CB02 u01（FC2-1a）：【進化】確認→手札の成熟期を選ぶ画面（【超進化】と同じ既存手札選択 UI）
+  {
+    id: "cb02Shinka",
+    name: "50a 【進化】CB02-001 アグモン（手札の成熟期を選ぶ画面）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: ["CB02-003", "CB02-004", GRIP],
+        field: { spirits: [{ cardId: "CB02-001", cores: 3 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await press(c.A, "アタックステップへ")
+      await find(c.A, "発動する", "#choice-options button", 3000)
+      ;(await find(c.A, "発動する", "#choice-options button")).click()
+      await waitSel(c.A, '#hand .card[data-card-id="CB02-003"].targetable', 3000)
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (targetables !== 2) throw new Error(`赤の成熟期2枚が対象になるはず（実際: ${targetables}枚）`)
+      c.notes.push(`【進化】手札選択 OK（候補${targetables}枚）`)
+    },
+  },
+  // CB02 u04（FC2-5b）：CB02-X06 エンジェウーモン（ライフのコアを離れる天霊へ配分して残す選択画面）
+  {
+    id: "cb02AngeLifeDistribute",
+    name: "51a 【天霊残し】CB02-X06 エンジェウーモン（ライフからコアを置く選択画面）",
+    turn: "opp",
+    phase: "main",
+    board: () => ({
+      me: base({
+        life: 5,
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "CB02-X06", cores: 1 },
+            { cardId: "CB02-041", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 8,
+        hand: ["CB02-X06", GRIP],
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="CB02-X06"]')
+      await press(c.B, "召喚")
+      await pressOpt(c.B, "召喚")
+      await waitSel(c.A, "#my-spirits .card.targetable", 4000)
+      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
+      if (targetables !== 2) throw new Error(`天霊2体が対象になるはず（実際: ${targetables}体）`)
+      await find(c.A, "置かない", "button", 3000)
+      c.notes.push(`【天霊残し】ライフ配分選択 OK（候補${targetables}体）`)
+    },
+  },
+  // CB02・CB03 u04（FC2-1c）：CB03-CP01 ズバモン（合体スピリットの【超進化】に追従合体する確認画面）
+  {
+    id: "cb03ZubamonFollow",
+    name: "51b 【超進化追従合体】CB03-CP01 ズバモン（合体確認画面）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: ["CB02-057", GRIP],
+        field: {
+          spirits: [{ cardId: "CB02-056", cores: 2, braves: ["CB03-CP01"] }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 2000)
+      ;(await find(c.A, "発動する", "#choice-options button", 3000)).click()
+      await press(c.A, "召喚")
+      await find(c.A, "合体させる", "#choice-options button", 3000)
+      await find(c.A, "合体させない", "#choice-options button", 3000)
+      c.notes.push("【超進化追従合体】合体確認画面 OK（合体させる / 合体させない）")
+    },
+  },
+  // BSC31 u06（F31-1）：場のスピリットから始める手札との入れ替え。相手アタックのフラッシュで起動し、手札候補2枚を選ぶ画面
+  {
+    id: "bsc31SwapWithHand",
+    name: "52b BSC31-036 ローリア・シープス（場から手札と入れ替える手札選択）",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: ["BSC28-040", "BSC28-041", GRIP],
+        field: {
+          spirits: [{ cardId: "BSC31-036", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: {
+          spirits: [{ cardId: FILL[1], cores: 2 }],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, `#my-spirits .card[data-card-id="${FILL[1]}"].clickable`, 1500)
+      await sleep(400)
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BSC31-036"]', 600)
+        ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
+      } else {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BSC31-036"] .activate-badge', 300)
+      }
+      await waitSel(c.A, "#hand .card.targetable", 3000)
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (targetables !== 2) throw new Error(`衣装のローリア2枚が対象になるはず（実際: ${targetables}枚）`)
+      c.notes.push(`場から手札と入れ替え OK（手札候補${targetables}枚）`)
+    },
+  },
+  // BSC31 u05（F31-9）：コスト3以下アタックの手札破棄選択（attackDiscardPick）
+  {
+    id: "bsc31AttackDiscard",
+    name: "52a BSC31-052 美しきダイビングスポット（アタック時手札破棄選択）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        hand: [GRIP, "SD06-001", "BS17-010"],
+        field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [{ cardId: "BSC31-052", cores: 0 }] },
+      }),
+    }),
+    run: async (c) => {
+      c.A.defaultView.confirm = () => true
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-002"]', 1200)
+      await waitSel(c.A, "#hand .card.targetable", 3000)
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (targetables !== 3) throw new Error(`破棄候補3枚が押せるはず（実際: ${targetables}枚）`)
+      c.notes.push(`アタック時手札破棄選択 OK（候補${targetables}枚）`)
+    },
+  },
+  // CB04-055：伏せたバーストを、条件を無視してアタック宣言の直後に発動する確認
+  {
+    id: "burstImmediate", name: "55a アタックしたとき、伏せたバーストをただちに発動 CB04-055 仮面ライダークローズチャージ", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, burst: "CB04-055", field: { spirits: [{ cardId: "CB04-011", cores: 1 }], nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(3, 0, 1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-011"].clickable', 800)
+      const go = await find(c.A, "発動する", "#choice-options button", 4000)
+      if ((c.B.body.textContent || "").includes("クローズチャージ")) throw new Error("相手の画面に伏せたカードの名前が出ている")
+      go.click()
+      // 召喚のコアを置く欄（スマホ・PC ともに「召喚」で決める）
+      ;(await find(c.A, "召喚", "button", 8000)).click()
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB04-055"]', 8000)
+      // 破壊の演出が終わるまで待つ
+      for (let t = 0; t < 6000 && c.A.querySelector("#opp-spirits .card"); t += 200) await sleep(200)
+      if (c.A.querySelector("#opp-spirits .card")) throw new Error("コスト6以下3体が破壊されていない")
+      c.notes.push("アタック宣言の直後に確認が出て、3体破壊・召喚まで進む OK")
+    },
+  },
+  // CB04-070：合体スピリットと一緒に離れるブレイヴを「残す／手元に置く／残さない」から選ぶ
+  {
+    id: "braveToTegamoto", name: "55b 離れるブレイヴを手元に置く CB04-070 デンライナー", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 4, field: { spirits: [{ cardId: "BS05-024", cores: 1, braves: ["CB04-063"] }], nexuses: [{ cardId: "CB04-070", cores: 1 }] } }),
+      opp: base({ field: { spirits: [{ cardId: "BS36-019", cores: 1 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      for (let i = 0; i < 12; i++) {
+        if ([...c.A.querySelectorAll("#choice-options button")].some((b) => vis(b) && b.textContent.includes("手元に置く"))) break
+        const blocker = c.B.querySelector("#my-spirits .card.clickable, #my-spirits .card.targetable")
+        if (blocker) { blocker.click(); await sleep(600) }
+        if (await pressOpt(c.B, "ブロック", 300)) continue
+        if (await pressOpt(c.A, "パス", 300)) continue
+        await pressOpt(c.B, "パス", 300)
+      }
+      const go = await find(c.A, "手元に置く", "#choice-options button", 4000)
+      await find(c.A, "残す", "#choice-options button")
+      await find(c.A, "残さない", "button")
+      if (isMobile(c) && go.getBoundingClientRect().height < 44) throw new Error("「手元に置く」が44px未満")
+      go.click()
+      await sleep(1000)
+      if (c.A.querySelector('#my-spirits .card[data-card-id="CB04-063"]')) throw new Error("ブレイヴがフィールドに残っている")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("「手元に置く」の後に別の欄が開いた")
+      c.notes.push("残す・手元に置く・残さない の3つから選べて、手元に置くとそのまま進む OK")
+    },
+  },
+  // CB04-071：ドローするかわりに2枚を見て1枚を手札に加える
+  {
+    id: "drawPeekTake", name: "55c ドローのかわりに2枚を見て1枚加える CB04-071 時の分岐点", turn: "opp", phase: "main",
+    board: () => ({
+      me: base({ hand: [GRIP], deck: ["BS05-024", "BS36-019", GRIP, GRIP], field: { spirits: spirits(1), nexuses: [{ cardId: "CB04-071", cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await press(c.B, "ターン終了", 600)
+      ;(await find(c.A, "発動する", "#choice-options button", 8000)).click()
+      await waitSel(c.A, "#choice-options [data-card-index]", 4000)
+      if (c.B.querySelector('[data-card-id="BS05-024"], [data-card-id="BS36-019"]')) throw new Error("相手の画面に見ているカードが出ている")
+      await clickSel(c.A, "#choice-options [data-card-index]", 800)
+      await waitSel(c.A, "#choice-options [data-card-index]", 4000)
+      await clickSel(c.A, "#choice-options [data-card-index]", 800)
+      for (let t = 0; t < 8000 && !c.A.querySelector('#hand .card[data-card-id="BS05-024"]'); t += 200) await sleep(200)
+      if (!c.A.querySelector('#hand .card[data-card-id="BS05-024"]')) throw new Error("選んだカードが手札に加わっていない")
+      c.notes.push("1枚を手札に、残り1枚をデッキの下へ置くところまで進む OK")
     },
   },
 ]
@@ -6439,6 +6876,160 @@ async function pressOneCard(f) {
   const after = pickRects(d)
   return Object.keys(before).filter((k) => !after[k] || ["left", "top", "width", "height"].some((x) => Math.abs(before[k][x] - after[k][x]) > 1)).map((k) => `押すと「${k}」が動く`)
 }
+// ---- 観戦（docs/design/SPECTATE.md） ----
+// 「観戦 N人」の表示が出る前後で、盤面・手札・ほかの部品が動いていないことと、設計書の「不合格の条件」に当たらないことを確かめる
+const SPECTATE_FIXED = ["#status-bar", "#phase-bar", "#turn-info", "#opp-info .player-name", "#opp-info .hand-count", "#opp-spirits", "#opp-nexuses", "#opp-burst", "#center-info-area", "#my-spirits", "#my-nexuses", "#my-burst", "#my-info", "#hand", "#hand .card", "#opp-spirits .card", "#my-spirits .card", "#action-buttons-container",
+  ...["life", "reserve", "deck", "trash"].flatMap((k) => [`#mat-${k}-opp`, `#mat-${k}-self`])]
+const SPECTATE_AVOID = ["#hand .card", "#action-buttons > :not(.hidden)", "#choice-options:not(.hidden)", ".pay-sheet", "#reveal-panel", "#mill-panel", "#effect-notice-stack .notice-card", "#event-layer > *", "#center-info-area > :not(.hidden)", "#phase-bar", "#turn-info", "#opp-info > span", "#opp-nexuses", "#opp-spirits", "#card-dock:not(.hidden)",
+  ...["life", "reserve", "deck", "trash", "tegamoto"].map((k) => `#mat-${k}-opp.mat-box`)]
+const rectsOf = (d) => SPECTATE_FIXED.map((sel) => [sel, [...d.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, sel.startsWith("#opp-info") ? 0 : r.width, r.height].map(Math.round).join(","))])
+async function spectatorJoins(c) {
+  const before = rectsOf(c.A)
+  await c.watch()
+  await sleep(400)
+  const after = rectsOf(c.A)
+  const errors = before.flatMap(([sel, list], i) => list.join("|") === after[i][1].join("|") ? [] : [`${sel} が動いた ${list.join("|")} → ${after[i][1].join("|")}`])
+  return [...errors, ...checkSpectatorsBadge(c)]
+}
+function checkSpectatorsBadge(c) {
+  const el = c.A.querySelector("#spectators-badge"), w = c.A.defaultView
+  if (!el) return ["「観戦 N人」が出ていない"]
+  const hidden = w.getComputedStyle(el).visibility === "hidden"
+  const r = el.getBoundingClientRect(), errors = []
+  c.notes.push(`観戦の表示: ${hidden ? "引っ込んでいる" : "出ている"}「${[...el.children].map((s) => s.textContent).join("・")}」 [${[r.left, r.top, r.right, r.bottom].map(Math.round).join(",")}]`)
+  if (hidden) return errors
+  for (const sel of SPECTATE_AVOID) for (const o of c.A.querySelectorAll(sel)) {
+    const cs = w.getComputedStyle(o)
+    if (cs.visibility === "hidden" || cs.opacity === "0") continue
+    const q = o.getBoundingClientRect()
+    const ox = Math.min(r.right, q.right) - Math.max(r.left, q.left), oy = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)
+    if (q.width > 0 && ox > 0.5 && oy > 0.5) errors.push(`観戦の表示が ${sel} と重なる（${Math.round(ox)}x${Math.round(oy)}px）`)
+  }
+  if (r.left < 0 || r.top < 0 || r.right > c.w || r.bottom > c.h) errors.push("観戦の表示が画面の外")
+  // scrollHeight は押せる高さを広げる ::before まで数えるので、文字の箱で見る
+  for (const s of el.children) {
+    const q = s.getBoundingClientRect()
+    if (q.left < r.left || q.right > r.right || q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5) errors.push(`観戦の表示の文字「${s.textContent}」が枠からはみ出す`)
+  }
+  for (const s of c.A.querySelectorAll("#opp-info > .player-name, #opp-info > .hand-count")) if (s.scrollWidth > s.clientWidth) errors.push(`情報の行の文字が切れる: ${s.textContent}`)
+  // スマホの押せる高さ（見た目より広い）。上下に44px取れているか
+  if (isMobile(c)) {
+    const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2
+    if (c.A.elementFromPoint(x, y - 21.5) !== el || c.A.elementFromPoint(x, y + 21.5) !== el) errors.push("観戦の表示の押せる高さが44pxに足りない")
+  }
+  return errors
+}
+const mustBeClean = (errors) => { if (errors.length > 0) throw new Error([...new Set(errors)].slice(0, 6).join(" / ")) }
+// 観戦の画面に「あなた」「相手」が1つも出ていないこと
+function checkNoSides(d) {
+  const seen = [...d.querySelectorAll("#game *, #event-layer *, #effect-notice-stack *, .pc-vfx-layer *")].filter((e) => e.children.length === 0 && vis(e) && /あなた|相手|自分/.test(e.textContent || "")).map((e) => e.textContent.trim().slice(0, 20))
+  if (seen.length > 0) throw new Error(`観戦中に「あなた・相手・自分」が出ている: ${seen.join(" / ")}`)
+}
+const spectateBoard = () => ({ me: base({ reserve: 4, field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base({ reserve: 3, field: { spirits: spirits(4), nexuses: [] } }) })
+const askScene = (id, name, from, extra = {}) => ({
+  id, name: `42c 手札を見せるか聞く：${name}`, spectate: "listed", turn: from.turn, phase: from.phase, board: from.board,
+  run: async (c) => { await from.run(c); await sleep(600); mustBeClean(await spectatorJoins(c)); await extra.after?.(c) },
+})
+const sceneOf = (id) => SCENES.find((s) => s.id === id)
+SCENES.push(
+  {
+    id: "spectateLobby", name: "42a ロビーの一覧（公開ルームと観戦できる卓）", spectate: "listed", board: spectateBoard,
+    run: async (c) => {
+      await fetch("/api/match/wait", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pool: `pub:${Math.random().toString(36).slice(2, 12)}`, deck: "sd01_blazing", host: { name: "ミナ" } }) })
+      await c.watch({ show: true, enter: false })
+      const list = c.W.querySelector("#lobby-rooms")
+      if (![...list.querySelectorAll("li")].some((li) => /アキラ 対 ユウキ|ユウキ 対 アキラ/.test(li.textContent) && li.textContent.includes("ターン 3"))) throw new Error("対戦中の卓が出ていない: " + list.textContent)
+      if (isMobile(c)) for (const b of list.querySelectorAll("button")) if (b.getBoundingClientRect().height < 44) throw new Error("一覧のボタンが44pxより低い")
+      list.scrollIntoView({ block: "center" })
+    },
+  },
+  {
+    id: "spectateOffer", name: "42a2 対戦中の合言葉を入れたとき（観戦の案内）", spectate: "passphrase", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true, enter: false, passphrase: true })
+      if ([...c.W.querySelectorAll("#lobby-rooms li")].some((li) => li.textContent.includes("観戦する"))) throw new Error("合言葉の卓が一覧に出ている")
+      const offer = c.W.querySelector("#spectate-offer")
+      if (isMobile(c) && offer.querySelector("button").getBoundingClientRect().height < 44) throw new Error("案内のボタンが44pxより低い")
+      offer.scrollIntoView({ block: "center" })
+    },
+  },
+  {
+    id: "spectateBoard", name: "42b 観戦中の盤面（両方とも裏向き・アタックステップ）", spectate: "listed", turn: "opp", phase: "attack", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true })
+      if (c.W.querySelectorAll("#hand .hand-back").length !== 5) throw new Error("裏向きの手札が5枚でない")
+      checkNoSides(c.W)
+    },
+  },
+  {
+    id: "spectateBattle", name: "42b2 観戦中のバトル（アタック宣言・フラッシュ）", spectate: "listed", turn: "opp", phase: "attack", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true })
+      await clickSel(c.B, "#my-spirits .card.clickable", 900)
+      checkNoSides(c.W)
+      await sleep(2500)
+      checkNoSides(c.W)
+    },
+  },
+  {
+    id: "spectateChoice", name: "42b3 観戦中の選択待ち（召喚時効果の対象選択）", spectate: "listed", board: () => sceneOf("target2").board(),
+    run: async (c) => {
+      await c.watch({ show: true })
+      await sceneOf("target2").run(c)
+      await sleep(1200)
+      checkNoSides(c.W)
+      if (c.W.querySelector(".targetable, .clickable")) throw new Error("観戦中に押せる印が出ている")
+    },
+  },
+  {
+    id: "spectateResult", name: "42b4 観戦中の決着", spectate: "listed", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true })
+      c.A.defaultView.confirm = () => true
+      c.A.querySelector("#btn-surrender").click()
+      // 結果の画面は position: fixed で vis() が使えない
+      for (let t = 0; t < 9000 && c.W.querySelector("#result-overlay").classList.contains("hidden"); t += 200) await sleep(200)
+      if (c.W.querySelector("#result-message").textContent !== "ユウキの勝利") throw new Error("決着の文: " + c.W.querySelector("#result-message").textContent)
+    },
+  },
+  askScene("spectateAsk", "何もしていないとき", { board: spectateBoard, run: async () => {} }),
+  askScene("spectateAskOpen", "押して開いたところ", { board: spectateBoard, run: async () => {} }, {
+    after: async (c) => {
+      c.A.querySelector("#spectators-badge").click()
+      await sleep(300)
+      const menu = c.A.querySelector("#spectators-menu"), m = menu.getBoundingClientRect(), b = c.A.querySelector("#spectators-badge").getBoundingClientRect()
+      if (menu.classList.contains("hidden") || m.top < b.bottom || m.top > b.bottom + 12) throw new Error("表示の真下に開いていない")
+      if (m.left < 0 || m.right > c.w) throw new Error("開いた欄が画面の外")
+      for (const x of menu.querySelectorAll("button")) if (x.getBoundingClientRect().height < 44) throw new Error("答えのボタンが44pxより低い")
+    },
+  }),
+  askScene("spectateAskAnswered", "答えたあと", { board: spectateBoard, run: async () => {} }, {
+    after: async (c) => {
+      c.A.querySelector("#spectators-badge").click(); await sleep(200)
+      await clickSel(c.A, "#btn-hide-hand")
+      if (!c.A.querySelector("#spectators-menu").classList.contains("hidden")) throw new Error("答えても閉じない")
+      if (!c.A.querySelector("#spectators-badge").textContent.includes("見せていない")) throw new Error("答えが表示に出ていない")
+      mustBeClean(checkSpectatorsBadge(c))
+    },
+  }),
+  ...[["Pay", "lv", "支払いの欄"], ["Choice", "declineLabels", "選択肢"], ["Target", "target2", "対象の選択と効果の通知"], ["Reveal", "lampOpen", "オープンの欄"], ["OppReveal", "oppOpen", "相手のオープンの欄"], ["Attack", "oppAtk", "相手のアタック"]]
+    .map(([id, from, name]) => askScene(`spectateAsk${id}`, name, sceneOf(from))),
+  {
+    id: "spectateOneHand", name: "42d 片方だけ見せている盤面", spectate: "listed", turn: "opp", phase: "attack", board: spectateBoard,
+    run: async (c) => {
+      await c.watch({ show: true })
+      c.A.querySelector("#spectators-badge").click(); await sleep(200)
+      await clickSel(c.A, "#btn-show-hand", 900)
+      // A が下側でなければ入れ替えて、見せているほうを下に出す
+      if (c.W.querySelector("#my-info .player-name").textContent !== "アキラ") await press(c.W, "上下を入替", 900)
+      if (c.W.querySelectorAll("#hand .card[data-card-id]").length === 0) throw new Error("見せている手札が出ていない")
+      await press(c.W, "上下を入替", 900)
+      if (c.W.querySelector("#my-info .player-name").textContent !== "ユウキ" || c.W.querySelectorAll("#hand .hand-back").length !== 5 || c.W.querySelector("#hand [data-card-id]")) throw new Error("入れ替えたあと、見せていないほうの手札が裏向きになっていない")
+      await press(c.W, "上下を入替", 900)
+      checkNoSides(c.W)
+    },
+  },
+)
 
 // ---- 1 場面×大きさを作る ----
 const post = (roomId, board) =>
@@ -6450,11 +7041,17 @@ function mkFrame(w, h, left) {
   if (left !== undefined) f.style.cssText = `position:fixed;left:${left}px;top:0;`
   return f
 }
-async function join(frame, room) {
+// name を渡すと、ランダムマッチで名前つきで入る（合言葉の部屋は観戦の一覧に出ないため、観戦の場面で使う）
+async function join(frame, room, name) {
   // 初期化（カード取得→入室ボタンの配線）が終わるまで待つ。固定の待ち時間だと
   // 重いときに押しても反応せず「対戦が始まらない」になった（#1717）
   for (let t = 0; t < 60000 && !frame.contentWindow.__bsReady; t += 300) await sleep(300)
   const d = frame.contentDocument
+  if (name) {
+    d.querySelector("#name-input").value = name
+    d.querySelector("#random-match-btn").click()
+    return
+  }
   d.querySelector("#room-input").value = room
   d.querySelector("#join-btn").click()
 }
@@ -6866,21 +7463,22 @@ async function build(scene, size, cell, head) {
 }
 async function buildInner(scene, size, cell, head) {
   const log = (s, ok) => { head.textContent = `${scene.name} / ${size.name}：${s}`; head.className = "hd " + (ok === undefined ? "" : ok ? "ok" : "ng") }
-  let B, watch
+  let B, W, watch
   try {
     log("準備中")
     localStorage.removeItem("bs_player_ref")
+    if (scene.spectate) localStorage.removeItem("bs.showHandToSpectators") // 前の場面の答えを覚えていると聞かない
     const A = mkFrame(size.w, size.h)
     A.style.transform = `scale(${size.s})`
     cell.appendChild(A)
     await sleep(2500)
     const room = "g" + Math.random().toString(36).slice(2, 8)
-    await join(A, room); await sleep(1500)
+    await join(A, room, scene.spectate === "listed" && "アキラ"); await sleep(1500)
     localStorage.removeItem("bs_player_ref")
     B = mkFrame(375, 667, -3000)
     document.body.appendChild(B)
     await sleep(2500)
-    await join(B, room); await sleep(3000)
+    await join(B, room, scene.spectate === "listed" && "ユウキ"); await sleep(3000)
     // 2人そろって対戦が始まるまで待つ（重いときは ROOM が入るのが遅れ、盤面の差し替えが「roomId を指定してください」で落ちた）
     for (let t = 0; t < 15000 && !A.contentWindow.ROOM; t += 300) await sleep(300)
     const roomId = A.contentWindow.ROOM
@@ -6904,6 +7502,25 @@ async function buildInner(scene, size, cell, head) {
         if (b.opp) players[p.opp] = b.opp
         const res = await post(roomId, { turn: opts.turn ?? 3, turnPlayer: (opts.turnPlayer || scene.turn || "me") === "me" ? p.me : p.opp, phase: opts.phase || scene.phase || "main", players })
         if (!res.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(res))
+      },
+      // 観戦者を1人足す（docs/design/SPECTATE.md）。show なら撮るのを観戦者の画面に替える。enter: false ならロビーで止める
+      watch: async ({ show = false, enter = true, passphrase = false } = {}) => {
+        localStorage.removeItem("bs_player_ref") // 対戦者と同じ端末だと観戦を断られる
+        localStorage.removeItem("bs_in_match")
+        W = mkFrame(size.w, size.h, show ? undefined : -3000)
+        if (show) {
+          A.style.cssText = "position:fixed;left:-3000px;top:0;"
+          W.style.transform = `scale(${size.s})`
+        }
+        ;(show ? cell : document.body).appendChild(W)
+        for (let t = 0; t < 60000 && !W.contentWindow.__bsReady; t += 300) await sleep(300)
+        c.W = W.contentDocument
+        if (passphrase) await join(W, room)
+        const btn = await find(c.W, "観戦する", passphrase ? "#spectate-offer button" : "#lobby-rooms button", 8000)
+        if (!enter) return
+        btn.click()
+        await waitSel(c.W, "#game.spectating", 8000)
+        await sleep(1500)
       },
     }
     if (scene.motion) {
@@ -6931,8 +7548,9 @@ async function buildInner(scene, size, cell, head) {
     const motion = scene.expectNoStateVfx
       ? rawMotion.filter((m) => !/^演出なし: (?:自分の|相手の).*(コア|Lv|BP)/.test(m))
       : rawMotion
-    const found = [...audit(A), ...auditCardPick(A), ...pressed, ...motion]
-    c.notes.push(...auditControlWidth(A))
+    const shown = W && W.parentElement === cell ? W : A
+    const found = [...(shown.contentDocument.getElementById("game").classList.contains("hidden") ? [] : audit(shown)), ...auditCardPick(shown), ...pressed, ...motion]
+    c.notes.push(...auditControlWidth(shown))
     head.dataset.issues = JSON.stringify(found)
     head.dataset.motion = JSON.stringify(motion)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }
@@ -6943,6 +7561,7 @@ async function buildInner(scene, size, cell, head) {
     head.dataset.issues = JSON.stringify(["止まった：" + e.message])
     log("止まった：" + e.message, false)
   } finally {
+    if (W && W.parentElement !== cell && !location.search.includes("scene=")) W.remove()
     if (B && !location.search.includes("scene=")) B.remove() // 1枚撮りでは相手役を残す（消すと「相手の接続が切れました」が写る）
   }
 }

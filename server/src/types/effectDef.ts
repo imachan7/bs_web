@@ -202,6 +202,14 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "swapWithHand" // 場のこのスピリットを、自分の手札の pick に合うカード1枚と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。F31-1・BSC31-002等）。判定は shared/rules/handSwap.ts の swapWithHandCheck 1か所（画面・サーバー・AI共通）、入れ替え本体は logic/handSwap.ts の swapCardWithFieldSpirit 共用
+          levels: number[]
+          phaseTurn: { phase: "attack"; turn: "own" | "both" }
+          pick: CardPick
+          then?: EffectAction // 入れ替えが成立した直後に解決する追加効果（005のバウンス・007の破壊）。省略＝追加効果なし
+      }
+    | {
+          id: string
           kind: "kourin" // 《煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
           soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
@@ -212,6 +220,7 @@ export type EffectDef =
               | { phase: "main"; turn: "own"; timing: "main" } // timing はフラッシュ／ステップ開始時（BS43-010）／メイン（P17-06）。phase:"any"＝ステップを問わない（『自分のターン』BS43-X01）。省略しない（#2007 u08）
           soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
           alsoFromTegamoto?: true // 手元からでも《煌臨》できる（F-R6。BS42-013-2）
+          requireSummonCondition?: true // 【召喚/煌臨条件】：カードの summonCondition を《煌臨》の条件にも使う。召喚条件を無視する効果は煌臨には効かない（CB04-XX01）
       }
     | {
           id: string
@@ -244,6 +253,20 @@ export type EffectDef =
           kind: "soutenCombine" // 【装填】：スピリット状態のこのブレイヴに《煌臨》したとき、煌臨元カードになったこのブレイヴを、重ねたスピリットに合体できる（任意・合体条件要。Q1111〜Q1118。KOURIN.md §7.3）。スピリット状態のこのブレイヴに重ねる許可は kourinOntoGrant（onto:"self"）で別に書く
           keyword?: Keyword // 【装填】のラベル
           levels: number[] | null
+      }
+    | {
+          id: string
+          kind: "gainTrashTriggers" // 自分のトラッシュの pick に合うカードが持つ『〜時』（trigger）効果すべてを、この個体が得る。得た効果はこの個体の効果（色・種別・Lv はこの個体）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pick: CardPick
+          trigger: "onAttack"
+      }
+    | {
+          id: string
+          kind: "initSelfDeckSideCores" // 召喚するとき、ボイドからコア count 個をこの個体のデッキの横（CardInstance.deckSideCores）に置く。召喚の一部なので、効果の無効・Lv では止まらない
+          levels: null
+          count: number
       }
     | {
           id: string

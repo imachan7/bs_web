@@ -1,8 +1,9 @@
 // reviveOnDestroy のコスト支払い・可否判定のうち、revive.ts と bounceStayChoice.ts で共用するもの・
 // 今回追加した複数枚手札破棄（handDiscardMany）の本体
-import { canDiscardHand, instColors } from "../../../shared/rules"
-import type { CardInstance, GameState, PlayerId } from "../type"
+import { canDiscardHand, instColors, isOnFieldAnyZone } from "../../../shared/rules"
+import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
+import { resolveAction } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { queueHandReduced } from "./fieldEventTriggers"
@@ -95,4 +96,17 @@ export function applyHandDiscardMany(
     log(state, `${player.name}は手札の${discarded.map((id) => getCard(id).name).join("・")}を破棄した。`)
     queueHandReduced(state, ownerPid, discarded.length)
     return { status: "done" }
+}
+
+// reviveOnDestroy の then 解決。thenOnlyIfSourceOnField が true のときは発生源がまだフィールドに残っている場合のみ実行する（BSC31-045 / Q12200）
+export function runReviveThen(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }> | undefined,
+    sourceInstanceId: string | undefined,
+): void {
+    if (!effect?.then) return
+    if (effect.thenOnlyIfSourceOnField && (!sourceInstanceId || !isOnFieldAnyZone(state.players[ownerPid], sourceInstanceId))) return
+    resolveAction(state, ownerPid, inst, effect.then)
 }

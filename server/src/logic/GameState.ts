@@ -2,6 +2,7 @@
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
+import { keepSlotOnChoice, keepSlotOnFrame } from "./magic/slot"
 import { isGrantedEffectStillActive } from "./keywords/souha"
 import { currentRecordScope } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
@@ -29,6 +30,7 @@ import type {
     PlayerView,
     ResumeFrame,
     TriggerRecollect,
+    Viewer,
 } from "../type"
 import {
     DECK_MIN_SIZE,
@@ -346,7 +348,8 @@ export function suspend(state: GameState, choice: PendingChoice): void {
     const withScope = state.recordScope !== undefined && withBurst.recordScope === undefined ? { ...withBurst, recordScope: state.recordScope } : withBurst
     const withLeave: PendingChoice = state.waitingEvent !== undefined && withScope.waitingEvent === undefined ? { ...withScope, waitingEvent: state.waitingEvent } : withScope
     const withEffect: PendingChoice = src?.effectId !== undefined && withLeave.effectId === undefined ? { ...withLeave, effectId: src.effectId } : withLeave
-    state.pendingChoice = state.flashEffect && withEffect.flashEffect === undefined ? { ...withEffect, flashEffect: true } : withEffect
+    const withSlot = keepSlotOnChoice(state, withEffect)
+    state.pendingChoice = state.flashEffect && withSlot.flashEffect === undefined ? { ...withSlot, flashEffect: true } : withSlot
     // 新しい中断の始まり。ここから積まれるフレームは、既にスタックにある古いフレームより前に入る
     state.resumeInsertAt = 0
     if (DEBUG_CHECKS) suspendFingerprint = boardFingerprint(state)
@@ -423,7 +426,8 @@ export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFr
     const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
     const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
     const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
-    return g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
+    const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
+    return keepSlotOnFrame(state, g)
 }
 
 // 同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
@@ -440,6 +444,7 @@ export function pushSameEffectContinuation(
 // トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
 // すでに別の選択待ちが立っているときは、その後に確認が来るよう再開スタックへ積む
 export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: string, onceEffectId?: string): void {
+    if (onceEffectId !== undefined && isOnceNameUsed(state, pid, cardId, onceEffectId)) return
     if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) return // 発揮されないので確認も出さない
     const base = { type: "trashReturnToHandInternal", cardId, ...(onceEffectId !== undefined ? { onceEffectId } : {}) } as const
     if (!state.interactiveTargets) {
@@ -878,6 +883,8 @@ export function clearBattle(state: GameState): void {
 export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined): string | null {
     // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
     if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) return "効果によりドローできない"
+    // F31-5（BSC31-024-1）：効果ドローだけ禁止。通常ドロー（fromDrawStep）は通す
+    if (!fromDrawStep && timedPlayerRules(state, pid).some((r) => r.type === "noEffectDraw")) return "効果によりドローできない"
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) return "効果によりメインステップにドローできない"
     if (fromDrawStep) return handGainDenial(state, { pid, from: "deck", cause: "rule" })
@@ -1185,7 +1192,18 @@ export function burstRevealedOf(state: GameState, pid: PlayerId): boolean {
     )
 }
 
-function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState, burstRevealed: boolean): PlayerView {
+function fieldView(player: PlayerState, hideOwn: boolean): PlayerView["field"] {
+    return {
+        spirits: player.field.spirits.map((s) => forView(s, hideOwn)),
+        ultimates: player.field.ultimates.map((s) => forView(s, hideOwn)),
+        nexuses: player.field.nexuses.map((s) => forView(s, hideOwn)),
+        combinedBraves: player.field.combinedBraves.map((s) => forView(s, hideOwn)),
+        magics: player.field.magics.map((s) => forView(s, hideOwn)),
+    }
+}
+
+// 誰に送ってもよい欄だけ。本人にだけ返す欄は ownPlayerFields に足す（観戦者・相手への隠し忘れを防ぐ。docs/design/SPECTATE.md）
+function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerView {
     const faceUp = deckFaceUpEntries(player)
     const deckTopFaceUpCardId = faceUp[0]?.index === 0 ? faceUp[0].cardId : undefined
     return {
@@ -1198,23 +1216,17 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         deckCount: player.deck.length,
         ...(deckTopFaceUpCardId !== undefined ? { deckTopFaceUpCardId } : {}),
         ...(faceUp.length > 0 ? { deckFaceUpCards: faceUp } : {}),
-        hand: isSelf ? [...player.hand] : null,
+        hand: null,
         handCount: player.hand.length,
         trashCards: [...player.trashCards],
         excludedCards: [...player.excludedCards],
         tegamoto: [...player.tegamoto],
-        field: {
-            spirits: player.field.spirits.map((s) => forView(s, !isSelf)),
-            ultimates: player.field.ultimates.map((s) => forView(s, !isSelf)),
-            nexuses: player.field.nexuses.map((s) => forView(s, !isSelf)),
-            combinedBraves: player.field.combinedBraves.map((s) => forView(s, !isSelf)),
-            magics: player.field.magics.map((s) => forView(s, !isSelf)),
-        },
+        field: fieldView(player, true),
         turnVirtualInstances: player.turnVirtualInstances.map((s) => ({ ...s })),
         battleVirtualInstances: player.battleVirtualInstances.map((s) => ({ ...s })),
         gameVirtualInstances: player.gameVirtualInstances.map((s) => ({ ...s })),
-        // バーストの内容は自分にだけ見せる（相手は常にnull＝伏せている）。セット済みか否かは公開情報
-        burst: isSelf || burstRevealed ? player.burst : null,
+        // セット済みか否かは公開情報。中身は、発動を宣言するまで持ち主にだけ返す
+        burst: burstRevealed ? player.burst : null,
         burstSet: player.burstSet,
         burstRevealed,
         ...(player.onceByNameUsed ? { onceByNameUsed: player.onceByNameUsed } : {}),
@@ -1224,22 +1236,36 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         burstSetThisTurn: player.burstSetThisTurn,
         // ソウルコアの居場所は公開情報（盤上で区別できる形で置かれる）
         soulCore: player.soulCore,
-        ...(isSelf && player.tempHandKeywordGrants
-            ? { tempHandKeywordGrants: [...player.tempHandKeywordGrants] }
-            : {}),
-        // 「手札を破棄して効果を受けない」の方針は自分にだけ返す（UIのトグルの現在値）
-        ...(isSelf && player.payToNegate !== undefined ? { payToNegate: player.payToNegate } : {}),
-        ...(isSelf && player.peekedOpponentBurstCardId !== undefined && opponent.burst === player.peekedOpponentBurstCardId
+    }
+}
+
+// PlayerView のうち、本人にだけ返す欄
+function ownPlayerFields(player: PlayerState, opponent: PlayerState): Partial<PlayerView> {
+    return {
+        hand: [...player.hand],
+        field: fieldView(player, false),
+        burst: player.burst,
+        ...(player.tempHandKeywordGrants ? { tempHandKeywordGrants: [...player.tempHandKeywordGrants] } : {}),
+        // 「手札を破棄して効果を受けない」の方針（UIのトグルの現在値）
+        ...(player.payToNegate !== undefined ? { payToNegate: player.payToNegate } : {}),
+        ...(player.peekedOpponentBurstCardId !== undefined && opponent.burst === player.peekedOpponentBurstCardId
             ? { peekedOpponentBurstCardId: player.peekedOpponentBurstCardId }
             : {}),
-        ...(isSelf && player.peekedOpponentDeckTop?.deckLength === opponent.deck.length && opponent.deck[0] === player.peekedOpponentDeckTop.cardId
+        ...(player.peekedOpponentDeckTop?.deckLength === opponent.deck.length && opponent.deck[0] === player.peekedOpponentDeckTop.cardId
             ? { peekedOpponentDeckTopCardId: player.peekedOpponentDeckTop.cardId }
             : {}),
-        // 「相手の手札の内容を見た」記録は持ち主にだけ返す（BS09-039探偵ペンタン）
-        ...(isSelf && player.peekedOpponentCardIds !== undefined
-            ? { peekedOpponentCardIds: player.peekedOpponentCardIds }
-            : {}),
+        // 「相手の手札の内容を見た」記録（BS09-039探偵ペンタン）
+        ...(player.peekedOpponentCardIds !== undefined ? { peekedOpponentCardIds: player.peekedOpponentCardIds } : {}),
     }
+}
+
+function playerViewFor(state: GameState, pid: PlayerId, viewer: Viewer): PlayerView {
+    const player = state.players[pid]
+    const view = publicPlayerView(player, burstRevealedOf(state, pid))
+    if (viewer.kind === "player") {
+        return viewer.pid === pid ? { ...view, ...ownPlayerFields(player, state.players[pid === "p1" ? "p2" : "p1"]) } : view
+    }
+    return viewer.shownHands.includes(pid) ? { ...view, hand: [...player.hand] } : view
 }
 
 // 発生源のカードが公開の場所（場・トラッシュ・手元・除外・公開ゾーン・表向きのバースト・使用中のマジック等）にあるか。
@@ -1291,9 +1317,10 @@ function isHiddenOriginChoice(pc: PendingChoice): boolean {
     )
 }
 
-// 相手視点での pendingChoice 生成（allowlist 方式）：画面が相手の選択待ちで読む欄だけを列挙して返す。
+// 選ぶ本人以外（相手・観戦者）への pendingChoice 生成（allowlist 方式）：画面が他人の選択待ちで読む欄だけを列挙して返す。
+// who は案内文の主語（対戦相手には「相手」、観戦者には選んでいる人の名前）。
 // 発生源（sourceCardId）は公開の場所にあるときだけ送り、action や非公開の欄は一切送らない
-function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice): OpponentPendingChoice {
+function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice, who: string): OpponentPendingChoice {
     const isCard = pc.kind === "card"
     const selfInstId = publicFieldInstanceId(state, pc.selfInstanceId)
     const effectInstId = publicFieldInstanceId(state, pc.effectSource?.instanceId)
@@ -1311,7 +1338,7 @@ function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice): Oppo
     return {
         pid: pc.pid,
         kind: pc.kind,
-        prompt: isCard ? "相手がカードを選択中…" : "相手が対象を選択中…",
+        prompt: `${who}が${isCard ? "カード" : "対象"}を選択中…`,
         candidates: [],
         selfInstanceId: selfInstId,
         ...(sourceCardId !== undefined ? { sourceCardId } : {}),
@@ -1336,17 +1363,53 @@ function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendi
     }
 }
 
+// GameView のうち、本人にだけ返す欄（いま自分が何をできるか）。欄を足すときは、公開情報でなければここへ足す
+function ownGameFields(state: GameState, pid: PlayerId): Partial<GameView> {
+    // validateEndTurn の戻り値そのままを理由として渡す（#926）。自分のターン以外では呼ばない
+    const endTurnBlockedReason = state.turnPlayer === pid && !state.winner ? validateEndTurn(state, pid) : null
+    const sc = state.players[pid].soulCore
+    const soulPayable = sc !== null && sc.zone !== "trash" && sc.zone !== "removed"
+    const reqSoul: string[] = []
+    for (const id of state.players[pid].hand) {
+        const c = getCard(id)
+        if (c.summonCondition === undefined || summonConditionMet(state, pid, c)) continue
+        if (soulPayable && summonConditionIgnoreNeedsSoulCore(state, pid, c, "hand", true)) {
+            reqSoul.push(id)
+        }
+    }
+    const denials = computeHandUseDenials(state, pid)
+    const trashSummonable = trashSummonableIndices(state, pid)
+    const costSources = [...battlers(state.players[pid]), ...state.players[pid].field.nexuses]
+    return {
+        ...(endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}),
+        ...(denials !== undefined ? { handUseDenials: denials } : {}),
+        ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
+        ...(trashSummonable.length > 0 ? { trashSummonable } : {}),
+        costSpendable: Object.fromEntries(costSources.map((i) => [i.instanceId, costSpendableOn(state, pid, i)])),
+        costRemovalAllowed: Object.fromEntries(costSources.map((i) => [i.instanceId, costRemovalAllowedOn(state, pid, i)])),
+    }
+}
+
+function pendingChoiceFor(state: GameState, viewer: Viewer): PendingChoice | null {
+    const pc = state.pendingChoice
+    if (!pc) return null
+    if (viewer.kind === "player" && viewer.pid === pc.pid) return withChoiceSourceCard(state, pc)
+    const who = viewer.kind === "player" ? "相手" : state.players[pc.pid].name
+    return maskPendingChoiceForOpponent(state, pc, who) as unknown as PendingChoice
+}
+
 // 「カードから選ぶ欄」。非公開のカードから出た効果は、断れば公開されないので、見ているだけの人に発生源を送らない
 // （【煌空蝉】の発生源は場のスピリットなので送ってよい）
-function cardPickOf(state: GameState, viewer: PlayerId): { cardPick?: CardPickView } {
+function cardPickOf(state: GameState, viewer: Viewer): { cardPick?: CardPickView } {
     const pc = state.pendingChoice
     if (!pc) return {}
     const hidden = isHiddenOriginChoice(pc) && pc.kagemusha === undefined
-    const cardPick = cardPickViewFor(state, viewer, withChoiceSourceCard(state, pc), (id) => !hidden && isPublicSourceCard(state, id))
+    const cardPick = cardPickViewFor(state, viewer.kind === "player" ? viewer.pid : null, withChoiceSourceCard(state, pc), (id) => !hidden && isPublicSourceCard(state, id))
     return cardPick ? { cardPick } : {}
 }
 
-export function viewFor(state: GameState, viewer: PlayerId): GameView {
+export function viewFor(state: GameState, viewer: Viewer): GameView {
+    const ownPid = viewer.kind === "player" ? viewer.pid : null
     return {
         gameId: state.gameId,
         matchDate: state.matchDate,
@@ -1357,15 +1420,17 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         isFlashTiming: state.isFlashTiming,
         battle: state.battle ? { ...state.battle } : null,
         players: {
-            p1: playerView(state.players.p1, viewer === "p1", state.players.p2, burstRevealedOf(state, "p1")),
-            p2: playerView(state.players.p2, viewer === "p2", state.players.p1, burstRevealedOf(state, "p2")),
+            p1: playerViewFor(state, "p1", viewer),
+            p2: playerViewFor(state, "p2", viewer),
         },
         log: state.log.slice(-60),
         logTotal: state.log.length,
         winner: state.winner,
-        you: viewer,
+        you: viewer.kind === "player" ? viewer.pid : viewer.bottom,
+        ...(viewer.kind === "spectator" ? { spectating: true as const } : {}),
+        ...(ownPid !== null ? ownGameFields(state, ownPid) : {}),
         timedEffects: state.timedEffects.map((r) =>
-            r.target.kind === "player" && r.target.pid !== viewer && r.content.some((c) => c.type === "playerRule" && c.rule.type === "handCostDeltaForPid" && c.rule.cardIds !== undefined)
+            r.target.kind === "player" && r.target.pid !== ownPid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "handCostDeltaForPid" && c.rule.cardIds !== undefined)
                 ? {
                       ...r,
                       content: r.content.map((c) =>
@@ -1381,36 +1446,8 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ...(state.inExtraAttackStep ? { inExtraAttackStep: true as const } : {}),
         ...(state.swappedStepsPid !== null ? { swappedStepsPid: state.swappedStepsPid } : {}),
         ...(state.secondMainStep ? { secondMainStep: true as const } : {}),
-        ...((() => {
-            // validateEndTurn の戻り値そのままを理由として渡す（#926）。自分のターン以外では呼ばない
-            const endTurnBlockedReason = state.turnPlayer === viewer && !state.winner ? validateEndTurn(state, viewer) : null
-            return endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}
-        })()),
         endStepLocks: state.endStepLocks.map((l) => ({ ...l, locks: [...l.locks] })),
         attacksThisTurn: state.attacksThisTurn,
-        ...((() => {
-            const sc = state.players[viewer].soulCore
-            const soulPayable = sc !== null && sc.zone !== "trash" && sc.zone !== "removed"
-            const reqSoul: string[] = []
-            for (const id of state.players[viewer].hand) {
-                const c = getCard(id)
-                if (c.summonCondition === undefined || summonConditionMet(state, viewer, c)) continue
-                if (soulPayable && summonConditionIgnoreNeedsSoulCore(state, viewer, c, "hand", true)) {
-                    reqSoul.push(id)
-                }
-            }
-            const denials = computeHandUseDenials(state, viewer)
-            return {
-                ...(denials !== undefined ? { handUseDenials: denials } : {}),
-                ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
-            }
-        })()),
-        ...((() => {
-            const indices = trashSummonableIndices(state, viewer)
-            return indices.length > 0 ? { trashSummonable: indices } : {}
-        })()),
-        costSpendable: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costSpendableOn(state, viewer, i)])),
-        costRemovalAllowed: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costRemovalAllowedOn(state, viewer, i)])),
         magicUsedThisTurn: { ...state.magicUsedThisTurn },
         accelUsedThisTurn: { ...state.accelUsedThisTurn },
         ...(state.lifeLostThisTurn ? { lifeLostThisTurn: state.lifeLostThisTurn } : {}),
@@ -1428,11 +1465,7 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ...(state.oppSpiritRemovedByEffectThisTurn ? { oppSpiritRemovedByEffectThisTurn: state.oppSpiritRemovedByEffectThisTurn } : {}),
         ...(state.ownSpiritDestroyedByOwnEffectColors ? { ownSpiritDestroyedByOwnEffectColors: state.ownSpiritDestroyedByOwnEffectColors } : {}),
         ...(state.selfSummonCostUsedNames ? { selfSummonCostUsedNames: state.selfSummonCostUsedNames } : {}),
-        pendingChoice: state.pendingChoice
-            ? viewer === state.pendingChoice.pid
-                ? withChoiceSourceCard(state, state.pendingChoice)
-                : (maskPendingChoiceForOpponent(state, state.pendingChoice) as unknown as PendingChoice)
-            : null,
+        pendingChoice: pendingChoiceFor(state, viewer),
         ...cardPickOf(state, viewer),
         events: [...state.events],
         // 公開ゾーンは「オープンする」効果で両者に見える情報のためマスクしない

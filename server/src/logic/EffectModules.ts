@@ -48,7 +48,8 @@ import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, sou
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
 import { matchesPick } from "./actions/revealAction"
-import { trashCardCostAs } from "../../../shared/cost"
+import { magicSlotFor } from "./magic/slot"
+import { countZoneCards } from "./zoneCardCount"
 import type { ActionCtx } from "./actions/types"
 import { handGainDenial } from "./handGate"
 import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
@@ -1310,22 +1311,8 @@ export function countEffectCounter(
         const filter = counter.opponentSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, opp, (s) => matchesTarget(state, opp, s, filter), sourceType, filter)
     }
-    if ("ownTrashCards" in counter) {
-        const pick = counter.ownTrashCards
-        // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
-        return state.players[owner].trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, owner, getCard(id)), undefined, state, owner)).length
-    }
-    if ("ownTegamotoCards" in counter) {
-        const pick = counter.ownTegamotoCards
-        return state.players[owner].tegamoto.filter((id) => matchesPick(id, pick, undefined, undefined, state, owner)).length
-    }
-    if ("selfKourinOrigins" in counter) {
-        const pick = counter.selfKourinOrigins
-        return (self?.kourinOrigins ?? []).filter((id) => matchesPick(id, pick, undefined, self?.cardId, state, owner)).length
-    }
-    if ("ownFieldMagics" in counter) {
-        const pick = counter.ownFieldMagics
-        return state.players[owner].field.magics.filter((m) => matchesPick(m.cardId, pick)).length
+    if ("opponentHandCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "selfKourinOrigins" in counter || "ownFieldMagics" in counter) {
+        return countZoneCards(state, owner, self, counter)
     }
     if ("ownFieldCards" in counter) {
         const filter = counter.ownFieldCards as unknown as ResolvedTargetFilter
@@ -1761,6 +1748,7 @@ export function resolveAction(
         })
         if (wrapped !== null) action = wrapped
     }
+    const magicSlot = srcType === "magic" ? magicSlotFor(state, owner, action, srcCardId) : undefined
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
@@ -1852,6 +1840,7 @@ export function resolveAction(
         ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
+        ...(magicSlot !== undefined ? { magicSlot } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。

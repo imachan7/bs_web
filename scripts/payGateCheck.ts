@@ -60,6 +60,7 @@ const VERIFIED: Record<string, string> = {
     "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",
     "BSC20-006": "「ことで」は flashSummonFromTrash（トラッシュにあるカード自身のフラッシュ召喚）で、払うかは summonFromTrash アクションを選んだ時点で決まる（N1。BS31-088 と同じ）",
+    "CB04-034": "BSC20-006 と同じ（トラッシュにあるカード自身のフラッシュ召喚。こちらは支払いがリザーブだけ）",
     "BSC18-039": "「ことで」は globalConstraint onstageReturnSubstitute で、払う時点で「ネクサスを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
     "BSC23-X02": "「ことで」は globalConstraint onstageReturnSubstitute（restTarget:subject）で、払う時点で「このスピリットを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
     "GX25": "「ことで」はバースト側（冗談の効果で実装しない）にあり、実装済みのフラッシュ側には無い",
@@ -81,11 +82,13 @@ const VERIFIED: Record<string, string> = {
     "BS33-028": "BS22-X03 と同じ（【分身】）",
     "BS33-030": "BS22-X03 と同じ（【分身】）",
     "BSC24-024": "BS22-X03 と同じ（【分身】）",
+    "CB01-026": "BS22-X03 と同じ（【分身】）",
     "BS25-023": "「重ねることで」は bunshinStack アクションが「重ねますか？」の確認（断れる）を必ず出す。重ねる分身がいなければ聞かない",
     "BS25-069": "uTriggerPlacedCostBonus の payUnderCard は uTrigger.ts の段1.5（placedPay）がヒット判定の前に「下のカード1枚を破棄しますか？」の確認（断れる）を札ごとに出す（Q22593）。下のカードが無ければ聞かない",
     "BS42-095": "nexusDeployByReserveOneCoreForPid はプレイヤーがネクサス配置時に reserveOneCorePay: true を選んだときだけリザーブ1コアをトラッシュに置いて配置する（RuleValidator.validateSetNexus が検証する）",
     "BS43-CP03": "「ことで」は magicFreeGrant の onUse（アタック中にマジックを無償使用することでブロックされない。Q7153）。無償で使うかコストを払って使うかはマジック使用時に必ず聞き、払って使えば onUse は解決しない",
     "SD41-002": "flashSummonFromHand の discardHandCost: 2 はプレイヤーがフラッシュ召喚を選んだときに手札2枚破棄を検証・実行する（summonExtraDiscardPlan / validateTrashSummon）",
+    "BSC31-021": "「ことで」は flashSummonFromHand（payment: reserveOnly）の召喚コストと置くコアをリザーブから使う手順の言い直しで、払うかはフラッシュ召喚を選んだ時点で決まる",
 }
 
 function countGates(node: unknown): number {

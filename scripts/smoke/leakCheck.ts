@@ -144,7 +144,7 @@ export function runLeakCheck(shard?: { index: number; total: number }): void {
             checks++
             const hid = hiddenFor(s, v)
             if (hid.size === 0) continue
-            const view = viewFor(s, v) as unknown as Record<string, unknown>
+            const view = viewFor(s, { kind: "player", pid: v }) as unknown as Record<string, unknown>
             delete view["log"]
             walk(view, "", hid, (p, id) => {
                 const pc = s.pendingChoice
@@ -158,6 +158,20 @@ export function runLeakCheck(shard?: { index: number; total: number }): void {
                 else leaks.set(key, { n: 1, ex: `${ctxLabel} ${when} ${id} ${getCard(id).name}` })
             })
         }
+        // 観戦者（手札は両方とも見せていない）。どちらかの対戦者から隠れているカードは全部隠れる。
+        // 許す道すじは「待つ人」と同じだが、本人にだけ返す peeked* は観戦者には許さない
+        checks++
+        const hid = new Set([...hiddenFor(s, "p1"), ...hiddenFor(s, "p2")])
+        const view = viewFor(s, { kind: "spectator", bottom: "p1", shownHands: [] }) as unknown as Record<string, unknown>
+        delete view["log"]
+        walk(view, "", hid, (p, id) => {
+            const normPath = normalizeViewerPath(p, "p1")
+            if (!normPath.includes(".peeked") && isAllowed(s, s.pendingChoice ? "待つ人" : "待ちなし", normPath, undefined, id)) return
+            const key = `観戦者 ${normPath}`
+            const e = leaks.get(key)
+            if (e) e.n++
+            else leaks.set(key, { n: 1, ex: `${ctxLabel} ${when} ${id} ${getCard(id).name}` })
+        })
     }
 
     const r = fireAll(

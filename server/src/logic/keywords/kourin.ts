@@ -7,7 +7,7 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
+import { instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
@@ -19,7 +19,7 @@ import { takeCostItems } from "../derivedSettle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
-import { ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
+import { opponentBattlerSummonedOrKourinedHandExtraItems, ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { battlers, bravesOf, currentLevel } from "../../../../shared/rules/level"
@@ -42,6 +42,7 @@ import { requestChoice } from "../targeting"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
 import { currentRecordScope, recordMoved } from "../record"
 import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./kourinOriginEffect"
+import { runBeforeOnKourinOpen } from "./beforeOnKourinOpen"
 import { resolvePostStackOriginEffects } from "./souten"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
@@ -126,6 +127,7 @@ function clearOldCardFields(target: CardInstance): void {
     delete target.kyoshuUsed
     delete target.noOnSummon
     delete target.noRefreshTargetInstanceId
+    delete target.deckSideCores
     delete target.borrowedAttackEffectOnce
 }
 
@@ -174,6 +176,9 @@ function finishKourinTriggers(
               }]
             : []),
         ...ownKourinStackedHandItems(state, pid, t),
+        ...(getCard(t.cardId).type === "spirit" || getCard(t.cardId).type === "ultimate"
+            ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), getCard(t.cardId).type === "ultimate" ? "ultimate" : "spirit")
+            : []),
     ]
     if (summonedOrigin !== undefined) {
         // 煌臨元カードが召喚された場合（BS42-X01。Q6793）：『煌臨時』・「《煌臨》したとき」と、
@@ -633,6 +638,7 @@ function stackKourin(
         cardId: target.cardId,
         families: grantedFamilies(state, pid, target),
         names: [getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
+        kourin: instIsKourin(target),
     }
     // 重ねる直前のLv・アタック中状態で kourinOriginFreeSummon（BS42-X01-2）の成立を捕捉する
     const preStackLevel = currentLevel(target).level
@@ -798,6 +804,8 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 ...(braveChoice !== undefined ? { braveChoice } : {}),
                 ...(params.placeCores !== undefined ? { placeCores: params.placeCores } : {}),
                 ...(params.placeSoulCore !== undefined ? { placeSoulCore: params.placeSoulCore } : {}),
+                ...(action.dest.to === "summonFree" && action.dest.exhausted ? { exhausted: true } : {}),
+                ...(action.dest.to === "summonFree" && action.dest.skipOnSummon ? { skipOnSummon: true as const } : {}),
             },
             (progress) => ({
                 type: "moveKourinOriginInternal" as const,
@@ -1066,6 +1074,7 @@ const handlers = {
     resolveKourinTriggers: (ctx, action) => {
         const player = ctx.state.players[ctx.owner]
         const target = findBattler(player, action.instanceId) ?? findNexus(player, action.instanceId)
+        if (target && !action.beforeOpened && runBeforeOnKourinOpen(ctx.state, ctx.owner, target, action.stackedOnto)) return
         if (target) fireTrigger(ctx.state, ctx.owner, target, "onKourin", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.stackedOnto)
     },
     kourinAfterSeparateInternal: (ctx, action) => {

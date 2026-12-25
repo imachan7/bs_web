@@ -39,7 +39,7 @@ export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
     return braveStacks.get(card) ?? []
 }
 export interface CardStateEntry {
-    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten" | "kourin" | "under"
+    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten" | "kourin" | "under" | "deck-side"
     label: string
     desc: string
     kourinOriginsOf?: string // 押すと煌臨元カードの一覧を開くスピリットの instanceId
@@ -55,7 +55,8 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
     const shown = states.length >= 3 ? states.slice(0, 2) : states
     for (const s of shown) {
         const badge = document.createElement("div")
-        badge.className = `state-badge state-${s.kind}`
+        // デッキ横のコアは「下のカードの枚数」の札と同じ見た目・置き場所にする
+        badge.className = `state-badge state-${s.kind === "deck-side" ? "under" : s.kind}`
         badge.textContent = s.label
         if (s.kourinOriginsOf !== undefined) {
             badge.dataset.kourinOrigins = s.kourinOriginsOf
@@ -64,6 +65,9 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
         if (s.kind === "under") {
             badge.dataset.label = s.label
             badge.dataset.short = s.label.replace("刃", "") // 一番小さい画面の相手側
+        }
+        if (s.kind === "deck-side") {
+            badge.dataset.label = badge.dataset.short = s.label.replace("デッキ", "") // スマホは「横3」
         }
         wrap.appendChild(badge)
     }
@@ -464,7 +468,7 @@ export function renderField(
         // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
         // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
         ...(player.field.magics ?? []).map((inst) =>
-            fieldMagicEl(inst, isMine, view.pendingChoice?.candidates.includes(inst.instanceId) === true),
+            fieldMagicEl(inst, pid === view.you, view.pendingChoice?.candidates.includes(inst.instanceId) === true),
         ),
     ]
     reconcileFieldZone(spiritZone, nextSpirits)
@@ -586,7 +590,7 @@ export function fieldCardEl(
     view: GameView,
     ui: UiState,
     inst: CardInstance,
-    isMine: boolean,
+    isMine: boolean, // 操作のボタンを出すか（観戦中は下側でも false）。絵の向きは ownerPid で決める
     ownerPid: PlayerId,
     isNexus = false,
     suppressBraveIds?: ReadonlySet<string>,
@@ -617,7 +621,7 @@ export function fieldCardEl(
     if (inst.heavyRested) el.classList.add("heavy-rested")
     el.dataset.instanceId = inst.instanceId
     el.dataset.cardId = inst.cardId
-    el.dataset.side = isMine ? "mine" : "opp"
+    el.dataset.side = ownerPid === view.you ? "mine" : "opp"
 
     // 現在のフェーズで発動しているステップ効果があるか。step:"each"（【呪縛】）は全ステップ、
     // condition（soulCoreIn 等）はサーバーの発火判定と同じ stepConditionMet で見る（#1717）。
@@ -863,6 +867,9 @@ export function fieldCardEl(
         // 自分で自分の下に置くカード（placeUnderSelf）以外は、下に置かれるのは【毒刃】だけ
         const label = JSON.stringify(m.effects).includes('"placeUnderSelf"') ? "裏" : "毒刃"
         states.splice(kourinOrigins.length > 0 ? 1 : 0, 0, { kind: "under", label: `${label}${under}`, desc: `下に裏向きのカードが${under}枚（煌臨元カードではない）` })
+    }
+    if (inst.deckSideCores !== undefined && inst.deckSideCores > 0) {
+        states.unshift({ kind: "deck-side", label: `デッキ横${inst.deckSideCores}`, desc: `このカードがデッキの横に置いたコアが${inst.deckSideCores}個` })
     }
     if (states.length > 0) {
         cardStates.set(el, states)

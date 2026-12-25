@@ -58,7 +58,7 @@ console.log("=== 足切り ===")
 {
     const s = base("prune", "red", "red")
     s.players.p1.field.spirits.push(createInstance(WEAK, s.turn, 1))
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     const pass: AiMove = { action: { type: "nextPhase" }, reason: "テスト" }
     const battleOnly = mv("castMagic", { tags: ["battleOnly"], bpPlus: 0 })
     assert(pruneMoves(view, "p1", [battleOnly, pass]).length === 1, "バトル外では battleOnly のマジックを撃たない")
@@ -66,10 +66,10 @@ console.log("=== 足切り ===")
     const removal = mv("castMagic", { tags: ["removal"], bpPlus: 0 })
     assert(pruneMoves(view, "p1", [removal, pass]).length === 1, "相手の場が空なら removal を撃たない")
     s.players.p2.field.spirits.push(createInstance(WEAK, s.turn, 1))
-    assert(pruneMoves(viewFor(s, "p1"), "p1", [removal, pass]).length === 2, "相手の場に個体がいれば removal は残る")
+    assert(pruneMoves(viewFor(s, { kind: "player", pid: "p1" }), "p1", [removal, pass]).length === 2, "相手の場に個体がいれば removal は残る")
     const buff = mv("castMagic", { tags: ["buffOwn"], bpPlus: 2000 })
     s.players.p1.field.spirits.length = 0
-    assert(pruneMoves(viewFor(s, "p1"), "p1", [buff, pass]).length === 1, "自分のスピリットがいなければ buffOwn を撃たない")
+    assert(pruneMoves(viewFor(s, { kind: "player", pid: "p1" }), "p1", [buff, pass]).length === 1, "自分のスピリットがいなければ buffOwn を撃たない")
 }
 
 // p1 がアタックし、p2 のスピリット（あれば）でブロックされた直後のフラッシュを p2 の視点で返す
@@ -157,7 +157,7 @@ console.log("=== removal ===")
     const own = createInstance(HUGE, s.turn, 1)
     s.players.p2.field.spirits.push(weak, huge)
     s.players.p1.field.spirits.push(own)
-    const view = viewFor(s, "p1")
+    const view = viewFor(s, { kind: "player", pid: "p1" })
     const tags = { tags: ["removal" as const], bpPlus: 0 }
     const sWeak = scoreMove(view, "p1", mv("castMagic", tags, weak.instanceId))
     const sHuge = scoreMove(view, "p1", mv("castMagic", tags, huge.instanceId))

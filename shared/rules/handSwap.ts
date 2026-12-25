@@ -6,7 +6,8 @@ import { card } from "../cardDb"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 import { checkHandFlashTimingError } from "../magicTiming"
 import { bounceDenial } from "./bounceGate"
-import { braveCostAsFor, handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { matchesPick } from "./cardPick"
+import { activeConstraints, braveCostAsFor, handCardBanned, timedAllFlashLocked, zoneSpiritEffectsDisabled } from "./constraints"
 import { entryActive } from "./effectStop"
 import { bravesOf, currentLevel, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
@@ -14,6 +15,7 @@ import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
 export type HandSwapEffect = Extract<EffectDef, { kind: "handSwapWithField" }>
+export type SwapWithHandEffect = Extract<EffectDef, { kind: "swapWithHand" }>
 
 export interface HandSwapCheckOk {
     effect: HandSwapEffect
@@ -53,9 +55,15 @@ function instMatchesChangeCostFilter(
     return hit
 }
 
+function allowsChangeSwapAsBrave(board: Board, pid: PlayerId, target: CardInstance, changeCardId: string): boolean {
+    if (card(target.cardId).type !== "brave") return false
+    return activeConstraints(board, pid, target).some((c) => c.type === "allowChangeSwapAsBrave" && c.cardName === card(changeCardId).name)
+}
+
 // 場のスピリット1体が入れ替え対象になれるかの共通判定（BS35-XX02・【チェンジ】共通）。
 // Q1139：効果で手札に戻らない／耐性で効果を受けないスピリットは入れ替えられない。
-// Q1143：分身スピリット・スピリット状態のブレイヴ・スピリットとして扱っているネクサスは手札に戻せないため不可
+// Q1143：分身スピリット・スピリット状態のブレイヴ・スピリットとして扱っているネクサスは手札に戻せないため不可。
+// ただしブレイヴ側に、このカードの【チェンジ】への許可があれば可（Q20992）
 export function canSwapWithFieldSpirit(
     board: Board,
     pid: PlayerId,
@@ -66,7 +74,8 @@ export function canSwapWithFieldSpirit(
     if (isWaiting(target)) return false
     if (target.bunshinOf !== undefined) return false
     if (target.asSpiritThisTurn !== undefined) return false
-    if (card(target.cardId).type !== "spirit") return false
+    const allowedAsBrave = opts.isChange && allowsChangeSwapAsBrave(board, pid, target, opts.sourceCardId)
+    if (card(target.cardId).type !== "spirit" && !allowedAsBrave) return false
     if (bounceDenial(board, pid, target, "hand", true) !== null) return false
     if (
         boardResistanceAgainst(board, pid, target, {
@@ -80,6 +89,7 @@ export function canSwapWithFieldSpirit(
     ) {
         return false
     }
+    if (allowedAsBrave) return true
     if (opts.isChange && filter.cost !== undefined) {
         const { cost: costFilter, ...restFilter } = filter
         if (!matchesTarget(board, pid, target, restFilter)) return false
@@ -141,4 +151,51 @@ export function handSwapCheck(
         return "入れ替えられる自分のスピリットがいません"
     }
     return { effect, candidates }
+}
+
+// 場のスピリットから始める手札との入れ替え（kind:"swapWithHand"・F31-1）の共通判定。
+// 画面の起動ボタン（activation.ts）・サーバーの受理（RuleValidator）・AI列挙が同じここを通る。
+// フラッシュ窓はバトル中のフラッシュタイミング＋優先権（handSwapCheck と同じ窓。手札カードの使用ではないので
+// lockFlash は見ず、場のフラッシュ効果を止める timedAllFlashLocked を見る＝activated timing:"flash" と同じ）。
+// 発揮するのは場のスピリットの効果なので、「手札のカードを使用できない」では止まらない（handSwapCheck は手札のカード自身の効果なので止まる）
+export interface SwapWithHandCheckOk {
+    effect: SwapWithHandEffect
+    handIndices: number[]
+}
+
+export function swapWithHandCheck(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+    effectId?: string,
+    opts?: { resume?: true },
+): SwapWithHandCheckOk | string {
+    const player = board.players[pid]
+    if (!player.field.spirits.some((s) => s.instanceId === inst.instanceId)) {
+        return "対象のカードが見つかりません"
+    }
+    const effect = card(inst.cardId).effects.find(
+        (e): e is SwapWithHandEffect => e.kind === "swapWithHand" && (effectId === undefined || e.id === effectId),
+    )
+    if (!effect) return "このスピリットは入れ替えできません"
+    if (board.phase !== effect.phaseTurn.phase) return "このステップでは発動できません"
+    if (effect.phaseTurn.turn === "own" && board.turnPlayer !== pid) return "このターンでは発動できません"
+    if (!entryActive(board, pid, inst, effect, currentLevel(inst).level)) {
+        return "現在のレベルでは発動できません"
+    }
+    // resume＝手札選択の答えを受けた再開。発動時に優先権は相手へ渡っているので窓だけ見ない
+    if (opts?.resume !== true) {
+        if (!board.battle || !board.isFlashTiming) return "フラッシュタイミングではありません"
+        if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
+        if (timedAllFlashLocked(board, pid)) return "効果により、このバトルの間フラッシュ効果を使えません"
+    }
+    if (!canSwapWithFieldSpirit(board, pid, inst, {}, { sourceCardId: inst.cardId, isChange: false })) {
+        return "このスピリットは入れ替えできません"
+    }
+    const handIndices = (player.hand ?? [])
+        .map((cardId, i) => ({ cardId, i }))
+        .filter(({ cardId }) => matchesPick(cardId, effect.pick, undefined, inst.cardId, board, pid, "hand"))
+        .map(({ i }) => i)
+    if (handIndices.length === 0) return "入れ替えられる手札のカードがありません"
+    return { effect, handIndices }
 }

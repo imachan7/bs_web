@@ -20,6 +20,7 @@ import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./tri
 import { stepConditionMet } from "../../../shared/rules/stepCondition"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { offerKourinStepStart } from "./keywords/kourin"
+import { wrapKeywordResolved } from "./keywords/keywordResolved"
 import { opponentEndStepHandKourinItems, resolveHandKourin } from "./handFreeSummon"
 
 // バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
@@ -189,6 +190,11 @@ export const STEP_LABELS: Record<Phase, string> = {
     end: "エンドステップ",
 }
 
+// 【進化】などキーワード付きのステップ誘発は、解決し終わったことを「【X】したとき」へ知らせる形で包む
+function stepActionOf(e: { effect: Extract<EffectDef, { kind: "step" }>; inst: CardInstance }): EffectAction {
+    return e.effect.keyword === undefined ? e.effect.action : wrapKeywordResolved(e.effect.action, e.effect.keyword, e.inst.instanceId)
+}
+
 // 指定ステップに到達したときの誘発（ネクサス・スピリット共通）を、
 // ターンプレイヤー側 → 相手側の順に、各プレイヤー内ではスピリット→ネクサスの順で発火する。
 // 1件実行するたびに勝敗をチェックし、決着していれば残りは発火させない。
@@ -306,9 +312,10 @@ export function fireStepTriggers(
             }
             // 動かせるカードが1枚も無いなら、発動の確認も出さない（requireCandidate。BS23-068）
             if (e.effect.optional && e.effect.action.type === "moveCards" && e.effect.action.requireCandidate === true && moveCardCandidates(state, e.pid, e.effect.action, undefined, e.inst.cardId).length === 0) return
+            const stepAction = stepActionOf(e)
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered と同じ扱い）
             if (e.effect.optional && state.interactiveTargets) {
-                requestActivationConfirm(state, e.pid, activationPrompt(e.inst), e.effect.action, e.self, byName ? { instanceId: e.inst.instanceId, effectId: e.effect.id } : undefined, { sourceCardId: e.inst.cardId, sourceInstanceId: e.inst.instanceId })
+                requestActivationConfirm(state, e.pid, activationPrompt(e.inst), stepAction, e.self, byName ? { instanceId: e.inst.instanceId, effectId: e.effect.id } : undefined, { sourceCardId: e.inst.cardId, sourceInstanceId: e.inst.instanceId })
                 return
             }
             // 効果の発生源をログに残す（2026-08-02 UI担当からの指摘）。
@@ -320,11 +327,11 @@ export function fireStepTriggers(
             )
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
             if (!byName) {
-                resolveAction(state, e.pid, e.self, e.effect.action, undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
+                resolveAction(state, e.pid, e.self, stepAction, undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
                 return
             }
             delete state.effectFizzled
-            resolveAction(state, e.pid, e.self, markPays(e.effect.action, { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }), undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
+            resolveAction(state, e.pid, e.self, markPays(stepAction, { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }), undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
             if (state.effectFizzled) revertOnceUsed(state, e.inst, e.effect.id, "stepUsedTurn")
             delete state.effectFizzled
         }),
@@ -338,7 +345,7 @@ export function fireStepTriggers(
         }) : ({
             kind: "action" as const,
             selfInstanceId: e.self.instanceId,
-            action: e.effect.onceScope === "name" ? markPays(e.effect.action, { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : e.effect.action,
+            action: e.effect.onceScope === "name" ? markPays(stepActionOf(e), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : stepActionOf(e),
             actorPid: e.pid,
             waitingEvent: null,
             levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },

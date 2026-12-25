@@ -347,7 +347,7 @@ console.log("=== 5. P17-17-e1 基本（Q18034：コストを払う） ===")
         summon(s, "p1", DRAW)
         if (interactive) {
             assert(asking(s) && s.pendingChoice!.pid === "p2", "Q18034：相手（リンクウを持つ側）にだけ確認が出る")
-            assert(!JSON.stringify(viewFor(s, "p1")).includes(LINK), "確認中も、召喚した側の画面にリンクウの情報は出ない")
+            assert(!JSON.stringify(viewFor(s, { kind: "player", pid: "p1" })).includes(LINK), "確認中も、召喚した側の画面にリンクウの情報は出ない")
             take(s)
         }
         finish(s)

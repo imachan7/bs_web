@@ -81,13 +81,13 @@ export type KourinOntoGrant =
 // phaseTurn は効果文のステップ（『自分のアタックステップ』等）、制限が無ければ null。
 // whileAttacking は『このスピリットのアタック時』（BS43-RV002。この個体がアタックしている間だけ）。
 // どの軸も省略しない（書き忘れで無制限にしない）
-export interface KourinTargetCostAs {
+// targetFilter は ownAll のコストを変えるスピリットへの絞り込み（制限が無いときも {} と書く。CB04-068）
+export type KourinTargetCostAs = {
     cost: { set: number } | { add: number }
-    target: "self" | "ownAll"
     kourinCardFilter: TargetFilter
     phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } | null
     whileAttacking: boolean
-}
+} & ({ target: "self" } | { target: "ownAll"; targetFilter: TargetFilter })
 
 // 効果で《煌臨》させるアクション（KOURIN.md §7.2。BS41 u09）。
 // timing は常に "byEffect"（ステップ・フラッシュのタイミングを問わない）。

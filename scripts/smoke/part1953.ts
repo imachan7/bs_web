@@ -336,11 +336,11 @@ console.log("=== 9. BSC30-012-e1 相手バースト表向き（Q12131〜Q12134�
     placeBurst(s, "p2", BURST_CARD)
     placeBurst(s, "p1", BURST_CARD)
     // 012がいない間は伏せたまま
-    assert(viewFor(s, "p1").players.p2.burst === null, "012-e1: 012がいなければ相手バーストは見えない")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.burst === null, "012-e1: 012がいなければ相手バーストは見えない")
     const monkey = put(s, "p1", C012, 1) // Lv1
-    const v1 = viewFor(s, "p1")
+    const v1 = viewFor(s, { kind: "player", pid: "p1" })
     assert(v1.players.p2.burst === BURST_CARD && v1.players.p2.burstRevealed, "012-e1: 相手バーストが表向きで見える")
-    const v2 = viewFor(s, "p2")
+    const v2 = viewFor(s, { kind: "player", pid: "p2" })
     assert(v2.players.p2.burst === BURST_CARD && v2.players.p2.burstRevealed, "012-e1: 持ち主側でも表向きと分かる")
     assert(v2.players.p1.burst === null && !v2.players.p1.burstRevealed, "012-e1: 012持ち主のバーストは相手に見えない")
     // セットされたバーストのまま（Q12132）：場のマジックにはならない（Q12134）
@@ -348,13 +348,13 @@ console.log("=== 9. BSC30-012-e1 相手バースト表向き（Q12131〜Q12134�
     assert(s.players.p2.field.nexuses.length === 0 && s.players.p2.field.spirits.length === 0, "012-e1: フィールドのカードにはならない（Q12134）")
     // 場を離れれば裏向きに戻る（Q12131）
     destroySpirit(s, "p1", monkey.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
-    assert(viewFor(s, "p1").players.p2.burst === null, "012-e1: 012が離れれば裏向きに戻る（Q12131）")
+    assert(viewFor(s, { kind: "player", pid: "p1" }).players.p2.burst === null, "012-e1: 012が離れれば裏向きに戻る（Q12131）")
 
     // 後からセットした相手バーストも表向き。Lv3でも同じ
     const s2 = game("012-faceup-late")
     put(s2, "p1", C012, 3) // Lv3
     placeBurst(s2, "p2", BURST_CARD)
-    assert(viewFor(s2, "p1").players.p2.burst === BURST_CARD, "012-e1: 後からセットしても表向き（Lv3）")
+    assert(viewFor(s2, { kind: "player", pid: "p1" }).players.p2.burst === BURST_CARD, "012-e1: 後からセットしても表向き（Lv3）")
 
     // 両者が012を持つと互いのバーストが表向き
     const s3 = game("012-faceup-both")
@@ -362,8 +362,8 @@ console.log("=== 9. BSC30-012-e1 相手バースト表向き（Q12131〜Q12134�
     put(s3, "p2", C012, 1)
     placeBurst(s3, "p1", BURST_CARD)
     placeBurst(s3, "p2", BURST_CARD)
-    assert(viewFor(s3, "p1").players.p2.burst === BURST_CARD, "012-e1: 両者012で相手バースト表向き")
-    assert(viewFor(s3, "p2").players.p1.burst === BURST_CARD, "012-e1: 両者012で逆側も表向き")
+    assert(viewFor(s3, { kind: "player", pid: "p1" }).players.p2.burst === BURST_CARD, "012-e1: 両者012で相手バースト表向き")
+    assert(viewFor(s3, { kind: "player", pid: "p2" }).players.p1.burst === BURST_CARD, "012-e1: 両者012で逆側も表向き")
 }
 
 console.log("=== 10. BSC30-012-e2 Lv3 相手による破壊時：相手バーストを破棄して疲労で残る ===")

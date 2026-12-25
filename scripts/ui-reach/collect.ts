@@ -144,10 +144,8 @@ function answersOf(s: GameState, pc: PendingChoice): { answers: ReachAnswer[]; a
                 where: whereOfInstance(s, pc.pid, id),
             })
         }
-        // 残すカードの選択は、場の候補と並べて相手の手札・手元も選べる（答えは option）
-        if (pc.keepZonePick) {
-            for (const opt of pc.options ?? []) tries.push({ press: "option", label: opt, payload: { option: opt }, where: "相手の手札・手元" })
-        }
+        // 盤面の候補と並べて出す、相手の手札（裏向き）・手元の候補（BS43-X04）
+        if (pc.keepZonePick) for (const opt of pc.options ?? []) tries.push({ press: "option", label: opt, payload: { option: opt }, where: "選択肢" })
     } else if (pc.kind === "option") {
         for (const opt of pc.options ?? []) {
             tries.push({ press: "option", label: opt, payload: { option: opt }, where: "選択肢" })
@@ -252,7 +250,7 @@ export async function collectScenes(shard?: { index: number; total: number }): P
                             cardId: brave.cardId,
                             label: "合成：合体中ブレイヴ候補（fireAllでは出ない形）",
                             prompt: copy.pendingChoice.prompt,
-                            view: structuredClone(viewFor(copy, chooser)),
+                            view: structuredClone(viewFor(copy, { kind: "player", pid: chooser })),
                             answers,
                             accepted,
                             refused,
@@ -290,7 +288,7 @@ export async function collectScenes(shard?: { index: number; total: number }): P
                         cardId: me.hand[0]!,
                         label: "合成：烈神速の配分（fireAllでは出ない形）",
                         prompt: copy.pendingChoice.prompt,
-                        view: structuredClone(viewFor(copy, pc.pid)),
+                        view: structuredClone(viewFor(copy, { kind: "player", pid: pc.pid })),
                         answers,
                         accepted,
                         refused,
@@ -305,7 +303,7 @@ export async function collectScenes(shard?: { index: number; total: number }): P
                 cardId: ctx.card.cardId,
                 label: ctx.label,
                 prompt: pc.prompt,
-                view: structuredClone(viewFor(s, pc.pid)),
+                view: structuredClone(viewFor(s, { kind: "player", pid: pc.pid })),
                 answers,
                 accepted,
                 refused,

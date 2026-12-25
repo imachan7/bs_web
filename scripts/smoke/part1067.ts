@@ -21,7 +21,7 @@ console.log("=== field.ultimates ===")
     const b = battlers(p)
     assert(b.length === 2 && b[0] === sp && b[1] === ult, "ultimates は最後に加わる")
 
-    const v = viewFor(s, "p2")
+    const v = viewFor(s, { kind: "player", pid: "p2" })
     assert(v.players.p1.field.ultimates.length === 1 && v.players.p1.field.ultimates[0]?.instanceId === ult.instanceId, "相手の盤面にも ultimates が載る")
     assert(v.players.p2.field.ultimates.length === 0, "自分の ultimates も載る（空）")
 }

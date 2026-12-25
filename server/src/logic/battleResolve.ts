@@ -3,6 +3,7 @@ import { battleRoleOf, setBattler } from "./battler"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { fireOwnSpiritReducedLife } from "./handFreeSummon"
 import { fireOpponentLifeLost } from "./lifeReducedTriggers"
 import { lifeCoresRedirectDest, needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { attackLifeDamageGuardDecision, resolveAttackLifeDamageGuardChoice } from "./tegamotoLifeGuard"
@@ -449,7 +450,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         if (!redirected && f.dealt > 0 && !state.winner) {
             fireFieldEventTriggers(state, attackerPid, "ownSpiritDealtLife", { pid: attackerPid, inst: attacker }, instColors(attacker))
             // byAttack の印：ownSpiritReducedLife の byAttackOnly（BS29-X05）はこのアタックによる減少だけを見る
-            if (!state.winner) fireFieldEventTriggers(state, attackerPid, "ownSpiritReducedLife", { pid: attackerPid, inst: attacker }, instColors(attacker), undefined, undefined, { byAttack: true })
+            if (!state.winner) fireOwnSpiritReducedLife(state, attackerPid, attacker, { colors: instColors(attacker) })
             if (!state.winner) fireTrigger(state, attackerPid, attacker, "onLifeReduced")
         }
     } else if (step === 5) {
@@ -1200,7 +1201,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
                 context: {
                     sourcePid: attackerPid,
                     sourceType: "spirit" as const,
-                    battle: { attackerColors: f.attackerColors, attackerLevel: f.attackerLevel },
+                    battle: { attackerColors: f.attackerColors, attackerLevel: f.attackerLevel, jugekiBy: f.attackerInstanceId },
                 },
             })))
             return
@@ -1231,7 +1232,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
                         context: {
                             sourcePid: defenderPid,
                             sourceType: "spirit",
-                            battle: { attackerColors: pair.colors, attackerLevel: pair.instanceId === f.blockerInstanceId ? f.blockerLevel : (f.coBlockerLevel ?? f.blockerLevel) },
+                            battle: { attackerColors: pair.colors, attackerLevel: pair.instanceId === f.blockerInstanceId ? f.blockerLevel : (f.coBlockerLevel ?? f.blockerLevel), jugekiBy: pair.instanceId },
                         },
                     },
                 ])

@@ -83,8 +83,8 @@ function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: C
     return { cards: indices.map((i) => ({ key: String(i), cardId: zoneCards[i]!, zone, enabled: true })), mode: { kind: "one" } }
 }
 
-// pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択など）
-export function cardPickViewFor(state: GameState, viewer: PlayerId, pc: PendingChoice, isPublic: (cardId: string) => boolean): CardPickView | null {
+// viewer＝null は観戦者。pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択など）
+export function cardPickViewFor(state: GameState, viewer: PlayerId | null, pc: PendingChoice, isPublic: (cardId: string) => boolean): CardPickView | null {
     const picked = pickCards(state, pc)
     if (picked === null || picked.cards.length === 0) return null
     const source = pickSource(state, pc)

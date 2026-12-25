@@ -141,6 +141,7 @@ export function removeCores(
             ? {
                   pid: cause.actorPid,
                   ...(cause.sourceInstanceId !== undefined ? { inst: findBattler(state.players[cause.actorPid], cause.sourceInstanceId) ?? null } : {}),
+                  ...(cause.sourceInstanceId !== undefined ? { instanceId: cause.sourceInstanceId } : {}),
                   ...(cause.sourceCardId !== undefined ? { cardId: cause.sourceCardId } : {}),
               }
             : undefined

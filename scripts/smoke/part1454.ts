@@ -99,7 +99,7 @@ console.log("=== 1. F1 動く場面：ライフ5でもソウルコアを召喚�
     putSpirit(s, "p1", HOMURA, 1)
     s.players.p1.hand = [MUDOU]
     // View の handUseDenials に入らず、summonConditionRequiresSoulCore に入る
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     const normalKey = handUseDenialKey("hand", 0, { kind: "summon", mode: { kind: "normal" } })
     assert(!v.handUseDenials?.[normalKey], "F1：ホムラマンドリルがいれば召喚条件未達に入らない")
     assert((v.summonConditionRequiresSoulCore ?? []).includes(MUDOU), "F1：ソウルコア必須の召喚条件無視としてViewに出る")
@@ -156,7 +156,7 @@ console.log("=== 3. F1 動かない場面：ソウルコア未使用／維持コ
     s2.players.p1.soulCore = { zone: "trash" }
     assert(validateSummon(s2, "p1", 0, undefined, 3, undefined, undefined, undefined, undefined, undefined, undefined, true) !== null, "F1：ソウルコアがトラッシュにあると無視できない")
     const normalKey2 = handUseDenialKey("hand", 0, { kind: "summon", mode: { kind: "normal" } })
-    assert(!!viewFor(s2, "p1").handUseDenials?.[normalKey2], "F1：ソウルコアが払えないならViewでも召喚条件未達に入る")
+    assert(!!viewFor(s2, { kind: "player", pid: "p1" }).handUseDenials?.[normalKey2], "F1：ソウルコアが払えないならViewでも召喚条件未達に入る")
 
     // コストを支払わない効果召喚では無視できない
     const s3 = game("f1-ng-free-effect")

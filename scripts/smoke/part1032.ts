@@ -53,7 +53,7 @@ function putNexus(s: GameState, pid: PlayerId, cores = 1): void {
 
 // p1 視点の評価
 function evalP1(s: GameState): number {
-    return evaluateBoard(viewFor(s, "p1"), "p1")
+    return evaluateBoard(viewFor(s, { kind: "player", pid: "p1" }), "p1")
 }
 
 console.log("=== 1. 同じ盤面の符号（自分−相手）と反転 ===")
@@ -64,7 +64,7 @@ console.log("=== 1. 同じ盤面の符号（自分−相手）と反転 ===")
     putSpirit(s, "p2", 2, true)
     putNexus(s, "p2", 1)
     s.players.p2.reserve = 3
-    const v = viewFor(s, "p1")
+    const v = viewFor(s, { kind: "player", pid: "p1" })
     const e1 = evaluateBoard(v, "p1")
     const e2 = evaluateBoard(v, "p2")
     assert(e1 === -e2, `p1視点とp2視点は符号が反転する（${e1} / ${e2}）`)
@@ -205,10 +205,10 @@ console.log("=== 10. デッキ残り（5枚以下でデッキ切れの減点） 
 console.log("=== 11. 勝敗が決まっている局面は ±WIN ===")
 {
     const s = base("win1")
-    const v = { ...viewFor(s, "p1"), winner: "p1" as const }
+    const v = { ...viewFor(s, { kind: "player", pid: "p1" }), winner: "p1" as const }
     assert(evaluateBoard(v, "p1") === W.WIN, "自分の勝ちは +WIN")
     assert(evaluateBoard(v, "p2") === -W.WIN, "相手視点は −WIN")
-    const lose = { ...viewFor(s, "p1"), winner: "p2" as const }
+    const lose = { ...viewFor(s, { kind: "player", pid: "p1" }), winner: "p2" as const }
     assert(evaluateBoard(lose, "p1") === -W.WIN, "自分の負けは −WIN")
 }
 

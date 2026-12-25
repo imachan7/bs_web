@@ -11,7 +11,9 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { millAllowed } from "../zones/mill"
 import { coreGainAllowed } from "../coreGainCap"
 import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlaceCoresGatherAction, PlayerId, ResolvedTargetFilter, ResumeFrame, TargetFilter } from "../../type"
-import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, resolveInOrder } from "../GameState"
+import { findBattler, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder } from "../GameState"
+import type { CollectedTrigger } from "../blockDeclared"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { revertDestroyGroupUsage, revertOncePerTurn } from "../triggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { levelStillMet } from "../levelRecheck"
@@ -63,6 +65,7 @@ import { magicFreeUseCandidates } from "./tegamoto"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
 import { useAccelViable } from "../keywords/accelUse"
+import { changeFreeCandidates } from "../keywords/change"
 import {
     canPayResolveShared,
     effectCostDiscountNexusShared,
@@ -127,8 +130,8 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
-    "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "excludeDeckAndTrash",
+    "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
+    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -239,6 +242,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "revealOpen") return false
         return state.players[owner].deck.length >= 1
     },
+    peekOwnDeckTop: (state, owner) => state.players[owner].deck.length >= 1,
     // openBothSummon：お互いのデッキから1枚ずつオープンする。片方でも0枚なら不成立（COST_MODEL §1）
     openBothSummon: (state, owner, _self, action) => {
         if (action.type !== "openBothSummon") return false
@@ -246,7 +250,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     toTegamoto: (state, owner, _self, action) => {
         if (action.type !== "toTegamoto") return false
-        return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner)).length >= action.count
+        return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand")).length >= action.count
     },
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は、pay が払う個体を選んで値に置き換えてから見る（payHandler）
@@ -254,7 +258,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "activateBurstIgnoringCondition") return false
         const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
         if (action.from === "hand") {
-            return state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }, zoneCardCostAs(state, owner, getCard(id), "hand")))
+            return state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand"))
         }
         if (action.from !== "set") return false
         const burstId = state.players[owner].burst
@@ -287,7 +291,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     godatsu: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
     godatsuResume: () => true,
     peekOpponentBurst: (state, owner) => state.players[opponentOf(owner)].burst !== null,
-    revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId, state, owner)),
+    revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId, state, owner, undefined, "hand")),
     // 繰り返すバースト効果の中身が、いま解決できるとき（選べる対象がなければ偽）
     repeatBurstEffect: (state, owner, self, _action, srcColors, srcType) => {
         const last = lastBurstAction(state, owner)
@@ -501,7 +505,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "tegamoto", true) === null
         }
         if (action.to !== "hand") {
-            if (action.to === "deckBottom" && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "deckBottom", true) === null
+            if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null
             // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）：バーストが無ければ払えない
             if (action.to === "deckBottom" && action.target === "opponentBurst") {
                 const burstCardId = state.players[opponentOf(owner)].burst
@@ -730,6 +734,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // useAccel：効果で発揮・使用できる【アクセル】が1つ以上ある（BS42-X05-2）
     useAccel: (state, owner, self, action) =>
         action.type === "useAccel" && useAccelViable(state, owner, self, action),
+    // useChangeFree：コストを支払わずに使用できる【チェンジ】が1枚以上ある（CB04-069-2）
+    useChangeFree: (state, owner, self, action) =>
+        action.type === "useChangeFree" && changeFreeCandidates(state, owner, self, action).length > 0,
 }
 
 // cost が「好きなだけ」のとき払える最大数（それ以外は undefined）
@@ -759,7 +766,7 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
         return ownSideDestroyCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter).length
     }
     if (cost.type === "toTegamoto" && cost.count === "any") {
-        return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner)).length, cost.upTo ?? Infinity)
+        return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand")).length, cost.upTo ?? Infinity)
     }
     return undefined
 }
@@ -831,10 +838,12 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     skipHostUTrigger: "待機中のUトリガーがない",
     repeatBurstEffect: "もう1度発揮できるバースト効果がない",
     revealOpen: "デッキにオープンできるカードがない",
+    peekOwnDeckTop: "デッキに見るカードがない",
     openBothSummon: "お互いのデッキにオープンできるカードがない",
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
     kourinByEffect: "《煌臨》できるカード・対象がいない",
     useAccel: "発揮できる【アクセル】がない",
+    useChangeFree: "使用できる【チェンジ】がない",
 }
 
 // 成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
@@ -1417,6 +1426,11 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             revertDestroyGroupUsage(state, action.onceRevert.instanceId, action.onceRevert.effectId)
         }
     }
+    // FC2-1b（beforeKeywordPay）：割り込みの解決後に再開したとき、発生源が消滅等で場を離れていれば不発（CB02-057-4 Q12996）
+    if (action.beforeKeywordPayDone === true && (!self || !findBattler(state.players[owner], self.instanceId) || self.waiting?.kind === "destroy" || self.waiting?.kind === "vanish")) {
+        fizzle(`${sourceName}：発生源が場を離れたため効果を発揮できなかった。`)
+        return
+    }
     // 【強襲】/【大強襲】：回数切れは確認も出さず何も起きない。払えない場合は一般則（下の judge）で確認の前に不発にする
     let kyoshuUsed = 0
     const kyoshuKw = action.limitByKeyword === "kyoshu" || action.limitByKeyword === "daikyoshu" ? action.limitByKeyword : undefined
@@ -1517,6 +1531,53 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (verdict.reason !== null) {
         fizzle(unpaidLine(verdict.reason))
         return
+    }
+    // FC2-1b：キーワード付き pay のコスト実行直前に割り込み（beforeKeywordPay）を発火する（CB02-057-4 Q12996・Q12997）
+    if (action.resolvedKeyword !== undefined && action.beforeKeywordPayDone !== true && self !== null) {
+        const oppPid = opponentOf(owner)
+        const beforeItems: CollectedTrigger[] = []
+        fireFieldEventTriggers(state, oppPid, "beforeKeywordPay", { pid: owner, inst: self }, undefined, self.instanceId, undefined, { keyword: action.resolvedKeyword }, undefined, undefined, undefined, true, beforeItems)
+        fireFieldEventTriggers(state, owner, "beforeKeywordPay", { pid: owner, inst: self }, undefined, self.instanceId, undefined, { keyword: action.resolvedKeyword }, undefined, undefined, undefined, true, beforeItems)
+        if (beforeItems.length > 0) {
+            const resumePay: ResumeFrame = {
+                kind: "action",
+                selfInstanceId: self.instanceId,
+                actorPid: owner,
+                action: { ...action, confirmed: true, beforeKeywordPayDone: true },
+                ...(sourceCardId !== undefined ? { sourceCardId } : {}),
+                ...(eventTargetId !== undefined ? { targetInstanceId: eventTargetId } : {}),
+                ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                ...(srcType !== undefined ? { sourceType: srcType } : {}),
+            }
+            const settleFrame: ResumeFrame = {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: owner,
+                action: { type: "settleDerived" },
+            }
+            resolveInOrder(state, beforeItems, {
+                skip: (i) => i.skip?.() === true,
+                resolve: (i) => i.run(),
+                frame: (i) => i.frame,
+                askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+            })
+            if (state.winner) return
+            if (state.pendingChoice) {
+                pushSameEffectContinuation(state, [settleFrame, resumePay])
+                return
+            }
+            ctx.resolve({ type: "settleDerived" })
+            if (state.winner) return
+            if (state.pendingChoice) {
+                pushSameEffectContinuation(state, [resumePay])
+                return
+            }
+            const alive = findBattler(state.players[owner], self.instanceId)
+            if (!alive || alive.waiting?.kind === "destroy" || alive.waiting?.kind === "vanish") {
+                fizzle(`${sourceName}：発生源が場を離れたため効果を発揮できなかった。`)
+                return
+            }
+        }
     }
     cost = verdict.cost
     if (kyoshuKw !== undefined && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
