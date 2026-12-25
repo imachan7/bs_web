@@ -69,7 +69,7 @@ export function renderPendingChoiceBanner(el: HTMLElement, view: GameView, choic
         if (artUrl) {
             const img = document.createElement("img")
             img.src = artUrl
-            // 幅769〜1099pxでは幅84pxで出す（style.css）ので、高精細の画面では大サイズを読む
+            // 幅769〜999pxでは幅84pxで出す（style.css）ので、高精細の画面では大サイズを読む
             img.srcset = cardImageSrcset(card.cardId) ?? ""
             img.alt = ""
             img.className = "choice-ctx-thumb"

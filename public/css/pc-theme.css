@@ -3,7 +3,7 @@
    - ロビー：左右スプリット型ゲームランチャー（左＝出撃準備＆ライブ状況／右＝ヒーロー出撃帯＋3モード＋更新）
    - バトル：中央シェブロン・フェーズトラック＋実卓二重フレームマット＋大サイズライフ／山札＋オープン手札＋斜角コマンド
    - デッキビルダー：3カラム構造の統一ワークベンチ（くっきり1.5px縁・明度3段差・カード主役設計）
-   - モバイル・タブレット幅（900px未満 / バトル1100px未満）には一切影響しない
+   - モバイル・タブレット幅（900px未満 / バトル1000px未満）には一切影響しない
    ============================================================================ */
 
 /* ---- テーマ切替バー（PC幅のみ表示） ---- */
@@ -669,9 +669,9 @@
 }
 
 /* ============================================================================
-   2. PC バトル画面：チャンピオンシップ実卓アリーナ（min-width: 1100px）
+   2. PC バトル画面：チャンピオンシップ実卓アリーナ（min-width: 1000px）
    ============================================================================ */
-@media (min-width: 1100px) {
+@media (min-width: 1000px) {
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:not(.hidden) {
         --pc-status-h: 36px;
         --pc-center-h: 20px;
@@ -6930,3 +6930,11 @@
     }
 }
 
+/* 幅1000〜1199px（小さい PC・タブレット横）：同じ配置のまま、上の帯の字と左右の列を詰める。帯が折れるとボタンが画面の外に出る */
+@media (min-width: 1000px) and (max-width: 1199px) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar { gap: 4px; padding: 4px 8px; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .log-toggle-btn { padding: 3px 6px; font-size: 11px; white-space: nowrap; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #turn-info { padding-left: 8px; padding-right: 8px; font-size: 12px; white-space: nowrap; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .phase-step { padding-left: 7px; padding-right: 7px; font-size: 11px; white-space: nowrap; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row { grid-template-columns: 140px minmax(0, 1fr) 140px; }
+}
