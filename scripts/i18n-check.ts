@@ -110,14 +110,20 @@ if (process.argv[1]?.endsWith("i18n-check.ts")) {
     for (const name of ["index.html", "deck.html", "bugreport.html"]) {
         for (const m of fs.readFileSync(path.join(ROOT, "public", name), "utf-8").matchAll(/\bdata-t(?=[\s>])[^>]*>([^<]*)</g)) keys.push(m[1]!.trim())
     }
-    const r = compare(keys, JSON.parse(fs.readFileSync(path.join(ROOT, "data/i18n/en/ui.json"), "utf-8")))
-    const messages = compare(collectMessages(), JSON.parse(fs.readFileSync(path.join(ROOT, "data/i18n/en/messages.json"), "utf-8")))
+    const ui = JSON.parse(fs.readFileSync(path.join(ROOT, "data/i18n/en/ui.json"), "utf-8")) as Record<string, string>
+    const serverMessages = JSON.parse(fs.readFileSync(path.join(ROOT, "data/i18n/en/messages.json"), "utf-8")) as Record<string, string>
+    const plain = (text: string): string => text.toLowerCase().replaceAll("-", " ")
+    const r = compare(keys, ui)
+    const messages = compare(collectMessages(), serverMessages)
     if (process.argv.includes("--messages")) console.log(JSON.stringify(Object.fromEntries(messages.missing.map((k) => [k, ""])), null, 2))
     else if (process.argv.includes("--list")) console.log(JSON.stringify(Object.fromEntries(r.missing.map((k) => [k, ""])), null, 2))
     else {
         console.log(`画面の文言 ${new Set(keys).size} 件（訳の無いもの ${r.missing.length} 件）`)
         // サーバーの文は、カードを足すたびに増える。訳が無くても日本語で出るので、数だけ出す。使われなくなった訳も落とさない（文を直すたびに CI が止まるため）
         console.log(`サーバーの文 訳の無いもの ${messages.missing.length} 件・使われていない訳 ${messages.unused.length} 件`)
+        // 【転召】などの言い方は ui.json の表で決まっている（カードの英文で検算済み）。文の中で別の言い方をしていたら落とす（12-25、訳した76か所で推測の言い方になっていた）
+        const keywordClash = Object.entries(serverMessages).filter(([k, v]) => [...k.matchAll(/【([^】{}：:]+)[】：:]/g)].some(([, word]) => ui[word!] !== undefined && !plain(v).includes(plain(ui[word!]!))))
+        for (const [k, v] of keywordClash) console.log(`❌ キーワードの訳が ui.json と違う: ${k} → ${v}`)
         for (const k of messages.holes) console.log(`❌ {0} の過不足（サーバーの文）: ${k}`)
         for (const k of r.unused) console.log(`❌ 使われていない訳: ${k}`)
         for (const k of r.holes) console.log(`❌ {0} の過不足: ${k}`)
@@ -127,6 +133,6 @@ if (process.argv[1]?.endsWith("i18n-check.ts")) {
         const replaced = [...fs.readFileSync(path.join(cssDir, "lang-en.css"), "utf-8").matchAll(/content:/g)].length
         if (japanese.size !== CSS_TEXTS) console.log(`❌ CSS の content の日本語が ${CSS_TEXTS} → ${japanese.size} 種に変わった。public/css/lang-en.css も直してから CSS_TEXTS を合わせる`)
         console.log(`CSS の文字 ${japanese.size} 種・差し替え ${replaced} 件`)
-        if (r.unused.length + r.holes.length + messages.holes.length > 0 || japanese.size !== CSS_TEXTS) process.exit(1)
+        if (r.unused.length + r.holes.length + messages.holes.length + keywordClash.length > 0 || japanese.size !== CSS_TEXTS) process.exit(1)
     }
 }

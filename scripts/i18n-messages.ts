@@ -4,6 +4,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import ts from "typescript"
 import { loadAllCards } from "../data/loadCards"
+import { effectSections, isEffectHeadingLine } from "../shared/rules/effectSections"
 
 const ROOT = path.resolve(__dirname, "..")
 const JAPANESE = /[ぁ-んァ-ヶ一-龠]/
@@ -45,12 +46,20 @@ function cardMessages(node: unknown, found: Set<string>): void {
 // コードの中で継ぎ足して作るため、1つの文字列としては拾えない部品（scripts/i18n-coverage.ts が見つけた残りから足す）
 const PIECES = [
     "疲労付与", "破壊効果", "手札戻し", "対象を選んでください", "破壊するスピリットを選んでください", "あと{0}体", "あと{0}体まで", "選んだものをもう一度押すと外れます", "{0}はバーストとして{1}を召喚した。",
+    "効果すべてを失い", "新たに得ることもない", "ブロックができない",
     "{0}の【{1}】", "このバトルの間{0}", "このターンの間{0}", "このターン1回だけ{0}", "条件に合う相手のスピリット", "相手のスピリット", "アタックとブロック", "―――― ターン{0}：{1}のターン ――――", "疲労させるスピリット", "召喚時",
 ]
 
+const SHARED_ROOT_FILES = ["block.ts", "cost.ts", "handBurstEffect.ts", "magicCondition.ts", "magicTiming.ts", "rules.ts", "summon.ts", "summonPayOff.ts"]
+
 export function collectMessages(): string[] {
     const found = new Set<string>(PIECES)
-    for (const file of [...sources(path.join(ROOT, "server/src/logic")), ...sources(path.join(ROOT, "shared/rules"))].sort()) {
+    const files = [
+        ...sources(path.join(ROOT, "server/src/logic")),
+        ...sources(path.join(ROOT, "shared/rules")),
+        ...SHARED_ROOT_FILES.map((f) => path.join(ROOT, "shared", f)).filter((f) => fs.existsSync(f)),
+    ].sort()
+    for (const file of files) {
         const source = ts.createSourceFile(file, fs.readFileSync(file, "utf-8"), ts.ScriptTarget.Latest, true)
         const visit = (node: ts.Node): void => {
             const template = templateOf(node)
@@ -59,6 +68,14 @@ export function collectMessages(): string[] {
         }
         visit(source)
     }
-    for (const card of loadAllCards()) cardMessages(card.effects, found)
+    for (const card of loadAllCards()) {
+        cardMessages(card.effects, found)
+        for (const sec of effectSections(card.effect)) {
+            for (const line of sec) {
+                if (!isEffectHeadingLine(line)) continue
+                for (const m of line.matchAll(/『[^』]+』/g)) found.add(m[0])
+            }
+        }
+    }
     return [...found]
 }

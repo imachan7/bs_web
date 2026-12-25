@@ -1,6 +1,6 @@
 // 画面と同期する統一通知キュー（画面が正。古いステップの通知は出さず履歴にだけ残す）
 import type { GameEvent, GameView, Phase } from "../../../server/src/type"
-import { tr, trText } from "../../../shared/i18n"
+import { tr, trMessage, trText } from "../../../shared/i18n"
 import { stepOrderIndex } from "../../../shared/rules/stepOrder"
 import { escapeHtml, master } from "../renderer"
 import { displayEffectSection, effectInlineHtml, effectSections } from "../effectText"
@@ -138,7 +138,7 @@ function freezeLogBodies(view: GameView): void {
         const cut = cuts.find((n) => n > item.logAt!) ?? Infinity
         const end = Math.min(nextNoticeLogAt, cut, item.endAt ?? view.logTotal)
         if (end > item.logAt && item.logAt >= first) {
-            const lines = view.log.slice(item.logAt - first, Math.max(0, end - first))
+            const lines = view.log.slice(item.logAt - first, Math.max(0, end - first)).map(trMessage)
             if (lines.length > 0) item.resultBody = lines.join("\n")
         }
     }

@@ -2,7 +2,7 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
-import { cardName, lang, tr, trText } from "../../../shared/i18n"
+import { cardName, lang, tr, trMessage, trText } from "../../../shared/i18n"
 import { attachCardArt, preserveImages } from "../cardArt"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { handUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
@@ -266,7 +266,7 @@ export function handCardEl(
             badge.className = "burst-set-badge" + (canSetBurst ? "" : " disabled")
             badge.dataset.burstSet = String(index)
             badge.textContent = tr`バーストセット`
-            badge.title = denial ?? tr`バーストエリアに伏せてセットする`
+            badge.title = denial !== null ? trMessage(denial) : tr`バーストエリアに伏せてセットする`
             badge.disabled = !canSetBurst
             el.appendChild(badge)
         }

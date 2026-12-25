@@ -10,7 +10,7 @@ import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
-import { cardName, tr, trText } from "../../../shared/i18n"
+import { cardName, tr, trMessage } from "../../../shared/i18n"
 import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOppReserveMax, payingPreludeDestroyIds, payingPreludeError, payingPreludeReturnedCores, payingPreludeSpecs, payingShinsokuAssistCandidates, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
 
 // 本体（main.ts）の状態と操作は起動時に受け取る。ここから main.ts や payInput.ts を読み込むと、
@@ -1133,7 +1133,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
             const oppPid = v.you === "p1" ? "p2" : "p1"
             for (const spec of preludeSpecs) {
                 const box = div("pay-mill-deck pay-prelude")
-                box.append(div("pay-mill-label", spec.prompt))
+                box.append(div("pay-mill-label", trMessage(spec.prompt)))
                 const row = div("pay-mill-row")
                 const chosen = preludeTargetOf(spec, pay.preludeTargets)
                 const targetPid = spec.side === "own" ? v.you : oppPid
@@ -1248,7 +1248,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
             if (placeFilled < needs.place) reasons.push(tr`置くコア：あと ${needs.place - placeFilled} 個`)
             else if (placeFilled > needs.place) reasons.push(tr`置くコア：${placeFilled - needs.place} 個多い`)
         }
-        if (preludeErr !== null) reasons.push(preludeErr)
+        if (preludeErr !== null) reasons.push(trMessage(preludeErr))
         if (!payingBlockFieldSatisfied(pay)) reasons.push(tr`フィールドのコア：あと ${(pay.forBlock?.fieldNeed ?? 0) - (sum(pay.assigned) + (pay.soulPayInstanceId !== undefined ? 1 : 0))} 個（盤面を押して選択）`)
         for (const r of reasons) sheet.append(div("pay-hint pay-reason", r))
     }
@@ -1263,7 +1263,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
                 const decline = document.createElement("button")
                 decline.dataset.skipChoice = "1"
                 decline.dataset.btnRole = "ghost"
-                decline.textContent = pc.skipLabel !== undefined ? trText(pc.skipLabel) : (inEffectSummon ? tr`召喚しない` : tr`発動しない`)
+                decline.textContent = pc.skipLabel !== undefined ? trMessage(pc.skipLabel) : (inEffectSummon ? tr`召喚しない` : tr`発動しない`)
                 subNav.append(decline)
             }
         } else {

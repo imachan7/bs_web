@@ -13,7 +13,7 @@ import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
 import { activeDesignatedBlockerIds } from "./infoPanels"
-import { cardName, tr, trText } from "../../../shared/i18n"
+import { cardName, tr, trMessage, trText } from "../../../shared/i18n"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
 // 隠しが #game の中でしか効かず、消滅・破壊の演出でカードを写したときにボタンまで写っていた（2026-11-25 ユーザー指摘）。
@@ -91,7 +91,7 @@ function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance
         badge.dataset.activate = activatable.instanceId ?? inst.instanceId
         badge.dataset.effect = activatable.effectId
         badge.textContent = tr`起動`
-        badge.title = activatable.costLabel
+        badge.title = trMessage(activatable.costLabel)
         offer(el, badge, (b) => cardActions(el).appendChild(b))
     } else if (abilities.length >= 2) {
         const badge = document.createElement("button")

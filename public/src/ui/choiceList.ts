@@ -1,7 +1,7 @@
 // 候補が多い選択肢（leadOptions の先頭表示＋絞り込み一覧）の描画。
 // 1〜3個の短い選択肢は renderer.ts 側の既存2列配置のまま変えない。
 import type { PendingChoice } from "../../../server/src/type"
-import { tr, trText } from "../../../shared/i18n"
+import { tr, trMessage } from "../../../shared/i18n"
 
 export interface ChoiceFilterUi {
     choiceMoreKey: string | null
@@ -40,7 +40,7 @@ export function renderLeadOptionsChoice(
         for (const opt of opts.slice(0, lead)) {
             const b = document.createElement("button")
             b.dataset.option = opt
-            b.innerHTML = formatHtml(trText(opt))
+            b.innerHTML = formatHtml(trMessage(opt))
             list.appendChild(b)
         }
         host.appendChild(list)
@@ -62,8 +62,9 @@ export function renderLeadOptionsChoice(
         for (const opt of opts.slice(lead)) {
             const b = document.createElement("button")
             b.dataset.option = opt
-            b.innerHTML = formatHtml(trText(opt))
-            const match = (matchesChoiceFilter(opt, ui.choiceFilter) || matchesChoiceFilter(trText(opt), ui.choiceFilter))
+            const label = trMessage(opt)
+            b.innerHTML = formatHtml(label)
+            const match = (matchesChoiceFilter(opt, ui.choiceFilter) || matchesChoiceFilter(label, ui.choiceFilter))
             b.hidden = !match
             if (match) shown++
             list.appendChild(b)

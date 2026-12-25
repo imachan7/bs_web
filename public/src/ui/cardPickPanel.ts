@@ -1,7 +1,7 @@
 // カードから選ぶ欄（docs/design/CARD_PICK.md §3）。サーバーが作った CardPickView だけを見て描く。
 // 押しただけでは送らず、印を付けて「決定」で送る。印は画面の中だけにあり、答えの形は選択待ちの種類のまま変えない
 import type { CardPickView, CardPickZone, GameAction, GameView } from "../../../server/src/type"
-import { cardName, cardText, tr, trText } from "../../../shared/i18n"
+import { cardName, cardText, tr, trMessage } from "../../../shared/i18n"
 import { triggerOrderEffectText } from "../../../shared/rules/triggerOrderText"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { displayEffectSection, effectInlineHtml } from "../effectText"
@@ -182,7 +182,7 @@ function tileEl(cp: CardPickView, tile: { card: PickCard; count: number }, chose
     if (!card.enabled) b.classList.add("is-off")
     if (focus === card.key) b.classList.add("is-focus")
     if (count > 1) b.append(el("span", "card-pick-count", `×${count}`))
-    if (card.note !== undefined || zones) b.append(el("span", "card-pick-zone", card.note ?? zoneLabel(card.zone)))
+    if (card.note !== undefined || zones) b.append(el("span", "card-pick-zone", card.note !== undefined ? trMessage(card.note) : zoneLabel(card.zone)))
     b.setAttribute("aria-pressed", String(at >= 0))
     return b
 }
@@ -231,7 +231,7 @@ function build(cp: CardPickView, chosen: string[], focus: string | null, watchin
     const panel = el("div", "card-pick")
     const ask = el("div", "card-pick-ask")
     const askText = el("span", "")
-    askText.innerHTML = effectInlineHtml(cp.ask, escapeHtml)
+    askText.innerHTML = effectInlineHtml(trMessage(cp.ask), escapeHtml)
     ask.append(el("span", `card-pick-audience is-${cp.audience}`, audienceLabel(cp, watching)), askText)
     const row = el("div", "card-pick-row")
     const zones = new Set(cp.cards.map((c) => c.zone)).size > 1
@@ -247,13 +247,13 @@ export function renderCardPick(host: HTMLElement, current: CardPickView): void {
     const { panel, row } = build(cp, picks, focused)
     const foot = el("div", "card-pick-foot")
     for (const opt of cp.others) {
-        const b = el("button", "", trText(opt))
+        const b = el("button", "", trMessage(opt))
         b.dataset.option = opt
         b.disabled = sent
         foot.append(b)
     }
     if (cp.decline !== null) {
-        const skip = el("button", "", trText(cp.decline))
+        const skip = el("button", "", trMessage(cp.decline))
         skip.dataset.skipChoice = "1"
         skip.dataset.btnRole = "ghost"
         skip.disabled = sent

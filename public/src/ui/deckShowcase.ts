@@ -2,7 +2,7 @@
 // 裏側の <select id="deck-select"> / <select id="ai-opp-deck-select"> と完全同期するため、既存の対戦開始処理は一切壊さない
 import type { CardData, Color } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
-import { cardName, tr, trText } from "../../../shared/i18n"
+import { cardName, tr, trMessage, trText } from "../../../shared/i18n"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { CUSTOM_DECK_PREFIX, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
 import { getDeckCover, parseStarterLabel, setDeckCover, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "./deckVisuals"
@@ -797,7 +797,7 @@ export function pickRandomAiDeckValue(regulation: Regulation = NO_REGULATION): s
     if (!picked) {
         if (note) {
             note.textContent = !isNoRegulation(regulation)
-                ? tr`${trText(regulationLabel(regulation))}を通るデッキが候補にありません`
+                ? tr`${trMessage(regulationLabel(regulation))}を通るデッキが候補にありません`
                 : aiRandomScope.selectedOnly
                   ? aiRandomScope.selectedValues.length === 0
                       ? tr`候補デッキが選ばれていません。「候補デッキを選ぶ」から選んでください`
