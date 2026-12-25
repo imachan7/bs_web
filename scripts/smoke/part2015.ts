@@ -126,7 +126,7 @@ for (const [cardId, entryId, draws, finalHand] of CASES) {
     assert(s.players.p1.hand.length === (finalHand ?? draws), `${entryId} 対象を決めたあとに${draws}枚ドローする (手札=${s.players.p1.hand.length})`)
 }
 
-console.log("=== BSC30-004-e2/e3（魔界刃鬼アゴン）：2枚目のドローは破壊対象を決めたあと ===")
+console.log("=== BSC30-004-e2/e3（魔界刃鬼アゴン）：「さらに」も同時なので、1枚も引かないうちに破壊対象を決める ===")
 for (const entryId of ["BSC30-004-e2", "BSC30-004-e3"]) {
     const s = makeState()
     const self = put(s, "p1", "BSC30-004", 3)
@@ -135,9 +135,24 @@ for (const entryId of ["BSC30-004-e2", "BSC30-004-e3"]) {
     resolveAction(s, "p1", self, entryAction("BSC30-004", entryId), undefined, getCard("BSC30-004").colors, "spirit")
     assert(s.pendingChoice !== null, `${entryId} 破壊対象の選択が出る`)
     const handAtChoice = drain(s)
-    // 1文目のドロー1枚だけ済んでいて、「さらに」のドローはまだ
-    assert(handAtChoice[0] === 1, `${entryId} 破壊対象を選ぶ時点で手札1枚（2枚目ドロー前）(手札=${handAtChoice[0]})`)
+    assert(handAtChoice[0] === 0, `${entryId} 破壊対象を選ぶ時点で手札0枚 (手札=${handAtChoice[0]})`)
     assert(s.players.p1.hand.length === 2, `${entryId} 合計2枚ドローする (手札=${s.players.p1.hand.length})`)
+}
+
+console.log("=== CB01-058・SD36-006：「ドローする。さらに、[ソウルコア]を使用していたら〜」は、対象を決めたあと2枚ドロー ===")
+for (const cardId of ["CB01-058", "SD36-006"]) {
+    const maou = cardId === "CB01-058" ? ["CB01-003", "CB01-006"] : []
+    for (const soul of [true, false]) {
+        const s = makeState()
+        put(s, "p2", VANILLA)
+        put(s, "p2", VANILLA)
+        s.players.p1.trashCards = [...maou]
+        resolveAction(s, "p1", null, entryAction(cardId, `${cardId}-e1`), undefined, getCard(cardId).colors, "magic", undefined, undefined, cardId, undefined, undefined, undefined, undefined, soul)
+        const handAtChoice = drain(s)
+        assert(soul ? handAtChoice[0] === 0 : handAtChoice.length === 0, `${cardId} ソウルコア${soul}：対象を選ぶ時点で手札0枚（不使用なら選択は出ない）(手札=${handAtChoice.join(",")})`)
+        const back = soul && cardId === "CB01-058" ? 1 : 0
+        assert(s.players.p1.hand.length === 2 + back, `${cardId} ソウルコア${soul}：2枚ドロー${back ? "＋1枚回収" : ""} (手札=${s.players.p1.hand.length})`)
+    }
 }
 
 console.log("=== BSC31-018-e1（［水晶の歌姫］アメディス・ソーニャック）：コアを置く対象を決めたあと2枚ドロー ===")

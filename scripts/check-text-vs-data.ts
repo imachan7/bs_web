@@ -518,6 +518,27 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "draw-before-target-saraani",
+        label: "「ドローする。さらに、〜対象を選ぶ処理」も同時なので対象を先に決める（CONFIRMED_RULES「A。さらに、B」）",
+        pattern: /^さらに、.*(?:相手の.*(?:破壊する|疲労させる|戻す|置く)|自分のトラッシュにある.*戻す)$/,
+        check: (block, sentence, entries) => {
+            const flat = block.body.replace(/\n/g, "")
+            if (!flat.includes(`ドローする。${sentence}`)) return null
+            const isTarget = (n: Record<string, unknown>): boolean =>
+                typeof n.type === "string" && ["destroy", "destroyBrave", "exhaust", "moveCards", "removeCores", "return"].includes(n.type) && n.target !== "self"
+            for (const e of entries) {
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const acts = seq.actions as Record<string, unknown>[]
+                    const drawAt = acts.findIndex((a) => a.type === "draw")
+                    if (drawAt >= 0 && acts.findIndex((a) => a.type === "if" && collectNodes(a, isTarget).length > 0) > drawAt) {
+                        return { entryId: e.id, detail: "draw のあとの if の中で対象を選んでいる（引いたカードを見て対象を選べてしまう）" }
+                    }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "brave-destroy-scope",
         label: "「相手のブレイヴNつを破壊」（合体と書かれていない）はスピリット状態も対象（destroyBrave でなく removeOneOfAnyType）（#2124）",
         pattern: /相手のブレイヴ\d+つを破壊/,

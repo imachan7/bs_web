@@ -348,10 +348,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "if",
               "cond": {
                 "self": {
@@ -374,6 +370,10 @@
                   }
                 ]
               }
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         }
@@ -392,10 +392,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "if",
               "cond": {
                 "self": {
@@ -418,6 +414,10 @@
                   }
                 ]
               }
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         }
