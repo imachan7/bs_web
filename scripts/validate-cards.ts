@@ -999,6 +999,9 @@ function checkTargetFilters(
         if (typeof a.type !== "string") continue
         const entry = a as Record<string, unknown>
 
+        if (a.type === "destroy" && entry["side"] === "both" && entry["nexus"] !== "only") {
+            add(cardId, 'destroy の side:"both" はネクサス専用（スピリットは相手側しか破壊されない。BS34-X06 で発生）。お互いのスピリットは anySide:true で書く')
+        }
         if (FILTER_ACTIONS.has(a.type)) {
             for (const f of LEGACY_FILTER_FIELDS) {
                 // nexus:"only" の levelFilter は表示レベルで判定する別軸（filter.level とは別）

@@ -33,6 +33,7 @@ const WHITE5 = "BS01-091" // 機人ラグーナ（白・コスト5）
 const GATLING = "BS01-084" // ガトリングスタンド（白・コスト3・武装）
 const TENREI4 = "BS29-031" // 天使ミスエル（黄・コスト4・天霊）
 const ANCIENT = "BS01-X01" // 龍皇ジークフリード（赤・コスト6・古竜）
+const SOKU = "BS02-026" // マッハジー（緑・コスト1・【神速】）
 const VURUM = "BS31-004" // ハガネヴルム（赤・コスト3）
 const ACCEL = "BS43-018" // 紫骸旅団アルマゲイズ（【アクセル】）
 const CHANGE = "SD42-004" // ディケイドクウガ（【チェンジ】）
@@ -446,6 +447,16 @@ console.log("=== 5. BS43-090 ===")
     s2.players.p2.hand = [VANILLA]
     assert(handleAction(s2, "p2", { type: "summon", handIndex: 0 }) === null, "相手通常召喚")
     assert(s2.players.p1.hand.includes(C090), "通常召喚では090は使えない")
+
+    // 【神速】も「効果で召喚」に入る（Q270）
+    const s3 = game("090-e1-soku")
+    const mine = put(s3, "p1", VANILLA, 1)
+    s3.players.p1.hand = [C090]
+    s3.players.p2.hand = [SOKU]
+    s3.players.p2.reserve = 9
+    attack(s3, "p1", mine.instanceId)
+    assert(handleAction(s3, "p2", { type: "summon", handIndex: 0, mode: { kind: "soku" } }) === null, "相手が【神速】で召喚")
+    assert(s3.players.p1.trashCards.includes(C090), "相手の【神速】での召喚でも090を無償使用できる")
 }
 
 console.log("=== 6. BS43-X01 ===")
