@@ -1,6 +1,7 @@
 // 連続自動処理の順次再生キュー＆「処理の流れ」チェーン・トラッカー
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { tr } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
@@ -134,7 +135,7 @@ export function renderChainTracker(): HTMLElement | null {
 
     const title = document.createElement("span")
     title.className = "pc-vfx-chain-title"
-    title.textContent = "処理の流れ"
+    title.textContent = tr`処理の流れ`
 
     const count = document.createElement("span")
     count.className = "pc-vfx-chain-count"
@@ -143,13 +144,13 @@ export function renderChainTracker(): HTMLElement | null {
     const nextBtn = document.createElement("button")
     nextBtn.type = "button"
     nextBtn.className = "pc-vfx-chain-btn"
-    nextBtn.textContent = "次へ"
+    nextBtn.textContent = tr`次へ`
     nextBtn.addEventListener("click", () => advanceVfxQueue())
 
     const skipBtn = document.createElement("button")
     skipBtn.type = "button"
     skipBtn.className = "pc-vfx-chain-btn ghost"
-    skipBtn.textContent = "スキップ"
+    skipBtn.textContent = tr`スキップ`
     skipBtn.addEventListener("click", () => stopVfxQueue())
 
     head.append(title, count, nextBtn, skipBtn)
@@ -171,13 +172,13 @@ export function updateChainTrackerUI(doneAll: boolean): void {
     const total = vfxQueueSteps.length
     const countEl = box.querySelector(".pc-vfx-chain-count")
     if (countEl) {
-        countEl.textContent = doneAll ? `解決完了 (${total}件)` : `${Math.min(vfxQueueIndex + 1, total)} / ${total}`
+        countEl.textContent = doneAll ? tr`解決完了 (${total}件)` : `${Math.min(vfxQueueIndex + 1, total)} / ${total}`
     }
     box.classList.toggle("is-complete", doneAll)
     const nextBtn = box.querySelector<HTMLButtonElement>(".pc-vfx-chain-btn:not(.ghost)")
     if (nextBtn) nextBtn.style.display = doneAll ? "none" : ""
     const skipBtn = box.querySelector<HTMLButtonElement>(".pc-vfx-chain-btn.ghost")
-    if (skipBtn) skipBtn.textContent = doneAll ? "閉じる" : "スキップ"
+    if (skipBtn) skipBtn.textContent = doneAll ? tr`閉じる` : tr`スキップ`
 
     const items = box.querySelectorAll<HTMLLIElement>(".pc-vfx-chain-item")
     items.forEach((li, idx) => {

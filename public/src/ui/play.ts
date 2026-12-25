@@ -21,6 +21,7 @@ import { toggleOrderPick } from "./orderPick"
 import { toggleCardPick } from "./cardPickPanel"
 import { activeDesignatedBlockerIds } from "./infoPanels"
 import { view, ui, send, rerender, opponentOf } from "../main"
+import { cardName, tr } from "../../../shared/i18n"
 
 // 器BM（BS13-043 鳥人イカロッシュ）／器BU（BS13-047 深海大帝ノーグ・デンス）：
 // アタック・ブロックの宣言そのものに追加コストが要る場面で、押し間違いでコアやマジックを
@@ -35,10 +36,10 @@ export function confirmExtraCost(action: GameAction): boolean {
         const own = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
         const self = own ? (action.type === "attack" ? attackSelfCoreToll : blockSelfCoreToll)(view, view.you, own) : 0
         if (own && self > 0) {
-            const name = master(own.cardId).name
-            const verb = action.type === "attack" ? "アタック" : "ブロック"
-            const vanish = own.cores - self < instMinLevelCores(own) ? `\n維持コアを下回るため、${name}は消滅します。` : ""
-            if (!window.confirm(`${name}の${verb}には、${name}のコア${self}個をトラッシュに置く必要があります。${vanish}\n\n支払って${verb}しますか？`)) return false
+            const name = cardName(master(own.cardId))
+            const verb = action.type === "attack" ? tr`アタック` : tr`ブロック`
+            const vanish = own.cores - self < instMinLevelCores(own) ? `\n${tr`維持コアを下回るため、${name}は消滅します。`}` : ""
+            if (!window.confirm(tr`${name}の${verb}には、${name}のコア${self}個をトラッシュに置く必要があります。${vanish}\n\n支払って${verb}しますか？`)) return false
         }
     }
     if (action.type === "attack") {
@@ -47,12 +48,13 @@ export function confirmExtraCost(action: GameAction): boolean {
         // F31-9：手札破棄が要るアタックも宣言前に確認する（破棄する1枚はサーバーの選択待ちで選ぶ）
         const discard = inst ? attackHandDiscardRequirement(view, view.you, inst).count : 0
         if (inst && discard > 0) {
-            if (!window.confirm(`${master(inst.cardId).name}のアタックには、手札${discard}枚を破棄する必要があります。\n\n破棄してアタックしますか？`)) return false
+            const name = cardName(master(inst.cardId))
+            if (!window.confirm(tr`${name}のアタックには、手札${discard}枚を破棄する必要があります。\n\n破棄してアタックしますか？`)) return false
         }
         if (!inst || toll === 0) return true
+        const name = cardName(master(inst.cardId))
         return window.confirm(
-            `${master(inst.cardId).name}のアタックには、リザーブのコア${toll}個をトラッシュに置く必要があります。\n\n` +
-                "支払ってアタックしますか？",
+            tr`${name}のアタックには、リザーブのコア${toll}個をトラッシュに置く必要があります。\n\n支払ってアタックしますか？`,
         )
     }
     if (action.type === "block") {
@@ -60,11 +62,11 @@ export function confirmExtraCost(action: GameAction): boolean {
         const attacker = battle ? battlers(view.players[view.you === "p1" ? "p2" : "p1"]).find((s) => s.instanceId === battle.attackerInstanceId) : undefined
         const costs = attacker ? timedContentsOn(view, attacker) : []
         if (costs.some((c) => c.type === "blockCost" && c.cost === "discardHand")) {
-            return window.confirm("ブロックするには、手札1枚を破棄する必要があります。\n\n破棄してブロックしますか？")
+            return window.confirm(tr`ブロックするには、手札1枚を破棄する必要があります。\n\n破棄してブロックしますか？`)
         }
         if (!costs.some((c) => c.type === "blockCost" && c.cost === "discardMagic")) return true
         return window.confirm(
-            "ブロックするには、手札のマジックカード1枚を破棄する必要があります。\n\n破棄してブロックしますか？",
+            tr`ブロックするには、手札のマジックカード1枚を破棄する必要があります。\n\n破棄してブロックしますか？`,
         )
     }
     return true
@@ -77,10 +79,9 @@ export function confirmExtraCost(action: GameAction): boolean {
 export function sendCoreRemove(instanceId: string): void {
     const inst = view ? battlers(view.players[view.you]).find((s) => s.instanceId === instanceId) : undefined
     if (inst && inst.cores - 1 < instMinLevelCores(inst)) {
-        const name = master(inst.cardId).name
+        const name = cardName(master(inst.cardId))
         const ok = window.confirm(
-            `${name}のコアを取り除くと維持コア（Lv1）を下回るため、${name}は消滅します。\n` +
-                `残っているコアはリザーブに戻ります。\n\nよろしいですか？`,
+            tr`${name}のコアを取り除くと維持コア（Lv1）を下回るため、${name}は消滅します。\n残っているコアはリザーブに戻ります。\n\nよろしいですか？`,
         )
         if (!ok) return
         send({ type: "moveCore", instanceId, direction: "remove", confirmDeplete: true })
@@ -93,10 +94,9 @@ export function sendCoreRemove(instanceId: string): void {
 export function sendSoulCoreRemove(instanceId: string): void {
     const inst = view ? battlers(view.players[view.you]).find((s) => s.instanceId === instanceId) : undefined
     if (inst && inst.cores - 1 < instMinLevelCores(inst)) { // 案B-inside: 取り除いた後の cores で見る
-        const name = master(inst.cardId).name
+        const name = cardName(master(inst.cardId))
         const ok = window.confirm(
-            `${name}の[ソウルコア]を取り除くと維持コア（Lv1）を下回るため、${name}は消滅します。
-よろしいですか？`,
+            tr`${name}の[ソウルコア]を取り除くと維持コア（Lv1）を下回るため、${name}は消滅します。\nよろしいですか？`,
         )
         if (!ok) return
         send({ type: "moveCore", instanceId, direction: "remove", confirmDeplete: true, soulCore: true })

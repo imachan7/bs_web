@@ -1,4 +1,5 @@
 // カードにホバーしたときの効果ツールチップ
+import { cardName, cardText, tr, trText } from "../../../shared/i18n"
 import { effectLineSegments, effectSegmentHtml, isEffectBadgeOnlyLine } from "../effectText"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
 import { hoverArt } from "../cardArt"
@@ -98,7 +99,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
 
         const title = document.createElement("div")
         title.className = "tooltip-name"
-        title.textContent = m.name
+        title.textContent = cardName(m)
         title.style.margin = "0"
         title.style.borderBottom = "none"
         title.style.paddingBottom = "0"
@@ -113,7 +114,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             for (const st of states) {
                 const line = document.createElement("div")
                 line.className = "tooltip-state-line"
-                line.textContent = `${st.label}：${st.desc}`
+                line.textContent = tr`${st.label}：${st.desc}`
                 section.appendChild(line)
             }
             tip.appendChild(section)
@@ -127,7 +128,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             section.className = "tooltip-brave-section"
             const heading = document.createElement("div")
             heading.className = "tooltip-brave-heading"
-            heading.textContent = `合体中のブレイヴ（${stack.length}）`
+            heading.textContent = tr`合体中のブレイヴ（${stack.length}）`
             section.appendChild(heading)
             const list = document.createElement("div")
             list.className = "tooltip-brave-list"
@@ -154,7 +155,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                         btn.type = "button"
                         btn.className = "tooltip-brave-btn"
                         btn.dataset.detach = entry.instanceId
-                        btn.textContent = "分離"
+                        btn.textContent = tr`分離`
                         btn.title = entry.detachBtn.title
                         acts.appendChild(btn)
                         hasActions = true
@@ -164,7 +165,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                         btn.type = "button"
                         btn.className = "tooltip-brave-btn"
                         btn.dataset.exchange = entry.instanceId
-                        btn.textContent = "交換"
+                        btn.textContent = tr`交換`
                         btn.title = entry.exchangeBtn.title
                         acts.appendChild(btn)
                         hasActions = true
@@ -174,7 +175,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                         btn.type = "button"
                         btn.className = "tooltip-brave-btn"
                         btn.dataset.combine = entry.instanceId
-                        btn.textContent = "合体"
+                        btn.textContent = tr`合体`
                         btn.title = entry.combineBtn.title
                         acts.appendChild(btn)
                         hasActions = true
@@ -191,7 +192,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         if (m.family && m.family.length > 0) {
             const fam = document.createElement("div")
             fam.className = "tooltip-family"
-            fam.textContent = "系統: " + m.family.join(" / ")
+            fam.textContent = tr`系統: ${m.family.map(trText).join(" / ")}`
             fam.style.fontSize = "11px"
             fam.style.color = "var(--text-muted)"
             fam.style.marginBottom = "6px"
@@ -206,21 +207,21 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         costArea.style.fontSize = "12px"
         
         const costEl = document.createElement("div")
-        costEl.textContent = `コスト: ${m.cost}`
+        costEl.textContent = tr`コスト: ${m.cost}`
         costArea.appendChild(costEl)
 
         const redEl = document.createElement("div")
         redEl.style.display = "flex"
         redEl.style.alignItems = "center"
         redEl.style.gap = "2px"
-        redEl.textContent = `軽減: `
         if (m.reduction.length === 0) {
-            redEl.textContent += "なし"
+            redEl.textContent = tr`軽減: なし`
         } else {
+            redEl.textContent = `${tr`軽減:`} `
             m.reduction.forEach(r => {
                 const icon = document.createElement("span")
                 icon.className = `sym-icon bg-${r}`
-                icon.dataset.colorLabel = r === "ultimate" ? "極" : COLOR_SYMBOLS[r] || ""
+                icon.dataset.colorLabel = r === "ultimate" ? tr`極` : (COLOR_SYMBOLS[r] ? trText(COLOR_SYMBOLS[r]) : "")
                 redEl.appendChild(icon)
             })
         }
@@ -230,22 +231,22 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         symbolEl.style.display = "flex"
         symbolEl.style.alignItems = "center"
         symbolEl.style.gap = "2px"
-        symbolEl.textContent = `シンボル: `
         if (m.symbol && m.symbol.length > 0) {
+            symbolEl.textContent = `${tr`シンボル:`} `
             m.symbol.forEach(symColor => {
                 const icon = document.createElement("span")
                 icon.className = `sym-icon bg-${symColor}`
-                if (symColor === "ultimate") icon.dataset.colorLabel = "極"
+                if (symColor === "ultimate") icon.dataset.colorLabel = tr`極`
                 symbolEl.appendChild(icon)
             })
         } else {
-            symbolEl.textContent += "なし"
+            symbolEl.textContent = tr`シンボル: なし`
         }
         costArea.appendChild(symbolEl)
         // EXシンボル（26系。《継召》でトラッシュから除外して召喚コストの軽減に使える）
         if (m.symbolEx === true) {
             const exEl = document.createElement("div")
-            exEl.textContent = "EXシンボル"
+            exEl.textContent = tr`EXシンボル`
             exEl.style.background = "#eab308"
             exEl.style.color = "#000"
             exEl.style.fontWeight = "700"
@@ -264,11 +265,9 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             
             m.levels.forEach(lv => {
                 const lvLine = document.createElement("div")
-                let text = `Lv${lv.level} (維持コア${lv.cores})`
-                if ((m.type === "spirit" || m.type === "ultimate") && lv.bp !== undefined) {
-                    text += ` BP ${lv.bp}`
-                }
-                lvLine.textContent = text
+                lvLine.textContent = (m.type === "spirit" || m.type === "ultimate") && lv.bp !== undefined
+                    ? tr`Lv${lv.level} (維持コア${lv.cores}) BP ${lv.bp}`
+                    : tr`Lv${lv.level} (維持コア${lv.cores})`
                 lvArea.appendChild(lvLine)
             })
             tip.appendChild(lvArea)
@@ -278,25 +277,27 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             // 行頭が「Lv1」「Lv2」「Lv3」「フラッシュ」の行と、【封印時】のように札だけの行は
             // 見出しとして強調表示する（札だけの行が前の節の続きに見えないように。#1761。innerHTMLのためエスケープ必須）
             const eff = document.createElement("div")
-            const lines = m.effect.split("\n")
-            eff.innerHTML = effectLineSegments(m.effect, m.colors)
+            const effect = cardText(m)
+            const lines = effect.split("\n")
+            const noteTitle = escapeHtml(tr`補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）`)
+            eff.innerHTML = effectLineSegments(effect, m.colors)
                 .map((segments, i) => {
                     const line = lines[i]!
                     const escaped = segments
                         .map((s) =>
                             s.note
-                                ? `<span class="effect-note" title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">${escapeHtml(s.text)}</span>`
+                                ? `<span class="effect-note" title="${noteTitle}">${escapeHtml(s.text)}</span>`
                                 : effectSegmentHtml(s, escapeHtml),
                         )
                         .join("")
-                    const isHighlight = /^(Lv[123]|フラッシュ)/.test(line) || isEffectBadgeOnlyLine(line)
+                    const isHighlight = /^(Lv[123]|LV[123]|フラッシュ|Flash|Main)/.test(line) || isEffectBadgeOnlyLine(line)
                     return `<div class="tooltip-effect-line${isHighlight ? " tooltip-effect-highlight" : ""}">${escaped}</div>`
                 })
                 .join("")
             tip.appendChild(eff)
         } else {
             const vanilla = document.createElement("div")
-            vanilla.textContent = "（効果なし）"
+            vanilla.textContent = tr`（効果なし）`
             vanilla.style.fontStyle = "italic"
             vanilla.style.color = "var(--text-muted)"
             tip.appendChild(vanilla)

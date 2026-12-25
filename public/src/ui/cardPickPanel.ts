@@ -1,38 +1,40 @@
 // カードから選ぶ欄（docs/design/CARD_PICK.md §3）。サーバーが作った CardPickView だけを見て描く。
 // 押しただけでは送らず、印を付けて「決定」で送る。印は画面の中だけにあり、答えの形は選択待ちの種類のまま変えない
 import type { CardPickView, CardPickZone, GameAction, GameView } from "../../../server/src/type"
+import { cardName, cardText, tr, trText } from "../../../shared/i18n"
 import { triggerOrderEffectText } from "../../../shared/rules/triggerOrderText"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
-import { effectInlineHtml } from "../effectText"
+import { displayEffectSection, effectInlineHtml } from "../effectText"
 import { escapeHtml, master, revealCardEl } from "../renderer"
 import { isSpectating } from "./spectate"
 
 type PickCard = CardPickView["cards"][number]
 type Source = NonNullable<CardPickView["source"]>
 
-const ZONE_LABELS: Record<CardPickZone, string> = {
-    field: "フィールド",
-    hand: "手札",
-    trash: "トラッシュ",
-    tegamoto: "手元",
-    kourinOrigin: "煌臨元",
-    burst: "バースト",
-    reveal: "オープン",
-    deck: "デッキ",
-    oppHandSeen: "相手の手札",
-    handOpen: "相手の手札",
-    oppHandHidden: "相手の手札",
-}
-const AUDIENCE_LABELS: Record<CardPickView["audience"], string> = {
-    both: "二人に公開",
-    you: "あなただけに見えています",
-    none: "裏向き",
+function zoneLabel(zone: CardPickZone): string {
+    switch (zone) {
+        case "field": return tr`フィールド`
+        case "hand": return tr`手札`
+        case "trash": return tr`トラッシュ`
+        case "tegamoto": return tr`手元`
+        case "kourinOrigin": return tr`煌臨元`
+        case "burst": return tr`バースト`
+        case "reveal": return tr`オープン`
+        case "deck": return tr`デッキ`
+        case "oppHandSeen":
+        case "handOpen":
+        case "oppHandHidden": return tr`相手の手札`
+    }
 }
 
 // 全部見せている手札は、二人とも見えていても場に公開したカードではない。持ち主から見れば自分の手札
 function audienceLabel(cp: CardPickView, watching: boolean): string {
-    if (!cp.cards.every((c) => c.zone === "handOpen")) return AUDIENCE_LABELS[cp.audience]
-    return !watching ? "相手の手札" : isSpectating() ? "見せている手札" : "あなたの手札"
+    if (!cp.cards.every((c) => c.zone === "handOpen")) {
+        if (cp.audience === "both") return tr`二人に公開`
+        if (cp.audience === "you") return tr`あなただけに見えています`
+        return tr`裏向き`
+    }
+    return !watching ? tr`相手の手札` : isSpectating() ? tr`見せている手札` : tr`あなたの手札`
 }
 
 let pickKey = ""
@@ -169,7 +171,7 @@ function tileEl(cp: CardPickView, tile: { card: PickCard; count: number }, chose
     if (card.cardId === null) {
         const img = el("img", "card-pick-back")
         img.src = "/imgs/card-back.jpg"
-        img.alt = "裏向きのカード"
+        img.alt = tr`裏向きのカード`
         b.append(img)
     } else b.append(revealCardEl(card.cardId))
     const at = chosen.indexOf(card.key)
@@ -180,13 +182,16 @@ function tileEl(cp: CardPickView, tile: { card: PickCard; count: number }, chose
     if (!card.enabled) b.classList.add("is-off")
     if (focus === card.key) b.classList.add("is-focus")
     if (count > 1) b.append(el("span", "card-pick-count", `×${count}`))
-    if (card.note !== undefined || zones) b.append(el("span", "card-pick-zone", card.note ?? ZONE_LABELS[card.zone]))
+    if (card.note !== undefined || zones) b.append(el("span", "card-pick-zone", card.note ?? zoneLabel(card.zone)))
     b.setAttribute("aria-pressed", String(at >= 0))
     return b
 }
 
 // 効果の番号が分からなければ、違う節を出さずに全文を出す
-const sourceText = (source: Source): string => triggerOrderEffectText(master(source.cardId), source.effectId)
+const sourceText = (source: Source): string => {
+    const card = master(source.cardId)
+    return displayEffectSection(card, () => triggerOrderEffectText(card, source.effectId))
+}
 
 function sourceEl(source: Source): HTMLButtonElement {
     const card = master(source.cardId)
@@ -202,7 +207,7 @@ function sourceEl(source: Source): HTMLButtonElement {
         img.onerror = () => img.remove()
         b.append(img)
     }
-    b.append(el("span", "card-pick-src-name", card.name))
+    b.append(el("span", "card-pick-src-name", cardName(card)))
     return b
 }
 
@@ -214,11 +219,11 @@ function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
     const id = source?.cardId ?? picked?.cardId
     if (id) {
         const card = master(id)
-        if (!source) box.append(el("div", "card-pick-effect-name", card.name))
+        if (!source) box.append(el("div", "card-pick-effect-name", cardName(card)))
         const text = el("div", "")
-        text.innerHTML = effectInlineHtml((source ? sourceText(source) : card.effect) || "効果なし", escapeHtml, card.colors)
+        text.innerHTML = effectInlineHtml((source ? sourceText(source) : cardText(card)) || tr`効果なし`, escapeHtml, card.colors)
         box.append(text)
-    } else box.append(el("div", "card-pick-hint", picked ? "裏向きのカードです" : "カードを押すと効果が出ます"))
+    } else box.append(el("div", "card-pick-hint", picked ? tr`裏向きのカードです` : tr`カードを押すと効果が出ます`))
     return box
 }
 
@@ -242,20 +247,20 @@ export function renderCardPick(host: HTMLElement, current: CardPickView): void {
     const { panel, row } = build(cp, picks, focused)
     const foot = el("div", "card-pick-foot")
     for (const opt of cp.others) {
-        const b = el("button", "", opt)
+        const b = el("button", "", trText(opt))
         b.dataset.option = opt
         b.disabled = sent
         foot.append(b)
     }
     if (cp.decline !== null) {
-        const skip = el("button", "", cp.decline)
+        const skip = el("button", "", trText(cp.decline))
         skip.dataset.skipChoice = "1"
         skip.dataset.btnRole = "ghost"
         skip.disabled = sent
         foot.append(skip)
     }
     const max = maxOf(cp)
-    const ok = el("button", "", max > 1 ? `決定（${picks.length}/${max}）` : "決定")
+    const ok = el("button", "", max > 1 ? tr`決定（${picks.length}/${max}）` : tr`決定`)
     ok.dataset.pickConfirm = "1"
     ok.dataset.btnRole = "primary"
     ok.dataset.wide = "片手で押す決定ボタン"
@@ -286,7 +291,7 @@ export function renderCardPickWatch(view: GameView, onClose: () => void): void {
     const left = oldRow?.scrollLeft ?? 0
     const built = build(cp, [], watchFocused, true)
     const close = el("button", "card-pick-close", "×")
-    close.setAttribute("aria-label", "閉じる")
+    close.setAttribute("aria-label", tr`閉じる`)
     built.panel.append(close)
     panel.replaceChildren(built.panel)
     built.row.scrollLeft = left

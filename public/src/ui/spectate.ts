@@ -2,6 +2,7 @@
 // 前半は観戦している人の画面、後半は対戦している人の画面に出す「観戦 N人」の表示
 import type { GameView, PlayerId } from "../../../server/src/type"
 import { PHASE_LABELS } from "../../../data/constants"
+import { cardName, tr, trText } from "../../../shared/i18n"
 import { attachCardArt } from "../cardArt"
 import { $, master, showToast } from "../renderer"
 import { stopVfxQueue } from "./battleVfx"
@@ -18,7 +19,7 @@ export function noteSpectatedView(view: GameView): void {
 
 // 画面に出す「あなた／自分」と「相手」。観戦中はどちらも対戦者の名前にする。
 // mine は「下側に出ているほう」で、観戦中も向き（場所・色）の意味ではそのまま使える
-export function sideWord(mine: boolean, self: string, other = "相手"): string {
+export function sideWord(mine: boolean, self: string, other = tr`相手`): string {
     if (!watching) return mine ? self : other
     return watching.players[mine ? watching.you : watching.you === "p1" ? "p2" : "p1"].name
 }
@@ -29,15 +30,15 @@ export function isSpectating(): boolean {
 
 // 中央の案内。バトル中は battle-info の側に出すので null
 export function spectateStepText(view: GameView): string | null {
-    return view.battle ? null : `${view.players[view.turnPlayer].name}の${PHASE_LABELS[view.phase]}ステップ`
+    return view.battle ? null : tr`${view.players[view.turnPlayer].name}の${trText(PHASE_LABELS[view.phase])}ステップ`
 }
 
 export function spectateBattleText(view: GameView, attackerText: string, blockerText: string): string {
     const defender: PlayerId = view.turnPlayer === "p1" ? "p2" : "p1"
-    const head = view.battle?.blockerInstanceId ? `${attackerText}はブロックされました。${blockerText}` : `${attackerText}がアタック中。`
-    if (view.pendingChoice) return `${head}${view.players[view.pendingChoice.pid].name}が選択しています…`
-    if (view.isFlashTiming && view.priorityPlayer) return `${head}${view.players[view.priorityPlayer].name}がフラッシュタイミングを検討中…`
-    return `${head}${view.players[defender].name}の対応を待っています…`
+    const head = view.battle?.blockerInstanceId ? tr`${attackerText}はブロックされました。${blockerText}` : tr`${attackerText}がアタック中。`
+    if (view.pendingChoice) return tr`${head}${view.players[view.pendingChoice.pid].name}が選択しています…`
+    if (view.isFlashTiming && view.priorityPlayer) return tr`${head}${view.players[view.priorityPlayer].name}がフラッシュタイミングを検討中…`
+    return tr`${head}${view.players[defender].name}の対応を待っています…`
 }
 
 // 対戦の操作のボタンを消し、観戦のボタンだけを出す。描画がボタンを出し終えたあとに呼ぶ
@@ -61,10 +62,10 @@ export function spectatedHandEls(hand: readonly string[] | null, count: number):
         el.dataset.cardId = cardId
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
-        attachCardArt(el, cardId, m.name)
+        attachCardArt(el, cardId, cardName(m))
         el.append(
             Object.assign(document.createElement("div"), { className: `cost-badge cost-${m.type}`, textContent: String(m.cost) }),
-            Object.assign(document.createElement("div"), { className: "name", textContent: m.name }),
+            Object.assign(document.createElement("div"), { className: "name", textContent: cardName(m) }),
         )
         if (n > 1) el.append(Object.assign(document.createElement("div"), { className: "count-badge", textContent: `x${n}` }))
         return el
@@ -84,10 +85,10 @@ export function spectateRow(t: SpectateTableRow): HTMLLIElement {
     const info = Object.assign(document.createElement("div"), { className: "lobby-room-info" })
     info.append(
         // 名前は利用者の入力なので textContent で入れる
-        Object.assign(document.createElement("span"), { className: "lobby-room-name", textContent: `${t.names.p1} 対 ${t.names.p2}` }),
-        Object.assign(document.createElement("span"), { className: "lobby-room-cond", textContent: `ターン ${t.turn}${t.spectators > 0 ? `・観戦 ${t.spectators}人` : ""}` }),
+        Object.assign(document.createElement("span"), { className: "lobby-room-name", textContent: tr`${t.names.p1} 対 ${t.names.p2}` }),
+        Object.assign(document.createElement("span"), { className: "lobby-room-cond", textContent: t.spectators > 0 ? tr`ターン ${t.turn}・観戦 ${t.spectators}人` : tr`ターン ${t.turn}` }),
     )
-    const btn = Object.assign(document.createElement("button"), { textContent: "観戦する" })
+    const btn = Object.assign(document.createElement("button"), { textContent: tr`観戦する` })
     btn.addEventListener("click", () => startSpectate(t.roomId, btn))
     li.append(info, btn)
     return li
@@ -138,7 +139,7 @@ export function installSpectate(h: SpectateHost): void {
         if (message === null) return
         showToast(message)
         if (!h.view()?.spectating) return
-        $("result-message").textContent = "観戦終了"
+        $("result-message").textContent = tr`観戦終了`
         $("result-overlay").classList.remove("hidden")
     })
     // 回線が切れて繋ぎ直したとき、同じ卓・同じ向きに戻る（最初の接続では、まだ盤面が無いので何もしない）
@@ -219,8 +220,8 @@ function installSpectatorsBadge(h: SpectateHost): void {
         const asking = saved === null
         badge.classList.toggle("asking", asking)
         badge.replaceChildren(
-            Object.assign(document.createElement("span"), { textContent: `観戦 ${count}人` }),
-            Object.assign(document.createElement("span"), { textContent: asking ? "手札を見せる？" : `手札 ${(saved ?? showing) ? "見せている" : "見せていない"}` }),
+            Object.assign(document.createElement("span"), { textContent: tr`観戦 ${count}人` }),
+            Object.assign(document.createElement("span"), { textContent: asking ? tr`手札を見せる？` : (saved ?? showing) ? tr`手札 見せている` : tr`手札 見せていない` }),
         )
     })
 }

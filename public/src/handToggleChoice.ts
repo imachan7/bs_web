@@ -1,5 +1,6 @@
 // 手札をまとめて選ぶトグル選択（PendingChoice.selectedCardIndices）の描画補助
 import type { GameView } from "../../server/src/type"
+import { tr } from "../../shared/i18n"
 
 // 同じカードの束（indices）のうち、クリックで送るインデックスと選択済みの枚数。
 // 未選択の候補があればそれを足し、束がすべて選択済みなら1枚外す
@@ -17,6 +18,6 @@ export function markSelected(el: HTMLElement, count: number): void {
     el.classList.add("choice-selected")
     const badge = document.createElement("div")
     badge.className = "field-req-badge"
-    badge.textContent = `選択中${count > 1 ? ` ×${count}` : ""}`
+    badge.textContent = count > 1 ? tr`選択中 ×${count}` : tr`選択中`
     el.appendChild(badge)
 }

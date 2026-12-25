@@ -1,6 +1,7 @@
 // バースト発動演出（裏向きカードの周囲に属性色の波動が広がる → 裏返る → カード画像と名前を表示）
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { tr, trText } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
@@ -105,11 +106,11 @@ export function playBurstActivationVfx(
     const icon = document.createElement("img")
     icon.className = "pc-vfx-timing-img"
     icon.src = "/imgs/timing/burst.png"
-    icon.alt = "バースト"
+    icon.alt = tr`バースト`
 
     const tag = document.createElement("span")
     tag.className = "pc-vfx-burst-tag"
-    tag.textContent = isSpectating() ? `${sideWord(isMine, "")}のバースト発動` : isMine ? "バースト発動" : "相手バースト発動"
+    tag.textContent = isSpectating() ? tr`${sideWord(isMine, "")}のバースト発動` : isMine ? tr`バースト発動` : tr`相手バースト発動`
 
     meta.append(icon, tag)
 
@@ -127,7 +128,7 @@ export function playBurstActivationVfx(
 
     const sub = document.createElement("div")
     sub.className = "pc-vfx-burst-sub"
-    sub.textContent = card ? `${CARD_TYPE_LABELS[card.type]}  /  コスト ${card.cost}` : "伏せカード開放"
+    sub.textContent = card ? tr`${trText(CARD_TYPE_LABELS[card.type])}  /  コスト ${card.cost}` : tr`伏せカード開放`
 
     caption.append(meta, title, sub)
     center.append(cardWrap, caption)
@@ -577,7 +578,7 @@ export function playBurstDiscardVfx(
     tag.className = "pc-vfx-burst-discard-tag"
     const verb = document.createElement("span")
     verb.className = "pc-vfx-burst-discard-verb"
-    verb.textContent = "バースト破棄"
+    verb.textContent = tr`バースト破棄`
     tag.appendChild(verb)
     if (cardName) {
         const nameEl = document.createElement("span")

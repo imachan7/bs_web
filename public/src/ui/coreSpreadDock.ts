@@ -9,6 +9,7 @@
 // 連投で、途中で別の選択（ソウルコア・床の確認など）が割り込んだら止まり、spread の選択に戻ったら再開する。
 // 予定していた取り元が候補から外れていたら自動送信は止まる（残りの予定は残し、手直しさせる）
 import type { GameAction, GameView, PendingChoice, PlayerId } from "../../../server/src/type"
+import { cardName, tr } from "../../../shared/i18n"
 import { battlers, removableCoresAt } from "../../../shared/rules"
 import { master, type UiState } from "../renderer"
 
@@ -52,7 +53,9 @@ export function spreadSourceInfo(
         const kind = zone[1] as "reserve" | "trash"
         const pid = zone[2] as PlayerId
         return {
-            label: `${pid === view.you ? "" : "相手の"}${kind === "reserve" ? "リザーブ" : "トラッシュ"}`,
+            label: pid === view.you
+                ? (kind === "reserve" ? tr`リザーブ` : tr`トラッシュ`)
+                : (kind === "reserve" ? tr`相手のリザーブ` : tr`相手のトラッシュ`),
             have: removableCoresAt(view, pid, { kind }, to),
         }
     }
@@ -61,12 +64,12 @@ export function spreadSourceInfo(
         const bi = battlers(p).findIndex((s) => s.instanceId === id)
         if (bi >= 0) {
             const inst = battlers(p)[bi]!
-            return { label: master(inst.cardId).name, have: removableCoresAt(view, pid, { kind: "instance", inst }, to) }
+            return { label: cardName(master(inst.cardId)), have: removableCoresAt(view, pid, { kind: "instance", inst }, to) }
         }
         const ni = p.field.nexuses.findIndex((n) => n.instanceId === id)
         if (ni >= 0) {
             const nx = p.field.nexuses[ni]!
-            return { label: `${master(nx.cardId).name}（ネクサス）`, have: removableCoresAt(view, pid, { kind: "instance", inst: nx }, to) }
+            return { label: tr`${cardName(master(nx.cardId))}（ネクサス）`, have: removableCoresAt(view, pid, { kind: "instance", inst: nx }, to) }
         }
     }
     return null
@@ -170,38 +173,38 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
 
     // 帯（常時）：何を・何個（選んだ数／選ぶ数を大きく）＋「すべて戻す」「確定する」＋「▴ 一覧」。
     // 高さは帯の2行ぶんで固定し、場を動かさない（一覧は開いたときだけ下へ伸びる）
-    const srcName = pc.sourceCardId ? master(pc.sourceCardId).name : "効果"
+    const srcName = pc.sourceCardId ? cardName(master(pc.sourceCardId)) : tr`効果`
     const meter = el("div", "pay-meter")
-    meter.append(el("span", "pay-stage-title", `${srcName}：コアを取り除く`))
+    meter.append(el("span", "pay-stage-title", tr`${srcName}：コアを取り除く`))
     const count = el("span", "spread-count")
     // 分母は要求数ではなく実際に取り切れる総数（取り除き済み＋残り）。
     // 要求数が取り除ける総数を超えるとき「4 / 5個」のまま確定できる表示の食い違いを無くす（#1222）
     const displayTotal = s.remaining !== null ? s.picked.reduce((a, p) => a + p.count, 0) + s.remaining : s.total
     if (displayTotal !== null) {
-        count.append(el("b", "", String(done)), document.createTextNode(` / ${String(displayTotal)} 個`))
+        count.append(el("b", "", String(done)), document.createTextNode(tr` / ${String(displayTotal)} 個`))
     } else {
-        count.append(el("b", "", String(done)), document.createTextNode("個"))
+        count.append(el("b", "", String(done)), document.createTextNode(tr`個`))
     }
     meter.append(count)
-    const toggle = el("button", "spread-toggle", open ? "▾ 一覧" : "▴ 一覧")
+    const toggle = el("button", "spread-toggle", open ? tr`▾ 一覧` : tr`▴ 一覧`)
     toggle.dataset.spreadToggle = "1"
     meter.append(toggle)
     sheet.append(meter)
 
     const nav = el("div", "pay-nav")
-    const reset = el("button", "", "すべて戻す")
+    const reset = el("button", "", tr`すべて戻す`)
     reset.dataset.spreadReset = "1"
     reset.dataset.btnRole = "ghost"
     reset.disabled = auto || planSum === 0
-    const ok = el("button", "", "確定する")
+    const ok = el("button", "", tr`確定する`)
     ok.dataset.spreadSubmit = "1"
     ok.dataset.btnRole = "primary"
     if (auto) {
         ok.disabled = true
-        ok.textContent = "送信中…"
+        ok.textContent = tr`送信中…`
     } else if (s.remaining !== null) {
         ok.disabled = planSum !== s.remaining
-        ok.textContent = planSum === s.remaining ? "確定する" : `確定する（あと${String(Math.max(s.remaining - planSum, 0))}個）`
+        ok.textContent = planSum === s.remaining ? tr`確定する` : tr`確定する（あと${String(Math.max(s.remaining - planSum, 0))}個）`
     } else {
         ok.disabled = planSum === 0
     }
@@ -220,7 +223,7 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
             const picked = pickedOf(pc, id)
             const planned = plan ? (plan.counts[id] ?? 0) : 0
             const row = el("div", "stepper-row spread-row" + (picked > 0 ? " picked" : ""))
-            const label = el("span", "stepper-value spread-src", `${info.label}（コア${String(info.have)}）${picked > 0 ? ` −${String(picked)}済み` : ""}`)
+            const label = el("span", "stepper-value spread-src", picked > 0 ? tr`${info.label}（コア${String(info.have)}） −${String(picked)}済み` : tr`${info.label}（コア${String(info.have)}）`)
             const val = el("span", "spread-plan-n" + (planned > 0 ? "" : " zero"), String(planned))
             // ＋ の可否は stepSpreadPlan と同じ判定（上限・残り・新規体数）で見る
             const canStep = (stepSpreadPlan(view, pc, plan, id, 1)?.counts[id] ?? 0) > planned
@@ -233,7 +236,7 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
             list.append(row)
         }
         sheet.append(list)
-        sheet.append(el("div", "pay-hint", "盤面のカードや枠をクリックしても選べます。確定するまでは変更できます。"))
+        sheet.append(el("div", "pay-hint", tr`盤面のカードや枠をクリックしても選べます。確定するまでは変更できます。`))
     }
     host.append(sheet)
 }

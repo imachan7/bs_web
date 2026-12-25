@@ -60,16 +60,18 @@ import { renderOrderPick } from "./ui/orderPick"
 import { isSpectating, noteSpectatedView, renderSpectateButtons, sideWord, spectateStepText } from "./ui/spectate"
 export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
-import { burstEffectSection, effectInlineHtml } from "./effectText"
+import { burstEffectSection, displayEffectSection, effectInlineHtml } from "./effectText"
+import { cardName, tr, trText } from "../../shared/i18n"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
 // ---- カードマスターデータ（起動時に /api/cards から取得。実体は data/cards/BS0N.json） ----
 
 // エンドステップを数える封印（ルナティックシール）の表示ラベル
-const LOCK_LABELS: Record<string, string> = {
-    attackStep: "アタックステップ不可",
-    deckMill: "デッキ破棄されない",
-    lifeChargeFromVoidOrReserve: "ボイド/リザーブからライフにコアを置けない",
+function lockLabel(key: string): string {
+    if (key === "attackStep") return tr`アタックステップ不可`
+    if (key === "deckMill") return tr`デッキ破棄されない`
+    if (key === "lifeChargeFromVoidOrReserve") return tr`ボイド/リザーブからライフにコアを置けない`
+    return key
 }
 
 let DB = new Map<string, CardData>()
@@ -305,58 +307,65 @@ let lastEventSeq = 0
 // バナー1件が画面に残る時間（CSSの event-banner-inout と合わせる）
 const EVENT_BANNER_DURATION_MS = 3000
 
+function evCardName(cardId: string | undefined, fallback: string): string {
+    if (cardId === undefined) return fallback
+    const c = DB.get(cardId)
+    return c ? cardName(c) : fallback
+}
+
 function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
     switch (ev.type) {
         case "summon":
-            return `✨ ${ev.cardName} 召喚`
+            return tr`✨ ${ev.cardName} 召喚`
         case "destroy":
-            return ev.vanish ? `💨 ${ev.cardName} 消滅` : `💥 ${ev.cardName} 破壊`
-        case "magic": return `${ev.cardName} 使用`
+            return ev.vanish ? tr`💨 ${ev.cardName} 消滅` : tr`💥 ${ev.cardName} 破壊`
+        case "magic": return tr`${evCardName(ev.cardId, ev.cardName)} 使用`
         case "burst": return null // 詳しい表示（showDetailBanner）で出す
         case "burstMagicEffect": return null // 同上
         case "uTrigger": return null // 詳しい表示（showUTriggerBanner）で出す
         case "effect": return null // 解決中の効果の表示（ui/effectNotice.ts）で出す
         case "draw":
             // 自分のドローは手札の増加で分かるため表示しない。相手のドローのみ通知する
-            return ev.pid === you && !isSpectating() ? null : `🃏 ${sideWord(ev.pid === you, "あなた")}が${ev.count}枚ドロー`
+            return ev.pid === you && !isSpectating() ? null : tr`🃏 ${sideWord(ev.pid === you, tr`あなた`)}が${ev.count}枚ドロー`
         case "lifeDamage":
             return null // バナーは出さず、ライフ表示のシェイク演出のみ
         case "mill":
-            return `🗑 ${sideWord(ev.pid === you, "あなた")}のデッキを${ev.cardIds.length}枚破棄`
+            return tr`🗑 ${sideWord(ev.pid === you, tr`あなた`)}のデッキを${ev.cardIds.length}枚破棄`
         case "returnToHand":
-            return `💨 ${ev.cardName} 手札へ戻る`
+            return tr`💨 ${ev.cardName} 手札へ戻る`
         case "returnToDeck":
-            return `🌪 ${ev.cardName} デッキ${ev.position === "top" ? "上" : "下"}へ戻る`
+            return ev.position === "top" ? tr`🌪 ${ev.cardName} デッキ上へ戻る` : tr`🌪 ${ev.cardName} デッキ下へ戻る`
         case "reveal":
             return null // 詳しい表示（showDetailBanner）で出す
         case "braveRemained":
-            return `${ev.cardName}を残した`
+            return tr`${ev.cardName}を残した`
     }
 }
 
 // マジックの効果文から、使ったタイミングの部分（「フラッシュ：」以下など）だけを取り出す
 function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | undefined): string {
-    const text = master(cardId).effect
-    if (timing === undefined) return text
-    // 【トリガーカウンター】で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
-    if (timing === "triggerCounter") {
-        const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
-        return m ? m[1]!.trim() : text
-    }
-    const head = timing === "flash" ? "フラッシュ：" : "メイン："
-    const at = text.indexOf(head)
-    if (at === -1) return text
-    const rest = text.slice(at + head.length)
-    const next = rest.search(/(メイン|フラッシュ)：/)
-    return (next === -1 ? rest : rest.slice(0, next)).trim()
+    return displayEffectSection(master(cardId), (text) => {
+        if (timing === undefined) return text
+        // 【トリガーカウンター】で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
+        if (timing === "triggerCounter") {
+            const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
+            return m ? m[1]!.trim() : text
+        }
+        const head = timing === "flash" ? "フラッシュ：" : "メイン："
+        const at = text.indexOf(head)
+        if (at === -1) return text
+        const rest = text.slice(at + head.length)
+        const next = rest.search(/(メイン|フラッシュ)：/)
+        return (next === -1 ? rest : rest.slice(0, next)).trim()
+    })
 }
 
 
 // 【Uトリガー】の通知本文（VFXオフ時に統一通知キューへ流す）
 function uTriggerNoticeBody(ev: Extract<GameEvent, { type: "uTrigger" }>): string {
     return ev.placed.map((p) => {
-        const verdict = p.hit === "hit" ? `コスト${p.cost} ＜ ${ev.ultimateCost} ヒット` : p.hit === "guard" ? `コスト${p.cost} ガード` : `コスト${p.cost} ≧ ${ev.ultimateCost} ガード`
-        return `${master(p.cardId).name}：${verdict}`
+        const verdict = p.hit === "hit" ? tr`コスト${p.cost} ＜ ${ev.ultimateCost} ヒット` : p.hit === "guard" ? tr`コスト${p.cost} ガード` : tr`コスト${p.cost} ≧ ${ev.ultimateCost} ガード`
+        return `${cardName(master(p.cardId))}：${verdict}`
     }).join("\n")
 }
 
@@ -598,7 +607,7 @@ function renderRevealPanel(view: GameView): void {
     panel.dataset.live = live && live.cardIds.length > 0 ? "1" : ""
     const head = document.createElement("div")
     head.className = "reveal-head"
-    head.textContent = `🔍 ${sideWord(src.pid === view.you, "あなた")}のカードをオープン中`
+    head.textContent = tr`🔍 ${sideWord(src.pid === view.you, tr`あなた`)}のカードをオープン中`
     const close = document.createElement("button")
     close.className = "reveal-close"
     close.textContent = "×"
@@ -632,10 +641,10 @@ export function revealCardEl(id: string, artSize: "lg" | "md" = "md"): HTMLDivEl
     c.dataset.cardId = id
     const name = document.createElement("div")
     name.className = "reveal-name"
-    name.textContent = m.name
+    name.textContent = cardName(m)
     const type = document.createElement("div")
     type.className = "reveal-type"
-    type.textContent = `${CARD_TYPE_LABELS[m.type]}・コスト${m.cost}`
+    type.textContent = tr`${trText(CARD_TYPE_LABELS[m.type])}・コスト${m.cost}`
     c.append(name, type)
     attachCardArt(c, id, m.name, artSize)
     return c
@@ -697,10 +706,15 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             // 演出の列があるときは、効果の札（vfx/sync.ts）が結果の行まで見せるので、同じ内容の通知は出さない。
             // 「控えめ」では札を出さないので、通知で見せる
             if (!vfxHandled || document.documentElement.dataset.vfx === "minimal") {
+                const name = evCardName(ev.cardId, ev.cardName)
+                const owner = sideWord(mine, tr`あなた`)
+                const title = ev.heading !== undefined
+                    ? `${tr`${owner}の ${name}`} ${ev.heading.slice(ev.heading.indexOf("『"))}${ev.trigger !== undefined ? ` ${ev.trigger}` : ""}`
+                    : `${tr`${owner}の ${name}の効果`}${ev.trigger !== undefined ? ` ${ev.trigger}` : ""}`
                 notices.push({
                     kind: "effect",
                     mine,
-                    title: `${sideWord(mine, "あなた")}の ${ev.cardName}${ev.heading !== undefined ? ` ${ev.heading.slice(ev.heading.indexOf("『"))}` : "の効果"}${ev.trigger !== undefined ? ` ${ev.trigger}` : ""}`,
+                    title,
                     body: "",
                     cardId: ev.cardId,
                     instanceId: ev.instanceId,
@@ -713,10 +727,13 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         if (ev.type === "uTrigger") {
             // VFXキュー有効時は中央の3D Uトリガー演出に一本化し、旧バナーとの二重表示を防ぐ
             if (!vfxHandled) {
+                const owner = sideWord(mine, tr`あなた`)
                 notices.push({
                     kind: "utrigger",
                     mine,
-                    title: `${sideWord(mine, "あなた")}の ${ev.ultimateName} のUトリガー（コスト${ev.ultimateCost}）${ev.guarded ? "：ガード" : ""}`,
+                    title: ev.guarded
+                        ? tr`${owner}の ${ev.ultimateName} のUトリガー（コスト${ev.ultimateCost}）：ガード`
+                        : tr`${owner}の ${ev.ultimateName} のUトリガー（コスト${ev.ultimateCost}）`,
                     body: uTriggerNoticeBody(ev),
                     logAt: ev.logAt,
                 })
@@ -724,11 +741,17 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             continue
         }
         if (ev.type === "magic") {
+            const owner = sideWord(mine, tr`あなた`)
+            const name = evCardName(ev.cardId, ev.cardName)
             notices.push({
                 kind: "magic",
                 mine,
                 // 「メイン」はステップ名バッジと重複するため見出しには付けない
-                title: `${sideWord(mine, "あなた")}が ${ev.cardName} を${ev.timing === "triggerCounter" ? "【トリガーカウンター】で使用" : ev.timing === "flash" ? "使用（フラッシュ）" : "使用"}`,
+                title: ev.timing === "triggerCounter"
+                    ? tr`${owner}が ${name} を【トリガーカウンター】で使用`
+                    : ev.timing === "flash"
+                      ? tr`${owner}が ${name} を使用（フラッシュ）`
+                      : tr`${owner}が ${name} を使用`,
                 body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
                 icon: ev.timing === "triggerCounter" ? "flash" : ev.timing,
                 cardId: ev.cardId,
@@ -745,8 +768,8 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             notices.push({
                 kind: "burst",
                 mine,
-                title: `${sideWord(mine, "あなた")}の ${ev.cardName} バースト発動`,
-                body: ev.cardId !== undefined ? burstEffectSection(master(ev.cardId).effect) : "",
+                title: tr`${sideWord(mine, tr`あなた`)}の ${evCardName(ev.cardId, ev.cardName)} バースト発動`,
+                body: ev.cardId !== undefined ? displayEffectSection(master(ev.cardId), burstEffectSection) : "",
                 icon: "burst",
                 cardId: ev.cardId,
                 logAt: ev.logAt,
@@ -755,11 +778,14 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         }
         // バーストのあとに発揮するメイン効果・フラッシュ効果。何の効果を発揮したかを出す
         if (ev.type === "burstMagicEffect") {
-            const label = ev.timing === "flash" ? "フラッシュ" : "メイン"
+            const owner = sideWord(mine, tr`あなた`)
+            const name = evCardName(ev.cardId, ev.cardName)
             notices.push({
                 kind: "burst",
                 mine,
-                title: `${sideWord(mine, "あなた")}の ${ev.cardName} の${label}効果を発揮`,
+                title: ev.timing === "flash"
+                    ? tr`${owner}の ${name} のフラッシュ効果を発揮`
+                    : tr`${owner}の ${name} のメイン効果を発揮`,
                 body: magicEffectText(ev.cardId, ev.timing),
                 icon: ev.timing,
                 cardId: ev.cardId,
@@ -823,8 +849,8 @@ function flushPendingLeaves(view: GameView, vfxHandled: boolean): void {
 // validateEndTurn の文言を、2行に収まる短い形にする。知らない形の理由はそのまま返す（CSS の 2行クランプが受ける）。
 function shortEndTurnBlockedReason(reason: string): string {
     const mustAttack = /^(.*)は必ずアタックしなければなりません$/.exec(reason)
-    if (mustAttack) return `${mustAttack[1]}はアタックが必要`
-    if (reason === "このターンは、可能ならば1回以上アタックしなければなりません") return "このターンはアタックが1回必要"
+    if (mustAttack) return tr`${mustAttack[1]!}はアタックが必要`
+    if (reason === "このターンは、可能ならば1回以上アタックしなければなりません") return tr`このターンはアタックが1回必要`
     return reason
 }
 
@@ -863,15 +889,19 @@ export function render(view: GameView, ui: UiState): void {
     if (locks.length > 0) {
         $("end-step-lock").textContent = locks
             .map(l => {
-                const whose = sideWord(l.pid === you, "自分")
-                const what = l.locks.map(k => LOCK_LABELS[k] ?? k).join("・")
-                return `🔒 ${master(l.cardId).name}：${whose}のエンドステップ残り${l.remaining}回（${what}）`
+                const whose = sideWord(l.pid === you, tr`自分`)
+                const what = l.locks.map(k => lockLabel(k)).join("・")
+                return tr`🔒 ${cardName(master(l.cardId))}：${whose}のエンドステップ残り${l.remaining}回（${what}）`
             })
             .join(" / ")
     }
 
     const turnInfo = $("turn-info")
-    turnInfo.textContent = spectating ? `観戦中 ターン${view.turn}` : `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
+    turnInfo.textContent = spectating
+        ? tr`観戦中 ターン${view.turn}`
+        : myTurn
+          ? tr`ターン${view.turn}（あなた）`
+          : tr`ターン${view.turn}（相手）`
     turnInfo.dataset.turn = myTurn ? "mine" : "opp"
     renderPhaseBar(view)
 
@@ -914,7 +944,7 @@ export function render(view: GameView, ui: UiState): void {
     show("btn-end-turn", showEndTurn)
     const endTurnButton = $("btn-end-turn") as HTMLButtonElement
     // 入れ替わりターンのアタックステップを終える操作は同じボタンを使い、名前だけ「メインへ」にする
-    endTurnButton.textContent = view.phase === "attack" && nextStep(view) === "main" ? "メインへ" : "ターン終了"
+    endTurnButton.textContent = view.phase === "attack" && nextStep(view) === "main" ? tr`メインへ` : tr`ターン終了`
     endTurnButton.disabled = endTurnBlockedReason !== null
     // スマホでは理由をボタンの下に足さない（#930 レビュー。375×553 で下端が切れた）。
     // 短い理由を data 属性に入れ、表示は battle-mobile.css の :disabled::after が担う（(a) 案）。
@@ -942,10 +972,10 @@ export function render(view: GameView, ui: UiState): void {
     show("btn-cancel-target", anyMode && !hasInlineCancel)
     $("btn-cancel-target").textContent =
         ui.combineBrave !== null
-            ? (ui.combineBrave.exchange ? "交換をやめる" : "合体をやめる")
+            ? (ui.combineBrave.exchange ? tr`交換をやめる` : tr`合体をやめる`)
             : ui.kourinSelect !== null
-              ? "煌臨をやめる"
-              : "対象選択をやめる"
+              ? tr`煌臨をやめる`
+              : tr`対象選択をやめる`
     // 支払いモードで、これ以上コアを足さなくても成立するときに出す確定ボタン。
     // 代替コスト（手札破棄／デッキ破棄）を「使わない」まま確定したいケースがあるので、
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
@@ -971,7 +1001,7 @@ export function render(view: GameView, ui: UiState): void {
         const skip = document.createElement("button")
         skip.dataset.skipChoice = "1"
         skip.dataset.btnRole = "ghost"
-        skip.textContent = myPendingChoice.skipLabel ?? declineLabelOf(myPendingChoice)
+        skip.textContent = trText(myPendingChoice.skipLabel ?? declineLabelOf(myPendingChoice))
         return skip
     }
     const appendInlineSkip = (): void => {
@@ -986,7 +1016,7 @@ export function render(view: GameView, ui: UiState): void {
     const inEffectCostPaySheet = inPaySheet && view.pendingChoice?.pid === view.you && view.pendingChoice.effectCostPay !== undefined && ui.paying?.forMeisai !== undefined
     show("btn-skip-choice", skippable?.optional === true && !inEffectSummonSheet && !inEffectCostPaySheet && !choiceOptionsHasSkip)
     // トグル選択では、スキップは「中止」ではなく「これで確定」を意味する（PendingChoice.skipLabel）
-    $("btn-skip-choice").textContent = skippable?.skipLabel ?? declineLabelOf(skippable)
+    $("btn-skip-choice").textContent = trText(skippable?.skipLabel ?? declineLabelOf(skippable))
     const counterView = myPendingChoice?.counter ? choiceCounterView(myPendingChoice.counter) : null
     show("choice-counter", counterView !== null)
     if (counterView) {
@@ -1026,8 +1056,8 @@ export function render(view: GameView, ui: UiState): void {
         const note = document.createElement("div")
         note.className = "target-choice-note"
         note.textContent = first
-            ? `1体目：${master(first.cardId).name}（2体目を自分の場から選択）`
-            : "2体目のブロッカーを自分の場から選択"
+            ? tr`1体目：${cardName(master(first.cardId))}（2体目を自分の場から選択）`
+            : tr`2体目のブロッカーを自分の場から選択`
         choiceOptionsEl.appendChild(note)
         appendInlineSkip()
         show("choice-options", true)
@@ -1038,13 +1068,15 @@ export function render(view: GameView, ui: UiState): void {
         const pickedNames = info.pickedIds
             .map((id) => defBattlers.find((s) => s.instanceId === id))
             .filter((s): s is CardInstance => s !== undefined)
-            .map((s) => master(s.cardId).name)
+            .map((s) => cardName(master(s.cardId)))
         const note = document.createElement("div")
         note.className = "target-choice-note"
         note.textContent =
             pickedNames.length > 0
-                ? `指定済み：${pickedNames.join("・")}（2体目を相手の場から選択）`
-                : `相手の場からブロッカーを指定（${String(info.count)}体${info.count > 1 ? "まで" : ""}）`
+                ? tr`指定済み：${pickedNames.join("・")}（2体目を相手の場から選択）`
+                : info.count > 1
+                  ? tr`相手の場からブロッカーを指定（${info.count}体まで）`
+                  : tr`相手の場からブロッカーを指定（${info.count}体）`
         choiceOptionsEl.appendChild(note)
         appendInlineSkip()
         show("choice-options", true)
@@ -1072,7 +1104,7 @@ export function render(view: GameView, ui: UiState): void {
         const confirm = document.createElement("button")
         confirm.dataset.option = opts[value] ?? "0"
         confirm.dataset.btnRole = "primary"
-        confirm.textContent = "決定"
+        confirm.textContent = tr`決定`
         choiceOptionsEl.append(stepperRow(minus, readout, plus), confirm)
         appendInlineSkip()
         show("choice-options", true)
@@ -1090,15 +1122,15 @@ export function render(view: GameView, ui: UiState): void {
         if (thenPay) {
             const text = document.createElement("div")
             text.className = "choice-effect-text"
-            text.innerHTML = effectInlineHtml(`${thenPay.timing === "flash" ? "フラッシュ" : "メイン"}：${magicEffectText(thenPay.cardId, thenPay.timing)}`, escapeHtml, master(thenPay.cardId).colors)
+            text.innerHTML = effectInlineHtml(`${thenPay.timing === "flash" ? tr`フラッシュ` : tr`メイン`}：${magicEffectText(thenPay.cardId, thenPay.timing)}`, escapeHtml, master(thenPay.cardId).colors)
             choiceOptionsEl.appendChild(text)
             // 払えるか・場のコアまで使うことになるかを先に見せる（2026-12-03 ユーザー指摘）
             const reserve = view.players[view.you].reserve
             const pay = document.createElement("div")
             pay.className = "choice-effect-text"
             pay.textContent = reserve >= thenPay.cost
-                ? `コスト${thenPay.cost}：リザーブのコア${reserve}個で払えます`
-                : `コスト${thenPay.cost}：リザーブのコアは${reserve}個。足りない${thenPay.cost - reserve}個は場のコアから払います`
+                ? tr`コスト${thenPay.cost}：リザーブのコア${reserve}個で払えます`
+                : tr`コスト${thenPay.cost}：リザーブのコアは${reserve}個。足りない${thenPay.cost - reserve}個は場のコアから払います`
             choiceOptionsEl.appendChild(pay)
         }
         for (const [i, opt] of (myPendingChoice.options ?? []).entries()) {
@@ -1108,7 +1140,7 @@ export function render(view: GameView, ui: UiState): void {
             // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
             const src = myPendingChoice.triggerOrder?.cards?.[i]
             if (src) appendTriggerOrderCard(b, src, view.you)
-            else b.innerHTML = effectInlineHtml(opt, escapeHtml)
+            else b.innerHTML = effectInlineHtml(trText(opt), escapeHtml)
             choiceOptionsEl.appendChild(b)
         }
         appendInlineSkip()
@@ -1124,7 +1156,7 @@ export function render(view: GameView, ui: UiState): void {
         head.className = "magic-confirm-head"
         const title = document.createElement("div")
         title.className = "magic-confirm-name"
-        title.textContent = card.name
+        title.textContent = cardName(card)
         const costEl = document.createElement("div")
         costEl.className = "magic-confirm-cost"
         if (usageOptions && usageOptions.length > 0) {
@@ -1132,14 +1164,14 @@ export function render(view: GameView, ui: UiState): void {
             costEl.textContent = single
                 ? single.cost !== undefined
                     ? single.cost < card.cost
-                        ? `コスト ${String(single.cost)}（軽減後・元 ${String(card.cost)}）`
-                        : `コスト ${String(single.cost)}`
-                    : "手札破棄"
+                        ? tr`コスト ${single.cost}（軽減後・元 ${card.cost}）`
+                        : tr`コスト ${single.cost}`
+                    : tr`手札破棄`
                 : usageOptions
-                      .map((o) => (o.cost !== undefined ? `${o.label}（コスト ${String(o.cost)}）` : `${o.label}（手札破棄）`))
+                      .map((o) => (o.cost !== undefined ? tr`${o.label}（コスト ${o.cost}）` : tr`${o.label}（手札破棄）`))
                       .join(" ／ ")
         } else {
-            costEl.textContent = cost < card.cost ? `コスト ${String(cost)}（軽減後・元 ${String(card.cost)}）` : `コスト ${String(cost)}`
+            costEl.textContent = cost < card.cost ? tr`コスト ${cost}（軽減後・元 ${card.cost}）` : tr`コスト ${cost}`
         }
         head.append(title, costEl)
         choiceOptionsEl.appendChild(head)
@@ -1154,45 +1186,45 @@ export function render(view: GameView, ui: UiState): void {
             const cancel = document.createElement("button")
             cancel.dataset.magicConfirm = "cancel"
             cancel.dataset.btnRole = "ghost"
-            cancel.textContent = "やめる"
+            cancel.textContent = tr`やめる`
             choiceOptionsEl.appendChild(cancel)
         } else if (ui.magicConfirm.summonable) {
             const summon = document.createElement("button")
             summon.dataset.magicConfirm = "summon"
             summon.dataset.btnRole = "primary"
-            summon.textContent = "召喚する"
+            summon.textContent = tr`召喚する`
             const use = document.createElement("button")
             use.dataset.magicConfirm = "use"
             use.dataset.btnRole = "primary"
-            use.textContent = "マジックとして使う"
+            use.textContent = tr`マジックとして使う`
             const cancel = document.createElement("button")
             cancel.dataset.magicConfirm = "cancel"
             cancel.dataset.btnRole = "ghost"
-            cancel.textContent = "やめる"
+            cancel.textContent = tr`やめる`
             choiceOptionsEl.append(summon, use, cancel)
         } else if (ui.magicConfirm.choosable) {
             const main = document.createElement("button")
             main.dataset.magicConfirm = "main"
             main.dataset.btnRole = "primary"
-            main.textContent = "メイン効果を使う"
+            main.textContent = tr`メイン効果を使う`
             const flash = document.createElement("button")
             flash.dataset.magicConfirm = "flash"
             flash.dataset.btnRole = "primary"
-            flash.textContent = "フラッシュ効果を使う"
+            flash.textContent = tr`フラッシュ効果を使う`
             const cancel = document.createElement("button")
             cancel.dataset.magicConfirm = "cancel"
             cancel.dataset.btnRole = "ghost"
-            cancel.textContent = "やめる"
+            cancel.textContent = tr`やめる`
             choiceOptionsEl.append(main, flash, cancel)
         } else {
             const use = document.createElement("button")
             use.dataset.magicConfirm = "use"
             use.dataset.btnRole = "primary"
-            use.textContent = "使う"
+            use.textContent = tr`使う`
             const cancel = document.createElement("button")
             cancel.dataset.magicConfirm = "cancel"
             cancel.dataset.btnRole = "ghost"
-            cancel.textContent = "やめる"
+            cancel.textContent = tr`やめる`
             choiceOptionsEl.append(use, cancel)
         }
         show("choice-options", true)
@@ -1206,13 +1238,13 @@ export function render(view: GameView, ui: UiState): void {
                 const b = document.createElement("button")
                 b.dataset.abilityPick = sourceId
                 b.dataset.effect = ability.effectId
-                b.textContent = `${master(source?.cardId ?? host.cardId).name}の効果`
+                b.textContent = tr`${cardName(master(source?.cardId ?? host.cardId))}の効果`
                 b.title = ability.costLabel
                 choiceOptionsEl.appendChild(b)
             }
             const cancel = document.createElement("button")
             cancel.dataset.abilityCancel = "1"
-            cancel.textContent = "やめる"
+            cancel.textContent = tr`やめる`
             choiceOptionsEl.appendChild(cancel)
             show("choice-options", true)
         }
@@ -1222,10 +1254,10 @@ export function render(view: GameView, ui: UiState): void {
         const cost = effectiveCost(view, view.you, card)
         const yes = document.createElement("button")
         yes.dataset.soulonly = "yes"
-        yes.textContent = "[ソウルコア]だけで使用する"
+        yes.textContent = tr`[ソウルコア]だけで使用する`
         const no = document.createElement("button")
         no.dataset.soulonly = "no"
-        no.textContent = `通常どおり支払う（コスト${String(cost)}）`
+        no.textContent = tr`通常どおり支払う（コスト${cost}）`
         choiceOptionsEl.append(yes, no)
         show("choice-options", true)
     } else if (ui.exReductionSelect) {
@@ -1236,10 +1268,10 @@ export function render(view: GameView, ui: UiState): void {
         if (ui.exReductionSelect.phase === "ask") {
             const yes = document.createElement("button")
             yes.dataset.exAsk = "yes"
-            yes.textContent = "《継召》で軽減する"
+            yes.textContent = tr`《継召》で軽減する`
             const no = document.createElement("button")
             no.dataset.exAsk = "no"
-            no.textContent = `使わない（通常どおりコスト${String(base)}）`
+            no.textContent = tr`使わない（通常どおりコスト${base}）`
             choiceOptionsEl.append(yes, no)
         } else {
             const picked = exReductionPickedIndices(ui.exReductionSelect.groups)
@@ -1247,7 +1279,7 @@ export function render(view: GameView, ui: UiState): void {
             for (const [i, g] of ui.exReductionSelect.groups.entries()) {
                 const b = document.createElement("button")
                 b.dataset.exGroup = String(i)
-                b.textContent = `${master(g.trashCardId).name} `
+                b.textContent = `${cardName(master(g.trashCardId))} `
                 // 選択枚数/トラッシュ内の枚数（手札の枚数バッジと同じ黄色の数字）
                 const countSpan = document.createElement("span")
                 countSpan.className = "ex-trash-count"
@@ -1259,7 +1291,7 @@ export function render(view: GameView, ui: UiState): void {
             const confirmEx = document.createElement("button")
             confirmEx.dataset.exConfirm = "1"
             confirmEx.textContent =
-                picked.length > 0 ? `決定（コスト${String(base)}→${String(reduced)}）` : `使わない（コスト${String(base)}）`
+                picked.length > 0 ? tr`決定（コスト${base}→${reduced}）` : tr`使わない（コスト${base}）`
             choiceOptionsEl.appendChild(confirmEx)
         }
         show("choice-options", true)
@@ -1267,7 +1299,7 @@ export function render(view: GameView, ui: UiState): void {
         // ブレイヴの召喚方法。単体（スピリット状態）と、合体先ごとのボタンを並べる
         const single = document.createElement("button")
         single.dataset.braveSummon = "single"
-        single.textContent = "スピリット状態で召喚"
+        single.textContent = tr`スピリット状態で召喚`
         choiceOptionsEl.appendChild(single)
         for (const hostId of ui.braveSummonSelect.candidateIds) {
             const host = battlers(view.players[view.you]).find((s) => s.instanceId === hostId)
@@ -1275,7 +1307,7 @@ export function render(view: GameView, ui: UiState): void {
             const b = document.createElement("button")
             b.dataset.braveSummon = hostId
             // ダイレクトブレイヴは維持コアを置かない（合体状態のLv1は0コア）
-            b.textContent = `${master(host.cardId).name} に合体`
+            b.textContent = tr`${cardName(master(host.cardId))} に合体`
             choiceOptionsEl.appendChild(b)
         }
         show("choice-options", true)
@@ -1283,14 +1315,14 @@ export function render(view: GameView, ui: UiState): void {
         // 代替召喚。通常どおり払う道と、ネクサスをデッキの下に戻して払う道を並べる
         const normal = document.createElement("button")
         normal.dataset.altSummon = "normal"
-        normal.textContent = `通常どおり召喚（コスト${effectiveCost(view, view.you, master(ui.altSummonSelect.cardId))}）`
+        normal.textContent = tr`通常どおり召喚（コスト${effectiveCost(view, view.you, master(ui.altSummonSelect.cardId))}）`
         choiceOptionsEl.appendChild(normal)
         for (const nexusId of ui.altSummonSelect.candidateNexusIds) {
             const nexus = view.players[view.you].field.nexuses.find((n) => n.instanceId === nexusId)
             if (nexus === undefined) continue
             const b = document.createElement("button")
             b.dataset.altSummon = nexusId
-            b.textContent = `${master(nexus.cardId).name} をデッキの下に戻して召喚（コストなし）`
+            b.textContent = tr`${cardName(master(nexus.cardId))} をデッキの下に戻して召喚（コストなし）`
             choiceOptionsEl.appendChild(b)
         }
         show("choice-options", true)
@@ -1298,23 +1330,23 @@ export function render(view: GameView, ui: UiState): void {
         // すでにセットされているバーストを、新しいカードで上書きしていいかの確認
         const yes = document.createElement("button")
         yes.dataset.burstConfirm = "yes"
-        yes.textContent = "はい（セットし直す）"
+        yes.textContent = tr`はい（セットし直す）`
         const no = document.createElement("button")
         no.dataset.burstConfirm = "no"
-        no.textContent = "いいえ"
+        no.textContent = tr`いいえ`
         choiceOptionsEl.append(yes, no)
         show("choice-options", true)
     } else if (ui.awakenSoulPick) {
         const normalBtn = document.createElement("button")
         normalBtn.dataset.awakenSoul = "normal"
-        normalBtn.textContent = "通常コアを動かす"
+        normalBtn.textContent = tr`通常コアを動かす`
         const soulBtn = document.createElement("button")
         soulBtn.dataset.awakenSoul = "soul"
-        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> [ソウルコア]を動かす`
+        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="${tr`[ソウルコア]`}"> ${tr`[ソウルコア]を動かす`}`
         const cancelBtn = document.createElement("button")
         cancelBtn.dataset.awakenSoul = "cancel"
         cancelBtn.dataset.btnRole = "ghost"
-        cancelBtn.textContent = "やめる"
+        cancelBtn.textContent = tr`やめる`
         choiceOptionsEl.append(normalBtn, soulBtn, cancelBtn)
         show("choice-options", true)
     } else {
@@ -1337,17 +1369,19 @@ export function render(view: GameView, ui: UiState): void {
             staged
                 ? payStageHeading(view, ui.paying)
                 : ui.paying.forMeisai !== undefined
-                ? `${ui.paying.forMeisai.effectCost ? "効果" : "【迷彩】"}のコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                ? ui.paying.forMeisai.effectCost
+                    ? tr`効果のコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                    : tr`【迷彩】のコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : ui.paying.forAttack !== undefined
-                ? `アタックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                ? tr`アタックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : ui.paying.forBlock !== undefined
-                ? `ブロックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
-                : `コアの支払い：残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
+                ? tr`ブロックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                : tr`コアの支払い：残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
         if (alt.kind === "mill" || alt.kind === "reserveOneCore") {
             const on = alt.used > 0
-            const btn = alt.kind === "mill" ? `デッキを上から${alt.max}枚破棄して払う` : "リザーブのコア1個をトラッシュに置いて配置する"
-            const note = alt.kind === "mill" ? "（コアは置くコアぶんだけ必要です）" : "（コストはリザーブ1個だけ必要です）"
-            $("targeting-info").innerHTML = `${base}／配置コストの払い方：<button data-altpay="toggle">${on ? "☑" : "☐"} ${btn}</button>${on ? note : ""}`
+            const btn = alt.kind === "mill" ? tr`デッキを上から${alt.max}枚破棄して払う` : tr`リザーブのコア1個をトラッシュに置いて配置する`
+            const note = alt.kind === "mill" ? tr`（コアは置くコアぶんだけ必要です）` : tr`（コストはリザーブ1個だけ必要です）`
+            $("targeting-info").innerHTML = `${base}／${tr`配置コストの払い方：`}<button data-altpay="toggle">${on ? "☑" : "☐"} ${btn}</button>${on ? note : ""}`
         } else {
             $("targeting-info").textContent = base
         }
@@ -1368,14 +1402,14 @@ export function render(view: GameView, ui: UiState): void {
             const placesCores = !payingIsCostOnly(ui.paying) && ui.paying.braveTargetInstanceId === undefined && ui.paying.asMagic !== true && payingId !== undefined && master(payingId).type !== "magic"
             // 選択中のボタンは青い縁でハイライトする（2026-10-06 ユーザー要望）
             const sel = (on: boolean) => (on ? ' class="souluse-selected"' : "")
-            const costBtn = `<button data-souluse="cost"${sel(useCost)}>${useCost ? "☑" : "☐"} コスト支払いに使う（トラッシュへ）</button>`
-            const maintainBtn = placesCores ? `<button data-souluse="maintain"${sel(useMaintain)}>${useMaintain ? "☑" : "☐"} 維持コアとして置く（場のカードの上）</button>` : ""
-            const noneBtn = `<button data-souluse="none"${sel(!useCost && !useMaintain)}>${!useCost && !useMaintain ? "☑" : "☐"} [ソウルコア]を使わない</button>`
+            const costBtn = `<button data-souluse="cost"${sel(useCost)}>${useCost ? "☑" : "☐"} ${tr`コスト支払いに使う（トラッシュへ）`}</button>`
+            const maintainBtn = placesCores ? `<button data-souluse="maintain"${sel(useMaintain)}>${useMaintain ? "☑" : "☐"} ${tr`維持コアとして置く（場のカードの上）`}</button>` : ""
+            const noneBtn = `<button data-souluse="none"${sel(!useCost && !useMaintain)}>${!useCost && !useMaintain ? "☑" : "☐"} ${tr`[ソウルコア]を使わない`}</button>`
             if (soulRequired) {
                 // [ソウルコア]なしでは支払いが成立しないので「使いますか」とは聞かない。
                 // 使う前提の注意表示にして、行き先（コスト/維持コア）だけ選ばせる（2026-10-06 ユーザー確認）
                 $("targeting-info").innerHTML +=
-                    `<br><b>[ソウルコア]を使います（通常コアだけでは足りません）:</b>` + costBtn + maintainBtn
+                    `<br><b>${tr`[ソウルコア]を使います（通常コアだけでは足りません）:`}</b>` + costBtn + maintainBtn
             } else {
                 $("targeting-info").innerHTML += `<br>` + noneBtn + costBtn + maintainBtn
             }
@@ -1396,10 +1430,10 @@ export function render(view: GameView, ui: UiState): void {
             const buttons = shinsokuCandidates
                 .map((c) => {
                     const inst = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === c.instanceId)
-                    const name = inst ? master(inst.cardId).name : c.instanceId
+                    const name = inst ? cardName(master(inst.cardId)) : c.instanceId
                     const on = (ui.paying!.shinsokuAssistInstanceIds ?? []).includes(c.instanceId)
                     const over = !on && exactIds.has(c.instanceId) && remainCost <= 0
-                    return `<button data-shinsokuassist="${c.instanceId}"${over ? " disabled" : ""}>${on ? "☑" : "☐"} ${name}を疲労させてコスト${c.discount}までを肩代わり</button>`
+                    return `<button data-shinsokuassist="${c.instanceId}"${over ? " disabled" : ""}>${on ? "☑" : "☐"} ${tr`${name}を疲労させてコスト${c.discount}までを肩代わり`}</button>`
                 })
                 .join(" ")
             $("targeting-info").innerHTML += `<br>${buttons}`
@@ -1412,10 +1446,17 @@ export function render(view: GameView, ui: UiState): void {
             const buttons = payOffOptions
                 .map((o) => {
                     const inst = [...battlers(p), ...p.field.combinedBraves].find((s) => s.instanceId === o.targetInstanceId)
-                    const name = inst ? master(inst.cardId).name : o.targetInstanceId
+                    const name = inst ? cardName(master(inst.cardId)) : o.targetInstanceId
                     const on = ui.paying!.payOffInstanceId === o.targetInstanceId
-                    const what = o.treatAs === "fullReduction" ? "軽減をすべて満たしたものとして扱う" : "そのコストぶん支払ったものとして扱う"
-                    return `<button data-payoff="${o.targetInstanceId}">${on ? "☑" : "☐"} ${name}を${o.payBy === "exhaust" ? "疲労させて" : "破壊して"}${what}</button>`
+                    const label =
+                        o.payBy === "exhaust"
+                            ? o.treatAs === "fullReduction"
+                                ? tr`${name}を疲労させて軽減をすべて満たしたものとして扱う`
+                                : tr`${name}を疲労させてそのコストぶん支払ったものとして扱う`
+                            : o.treatAs === "fullReduction"
+                              ? tr`${name}を破壊して軽減をすべて満たしたものとして扱う`
+                              : tr`${name}を破壊してそのコストぶん支払ったものとして扱う`
+                    return `<button data-payoff="${o.targetInstanceId}">${on ? "☑" : "☐"} ${label}</button>`
                 })
                 .join(" ")
             $("targeting-info").innerHTML += `<br>${buttons}`
@@ -1425,91 +1466,96 @@ export function render(view: GameView, ui: UiState): void {
             const fromField = Object.values(ui.paying.assigned).reduce((a, b) => a + b, 0)
             const fromReserve = Math.max(0, Math.min(view.players[view.you].reserve, need - fromField))
             $("targeting-info").innerHTML +=
-                `<br>リザーブから${fromReserve}個／フィールドから${fromField}個` +
-                (fromField > 0 ? ` <button data-payreset="1">割り当てをやり直す</button>` : "")
+                `<br>${tr`リザーブから${fromReserve}個／フィールドから${fromField}個`}` +
+                (fromField > 0 ? ` <button data-payreset="1">${tr`割り当てをやり直す`}</button>` : "")
         }
     } else if (ui.awakenTarget !== null) {
         const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
-        const awakenName = awakenInst ? master(awakenInst.cardId).name : ""
+        const awakenName = awakenInst ? cardName(master(awakenInst.cardId)) : ""
         const fromReserve = canAwakenFromReserve(view, view.you, awakenInst)
-        const head = awakenName ? `${awakenName}の【覚醒】` : "【覚醒】"
+        const head = awakenName ? tr`${awakenName}の【覚醒】` : tr`【覚醒】`
         $("targeting-info").textContent = fromReserve
-            ? `${head}：コアの移動元にする自分のスピリットまたはリザーブを選んでください`
-            : `${head}：コアの移動元にする自分のスピリットを選んでください`
+            ? tr`${head}：コアの移動元にする自分のスピリットまたはリザーブを選んでください`
+            : tr`${head}：コアの移動元にする自分のスピリットを選んでください`
     } else if (ui.extraDiscardPick !== null) {
         const { count, picked, cardId, optional } = ui.extraDiscardPick
+        const name = cardName(master(cardId))
         $("targeting-info").textContent = optional === true
-            ? `${master(cardId).name}の召喚：破棄してコストに充てる手札を選んでください（${picked.length}/${count}枚・0枚可）`
-            : `${master(cardId).name}の召喚：破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
+            ? tr`${name}の召喚：破棄してコストに充てる手札を選んでください（${picked.length}/${count}枚・0枚可）`
+            : count > 1
+              ? tr`${name}の召喚：破棄する手札を選んでください（${picked.length}/${count}枚）`
+              : tr`${name}の召喚：破棄する手札を選んでください`
     } else if (ui.awakenSoulPick !== null) {
         const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenSoulPick!.instanceId)
-        const awakenName = awakenInst ? master(awakenInst.cardId).name : ""
+        const awakenName = awakenInst ? cardName(master(awakenInst.cardId)) : ""
         const fromName = ui.awakenSoulPick.fromInstanceId === AWAKEN_FROM_RESERVE
-            ? "リザーブ"
+            ? tr`リザーブ`
             : (() => {
                 const src = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenSoulPick!.fromInstanceId)
-                return src ? master(src.cardId).name : "スピリット"
+                return src ? cardName(master(src.cardId)) : tr`スピリット`
             })()
-        $("targeting-info").textContent = `${awakenName ? `${awakenName}の【覚醒】` : "【覚醒】"}：${fromName}から動かすコアを選んでください`
+        const head = awakenName ? tr`${awakenName}の【覚醒】` : tr`【覚醒】`
+        $("targeting-info").textContent = tr`${head}：${fromName}から動かすコアを選んでください`
     } else if (ui.directedAttack !== null) {
         $("targeting-info").textContent =
             ui.directedAttack.filter.onlyInstanceIds
-                ? "指定アタック：指定された相手スピリットを選んでください"
-                : "指定アタック：アタック対象の相手スピリットを選んでください（またはプレイヤーへアタック）"
+                ? tr`指定アタック：指定された相手スピリットを選んでください`
+                : tr`指定アタック：アタック対象の相手スピリットを選んでください（またはプレイヤーへアタック）`
     } else if (ui.soulSwapSelect !== null) {
-        $("targeting-info").textContent = "[ソウルコア]交換：交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）"
+        $("targeting-info").textContent = tr`[ソウルコア]交換：交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）`
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
         const cost = effectiveCost(view, view.you, card)
         const usageOptions = ui.magicConfirm.options
         $("targeting-info").textContent = usageOptions && usageOptions.length >= 2
-            ? `${card.name}：${usageOptions.map((o) => o.label).join("／")}から選んでください`
+            ? tr`${cardName(card)}：${usageOptions.map((o) => o.label).join("／")}から選んでください`
             : ui.magicConfirm.choosable
-                ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
-                : `${card.name}（コスト${String(cost)}）を使いますか？`
+                ? tr`${cardName(card)}（コスト${cost}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
+                : tr`${cardName(card)}（コスト${cost}）を使いますか？`
     } else if (ui.abilitySelect) {
-        $("targeting-info").textContent = "起動：使う効果を選んでください"
+        $("targeting-info").textContent = tr`起動：使う効果を選んでください`
     } else if (ui.soulCoreOnlySelect) {
-        $("targeting-info").textContent = "《ソウルマジック》：自分のフィールドに該当色のシンボルがあれば、[ソウルコア]1個だけで使用できます（リザーブ・自分のスピリット/ネクサスの上のどちらでも）"
+        $("targeting-info").textContent = tr`《ソウルマジック》：自分のフィールドに該当色のシンボルがあれば、[ソウルコア]1個だけで使用できます（リザーブ・自分のスピリット/ネクサスの上のどちらでも）`
     } else if (ui.exReductionSelect) {
         $("targeting-info").textContent =
             ui.exReductionSelect.phase === "ask"
-                ? `《継召》：トラッシュのEXシンボルを除外して、コスト${String(effectiveCost(view, view.you, master(ui.exReductionSelect.cardId)))}を軽減できます`
-                : `《継召》：除外するトラッシュのカードを選んでください（同じカードはまとめて1枚のボタンです）`
+                ? tr`《継召》：トラッシュのEXシンボルを除外して、コスト${effectiveCost(view, view.you, master(ui.exReductionSelect.cardId))}を軽減できます`
+                : tr`《継召》：除外するトラッシュのカードを選んでください（同じカードはまとめて1枚のボタンです）`
     } else if (ui.battleSwapSummon) {
-        $("targeting-info").textContent =
-            `入れ替え召喚：手札に戻す自分のスピリットを選んでください`
+        $("targeting-info").textContent = tr`入れ替え召喚：手札に戻す自分のスピリットを選んでください`
     } else if (ui.braveSummonSelect) {
-        const name = master(ui.braveSummonSelect.cardId).name
-        $("targeting-info").textContent =
-            `${name}の召喚：召喚方法を選んでください（スピリット状態／合体した状態）`
+        const name = cardName(master(ui.braveSummonSelect.cardId))
+        $("targeting-info").textContent = tr`${name}の召喚：召喚方法を選んでください（スピリット状態／合体した状態）`
     } else if (ui.altSummonSelect) {
-        const name = master(ui.altSummonSelect.cardId).name
-        $("targeting-info").textContent =
-            `${name}の召喚：召喚の方法を選んでください（コストを払う／ネクサスをデッキの下に戻す）`
+        const name = cardName(master(ui.altSummonSelect.cardId))
+        $("targeting-info").textContent = tr`${name}の召喚：召喚の方法を選んでください（コストを払う／ネクサスをデッキの下に戻す）`
     } else if (ui.burstResetConfirm) {
-        $("targeting-info").textContent =
-            "バーストのセット：すでにセットしてあるバーストはトラッシュに置かれます。セットし直しますか？"
+        $("targeting-info").textContent = tr`バーストのセット：すでにセットしてあるバーストはトラッシュに置かれます。セットし直しますか？`
     } else if (ui.combineBrave !== null) {
         if (ui.combineBrave.exchange && ui.combineBrave.selfSwapHostId !== undefined) {
             const host = battlers(view.players[view.you]).find((sp) => sp.instanceId === ui.combineBrave!.selfSwapHostId)
-            const name = host ? master(host.cardId).name : ""
+            const name = host ? cardName(master(host.cardId)) : ""
             $("targeting-info").textContent = name
-                ? `交換：交換先のスピリットを選んでください（${name}をもう一度押すと、左右が入れ替わります）`
-                : "交換：交換先の自分のスピリット／アルティメットを選んでください"
+                ? tr`交換：交換先のスピリットを選んでください（${name}をもう一度押すと、左右が入れ替わります）`
+                : tr`交換：交換先の自分のスピリット／アルティメットを選んでください`
         } else {
             $("targeting-info").textContent = ui.combineBrave.exchange
-                ? "交換：交換先の自分のスピリット／アルティメットを選んでください"
-                : "合体：合体先の自分のスピリット／アルティメットを選んでください"
+                ? tr`交換：交換先の自分のスピリット／アルティメットを選んでください`
+                : tr`合体：合体先の自分のスピリット／アルティメットを選んでください`
         }
     } else if (ui.kourinSelect !== null) {
-        const name = master(ui.kourinSelect.cardId).name
-        $("targeting-info").textContent = `煌臨（${name}）：煌臨元の自分のスピリットを選んでください`
+        const name = cardName(master(ui.kourinSelect.cardId))
+        $("targeting-info").textContent = tr`煌臨（${name}）：煌臨元の自分のスピリットを選んでください`
     } else if (ui.targeting) {
         const cardId = view.players[view.you].hand?.[ui.targeting.handIndex]
-        const name = cardId ? master(cardId).name : ""
-        $("targeting-info").textContent =
-            `${name ? `${name}：` : ""}対象にする${ui.targeting.side === "opponent" ? "相手" : "自分"}のスピリットを選んでください`
+        const name = cardId ? cardName(master(cardId)) : ""
+        $("targeting-info").textContent = name
+            ? ui.targeting.side === "opponent"
+                ? tr`${name}：対象にする相手のスピリットを選んでください`
+                : tr`${name}：対象にする自分のスピリットを選んでください`
+            : ui.targeting.side === "opponent"
+              ? tr`対象にする相手のスピリットを選んでください`
+              : tr`対象にする自分のスピリットを選んでください`
     } else if (spectating) {
         if (!pendingChoiceActive) {
             const step = spectateStepText(view)
@@ -1518,10 +1564,10 @@ export function render(view: GameView, ui: UiState): void {
         }
     } else if (oppHasFlash) {
         show("targeting-info", true)
-        $("targeting-info").textContent = "相手がフラッシュタイミングを検討中…"
+        $("targeting-info").textContent = tr`相手がフラッシュタイミングを検討中…`
     } else if (!myTurn && !view.battle && !pendingChoiceActive && !anyMode) {
         show("targeting-info", true)
-        $("targeting-info").textContent = "相手のターン…"
+        $("targeting-info").textContent = tr`相手のターン…`
     }
 
     // プレイヤー情報（演出待ちのライフ差分が解放されたときにここだけ再描画できるよう最後の状態を持つ）
@@ -1551,9 +1597,9 @@ export function render(view: GameView, ui: UiState): void {
     // 手元ボタン
     const myTegamotoCount = view.players[you].tegamoto?.length ?? 0
     const oppTegamotoCount = view.players[opp].tegamoto?.length ?? 0
-    $("btn-my-tegamoto").textContent = `手元(${myTegamotoCount})`
+    $("btn-my-tegamoto").textContent = tr`手元(${myTegamotoCount})`
     show("btn-my-tegamoto", myTegamotoCount > 0)
-    $("btn-opp-tegamoto").textContent = `${sideWord(false, "")}の手元(${oppTegamotoCount})`
+    $("btn-opp-tegamoto").textContent = tr`${sideWord(false, "")}の手元(${oppTegamotoCount})`
     show("btn-opp-tegamoto", oppTegamotoCount > 0)
 
     // 自分のトラッシュのEXシンボル枚数（《継召》の素材）。黄色バッジでボタン右下に、色ごとの内訳も並べる
@@ -1639,7 +1685,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // 勝敗
     if (view.winner) {
-        scheduleResultOverlay(spectating ? `${view.players[view.winner].name}の勝利` : view.winner === you ? "勝利" : "敗北")
+        scheduleResultOverlay(spectating ? tr`${view.players[view.winner].name}の勝利` : view.winner === you ? tr`勝利` : tr`敗北`)
     } else {
         cancelResultOverlay()
         show("result-overlay", false)
@@ -1718,19 +1764,19 @@ function appendTriggerOrderCard(
         const owner = document.createElement("span")
         const isOpp = src.ownerPid !== you
         owner.className = `trigger-order-owner${isOpp ? " is-opp" : ""}`
-        owner.textContent = isOpp ? "相手" : "自分"
-        name.append(owner, document.createTextNode(card.name))
+        owner.textContent = isOpp ? tr`相手` : tr`自分`
+        name.append(owner, document.createTextNode(cardName(card)))
     } else {
-        name.textContent = card.name
+        name.textContent = cardName(card)
     }
     const text = document.createElement("span")
     text.className = "trigger-order-text"
-    text.innerHTML = effectInlineHtml(triggerOrderEffectText(card, src.effectId), escapeHtml, card.colors)
+    text.innerHTML = effectInlineHtml(displayEffectSection(card, () => triggerOrderEffectText(card, src.effectId)), escapeHtml, card.colors)
     body.append(name)
     if (src.targetCardId !== undefined) {
         const target = document.createElement("span")
         target.className = "trigger-order-target"
-        target.textContent = `対象：${master(src.targetCardId).name}`
+        target.textContent = tr`対象：${cardName(master(src.targetCardId))}`
         body.append(target)
     }
     body.append(text)
@@ -1743,7 +1789,7 @@ export function showWaiting(): void {
     // 待機中はボタンの文言を「参加を取り消す」に変えて残す
     const joinBtn = document.getElementById("join-btn")
     if (joinBtn) {
-        joinBtn.textContent = "やめる"
+        joinBtn.textContent = tr`やめる`
         joinBtn.classList.add("cancel-mode")
     }
 }
@@ -1753,7 +1799,7 @@ export function hideWaiting(): void {
     // ボタンの文言を元に戻す
     const joinBtn = document.getElementById("join-btn")
     if (joinBtn) {
-        joinBtn.textContent = "入る"
+        joinBtn.textContent = tr`入る`
         joinBtn.classList.remove("cancel-mode")
     }
 }

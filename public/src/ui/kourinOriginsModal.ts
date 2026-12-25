@@ -1,5 +1,6 @@
 // 煌臨元カードの一覧表示（公開情報。自分・相手どちらのスピリットでも見られる。Q1068）
 import type { GameView } from "../../../server/src/type"
+import { cardName, tr } from "../../../shared/i18n"
 import { battlers } from "../../../shared/rules"
 import { attachCardArt } from "../cardArt"
 import { master } from "../renderer"
@@ -29,7 +30,7 @@ export function showKourinOriginsModal(view: GameView, instanceId: string): void
     const box = document.createElement("div")
     box.setAttribute("role", "dialog")
     box.setAttribute("aria-modal", "true")
-    box.setAttribute("aria-label", "煌臨元カード一覧")
+    box.setAttribute("aria-label", tr`煌臨元カード一覧`)
     box.style.cssText =
         "background:#1a2234;border:1px solid #475569;border-radius:10px;max-width:min(520px,94vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,0.55);color:#f1f5f9;"
 
@@ -37,7 +38,7 @@ export function showKourinOriginsModal(view: GameView, instanceId: string): void
     head.style.cssText =
         "display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #334155;font-size:13px;font-weight:700;"
     const title = document.createElement("span")
-    title.textContent = `${master(inst.cardId).name} の煌臨元（${origins.length}枚・上から順）`
+    title.textContent = tr`${cardName(master(inst.cardId))} の煌臨元（${origins.length}枚・上から順）`
     const closeBtn = document.createElement("button")
     closeBtn.type = "button"
     closeBtn.textContent = "✕"
@@ -59,13 +60,13 @@ export function showKourinOriginsModal(view: GameView, instanceId: string): void
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")
         name.className = "name"
-        name.textContent = m.name
+        name.textContent = cardName(m)
         el.appendChild(name)
         const costBadge = document.createElement("div")
         costBadge.className = `cost-badge cost-${m.type}`
         costBadge.textContent = String(m.cost)
         el.appendChild(costBadge)
-        attachCardArt(el, cardId, m.name)
+        attachCardArt(el, cardId, cardName(m))
         body.appendChild(el)
     }
 
