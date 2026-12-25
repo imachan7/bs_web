@@ -298,7 +298,8 @@ export function hasMagicRestriction(
         | "noFlashAll"
         | "noFlashOpponent"
         | "noSpiritCoresOpponent"
-        | "noReductionOpponentNexus",
+        | "noReductionOpponentNexus"
+        | "noReductionOpponentAll",
     fromHand = false, // 使用を禁じるものだけに渡す。支払いの制限はプレイヤーに掛かるので渡さない（handImmunity.ts）
 ): boolean {
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
@@ -317,6 +318,7 @@ export function hasMagicRestriction(
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source)) continue
                 if (
                     effect.requireOwnFamily !== undefined &&
                     !board.players[ownerPid].field.spirits.some((s) =>
@@ -1619,7 +1621,9 @@ export function effectiveCost(
         const reductionBlocked =
             (isMagicUse && hasMagicRestriction(board, pid, "noReductionOpponent")) ||
             // 器AZ：発生源の持ち主の相手は、ネクサス配置時に軽減シンボルによる軽減ができない（BS13-069）
-            (cardData.type === "nexus" && hasMagicRestriction(board, pid, "noReductionOpponentNexus"))
+            (cardData.type === "nexus" && hasMagicRestriction(board, pid, "noReductionOpponentNexus")) ||
+            // BS44-X06【闇奥義・天獄】：相手はすべてのカードのコストを軽減できない（手札保護があれば軽減できる Q7290）
+            hasMagicRestriction(board, pid, "noReductionOpponentAll", fromHand)
         // 軽減シンボルは**色ごとに**、その色のフィールドシンボル数までしか適用されない。
         // 全体を1つの集合として数えると、混色の軽減（BS05-X19 聖皇ジークフリーデン＝赤3白3）で
         // 赤シンボルだけを大量に並べたときに白の軽減まで払えてしまい、過剰に軽減される

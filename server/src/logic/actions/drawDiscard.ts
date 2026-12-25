@@ -304,7 +304,7 @@ function discardBothHands(ctx: ActionCtx, action: StandardDiscardAction): void {
 export function canDiscardBurstOf(state: GameState, pid: PlayerId, discarderPid: PlayerId): boolean {
     const cardId = state.players[pid].burst
     if (cardId === null) return false
-    if (burstCardIgnoresEffects(cardId)) return false
+    if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) return false
     if (discarderPid !== pid && isBurstSetDiscardImmune(state, pid, cardId)) return false
     if (ownBurstDiscardBlocked(state, pid)) return false
     return true
@@ -322,7 +322,7 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
     // 相手の効果を受けないバーストは戻せない（Q11483）
     if (dest === "hand") {
-        if (burstCardIgnoresEffects(cardId)) {
+        if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
             recordMoved(state, [])
             log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
             return
@@ -335,8 +335,8 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
         return
     }
-    // BS43-071：セットしているこのカードは一切の効果を受けない（Q7010・Q7013：自分の効果も相手の効果も受けず、表にして確認させた後、再び裏向きでセットする）
-    if (burstCardIgnoresEffects(cardId)) {
+    // BS43-071・BS44-012：セットしているこのカードは効果を受けない（Q7010・Q7013・Q7168：表にして確認させた後、再び裏向きでセットする）
+    if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
         recordMoved(state, [])
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
         return

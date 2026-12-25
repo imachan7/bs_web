@@ -113,7 +113,7 @@ export interface GameState {
     lastOpponentSummonEffect?: { cardId: string; level: number } // opponentSummonEffectResolved の発火時に記録（replayOpponentSummonEffect が読む。召喚した個体が場を離れていても残る）
     // 召喚時効果を発揮中のスピリット。召喚時効果の中で別のスピリットが召喚されると積み重なる（末尾が内側）。resolved＝召喚時効果を実際に発揮した（BURST.md §10 C）。
     // 以前は1つだけ持ち、外側を退避して戻す形で、内側が選択待ちで止まると外側が消えた（#437 F4）
-    summonEffectSources?: { pid: PlayerId; instanceId: string; cardId?: string; level?: number; cost: number; colors: Color[]; resolved?: true; suppressOpponentBurst?: true }[]
+    summonEffectSources?: { pid: PlayerId; instanceId: string; cardId?: string; level?: number; cost: number; colors: Color[]; triggerKind?: "onSummon" | "onKourin"; resolved?: true; suppressOpponentBurst?: true }[]
     resolvingSummonTriggerPid?: PlayerId // スピリットの『このスピリットの召喚時』効果を解決している間だけ立つ、その発生源の持ち主
     // （fireSummonTrigger が設定し、選択待ちで中断した場合は残して handleAction の事後フックがクリアする。
     // ConstraintDef.immuneToOpponentSummonEffects を isEffectBlocked が判定するために使う。BS05リトルナイト・ランスロットLv3）
@@ -155,6 +155,7 @@ export interface GameState {
         destroyedBp: number
         forbiddenBy?: PlayerId // この破壊でバーストを発動できるのはこのプレイヤーだけ（BS24-099）
         setCardId: string | null // トラッシュに置かれた時点で持ち主がセットしていたバースト（EventBurstCheck.setCardId と同じ）
+        trashCountBefore?: number // 破壊でトラッシュへ移す直前の持ち主のトラッシュ枚数（Q7172・Q7181：宣言時点で同時破壊のカードはまだトラッシュにない）
     }[]
     // 破壊の確定で手札に加わった分（BS33-028-2 の分身の元のカード）の「手札が増えた」出来事の列。
     // commitPendingDestruction が積み、破壊の列を確定し終えた地点（fireQueuedDestroyBursts と同じ地点）で

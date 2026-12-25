@@ -1157,6 +1157,7 @@ export function commitPendingDestruction(
         destroyedBp: burstInfo?.bp ?? 0,
         ...(burstInfo?.forbiddenBy !== undefined ? { forbiddenBy: burstInfo.forbiddenBy } : {}),
         setCardId: player.burst,
+        trashCountBefore: player.trashCards.length,
     })
     removeFromField(state, ownerPid, inst)
     trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS19-X02。トラッシュでは下のカードが先）
@@ -1368,6 +1369,8 @@ export function fireQueuedDestroyBursts(state: GameState): void {
         }
         // destroyedAsTarget：1体なら cardId を対象として、2体以上なら全員の cardId を候補として渡す（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
         const selfOverride = { pid, ...(members.length === 1 ? { cardId: members[0]!.cardId } : {}) }
+        const trashCounts = members.map((m) => m.trashCountBefore).filter((n): n is number => n !== undefined)
+        const trashCountAtDeclare = trashCounts.length > 0 ? Math.min(...trashCounts) : undefined
         // セット済みと手札（Uハンド）の両方を見る。両方とも条件を満たすときは、ターンプレイヤーが順番を選ぶ
         fireBurstsForCheck(state, {
             pid,
@@ -1380,6 +1383,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
                 destroyedBp,
                 costs,
                 members: memberInfos,
+                ...(trashCountAtDeclare !== undefined ? { trashCountAtDeclare } : {}),
                 ...(forbiddenBy !== undefined ? { destroyBurstForbiddenBy: forbiddenBy } : {}),
                 ...(members.length > 1 ? { destroyedCardIds: members.map((m) => m.cardId) } : {}),
             },

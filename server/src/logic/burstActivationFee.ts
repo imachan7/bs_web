@@ -3,13 +3,13 @@ import { effectiveCost } from "../../../shared/cost"
 import { burstActivationCostActive, burstFixedActivationFee } from "../../../shared/rules/activationUseFee"
 import type { BurstOrigin, GameState, PlayerId } from "../type"
 import { costPayPlan, payAutoPlan } from "./EffectModules"
-import { getCard, log } from "./GameState"
+import { getCard, log, opponentOf } from "./GameState"
 import { burstCardIgnoresEffects } from "./keywords/burst"
 
 export function burstActivationFee(state: GameState, holderPid: PlayerId, cardId: string, origin: BurstOrigin): number {
     // 「手札にあるカード」のコスト増減（BS18-060）は手札から発動したとき（【Uハンド】・条件無視の手札発動）だけ効く
     const cardCostFee = burstActivationCostActive(state, holderPid) ? effectiveCost(state, holderPid, getCard(cardId), false, [], false, origin === "uHand" || origin === "hand") : 0
-    const fixedFee = burstCardIgnoresEffects(cardId) ? 0 : burstFixedActivationFee(state, holderPid)
+    const fixedFee = origin === "set" && burstCardIgnoresEffects(state, holderPid, cardId, opponentOf(holderPid)) ? 0 : burstFixedActivationFee(state, holderPid)
     return cardCostFee + fixedFee
 }
 

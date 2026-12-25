@@ -28,6 +28,7 @@ import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarg
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk, effectActiveOnBoard, effectStoppedFor } from "./effectStop"
+import { matchesPick } from "./cardPick"
 
 // ---- キーワード ----
 
@@ -205,18 +206,34 @@ export function isTrashCardProtected(cardId: string, board?: Board, trashOwnerPi
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
 // isTrashCardProtectedと同じくカード静的なデータだけで判定する
-// セットしているこのカードが一切の効果を受けないか（kind:"burstSetImmunity"。BS43-071 Q7010〜Q7016）。
+// セットしているこのカードが効果を受けないか（kind:"burstSetImmunity"。BS43-071 Q7010〜Q7016・BS44-012 Q7167〜Q7172。S2）。
 // 破棄・手札戻し・デッキ戻し・内容を見る・発動禁止など、セット中のバーストを触る全処理がここを通る。
-export function isBurstSetImmune(cardId: string): boolean {
+// condition 指定時は持ち主のトラッシュを参照のみで見る（Q7171：trashFrozen 中でも有効）。
+// trashCountLimit は破壊待機・同時破壊の宣言時点（Q7172・Q7181）でトラッシュに含めない末尾分を除く上限
+export function isBurstSetImmune(
+    board: Board,
+    holderPid: PlayerId,
+    cardId: string,
+    effectOwnerPid: PlayerId,
+    trashCountLimit?: number,
+): boolean {
     const found = card(cardId).effects.find((e) => e.kind === "burstSetImmunity")
-    if (found) noteCoverage(found, "burstSetImmunity")
-    return found !== undefined
+    if (!found || found.kind !== "burstSetImmunity") return false
+    if (found.from === "opponent" && effectOwnerPid === holderPid) return false
+    if (found.condition !== undefined) {
+        const trash = board.players[holderPid].trashCards
+        const viewed = trashCountLimit !== undefined && trashCountLimit < trash.length ? trash.slice(0, trashCountLimit) : trash
+        if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) return false
+    }
+    noteCoverage(found, "burstSetImmunity")
+    return true
 }
 
 // セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。
 // isTrashCardProtected と同じくカード静的なデータ＋盤面の[ソウルコア]の場所だけで判定する（場の個体ではないため）
 export function isBurstSetDiscardImmune(board: Board, pid: PlayerId, cardId: string): boolean {
-    if (isBurstSetImmune(cardId)) return true
+    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+    if (isBurstSetImmune(board, pid, cardId, opp)) return true
     const found = card(cardId).effects.find((e) => e.kind === "burstSetDiscardImmunity")
     if (!found || found.kind !== "burstSetDiscardImmunity") return false
     if (found.condition !== undefined && !soulCoreInZone(board, pid, found.condition.soulCoreIn)) return false
