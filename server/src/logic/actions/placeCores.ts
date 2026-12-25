@@ -25,7 +25,7 @@ import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
-import { lastTargetsOf, recordTargets } from "../record"
+import { lastTargetsOf, recordPlacedCores, recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
@@ -485,6 +485,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     if (action.spread) return placeCoresSpread(ctx, action)
     const { state, owner, self, sourceName, srcType, targetInstanceId, chosenOption } = ctx
     const player = state.players[owner]
+    recordPlacedCores(state, 0) // 途中で「置けない」と分かって抜けたときに、前の記録が残らないようにする
 
     // ライフからライフへの配置（voidCoreFromLife で置換されたライフ増加効果）は何も起きない（Q5376）
     if (action.from === "life" && action.to === "life" && !action.orReserve) {
@@ -874,6 +875,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         }
     }
     if (placedTargetIds.length > 0) recordTargets(state, placedTargetIds)
+    recordPlacedCores(state, totalMoved)
     if (totalMoved <= 0) {
         log(state, `${sourceName}：置けるコアがなかった。`)
         if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishReplacedLifeLoss(state, owner, action.lifeTakenCount!)
