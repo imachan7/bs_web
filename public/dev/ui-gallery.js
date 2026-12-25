@@ -2538,6 +2538,27 @@ const SCENES = [
       c.notes.push("トラッシュ枚数印・召喚対象のみ召喚ボタン表示 OK")
     },
   },
+  // CB04-034：トラッシュから、リザーブのコアだけで払う召喚（場のコアは選べない・[ソウルコア]は要らない）
+  {
+    id: "trashReserveOnly", name: "53a トラッシュから召喚（リザーブだけで支払う）CB04-034 仮面ライダースカル", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        trashCards: ["CB04-034", "BS01-002"],
+        field: { spirits: [{ cardId: "BS01-005", cores: 4 }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(1, 0, 1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content .trash-summon-btn")
+      await clickSel(c.A, "#trash-content .trash-summon-btn", 500)
+      if (c.A.querySelectorAll("#my-spirits .card.payable, #my-spirits .card.targetable").length > 0) throw new Error("場のスピリットのコアが支払いに選べてしまう")
+      c.notes.push("トラッシュから：支払いの欄が開き、場のコアは選べない OK")
+    },
+  },
   // F8（BS31-088-2）：ソウルコア必須の支払いでソウルコアを外した状態（支払う／次へボタンが押せない）
   {
     id: "soulCorePayRequired", name: "21p ソウルコア必須の支払い（ソウルコアを外すと確定不可）",
