@@ -6080,6 +6080,12 @@ const SCENES = [
       await waitSel(c.A, "#opp-spirits .card.targetable", 3000)
       const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
       if (!prompt.includes("残すカードを選んでください（あと 4 枚）")) throw new Error(`残す4枚選択の案内が想定外: ${prompt}`)
+      // 手札2枚 → 手元1枚 → 盤面1体 の順に、最後まで選べること
+      for (const sel of ['#choice-options button[data-option^="hand:"]', '#choice-options button[data-option^="hand:"]', '#choice-options button[data-option^="tegamoto:"]', "#opp-spirits .card.targetable"]) {
+        await waitSel(c.A, sel, 3000)
+        await clickSel(c.A, sel, 900)
+      }
+      if ((c.A.querySelector("#targeting-info")?.textContent || "").includes("残すカードを選んで")) throw new Error("4枚選んでも選択が終わらない")
       c.notes.push(`残す4枚選択表示 OK: ${prompt}`)
     },
   },
