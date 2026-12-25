@@ -2727,10 +2727,6 @@ button:active {
 #choice-options .trigger-order-owner.is-opp {
     background: #7A8680;
 }
-#choice-options .trigger-order-name > .trigger-order-owner:last-child:not(:first-child) {
-    margin-right: 0;
-    margin-left: 6px;
-}
 #choice-options .trigger-order-target {
     font-size: 12.5px;
     font-weight: 800;
@@ -2746,7 +2742,7 @@ button:active {
     overflow-y: auto;
 }
 
-/* ---- 候補が多い選択肢（leadOptions・カード選択）：一覧だけを縦スクロールし、検索欄と下端ボタンは常時表示 ---- */
+/* ---- 候補が多い選択肢（leadOptions）：一覧だけを縦スクロールし、検索欄と下端ボタンは常時表示 ---- */
 #choice-options.has-choice-scroll:not(.hidden) {
     display: flex;
     flex-direction: column;
@@ -2764,16 +2760,6 @@ button:active {
     grid-template-columns: 1fr 1fr;
     gap: 6px;
     align-content: start;
-}
-#choice-options .choice-scroll-list.is-cards {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-#choice-options .choice-scroll-list.is-cards > button {
-    flex: none; /* 縮むと札どうしが重なる（スマホで5枚のとき） */
-    width: 100%;
-    box-sizing: border-box;
 }
 #choice-options .choice-filter-input {
     flex: none;

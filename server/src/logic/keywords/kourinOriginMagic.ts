@@ -25,6 +25,7 @@ const castKourinOriginMagicHandler: ActionHandler<"castKourinOriginMagic"> = (ct
             prompt: `${sourceName}：破棄してフラッシュ効果を発揮する煌臨元のマジックカードを選んでください`,
             candidates: [],
             options: [...candidates.map((id, i) => `${i + 1}. ${getCard(id).name}`), "発揮しない"],
+            optionCards: [...candidates.map((cardId) => ({ cardId, zone: "kourinOrigin" as const })), null],
             optional: false,
             action,
             selfInstanceId: self.instanceId,

@@ -778,6 +778,7 @@ export function doSummon(
             candidates: [],
             options: ["コストを支払わずに召喚する", "コストを支払って召喚する"],
             optional: false,
+            sourceCardId: cardId,
             sokuFreeChoice: {
                 handIndex,
                 mode,

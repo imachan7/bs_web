@@ -1,5 +1,6 @@
 // フィールドのスピリット・ネクサス1枚の表示（コア・レベル・ボタン）
 import { coreIcon } from "./coreIcon"
+import { isCardPicked } from "./cardPickPanel"
 import type { CardInstance, Color, GameView, PlayerId } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
@@ -1057,7 +1058,7 @@ export function fieldCardEl(
         }
         // トグル選択・複数順次選択（pickTargets）で、いま選ばれているもの。
         // 順次選択では選択済みを candidates から外すため、candidates の外で判定する
-        if (view.pendingChoice.selectedIds?.includes(inst.instanceId)) {
+        if (view.pendingChoice.selectedIds?.includes(inst.instanceId) || (view.cardPick && isCardPicked(view.cardPick, inst.instanceId))) {
             el.classList.add("choice-selected")
             const badge = document.createElement("div")
             badge.className = "choice-selected-badge"

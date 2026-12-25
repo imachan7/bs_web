@@ -18,6 +18,7 @@ import { fillFromReserve, fillReserve, initStagedPay, togglePayPreludeByInstance
 import { stepCoreAlloc } from "./coreAllocSheet"
 import { stepSpreadPlan } from "./coreSpreadDock"
 import { toggleOrderPick } from "./orderPick"
+import { toggleCardPick } from "./cardPickPanel"
 import { activeDesignatedBlockerIds } from "./infoPanels"
 import { view, ui, send, rerender, opponentOf } from "../main"
 
@@ -920,6 +921,11 @@ export function tryResolveChoice(instanceId: string): boolean {
         return true
     }
     if (!view.pendingChoice.candidates.includes(instanceId)) return false
+    // カードから選ぶ欄に並んでいる場のカードは、欄で押したのと同じ（印だけ付け、「決定」で送る）
+    if (view.cardPick && toggleCardPick(view.cardPick, instanceId)) {
+        rerender()
+        return true
+    }
     send({ type: "resolveChoice", instanceId })
     return true
 }

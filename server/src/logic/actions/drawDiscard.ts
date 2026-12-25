@@ -240,6 +240,9 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
             self,
             "option",
             options,
+            undefined,
+            undefined,
+            { optionCards: [...discardableHand.map((cardId) => ({ cardId, zone: "hand" as const })), ...target.tegamoto.map((cardId) => ({ cardId, zone: "tegamoto" as const }))] },
         )
         return
     }
@@ -472,6 +475,9 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
             self,
             "option",
             all.map((e) => e.label),
+            undefined,
+            undefined,
+            { optionCards: all.map((e) => ({ cardId: e.id, zone: "tegamoto" as const, note: e.pid === owner ? "自分の手元" : "相手の手元" })) },
         )
         return
     }
@@ -877,7 +883,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             if (state.interactiveTargets) {
                 // 効果文どおり**手札すべて**を見せる（選べるのは該当種別かつ耐性を持たないカードだけ＝cardIndices で絞る）。
                 // カードは手札から公開ゾーンへ**移す**（選択後に、選ばれた1枚以外を手札へ戻す）
-                state.revealedCards = { pid: targetPid, cardIds: [...target.hand] }
+                state.revealedCards = { pid: targetPid, cardIds: [...target.hand], fromHand: true }
                 target.hand = []
                 requestCardChoice(
                     state,
