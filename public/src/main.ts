@@ -19,7 +19,7 @@ import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, chan
 import { waitForOpponent, type DeckChoice, type WaitExtra } from "./matchWait"
 import { assetUrl } from "./assetUrl"
 import { loadLang } from "./lang"
-import { cardName, lang, tr, trText } from "../../shared/i18n"
+import { registerCardNames, cardName, lang, tr, trMessage } from "../../shared/i18n"
 import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
@@ -504,7 +504,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
     if (!extra.joinOnly) {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(trText(regErr))
+            showToast(trMessage(regErr))
             return false
         }
     }
@@ -602,7 +602,7 @@ function renderLobby(): void {
 
         const cond = document.createElement("span")
         cond.className = "lobby-room-cond"
-        cond.textContent = trText(r.regulationLabel || (r.regulation ? regulationLabel(r.regulation) : "制限なし"))
+        cond.textContent = trMessage(r.regulationLabel || (r.regulation ? regulationLabel(r.regulation) : "制限なし"))
         info.append(cond)
 
         // 自分のデッキが判定できるときだけ条件を通るか確かめ、通らない部屋は薄く出して1件目の理由を添える
@@ -611,7 +611,7 @@ function renderLobby(): void {
             li.classList.add("lobby-room-blocked")
             const reason = document.createElement("span")
             reason.className = "lobby-room-reason"
-            reason.textContent = trText(firstProblem)
+            reason.textContent = trMessage(firstProblem)
             info.append(reason)
         }
 
@@ -1060,6 +1060,7 @@ async function init(): Promise<void> {
         byId("lobby").appendChild(attr)
     }
     setCardDb(cards)
+    registerCardNames(cards)
     setShowcaseCards(cards)
     // 時代ごとの禁止・制限（一覧表示・事前判定・おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）
     try {
@@ -1131,7 +1132,7 @@ async function init(): Promise<void> {
     const startAiBattle = (oppDeck: string, startBtn: HTMLElement) => {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(trText(regErr))
+            showToast(trMessage(regErr))
             return
         }
         const name =
@@ -1191,7 +1192,7 @@ async function init(): Promise<void> {
     byId("ai-random-start-btn").addEventListener("click", () => {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(trText(regErr))
+            showToast(trMessage(regErr))
             return
         }
         const oppDeck = pickRandomAiDeckValue(currentRegulation())

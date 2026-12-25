@@ -2,7 +2,7 @@
 import { keywordSourceName } from "./keywordSource"
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
-import { cardName as displayCardName, tr, trText } from "../../../../shared/i18n"
+import { cardName as displayCardName, tr, trMessage, trText } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master, onLeaveVfx } from "../../renderer"
@@ -842,15 +842,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             switch (ev.type) {
                 case "magic": {
                     const card = ev.cardId ? master(ev.cardId) : null
-                    const name = card ? displayCardName(card) : ev.cardName
+                    const name = card ? displayCardName(card) : trMessage(ev.cardName)
                     const isCounter = ev.timing === "triggerCounter"
+                    const rawDetail = extractLogDetail(ev.logAt)
+                    const detail = rawDetail !== undefined ? trMessage(rawDetail) : undefined
                     queue.push({
                         badge: isCounter ? tr`Tカウンター` : ev.timing === "flash" ? tr`フラッシュ` : tr`マジック`,
                         label: name,
-                        detail: extractLogDetail(ev.logAt),
+                        detail,
                         tone: isCounter ? "blue" : "gold",
                         // 結果が軽い（ドローなど）ならカットイン（1350ms）が終わったら進む
-                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
+                        ...(isLightEffectDetail(rawDetail) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
                         run: () => playMagicCastVfx(card, name, ev.timing, isMine, mode, false),
@@ -860,7 +862,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 }
                 case "burst": {
                     const card = ev.cardId ? master(ev.cardId) : null
-                    const name = card ? displayCardName(card) : ev.cardName
+                    const name = card ? displayCardName(card) : trMessage(ev.cardName)
                     queue.push({
                         badge: tr`バースト`,
                         label: name,
@@ -876,13 +878,15 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 case "burstMagicEffect": {
                     const card = master(ev.cardId)
                     const name = displayCardName(card)
+                    const rawDetail = extractLogDetail(ev.logAt)
+                    const detail = rawDetail !== undefined ? trMessage(rawDetail) : undefined
                     queue.push({
                         badge: tr`バースト効果`,
                         label: name,
-                        detail: extractLogDetail(ev.logAt),
+                        detail,
                         tone: "gold",
                         // 結果が軽い（ドローなど）ならカットイン（1350ms）が終わったら進む
-                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
+                        ...(isLightEffectDetail(rawDetail) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
                         run: () => playMagicCastVfx(card, name, ev.timing, isMine, mode, true),
@@ -893,14 +897,15 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 case "uTrigger": {
                     const hitCount = ev.placed.filter((p) => p.hit === "hit").length
                     const verdictTag = ev.guarded ? tr`ガード` : hitCount > 0 ? tr`ヒット` : tr`ガード`
+                    const uName = trMessage(ev.ultimateName)
                     queue.push({
                         badge: tr`Uトリガー`,
-                        label: tr`${ev.ultimateName}（${verdictTag}）`,
+                        label: tr`${uName}（${verdictTag}）`,
                         tone: ev.guarded ? "blue" : hitCount > 0 ? "gold" : "neutral",
                         holdMs: 2560,
                         derived: markDerived(),
                         deferChoice: true,
-                        run: () => playUltimateTriggerVfx(ev.ultimateName, ev.ultimateCost, ev.placed, isMine, mode, ev.guarded === true),
+                        run: () => playUltimateTriggerVfx(uName, ev.ultimateCost, ev.placed, isMine, mode, ev.guarded === true),
                     })
                     majorCutinShown = true
                     break
@@ -923,7 +928,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     evIdx = j - 1
                     if (batch.length > 0) {
                         const firstEv = batch[0]!.ev
-                        const firstName = firstEv.cardName
+                        const firstName = trMessage(firstEv.cardName)
                         const label = batch.length === 1 ? firstName : tr`${firstName} ほか${batch.length - 1}体`
                         queue.push({
                             badge: vanish ? tr`消滅` : tr`破壊`,
@@ -934,7 +939,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                             run: () => {
                                 for (const item of batch) {
                                     onLeaveVfx(item.ev.instanceId)
-                                    playDestroyVfx(item.origin, item.ev.cardName, vanish)
+                                    playDestroyVfx(item.origin, trMessage(item.ev.cardName), vanish)
                                 }
                             },
                         })
@@ -944,13 +949,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 case "returnToHand": {
                     const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
                     if (origin) {
+                        const name = trMessage(ev.cardName)
                         queue.push({
                             badge: tr`手札戻し`,
-                            label: ev.cardName,
+                            label: name,
                             tone: "blue",
                             holdMs: 760,
                             derived: markDerived(),
-                            run: () => { onLeaveVfx(ev.instanceId); playBounceToHandVfx(origin, ev.cardName, isMine) },
+                            run: () => { onLeaveVfx(ev.instanceId); playBounceToHandVfx(origin, name, isMine) },
                         })
                     }
                     break
@@ -958,28 +964,30 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 case "returnToDeck": {
                     const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
                     if (origin) {
+                        const name = trMessage(ev.cardName)
                         queue.push({
                             badge: ev.position === "top" ? tr`デッキ上` : tr`デッキ下`,
-                            label: ev.cardName,
+                            label: name,
                             tone: "gold",
                             holdMs: 760,
                             derived: markDerived(),
-                            run: () => { onLeaveVfx(ev.instanceId); playReturnToDeckVfx(origin, ev.cardName, isMine, ev.position) },
+                            run: () => { onLeaveVfx(ev.instanceId); playReturnToDeckVfx(origin, name, isMine, ev.position) },
                         })
                     }
                     break
                 }
                 case "braveRemained": {
+                    const name = trMessage(ev.cardName)
                     queue.push({
                         badge: tr`残留`,
-                        label: tr`${ev.cardName}を残した`,
+                        label: tr`${name}を残した`,
                         tone: "gold",
                         holdMs: 850,
                         noStretch: true,
                         derived: markDerived(),
                         run: () => {
                             showPhaseRibbon(
-                                tr`${ev.cardName}を残した`,
+                                tr`${name}を残した`,
                                 isSpectating() ? tr`${sideWord(isMine, "")}のブレイヴ残留` : isMine ? tr`ブレイヴ残留` : tr`相手のブレイヴ残留`,
                                 isMine ? "mine" : "opp",
                                 false,
@@ -1067,13 +1075,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         break
                     }
                     if (meta.kw) keywordShownThisFrame = true
-                    const detail = extractEffectLines(ev.logAt)
+                    const rawDetail = extractEffectLines(ev.logAt)
+                    const detail = rawDetail !== undefined ? rawDetail.split("\n").map(trMessage).join("\n") : undefined
                     const fallbackOrigin = ev.instanceId ? (destroyedOrigins.get(ev.instanceId) ?? null) : null
                     const isPlateEffect =
                         meta.isMajorTrigger === true ||
                         !ev.instanceId ||
                         !cardElementById(ev.instanceId)
-                    const isLight = isLightEffectDetail(detail)
+                    const isLight = isLightEffectDetail(rawDetail)
                     queue.push({
                         badge: meta.badge,
                         label: displayCardName(master(ev.cardId)),
