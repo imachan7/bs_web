@@ -426,7 +426,8 @@ export function playEffectPlateVfx(
 
     const owner = document.createElement("span")
     owner.className = "pc-vfx-effect-plate-owner"
-    owner.textContent = tr`${sideWord(isMine, tr`あなた`)}の効果`
+    const who = sideWord(isMine, tr`あなた`)
+    owner.textContent = who === tr`あなた` ? tr`あなたの効果` : tr`${who}の効果`
 
     head.append(badge, owner)
 

@@ -74,6 +74,13 @@ function compile(template: string, fill: string): MessagePattern {
     }
 }
 
+// 案内の欄は、カード名を見出しに出すので「カード名：」を外した残りを渡してくる。「{0}：〜」の型は、頭の無い文にも合うようにする
+function withoutSource(template: string, fill: string): MessagePattern[] {
+    if (!template.startsWith("{0}：") || !fill.startsWith("{0}: ") || fill.indexOf("{0}", 1) !== -1) return []
+    const p = compile(template.slice("{0}：".length), fill.slice("{0}: ".length))
+    return [{ ...p, regex: new RegExp(p.regex.source.replace("^", "^()")) }] // 番号をずらさないため、{0} の所を空にする
+}
+
 // カード名は「・」や「の」を含むので、型に合わせる前に印へ置き換え、最後に英語名へ戻す
 let nameRegex: RegExp | null = null
 const NAME_MARK = /\uE000(\d+)\uE001/g
@@ -96,7 +103,7 @@ function trPart(text: string, depth: number): string {
     if (whole !== undefined) return whole
     patterns ??= Object.entries(data.messages)
         .filter(([k]) => /\{\d+\}/.test(k))
-        .map(([k, v]) => compile(k, v))
+        .flatMap(([k, v]) => [compile(k, v), ...withoutSource(k, v)])
         .sort((a, b) => b.weight - a.weight)
     const result = depth > 4 ? text : byPattern(text, depth, patterns.filter((p) => p.weight >= 4)) ?? bySegments(text, depth) ?? byPattern(text, depth, patterns.filter((p) => p.weight < 4)) ?? byList(text, depth) ?? text
     if (translated.size > 5000) translated.clear()

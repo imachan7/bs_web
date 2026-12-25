@@ -836,6 +836,7 @@
   "💥 {0} 破壊": "💥 {0} Destroyed",
   "{0} 使用": "{0} Used",
   "あなた": "You",
+  "あなたの効果": "Your effect",
   "🃏 {0}が{1}枚ドロー": "🃏 {0} drew {1}",
   "🗑 {0}のデッキを{1}枚破棄": "🗑 Sent {1} from {0}'s Deck to Trash",
   "💨 {0} 手札へ戻る": "💨 {0} returned to Hand",
