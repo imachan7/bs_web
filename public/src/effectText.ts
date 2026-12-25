@@ -1,7 +1,7 @@
 // 効果文の表示用の補足。カードデータ（印刷どおりの文面）は書き換えず、画面に出すときだけ補う
 
 import type { Color } from "../../server/src/type"
-import { COLOR_LABELS } from "../../data/constants"
+import { COLOR_LABELS, SYMBOL_LABELS } from "../../data/constants"
 import { cardText, lang, trText } from "../../shared/i18n"
 import { SYMBOL_IMG } from "./ui/deckVisuals"
 
@@ -31,8 +31,8 @@ export type EffectSegment =
     | { text: string; note?: undefined; badge?: undefined; symbols?: undefined }
     | { text: string; note: true; badge?: undefined; symbols?: undefined }
     | { text: string; badge: Exclude<EffectBadgeKind, "change-cost">; note?: undefined; symbols?: undefined }
-    | { text: string; badge: "change-cost"; symbols: Color[]; note?: undefined } // 帯の中にシンボルの絵も入る
-    | { text: string; symbols: Color[]; note?: undefined; badge?: undefined } // 軽減シンボルの絵。text は元の「(黄1青1)」
+    | { text: string; badge: "change-cost"; symbols: (Color | "god")[]; note?: undefined } // 帯の中にシンボルの絵も入る
+    | { text: string; symbols: (Color | "god")[]; note?: undefined; badge?: undefined } // 軽減シンボルの絵。text は元の「(黄1青1)」「(赤2神1)」
 
 const BURST_HEAD = /^【S?バースト/
 const NEXT_BLOCK = /^(Lv[1-5]|フラッシュ|メイン|【)/
@@ -66,14 +66,16 @@ export function effectBadgeKind(text: string): Exclude<EffectBadgeKind, "change-
 
 const ACCEL_COST = /^アクセル[：:](コスト\d+)(\(.*\))$/
 
-// 【アクセル：コスト3(黄1青1)】／(2) の軽減。数だけの (2) はそのカードの色で数える。色が決まらないものは undefined
-function accelReduction(paren: string, cardColors: readonly Color[] | undefined): Color[] | undefined {
+// 【アクセル：コスト3(黄1青1)】／(赤2神1)／(2) の軽減。数だけの (2) はそのカードの色で数える。色が決まらないものは undefined
+function accelReduction(paren: string, cardColors: readonly Color[] | undefined): (Color | "god")[] | undefined {
     const inner = paren.slice(1, -1)
     if (/^\d+$/.test(inner)) return cardColors?.length === 1 ? Array<Color>(Number(inner)).fill(cardColors[0]!) : undefined
-    const out: Color[] = []
-    const rest = inner.replace(/([赤紫緑白黄青])(\d+)/g, (_, label: string, n: string) => {
-        const color = (Object.keys(COLOR_LABELS) as Color[]).find((c) => COLOR_LABELS[c] === label)!
-        out.push(...Array<Color>(Number(n)).fill(color))
+    const out: (Color | "god")[] = []
+    const rest = inner.replace(/([赤紫緑白黄青神])(\d+)/g, (_, label: string, n: string) => {
+        const mark: Color | "god" = label === "神"
+            ? "god"
+            : (Object.keys(COLOR_LABELS) as Color[]).find((c) => COLOR_LABELS[c] === label)!
+        out.push(...Array<Color | "god">(Number(n)).fill(mark))
         return ""
     })
     return rest === "" ? out : undefined
@@ -117,7 +119,7 @@ function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegme
 
 // 札・軽減シンボル・ただの文字を HTML に変える（innerHTML に入れるためエスケープ必須）。note は出す側が扱う
 export function effectSegmentHtml(s: EffectSegment, escape: (s: string) => string): string {
-    const symbols = s.symbols?.map((c) => `<img class="effect-sym" src="${SYMBOL_IMG[c]}" alt="${trText(COLOR_LABELS[c])}">`).join("")
+    const symbols = s.symbols?.map((c) => `<img class="effect-sym" src="${SYMBOL_IMG[c]}" alt="${trText(SYMBOL_LABELS[c])}">`).join("")
     if (s.badge !== undefined) return `<span class="kwb kwb-${s.badge}">${escape(s.text)}${symbols ?? ""}</span>`
     if (symbols !== undefined) return symbols
     return escape(s.text)

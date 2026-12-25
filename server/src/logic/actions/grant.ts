@@ -644,7 +644,7 @@ const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal
 // 手元へ置く（039-1）または無償召喚する（X05-2）。
 // すでに手札や別の領域へ移ったカードは追わない（2026-12-13 決定）。場に置かれるマジックも includeFieldPlaced で拾う（Q5430）
 const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, action) => {
-    const { state, owner, self, sourceName, srcType, chosenOption, chosenCardIndex } = ctx
+    const { state, owner, self, sourceName, srcType, targetInstanceId, chosenOption, chosenCardIndex } = ctx
     if (action.magicUseId === undefined) {
         log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
         return
@@ -829,6 +829,63 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 }
             } else {
                 unknownCondition("redirectUsedMagic.after.require", req)
+            }
+        }
+        // F44-3（BS44-008）：【アクセル】発揮後、手元に置くかわりに条件に合う自分のスピリット等の下に煌臨元カードとして追加できる
+        if (action.after?.kind === "stackAsKourinOrigin" && cardHasAccel(card) && !fromField) {
+            const filter = normalizeFilter(ctx, { filter: action.after.targetFilter })
+            const candidates =
+                filter === SELF_REQUIRED
+                    ? []
+                    : [
+                          ...((filter.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []),
+                          ...((filter.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : []),
+                      ].filter((inst) => matchesTarget(state, owner, inst, filter))
+            const stackOnto = (target: CardInstance): void => {
+                const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
+                if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
+                if (state.magicsInUse?.length === 0) delete state.magicsInUse
+                target.kourinOrigins = [...(target.kourinOrigins ?? []), entry.cardId]
+                refreshLevelAsOverrides(state)
+                log(state, `${sourceName}：${player.name}は使用した${card.name}を${getCard(target.cardId).name}の煌臨元カードとして追加した。`)
+            }
+            if (action.stackOriginConfirmed === true) {
+                const picked = candidates.find((c) => c.instanceId === targetInstanceId) ?? candidates[0]
+                if (picked) {
+                    stackOnto(picked)
+                    return
+                }
+            } else if (candidates.length > 0) {
+                if (chosenOption === undefined && state.interactiveTargets) {
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：${card.name}を手元に置かずに、煌臨元カードとして追加しますか？`,
+                        [],
+                        false,
+                        action,
+                        self,
+                        "option",
+                        ["煌臨元カードとして追加する", "手元に置く"],
+                    )
+                    return
+                }
+                if (chosenOption === "煌臨元カードとして追加する" || (chosenOption === undefined && !state.interactiveTargets)) {
+                    if (state.interactiveTargets && candidates.length >= 2) {
+                        requestChoice(
+                            state,
+                            owner,
+                            `${sourceName}：${card.name}を煌臨元カードとして追加する対象を選んでください`,
+                            candidates.map((c) => c.instanceId),
+                            false,
+                            { ...action, stackOriginConfirmed: true },
+                            self,
+                        )
+                        return
+                    }
+                    stackOnto(candidates[0]!)
+                    return
+                }
             }
         }
         if (fromField && entry.fieldInstanceId !== undefined) {

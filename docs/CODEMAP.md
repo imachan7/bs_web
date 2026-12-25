@@ -2147,6 +2147,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireMagicBurstEffect`（fn）：上のうち、カードを動かさない部分（CB01-008 は原因のマジックがどこにあっても発揮する）
 - `doUseHandBurstEffect`（fn）：発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
 
+## server/src/logic/handDiscardedAction.ts
+
+- `handDiscardedOpponentEffectItems`（fn）
+- `onHandDiscardedByOpponentEffectInternalHandler`（const）
+
 ## server/src/logic/handFreeSummon.ts
 
 - `coresGainedFromVoidHandItems`（fn）：相手の効果でボイドからコアが増えたとき、手札の「コストを支払わずに召喚できる」すべて（Q5531・Q5537・Q27214）
@@ -2427,6 +2432,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KourinByEffectCandidate`（型）
 - `kourinByEffectCandidates`（fn）：効果による《煌臨》で重ねられるカード候補（重ね先の組が1通り以上あるものだけ）を集める。
 - `kourinByEffectViable`（fn）：1通り以上《煌臨》できる組があるか（viableOnly・任意誘発の確認前判定で使う）
+
+## server/src/logic/keywords/kourinHandStack.ts
+
+- `ownKourinStackedHandStackItems`（fn）
+- `stackFromHandOnOwnKourinInternalHandler`（const）
 
 ## server/src/logic/keywords/kourinLeaveSummon.ts
 

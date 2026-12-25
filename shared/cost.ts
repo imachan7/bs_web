@@ -1729,7 +1729,7 @@ export function handAbilityEffectiveCost(
     board: Board,
     pid: PlayerId,
     pay: number,
-    reduction: Color[],
+    reduction: SymbolMark[],
     cardData: CardData,
     zone: AccelZone = "hand",
 ): number {

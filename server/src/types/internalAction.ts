@@ -175,3 +175,5 @@ export type InternalAction =
  | { type: "followBraveOnChoshinkaInternal"; hostInstanceId: string; oldHostInstanceId: string; braveInstanceId: string; effectId: string; refreshOnFollow?: true } // 内部専用。followBraveOnKeywordSummon（CB03-CP01-2。FC2-1c）の任意合体確認からの再開
  | { type: "swapSelfWithZoneInternal"; targetInstanceId: string; sourceCardId: string; entries: { zone: "hand" | "trash"; cardId: string }[] } // 内部専用。swapSelfWithZone（FC4-10・CB04-057）の選択待ちからの再開
  | { type: "offerTrashToHand"; items: { pid: PlayerId; cardId: string; effectId: string; thenAction?: EffectAction }[]; cursor: number } // 内部専用。onMilledFromDeck（by:"source"・《神託》含む）でトラッシュに置かれたカードを1枚ずつ手札に加えるか聞き、加えたときだけ thenAction を実行する（BS44-086/088/092）
+ | { type: "onHandDiscardedByOpponentEffectInternal"; cardId: string; effectId: string; optional: boolean; action: EffectAction } // 内部専用。F44-12（BS44-032）：手札から相手の効果で破棄されたカード自身の効果解決と任意確認
+ | { type: "stackFromHandOnOwnKourinInternal"; cardId: string; effectId: string; targetInstanceId: string; optional: boolean } // 内部専用。F44-4（BS44-011）：自分の《煌臨》時に手札から煌臨元カードとして追加する任意確認・実行

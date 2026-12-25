@@ -8237,7 +8237,8 @@
         "turn": "own",
         "constraint": {
           "type": "destroyedByOwnEffectSuppressed",
-          "sourceFilter": {
+          "by": "effect",
+          "source": {
             "kinds": [
               "spirit"
             ],
@@ -8245,7 +8246,10 @@
               "完全体",
               "究極体"
             ]
-          }
+          },
+          "targetKinds": [
+            "spirit"
+          ]
         }
       }
     ]

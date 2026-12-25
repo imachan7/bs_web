@@ -24,13 +24,14 @@ const TYPE_RANK: Record<CardType, number> = {
     magic: 1,
 }
 
-export const SYMBOL_IMG: Record<Color, string> = {
+export const SYMBOL_IMG: Record<Color | "god", string> = {
     red: "/imgs/symbols/red_symbol.png",
     purple: "/imgs/symbols/violet_symbol.png",
     green: "/imgs/symbols/green_symbol.png",
     white: "/imgs/symbols/white_symbol.png",
     yellow: "/imgs/symbols/yellow_symbol.png",
     blue: "/imgs/symbols/blue_symbol.png",
+    god: "/imgs/symbols/god_symbol.png",
 }
 
 export interface DeckColorSlice {
