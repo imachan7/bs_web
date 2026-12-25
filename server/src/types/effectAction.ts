@@ -392,6 +392,7 @@ export type EffectAction =
  | { type: "consecutiveAttack" } // バトル終了後、このスピリットで疲労状態でも続けてもう1回アタックする（BS38-CP01【ダブルドライブ】。Q20592〜Q20598）。バトル中は再開スタック末尾へ内部アクションを積み、clearBattle・アタックステップ終了判定の直後に実行する
  | { type: "change"; then: EffectAction; swap: { filter: ResolvedTargetFilter; state: "refreshed" } } // 【チェンジ】：then を派生効果まで解決し終えた後、このカードを破棄するか、swap.filter に合う自分のスピリットと swap.state 状態で入れ替える（SD42。Q1137〜Q1144）
  | { type: "excludeDeckAndTrash"; deckRemaining: number } // 【EXドライブ】のコスト：自分のデッキを下から deckRemaining 枚残して上から除外し、自分のトラッシュのカードすべてもゲームから除外する（P17-EXG01〜06。Q18056〜Q18096）
+ | { type: "swapSelfWithZone"; zones: ("hand" | "trash")[]; pick: CardPick } // このスピリット（self）を、自分の zones（手札・トラッシュ。必須）にある pick に合うカード1枚と非召喚で同じ状態のまま入れ替える。元のスピリット（と煌臨元）は取り元のゾーンへ移る（手札→手札、トラッシュ→トラッシュ。FC4-10・CB04-057。2026-12-25 ユーザー確認）
  | AccelAction
  | UseChangeFreeAction
  | BorrowedEffectAction
