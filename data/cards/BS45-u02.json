@@ -632,25 +632,14 @@
           "type": "if",
           "oncePerTurn": "BS45-075-e3",
           "then": {
-            "type": "sequence",
-            "actions": [
-              {
-                "type": "placeCores",
-                "from": "void",
-                "to": "life",
-                "count": 1
-              },
-              {
-                "type": "if",
-                "cond": {
-                  "last": {}
-                },
-                "then": {
-                  "type": "refresh",
-                  "target": "self"
-                }
-              }
-            ]
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1,
+            "andThen": {
+              "type": "refresh",
+              "target": "self"
+            }
           }
         }
       },
@@ -667,25 +656,14 @@
           "type": "if",
           "oncePerTurn": "BS45-075-e3",
           "then": {
-            "type": "sequence",
-            "actions": [
-              {
-                "type": "placeCores",
-                "from": "void",
-                "to": "life",
-                "count": 1
-              },
-              {
-                "type": "if",
-                "cond": {
-                  "last": {}
-                },
-                "then": {
-                  "type": "refresh",
-                  "target": "self"
-                }
-              }
-            ]
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1,
+            "andThen": {
+              "type": "refresh",
+              "target": "self"
+            }
           }
         }
       }

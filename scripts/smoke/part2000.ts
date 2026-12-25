@@ -229,6 +229,21 @@ console.log("=== 5. BS45-054：バースト召喚＋トラッシュの[ソウル
     assert(me.soulCoreOn === true, "054: トラッシュの[ソウルコア]が置かれた")
 }
 {
+    // 同じターンに同名のカードを別に召喚していても、[ソウルコア]はバーストで召喚したほうに置く
+    const s = game("054a2", true)
+    enableSoulCore(s, { zone: "trash" })
+    s.players.p1.burst = "BS45-054"
+    const other = put(s, "p1", "BS45-054", 2)
+    other.summonedTurn = s.turn
+    put(s, "p1", VANILLA, 1)
+    const opp = put(s, "p2", COST4, 1)
+    resolveAction(s, "p2", opp, { type: "destroy", count: 1, filter: { nameContains: "ロクケラトプス" } })
+    answerAll(s)
+    assert(onField(s, "p1", "BS45-054"), "054（同名あり）: バーストで召喚された")
+    const me = s.players.p1.field.spirits.find((i) => i.cardId === "BS45-054" && i.instanceId !== other.instanceId)!
+    assert(me.soulCoreOn === true, "054（同名あり）: トラッシュの[ソウルコア]が置かれた")
+}
+{
     // セット中を相手に破棄されたとき条件無視で発動できる
     const s = game("054b")
     s.players.p1.burst = "BS45-054"
