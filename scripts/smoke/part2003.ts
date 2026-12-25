@@ -14,7 +14,7 @@ import {
     takeLifeAndResolve,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { resolveEffectPay, isEffectPayPaid, isEffectPayReducible } from "../../shared/rules/effectPay"
+import { resolveEffectPay, isEffectPayPaid, isEffectPayReducible, isValidEffectPay } from "../../shared/rules/effectPay"
 import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 import { loadAllCards } from "../../data/loadCards"
 import type { CardData, MoveCardsAction } from "../../server/src/type"
@@ -464,5 +464,8 @@ console.log("=== 13. validate-cards の効果文×EffectPay 食い違い検査�
         "コスト3として召喚 + 既存 cost: 3 は通過",
     )
 }
+
+console.log("=== 計測用の印（__eid）が付いても、支払いの形として読める（CI の coverage 実行） ===")
+assert(isValidEffectPay({ fixed: 1, __eid: "x" }) && isValidEffectPay({ as: 3, __eid: "x" }) && !isValidEffectPay({ fixed: 1, as: 3 }) && !isValidEffectPay({ fixd: 1 }), "__eid だけを読み飛ばし、知らない欄は落とす")
 
 console.log("すべてのチェックに合格しました 🎉（part2003）")

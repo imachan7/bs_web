@@ -29,7 +29,7 @@ export function isValidEffectPay(pay: unknown): pay is EffectPay {
     if (pay === "free" || pay === "cost" || pay === "fieldCoresOnly") return true
     if (typeof pay !== "object" || pay === null) return false
     const rec = pay as Record<string, unknown>
-    const keys = Object.keys(rec)
+    const keys = Object.keys(rec).filter((k) => k !== "__eid") // __eid は coverage:effects が足す計測用の印
     if (keys.length !== 1) return false
     if (keys[0] === "fixed") return typeof rec.fixed === "number" && Number.isFinite(rec.fixed) && rec.fixed >= 0
     if (keys[0] === "as") return typeof rec.as === "number" && Number.isFinite(rec.as) && rec.as >= 0
