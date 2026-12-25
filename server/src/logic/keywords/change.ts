@@ -78,7 +78,7 @@ function resolveChangeSwap(
     }
     const target = candidates[0]!
     redirectMagicInUse(state, pid, cardId, "field", target.instanceId)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state)
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, "hand")
     finishMagicUseOrDefer(state, magicUseId)
     log(
         state,
@@ -199,7 +199,7 @@ const changeSwapInternalHandler: ActionHandler<"changeSwapInternal"> = (ctx, act
         return
     }
     redirectMagicInUse(state, owner, action.cardId, "field", target.instanceId)
-    const { oldCardId } = swapCardWithFieldSpirit(state, owner, action.cardId, target, action.swap.state)
+    const { oldCardId } = swapCardWithFieldSpirit(state, owner, action.cardId, target, action.swap.state, "hand")
     finishMagicUseOrDefer(state, action.magicUseId)
     log(
         state,
