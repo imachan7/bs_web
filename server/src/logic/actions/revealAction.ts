@@ -16,7 +16,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { anyDeckOpenItems, offerAnyDeckOpenToHand, openedByEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
+import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
 import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
@@ -749,9 +749,9 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
             postOpen.push({ action: { type: "declareOpenedSummon", candidates: declareCandidates, cursor: 0, declared: [] } })
         }
     }
-    // デッキからオープンされたときに手札に加えられる任意効果（SD40-004 甲蛾忍バラキリ、SD40-X03 三十三代目風魔頭首ヤタガライ）
+    // デッキからオープンされたときに手札に加えられる任意効果（SD40-004・SD40-X03・BS43-083・BS44-077/086/088/092）
     if (from !== "burst" && !state.pendingChoice) {
-        const items = anyDeckOpenItems(state, revealed.map((cardId) => ({ pid: srcPid, cardId })))
+        const items = anyDeckOpenItems(state, revealed.map((cardId) => ({ pid: srcPid, cardId })), deckOpenSourceFromCtx(ctx))
         if (items.length > 0) postOpen.push({ action: { type: "addOpenedToHand", items, cursor: 0 } })
     }
     if (postOpen.length > 0) {

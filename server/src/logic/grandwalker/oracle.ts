@@ -12,6 +12,7 @@ import { findInstanceAnywhere, getCard, log } from "../GameState"
 import { claimOnce, isOnceUsed } from "../oncePerTurn"
 import { requestActivationConfirm } from "../targeting"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
+import { offerMilledSourceToHand } from "../zones/mill"
 
 const DEPLOY_CARDS = 3
 
@@ -119,7 +120,12 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     }
     const once = onceKey(state, oracleOf(self), action.kind)
     if (once !== null) claimOnce(state, owner, self, { id: once }, "triggeredUsedTurn")
-    addGrandwalkerCores(state, self, 1, `${name}《神託》`)
+    const added = addGrandwalkerCores(state, self, 1, `${name}《神託》`)
+    if (added > 0) {
+        for (const w of ["p1", "p2"] as PlayerId[]) {
+            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true })
+        }
+    }
 }
 
 const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
@@ -138,8 +144,14 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     player.trashCards.push(...placed)
     log(state, `${player.name}は${name}の《神託》で、デッキの上から${placed.map((id) => getCard(id).name).join("、")}をトラッシュに置いた。`)
     const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, pick, undefined, undefined, state, owner))).length
-    addGrandwalkerCores(state, self, hits, `${name}《神託》`)
+    const added = addGrandwalkerCores(state, self, hits, `${name}《神託》`)
+    if (added > 0) {
+        for (const w of ["p1", "p2"] as PlayerId[]) {
+            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true })
+        }
+    }
     fireFieldEventTriggers(state, owner, "ownOraclePlaced", { pid: owner, inst: self }, undefined, undefined, undefined, { oraclePlacedCardIds: placed })
+    offerMilledSourceToHand(state, owner, placed, { actorPid: owner, instance: self, cardId: self.cardId, type: "nexus" }, true)
 }
 
 const handlers = {

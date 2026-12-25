@@ -77,6 +77,8 @@ export function grandwalkerTakeableCores(player: BoardPlayer, gw: CardInstance, 
 // 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInstance, pick: GrandwalkerPick): boolean {
     if (isWaiting(inst)) return false
+    if (pick.eventTarget === true) return false
+    if (pick.instanceIn !== undefined && !pick.instanceIn.includes(inst.instanceId)) return false
     const colors = instColors(inst)
     if (pick.color !== undefined && !colors.includes(pick.color)) return false
     if (pick.onlyColor !== undefined && (colors.length !== 1 || !pick.onlyColor.includes(colors[0]!))) return false

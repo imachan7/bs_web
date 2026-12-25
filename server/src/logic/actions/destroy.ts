@@ -1452,8 +1452,9 @@ const reviveLastDestroyedNexusHandler: ActionHandler<"reviveLastDestroyedNexus">
         } else {
             // 破壊が確定した後（既にトラッシュへ行っている）経路への保険
             if (takeFromTrash(state, owner, trashIndex, "effect") === null) return
-            placeNexusOnField(player, createInstance(last.cardId, state.turn, 0))
-            notifyNexusDeployed(state, owner)
+            const revived = createInstance(last.cardId, state.turn, 0)
+            placeNexusOnField(player, revived)
+            notifyNexusDeployed(state, owner, revived)
         }
         state.lastDestroyedNexus = null
         log(

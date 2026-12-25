@@ -748,7 +748,23 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
                 const soutenInfo = event === "ownSoutenCombined" && sourceInst !== undefined ? { soutenBraveInstanceId: sourceInst.instanceId } : undefined
                 if (event === "ownSoutenCombined") s.players.p1.hand.push("BS01-002")
-                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}) }
+                const coresGainedInfo = event === "coresGainedFromVoid"
+                    ? {
+                          gainerPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId,
+                          ...(entry["causedByOwnEffect"] ? { causePid: "p1" as const } : {}),
+                          ...(entry["alsoOracle"] === true ? { byOracle: true as const } : {}),
+                      }
+                    : undefined
+                let gwDeployInfo: { nexusKind: "grandwalker"; eventTargetIds: string[] } | undefined
+                if (event === "ownNexusDeployed" && entry["nexusKind"] === "grandwalker") {
+                    let gw = s.players.p1.field.grandwalkers[0]
+                    if (!gw) {
+                        gw = createInstance("BS44-X07", s.turn, 1)
+                        s.players.p1.field.grandwalkers.push(gw)
+                    }
+                    gwDeployInfo = { nexusKind: "grandwalker", eventTargetIds: [gw.instanceId] }
+                }
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

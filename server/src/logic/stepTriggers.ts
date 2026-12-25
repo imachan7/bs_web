@@ -231,8 +231,9 @@ export function fireStepTriggers(
     for (const pid of order) {
         const player = state.players[pid]
         const instances = [...battlers(player), ...nexusInstances(player)]
-        // 合体中のブレイヴの【合体時】ステップ効果も発火させる（色・数の集計 instances には混ぜない）
-        for (const inst of [...instances, ...player.field.combinedBraves]) {
+        const lentSources = effectSources(state, pid).filter((inst) => isVirtualSource(inst))
+        // 合体中のブレイヴの【合体時】ステップ効果・マジックの貸し出しステップ効果（BS44-092 等）も発火させる
+        for (const inst of [...instances, ...player.field.combinedBraves, ...lentSources]) {
             const card = getCard(inst.cardId)
             const level = currentLevel(inst).level
             if (nexusEffectsStopped(state, pid, inst)) continue
@@ -270,7 +271,7 @@ export function fireStepTriggers(
     const restartsAtStart = state.gameRestartCount ?? 0
     resolveInOrder(state, firing, {
         // 集めたあとに場を離れた発生源は発火させない（先に解決した効果で破壊されうる）。ゲームが再開されたら残りはすべて飛ばす
-        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" || e.kind === "kourinStepStart" || e.kind === "handKourinEndStep" ? !state.players[e.pid].hand.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
+        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" || e.kind === "kourinStepStart" || e.kind === "handKourinEndStep" ? !state.players[e.pid].hand.includes(e.cardId) : (!isVirtualSource(e.inst) && (!isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }))),
         resolve: (e) => withWaitingEvent(state, undefined, () => {
             if (e.kind === "trashReturn") {
                 resolveTrashReturn(state, e)

@@ -3145,5 +3145,6 @@
   "自分のトラッシュの[ソウルコア]以外のコア2個をこのスピリットに置いて回復させる": "Place 2 non-[Soul Core] cores from your Trash on this Spirit to refresh",
   "自分の赤の創界神ネクサスのコア2個をこのスピリットに置いて回復させる": "Place 2 cores from your red Grandwalker Nexuses on this Spirit to refresh",
   "相手のスピリット3体までを好きな順番でデッキの下に戻す": "Return up to 3 opposing Spirits to the bottom of the Deck in any order",
-  "自分の白の創界神ネクサスのコア1個をこのスピリットに置き、かわりにデッキの上に戻す": "Place 1 core from your white Grandwalker Nexus on this Spirit to return them to the top of the Deck instead"
+  "自分の白の創界神ネクサスのコア1個をこのスピリットに置き、かわりにデッキの上に戻す": "Place 1 core from your white Grandwalker Nexus on this Spirit to return them to the top of the Deck instead",
+  "{0}：トラッシュに置かれたこのカードを手札に加えますか？": "{0}: Add this card from the Trash to your Hand?"
 }
