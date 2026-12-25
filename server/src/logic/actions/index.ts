@@ -6,7 +6,7 @@ import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEn
 import { finishMagicUseHandler } from "../magic/inUse"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
-import { handSwapWithFieldInternalHandler } from "../handSwap"
+import { handSwapWithFieldInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
@@ -183,6 +183,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...gainTegamotoImajinSide,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
+    swapWithHandInternal: swapWithHandInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
