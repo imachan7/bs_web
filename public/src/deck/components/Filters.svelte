@@ -80,7 +80,7 @@
         draftMention = false
     }
 
-    const ERA_LOGO_MAX = 6 // public/imgs/era/<編の番号>.webp がある最後の編
+    const ERA_LOGO_MAX = 7 // public/imgs/era/<編の番号>.webp がある最後の編
     const BADGE_ORDER: readonly EffectBadgeKind[] = ["burst", "sburst", "utrigger", "accel", "seal", "brave", "condition", "keyword"]
     const COLORS = [["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"]] as const
     const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const

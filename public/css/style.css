@@ -2498,11 +2498,10 @@ button:active {
 .sym-icon.sym-either.two::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(135deg, transparent calc(50% - 0.6px), rgba(255, 255, 255, 0.9) calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px)); }
 .sym-icon.bg-ultimate { background-image: url('/imgs/symbols/ultimate_symbol.png'); background-size: contain; background-position: center; background-repeat: no-repeat; border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 0.6px #000) drop-shadow(0 0 0.6px #000) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8)); }
 /* 金の極シンボルは案Bの金の枠と重なって見えなくなるので、星の形に沿った黒い縁で浮かせる（丸い台はカードにかぶる。2026-11-29 ユーザー指摘） */
-/* 神シンボルは画像がまだ無いので文字で出す */
-.sym-icon.bg-god { display: inline-flex; align-items: center; justify-content: center; background: #8a7434; }
-.sym-icon.bg-god::before { content: '神'; font-size: 9px; line-height: 1; color: #fff; }
-/* 色と分け合う丸では、切られた文字が読めないので金色だけにする */
-.sym-icon.sym-either > .sym-icon.bg-god::before { content: none; }
+/* 神シンボルはしずく形。暗い宝石なので、実物のカードの銀の縁の代わりに明るい縁を付ける */
+.sym-icon.bg-god { background-image: url('/imgs/symbols/god_symbol.png'); background-size: contain; border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8)); }
+/* 色と分け合う丸では、丸いっぱいに広げて半分だけ見せる */
+.sym-icon.sym-either > .sym-icon.bg-god { background-size: cover; filter: none; }
 .sym-icon.bg-red { background-image: url('/imgs/symbols/red_symbol.png'); }
 .sym-icon.bg-purple { background-image: url('/imgs/symbols/violet_symbol.png'); }
 .sym-icon.bg-green { background-image: url('/imgs/symbols/green_symbol.png'); }
