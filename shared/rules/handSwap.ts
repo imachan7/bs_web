@@ -5,6 +5,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 import { checkHandFlashTimingError } from "../magicTiming"
+import { unknownCondition } from "../unknownCondition"
 import { bounceDenial } from "./bounceGate"
 import { matchesPick } from "./cardPick"
 import { activeConstraints, braveCostAsFor, handCardBanned, timedAllFlashLocked, zoneSpiritEffectsDisabled } from "./constraints"
@@ -69,14 +70,19 @@ export function canSwapWithFieldSpirit(
     pid: PlayerId,
     target: CardInstance,
     filter: ResolvedTargetFilter,
-    opts: { sourceCardId: string; isChange: boolean },
+    opts: { sourceCardId: string; isChange: boolean; oldDest: "hand" | "trash" },
 ): boolean {
     if (isWaiting(target)) return false
     if (target.bunshinOf !== undefined) return false
     if (target.asSpiritThisTurn !== undefined) return false
     const allowedAsBrave = opts.isChange && allowsChangeSwapAsBrave(board, pid, target, opts.sourceCardId)
     if (card(target.cardId).type !== "spirit" && !allowedAsBrave) return false
-    if (bounceDenial(board, pid, target, "hand", true) !== null) return false
+    if (opts.oldDest === "hand") {
+        if (bounceDenial(board, pid, target, "hand", true) !== null) return false
+    } else if (opts.oldDest !== "trash") {
+        unknownCondition("canSwapWithFieldSpirit.oldDest", opts.oldDest)
+        return false
+    }
     if (
         boardResistanceAgainst(board, pid, target, {
             op: "other",
@@ -105,7 +111,7 @@ export function changeSwapCandidates(
     filter: ResolvedTargetFilter,
 ): CardInstance[] {
     return board.players[pid].field.spirits.filter((s) =>
-        canSwapWithFieldSpirit(board, pid, s, filter, { sourceCardId, isChange: true }),
+        canSwapWithFieldSpirit(board, pid, s, filter, { sourceCardId, isChange: true, oldDest: "hand" }),
     )
 }
 
@@ -141,7 +147,7 @@ export function handSwapCheck(
     if (flashErr) return flashErr
 
     const candidates = player.field.spirits.filter((s) =>
-        canSwapWithFieldSpirit(board, pid, s, effect.targetFilter, { sourceCardId: cardId, isChange: false }),
+        canSwapWithFieldSpirit(board, pid, s, effect.targetFilter, { sourceCardId: cardId, isChange: false, oldDest: "hand" }),
     )
     if (targetInstanceId !== undefined) {
         if (!candidates.some((s) => s.instanceId === targetInstanceId)) {
@@ -189,7 +195,7 @@ export function swapWithHandCheck(
         if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
         if (timedAllFlashLocked(board, pid)) return "効果により、このバトルの間フラッシュ効果を使えません"
     }
-    if (!canSwapWithFieldSpirit(board, pid, inst, {}, { sourceCardId: inst.cardId, isChange: false })) {
+    if (!canSwapWithFieldSpirit(board, pid, inst, {}, { sourceCardId: inst.cardId, isChange: false, oldDest: "hand" })) {
         return "このスピリットは入れ替えできません"
     }
     const handIndices = (player.hand ?? [])
