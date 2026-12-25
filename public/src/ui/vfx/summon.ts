@@ -1,6 +1,7 @@
 // 召喚・着地演出
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { cardName, tr, trText } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
@@ -93,7 +94,7 @@ export function showAceSummonCutin(
 
     const callsign = document.createElement("span")
     callsign.className = "pc-vfx-callsign"
-    callsign.textContent = spec.callSign
+    callsign.textContent = trText(spec.callSign)
 
     const rarityChip = document.createElement("span")
     rarityChip.className = "pc-vfx-rarity"
@@ -103,11 +104,11 @@ export function showAceSummonCutin(
 
     const title = document.createElement("div")
     title.className = "pc-vfx-cutin-name"
-    title.textContent = card.name
+    title.textContent = cardName(card)
 
     const specs = document.createElement("div")
     specs.className = "pc-vfx-cutin-specs"
-    const specParts: string[] = [CARD_TYPE_LABELS[card.type], `コスト ${card.cost}`]
+    const specParts: string[] = [trText(CARD_TYPE_LABELS[card.type]), tr`コスト ${card.cost}`]
     if (bp !== null) specParts.push(`BP ${bp.toLocaleString()}`)
     if (card.family.length > 0) specParts.push(card.family.slice(0, 2).join("・"))
     specs.textContent = specParts.join("  /  ")

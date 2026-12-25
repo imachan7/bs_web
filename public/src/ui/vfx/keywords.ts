@@ -1,6 +1,7 @@
 // キーワード効果ごとの専用演出（激突・神速・暴風・呪撃・粉砕・覚醒・聖命・強襲・装甲・氷壁・光芒 等）
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { tr, trText } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
@@ -281,7 +282,7 @@ export function playKeywordVfx(
                 pop.className = "pc-vfx-life-heal-pop"
                 pop.style.left = `${lPos.x}px`
                 pop.style.top = `${lPos.y}px`
-                pop.textContent = "+1 聖命"
+                pop.textContent = tr`+1 聖命`
                 layers.overlay.appendChild(pop)
                 window.setTimeout(() => pop.remove(), 1100)
             }
@@ -448,7 +449,7 @@ export function playKeywordVfx(
 
     // 見出しに「【暴風：2】」のような数値がある場合はそのまま見せる
     const exactMatch = explicitHeading?.match(new RegExp(`【${spec.label}(?:[：:][^】]+)?】`))
-    const badgeText = exactMatch ? exactMatch[0] : `【${spec.label}】`
+    const badgeText = exactMatch ? exactMatch[0].replace(spec.label, trText(spec.label)) : `【${trText(spec.label)}】`
 
     const badge = document.createElement("span")
     badge.className = "pc-vfx-kw-badge"
@@ -456,7 +457,7 @@ export function playKeywordVfx(
 
     const caption = document.createElement("span")
     caption.className = "pc-vfx-kw-caption"
-    caption.textContent = spec.caption
+    caption.textContent = trText(spec.caption)
 
     const src = document.createElement("span")
     src.className = "pc-vfx-kw-source"

@@ -5,7 +5,7 @@
     import { CARD_TYPE_ORDER } from "../logic/poolGroup"
     import { cardOf, deck, deckCards, deckTotal, validateDeck } from "../state/deck.svelte"
     import { ERAS } from "../../../../shared/deckEra"
-    import { tr, trText } from "../../../../shared/i18n"
+    import { tr, trMessage, trText } from "../../../../shared/i18n"
     import { buildEra, buildEraProblems } from "../state/buildEra.svelte"
     import DeckCategory from "./DeckCategory.svelte"
     import DeckStats from "./DeckStats.svelte"
@@ -58,7 +58,7 @@
     {#if buildEra.era !== null && total > 0}
         <div class="era-check" class:ng={eraProblems.length > 0}>
             <b>{eraProblems.length === 0 ? tr`${trText(ERAS[buildEra.era]?.heading ?? "")}まで：全部使えます` : tr`${trText(ERAS[buildEra.era]?.heading ?? "")}まで：使えないもの ${eraProblems.length}件`}</b>
-            {#if eraProblems.length > 0}<ul>{#each eraProblems as e}<li>{e}</li>{/each}</ul>{/if}
+            {#if eraProblems.length > 0}<ul>{#each eraProblems as e}<li>{trMessage(e)}</li>{/each}</ul>{/if}
         </div>
     {/if}
     <DeckStats {stats}>

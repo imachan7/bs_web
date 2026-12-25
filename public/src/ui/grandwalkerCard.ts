@@ -1,5 +1,6 @@
 // 場の創界神ネクサスの、並び順・【神技】のボタン・コアを動かせない理由の文
 import type { CardInstance, GameView } from "../../../server/src/type"
+import { tr } from "../../../shared/i18n"
 import { grandwalkerSkills } from "../../../shared/rules"
 
 // 普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号
@@ -20,13 +21,13 @@ export function skillButtons(view: GameView, inst: CardInstance, mobile: boolean
         btn.className = "activate-badge skill-badge"
         btn.dataset.activate = inst.instanceId
         btn.dataset.effect = effectId
-        btn.textContent = `神技：${cost}`
-        btn.title = `このネクサスのコア${cost}個をボイドに置いて発揮する`
+        btn.textContent = tr`神技：${cost}`
+        btn.title = tr`このネクサスのコア${cost}個をボイドに置いて発揮する`
         if (missing > 0) {
             btn.disabled = true
             const short = document.createElement("span")
             short.className = "skill-short"
-            short.textContent = mobile ? `（あと${missing}個）` : `あと${missing}個`
+            short.textContent = mobile ? tr`（あと${missing}個）` : tr`あと${missing}個`
             btn.appendChild(short)
         }
         return btn
@@ -36,5 +37,5 @@ export function skillButtons(view: GameView, inst: CardInstance, mobile: boolean
 // コアを動かす場面（自分のメインステップ・支払い中）で押したときに出す理由
 export function coreLockedNote(view: GameView, paying: boolean): string | null {
     const mainFree = view.turnPlayer === view.you && view.phase === "main" && !view.battle
-    return paying || mainFree ? "創界神ネクサスのコアは移動できず、支払いにも使えません" : null
+    return paying || mainFree ? tr`創界神ネクサスのコアは移動できず、支払いにも使えません` : null
 }

@@ -1,6 +1,7 @@
 // 破壊・消滅・手札戻し（バウンス）・デッキ戻し・デッキ破棄ごとの専用演出
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId, SoulCoreLocation } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { tr } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
@@ -44,7 +45,7 @@ export function playDestroyVfx(origin: { x: number; y: number }, cardName: strin
         layers.overlay.appendChild(vfx)
         window.setTimeout(() => vfx.remove(), 820)
 
-        spawnActionTag(layers.overlay, origin.x, origin.y, "消滅", cardName, "vanish")
+        spawnActionTag(layers.overlay, origin.x, origin.y, tr`消滅`, cardName, "vanish")
         return
     }
 
@@ -65,7 +66,7 @@ export function playDestroyVfx(origin: { x: number; y: number }, cardName: strin
         window.setTimeout(() => ring.remove(), 680)
     }
 
-    spawnActionTag(layers.overlay, origin.x, origin.y, "破壊", cardName, "destroy")
+    spawnActionTag(layers.overlay, origin.x, origin.y, tr`破壊`, cardName, "destroy")
 }
 
 // ソウルドライブで除外される直前のソウルコアの位置を盤面座標に解決する（PC・スマホ両対応）
@@ -165,7 +166,7 @@ export function playBounceToHandVfx(origin: { x: number; y: number }, cardName: 
         drawCurvedReturnArc(layers.svg, origin.x, origin.y, dest.x, dest.y, "#6AC4E8", "bounce")
     }
 
-    spawnActionTag(layers.overlay, origin.x, origin.y, "手札へ戻す", cardName, "bounce")
+    spawnActionTag(layers.overlay, origin.x, origin.y, tr`手札へ戻す`, cardName, "bounce")
 }
 
 export function playReturnToDeckVfx(
@@ -195,7 +196,7 @@ export function playReturnToDeckVfx(
         layers.overlay,
         origin.x,
         origin.y,
-        position === "top" ? "デッキ上へ" : "デッキ下へ",
+        position === "top" ? tr`デッキ上へ` : tr`デッキ下へ`,
         cardName,
         "deck",
     )
@@ -219,7 +220,7 @@ export function playDeckMillVfx(ownerIsMine: boolean, count: number): void {
         drawCurvedReturnArc(layers.svg, from.x, from.y, to.x, to.y, "#4B97E0", "mill")
     }
     if (from) {
-        spawnActionTag(layers.overlay, from.x, from.y, `デッキ破棄 ×${count}`, "", "mill")
+        spawnActionTag(layers.overlay, from.x, from.y, tr`デッキ破棄 ×${count}`, "", "mill")
     }
 }
 
