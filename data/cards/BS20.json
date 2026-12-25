@@ -6114,6 +6114,7 @@
    {
     "id": "BS20-X04-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownSpiritDestroyed",
     "levels": null,
     "cause": {

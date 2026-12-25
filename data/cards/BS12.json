@@ -3952,6 +3952,7 @@
       {
         "id": "BS12-056-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownLifeLost",
         "cause": "opponentSpirit",
         "levels": null,

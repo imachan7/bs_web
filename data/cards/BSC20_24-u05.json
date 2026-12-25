@@ -39,6 +39,7 @@
       {
         "id": "BSC20-X03-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "opponentBurstActivated",
         "levels": null
       },

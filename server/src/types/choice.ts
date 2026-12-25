@@ -2,6 +2,7 @@
 
 import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
+import type { EffectPay } from "./effectPay"
 import type { GameAction } from "./gameAction"
 import type { SummonEffectRef } from "./summonEffectRef"
 import type { FieldEvent } from "./fieldEvent"
@@ -18,7 +19,7 @@ export type PresentedHandCard = { cardId: string; count: number }
 
 // 手札/トラッシュのカード自身による召喚の確認待ち1枚分（PendingChoice.handFreeSummon と、
 // 中断をまたぐ再開フレーム attackEndedZoneFreeSummonInternal が共有する。#1343）
-// cost があるときは有償版（そのコストとして召喚できる。BS30-X02-1）。無ければコストを支払わない
+// pay で支払い方法を明示する（SHINKOURIN_PARTS §2）。
 // returnCostPaid＝アタッカーを手札に戻すコストを払い済み（先の候補の召喚が失敗しても、
 // 次の候補では戻し直さない。#1343）
 export type HandFreeSummonInfo = {
@@ -26,7 +27,7 @@ export type HandFreeSummonInfo = {
     cardId: string
     zone?: "hand" | "trash" | "tegamoto"
     trashCardId?: string // 手札（cardId）とトラッシュ（これ）のどちらから召喚するかを選ぶ待ち（BSC31-X03-1）
-    cost?: number
+    pay: EffectPay
     then?: EffectAction
     thenTargetInstanceId?: string
     destroyBraveInstanceId?: string
@@ -240,12 +241,14 @@ export interface PendingChoice {
     // **action は解決しない**。選べばそのカードを召喚する
     handFreeSummon?: HandFreeSummonInfo
     trashFreeSummon?: {
-        // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚
+        // 手札から破棄されてトラッシュに置かれたカード自身による召喚
         // （kind:"freeSummonFromHandOnDiscarded"）の確認待ち。**action は解決しない**。
-        // 選べばトラッシュのそのカードをコストを支払わず召喚する（BS09-025・BS14-040・BS36-056）
+        // 選べばトラッシュのそのカードを pay の方法で召喚する（BS09-025・BS14-040・BS36-056・BS45-032）
         pid: PlayerId
         cardId: string
         trashIndex: number
+        pay: EffectPay
+        then?: EffectAction
     }
     reviveNexusConfirm?: {
         // ネクサス版 reviveOnDestroy（scope:"ownNexus"）の確認待ち。action は解決しない。

@@ -331,6 +331,7 @@
    {
     "id": "BS31-081-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownSpiritDestroyed",
     "levels": null,
     "cause": {

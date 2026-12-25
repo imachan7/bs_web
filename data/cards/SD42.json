@@ -575,6 +575,7 @@
       {
         "id": "SD42-008-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {

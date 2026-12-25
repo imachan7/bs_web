@@ -51,6 +51,7 @@
       {
         "id": "BS34-X03-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "opponentSoulCoreTrashed"
       },

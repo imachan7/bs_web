@@ -530,6 +530,7 @@
    {
     "id": "BSC19-015-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownSpiritDestroyed",
     "levels": null,
     "cause": {

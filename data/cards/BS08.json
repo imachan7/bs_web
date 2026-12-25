@@ -2574,6 +2574,7 @@
    {
     "id": "BS08-038-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownLifeLost",
     "cause": "any",
     "levels": null,

@@ -1713,6 +1713,7 @@
       {
         "id": "BS09-025-e1",
         "kind": "freeSummonFromHandOnDiscarded",
+        "pay": "free",
         "by": "opponentSpirit",
         "levels": null
       },
@@ -2406,6 +2407,7 @@
       {
         "id": "BS09-035-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownLifeLost",
         "cause": "opponentSpirit",
         "levels": null,

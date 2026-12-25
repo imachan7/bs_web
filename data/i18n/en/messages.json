@@ -3154,5 +3154,11 @@
   "{0}の効果を発揮しますか？": "Use {0}'s effect?",
   "手札の{0}を{1}の煌臨元カードとして追加しますか？": "Add {0} from your Hand to {1} as a Pre-Advent Card?",
   "追加する": "Add",
-  "{0}は手札の{1}を{2}の煌臨元カードとして追加した。": "{0} added {1} from the Hand to {2} as a Pre-Advent Card."
+  "{0}は手札の{1}を{2}の煌臨元カードとして追加した。": "{0} added {1} from the Hand to {2} as a Pre-Advent Card.",
+  "{0}コスト支払って": "by paying {0} cost",
+  "{0}：破棄されたこのカードを、{1}召喚しますか？": "{0}: Summon this discarded card {1}?",
+  "{0}：{1}から{2}召喚しますか？": "{0}: Summon from {1} {2}?",
+  "{0}：どちらを{1}召喚しますか？": "{0}: Which one do you summon {1}?",
+  "{0}：相手のブレイヴを破壊して{1}から{2}召喚しますか？": "{0}: Destroy an opposing Brave to summon from {1} {2}?",
+  "コスト{0}として": "as cost {0}"
 }

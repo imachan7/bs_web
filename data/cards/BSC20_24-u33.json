@@ -112,6 +112,7 @@
       {
         "id": "BSC23-043-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownKeywordActivated",
         "keywordActivatedFilter": "onstage",
         "levels": null

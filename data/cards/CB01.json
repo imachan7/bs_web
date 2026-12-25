@@ -2329,6 +2329,7 @@
       {
         "id": "CB01-028-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "opponentBattlerSummonedOrKourined",
         "kinds": [
@@ -3248,6 +3249,7 @@
       {
         "id": "CB01-038-e2",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritDestroyed",
         "cause": {
