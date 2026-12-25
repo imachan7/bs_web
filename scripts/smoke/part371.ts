@@ -35,6 +35,8 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     attackStepEndPrevented: "p1",
     negateOwnBlockConstraintForPid: "p1",
     noDraw: "p2",
+    noEffectDraw: "p2",
+    skipAttackStepNextTurn: "p2",
     noBurstSetForPid: "p2",
     noFuuinForPid: "p2",
     redirectAttackLifeDamageToOpponent: "p1",

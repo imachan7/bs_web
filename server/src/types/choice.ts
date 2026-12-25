@@ -25,6 +25,7 @@ export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
     zone?: "hand" | "trash" | "tegamoto"
+    trashCardId?: string // 手札（cardId）とトラッシュ（これ）のどちらから召喚するかを選ぶ待ち（BSC31-X03-1）
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
@@ -474,6 +475,20 @@ export interface PendingChoice {
         directed: boolean
         coBlockerInstanceId?: string
         soulAnswers: boolean[]
+    }
+    attackDiscardPick?: {
+        // F31-9：アタック／アタックするかわりの起動能力の宣言に要る手札破棄（attackRequiresHandDiscard）で破棄する手札を選ぶ待ち。
+        // **action は解決しない**。選んだ手札を pickedHandIndices に足して、attack なら doAttack、
+        // activate なら doActivateAbility をやり直す（どちらも破棄済みの枚数分だけ要求が減る形で渡す）
+        attackerPid: PlayerId
+        instanceId: string
+        mode: "attack" | "activate"
+        effectId?: string
+        targetSpiritInstanceId?: string
+        paySources?: PaySource[]
+        paySoulCoreFromReserve?: boolean
+        allowRested?: boolean
+        pickedHandIndices: number[]
     }
     blockDiscardPick?: {
         // ブロックの追加コスト（blockCost discardHand／discardMagic。BS13-047・BS26-015ほか）で破棄する手札を選ぶ待ち。

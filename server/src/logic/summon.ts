@@ -1374,7 +1374,7 @@ export function summonFreeFromKourinOrigin(
     sourceName: string,
     hostInstanceId: string,
     cardId: string,
-    progress: { braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true; skipOnSummon?: true; originIndex?: number },
+    progress: { braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true; skipOnSummon?: true; exhausted?: boolean; originIndex?: number },
     makeResume: (progress: { braveChoice?: BraveCombineChoice }) => EffectAction,
     deferTriggers?: { onSummoned: (inst: CardInstance) => void },
 ): "done" | "pending" | "failed" {
@@ -1422,7 +1422,7 @@ export function summonFreeFromKourinOrigin(
     const placedFromField = paid?.placedFromField ?? 0
     const soulMaintain = (paid?.soulMaintain ?? false) || (progress.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player))
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, owner, cardId, maintain, "kourinOrigin", undefined, undefined, owner)
+    const inst = createSummoned(state, owner, cardId, maintain, "kourinOrigin", undefined, progress.exhausted === true ? true : undefined, owner)
     if (progress.skipOnSummon) inst.noOnSummon = true
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const braveHost = braveHostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === braveHostId)

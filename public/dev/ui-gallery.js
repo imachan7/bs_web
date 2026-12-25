@@ -6250,6 +6250,30 @@ const SCENES = [
       c.notes.push(`場から手札と入れ替え OK（手札候補${targetables}枚）`)
     },
   },
+  // BSC31 u05（F31-9）：コスト3以下アタックの手札破棄選択（attackDiscardPick）
+  {
+    id: "bsc31AttackDiscard",
+    name: "52a BSC31-052 美しきダイビングスポット（アタック時手札破棄選択）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        hand: [GRIP, "SD06-001", "BS17-010"],
+        field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [{ cardId: "BSC31-052", cores: 0 }] },
+      }),
+    }),
+    run: async (c) => {
+      c.A.defaultView.confirm = () => true
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-002"]', 1200)
+      await waitSel(c.A, "#hand .card.targetable", 3000)
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (targetables !== 3) throw new Error(`破棄候補3枚が押せるはず（実際: ${targetables}枚）`)
+      c.notes.push(`アタック時手札破棄選択 OK（候補${targetables}枚）`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

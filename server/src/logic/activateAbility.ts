@@ -12,6 +12,7 @@ import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { doSwapWithHand } from "./handSwap"
 import { markNameUsedOnceThisTurn, markOncePerBattleUsed, markOnceUsed, markUsedOnceThisTurn, revertOncePerBattleUsed, revertOnceUsed } from "./oncePerTurn"
 import { passFlashPriority } from "./GameEngine"
+import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 
 // 起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
 // 記録が消えるので、同じターンにもう一度起動ボタンを押せる（2026-08-21 ユーザー確定）
@@ -43,6 +44,7 @@ export function doActivateAbility(
     instanceId: string,
     effectId: string,
     chosenCost?: { instanceId?: string; cardIndex?: number },
+    pickedHandIndices: number[] = [],
 ): string | null {
     const error = validateActivateAbility(state, pid, instanceId, effectId)
     if (error) return error
@@ -78,6 +80,13 @@ export function doActivateAbility(
     // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、self にはホストを渡す
     const host = brave ? hostsForWhileCombined(player, brave, effect.whileCombined)[0] : inst
     if (!host) return "合体先のスピリットが見つかりません"
+
+    // F31-9：アタックするかわりの起動能力にも手札破棄が要る（Q26951）。
+    // コスト支払い・「ターンに1回」消費の前に聞き、答えを持って入り直す
+    if (effect.timing === "attackInstead") {
+        if (askAttackDiscardIfNeeded(state, pid, host, { mode: "activate", effectId }, pickedHandIndices)) return null
+        applyAttackDiscardToll(state, pid, host, pickedHandIndices)
+    }
 
     // 選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の候補。
     // 対話モードで候補2つ以上なら持ち主に選ばせる（COST_MODEL.md §2。#1269）。
