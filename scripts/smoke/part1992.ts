@@ -220,6 +220,49 @@ console.log("=== (b) 上のコアは支払い・移動・フィールドのコ�
     assert(handleAction(s, "p1", { type: "moveCore", instanceId: w.instanceId, direction: "add", soulCore: true }) !== null, "[ソウルコア]も置けない（Q630）")
 }
 
+console.log("=== (b) ふつうの操作や、ネクサスにコアを置く効果では1個も増えない（Q605・Q630） ===")
+{
+    const s = game("gw-swap")
+    const p = s.players.p1
+    const w = gw(s, "p1", APOLLON, 5)
+    const spirit = createInstance(VANILLA, 1, 2)
+    p.field.spirits.push(spirit)
+    p.soulCore = { zone: "instance", instanceId: spirit.instanceId }
+    assert(handleAction(s, "p1", { type: "swapSoulCore", fromInstanceId: spirit.instanceId, toInstanceId: w.instanceId }) !== null && w.cores === 5, "スピリットの[ソウルコア]を、創界神のコアと交換できない")
+
+    // 「ネクサスにコアを置く」と書かれた全カードの効果を、創界神だけがいる場・普通のネクサスもいる場の両方で解決する
+    const placers = CARDS.filter((c) => c.nexusKind !== "grandwalker" && /ネクサス(1つ|すべて)?に置/.test(c.effect ?? ""))
+    let placed = 0
+    const tried: string[] = []
+    const leaked: string[] = []
+    const visit = (node: unknown, found: EffectAction[]): void => {
+        if (typeof node !== "object" || node === null) return
+        if ((node as { type?: string }).type === "placeCores") found.push(node as EffectAction)
+        for (const v of Object.values(node)) visit(v, found)
+    }
+    for (const c of placers) {
+        const found: EffectAction[] = []
+        visit(c.effects, found)
+        for (const action of found) for (const withNexus of [false, true]) {
+            const t = game(`gw-place-${c.cardId}`)
+            const q = t.players.p1
+            const god = gw(t, "p1", APOLLON, 1)
+            const self = createInstance(c.cardId, 1, 1)
+            if (c.type === "nexus") q.field.nexuses.push(self)
+            else q.field.spirits.push(self)
+            const plain = createInstance("BS01-098", 1, 0)
+            if (withNexus) q.field.nexuses.push(plain)
+            q.reserve = 5
+            resolveAction(t, "p1", self, action)
+            tried.push(c.cardId)
+            if (god.cores !== 1) leaked.push(c.cardId)
+            if (plain.cores > 0) placed++
+        }
+    }
+    assert(placed > 5, `対照：同じ効果で、普通のネクサスには置ける（${placed}通り）`)
+    assert(tried.length > 30 && leaked.length === 0, `「ネクサスにコアを置く」効果 ${tried.length}通りで、創界神のコアは増えない（増えた: ${leaked.join(" ")}）`)
+}
+
 console.log("=== (c) 離れるとき、コアは全部ボイドへ（Q629） ===")
 {
     const ways: [string, (s: GameState, id: string) => void, (s: GameState) => string[]][] = [
