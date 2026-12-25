@@ -2572,7 +2572,7 @@ const SCENES = [
       await press(c.A, "発動する", 1200)
       await waitSel(c.A, "#choice-options .card-pick-card")
       if (c.A.querySelectorAll("#choice-options .card-pick-card:not(.is-off)").length !== 2) throw new Error("【チェンジ】の無いカードが選べてしまう")
-      const src = c.A.querySelector(".card-pick-src-text")?.textContent || ""
+      const src = c.A.querySelector(".card-pick-effect")?.textContent || ""
       if (!src.includes("アタック時")) throw new Error(`何の効果かが『アタック時』の文でない: ${src}`)
       await clickSel(c.A, '#choice-options .card-pick-card[data-pick-key="0"]', 300)
       await clickSel(c.A, "#choice-options [data-pick-confirm]", 1500)
@@ -5700,7 +5700,7 @@ const SCENES = [
       if (magicEl?.classList.contains("usable")) {
         throw new Error("対象がいないマジックに usable が付いている")
       }
-      await clickSel(c.A, '#hand .card[data-card-id="BS01-114"]', 250)
+      await clickSel(c.A, '#hand .card[data-card-id="BS01-114"]', 700)
       if (![...c.A.querySelectorAll("body *")].some((el) => vis(el) && el.children.length === 0 && el.textContent.includes("効果の対象がいないため"))) throw new Error("使えない理由が画面に出ていない")
       c.notes.push("対象なしマジックは光らず、押すと使えない理由が出る")
     },
@@ -6249,6 +6249,20 @@ const SCENES = [
   // カードから選ぶ欄（CARD_PICK.md §5）：候補7枚以上・同じカード3枚・長い効果文・断れない・見ているだけの人
   { id: "pickMany7", name: "49a カードから選ぶ欄：候補9枚（横送り）", turn: "opp", phase: "attack", board: () => trashPickBoard(["BS43-011", "SD41-004", "BS03-021", "SD41-002", "BS03-019", "BS09-X36", "BS02-X06", "BS41-018", "SD41-006", GRIP]), run: trashPickRun },
   { id: "pickSame3", name: "49b カードから選ぶ欄：同じカード3枚", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-004", "SD41-004", "SD41-004", "BS03-021"]), run: trashPickRun },
+  {
+    id: "pickLongPicked", name: "49c2 カードから選ぶ欄：効果文が長いカードを押したとき", turn: "opp", phase: "attack",
+    board: () => sceneOf("pickLongText").board(),
+    run: async (c) => {
+      await sceneOf("pickLongText").run(c)
+      const box = () => c.A.querySelector("#choice-options .card-pick-effect")
+      const own = box().textContent
+      await clickSel(c.A, '#choice-options .card-pick-card[data-pick-key="0"]', 300)
+      if (box().textContent === own) throw new Error("押したカードの効果文に替わらない")
+      await clickSel(c.A, "#choice-options .card-pick-src", 300)
+      if (box().textContent !== own) throw new Error("上の行を押しても、今の効果の全文に戻らない")
+      await clickSel(c.A, '#choice-options .card-pick-card[data-pick-key="1"]', 300)
+    },
+  },
   { id: "pickLongText", name: "49c カードから選ぶ欄：効果文が長いカード", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-X01", "BS41-023", "BS43-RVX03"]), run: trashPickRun },
   {
     id: "pickNoDecline", name: "49d カードから選ぶ欄：断れない（順番。同じカード2枚）",
@@ -6880,7 +6894,7 @@ function startLayoutRecorder(doc) {
 }
 
 // ---- カードから選ぶ欄の点検（CARD_PICK.md §5 の不合格の条件） ----
-const PICK_ROWS = { 見出し: ".card-pick-src", 案内: ".card-pick-ask", 横並び: ".card-pick-row", 効果文: ".card-pick-effect", ボタン: ".card-pick-foot" }
+const PICK_ROWS = { 見出し: ".card-pick-src-name", 案内: ".card-pick-ask", 横並び: ".card-pick-row", 効果文: ".card-pick-effect", ボタン: ".card-pick-foot" }
 const pickPanel = (d) => d.querySelector("#choice-options:not(.hidden) .card-pick") || d.querySelector("#card-pick-watch .card-pick")
 function pickRects(d) {
   const panel = pickPanel(d), out = {}
@@ -6914,7 +6928,7 @@ function auditCardPick(f) {
   for (const e of panel.querySelectorAll(".card-pick-src-name, .card-pick-ask, .card-pick-foot button")) {
     if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`文字が切れる: ${e.textContent.slice(0, 24)}`)
   }
-  if (!panel.querySelector(".card-pick-src-name")?.textContent || !panel.querySelector(".card-pick-src-text")?.textContent) out.push("何の効果か分からない")
+  if (!panel.querySelector(".card-pick-src-name")?.textContent || !panel.querySelector(".card-pick-effect")?.textContent) out.push("何の効果か分からない")
   return out
 }
 // 「1枚押した後」の場面：押す前と比べて、盤面・手札・欄の各行が動いたら出す

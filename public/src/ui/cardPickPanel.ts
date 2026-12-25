@@ -96,7 +96,7 @@ export function onCardPickClick(target: HTMLElement, view: GameView, send: (a: G
     if (!cp || !el || sent) return false
     if (el.dataset.pickKey !== undefined) return toggleCardPick(cp, el.dataset.pickKey)
     if (el.dataset.pickSource !== undefined) {
-        focused = focused === "source" ? null : "source"
+        focused = "source"
         return true
     }
     if (picks.length < minOf(cp)) return true
@@ -192,7 +192,7 @@ function sourceEl(source: Source): HTMLButtonElement {
     const card = master(source.cardId)
     const b = el("button", "card-pick-src")
     b.dataset.pickSource = "1"
-    b.dataset.wide = "何の効果かの行。どこを押しても全文が出る"
+    b.dataset.wide = "何の効果かの行。どこを押しても下の欄がこの効果の全文に戻る"
     const url = cardImageUrl(card.cardId, "md")
     if (url) {
         const img = el("img", "card-pick-src-art")
@@ -202,23 +202,19 @@ function sourceEl(source: Source): HTMLButtonElement {
         img.onerror = () => img.remove()
         b.append(img)
     }
-    const text = el("span", "card-pick-src-text")
-    // 2行しか無いので、キーワードの札にせず文字だけで出す（札は1行の高さに収まらず、カード名にかぶる）
-    text.textContent = sourceText(source)
-    const body = el("span", "card-pick-src-body")
-    body.append(el("span", "card-pick-src-name", card.name), text)
-    b.append(body)
+    b.append(el("span", "card-pick-src-name", card.name))
     return b
 }
 
 function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
     const box = el("div", "card-pick-effect")
     const picked = cp.cards.find((c) => c.key === focus)
-    const source = focus === "source" ? cp.source : null
+    // カードを押すまでは、今の効果の全文を出しておく（上の行に短く切って出すと、何枚・何を選ぶかが切れて読めない）
+    const source = picked ? null : cp.source
     const id = source?.cardId ?? picked?.cardId
     if (id) {
         const card = master(id)
-        box.append(el("div", "card-pick-effect-name", card.name))
+        if (!source) box.append(el("div", "card-pick-effect-name", card.name))
         const text = el("div", "")
         text.innerHTML = effectInlineHtml((source ? sourceText(source) : card.effect) || "効果なし", escapeHtml, card.colors)
         box.append(text)
@@ -299,7 +295,7 @@ export function renderCardPickWatch(view: GameView, onClose: () => void): void {
         if (t.closest(".card-pick-close")) {
             watchClosed = keyOf(cp)
             onClose()
-        } else if (t.closest("[data-pick-source]")) watchFocused = watchFocused === "source" ? null : "source"
+        } else if (t.closest("[data-pick-source]")) watchFocused = "source"
         else watchFocused = t.closest<HTMLElement>("[data-pick-key]")?.dataset.pickKey ?? watchFocused
         renderCardPickWatch(view, onClose)
     }
