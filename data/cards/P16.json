@@ -2558,6 +2558,7 @@
       {
         "id": "P16-22-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritSummoned",
         "subjectFilter": {

@@ -3149,6 +3149,7 @@
       {
         "id": "BS41-033-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownKourinStacked",
         "subjectFilter": {},
         "zones": [
@@ -5950,6 +5951,7 @@
       {
         "id": "BS41-060-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "subjectFilter": {
@@ -6724,6 +6726,7 @@
       {
         "id": "BS41-069-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "opponentSpiritFreeSummoned",
         "exceptBurst": true,
@@ -11910,6 +11913,7 @@
       {
         "id": "BS41-XX01-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "opponentBraveSummoned"
       },

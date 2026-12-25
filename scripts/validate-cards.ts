@@ -13,6 +13,7 @@
 // CI では smoke（part61）経由で自動実行される
 import { checkKourinText } from "./check-kourin-text"
 import { checkEffectPayText } from "./check-effect-pay-text"
+import { isValidEffectPay } from "../shared/rules/effectPay"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
@@ -2310,6 +2311,21 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 「Uトリガーがヒットしている」の絞り込みは kinds を省くとスピリットだけになり、決して成り立たない
             for (const m of JSON.stringify(e).matchAll(/"uTriggerHitting":(\{[^{}]*\})/g)) {
                 if (!/"kinds":\[[^\]]*"ultimate"/.test(m[1]!)) add(id, `uTriggerHitting の絞り込みに kinds:["ultimate"] が無い（${String(e.id)}）`)
+            }
+            // SHINKOURIN_PARTS §2：手札・トラッシュからの自発召喚系 5 kind は pay: EffectPay が必須（旧 cost は書けない）
+            if (
+                e.kind === "freeSummonFromHand" ||
+                e.kind === "freeSummonFromHandOnDiscarded" ||
+                e.kind === "freeSummonFromHandOnOwnSummoned" ||
+                e.kind === "freeSummonFromHandOnOwnDeckMill" ||
+                e.kind === "trashSummonOnNameSummoned"
+            ) {
+                if (!isValidEffectPay((e as { pay?: unknown }).pay)) {
+                    add(id, `${e.kind} の pay（EffectPay）が未指定または不正: ${String(e.id)}`)
+                }
+                if (e.kind === "freeSummonFromHandOnOwnSummoned" && "cost" in (e as Record<string, unknown>)) {
+                    add(id, `freeSummonFromHandOnOwnSummoned に旧 cost は書けない（pay: { as: N } を使う）: ${String(e.id)}`)
+                }
             }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
             if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit") {

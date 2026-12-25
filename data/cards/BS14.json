@@ -2347,6 +2347,7 @@
    {
     "id": "BS14-040-e1",
     "kind": "freeSummonFromHandOnDiscarded",
+    "pay": "free",
     "by": "opponent",
     "levels": null
    },
@@ -3741,6 +3742,7 @@
    {
     "id": "BS14-060-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownNexusDeployed",
     "levels": null
    },

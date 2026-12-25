@@ -1127,6 +1127,7 @@
       {
         "id": "LM16-D03-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -1223,6 +1224,7 @@
       {
         "id": "LM16-D04-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritSummoned",
         "subjectFilter": {

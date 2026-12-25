@@ -6755,6 +6755,7 @@
       {
         "id": "BS42-069-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "opponentBraveSummoned",
         "excludeFamily": "神銃",
@@ -10222,6 +10223,7 @@
       {
         "id": "BS42-RV003-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "zones": [

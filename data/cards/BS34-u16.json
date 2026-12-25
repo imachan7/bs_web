@@ -300,6 +300,7 @@
       {
         "id": "BS34-044-e1",
         "kind": "freeSummonFromHandOnOwnSummoned",
+        "pay": "free",
         "when": "ownEffectSpiritOrBraveSummoned",
         "zones": [
           "hand"

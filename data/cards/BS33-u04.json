@@ -40,6 +40,7 @@
       {
         "id": "BS33-010-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritVanishedByAwaken",
         "levels": null
       },
@@ -197,6 +198,7 @@
       {
         "id": "BS33-050-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownMagicUsed",
         "levels": null,
         "phase": "attack",

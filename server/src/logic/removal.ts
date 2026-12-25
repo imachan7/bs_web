@@ -583,11 +583,12 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 extraItems.push({
                     groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${zone}:${cardId}:${nth}`, // 1枚につき1回
                     key: `handFreeSummonOnDestroy:${ownerPid}:${zone}:${cardId}`,
-                    label: `${getCard(cardId).name}（${zoneLabel}からのコスト不払い召喚）`,
+                    label: `${getCard(cardId).name}（${zoneLabel}からの召喚）`,
                     action: {
                         type: "resolveHandFreeSummon",
                         pid: ownerPid,
                         cardId,
+                        pay: effect.pay,
                         ...(zone !== "hand" ? { zone } : {}),
                         ...thenPart,
                     },

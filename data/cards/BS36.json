@@ -3098,6 +3098,7 @@
       {
         "id": "BS36-040-e1",
         "kind": "freeSummonFromHandOnOwnSummoned",
+        "pay": "free",
         "when": "braveSummoned",
         "zones": [
           "hand"
@@ -4525,6 +4526,7 @@
       {
         "id": "BS36-056-e1",
         "kind": "freeSummonFromHandOnDiscarded",
+        "pay": "free",
         "by": "ownEffect",
         "levels": null
       },

@@ -258,6 +258,7 @@
    {
     "id": "BS31-072-e1",
     "kind": "freeSummonFromHandOnOwnDeckMill",
+    "pay": "free",
     "levels": null,
     "milledPick": {
      "hasBurst": true

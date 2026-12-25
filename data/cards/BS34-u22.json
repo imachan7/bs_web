@@ -317,6 +317,7 @@
       {
         "id": "BS34-XX02-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownAttackEnded",
         "zones": [

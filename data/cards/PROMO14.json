@@ -5745,6 +5745,7 @@
       {
         "id": "PB15-03-e1",
         "kind": "freeSummonFromHandOnOwnDeckMill",
+        "pay": "free",
         "levels": null,
         "milledPick": {
           "cardType": "magic"
@@ -6014,6 +6015,7 @@
       {
         "id": "SJ14-02-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -7431,6 +7433,7 @@
       {
         "id": "SJ14-16-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
