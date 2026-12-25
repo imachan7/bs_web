@@ -7,7 +7,7 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
+import { instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
@@ -638,6 +638,7 @@ function stackKourin(
         cardId: target.cardId,
         families: grantedFamilies(state, pid, target),
         names: [getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
+        kourin: instIsKourin(target),
     }
     // 重ねる直前のLv・アタック中状態で kourinOriginFreeSummon（BS42-X01-2）の成立を捕捉する
     const preStackLevel = currentLevel(target).level

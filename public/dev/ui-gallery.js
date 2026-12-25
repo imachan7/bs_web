@@ -6261,6 +6261,75 @@ const SCENES = [
       c.notes.push(`アタック時手札破棄選択 OK（候補${targetables}枚）`)
     },
   },
+  // CB04-055：伏せたバーストを、条件を無視してアタック宣言の直後に発動する確認
+  {
+    id: "burstImmediate", name: "55a アタックしたとき、伏せたバーストをただちに発動 CB04-055 仮面ライダークローズチャージ", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, burst: "CB04-055", field: { spirits: [{ cardId: "CB04-011", cores: 1 }], nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(3, 0, 1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-011"].clickable', 800)
+      const go = await find(c.A, "発動する", "#choice-options button", 4000)
+      if ((c.B.body.textContent || "").includes("クローズチャージ")) throw new Error("相手の画面に伏せたカードの名前が出ている")
+      go.click()
+      // 召喚のコアを置く欄（スマホ・PC ともに「召喚」で決める）
+      ;(await find(c.A, "召喚", "button", 8000)).click()
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB04-055"]', 8000)
+      // 破壊の演出が終わるまで待つ
+      for (let t = 0; t < 6000 && c.A.querySelector("#opp-spirits .card"); t += 200) await sleep(200)
+      if (c.A.querySelector("#opp-spirits .card")) throw new Error("コスト6以下3体が破壊されていない")
+      c.notes.push("アタック宣言の直後に確認が出て、3体破壊・召喚まで進む OK")
+    },
+  },
+  // CB04-070：合体スピリットと一緒に離れるブレイヴを「残す／手元に置く／残さない」から選ぶ
+  {
+    id: "braveToTegamoto", name: "55b 離れるブレイヴを手元に置く CB04-070 デンライナー", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 4, field: { spirits: [{ cardId: "BS05-024", cores: 1, braves: ["CB04-063"] }], nexuses: [{ cardId: "CB04-070", cores: 1 }] } }),
+      opp: base({ field: { spirits: [{ cardId: "BS36-019", cores: 1 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      for (let i = 0; i < 12; i++) {
+        if ([...c.A.querySelectorAll("#choice-options button")].some((b) => vis(b) && b.textContent.includes("手元に置く"))) break
+        const blocker = c.B.querySelector("#my-spirits .card.clickable, #my-spirits .card.targetable")
+        if (blocker) { blocker.click(); await sleep(600) }
+        if (await pressOpt(c.B, "ブロック", 300)) continue
+        if (await pressOpt(c.A, "パス", 300)) continue
+        await pressOpt(c.B, "パス", 300)
+      }
+      const go = await find(c.A, "手元に置く", "#choice-options button", 4000)
+      await find(c.A, "残す", "#choice-options button")
+      await find(c.A, "残さない", "button")
+      if (isMobile(c) && go.getBoundingClientRect().height < 44) throw new Error("「手元に置く」が44px未満")
+      go.click()
+      await sleep(1000)
+      if (c.A.querySelector('#my-spirits .card[data-card-id="CB04-063"]')) throw new Error("ブレイヴがフィールドに残っている")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("「手元に置く」の後に別の欄が開いた")
+      c.notes.push("残す・手元に置く・残さない の3つから選べて、手元に置くとそのまま進む OK")
+    },
+  },
+  // CB04-071：ドローするかわりに2枚を見て1枚を手札に加える
+  {
+    id: "drawPeekTake", name: "55c ドローのかわりに2枚を見て1枚加える CB04-071 時の分岐点", turn: "opp", phase: "main",
+    board: () => ({
+      me: base({ hand: [GRIP], deck: ["BS05-024", "BS36-019", GRIP, GRIP], field: { spirits: spirits(1), nexuses: [{ cardId: "CB04-071", cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await press(c.B, "ターン終了", 600)
+      ;(await find(c.A, "発動する", "#choice-options button", 8000)).click()
+      await waitSel(c.A, "#choice-options [data-card-index]", 4000)
+      if (c.B.querySelector('[data-card-id="BS05-024"], [data-card-id="BS36-019"]')) throw new Error("相手の画面に見ているカードが出ている")
+      await clickSel(c.A, "#choice-options [data-card-index]", 800)
+      await waitSel(c.A, "#choice-options [data-card-index]", 4000)
+      await clickSel(c.A, "#choice-options [data-card-index]", 800)
+      for (let t = 0; t < 8000 && !c.A.querySelector('#hand .card[data-card-id="BS05-024"]'); t += 200) await sleep(200)
+      if (!c.A.querySelector('#hand .card[data-card-id="BS05-024"]')) throw new Error("選んだカードが手札に加わっていない")
+      c.notes.push("1枚を手札に、残り1枚をデッキの下へ置くところまで進む OK")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

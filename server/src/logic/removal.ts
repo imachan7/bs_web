@@ -45,7 +45,7 @@ import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
-import { leaveCauseOf } from "./leaveCause"
+import { leaveCauseOf, leftByOpponent } from "./leaveCause"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
@@ -1260,7 +1260,7 @@ export function commitPendingDestruction(
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
-    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, toHand ? "hand" : "trash", braveCantRemain, commitContext?.braveRemainedAction)
+    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, toHand ? "hand" : "trash", braveCantRemain, commitContext?.braveRemainedAction, vanishedByOpponent || leftByOpponent(ownerPid, commitContext))
     if (soulTrashed) {
         if (state.pendingChoice && !state.winner) {
             pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPids: [ownerPid], effectId: commitContext?.effectId ?? "" } }])

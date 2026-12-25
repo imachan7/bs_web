@@ -30,6 +30,11 @@ export function leaveCauseOf(state: GameState, ownerPid: PlayerId, context: Dest
     return inst === undefined ? undefined : { kind: "battler", instanceId: inst.instanceId }
 }
 
+// 「相手によってフィールドを離れる」＝相手の効果・バトルのBP比べ・相手による消滅。自分の効果で離れた場合は含まない
+export function leftByOpponent(ownerPid: PlayerId, context: DestroyContext | undefined): boolean {
+    return (context?.sourcePid !== undefined && context.sourcePid !== ownerPid) || context?.battle !== undefined || context?.vanishedByOpponent === true
+}
+
 export function leaveCauseOn(inst: CardInstance | undefined): LeaveCause | undefined {
     return inst?.waiting?.kind === "destroy" || inst?.waiting?.kind === "vanish" ? inst.waiting.leaveCause : undefined
 }

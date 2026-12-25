@@ -75,6 +75,7 @@ export function withStackedOnto(a: EffectAction, info: StackedOntoInfo | undefin
             const hit =
                 info !== undefined &&
                 info.kind === want.kind &&
+                (want.whileKourin !== true || info.kourin) &&
                 (want.family === undefined || info.families.includes(want.family)) &&
                 (want.nameContains === undefined || info.names.some((n) => n.includes(want.nameContains!)))
             return hit ? { allOf: [] } : { anyOf: [] }
