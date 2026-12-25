@@ -6814,6 +6814,30 @@ const SCENES = [
     },
   },
   {
+    id: "gwOracleTrashHand", name: "61d 《神託》で置かれたスネークビジョンを手札に加えるか選ぶ",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-X08", GRIP],
+        deck: ["BS44-088", "BS44-068", "BS44-068", "BS01-001", "BS01-001"],
+        field: { spirits: spirits(1), nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-X08")
+      if (!hand) throw new Error("配置する創界神が手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "配置", 500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X08"]'); i++) {
+        if (!(await pressOpt(c.A, "配置", 500))) await pressOpt(c.A, "決定", 500)
+      }
+      await find(c.A, "置く", "#choice-options button", 4000)
+      await pressOpt(c.A, "置く", 600)
+      await find(c.A, "手札に加える", "#choice-options button", 4000)
+    },
+  },
+  {
     id: "effectPayFixed", name: "62a 1コスト支払って召喚する（コマンド・コリー召喚時）",
     board: () => ({
       me: base({

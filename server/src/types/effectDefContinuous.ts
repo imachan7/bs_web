@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
@@ -405,7 +405,7 @@ export type EffectDefContinuous =
           affectedSide?: "opponent" | "both" // 止める範囲。省略時は "opponent"（相手だけ）。"both" は両陣営（BS30-015-2）
           kinds?: ("spirit" | "brave" | "ultimate" | "nexus")[] // 止める対象のカテゴリ（『このスピリットの召喚時』は ["spirit"]）。省略時は種別不問（従来どおり）
           keyword?: Keyword // 【連鎖】の印（condition の条件無視が効く）
-          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } | { soulCoreIn: SoulCoreZoneCond } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）
+          condition?: { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } | { soulCoreIn: SoulCoreZoneCond } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）
       }
     | {
           id: string
@@ -826,7 +826,7 @@ export type EffectDefContinuous =
               | { ownAllSpiritsHaveFamily: string[] } // 0体では不成立
               | { ownAllUltimatesHaveFamily: string[] } // 自分のアルティメットがすべて指定系統のどれかを持つ間。0体では不成立
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
-              | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
+              | { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサス・創界神も数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2・Q600）
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定（BSC18-017-3）
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
@@ -939,7 +939,7 @@ export type EffectDefContinuous =
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
-          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）
+          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）。keywordSpirit＝指定陣営のフィールドに指定キーワードを持つスピリットがいる間（BS44-008）
           uniqueByName?: true // 「この効果は重複しない」：同名の発生源は1回分だけ適用する（BSC28-024-1）
       }
     | ({
@@ -1262,7 +1262,7 @@ export type EffectDefContinuous =
           kinds?: ("spirit" | "ultimate")[] // 省略時はスピリットだけ。アルティメットを含むときは書く（BS29-069）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileOwnBurstSet?: true
-          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2）
+          condition?: { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2・Q600）
       }
     | {
           id: string

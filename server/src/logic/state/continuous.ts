@@ -360,6 +360,8 @@ function symbolAddGrantConditionMet(
     } else if ("combinedWithSymbollessBrave" in cond) {
         // BS19-040【合体時】Lv3：発生源自身がシンボルを持たないブレイヴと合体している間だけ有効
         return isCombinedWithSymbollessBrave(state, pid, source)
+    } else if ("keywordSpirit" in cond) {
+        return checkAuraCondition(state, pid, cond)
     } else if ("count" in cond) {
         if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
         const v = countEffectCounter(state, pid, source, cond.count, undefined)
