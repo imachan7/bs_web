@@ -174,6 +174,7 @@ import { applyDirectAttackTargetBonus, resolveBattle, resolveDirectedBlock, reso
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceNameUsed } from "./oncePerTurn"
+import { attackStepEndBlockedByEffect } from "./actions/battleFlow"
 import { doActivateAbility } from "./activateAbility"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
@@ -515,8 +516,15 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // 宣言したバーストの適用が先（適用の後で、後始末がここをもう一度通る）
     if ((state.declaredBursts?.length ?? 0) > 0) return
     state.endAttackStepAfterBattle = false
+    const actorPid = state.endAttackStepActorPid
+    delete state.endAttackStepActorPid
     const condCheck = state.endAttackStepCondCheck
     delete state.endAttackStepCondCheck
+    // S4（Q7506）：予約より後に「効果でアタックステップを終了できない」条件を満たした場合も、実際の終了点で止める
+    if (actorPid !== undefined && attackStepEndBlockedByEffect(state, actorPid)) {
+        log(state, "アタックステップを終了できない効果により、アタックステップは終了しない。")
+        return
+    }
     // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
     if (condCheck) {
         const pid = condCheck.pid

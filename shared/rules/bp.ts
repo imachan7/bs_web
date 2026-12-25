@@ -258,6 +258,21 @@ export function countAuraCounter(
     )
 }
 // オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
+// F44-18（BS44-053 Lv3）：自分のスピリットすべての【闇奥義・地獄/天獄】の条件（ownCardsOnlyColor）を無視する
+export function yamiOugiConditionIgnored(board: Board, pid: PlayerId): boolean {
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const e of card(source.cardId).effects) {
+            if (e.kind !== "globalConstraint" || e.constraint.type !== "ignoreYamiOugiCondition") continue
+            if (!effectActiveAtLevel(e.levels, level)) continue
+            if (e.condition && !checkAuraCondition(board, pid, e.condition, source)) continue
+            noteCoverage(e, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 export function checkAuraCondition(
     board: Board,
     sourcePid: PlayerId,
@@ -328,6 +343,7 @@ export function checkAuraCondition(
         return ownFieldOnlySymbolColor(board, sourcePid, condition.ownFieldOnlySymbolColor)
     }
     if ("ownCardsOnlyColor" in condition) {
+        if (srcType === "spirit" && yamiOugiConditionIgnored(board, sourcePid)) return true
         return ownCardsOnlyColor(board, sourcePid, condition.ownCardsOnlyColor)
     }
     // BS15共通器：発生源の持ち主から見た相手がバーストをセットしている間（false指定時はセットしていない間）

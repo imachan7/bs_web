@@ -728,6 +728,7 @@ export type EffectDefTrigger =
               destroySelf?: true // 発生源自身を破壊することがコスト（BS25-047）。破壊されない状態・破壊待機中なら支払い不可＝不発
               exhaustOwnNexusOne?: true // コア最少の個体を選ぶ簡略化。候補が無い・相手のconstraintで疲労させられないなら不発
               voidOneToSelf?: true // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置くことがコスト。ボイドからコアを増やせない制限（coreGainCap）で置けなければ支払い不可＝不発
+              voidOneToLife?: true // BS44-052-2：ボイドからコア1個を自分のライフに置くことがコスト。ボイドからライフにコアを置けない制限で置けなければ支払い不可＝不発
               ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
               ownLifeAnyToLeaving?: true // FC2-5b（CB02-X06-2）：自分のライフから任意の個数を、今回フィールドを離れる対象スピリット群へ自由に配分し、1個以上置いた個体すべてを revived 状態で残す
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
@@ -934,7 +935,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
-    "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "ownLifeAnyToLeaving", "revealHandCard", "summonBraveFromHand",
+    "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "ownLifeOneToSelf", "ownLifeAnyToLeaving", "revealHandCard", "summonBraveFromHand",
     "kourinStack", "drawOwn",
 ] as const
 

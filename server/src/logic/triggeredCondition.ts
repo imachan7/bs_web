@@ -28,6 +28,7 @@ import {
     ownTeamAtLeast,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { yamiOugiConditionIgnored } from "../../../shared/rules/bp"
 import { ownCardsOnlyColor } from "../../../shared/rules/symbols"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { countSymbols, countTrashColorSymbols, ownFieldOnlySymbolColor, ownTrashOnlySymbolColor } from "../../../shared/rules/symbols"
@@ -245,7 +246,9 @@ export function triggeredConditionMet(
         const { ownFieldOnlyColor: color, spiritsOnly} = cond
         return ownFieldOnlyColor(state, owner, color, spiritsOnly === true)
     } else if ("ownCardsOnlyColor" in cond) {
-        // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上
+        // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上。
+        // BS44-053 Lv3（ignoreYamiOugiCondition）が場にあれば自分のスピリットの条件を無視する（Q7232・Q7233）
+        if (selfInstance !== null && getCard(selfInstance.cardId).type === "spirit" && yamiOugiConditionIgnored(state, owner)) return true
         return ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
     } else if ("ownFieldOnlySymbolColor" in cond) {
         // 【輝石奥義・天】（F10）：シンボルが指定色だけ＋その色が count 個以上（Q6468・Q6469）

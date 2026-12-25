@@ -1,6 +1,7 @@
 // オープン統合の器 reveal（docs/design/REVEAL_UNIFY.md §4）。
 // reveal.ts（旧17 type の置き場）は増やさず、こちらに新設する。
 import { placeNexusOnField } from "../nexusZone"
+import { recordTargets } from "../record"
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
@@ -498,6 +499,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
             payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
             const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
+            recordTargets(state, [inst.instanceId])
             record?.summonedInstanceIds.push(inst.instanceId)
             record?.arrivedInstanceIds.push(inst.instanceId)
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)

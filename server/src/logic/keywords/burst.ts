@@ -149,9 +149,11 @@ export function finishBurstActivation(
     // 召喚が成功していれば summon{from:"burst"} がバーストエリアを空にしているので、エリアに残っているときだけ行き先へ送る
     // （sequence／if／pay の中で召喚した場合に場とトラッシュへ二重に現れていた）。召喚の条件を満たさない・コア不足で不発のときも
     // エリアに残るので、召喚せずトラッシュへ置かれる（2026-10-22 ユーザー確認。BURST.md §5.5）
-    if (player.burst === cardId) {
+    // 召喚後に同じカードIDの別カードをバーストとしてセットし直したとき（BS44-045等）は burstRevealedCardId が消えているので破棄しない
+    if (player.burst === cardId && player.burstRevealedCardId === cardId) {
         player.burst = null
         player.burstSet = false
+        delete player.burstRevealedCardId
         if (opts.toHand && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
             player.hand.push(cardId)
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`)

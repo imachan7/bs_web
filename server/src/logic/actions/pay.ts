@@ -229,6 +229,7 @@ export function removePendingHostUTrigger(state: GameState, owner: PlayerId, sel
 }
 
 const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
+    addDrawStepCount: () => true,
     draw: (state, owner, self, action, _srcColors, srcType) => {
         if (action.type !== "draw") return false
         const count =
@@ -678,6 +679,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
                 // targets 体に1個ずつ置く形は、その体数がいなければコストを完全に払えない（「ことで」の完全解決）
                 if (candidates === SELF_REQUIRED || candidates.length < (action.target === "all" ? 1 : (action.targets ?? 1))) return false
             }
+        }
+        if (action.from === "life" && downToNeed === undefined) {
+            if (need > 0 && (state.players[owner].life < need || !canPayLife(state, lifeCostQuery(owner, need, self)))) return false
         }
         if (action.from === "reserve" || action.from === "trash" || action.from === "self" || action.from === "field") {
             if (need > 0 && typeof action.count === "number" && availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action)) < action.count) return false

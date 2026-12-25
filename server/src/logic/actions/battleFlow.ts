@@ -27,7 +27,8 @@ import type { CardInstance, EffectAction } from "../../type"
 import { createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
-import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
+import { noteCoverage } from "../../../../shared/coverage"
+import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, globalConstraintsOf, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { braveCombineCandidates } from "../../../../shared/summon"
@@ -160,6 +161,25 @@ const swapOpponentStepsHandler: ActionHandler<"swapOpponentSteps"> = (ctx) => {
     log(state, `${sourceName}：次の【煌革命】までの間、${state.players[target].name}はリフレッシュステップとアタックステップを入れ替えて行う。`)
 }
 
+// S4：actorPid の効果によるアタックステップ終了が止められているか（継続の globalConstraint と期間つき playerRule の両方を1か所で判定。Q7506）
+export function attackStepEndBlockedByEffect(state: import("../../type").GameState, actorPid: import("../../type").PlayerId): boolean {
+    if (state.battle?.attackStepEndPreventedFor?.includes(actorPid)) return true
+    const opp = opponentOf(actorPid)
+    if (timedPlayerRules(state, opp).some((r) => r.type === "attackStepEndPrevented" && r.byEffectOf === "opponent" && r.attackerFilter === undefined)) {
+        return true
+    }
+    for (const p of ["p1", "p2"] as const) {
+        for (const { effect } of globalConstraintsOf(state, p, "cantEndAttackStepByEffect", true)) {
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
+            if (effect.constraint.side === "opponent" && p === actorPid) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // 妖機妃ソール：破壊時に相手ターンのアタックステップを終了させる（onlyOpponentTurn）。
@@ -173,11 +193,12 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
             return
         }
         if (interceptActionTaxNegate(ctx, action)) return
-        if (state.battle?.attackStepEndPreventedFor?.includes(owner)) {
+        if (attackStepEndBlockedByEffect(state, owner)) {
             log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
             return
         }
         state.endAttackStepAfterBattle = true
+        state.endAttackStepActorPid = owner
         log(state, `${sourceName}：このターンのアタックステップを終了する。`)
         return
 }
@@ -198,8 +219,13 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
         if (!state.battle) {
             if (action.alsoOutsideBattle && state.phase === "attack") {
                 if (interceptActionTaxNegate(ctx, action)) return
+                if (attackStepEndBlockedByEffect(state, owner)) {
+                    log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
+                    return
+                }
                 if (action.cond === undefined) delete state.endAttackStepCondCheck
                 state.endAttackStepAfterBattle = true
+                state.endAttackStepActorPid = owner
                 log(state, `${sourceName}：このターンのアタックステップを終了する。`)
                 return
             }
@@ -216,7 +242,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
             }
         }
         if (interceptActionTaxNegate(ctx, action)) return
-        if (state.battle.attackStepEndPreventedFor?.includes(owner)) {
+        if (attackStepEndBlockedByEffect(state, owner)) {
             log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
             return
         }
@@ -225,6 +251,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
         if (action.cond === undefined) delete state.endAttackStepCondCheck
         else if (!unconditionalAlready) state.endAttackStepCondCheck = { pid: owner, cond: action.cond }
         state.endAttackStepAfterBattle = true
+        state.endAttackStepActorPid = owner
         log(
             state,
             `${sourceName}：このバトルが終了したとき、アタックステップを終了する。`,

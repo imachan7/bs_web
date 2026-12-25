@@ -1782,6 +1782,11 @@ export function cantSummonByCostDenial(
         if (r.type !== "cantSummonByCostForPid") continue
         if (r.from === "hand" && from !== "hand") continue
         if (!r.cardTypes.includes(cardData.type)) continue
+        if (r.costs !== undefined) {
+            const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
+            if (r.costs.includes(cost)) return `効果により、コスト${r.costs.join("/")}のカードは召喚できません`
+            continue
+        }
         if (r.maxCost === undefined) return "効果により、このカードは召喚できません"
         const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
         if (cost <= r.maxCost) return `効果により、コスト${r.maxCost}以下のカードは召喚できません`
