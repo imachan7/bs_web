@@ -488,6 +488,51 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "draw-before-target",
+        label: "「ドローし、対象を選ぶ処理」は同時解決なので対象を先に決める（sequence で draw が対象選択より前に無いか）（#2124）",
+        pattern: /ドローし、/,
+        check: (_block, sentence, entries) => {
+            // 対象を選ばない後半（ボイドからコアを置く・このスピリットをBP+・回復して残る等）は順番を問わない
+            const after = sentence.slice(sentence.indexOf("ドローし、") + "ドローし、".length)
+            if (!/(?:破壊する|疲労させる|手札に戻す|指定する|相手のスピリットのコア|相手の合体しているブレイヴ|自分のフィールドからコア)/.test(after)) return null
+            const targetTypes = new Set(["destroy", "destroyBrave", "exhaust", "moveCards", "removeCores", "placeCores", "designate"])
+            const isTarget = (n: Record<string, unknown>): boolean =>
+                typeof n.type === "string" && targetTypes.has(n.type) && n.target !== "self"
+            for (const e of entries) {
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const acts = seq.actions as Record<string, unknown>[]
+                    const drawAt = acts.findIndex((a) => a.type === "draw")
+                    const targetAt = acts.findIndex((a) => isTarget(a))
+                    if (drawAt >= 0 && targetAt > drawAt) {
+                        return { entryId: e.id, detail: `sequence が draw → ${String(acts[targetAt]!.type)} の順（引いたカードを見て対象を選べてしまう）` }
+                    }
+                }
+            }
+            // 1文が draw のエントリと対象選択のエントリに分かれている形も、引いてから選べてしまう
+            const drawEntry = entries.findIndex((e) => collectNodes(e, (n) => n.type === "draw").length > 0)
+            const targetEntry = entries.findIndex((e) => collectNodes(e, isTarget).length > 0)
+            if (drawEntry >= 0 && targetEntry > drawEntry) {
+                return { entryId: entries[drawEntry]!.id, detail: "draw のエントリが対象選択のエントリより前にある（引いたカードを見て対象を選べてしまう）" }
+            }
+            return null
+        },
+    },
+    {
+        name: "brave-destroy-scope",
+        label: "「相手のブレイヴNつを破壊」（合体と書かれていない）はスピリット状態も対象（destroyBrave でなく removeOneOfAnyType）（#2124）",
+        pattern: /相手のブレイヴ\d+つを破壊/,
+        check: (_block, sentence, entries) => {
+            // 「合体している相手のブレイヴ」は合体中だけが正しい
+            if (/合体している相手のブレイヴ/.test(sentence)) return null
+            for (const e of entries) {
+                if (collectNodes(e, (n) => n.type === "destroyBrave").length > 0) {
+                    return { entryId: e.id, detail: "「相手のブレイヴ」なのに destroyBrave（合体中のブレイヴしか選べない）" }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "once-scope-name",
         label: "「この効果はターンに1回しか使えない」に onceScope:\"name\" があるか",
         pattern: /この効果はターンに1回しか使えない|同じカード名のこの効果はターンに1回/,

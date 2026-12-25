@@ -1802,10 +1802,6 @@
                 "type": "sequence",
                 "actions": [
                   {
-                    "type": "draw",
-                    "count": 2
-                  },
-                  {
                     "type": "removeCores",
                     "from": [
                       "spirit"
@@ -1813,6 +1809,10 @@
                     "count": 1,
                     "target": "spread",
                     "to": "reserve"
+                  },
+                  {
+                    "type": "draw",
+                    "count": 2
                   }
                 ]
               }
@@ -4864,11 +4864,11 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
+              "type": "exhaust",
               "count": 1
             },
             {
-              "type": "exhaust",
+              "type": "draw",
               "count": 1
             }
           ]

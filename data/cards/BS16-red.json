@@ -871,15 +871,15 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "destroy",
               "count": 1,
               "filter": {
                 "maxBp": 6000
               }
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         },
