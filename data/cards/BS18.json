@@ -5190,15 +5190,15 @@
      "type": "sequence",
      "actions": [
       {
-       "type": "draw",
-       "count": 1
-      },
-      {
        "type": "removeCores",
        "from": ["spirit"],
        "target": "spread",
        "count": 2,
        "to": "trash"
+      },
+      {
+       "type": "draw",
+       "count": 1
       }
      ]
     },

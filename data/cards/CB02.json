@@ -6402,16 +6402,16 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 2
-            },
-            {
               "type": "removeCores",
               "from": [
                 "spirit"
               ],
               "to": "reserve",
               "target": "spread",
+              "count": 2
+            },
+            {
+              "type": "draw",
               "count": 2
             }
           ]

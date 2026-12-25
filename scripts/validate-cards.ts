@@ -11,6 +11,7 @@
 //
 // 単体実行: npm run validate:cards
 // CI では smoke（part61）経由で自動実行される
+import { findAccelCostMismatches } from "./check-accel-cost"
 import { checkKourinText } from "./check-kourin-text"
 import { checkEffectPayText } from "./check-effect-pay-text"
 import { isValidEffectPay } from "../shared/rules/effectPay"
@@ -2668,6 +2669,7 @@ function main(): void {
 
     issues.push(...findUndeclaredEffectKeys(cards))
     issues.push(...findStrayDeclared(cards))
+    issues.push(...findAccelCostMismatches(cards))
     issues.push(...findBadSimultaneous(cards))
     issues.push(...findStagingReductionMismatches(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
