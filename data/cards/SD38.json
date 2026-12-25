@@ -894,6 +894,7 @@
     "cardId": "SD38-011",
     "name": "不死鳥の尾羽",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

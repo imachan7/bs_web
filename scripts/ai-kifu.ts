@@ -1,6 +1,7 @@
 // ai-bench の棋譜出力（--kifu <dir>）。AI の手ごとに、候補の点数・先読みの試行値・直後のエンジンログを Markdown に残す。
 // 候補は decideAiAction と同じ手順（列挙→pruneMoves→scoreMove）を外から再計算して出す。本番の手の選び方には何も足していない。
 // 「AI が見た盤面」は手番側の視点：自分の手札はカード名、相手の手札は枚数だけ。ログは対局の外から見た公開情報なのでそのまま載せる
+import { nexusInstances } from "../shared/rules/grandwalker"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { CardInstance, GameState, PlayerId } from "../server/src/type"
@@ -23,7 +24,7 @@ const opp = (p: PlayerId): PlayerId => (p === "p1" ? "p2" : "p1")
 
 function findInst(state: GameState, id: string): CardInstance | undefined {
     for (const p of [state.players.p1, state.players.p2]) {
-        const f = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves, ...p.field.magics].find((i) => i.instanceId === id)
+        const f = [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves, ...p.field.magics].find((i) => i.instanceId === id)
         if (f) return f
     }
 }
@@ -53,7 +54,7 @@ function board(state: GameState, me: PlayerId): string {
         const p = state.players[pid]
         out.push(`- ${pid}${pid === me ? "（視点側）" : ""}: ライフ${p.life} リザーブ${p.reserve} トラッシュコア${p.trashCores} 手札${p.hand.length}枚${pid === me ? names(p.hand) : ""} バースト${p.burstSet ? "あり" : "なし"}${pid === me && p.burst ? `（${getCard(p.burst).name}）` : ""}`)
         for (const s of p.field.spirits) out.push(`    - ${spiritLine(s)}`)
-        for (const n of p.field.nexuses) out.push(`    - ネクサス ${getCard(n.cardId).name} Lv${currentLevel(n).level}`)
+        for (const n of nexusInstances(p)) out.push(`    - ネクサス ${getCard(n.cardId).name} Lv${currentLevel(n).level}`)
     }
     const o = state.players[opp(me)]
     out.push("", `外から見た情報（AI は見ていない）: ${opp(me)} の手札${names(o.hand)} 伏せたバースト${o.burst ? getCard(o.burst).name : "なし"}`)

@@ -1,4 +1,5 @@
 // サーバー／クライアント共有のコスト計算層。
+import { nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
@@ -304,7 +305,7 @@ export function hasMagicRestriction(
         // noFlashAll（BS06軍師ショウジョウジ）はoncePerTurnAllと同じく「お互い」に効くため、
         // usingPid===ownerPidでもスキップしない
         if (restriction !== "oncePerTurnAll" && restriction !== "noFlashAll" && usingPid === ownerPid) continue
-        const sources = [...battlers(board.players[ownerPid]), ...board.players[ownerPid].field.nexuses]
+        const sources = [...battlers(board.players[ownerPid]), ...nexusInstances(board.players[ownerPid])]
         for (const source of sources) {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
@@ -342,7 +343,7 @@ export function activeOncePerTurnMagicSources(
 ): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicRestriction"; restriction: "oncePerTurnAll" }> }[] {
     const out: { source: CardInstance; effect: Extract<EffectDef, { kind: "magicRestriction"; restriction: "oncePerTurnAll" }> }[] = []
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
-        const sources = [...battlers(board.players[ownerPid]), ...board.players[ownerPid].field.nexuses]
+        const sources = [...battlers(board.players[ownerPid]), ...nexusInstances(board.players[ownerPid])]
         for (const source of sources) {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
@@ -573,7 +574,7 @@ export function findMagicFreeGrant(
     fromHandOnly = !requireTegamotoScope,
 ): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicFreeGrant" }> } | null {
     const player = board.players[pid]
-    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -649,7 +650,7 @@ export function findAccelFreeGrant(
 ): { sourceInstanceId: string; summonInsteadOfTegamoto: boolean } | null {
     if (zone !== "hand" || accelOf(board, pid, cardData.cardId, zone).length === 0) return null
     const player = board.players[pid]
-    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     let fallback: { sourceInstanceId: string; summonInsteadOfTegamoto: boolean } | null = null
     for (const source of sources) {
         const level = currentLevel(source).level
@@ -725,7 +726,7 @@ export function accelCostReplace(
 ): { cost: number; reduction: Color[] } | null {
     if (zone !== "hand" || accelOf(board, pid, cardData.cardId, zone).length === 0) return null
     const player = board.players[pid]
-    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -743,7 +744,7 @@ export function accelCostReplace(
 export function accelCostModTotal(board: Board, pid: PlayerId, cardData: CardData, zone: AccelZone = "hand"): number {
     if (zone !== "hand" || accelOf(board, pid, cardData.cardId, zone).length === 0) return 0
     const player = board.players[pid]
-    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     let total = 0
     for (const source of sources) {
         const level = currentLevel(source).level
@@ -771,7 +772,7 @@ export function isSelfInBattle(board: Board, instanceId: string): boolean {
 // レベル有効・phaseTurn一致・ターンに1回の枠が残っている発生源があればその instanceId を返す（無ければ null）
 export function findSokuFreeSummonSource(board: Board, pid: PlayerId): string | null {
     if (!board.isFlashTiming) return null
-    const sources = [...battlers(board.players[pid]), ...board.players[pid].field.nexuses]
+    const sources = [...battlers(board.players[pid]), ...nexusInstances(board.players[pid])]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -832,7 +833,7 @@ export function accelEffectiveColors(board: Board, pid: PlayerId, cardData: Card
 // symbolAs：指定系統を持つ個体のシンボルを color としても数える（ソウルマジックの使用可否の判定でだけ渡す）
 export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { family: string; color: Color }): Set<Color> {
     const colors = new Set<Color>()
-    const all = [...board.players[pid].field.spirits, ...board.players[pid].field.ultimates, ...board.players[pid].field.nexuses]
+    const all = [...board.players[pid].field.spirits, ...board.players[pid].field.ultimates, ...referencedNexuses(board.players[pid])]
     for (const inst of all) {
         // countSymbols と同じ規則で数える（同じ symbolsOf を通す。#508）:
         // 待機状態も数える／色とシンボルを無いものとして扱う個体は飛ばす／固定・合体ブレイヴ・追加・失うを反映する／
@@ -1631,13 +1632,13 @@ export function effectiveCost(
             const fullReduction = forceFullReduction || selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0
             const alsoEntries = fromHand ? reductionAlsoColors(board, pid, cardData) : []
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
-            // 極の枠は極シンボルと【スピリットソウル：究極】だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
+            // 極・神の枠はそのシンボルと、シンボルを足す効果だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const fromHandExact = fromHand && origin === undefined
             const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact)
             const excludeIds = symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
             const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)
             const haveOf = (color: SymbolMark): number =>
-                color === "ultimate"
+                color === "ultimate" || color === "god"
                     ? countSymbols(board.players[pid], [color], true, true, cardData, excludeIds) +
                       bonusOf(color)
                     : countSymbols(board.players[pid], [color], true, true, cardData, excludeIds) +
@@ -1820,7 +1821,7 @@ export function magicSurcharge(board: Board, usingPid: PlayerId, cardData: CardD
 
 // 場の発生源から持ち主のマジック使用へ「自分の[ソウルコア]1個でコストすべてを支払える」を付与する（PX15-05）
 export function hasMagicSoulCoreOnlyGrant(board: Board, pid: PlayerId): boolean {
-    const sources = [...battlers(board.players[pid]), ...board.players[pid].field.nexuses]
+    const sources = [...battlers(board.players[pid]), ...nexusInstances(board.players[pid])]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {

@@ -1,4 +1,5 @@
 // 場全体に掛かるライフ支払い条件（globalConstraint.type === "lifeToll"）の共有判定（BS42-003・BS42-009・SD40-001）
+import { nexusInstances } from "./grandwalker"
 import type { CardInstance, GlobalConstraintDef, PlayerId } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card as cardDataOf } from "../cardDb"
@@ -86,7 +87,7 @@ function findFieldInstanceOnBoard(board: Board, pid: PlayerId, instanceId: strin
     const field = board.players[pid].field
     return (
         battlers(board.players[pid]).find((sp) => sp.instanceId === instanceId) ??
-        field.nexuses.find((n) => n.instanceId === instanceId) ??
+        nexusInstances(board.players[pid]).find((n) => n.instanceId === instanceId) ??
         field.combinedBraves.find((b) => b.instanceId === instanceId)
     )
 }

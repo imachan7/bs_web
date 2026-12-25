@@ -272,6 +272,7 @@
   "cardId": "BS29-070",
   "name": "リズミック音楽堂",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],

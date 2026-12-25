@@ -100,6 +100,7 @@
     "cardId": "BS34-071",
     "name": "オワリノセカイ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",

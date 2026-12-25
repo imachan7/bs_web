@@ -1,5 +1,6 @@
 // 待機状態（docs/design/PENDING_STATE.md）。破壊・消滅・手札/デッキに戻すなどで場を離れることになったカードが、
 // その誘発を解決し終えて移動するまで場に残っている状態。印は CardInstance.waiting の1つだけで、読む側はここの関数を通す
+import { nexusInstances } from "./grandwalker"
 import type { CardInstance } from "../../server/src/type"
 
 type MaybeInst = Pick<CardInstance, "waiting"> | null | undefined
@@ -93,6 +94,6 @@ export function frameWaitingEvent(related: boolean, subject: MaybeInst): { waiti
 }
 
 // 待機状態のカードが場にいるか（＝場を離れる誘発の列をまだ解決しきっていない）
-export function anyWaiting(board: { players: Record<string, { field: { spirits: MaybeInst[]; ultimates: MaybeInst[]; nexuses: MaybeInst[] } }> }): boolean {
-    return Object.values(board.players).some((p) => [...p.field.spirits, ...p.field.ultimates].some(isWaiting) || p.field.nexuses.some(isWaiting))
+export function anyWaiting(board: { players: Record<string, { field: { spirits: MaybeInst[]; ultimates: MaybeInst[]; nexuses: MaybeInst[]; grandwalkers: MaybeInst[] } }> }): boolean {
+    return Object.values(board.players).some((p) => [...p.field.spirits, ...p.field.ultimates].some(isWaiting) || nexusInstances(p).some(isWaiting))
 }

@@ -3,6 +3,7 @@
   "cardId": "BS29-067",
   "name": "串刺しの森",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],

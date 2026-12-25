@@ -1,4 +1,5 @@
 // 【バースト】のセットと発動
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -133,7 +134,7 @@ export function finishBurstActivation(
         // 【Uハンド】：宣言の時点で手札から抜いているので、スロットには触れない。
         // 召喚が成功していれば場にあり、効果で手札・トラッシュへ移っていればそこにあるので、どこかにあれば何もしない。
         // どこにも無ければ（不発の召喚など）既定どおりトラッシュへ。toHand・conditionFailed なら手札へ戻す
-        const onField = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses, ...player.field.combinedBraves].some((s) => s.cardId === cardId)
+        const onField = [...player.field.spirits, ...player.field.ultimates, ...nexusInstances(player), ...player.field.combinedBraves].some((s) => s.cardId === cardId)
         if (onField || player.hand.includes(cardId) || player.trashCards.includes(cardId)) return
         if ((opts.toHand || opts.conditionFailed) && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
             player.hand.push(cardId)

@@ -316,6 +316,7 @@
   "cardId": "BSC19-044",
   "name": "メカゴジラ格納庫",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -415,6 +416,7 @@
   "cardId": "BSC19-045",
   "name": "Gサミット",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],

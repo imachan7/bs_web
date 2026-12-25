@@ -1,4 +1,5 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
+import { nexusInstances, nexusKindRules } from "./grandwalker"
 import type { CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -34,6 +35,8 @@ export function effectStoppedFor(
     if (checkingEffectStop) return false
     // 止められるのはスピリット／ネクサス／マジックだけ
     if (targetCard.type !== "spirit" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
+    // 場のカードを止めるのは「ネクサス」を対象にした効果（Q6935）。手札・手元で見るときは個体が無く、普通のネクサスカードとして止まる（Q604）
+    if (targetInst !== undefined && !nexusKindRules(targetCard.cardId).takesNexusEffects) return false
     checkingEffectStop = true
     try {
         for (const stopperPid of ["p1", "p2"] as PlayerId[]) {
@@ -42,7 +45,7 @@ export function effectStoppedFor(
             const fields = [
                 player.field.spirits,
                 player.field.ultimates,
-                player.field.nexuses,
+                nexusInstances(player),
                 player.field.combinedBraves,
                 player.turnVirtualInstances,
                 player.battleVirtualInstances,

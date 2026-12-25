@@ -7684,6 +7684,7 @@
     "cardId": "BS43-078",
     "name": "六色の導き",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -7766,6 +7767,7 @@
     "cardId": "BS43-079",
     "name": "墜ちる煌星",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -7828,6 +7830,7 @@
     "cardId": "BS43-080",
     "name": "魔星と皇城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -7892,6 +7895,7 @@
     "cardId": "BS43-081",
     "name": "紫の聖遺物",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -7959,6 +7963,7 @@
     "cardId": "BS43-082",
     "name": "たけのこの隠れ里",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -8031,6 +8036,7 @@
     "cardId": "BS43-083",
     "name": "断崖砦",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -8107,6 +8113,7 @@
     "cardId": "BS43-084",
     "name": "凍れる火山",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -8185,6 +8192,7 @@
     "cardId": "BS43-085",
     "name": "秩序戦艦バチマン・ド・ゲール -戦艦形態-",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -8263,6 +8271,7 @@
     "cardId": "BS43-086",
     "name": "黄の聖遺物",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -8325,6 +8334,7 @@
     "cardId": "BS43-087",
     "name": "熾天使の玉座",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -8481,6 +8491,7 @@
     "cardId": "BS43-088",
     "name": "海賊たちの楽園",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -8546,6 +8557,7 @@
     "cardId": "BS43-089",
     "name": "出撃！ 爆蒼海賊艦隊",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

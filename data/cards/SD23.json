@@ -885,6 +885,7 @@
   "cardId": "SD23-011",
   "name": "エイレインの雲上要塞",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],

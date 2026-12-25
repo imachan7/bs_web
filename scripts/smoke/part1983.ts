@@ -170,6 +170,7 @@ registerCard({
     cardId: D_TRASH_FREEZE_NEXUS,
     name: "テストトラッシュ凍結ネクサス",
     type: "nexus",
+    nexusKind: "normal",
     colors: ["blue"],
     cost: 3,
     reduction: [],

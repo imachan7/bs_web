@@ -213,6 +213,7 @@
     "cardId": "BS34-063",
     "name": "忍の森の一本杉",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -290,6 +291,7 @@
     "cardId": "BS34-064",
     "name": "No.10 クラウドホース",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

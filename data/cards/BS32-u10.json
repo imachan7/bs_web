@@ -3,6 +3,7 @@
     "cardId": "BS32-068",
     "name": "華黄の城門",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -95,6 +96,7 @@
     "cardId": "BS32-069",
     "name": "No.11 ティップボール",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

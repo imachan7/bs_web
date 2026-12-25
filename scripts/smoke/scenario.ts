@@ -3,6 +3,7 @@
 // 判定は「盤面の写像の差分」が expect と**完全に一致**すること。書いていない変化が起きても落ちる
 // （発生源ではなくイベント対象が回復していた BS13-X04 レオのような取り違えを、テストを書いた側が見落としていても拾うため）。
 // 「自分」は場面の主役。mirror（既定 true）で主役を p1→p2 に入れ替えてもう1回走らせる
+import { nexusInstances } from "../../shared/rules/grandwalker"
 import { act, assert, createGame, createInstance, currentLevel, effectiveBp, getCard, refreshLevelAsOverrides } from "./helpers"
 import type { GameAction, GameState, PlayerId } from "./helpers"
 import type { CardInstance, SoulCoreLocation } from "../../server/src/type"
@@ -29,6 +30,7 @@ export interface SideSpec {
     spirits?: InstanceSpec[]
     ultimates?: InstanceSpec[] // field.ultimates（アルティメットの置き場。spirits には置かない）
     nexuses?: InstanceSpec[]
+    grandwalkers?: InstanceSpec[] // 創界神ネクサス。nexuses には置かない。cores の既定は1なので、配置した直後の形は cores: 0 と書く
     burst?: string
 }
 
@@ -86,6 +88,7 @@ function setupSide(s: GameState, pid: PlayerId, side: Side, spec: SideSpec, labe
     p.field.spirits = []
     p.field.ultimates = []
     p.field.nexuses = []
+    p.field.grandwalkers = []
     p.field.combinedBraves = []
     p.burst = spec.burst ?? null
     p.burstSet = spec.burst !== undefined
@@ -109,6 +112,7 @@ function setupSide(s: GameState, pid: PlayerId, side: Side, spec: SideSpec, labe
     place(spec.spirits, p.field.spirits)
     place(spec.ultimates, p.field.ultimates)
     place(spec.nexuses, p.field.nexuses)
+    place(spec.grandwalkers, p.field.grandwalkers)
     p.soulCore = null
     if (spec.soulCore === undefined) return
     if (spec.soulCore === "リザーブ") {
@@ -117,7 +121,7 @@ function setupSide(s: GameState, pid: PlayerId, side: Side, spec: SideSpec, labe
         return
     }
     const label = `${sideName(side)}.${spec.soulCore}`
-    const inst = [...p.field.spirits, ...p.field.nexuses].find((x) => labels.get(x.instanceId) === label)
+    const inst = [...p.field.spirits, ...nexusInstances(p)].find((x) => labels.get(x.instanceId) === label)
     if (!inst) throw new Error(`ソウルコアの置き場「${label}」がいない`)
     p.soulCore = { zone: "instance", instanceId: inst.instanceId }
     inst.soulCoreOn = true
@@ -165,6 +169,7 @@ function snapshot(s: GameState, me: PlayerId, labels: Labels): Snapshot {
         for (const x of p.field.spirits) put(x, "フィールド", true)
         for (const x of p.field.ultimates) put(x, "アルティメット", true)
         for (const x of p.field.nexuses) put(x, "ネクサス", false)
+        for (const x of p.field.grandwalkers) put(x, "創界神ネクサス", false)
         for (const x of p.field.combinedBraves) put(x, "合体", false)
     }
     // ソウルコアの行き先は、新しく現れた個体（召喚先など）のラベルが付いてから書く（#1096）
@@ -207,8 +212,8 @@ function runOnce(spec: ScenarioSpec, me: PlayerId): void {
     refreshLevelAsOverrides(s)
 
     const find = (label: string): CardInstance => {
-        const all = [...s.players.p1.field.spirits, ...s.players.p1.field.ultimates, ...s.players.p1.field.nexuses, ...s.players.p1.field.combinedBraves,
-            ...s.players.p2.field.spirits, ...s.players.p2.field.ultimates, ...s.players.p2.field.nexuses, ...s.players.p2.field.combinedBraves]
+        const all = [...s.players.p1.field.spirits, ...s.players.p1.field.ultimates, ...nexusInstances(s.players.p1), ...s.players.p1.field.combinedBraves,
+            ...s.players.p2.field.spirits, ...s.players.p2.field.ultimates, ...nexusInstances(s.players.p2), ...s.players.p2.field.combinedBraves]
         const hits = all.filter((x) => labels.get(x.instanceId) === label || labels.get(x.instanceId)?.split(".")[1] === label)
         if (hits.length > 1) throw new Error(`${tag} 「${label}」が両陣営にいる（「自分.${label}」の形で書くこと）`)
         const hit = hits[0]

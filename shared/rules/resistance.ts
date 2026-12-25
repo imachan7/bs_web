@@ -1,4 +1,5 @@
 // 効果耐性（装甲・効果を受けない・対象にならない）の一本化（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { nexusInstances } from "./grandwalker"
 import { entryActive } from "./effectStop"
 import { battlers } from "./level"
 import { noteCoverage } from "../coverage"
@@ -277,7 +278,7 @@ export function isInBattle(board: Board, inst: CardInstance): boolean {
 // サーバーの isExhaustImmune と同じ判定を Board で行う（あちらはこの関数へ委譲している）
 export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, inst: CardInstance, sourceType?: CardType): boolean {
     const player = board.players[targetOwnerPid]
-    for (const source of [...battlers(player), ...player.field.nexuses]) {
+    for (const source of [...battlers(player), ...nexusInstances(player)]) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "exhaustImmunityGrant") continue
@@ -377,7 +378,7 @@ function sourceHasKourin(
 ): boolean {
     if (sourceInstanceId !== undefined) {
         for (const p of [board.players.p1, board.players.p2]) {
-            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+            const found = [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves].find(
                 (s) => s.instanceId === sourceInstanceId,
             )
             if (found) return cardHasKourin(found.cardId)
@@ -395,7 +396,7 @@ function sourceHasTeam(
     if (sourceInstanceId !== undefined) {
         for (const pid of ["p1", "p2"] as const) {
             const p = board.players[pid]
-            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+            const found = [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves].find(
                 (s) => s.instanceId === sourceInstanceId,
             )
             if (found) return instTeams(board, pid, found).includes(team)
@@ -417,7 +418,7 @@ function sourceMatchesNameException(
     if (sourceTypes !== undefined && (srcType === undefined || !sourceTypes.includes(srcType))) return false
     if (sourceInstanceId !== undefined) {
         for (const p of [board.players.p1, board.players.p2]) {
-            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+            const found = [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves].find(
                 (s) => s.instanceId === sourceInstanceId,
             )
             if (found) return cardNameContains(found, nameContains)
@@ -442,7 +443,7 @@ export function hasNexusEffectImmunity(
     if (actorPid === undefined || burst === true) return false
     const guardPid: PlayerId = actorPid === "p1" ? "p2" : "p1"
     const player = board.players[guardPid]
-    for (const source of [...battlers(player), ...player.field.nexuses]) {
+    for (const source of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue

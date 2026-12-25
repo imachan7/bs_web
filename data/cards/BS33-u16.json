@@ -233,6 +233,7 @@
     "cardId": "BS33-070",
     "name": "No.2 ブルーフォレスト",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -324,6 +325,7 @@
     "cardId": "BS33-071",
     "name": "阿弥陀如来像",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

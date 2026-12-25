@@ -778,6 +778,7 @@
     "cardId": "SD37-010",
     "name": "赤の聖遺物",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -865,6 +866,7 @@
     "cardId": "SD37-011",
     "name": "寅の穴",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

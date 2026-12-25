@@ -1,6 +1,6 @@
 <script lang="ts">
-    import type { CardData } from "../../../../server/src/type"
-    import { COLOR_LABELS, CARD_TYPE_LABELS } from "../../../../data/constants"
+    import type { CardData, SymbolMark } from "../../../../server/src/type"
+    import { COLOR_LABELS, CARD_TYPE_LABELS, SYMBOL_LABELS } from "../../../../data/constants"
     import { effectLineSegments } from "../../effectText"
     import { SYMBOL_IMG } from "../../ui/deckVisuals"
     import { braveBpGain, braveConditionText, braveSlotsText, maxBp } from "../logic/cardInfo"
@@ -16,7 +16,7 @@
         if (card.reduction.length === 0) return "軽減0"
         const counts = new Map<string, number>()
         for (const c of card.reduction) counts.set(c, (counts.get(c) ?? 0) + 1)
-        return `軽減: ${[...counts].map(([c, n]) => `${c === "ultimate" ? "極" : COLOR_LABELS[c as keyof typeof COLOR_LABELS]}${n}`).join("・")}`
+        return `軽減: ${[...counts].map(([c, n]) => `${SYMBOL_LABELS[c as SymbolMark]}${n}`).join("・")}`
     })
     const lines = $derived.by(() => {
         const bp = maxBp(card)

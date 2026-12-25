@@ -8,6 +8,7 @@
 //
 // 先読みはしない（1手評価）。打った結果の盤面を作るにはエンジンの状態を複製する必要があり、
 // 効果解決の副作用まで正しく巻き戻せる保証がないため、**現在の盤面と手の内容だけ**から点を付ける。
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { battlers } from "../../../shared/rules/level"
 import type { CardInstance, GameAction, GameView, PlayerId } from "../type"
@@ -26,8 +27,7 @@ function findOnBoard(
     instanceId: string,
 ): { inst: CardInstance; owner: PlayerId } | null {
     for (const pid of ["p1", "p2"] as const) {
-        const field = view.players[pid].field
-        for (const inst of [...battlers(view.players[pid]), ...field.nexuses]) {
+        for (const inst of [...battlers(view.players[pid]), ...nexusInstances(view.players[pid])]) {
             if (inst.instanceId === instanceId) return { inst, owner: pid }
         }
     }

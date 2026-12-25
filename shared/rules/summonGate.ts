@@ -5,6 +5,7 @@
 // 召喚条件のカウンタは Board で数えられる ownSpirits／ownLife／ownNexuses だけを共有で数え、
 // それ以外はサーバーが counted フックで従来の countEffectCounter を渡す。起動 pay の候補に
 // そういう召喚条件のカードが来る形は現行データに無く、validate の全カード走査でも落とす。
+import { nexusInstances, referencedNexuses } from "./grandwalker"
 import type { CardData, CardInstance, Color, EffectAction, EffectCounter, EffectDef, IfCond, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card as cardDataOf } from "../cardDb"
@@ -36,7 +37,7 @@ export function summonConditionCounterSupported(counter: EffectCounter): boolean
 
 function countSummonConditionCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
     if (counter === "ownLife") return board.players[pid].life
-    if (counter === "ownNexuses") return board.players[pid].field.nexuses.length
+    if (counter === "ownNexuses") return referencedNexuses(board.players[pid]).length
     if (typeof counter === "object" && "ownSpirits" in counter) {
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(board, pid, pid, (s) => matchesTarget(board, pid, s, filter), undefined, filter)
@@ -81,7 +82,7 @@ export function placeDenial(cardId: string, paid: boolean): string | null {
 function globalConstraintsOf(board: Board, pid: PlayerId, type: string, withBraves = false) {
     const out: { effect: any; inst: ReturnType<typeof effectSources>[number] }[] = []
     const owners = board.players[pid].field
-    const insts = withBraves ? effectSources(board, pid) : [...owners.spirits, ...owners.nexuses]
+    const insts = withBraves ? effectSources(board, pid) : [...owners.spirits, ...nexusInstances(board.players[pid])]
     for (const inst of insts) {
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {

@@ -1,4 +1,5 @@
 // 【粉砕】の判定と解決
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
@@ -61,7 +62,7 @@ export function millCapBonusFor(state: GameState, ownerPid: PlayerId): number {
 // 持ち主フィールドに funsaiOnBlock（士気高き大本営）が有効な発生源があるか
 export function hasFunsaiOnBlock(state: GameState, ownerPid: PlayerId): boolean {
     const player = state.players[ownerPid]
-    const sources = [...battlers(player), ...player.field.nexuses]
+    const sources = [...battlers(player), ...nexusInstances(player)]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {

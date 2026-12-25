@@ -1,4 +1,5 @@
 // 厳密な戦闘BP・二部マッチング最小保証打点・攻防タクティカル計画（GameView のみ参照）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type {
     AuraCondition,
     AuraCounter,
@@ -146,7 +147,7 @@ export function combatBp(
     if (notYetBattlingRole) {
         const seenIds = new Set<string>()
         const sources: CardInstance[] = []
-        for (const s of [inst, ...braves, ...mine.field.nexuses, ...battlers(mine)]) {
+        for (const s of [inst, ...braves, ...nexusInstances(mine), ...battlers(mine)]) {
             if (!seenIds.has(s.instanceId)) {
                 seenIds.add(s.instanceId)
                 sources.push(s)
@@ -340,7 +341,7 @@ function funsaiBonusOnView(view: GameView, ownerPid: PlayerId): number {
     const opp = otherPlayer(ownerPid)
     for (const source of view.players[ownerPid].field.spirits.concat(
         view.players[ownerPid].field.ultimates,
-        view.players[ownerPid].field.nexuses,
+        nexusInstances(view.players[ownerPid]),
         view.players[ownerPid].field.combinedBraves,
         view.players[ownerPid].turnVirtualInstances,
         view.players[ownerPid].battleVirtualInstances,

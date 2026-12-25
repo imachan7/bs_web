@@ -706,6 +706,7 @@
   "cardId": "BS13-061",
   "name": "戴冠する活火山",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -780,6 +781,7 @@
   "cardId": "BS13-062",
   "name": "光り輝く大銀河",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -1923,6 +1925,7 @@
   "cardId": "BS13-063",
   "name": "血塗られた魔具",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -2011,6 +2014,7 @@
   "cardId": "BS13-064",
   "name": "蛇教徒の宮殿",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -3080,6 +3084,7 @@
   "cardId": "BS13-065",
   "name": "八分儀の祠",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -3156,6 +3161,7 @@
   "cardId": "BS13-066",
   "name": "生命司る大樹",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4237,6 +4243,7 @@
   "cardId": "BS13-067",
   "name": "光導く巨塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4304,6 +4311,7 @@
   "cardId": "BS13-068",
   "name": "遥かなる衛星砲",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5432,6 +5440,7 @@
   "cardId": "BS13-069",
   "name": "星空のコンサートホール",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5488,6 +5497,7 @@
   "cardId": "BS13-070",
   "name": "星宿の障壁",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6260,6 +6270,7 @@
   "cardId": "BS13-071",
   "name": "巨人港",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6666,6 +6677,7 @@
   "cardId": "BS13-072",
   "name": "未完成の古代戦艦：羅針盤",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

@@ -6,6 +6,7 @@
 //
 // 進行中のゲームの状態を、渡された盤面で上書きする。対戦画面は既存のものをそのまま使えるよう、
 // 状態の形だけを差し替えて通常の配信（broadcastState）に載せる。
+import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { CARD_DB, createInstance, getCard } from "./GameState"
 import { refreshLevelAsOverrides } from "./EffectModules"
 import { attachBrave } from "./brave"
@@ -41,6 +42,7 @@ export interface DebugPlayerBoard {
         spirits?: DebugInstance[]
         ultimates?: DebugInstance[]
         nexuses?: DebugInstance[]
+        grandwalkers?: DebugInstance[]
     }
 }
 
@@ -55,8 +57,9 @@ export interface DebugBoard {
 
 const PHASES: Phase[] = ["start", "core", "draw", "refresh", "main", "attack", "end"]
 
-// そのカードのLv1に必要なコア数（levels[0].cores。最低1個）
+// そのカードのLv1に必要なコア数（levels[0].cores。最低1個。配置のときにコアを置けない種類は0個）
 function defaultCores(cardId: string): number {
+    if (!nexusKindRules(cardId).coresMovable) return 0
     const lv1 = getCard(cardId).levels?.[0]
     return Math.max(1, lv1?.cores ?? 1)
 }
@@ -118,8 +121,14 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             checkCardIds(spec.field?.spirits?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
             checkCardIds(spec.field?.ultimates?.map((s) => s.cardId), `${pid}のフィールド（アルティメット）`) ??
             checkCardIds(spec.field?.ultimates?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
-            checkCardIds(spec.field?.nexuses?.map((s) => s.cardId), `${pid}のフィールド（ネクサス）`)
+            checkCardIds(spec.field?.nexuses?.map((s) => s.cardId), `${pid}のフィールド（ネクサス）`) ??
+            checkCardIds(spec.field?.grandwalkers?.map((s) => s.cardId), `${pid}のフィールド（創界神ネクサス）`)
         if (err) return err
+        // 置き場を取り違えると、種類の決まりが外れた盤面になる
+        for (const zone of ["nexuses", "grandwalkers"] as const) {
+            const wrong = spec.field?.[zone]?.find((s) => nexusKindRules(s.cardId).zone !== zone)
+            if (wrong) return `${pid}のフィールド（${zone}）に置けないカードがあります: ${wrong.cardId}`
+        }
         for (const [label, v] of [
             ["ライフ", spec.life],
             ["リザーブ", spec.reserve],
@@ -174,6 +183,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             p.field.spirits = toInstances(spec.field.spirits, state.turn)
             p.field.ultimates = toInstances(spec.field.ultimates, state.turn)
             p.field.nexuses = toInstances(spec.field.nexuses, state.turn)
+            p.field.grandwalkers = toInstances(spec.field.grandwalkers, state.turn)
             p.field.combinedBraves = []
             const sharedBraves = new Map<string, CardInstance>()
             const attachDebugBrave = (host: CardInstance, b: DebugBraveSpec): void => {

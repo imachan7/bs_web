@@ -869,6 +869,7 @@
     "cardId": "SD34-011",
     "name": "紫水晶の古宮殿",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],

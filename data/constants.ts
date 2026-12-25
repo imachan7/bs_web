@@ -1,5 +1,5 @@
 // フェーズ名、色、初期値などの共通定数定義
-import type { CardType, Color, Phase } from "../server/src/type"
+import type { CardType, Color, Phase, SymbolMark } from "../server/src/type"
 
 export const PHASES: readonly Phase[] = [
     "start",
@@ -29,6 +29,9 @@ export const COLOR_LABELS: Record<Color, string> = {
     yellow: "黄",
     blue: "青",
 }
+
+// 軽減・シンボルの印の短い表示名（極・神は色ではない）
+export const SYMBOL_LABELS: Record<SymbolMark, string> = { ...COLOR_LABELS, ultimate: "極", god: "神" }
 
 // カード種別の表示名。**種別が増えたらここが type エラーになる**ので、
 // 表示を決めないまま「その他はマジック」に落ちることがない（2026-08-28）

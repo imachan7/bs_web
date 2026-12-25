@@ -1,4 +1,5 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { referencedNexuses } from "./grandwalker"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
@@ -362,7 +363,7 @@ export function checkAuraCondition(
         return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => instIsVanilla(s), srcType) >= condition.ownVanillaSpiritsAtLeast
     }
     if ("allOwnNexusesHaveColor" in condition) {
-        return player.field.nexuses.every((n) => instHasColor(n, condition.allOwnNexusesHaveColor))
+        return referencedNexuses(player).every((n) => instHasColor(n, condition.allOwnNexusesHaveColor))
     }
     if ("allOwnNexusesHaveFamily" in condition) {
         return ownAllNexusesHaveFamily(board, sourcePid, condition.allOwnNexusesHaveFamily)
@@ -394,7 +395,7 @@ export function checkAuraCondition(
     }
     // { ownFieldHasAllNames: string[] }：指定したカード名すべてが1体ずつ揃っている間（スピリット・アルティメット・ネクサス対象。名前の完全一致）
     if ("ownFieldHasAllNames" in condition) {
-        const names = new Set([...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].map((s) => card(s.cardId).name))
+        const names = new Set([...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)].map((s) => card(s.cardId).name))
         return condition.ownFieldHasAllNames.every((n) => names.has(n))
     }
     if ("selfSpiritCores" in condition) {
@@ -419,7 +420,7 @@ export function checkAuraCondition(
         // effectSources ではなく field を直接見る。仮想発生源（マジックが貸した継続効果）を
         // 含めると、場に赤のカードが1枚も無いのに赤のマジックを貸しただけで成立してしまう
         // （TURN_EFFECT_SOURCES.md §1。同じ関数の中でも、外側のオーラ発生源探索はAで、この条件はB）
-        const all = [...player.field.spirits, ...player.field.nexuses]
+        const all = [...player.field.spirits, ...referencedNexuses(player)]
         return all.some((inst) => instHasColor(inst, condition.hasOwnColor))
     }
     if ("hasOwnColorSpirit" in condition) {

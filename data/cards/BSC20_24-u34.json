@@ -3,6 +3,7 @@
     "cardId": "BSC23-048",
     "name": "夜想のトワイライトゴシックステージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

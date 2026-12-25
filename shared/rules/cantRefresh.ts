@@ -1,5 +1,6 @@
 // 「回復できない」の判定（globalConstraint／期間つき playerRule の cantRefresh）。
 // リフレッシュステップ（PhaseManager）と効果による回復（refreshSpirit）が、経路つきでここを呼ぶ
+import { nexusKindRules } from "./grandwalker"
 import type { CantRefreshDef, CardInstance, CardType, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -15,6 +16,7 @@ export type RefreshPath = { by: "step" } | { by: "effect"; sourceType: CardType 
 function pathAndInstMatch(def: CantRefreshDef, board: Board, ownerPid: PlayerId, inst: CardInstance, path: RefreshPath): boolean {
     if (def.by !== undefined && def.by !== path.by) return false
     if (path.by === "effect" && def.effectSource?.types && !def.effectSource.types.includes(path.sourceType)) return false
+    if (!nexusKindRules(inst.cardId).takesNexusEffects) return false
     if ((def.cardType ?? "spirit") !== (card(inst.cardId).type === "nexus" ? "nexus" : "spirit")) return false
     return matchesTarget(board, ownerPid, inst, def.target)
 }

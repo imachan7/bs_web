@@ -1,5 +1,6 @@
 // 概念: kind:"summonPayOff"（自分のカードを破壊することで、召喚コストを払ったものとして扱う）の候補と、その場合の支払うコスト。
 // サーバーの validateSummon／doSummon とクライアントの支払いUIが共用する
+import { nexusInstances } from "./rules/grandwalker"
 import type { Color, PlayerId } from "../server/src/type"
 import { battlers } from "./rules"
 import type { Board } from "./board"
@@ -24,7 +25,7 @@ export function summonPayOffOptions(board: Board, pid: PlayerId, cardId: string)
     const summoned = card(cardId)
     const result: SummonPayOffOption[] = []
     for (const source of effectSources(board, pid)) {
-        const isNexus = player.field.nexuses.includes(source)
+        const isNexus = nexusInstances(player).includes(source)
         if (!battlers(player).includes(source) && !isNexus) continue
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {

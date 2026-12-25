@@ -405,6 +405,7 @@
     "cardId": "LM16-04",
     "name": "バトルスピリッツ 烈火魂",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -483,6 +484,7 @@
     "cardId": "LM16-05",
     "name": "バトルスピリッツ ダブルドライブ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "green"
@@ -566,6 +568,7 @@
     "cardId": "LM16-06",
     "name": "お正月だよ！ バトルスピリッツ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",
@@ -641,6 +644,7 @@
     "cardId": "LM16-07",
     "name": "茂上家の休日",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -708,6 +712,7 @@
     "cardId": "LM16-08",
     "name": "バトルスキー先生のバトスピ講座！",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

@@ -60,6 +60,16 @@ for (const id of ids) {
             card.braveCondition = condOf("")
         }
     }
+    if (card.type === "nexus") {
+        // 種類はここで1回だけ決めてデータに書く（実行時に系統から推し量らない）
+        const grandwalker = (card.family as string[]).includes("創界神")
+        card.nexusKind = grandwalker ? "grandwalker" : "normal"
+        if (grandwalker) {
+            const limit = effect.normalize("NFKC").match(/コアは最大(\d+)個/)
+            card.coreLimit = limit ? Number(limit[1]) : null
+            leftForImplementer.push(`${id}: oracle「${effect.match(/^《神託》.*$/m)?.[0] ?? "（文が見つからない）"}」`)
+        }
+    }
     const listOf = (label: string) => [...effect.matchAll(new RegExp(`【${label}：([^】]+)】`, "g"))].flatMap((m) => m[1]!.split("/"))
     const types = listOf("タイプ")
     if (types.length > 0) card.typeTags = [...new Set(types)]

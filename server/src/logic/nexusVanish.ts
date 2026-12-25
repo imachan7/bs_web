@@ -3,23 +3,18 @@ import type { CardInstance, GameState, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { instColors } from "../../../shared/rules"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
-import { soulCoreLeavesField, wouldDeplete } from "./soulCore"
-import { trashUnderCards } from "./zones/underCards"
+import { wouldDeplete } from "./soulCore"
+import { takeNexusOffField } from "./nexusZone"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 
 // Lvコスト上昇やコア除去でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので通常の破壊時誘発・破壊後バーストは出ない。
 // actorPid が持ち主と異なれば「相手によって消滅」として ownNexusDestroyed（alsoOnVanishByOpponent 限定・skipBurst）を発火する
 export function vanishNexus(state: GameState, ownerPid: PlayerId, instanceId: string, actorPid?: PlayerId, deferTrigger = false): void {
     const player = state.players[ownerPid]
-    const index = player.field.nexuses.findIndex((n) => n.instanceId === instanceId)
-    if (index === -1) return
-    const inst = player.field.nexuses[index]!
+    const inst = takeNexusOffField(state, ownerPid, instanceId)
+    if (!inst) return
     const colors = instColors(inst)
-    player.field.nexuses.splice(index, 1)
-    trashUnderCards(state, ownerPid, inst)
     player.trashCards.push(inst.cardId)
-    soulCoreLeavesField(player, inst)
-    player.reserve += inst.cores
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はLv1のコストを満たさなくなり消滅した。`)
     if (!deferTrigger && actorPid !== undefined && actorPid !== ownerPid && !state.winner) {
         fireFieldEventTriggers(

@@ -1,4 +1,5 @@
 // 【暴風】の判定
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { GameState, PlayerId } from "../../type"
@@ -11,7 +12,7 @@ export { bofuCountFor } from "../../../../shared/rules"
 // hasKyoshuOnBlock と同型で、こちらは phase に加えて turn 条件も持つ
 export function hasBofuOnBlock(state: GameState, ownerPid: PlayerId): boolean {
     const player = state.players[ownerPid]
-    const sources = [...battlers(player), ...player.field.nexuses]
+    const sources = [...battlers(player), ...nexusInstances(player)]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {

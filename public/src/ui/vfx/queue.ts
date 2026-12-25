@@ -1,4 +1,5 @@
 // 連続自動処理の順次再生キュー＆「処理の流れ」チェーン・トラッカー
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
@@ -316,7 +317,7 @@ export function collectFieldInstances(view: GameView): Array<{ pid: PlayerId; in
         const f = view.players[pid].field
         for (const inst of f.spirits) out.push({ pid, inst, kind: "spirit" })
         for (const inst of f.ultimates) out.push({ pid, inst, kind: "ultimate" })
-        for (const inst of f.nexuses) out.push({ pid, inst, kind: "nexus" })
+        for (const inst of nexusInstances(view.players[pid])) out.push({ pid, inst, kind: "nexus" })
         for (const inst of f.combinedBraves) out.push({ pid, inst, kind: "brave" })
     }
     return out

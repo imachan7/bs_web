@@ -1,4 +1,5 @@
 // 画面と同期する統一通知キュー（画面が正。古いステップの通知は出さず履歴にだけ残す）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { GameEvent, GameView, Phase } from "../../../server/src/type"
 import { stepOrderIndex } from "../../../shared/rules/stepOrder"
 import { escapeHtml, master } from "../renderer"
@@ -86,7 +87,7 @@ function isCardOnField(view: GameView, instanceId: string): boolean {
         if (
             f.spirits.some((c) => c.instanceId === instanceId) ||
             f.ultimates.some((c) => c.instanceId === instanceId) ||
-            f.nexuses.some((c) => c.instanceId === instanceId) ||
+            nexusInstances(view.players[pid]).some((c) => c.instanceId === instanceId) ||
             f.combinedBraves.some((c) => c.instanceId === instanceId) ||
             (f.magics ?? []).some((c) => c.instanceId === instanceId)
         ) return true

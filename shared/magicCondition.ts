@@ -1,5 +1,6 @@
 // マジックの条件。condition（「〜とき、〜する」＝解決の時点で見る）と useCondition（「この効果は〜ないと使えない」＝使う前に見る）が
 // 同じ軸を使う（2026-09-26 ユーザー確認：そもそも使えないものは使用条件、条件を満たすと効果が出るものは解決時の条件）
+import { referencedNexuses } from "./rules/grandwalker"
 import type { MagicCondition, PlayerId } from "../server/src/type"
 import { battleBlockerIds } from "../server/src/type"
 import type { Board } from "./board"
@@ -48,7 +49,7 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
         return blockerIds.length > 0 && field.spirits.some((s) => blockerIds.includes(s.instanceId)) ? null : "自分のスピリットがブロックしていない"
     }
     if ("bothFieldsHaveNexus" in cond) {
-        return board.players.p1.field.nexuses.length > 0 && board.players.p2.field.nexuses.length > 0 ? null : "どちらかのフィールドにネクサスがない"
+        return referencedNexuses(board.players.p1).length > 0 && referencedNexuses(board.players.p2).length > 0 ? null : "どちらかのフィールドにネクサスがない"
     }
     if ("ownSpiritCountAtLeast" in cond) {
         return field.spirits.length >= cond.ownSpiritCountAtLeast ? null : `自分のスピリットが${cond.ownSpiritCountAtLeast}体未満`

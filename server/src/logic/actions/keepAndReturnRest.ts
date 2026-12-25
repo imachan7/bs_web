@@ -1,5 +1,6 @@
 // 相手の手札・手元・フィールド（合体ブレイヴ個別可）から keep 枚を残すカードとして指定し、
 // 指定されなかったカードを自分が決めた順でデッキの下へ戻す（BS43-X04・Q7042・Q7044〜Q7050）
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { attemptOf } from "./filter"
 import { emitEvent, flushBounces, isResisted, markBounce, refreshLevelAsOverrides } from "../EffectModules"
@@ -514,7 +515,7 @@ const keepAndReturnReorderInternalHandler: ActionHandler<"keepAndReturnReorderIn
     // 念のため、まだ流れていない戻す待機があれば先に流してから並べ替える
     const hasUnflushed = (["p1", "p2"] as const).some((pid) => {
         const p = state.players[pid]
-        return [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses].some(
+        return [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p)].some(
             (i) => i.waiting?.kind === "return" && i.waiting.resolving !== true,
         )
     })

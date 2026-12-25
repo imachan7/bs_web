@@ -1,4 +1,5 @@
 // 【蹴撃】の判定
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { combinedGateOk, entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
@@ -10,7 +11,7 @@ import { continuousKeywordGrantCount } from "../EffectModules"
 // hasFunsaiOnBlock と同型だが、phase 指定（相手のアタックステップ限定）を持つ
 export function hasKyoshuOnBlock(state: GameState, ownerPid: PlayerId): boolean {
     const player = state.players[ownerPid]
-    const sources = [...battlers(player), ...player.field.nexuses]
+    const sources = [...battlers(player), ...nexusInstances(player)]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {

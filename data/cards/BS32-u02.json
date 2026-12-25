@@ -375,6 +375,7 @@
     "cardId": "BS32-062",
     "name": "No.6 マウンテンシェイプ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -453,6 +454,7 @@
     "cardId": "BS32-067",
     "name": "No.42 ロングケープ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

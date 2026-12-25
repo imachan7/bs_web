@@ -2,6 +2,7 @@
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる。
 // 貸与された誘発（lendFrom）もここを通す（#1532 C-7）。貸与時の「このスピリット」は
 // 借りて実際にアタックした個体（selfInstance）で読む（selfHasBraveNamed の従来の読み方）。
+import { referencedNexuses } from "../../../shared/rules/grandwalker"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
@@ -72,7 +73,7 @@ export function triggeredConditionMet(
     if ("opponentNexusColorsAtLeast" in cond) {
         // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
         // opponentNexusColorsAtLeast 以上のときのみ発火
-        const oppNexuses = state.players[opponentOf(owner)].field.nexuses
+        const oppNexuses = referencedNexuses(state.players[opponentOf(owner)])
         const colors = new Set(oppNexuses.flatMap((n) => instColors(n)))
         return colors.size >= cond.opponentNexusColorsAtLeast
     } else if ("ownSpiritMatches" in cond) {
@@ -83,7 +84,7 @@ export function triggeredConditionMet(
         return (["p1", "p2"] as PlayerId[]).some((p) => fieldCandidates(state.players[p], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId)))
     } else if ("ownFieldHasColorNexus" in cond) {
         // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
-        return state.players[owner].field.nexuses.some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+        return referencedNexuses(state.players[owner]).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
     } else if ("targetSameLevelAsSelf" in cond) {
         // 剣竜ステゴラーサウルス：ブロックしてきたスピリット（targetInstanceId）のLvが
         // selfのLvと同じときのみ発火（未指定/不在なら発火しない）
@@ -217,7 +218,7 @@ export function triggeredConditionMet(
         // がcount以上のときのみ発火（BS13-048古代戦艦アルゴ・ゴレム：「古代戦艦」が4種類）
         const { nameContains, count} = cond.ownNexusNameKindsAtLeast
         const kinds = new Set(
-            state.players[owner].field.nexuses
+            referencedNexuses(state.players[owner])
             .filter((n) => cardNameContains(n, nameContains))
             .map((n) => getCard(n.cardId).name),
         )

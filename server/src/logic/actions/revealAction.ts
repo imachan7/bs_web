@@ -1,5 +1,7 @@
 // オープン統合の器 reveal（docs/design/REVEAL_UNIFY.md §4）。
 // reveal.ts（旧17 type の置き場）は増やさず、こちらに新設する。
+import { placeNexusOnField } from "../nexusZone"
+import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
@@ -304,7 +306,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             player.reserve -= maintain - (soulMaintain ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
             record?.arrivedInstanceIds.push(inst.instanceId)
-            player.field.nexuses.push(inst)
+            placeNexusOnField(player, inst)
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}配置した。`)
             fireNexusDeployed(state, owner, inst)
@@ -642,7 +644,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         ? currentLevel(self).level
         : countPer
           ? "ownColorTotal" in countPer
-              ? [...state.players[owner].field.spirits, ...state.players[owner].field.nexuses].filter((s) => instHasColor(s, countPer.ownColorTotal)).length
+              ? [...state.players[owner].field.spirits, ...referencedNexuses(state.players[owner])].filter((s) => instHasColor(s, countPer.ownColorTotal)).length
               : "keishoExcluded" in countPer
                 ? state.keishoExcludedCardIds?.length ?? 0
                 : "ownSymbols" in countPer

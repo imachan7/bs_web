@@ -1,4 +1,5 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { nexusInstances, referencedNexuses } from "./grandwalker"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
 import { noteCoverage } from "../coverage"
@@ -128,7 +129,7 @@ export function activeConstraintsWithSource(
         .filter((c) => {
             if (c.type !== "unblockableBy" || c.requireOwnFieldColorNexus === undefined) return true
             const color = c.requireOwnFieldColorNexus
-            return board.players[pid].field.nexuses.some((n) => instHasColor(n, color))
+            return referencedNexuses(board.players[pid]).some((n) => instHasColor(n, color))
         })
         // unblockableBy の条件つきその2（BS05幻獣王リーンLv3：自分のコスト2のスピリットが3体以上いる間だけ）。
         // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る（instHasCost）
@@ -408,7 +409,7 @@ function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: C
                 if (effect.kind !== "noDeckMillSuppression") continue
                 if (!entryActive(board, pid, inst, effect, level)) continue
                 const p = board.players[sourcePid]
-                if (!p.field.spirits.includes(source) && !p.field.nexuses.includes(source)) continue
+                if (!p.field.spirits.includes(source) && !nexusInstances(p).includes(source)) continue
                 if (!instMatchesCostFilter(source, { max: effect.maxCost })) continue
                 noteCoverage(effect, "noDeckMillSuppression")
                 return true
@@ -1326,7 +1327,7 @@ function hasImmunityAgainst(
     const player = board.players[ownerPid]
     // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
     // combinedBraveEntryOk が落とすため、既存の免疫付与が合体後に効き始めることはない）
-    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -1403,7 +1404,7 @@ export function timedRecordsOn(
     pick?: (r: Board["timedEffects"][number]) => boolean,
 ): Board["timedEffects"] {
     const p1 = board.players.p1.field
-    const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) || p1.ultimates.includes(inst) ? "p1" : "p2"
+    const pid: PlayerId = p1.spirits.includes(inst) || nexusInstances(board.players.p1).includes(inst) || p1.ultimates.includes(inst) ? "p1" : "p2"
     // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp／level の nexus 指定でだけ受ける）。
     // アルティメットも当たる：kinds の絞り込みは matchesTarget（既定は spirit のみ）が担うので、
     // kinds に ultimate を含まない既存の記録の到達範囲は変わらない（BS29-051-3/051-4 が初の「すべて」＋ultimate 記録）。
@@ -1591,7 +1592,7 @@ function burstMagicBannedCosts(
             if (!globalConstraintWindowOpen(board, effect, opp)) continue
             if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type)) continue
             effects.push(effect)
-            for (const nexus of board.players[opp].field.nexuses) {
+            for (const nexus of referencedNexuses(board.players[opp])) {
                 for (const c of instAllCosts(nexus)) costs.add(c)
             }
         }
@@ -1626,7 +1627,7 @@ export function magicUseBanKind(board: Board, pid: PlayerId, colors: Color[], co
         if (r.type !== "cantUseMagicForPid") return false
         if (r.maxCost !== undefined && cost <= r.maxCost) return true
         if (r.costs === undefined) return false
-        const banned = r.costs === "ownerRestedNexuses" ? board.players[foe].field.nexuses.filter((n) => n.isRested).map((n) => card(n.cardId).cost) : r.costs
+        const banned = r.costs === "ownerRestedNexuses" ? referencedNexuses(board.players[foe]).filter((n) => n.isRested).map((n) => card(n.cardId).cost) : r.costs
         return banned.includes(cost)
     })) return "cost"
     return null

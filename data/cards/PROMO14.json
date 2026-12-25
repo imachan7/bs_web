@@ -1667,6 +1667,7 @@
     "cardId": "P14-08",
     "name": "最強銀河究極ゼロ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -2331,6 +2332,7 @@
     "cardId": "P14-18",
     "name": "みんなでバトスピ!",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "blue"
@@ -2406,6 +2408,7 @@
     "cardId": "P14-19",
     "name": "結晶世界",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -3659,6 +3662,7 @@
     "cardId": "P14-33",
     "name": "マーレオン・ハウル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

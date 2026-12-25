@@ -1,4 +1,5 @@
 // 操作の突き合わせ監査（audit-client-server-parity.ts）で使う盤面と場面の共通ビルダー
+import { placeNexusOnField } from "../server/src/logic/nexusZone"
 import { createGame, createInstance } from "../server/src/logic/GameState"
 import { refreshLevelAsOverrides } from "../server/src/logic/EffectModules"
 import { loadAllCards } from "../data/loadCards"
@@ -120,7 +121,7 @@ export function buildAuditBoard(tag: string, opts: AuditBoardOpts): { state: Gam
     let fieldInstanceId: string | null = null
     if (opts.fieldCard) {
         const inst = createInstance(opts.fieldCard.cardId, state.turn, maxLevelCores(opts.fieldCard))
-        if (opts.fieldCard.type === "nexus") state.players[me].field.nexuses.push(inst)
+        if (opts.fieldCard.type === "nexus") placeNexusOnField(state.players[me], inst)
         else state.players[me].field.spirits.push(inst)
         fieldInstanceId = inst.instanceId
     }

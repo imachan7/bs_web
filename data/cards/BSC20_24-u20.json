@@ -348,6 +348,7 @@
     "cardId": "BSC22-106",
     "name": "隠されたる賢者の樹",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -439,6 +440,7 @@
     "cardId": "BSC22-107",
     "name": "命の果実",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -511,6 +513,7 @@
     "cardId": "BSC22-108",
     "name": "無限蟲の蟻塚",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -593,6 +596,7 @@
     "cardId": "BSC22-109",
     "name": "風吹く丘陵",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

@@ -3,6 +3,7 @@
   "cardId": "BS31-096",
   "name": "千間観音堂",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

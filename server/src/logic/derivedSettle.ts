@@ -1,6 +1,7 @@
 // 効果の中で待機に入った破壊・消滅・戻す待機の出口（docs/design/DERIVED_AFTER_EFFECT.md §8）。
 // 効果の一番外側の出口（EffectModules.resolveAction）と、区切りの action settleDerived から呼ぶ。
 // 誘発の収集・列の解決・確定・破壊後バーストはここから始まる。効果の外の破壊（バトル・維持コア割れ・召喚の支払いなど）はここを通らない
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { ActionHandler } from "./actions/types"
 import type { EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -48,7 +49,7 @@ export function pendingEffectIds(state: GameState): string[] {
     const ids = new Set<string>()
     for (const pid of PIDS) {
         const f = state.players[pid].field
-        for (const inst of [...f.spirits, ...f.nexuses, ...f.combinedBraves]) {
+        for (const inst of [...f.spirits, ...nexusInstances(state.players[pid]), ...f.combinedBraves]) {
             const w = inst.waiting
             if ((w?.kind === "destroy" || w?.kind === "vanish") && w.effectId !== undefined) ids.add(w.effectId)
         }
@@ -65,11 +66,11 @@ export function hasDerivedForEffect(state: GameState, effectId: string): boolean
     if ((state.effectDrawStreak?.[effectId]?.reachedTwoBy.length ?? 0) > 0) return true
     for (const pid of PIDS) {
         const f = state.players[pid].field
-        for (const inst of [...battlers(state.players[pid]), ...f.nexuses, ...f.combinedBraves]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...f.combinedBraves]) {
             const w = inst.waiting
             if ((w?.kind === "destroy" || w?.kind === "vanish") && w.effectId === effectId) return true
         }
-        for (const inst of [...battlers(state.players[pid]), ...f.nexuses]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid])]) {
             if (inst.waiting?.kind === "return" && inst.waiting.resolving !== true) return true
         }
     }
@@ -296,7 +297,7 @@ function collectBraveNexusItems(state: GameState, effectId: string, items: Colle
         }
     }
     for (const pid of PIDS) {
-        for (const inst of [...state.players[pid].field.nexuses]) {
+        for (const inst of [...nexusInstances(state.players[pid])]) {
             const w = inst.waiting
             if (w?.kind !== "destroy" || w.effectId !== effectId || w.nexus === undefined) continue
             const { byOpponentEffect, effectActorPid, after, suppressOwnEffects } = w.nexus
@@ -367,7 +368,7 @@ function settleBraves(state: GameState, effectId: string): void {
 // ネクサス：1体ずつ、いままでの手順（列→確定→破壊した側の続き→バースト）
 function settleNexuses(state: GameState, effectId: string): void {
     for (const pid of PIDS) {
-        for (const inst of [...state.players[pid].field.nexuses]) {
+        for (const inst of [...nexusInstances(state.players[pid])]) {
             const w = inst.waiting
             if (w?.kind !== "destroy" || w.effectId !== effectId || w.nexus === undefined) continue
             const { byOpponentEffect, effectActorPid, after, suppressOwnEffects } = w.nexus

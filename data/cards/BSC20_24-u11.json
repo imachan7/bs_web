@@ -94,6 +94,7 @@
     "cardId": "BSC22-098",
     "name": "燃えさかる戦場",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -159,6 +160,7 @@
     "cardId": "BSC22-099",
     "name": "百識の谷",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -229,6 +231,7 @@
     "cardId": "BSC22-100",
     "name": "ルビーの太陽",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -300,6 +303,7 @@
     "cardId": "BSC22-101",
     "name": "古龍の縄張り",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

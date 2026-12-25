@@ -1,4 +1,5 @@
 // GameState / PlayerState の状態生成・更新の土台
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
@@ -217,7 +218,7 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         trashCards: [],
         excludedCards: [],
         tegamoto: [],
-        field: { spirits: [], ultimates: [], nexuses: [], combinedBraves: [], magics: [] },
+        field: { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] },
         turnVirtualInstances: [],
         battleVirtualInstances: [],
         gameVirtualInstances: [],
@@ -370,9 +371,9 @@ function boardFingerprint(state: GameState): string {
         const p = state.players[pid]
         parts.push(
             `${p.deck.length},${p.hand.length},${p.trashCards.length},${p.tegamoto.length}`,
-            `${battlers(p).length},${p.field.nexuses.length}`,
+            `${battlers(p).length},${nexusInstances(p).length}`,
             `${p.life},${p.reserve},${p.trashCores},${p.deckSideCores}`,
-            [...battlers(p), ...p.field.nexuses].map((i) => `${i.instanceId}:${i.cores}`).join("|"),
+            [...battlers(p), ...nexusInstances(p)].map((i) => `${i.instanceId}:${i.cores}`).join("|"),
         )
     }
     parts.push(String(state.revealedCards?.cardIds.length ?? 0))
@@ -620,7 +621,7 @@ function instanceOwnerPid(state: GameState, instanceId: string | null | undefine
     if (instanceId === null || instanceId === undefined) return undefined
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = state.players[pid].field
-        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].some((x) => x.instanceId === instanceId)) return pid
+        if ([...f.spirits, ...f.ultimates, ...nexusInstances(state.players[pid]), ...f.combinedBraves, ...f.magics].some((x) => x.instanceId === instanceId)) return pid
     }
     return undefined
 }
@@ -1051,7 +1052,7 @@ export function findNexus(
     player: PlayerState,
     instanceId: string,
 ): CardInstance | undefined {
-    return player.field.nexuses.find((n) => n.instanceId === instanceId)
+    return nexusInstances(player).find((n) => n.instanceId === instanceId)
 }
 
 // pid のフィールド（スピリット/ネクサス/合体中ブレイヴ）にある instanceId の集合。
@@ -1060,7 +1061,7 @@ export function findNexus(
 // 発火対象から除くため）
 export function fieldInstanceIdsOf(state: GameState, pid: PlayerId): Set<string> {
     const p = state.players[pid]
-    return new Set([...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves, ...p.field.magics].map((s) => s.instanceId))
+    return new Set([...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves, ...p.field.magics].map((s) => s.instanceId))
 }
 
 // 両プレイヤーのスピリット（ネクサスは含まない）から instanceId を検索する。
@@ -1074,7 +1075,7 @@ export function findInstanceAnywhere(
         const hit =
             f.spirits.find((x) => x.instanceId === instanceId) ??
             f.ultimates.find((x) => x.instanceId === instanceId) ??
-            f.nexuses.find((x) => x.instanceId === instanceId) ??
+            nexusInstances(state.players[pid]).find((x) => x.instanceId === instanceId) ??
             f.combinedBraves.find((x) => x.instanceId === instanceId) ??
             f.magics.find((x) => x.instanceId === instanceId)
         if (hit) return hit
@@ -1195,6 +1196,7 @@ function fieldView(player: PlayerState, hideOwn: boolean): PlayerView["field"] {
         spirits: player.field.spirits.map((s) => forView(s, hideOwn)),
         ultimates: player.field.ultimates.map((s) => forView(s, hideOwn)),
         nexuses: player.field.nexuses.map((s) => forView(s, hideOwn)),
+        grandwalkers: player.field.grandwalkers.map((s) => forView(s, hideOwn)),
         combinedBraves: player.field.combinedBraves.map((s) => forView(s, hideOwn)),
         magics: player.field.magics.map((s) => forView(s, hideOwn)),
     }
@@ -1274,7 +1276,7 @@ function isPublicSourceCard(state: GameState, cardId: string): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const p = state.players[pid]
         const f = p.field
-        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics, ...p.turnVirtualInstances, ...p.battleVirtualInstances, ...p.gameVirtualInstances].some((i) => i.cardId === cardId)) return true
+        if ([...f.spirits, ...f.ultimates, ...nexusInstances(p), ...f.combinedBraves, ...f.magics, ...p.turnVirtualInstances, ...p.battleVirtualInstances, ...p.gameVirtualInstances].some((i) => i.cardId === cardId)) return true
         if (p.trashCards.includes(cardId) || p.tegamoto.includes(cardId) || p.excludedCards.includes(cardId)) return true
         if (burstRevealedOf(state, pid) && p.burst === cardId) return true
         if (state.magicIdsUsedThisTurn?.[pid]?.includes(cardId)) return true
@@ -1296,7 +1298,7 @@ function publicFieldInstanceId(state: GameState, instanceId: string | null | und
     if (!instanceId) return null
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = state.players[pid].field
-        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].some((i) => i.instanceId === instanceId)) return instanceId
+        if ([...f.spirits, ...f.ultimates, ...nexusInstances(state.players[pid]), ...f.combinedBraves, ...f.magics].some((i) => i.instanceId === instanceId)) return instanceId
     }
     return null
 }

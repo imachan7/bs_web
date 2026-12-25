@@ -180,6 +180,7 @@
     "cardId": "P16-03",
     "name": "春のお花見日和",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -459,6 +460,7 @@
     "cardId": "P16-06",
     "name": "夏はみんなで海水浴",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -1325,6 +1327,7 @@
     "cardId": "P16-10",
     "name": "秋は紅葉狩り",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -2233,6 +2236,7 @@
     "cardId": "P16-19",
     "name": "冬は雪山でスキー大会",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -2588,6 +2592,7 @@
     "cardId": "P16-23",
     "name": "涙の卒業式",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",

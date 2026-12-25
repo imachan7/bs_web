@@ -478,6 +478,7 @@
     "cardId": "BS31-089",
     "name": "No.22 サイレントヒル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -543,6 +544,7 @@
     "cardId": "BS31-090",
     "name": "吹き荒ぶ旋風",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

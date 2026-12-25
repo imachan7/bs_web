@@ -5602,6 +5602,7 @@
     "cardId": "BS38-060",
     "name": "No.5 オータムライスフィールド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -5703,6 +5704,7 @@
     "cardId": "BS38-061",
     "name": "No.45 パレスケープ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -5778,6 +5780,7 @@
     "cardId": "BS38-062",
     "name": "No.9 ホースチェスナットツリー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -5852,6 +5855,7 @@
     "cardId": "BS38-063",
     "name": "No.18 グッドラックウェル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -5925,6 +5929,7 @@
     "cardId": "BS38-064",
     "name": "No.39 ハイウィズダム",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5995,6 +6000,7 @@
     "cardId": "BS38-065",
     "name": "No.36 バーチャスアイランド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -7366,6 +7372,7 @@
     "cardId": "BS38-CP06",
     "name": "アバランシュ・バイソン-フォートレスモード-",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -9988,6 +9995,7 @@
     "cardId": "BS38-RV026",
     "name": "星の祭壇",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -10062,6 +10070,7 @@
     "cardId": "BS38-RV027",
     "name": "戴冠する活火山",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -10148,6 +10157,7 @@
     "cardId": "BS38-RV028",
     "name": "血塗られた魔具",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -10248,6 +10258,7 @@
     "cardId": "BS38-RV029",
     "name": "六分儀天文台",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -10336,6 +10347,7 @@
     "cardId": "BS38-RV030",
     "name": "八分儀の祠",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -10419,6 +10431,7 @@
     "cardId": "BS38-RV031",
     "name": "白き楯の長城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -10508,6 +10521,7 @@
     "cardId": "BS38-RV032",
     "name": "時刻む花時計",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -10600,6 +10614,7 @@
     "cardId": "BS38-RV033",
     "name": "星空の冠",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -10697,6 +10712,7 @@
     "cardId": "BS38-RV034",
     "name": "未完成の古代戦艦：竜骨",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -10773,6 +10789,7 @@
     "cardId": "BS38-RV035",
     "name": "未完成の古代戦艦：船尾",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

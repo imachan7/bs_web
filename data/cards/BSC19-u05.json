@@ -245,6 +245,7 @@
   "cardId": "BSC19-042",
   "name": "目覚めの時",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -313,6 +314,7 @@
   "cardId": "BSC19-043",
   "name": "インファント島",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],

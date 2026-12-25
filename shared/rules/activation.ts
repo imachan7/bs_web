@@ -1,4 +1,5 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { nexusInstances, nexusKindRules } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
@@ -132,9 +133,9 @@ export function payAssistCandidates(
     const used = player.payAssistUsedThisTurn ?? []
     // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
     const spiritsLocked = hasGlobalConstraint(board, "noExhaustByEffect")
-    for (const inst of [...player.field.spirits, ...player.field.nexuses]) {
+    for (const inst of [...player.field.spirits, ...nexusInstances(player)]) {
         const isNexus = player.field.nexuses.includes(inst)
-        if (inst.isRested || (spiritsLocked && !isNexus) || (!nexusExhaustable && isNexus)) continue
+        if (inst.isRested || (spiritsLocked && player.field.spirits.includes(inst)) || (!nexusExhaustable && isNexus)) continue
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "payAssistByExhaust") continue
@@ -182,7 +183,7 @@ export function magicPayAssistCandidates(
     const used = player.payAssistUsedThisTurn ?? []
     // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
     const spiritsLocked = hasGlobalConstraint(board, "noExhaustByEffect")
-    for (const inst of [...player.field.spirits, ...player.field.nexuses]) {
+    for (const inst of [...player.field.spirits, ...nexusInstances(player)]) {
         if (inst.isRested || (spiritsLocked && player.field.spirits.includes(inst))) continue
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
@@ -810,6 +811,7 @@ export function placedCoresForSummon(
     opts?: { braveTarget?: boolean | undefined; placeSoulCoreFromReserve?: boolean | undefined; cores?: number | undefined; levelCostBonus?: number | undefined; lv1Lock?: number | undefined },
 ): number {
     if (opts?.braveTarget === true) return 0
+    if (!nexusKindRules(cardData.cardId).coresMovable) return 0
     if (opts?.placeSoulCoreFromReserve === true && cardData.levels.some((l) => l.soulCoreRequired === true)) {
         return 1
     }

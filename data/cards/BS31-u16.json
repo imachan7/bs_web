@@ -457,6 +457,7 @@
   "cardId": "BS31-093",
   "name": "マヨイ家",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -532,6 +533,7 @@
   "cardId": "BS31-094",
   "name": "No.38 ラブプリンセス",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],

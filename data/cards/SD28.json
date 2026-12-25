@@ -881,6 +881,7 @@
   "cardId": "SD28-012",
   "name": "翡翠の剣刃探知機",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],

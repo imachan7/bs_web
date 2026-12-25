@@ -1,5 +1,7 @@
 // スピリット／ネクサスの除去。EffectModules.ts / triggers.ts と相互 import の関係にある（破壊は誘発を発火し、誘発は破壊を呼ぶ）。
 // CommonJS の循環 require で安全に動く（関数宣言はホイストされ、呼び出しは対戦処理中）。EffectModules.ts がここの export を再エクスポートしている
+import { takeNexusOffField } from "./nexusZone"
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { forgetBounceSource } from "./bounce"
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
@@ -21,7 +23,7 @@ import { askNextPickMany } from "./revivePickMany"
 import type { BurstDestroyedMember, CardInstance, CardType, Color, EffectAction, EventBurstCheck, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
-import { soulCoreOnInstance, moveSoulCore, soulCoreLeavesField, wouldDeplete } from "./soulCore"
+import { soulCoreOnInstance, moveSoulCore, wouldDeplete } from "./soulCore"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
@@ -1640,11 +1642,11 @@ export function destroyNexus(
     after?: { actorPid: PlayerId; action: EffectAction },
 ): boolean {
     const player = state.players[ownerPid]
-    const index = player.field.nexuses.findIndex(
+    const index = nexusInstances(player).findIndex(
         (n) => n.instanceId === instanceId,
     )
     if (index === -1) return false
-    const inst = player.field.nexuses[index]
+    const inst = nexusInstances(player)[index]
     if (!inst) return false
     const denial = destroyDenial(state, {
         ownerPid,
@@ -1812,7 +1814,7 @@ export function resumeDestroyNexusCommit(
     state: GameState,
     frame: Extract<ResumeFrame, { kind: "destroyNexusCommit" }>,
 ): void {
-    const inst = state.players[frame.pid].field.nexuses.find((n) => n.instanceId === frame.instanceId)
+    const inst = nexusInstances(state.players[frame.pid]).find((n) => n.instanceId === frame.instanceId)
     if (!inst || !isTrashWaiting(inst)) return
     finishNexusDestruction(state, frame.pid, inst, frame.byOpponentEffect, frame.after)
 }
@@ -1825,18 +1827,10 @@ export function commitPendingNexusDestruction(
     // 戻り値＝実際にトラッシュへ置いたか（reviveOnDestroy で待機が解除済みのときは false）
     if (!isTrashWaiting(inst)) return false
     const player = state.players[ownerPid]
-    const index = player.field.nexuses.findIndex((n) => n.instanceId === inst.instanceId)
-    if (index === -1) {
-        delete inst.waiting
-        return false
-    }
-    player.field.nexuses.splice(index, 1)
-    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069。トラッシュでは下のカードが先）
-    player.trashCards.push(inst.cardId)
-    // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
-    soulCoreLeavesField(player, inst)
-    player.reserve += inst.cores
+    const left = takeNexusOffField(state, ownerPid, inst.instanceId)
     delete inst.waiting
+    if (left === undefined) return false
+    player.trashCards.push(inst.cardId)
     return true
 }
 
@@ -1850,17 +1844,8 @@ export function returnNexusToHand(
     instanceId: string,
 ): void {
     const player = state.players[ownerPid]
-    const index = player.field.nexuses.findIndex(
-        (n) => n.instanceId === instanceId,
-    )
-    if (index === -1) return
-    const inst = player.field.nexuses[index]
+    const inst = takeNexusOffField(state, ownerPid, instanceId)
     if (!inst) return
-    player.field.nexuses.splice(index, 1)
-    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
-    // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
-    soulCoreLeavesField(player, inst)
-    player.reserve += inst.cores
     player.hand.push(inst.cardId)
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は手札に戻った。`)
     emitEvent(state, { type: "returnToHand", pid: ownerPid, cardName: getCard(inst.cardId).name, instanceId: inst.instanceId })
@@ -1874,17 +1859,8 @@ export function returnNexusToDeckBottom(
     instanceId: string,
 ): void {
     const player = state.players[ownerPid]
-    const index = player.field.nexuses.findIndex(
-        (n) => n.instanceId === instanceId,
-    )
-    if (index === -1) return
-    const inst = player.field.nexuses[index]
+    const inst = takeNexusOffField(state, ownerPid, instanceId)
     if (!inst) return
-    player.field.nexuses.splice(index, 1)
-    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
-    // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
-    soulCoreLeavesField(player, inst)
-    player.reserve += inst.cores
     player.deck.push(inst.cardId)
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの下に戻った。`)
 }
@@ -1896,17 +1872,8 @@ export function returnNexusToDeckTop(
     instanceId: string,
 ): void {
     const player = state.players[ownerPid]
-    const index = player.field.nexuses.findIndex(
-        (n) => n.instanceId === instanceId,
-    )
-    if (index === -1) return
-    const inst = player.field.nexuses[index]
+    const inst = takeNexusOffField(state, ownerPid, instanceId)
     if (!inst) return
-    player.field.nexuses.splice(index, 1)
-    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
-    // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
-    soulCoreLeavesField(player, inst)
-    player.reserve += inst.cores
     player.deck.unshift(inst.cardId)
     onDeckInsertAt(player, 0, 1)
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの上に戻った。`)

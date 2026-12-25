@@ -1,4 +1,5 @@
 // カードにホバーしたときの効果ツールチップ
+import { SYMBOL_LABELS } from "../../../data/constants"
 import { effectLineSegments, effectSegmentHtml, isEffectBadgeOnlyLine } from "../effectText"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
 import { hoverArt } from "../cardArt"
@@ -220,7 +221,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             m.reduction.forEach(r => {
                 const icon = document.createElement("span")
                 icon.className = `sym-icon bg-${r}`
-                icon.dataset.colorLabel = r === "ultimate" ? "極" : COLOR_SYMBOLS[r] || ""
+                icon.dataset.colorLabel = r === "ultimate" || r === "god" ? SYMBOL_LABELS[r] : COLOR_SYMBOLS[r] || ""
                 redEl.appendChild(icon)
             })
         }
@@ -235,7 +236,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             m.symbol.forEach(symColor => {
                 const icon = document.createElement("span")
                 icon.className = `sym-icon bg-${symColor}`
-                if (symColor === "ultimate") icon.dataset.colorLabel = "極"
+                if (symColor === "ultimate" || symColor === "god") icon.dataset.colorLabel = SYMBOL_LABELS[symColor]
                 symbolEl.appendChild(icon)
             })
         } else {

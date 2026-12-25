@@ -437,6 +437,7 @@
   "cardId": "BS33-060",
   "name": "No.43 ベアーブック",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],

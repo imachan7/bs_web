@@ -1,4 +1,5 @@
 // 盤面の付与効果を考慮したキーワード・系統の判定（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage, noteKeyword } from "../coverage"
 
@@ -656,7 +657,7 @@ function familyGrantConditionMet(
         // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
         // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
         const { color, count } = cond.ownColorTotalAtLeast
-        const onField = [...player.field.spirits, ...player.field.nexuses]
+        const onField = [...player.field.spirits, ...referencedNexuses(player)]
         return onField.filter((s) => instHasColor(s, color)).length >= count
     } else if ("ownSpiritMatches" in cond) {
         const condFilter = cond.ownSpiritMatches

@@ -3265,6 +3265,7 @@
   "cardId": "BS05-055",
   "name": "紅蓮の虚空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -3334,6 +3335,7 @@
   "cardId": "BS05-056",
   "name": "最古龍の顎",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -3410,6 +3412,7 @@
   "cardId": "BS05-057",
   "name": "藍紫の虚空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -3487,6 +3490,7 @@
   "cardId": "BS05-058",
   "name": "打ち棄てられた処刑場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -3561,6 +3565,7 @@
   "cardId": "BS05-059",
   "name": "緑眼の虚空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -3627,6 +3632,7 @@
   "cardId": "BS05-060",
   "name": "茨の決戦地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -3690,6 +3696,7 @@
   "cardId": "BS05-061",
   "name": "白夜の虚空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -3753,6 +3760,7 @@
   "cardId": "BS05-062",
   "name": "永久氷殿",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -3822,6 +3830,7 @@
   "cardId": "BS05-063",
   "name": "黄道の虚空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -3891,6 +3900,7 @@
   "cardId": "BS05-064",
   "name": "ペンタン帝国",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -3968,6 +3978,7 @@
   "cardId": "BS05-065",
   "name": "青嵐の虚空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -4029,6 +4040,7 @@
   "cardId": "BS05-066",
   "name": "天焦がす大聖火",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

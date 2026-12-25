@@ -258,6 +258,7 @@
     "cardId": "BS33-064",
     "name": "No.12 サウザンドリーフ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -334,6 +335,7 @@
     "cardId": "BS33-065",
     "name": "手裏剣大地",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

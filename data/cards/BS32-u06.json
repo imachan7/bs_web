@@ -263,6 +263,7 @@
     "cardId": "BS32-065",
     "name": "No.25 グロウセレブレーション",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

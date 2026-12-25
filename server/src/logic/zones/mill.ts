@@ -1,4 +1,5 @@
 // デッキ破棄（mill）の上限とデッキ破棄の実行
+import { placeNexusOnField } from "../nexusZone"
 import { placeDenial } from "../summonGate"
 import { takeFromTrash } from "./trash"
 import { onDeckRemoveTop } from "./deckFaceUp"
@@ -681,7 +682,7 @@ export function resolveMilledFromDeck(
             const name = getCard(cardId).name
             if (effect.then === "deployThisNexusFree") {
                 const inst = createInstance(cardId, state.turn, 0)
-                player.field.nexuses.push(inst)
+                placeNexusOnField(player, inst)
                 log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに配置された。`)
                 fireNexusDeployed(state, pid, inst)
             } else {

@@ -754,6 +754,7 @@
   "cardId": "BS29-066",
   "name": "大地穿つ石剣",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],

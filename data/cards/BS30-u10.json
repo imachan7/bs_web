@@ -413,6 +413,7 @@
   "cardId": "BS30-067",
   "name": "双蛇の剣刃探知機",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],

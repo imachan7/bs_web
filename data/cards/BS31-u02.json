@@ -472,6 +472,7 @@
   "cardId": "BS31-085",
   "name": "尖岩渓谷の大地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -554,6 +555,7 @@
   "cardId": "BS31-086",
   "name": "No.17 ストーンリバー",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],

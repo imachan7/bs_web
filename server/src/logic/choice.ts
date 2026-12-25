@@ -1,4 +1,5 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { setBattler } from "./battler"
 import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreMoveTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
@@ -123,7 +124,7 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
         if (inst) setKyoshuUsed(state, inst, decline.kyoshu.keyword ?? "kyoshu", decline.kyoshu.used)
     }
     if (decline.assistNexusInstanceId) {
-        const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === decline.assistNexusInstanceId)
+        const nexus = nexusInstances(state.players[pid]).find((n) => n.instanceId === decline.assistNexusInstanceId)
         if (nexus) nexus.isRested = false
     }
     if (decline.restoreSummonEffectInstanceId) {

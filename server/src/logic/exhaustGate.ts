@@ -5,6 +5,7 @@
 //
 // 盤面のみで完結する判定（spiritExhaustDenial・exhaustBoardResistance・型）は shared/rules/exhaustGate.ts に置き、
 // 画面・サーバーで同じものを使う。ここではネクサス固有の判定（canExhaustNexus・バースト）だけを足す
+import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "../../../shared/rules/resistance"
 import {
     exhaustBoardResistance,
@@ -43,5 +44,6 @@ export function exhaustDenial(state: GameState, a: ExhaustAttempt): string | nul
         }
         return canExhaustNexus(state, a.ownerPid) ? null : "相手のネクサスは疲労させられない"
     }
+    if (!nexusKindRules(a.target.cardId).takesNexusEffects) return null // ネクサスを守る効果も受けない。スピリットの判定にも落とさない
     return spiritExhaustDenial(state, a.ownerPid, a.target, a.cause)
 }

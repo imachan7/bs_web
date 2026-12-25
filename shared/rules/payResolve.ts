@@ -4,6 +4,7 @@
 // Board で読めない形（記録を読む軸・相手の手札内容・デッキ内容・バースト中身など）は
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
+import { nexusInstances } from "./grandwalker"
 import type {
     CardData,
     CardInstance,
@@ -736,7 +737,7 @@ function placeCoresPoolCandidatesShared(
 function gatherPayableShared(board: Board, owner: PlayerId, self: CardInstance | null, action: PlaceCoresGatherAction): boolean {
     const player = board.players[owner]
     if (action.to === "self") {
-        if (!self || ![...battlers(player), ...player.field.nexuses].some((s) => s.instanceId === self.instanceId)) return false
+        if (!self || ![...battlers(player), ...nexusInstances(player)].some((s) => s.instanceId === self.instanceId)) return false
     } else if (action.to !== "life" && action.to !== "reserve" && action.to !== "trash") return false
     if (typeof action.count !== "number") return true
     const destSelfId = action.to === "self" ? self?.instanceId : undefined
@@ -935,7 +936,7 @@ export function moveSoulCoreAllowedShared(
 
 function findOwnInstance(board: Board, pid: PlayerId, instanceId: string): CardInstance | undefined {
     const p = board.players[pid]
-    return [...battlers(p), ...p.field.nexuses, ...p.field.combinedBraves].find((s) => s.instanceId === instanceId)
+    return [...battlers(p), ...nexusInstances(p), ...p.field.combinedBraves].find((s) => s.instanceId === instanceId)
 }
 
 export function moveSoulCoreSourceInstanceShared(
@@ -1018,7 +1019,7 @@ export function effectCostDiscountNexusShared(
 ): { nexus: CardInstance; amount: number } | null {
     if (sourceCardId === undefined || !canExhaustNexus(board, owner)) return null
     const teams = card(sourceCardId).team ?? []
-    for (const nexus of board.players[owner].field.nexuses) {
+    for (const nexus of nexusInstances(board.players[owner])) {
         if (nexus.isRested) continue
         const level = currentLevel(nexus).level
         for (const e of card(nexus.cardId).effects) {
@@ -1178,7 +1179,7 @@ export function canPayResolveShared(
         case "destroy": {
             if (action.budget) return false
             if (action.target === "self") {
-                return self !== null && [...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)
+                return self !== null && [...battlers(board.players[owner]), ...nexusInstances(board.players[owner])].some((s) => s.instanceId === self.instanceId)
             }
             if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(board, owner, action, srcType, ctx) >= (action.count ?? 1)
             return action.count === "any" || destroyCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (action.count ?? 1)
@@ -1316,7 +1317,7 @@ export function canPayResolveShared(
             if (action.to === "spirit" || action.to === "nexus") {
                 if (action.target === "self") {
                     if (!self) return false
-                    if (![...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)) return false
+                    if (![...battlers(board.players[owner]), ...nexusInstances(board.players[owner])].some((s) => s.instanceId === self.instanceId)) return false
                 } else {
                     const candidates = placeCoresPoolCandidatesShared(board, owner, self, action)
                     if (candidates === SELF_REQUIRED || candidates.length < (action.target === "all" ? 1 : (action.targets ?? 1))) return false

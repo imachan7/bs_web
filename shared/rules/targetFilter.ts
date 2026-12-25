@@ -1,4 +1,5 @@
 // 対象選択の絞り込み（TargetFilter）（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { nexusInstances } from "./grandwalker"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
 import type {
@@ -355,7 +356,7 @@ function resolveBpBound(board: Board, bound: number | "selfBp", selfInstanceId: 
 function findOnBoardWithPid(board: Board, instanceId: string): { pid: PlayerId; inst: CardInstance } | undefined {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = board.players[pid].field
-        const inst = [...f.spirits, ...f.nexuses, ...f.combinedBraves, ...f.ultimates].find((x) => x.instanceId === instanceId)
+        const inst = [...f.spirits, ...nexusInstances(board.players[pid]), ...f.combinedBraves, ...f.ultimates].find((x) => x.instanceId === instanceId)
         if (inst) return { pid, inst }
     }
     return undefined
@@ -364,7 +365,7 @@ function findOnBoardWithPid(board: Board, instanceId: string): { pid: PlayerId; 
 function findOnBoardWithOwner(board: Board, instanceId: string): { pid: PlayerId; inst: CardInstance } | undefined {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = board.players[pid].field
-        const hit = [...f.spirits, ...f.nexuses, ...f.combinedBraves].find((x) => x.instanceId === instanceId)
+        const hit = [...f.spirits, ...nexusInstances(board.players[pid]), ...f.combinedBraves].find((x) => x.instanceId === instanceId)
         if (hit) return { pid, inst: hit }
     }
     return undefined

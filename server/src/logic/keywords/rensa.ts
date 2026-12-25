@@ -3,7 +3,7 @@ import type { CardInstance, Color, EffectAction, GameState, PlayerId, SymbolMark
 import { countSymbols } from "../../../../shared/rules/symbols"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 
-const RENSA_SYMBOLS: readonly SymbolMark[] = ["red", "purple", "green", "white", "yellow", "blue", "ultimate"]
+const RENSA_SYMBOLS: readonly SymbolMark[] = ["red", "purple", "green", "white", "yellow", "blue", "ultimate", "god"]
 
 // Q6267：2段以上の【連鎖】の開始時点の自分の各色・究極シンボル数を控え、配下の if（rensa:true）へ引数で運ぶ。
 // 1段目の解決中に増減したシンボルを2段目以降の条件判定に含めない

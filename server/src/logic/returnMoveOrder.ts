@@ -1,12 +1,12 @@
 // ネクサスの戻す待機状態と、待機時誘発の解決後に戻される側が順番を決める選択（Q29480・BS32-029-2）。
 // removal.ts の行数上限を避けるため、待機ネクサスと誘発後の順番選択をここに分離する
+import { takeNexusOffField } from "./nexusZone"
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameState, PendingChoice, PlayerId } from "../type"
 import { getCard, log, suspend } from "./GameState"
 import { emitEvent } from "./EffectModules"
 import { bounceDenial } from "./bounceGate"
 import { recordLeftCost } from "./record"
-import { soulCoreLeavesField } from "./soulCore"
-import { trashUnderCards } from "./zones/underCards"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { battlers, instBaseCost } from "../../../shared/rules"
 
@@ -20,7 +20,7 @@ export function markNexusBounce(
     opts?: { orderAfterTriggers?: true; orderChooser?: PlayerId },
 ): boolean {
     const player = state.players[ownerPid]
-    if (!player.field.nexuses.some((n) => n.instanceId === inst.instanceId)) return false
+    if (!nexusInstances(player).some((n) => n.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
     const denied = bounceDenial(state, ownerPid, inst, to)
     if (denied) {
@@ -51,7 +51,7 @@ export function suspendReturnMoveOrderIfNeeded(state: GameState, event: string, 
     const needOrder: { pid: PlayerId; inst: CardInstance; chooser: PlayerId }[] = []
     for (const pid of PIDS) {
         const player = state.players[pid]
-        for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        for (const inst of [...battlers(player), ...nexusInstances(player)]) {
             const w = inst.waiting
             if (w?.kind !== "return" || w.event !== event || w.orderAfterTriggers !== true || decided.has(inst.instanceId)) continue
             needOrder.push({ pid, inst, chooser: w.orderChooser ?? pid })
@@ -114,13 +114,8 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
     const sourceName = sourceNames.get(inst.instanceId)
     sourceNames.delete(inst.instanceId)
     const player = state.players[pid]
-    const index = player.field.nexuses.findIndex((n) => n.instanceId === inst.instanceId)
-    if (index === -1) return true
-    player.field.nexuses.splice(index, 1)
+    if (!takeNexusOffField(state, pid, inst.instanceId)) return true
     delete inst.waiting
-    trashUnderCards(state, pid, inst)
-    soulCoreLeavesField(player, inst)
-    player.reserve += inst.cores
     const name = getCard(inst.cardId).name
     const prefix = sourceName !== undefined ? `${sourceName}：` : ""
     if (to === "hand") {

@@ -1,9 +1,10 @@
 // キーワード効果・誘発効果ハンドラの集約と実行
 // キーワードごとの処理は keywords/（【バースト】は keywords/burst.ts）、デッキ破棄は zones/mill.ts、疲労・回復は state/exhaust.ts、
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
+import { takeNexusOffField } from "./nexusZone"
+import { nexusInstances, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { payAutoPlan } from "./payCost"
-import { trashUnderCards } from "./zones/underCards"
 import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
 import { coreRemovalAllowed } from "./coreGate"
@@ -44,7 +45,7 @@ import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
 import { coresGainedFromVoidHandItems, presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./handFreeSummon"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
-import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
+import { wouldDeplete, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
 import { matchesPick } from "./actions/revealAction"
@@ -594,19 +595,15 @@ export function tryLifeDamageMillGuard(
 export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean {
     const player = state.players[pid]
     for (const source of effectSources(state, pid)) {
-        const index = player.field.nexuses.findIndex((n) => n.instanceId === source.instanceId)
-        if (index === -1) continue
+        if (!nexusInstances(player).some((n) => n.instanceId === source.instanceId)) continue
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "ownLifeFloor") continue
             if (!effect.constraint.costSelfToTrash) continue
             if (!entryActive(state, pid, source, effect, level)) continue
-            player.field.nexuses.splice(index, 1)
-            trashUnderCards(state, pid, source) // 下のカードは場を離れるとき破棄（BS25-069。トラッシュでは下のカードが先）
+            takeNexusOffField(state, pid, source.instanceId)
             player.trashCards.push(source.cardId)
-            soulCoreLeavesField(player, source) // 案B-inside: 先に[ソウルコア]退避
-            player.reserve += source.cores
             player.life = effect.constraint.floor
             log(
                 state,
@@ -700,7 +697,7 @@ export function hasLifeDamageNegate(
     if (!attacker) return false
     const attackerBp = effectiveBp(state, attackerPid, attacker)
     const player = state.players[defenderPid]
-    const sources = [...battlers(player), ...player.field.nexuses]
+    const sources = [...battlers(player), ...nexusInstances(player)]
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -748,7 +745,7 @@ export function drawStepBonusFor(state: GameState, pid: PlayerId): number {
     const player = state.players[pid]
     const counted = new Set<string>()
     let bonus = 0
-    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+    for (const inst of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "drawStepBonus" || !entryActive(state, pid, inst, effect, level)) continue
@@ -809,7 +806,7 @@ function coreStepBonusConditionMet(
 // ownFieldHasNames 指定時は、指定カード名すべてが持ち主のスピリットにそろっているときのみ。PhaseManager から呼ぶ
 export function coreStepBonusFor(state: GameState, pid: PlayerId): number {
     const player = state.players[pid]
-    const sources = [...battlers(player), ...player.field.nexuses]
+    const sources = [...battlers(player), ...nexusInstances(player)]
     const counted = new Set<string>()
     let bonus = 0
     for (const inst of sources) {
@@ -836,7 +833,7 @@ export function coreStepBonusFor(state: GameState, pid: PlayerId): number {
 // 満たせば自動で置く簡略化（ライフを増やすことを拒む場面はこの弾に無い）。PhaseManager から呼ぶ
 export function coreStepToLifeActive(state: GameState, pid: PlayerId): boolean {
     const player = state.players[pid]
-    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+    for (const inst of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "coreStepBonus" || !effect.toLife) continue
@@ -1191,7 +1188,7 @@ export function countEffectCounter(
             return n + (f ? effectiveBp(state, f.pid, f.inst) : 0)
         }, 0)
     }
-    if (counter === "bothNexusColors") return new Set([...state.players.p1.field.nexuses, ...state.players.p2.field.nexuses].flatMap(instColors)).size
+    if (counter === "bothNexusColors") return new Set([...referencedNexuses(state.players.p1), ...referencedNexuses(state.players.p2)].flatMap(instColors)).size
     // 場から離れたカードは離れたときのコスト（増減込み。2026-10-08 ユーザー確認）
     if (counter === "lastCost") return lastMovedOf(state).reduce((n, id) => n + (lastLeftCostOf(state, id) ?? getCard(id).cost), 0)
     // F24（BS31-113）：種別で絞った lastCost。スピリット状態のブレイヴはスピリット、ネクサス・マジックはどちらにも入らない
@@ -1317,7 +1314,7 @@ export function countEffectCounter(
     if ("ownFieldCards" in counter) {
         const filter = counter.ownFieldCards as unknown as ResolvedTargetFilter
         const f = state.players[owner].field
-        return [...f.spirits, ...f.nexuses].filter((x) => matchesTarget(state, owner, x, filter, self?.instanceId)).length
+        return [...f.spirits, ...referencedNexuses(state.players[owner])].filter((x) => matchesTarget(state, owner, x, filter, self?.instanceId)).length
     }
     if ("ownFieldCostTotal" in counter) {
         const filter = counter.ownFieldCostTotal as unknown as ResolvedTargetFilter
@@ -1424,7 +1421,7 @@ export function countEffectCounter(
 // opts.paidInstanceId＝cost 持ちのエントリで、この個体の疲労を払ったときのみ2にする（払わなければ効かない）
 export function drawDoubleMultiplier(state: GameState, owner: PlayerId, opts?: { srcType?: CardType; paidInstanceId?: string }): number {
     const player = state.players[owner]
-    const sources = [...battlers(player), ...player.field.nexuses]
+    const sources = [...battlers(player), ...nexusInstances(player)]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -1475,7 +1472,7 @@ export function drawEffectBonusFor(
 // 非対話は自動で払う（coreFloorByPay と同じ）。疲労済み・待機状態なら払えない
 export function drawDoubleCostSource(state: GameState, owner: PlayerId, srcType?: CardType): CardInstance | null {
     const player = state.players[owner]
-    for (const source of player.field.nexuses) {
+    for (const source of nexusInstances(player)) {
         if (source.isRested || isWaiting(source)) continue
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -1510,7 +1507,7 @@ type CorePlaces = Record<PlayerId, { reserve: number; life: number; byInstance: 
 function hasCorePlacedWatcher(state: GameState): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
-        for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        for (const inst of [...battlers(player), ...nexusInstances(player)]) {
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind === "fieldEvent" && (effect.event === "opponentCorePlaced" || effect.event === "coresGainedFromVoid" || effect.event === "lifeCorePlaced")) return true
             }

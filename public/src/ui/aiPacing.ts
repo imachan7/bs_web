@@ -1,4 +1,5 @@
 // AI 対戦時の状態キュー・表示ペーシング・行動ハイライト（Worker AI / サーバーフォールバック AI 共通）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { GameEvent, GameView, PlayerId } from "../../../server/src/type"
 import { isVfxQueueBusy, onVfxQueueIdle, stopVfxQueue } from "./battleVfx"
 
@@ -77,7 +78,7 @@ function fieldInstanceIds(view: GameView, pid: PlayerId): Set<string> {
     const f = view.players[pid].field
     const ids = new Set<string>()
     for (const s of f.spirits) ids.add(s.instanceId)
-    for (const n of f.nexuses) ids.add(n.instanceId)
+    for (const n of nexusInstances(view.players[pid])) ids.add(n.instanceId)
     return ids
 }
 

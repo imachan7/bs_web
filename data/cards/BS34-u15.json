@@ -3,6 +3,7 @@
     "cardId": "BS34-066",
     "name": "No.40 グッドラックヒル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

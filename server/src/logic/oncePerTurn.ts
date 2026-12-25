@@ -1,6 +1,7 @@
 // 「ターンに1回」の記録。誘発・ステップ・起動・マジック無効・マジックで共有する。
 // 「ターンに1回、Aする。」は個体ごと（既定）、「Aする。この効果はターンに1回しか使えない。」は
 // プレイヤーごと・カード名ごと（onceScope:"name"。2026-10-01 ユーザー提供のルール）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { getCard } from "./GameState"
 
@@ -24,9 +25,9 @@ export function markOnceNameUsed(state: GameState, pid: PlayerId, cardId: string
 export function ownerPidOfInstance(state: GameState, inst: CardInstance): PlayerId | undefined {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = state.players[pid].field
-        if (f.spirits.includes(inst) || f.ultimates.includes(inst) || f.nexuses.includes(inst) || f.combinedBraves.includes(inst)) return pid
+        if (f.spirits.includes(inst) || f.ultimates.includes(inst) || nexusInstances(state.players[pid]).includes(inst) || f.combinedBraves.includes(inst)) return pid
         const id = inst.instanceId
-        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves].some((x) => x.instanceId === id)) return pid
+        if ([...f.spirits, ...f.ultimates, ...nexusInstances(state.players[pid]), ...f.combinedBraves].some((x) => x.instanceId === id)) return pid
     }
     return undefined
 }

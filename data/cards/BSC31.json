@@ -5027,6 +5027,7 @@
     "cardId": "BSC31-051",
     "name": "真夏の学園 ～南国プライベートビーチ～",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5122,6 +5123,7 @@
     "cardId": "BSC31-052",
     "name": "美しきダイビングスポット",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5198,6 +5200,7 @@
     "cardId": "BSC31-053",
     "name": "ビーチでBBQ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5289,6 +5292,7 @@
     "cardId": "BSC31-054",
     "name": "二つの水上コテージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

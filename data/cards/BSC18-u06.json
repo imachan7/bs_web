@@ -161,6 +161,7 @@
     "cardId": "BSC18-038",
     "name": "ウェルカム トゥ ペンタンランド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

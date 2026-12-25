@@ -227,6 +227,7 @@
     "cardId": "BSC23-045",
     "name": "戦国フェス メインステージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -314,6 +315,7 @@
     "cardId": "BSC23-046",
     "name": "熱響のアブソリューツステージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -403,6 +405,7 @@
     "cardId": "BSC23-047",
     "name": "夢幻のシャイニーハーツステージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

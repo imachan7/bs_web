@@ -14,6 +14,9 @@ const TEXT_KEYWORDS = {
     doubleHit: { label: "ダブルヒット", text: /【ダブルヒット/ },
     kagemusha: { label: "影武者", text: /【影武者[：】]/ },
     kourin: { label: "煌臨", text: /《煌臨：/ },
+    oracle: { label: "神託", text: /《神託》〔/ },
+    godSkill: { label: "神技", text: /【神技：/ },
+    godDomain: { label: "神域", text: /^【神域】$/m },
 } as const
 type TextKeyword = keyof typeof TEXT_KEYWORDS
 export const UTRIGGER_KEYWORD = "uTrigger" as const

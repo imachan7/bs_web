@@ -207,6 +207,7 @@
   "cardId": "BSC16-033",
   "name": "ディーバの休日",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -285,6 +286,7 @@
   "cardId": "BSC16-034",
   "name": "ディーバステージ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -368,6 +370,7 @@
   "cardId": "BSC16-035",
   "name": "ファン感謝祭",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],

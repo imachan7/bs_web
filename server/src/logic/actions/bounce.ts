@@ -1,4 +1,5 @@
 // バウンス（手札・デッキ上へ戻す）アクションのハンドラと候補数の判定
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
@@ -1402,7 +1403,7 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         // 破壊待機状態を解いてから抜けるので、あとで commitPendingDestruction がトラッシュへ送ることはない
         if (isTrashWaiting(self)) {
             if (blocked("field")) return
-            if (player.field.nexuses.includes(self)) {
+            if (nexusInstances(player).includes(self)) {
                 delete self.waiting
                 returnNexusToHand(state, owner, self.instanceId)
                 return

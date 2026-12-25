@@ -8,6 +8,7 @@
 //   2. 同じ盤面で同じ手を打ちすぎない（#1949。断ると元の選択に戻る形など、
 //      弾かれはしないが盤面が進まない手を選び続けるのを防ぐ）
 //   3. 1回の起動で打てる手数に上限を置く（超えたら AI を降参させて対戦を終わらせる）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../type"
 import { handleAction } from "../logic/GameEngine"
 import { decideAiAction, moveKey, type AiMove } from "./index"
@@ -84,7 +85,7 @@ function instanceKey(inst: CardInstance): string {
 }
 
 function playerKey(p: PlayerState): string {
-    const field = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves, ...p.field.magics]
+    const field = [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves, ...p.field.magics]
     return [
         p.life,
         p.reserve,

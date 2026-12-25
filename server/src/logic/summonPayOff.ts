@@ -1,4 +1,5 @@
 // 召喚コストの肩代わり（kind:"summonPayOff"）の実行部（GameEngine.ts から分離）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { GameState, PlayerId } from "../type"
 import { noteCoverage } from "../../../shared/coverage"
 import { summonPayOffOptions, type SummonPayOffOption } from "../../../shared/summonPayOff"
@@ -26,7 +27,7 @@ export function validateSummonPayOff(
 // 破壊は召喚コストの支払いの一部（コスト計算は支払い前の盤面で済んでいる）。コアは通常の破壊どおりリザーブへ戻る
 export function payOffDestroy(state: GameState, pid: PlayerId, option: SummonPayOffOption): void {
     const player = state.players[pid]
-    const host = battlers(player).find((b) => b.instanceId === option.sourceInstanceId) ?? player.field.nexuses.find((n) => n.instanceId === option.sourceInstanceId)
+    const host = battlers(player).find((b) => b.instanceId === option.sourceInstanceId) ?? nexusInstances(player).find((n) => n.instanceId === option.sourceInstanceId)
     if (host === undefined) return
     noteCoverage(getCard(host.cardId).effects.find((e) => e.kind === "summonPayOff"), "summonPayOff")
     if (option.payBy === "exhaust") {

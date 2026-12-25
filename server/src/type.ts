@@ -6,7 +6,7 @@ export * from "./types/choice"
 // re-export は利用側に届くが、このファイル自身のスコープには入らないので明示的に読む
 import type { EffectDef } from "./types/effectDef"
 import type { MonthDay } from "../../shared/rules/dateRange"
-import type { EffectAction, IfCond } from "./types/effectAction"
+import type { CardPick, EffectAction, IfCond } from "./types/effectAction"
 import type { PendingChoice } from "./types/choice"
 import { TargetFilter } from "./types/targetFilter"
 import { CardInstance, KourinThisTurnRecord, SummonThisTurnRecord } from "./types/cardInstance"
@@ -49,8 +49,9 @@ export type Phase =
     | "end"
 
 export type Color = "red" | "purple" | "green" | "white" | "yellow" | "blue"
-// 極（アルティメット）は色ではない。色を見る所は onlyColors（shared/rules/symbols.ts）で除く
-export type SymbolMark = Color | "ultimate"
+// 極（アルティメット）と神（創界神ネクサス）は色ではない。色を見る所は onlyColors（shared/rules/symbols.ts）で除く
+export type ColorlessMark = "ultimate" | "god"
+export type SymbolMark = Color | ColorlessMark
 // ブレイヴは「カードタイプ」。単体で場に出すとスピリットとして扱われ、
 // 合体すると合体元と合わせて**1体のスピリット**になる（docs/design/BRAVE.md §1.1）
 export type CardType = "spirit" | "nexus" | "magic" | "brave" | "ultimate"
@@ -324,7 +325,37 @@ interface NotBrave {
     braveSlots?: never
     braveConditionText?: never
 }
-export type CardData = CardBase & (NormalBrave | ImajinBrave | NotBrave)
+
+// ネクサスの種類。種類が共通して持つ決まりは shared/rules/grandwalker.ts の表に置き、カードの effects には書かない
+// （共通の文が印刷されていない創界神ネクサスも、無効にされた創界神ネクサスも同じ決まり。Q599・Q632）。系統「創界神」からは決めない
+export type NexusKind = "normal" | "grandwalker"
+
+interface NexusBase {
+    type: "nexus"
+}
+interface NormalNexus extends NexusBase {
+    nexusKind: "normal"
+    oracle?: never
+    coreLimit?: never
+}
+interface Grandwalker extends NexusBase {
+    nexusKind: "grandwalker"
+    oracle: Oracle
+    coreLimit: number | null // 「このネクサスに置けるコアは最大6個」。効果を無効にされても消えない（Q22925）。制限が無ければ null
+}
+interface NotNexus {
+    type: Exclude<CardType, "nexus">
+    nexusKind?: never
+    oracle?: never
+    coreLimit?: never
+}
+// 《神託》の条件
+export interface Oracle {
+    targets: CardPick[] // 〔…〕を1つずつ。どれか1つに合えばよい。種類を書かないときはスピリットだけ（Q613）
+    // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
+    limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy")[] } | null
+}
+export type CardData = CardBase & (NormalBrave | ImajinBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
 
 // ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 // （案A-outside・2026-10-05 ユーザー確定）。通常のコア操作では絶対に動かず、
@@ -504,6 +535,7 @@ export interface PlayerView {
         spirits: CardInstance[]
         ultimates: CardInstance[]
         nexuses: CardInstance[]
+        grandwalkers: CardInstance[]
         combinedBraves: CardInstance[] // 公開情報のため自分/相手とも常に配信する（合体表示に要る）
         magics: CardInstance[] // 場に残るマジック（BS19-099 等）。公開情報のため両者に配信する
     }

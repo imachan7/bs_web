@@ -394,6 +394,7 @@
     "cardId": "SD36-005",
     "name": "邪神域",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

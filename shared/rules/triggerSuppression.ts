@@ -1,4 +1,5 @@
 // 「『〜時』効果は発揮されない」の判定。誘発（triggers.ts）と、見出しつきの常時効果（bp.ts の heading）が同じ照合を使う
+import { nexusInstances } from "./grandwalker"
 import { noteCoverage } from "../coverage"
 import type { CardInstance, PlayerId, TriggerEvent } from "../../server/src/type"
 import type { Board } from "../board"
@@ -23,7 +24,7 @@ export function isTriggerSuppressed(board: Board, ownerPid: PlayerId, event: Tri
     if (timedContentsFor(board, ownerPid).some((c) => c.type === "suppressTrigger" && c.trigger === event)) return true
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         const player = board.players[sourcePid]
-        for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        for (const inst of [...battlers(player), ...nexusInstances(player)]) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "triggerSuppression") continue

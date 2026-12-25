@@ -5467,6 +5467,7 @@
   "cardId": "BS28-066",
   "name": "煌炎の神剣",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5525,6 +5526,7 @@
   "cardId": "BS28-067",
   "name": "失われし楽園",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -5598,6 +5600,7 @@
   "cardId": "BS28-068",
   "name": "そびえる甲天城",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5697,6 +5700,7 @@
   "cardId": "BS28-069",
   "name": "ジグザール鋼鉄草原",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5871,6 +5875,7 @@
   "symbol": [
    "yellow"
   ],
+  "nexusKind": "normal",
   "type": "nexus"
  },
  {
@@ -5936,6 +5941,7 @@
    "blue",
    "blue"
   ],
+  "nexusKind": "normal",
   "type": "nexus"
  },
  {

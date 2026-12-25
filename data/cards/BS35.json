@@ -6251,6 +6251,7 @@
     "cardId": "BS35-073",
     "name": "No.7 グッドラックアイランド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -6326,6 +6327,7 @@
     "cardId": "BS35-074",
     "name": "故郷の山に似た山",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -6398,6 +6400,7 @@
     "cardId": "BS35-075",
     "name": "No.4 パレスキャッスル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -6478,6 +6481,7 @@
     "cardId": "BS35-076",
     "name": "竜骸山脈",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -6544,6 +6548,7 @@
     "cardId": "BS35-077",
     "name": "No.33 ヒルマウンテン",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -6626,6 +6631,7 @@
     "cardId": "BS35-078",
     "name": "白雲に茂る天翼樹",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -6715,6 +6721,7 @@
     "cardId": "BS35-079",
     "name": "No.44 ビッグミニット",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -6788,6 +6795,7 @@
     "cardId": "BS35-080",
     "name": "城壁都市ウォールシープス",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -6868,6 +6876,7 @@
     "cardId": "BS35-081",
     "name": "キッチンヘンジの遺跡",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -6937,6 +6946,7 @@
     "cardId": "BS35-082",
     "name": "No.19 マウンテンペアー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -7007,6 +7017,7 @@
     "cardId": "BS35-083",
     "name": "No.27 ビッグスロープ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -7091,6 +7102,7 @@
     "cardId": "BS35-084",
     "name": "巨顔石の森",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

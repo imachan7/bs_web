@@ -1,5 +1,6 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
 import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { matchesPick } from "../../../shared/rules/cardPick"
@@ -46,7 +47,7 @@ export function placeDenial(cardId: string, paid: boolean): string | null {
 function globalConstraintsOf(state: GameState, pid: PlayerId, type: string, withBraves = false) {
     const out: { effect: any; inst: ReturnType<typeof effectSources>[number] }[] = []
     const owners = state.players[pid].field
-    const insts = withBraves ? effectSources(state, pid) : [...owners.spirits, ...owners.nexuses]
+    const insts = withBraves ? effectSources(state, pid) : [...owners.spirits, ...nexusInstances(state.players[pid])]
     for (const inst of insts) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
@@ -213,7 +214,7 @@ export function paySummonConditionIgnoreByExhaust(
     return () => {
         if (source === undefined || source.isRested) return
         const cause = { kind: "cost", actorPid: pid, sourceType: getCard(source.cardId).type, sourceInstanceId: source.instanceId } as const
-        const exhausted = state.players[pid].field.nexuses.includes(source)
+        const exhausted = nexusInstances(state.players[pid]).includes(source)
             ? exhaustNexus(state, pid, source, cause)
             : exhaustSpirit(state, pid, source, cause)
         if (exhausted) log(state, `${state.players[pid].name}は${getCard(source.cardId).name}を疲労させ、${card.name}の召喚条件を無視した。`)
