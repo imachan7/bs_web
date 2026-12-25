@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>バグ報告｜BSweb（非公式）</title>
+    <title data-t>バグ報告｜BSweb（非公式）</title>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -13,6 +13,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://bs-web-battle.app/bugreport.html" />
     <link rel="canonical" href="https://bs-web-battle.app/bugreport.html" />
+    <meta name="asset" content="/api/i18n/en" />
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/bugreport.css" />
     <style>
@@ -106,45 +107,45 @@
 </head>
 <body>
     <header id="topbar">
-        <h1>バグ報告</h1>
-        <span id="topbar-note">皆様からのフィードバックをお待ちしております</span>
-        <a id="lobby-link" href="/">対戦ロビーへ戻る</a>
+        <h1 data-t>バグ報告</h1>
+        <span id="topbar-note" data-t>皆様からのフィードバックをお待ちしております</span>
+        <a id="lobby-link" href="/" data-t>対戦ロビーへ戻る</a>
     </header>
 
     <main>
     <div id="bug-report-container">
-        <h2>バグ報告・お問い合わせ</h2>
+        <h2 data-t>バグ報告・お問い合わせ</h2>
         <form id="bug-report-form">
             <div class="form-group">
-                <label for="category">カテゴリ <span style="color: #e57373;">*</span></label>
+                <label for="category"><span data-t>カテゴリ</span> <span style="color: #e57373;">*</span></label>
                 <select id="category" required>
-                    <option value="" disabled selected>選択してください</option>
-                    <option value="対戦（ルール・効果）">対戦（ルール・効果）</option>
-                    <option value="対戦（画面・操作）">対戦（画面・操作）</option>
-                    <option value="デッキビルダー">デッキビルダー</option>
-                    <option value="その他">その他</option>
+                    <option value="" disabled selected data-t>選択してください</option>
+                    <option value="対戦（ルール・効果）" data-t>対戦（ルール・効果）</option>
+                    <option value="対戦（画面・操作）" data-t>対戦（画面・操作）</option>
+                    <option value="デッキビルダー" data-t>デッキビルダー</option>
+                    <option value="その他" data-t>その他</option>
                 </select>
             </div>
             
             <div class="form-group">
-                <label for="summary">概要 <span style="color: #e57373;">*</span></label>
+                <label for="summary"><span data-t>概要</span> <span style="color: #e57373;">*</span></label>
                 <input type="text" id="summary" placeholder="例: ミカファールLv2の効果で手元からマジックが使えない" maxlength="100" required />
-                <span class="form-note">100文字以内で端的に記載してください。</span>
+                <span class="form-note" data-t>100文字以内で端的に記載してください。</span>
             </div>
             
             <div class="form-group">
-                <label for="detail">詳細 <span style="color: #e57373;">*</span></label>
+                <label for="detail"><span data-t>詳細</span> <span style="color: #e57373;">*</span></label>
                 <textarea id="detail" placeholder="【再現手順】&#10;1. 〇〇を召喚する&#10;2. 〇〇のアタックステップに入る&#10;&#10;【期待した動作】&#10;〇〇になること&#10;&#10;【実際の動作】&#10;〇〇になってしまった" maxlength="4000" required></textarea>
-                <span class="form-note">4000文字以内。再現手順や状況をできるだけ詳しくご記入ください。</span>
+                <span class="form-note" data-t>4000文字以内。再現手順や状況をできるだけ詳しくご記入ください。</span>
             </div>
             
             <div class="form-group">
-                <label for="contact">連絡先（任意）</label>
+                <label for="contact" data-t>連絡先（任意）</label>
                 <input type="text" id="contact" placeholder="Discord名、メールアドレスなど" maxlength="200" />
-                <span class="form-note">詳細を伺う場合にご連絡可能な情報があればご記入ください。</span>
+                <span class="form-note" data-t>詳細を伺う場合にご連絡可能な情報があればご記入ください。</span>
             </div>
             
-            <button type="submit" class="submit-btn" id="submit-btn">送信する</button>
+            <button type="submit" class="submit-btn" id="submit-btn" data-t>送信する</button>
             <div id="report-result"></div>
         </form>
     </div>

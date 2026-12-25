@@ -3660,6 +3660,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/logic/series.ts
 
+- `SERIES_LABELS`（const）：公式サイトの弾の一覧（Q&A 検索のページ。2026-12-23 時点）から、まだ入れていない先の弾まで入れてある。弾を足しても、ここは触らなくてよい
 - `seriesOf`（fn）：プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
 - `seriesGroupOf`（fn）：弾の絞り込みの値。BS・SD・BSC は弾そのもの、それ以外（P13・PX・SJ16 など）は「頭の英字@編の番号」（編ごとに分けて並べるため）
 - `seriesLabel`（fn）
@@ -3866,6 +3867,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/banTimeline.ts
 
 - `BanHistoryView`（型）
+- `BAN_STATUS_TEXT`（const）
 - `renderBanTimeline`（fn）：openEra の編の見出しまで送った状態で開く（null なら先頭から）
 
 ## public/src/ui/cardDock.ts
@@ -4106,6 +4108,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/pcThemeSwitcher.ts
 
 - `PcThemeId`（型）
+- `PC_THEME_LABELS`（const）
 - `installPcThemeSwitcher`（fn）
 - `isDevHost`（fn）：手元の開発環境（localhost）か。テスト用の部品を本番に出さないために見る
 

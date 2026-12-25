@@ -19,6 +19,7 @@ import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, chan
 import { waitForOpponent, type DeckChoice, type WaitExtra } from "./matchWait"
 import { assetUrl } from "./assetUrl"
 import { loadLang } from "./lang"
+import { lang, tr, trText } from "../../shared/i18n"
 import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
@@ -113,7 +114,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
     if (btn.disabled) return // 二重クリック防止
     const original = btn.textContent
     btn.disabled = true
-    btn.textContent = "接続中…"
+    btn.textContent = tr`接続中…`
 
     const cleanup = () => {
         clearTimeout(timer)
@@ -128,7 +129,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
     }
     const onError = () => {
         cleanup()
-        showToast("サーバーに接続できませんでした。もう一度お試しください")
+        showToast(tr`サーバーに接続できませんでした。もう一度お試しください`)
     }
     const timer = setTimeout(onError, CONNECT_TIMEOUT_MS)
 
@@ -196,7 +197,7 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
     if (btn.disabled) return
     const original = btn.textContent
     btn.disabled = true
-    btn.textContent = "準備中…"
+    btn.textContent = tr`準備中…`
     const restore = () => {
         btn.disabled = false
         btn.textContent = original
@@ -413,7 +414,7 @@ socket.on("joinCancelled", () => {
     if (arrival?.expired) {
         const { retry } = arrival
         arrival = null
-        showToast("相手が来なかったので、待ち直します")
+        showToast(tr`相手が来なかったので、待ち直します`)
         retry()
     }
 })
@@ -432,7 +433,7 @@ const ARRIVAL_TIMEOUT_MS = 15_000
 function showRandomWait(waiting: number | null): void {
     byId("random-match-btn").classList.toggle("hidden", waiting !== null)
     byId("random-match-status").classList.toggle("hidden", waiting === null)
-    if (waiting !== null) byId("random-match-count").textContent = String(waiting)
+    if (waiting !== null) byId("random-match-waiting").textContent = tr`相手を探しています（${waiting}人待ち）`
 }
 // 自分が作って待っている公開ルームの pool（一覧で自分の部屋に［入る］を出さないため）
 let myPubPool: string | null = null
@@ -490,7 +491,7 @@ function selectedDeck(): DeckChoice | null {
     const deckName = deck.slice(CUSTOM_DECK_PREFIX.length)
     const deckCards = customDecks.get(deckName)
     if (!deckCards) {
-        showToast(`カスタムデッキが見つかりません: ${deckName}`)
+        showToast(tr`カスタムデッキが見つかりません: ${deckName}`)
         return null
     }
     return { deckCards }
@@ -503,7 +504,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
     if (!extra.joinOnly) {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(regErr)
+            showToast(trText(regErr))
             return false
         }
     }
@@ -533,14 +534,14 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
         onGone: () => {
             stopWaiting = null
             showWait(null)
-            showToast("その部屋はもう埋まりました")
+            showToast(tr`その部屋はもう埋まりました`)
             void refreshLobby()
         },
         onMatched: (roomId) => {
             stopWaiting = null
             showWait(null)
             offerSpectate(null)
-            showToast("対戦相手が見つかりました")
+            showToast(tr`対戦相手が見つかりました`)
             // 盤面を作るデバッグの入口（/api/debug/setup）が要る実際のルームID。入力したルーム名は待ち合わせの名前で、IDとは別（docs/guide/DEBUG_SETUPS.md）
             ;(window as unknown as { ROOM?: string }).ROOM = roomId
             // 同じ内容の join をもう一度送ると、サーバーは参加の取り消しとして扱う
@@ -578,12 +579,12 @@ let lobbyTimer: ReturnType<typeof setInterval> | undefined
 
 function renderLobby(): void {
     if (!lobbyInfo) return
-    byId("lobby-counts").textContent = `ランダムマッチ待ち ${lobbyInfo.random}人・対戦中 ${lobbyInfo.playing}卓`
+    byId("lobby-counts").textContent = tr`ランダムマッチ待ち ${lobbyInfo.random}人・対戦中 ${lobbyInfo.playing}卓`
     const ul = byId("lobby-rooms")
     ul.replaceChildren()
     if (lobbyInfo.rooms.length + lobbyInfo.tables.length === 0) {
         const li = document.createElement("li")
-        li.textContent = "公開ルームはありません"
+        li.textContent = tr`公開ルームはありません`
         ul.append(li)
     }
     const myDeckSelect = document.getElementById("deck-select") as HTMLSelectElement | null
@@ -596,12 +597,12 @@ function renderLobby(): void {
         const name = document.createElement("span")
         name.className = "lobby-room-name"
         // 名前は利用者の入力なので textContent で入れる
-        name.textContent = `${r.name}（待ち ${Math.max(0, Math.floor((Date.now() - r.since) / 60_000))}分）`
+        name.textContent = tr`${r.name}（待ち ${Math.max(0, Math.floor((Date.now() - r.since) / 60_000))}分）`
         info.append(name)
 
         const cond = document.createElement("span")
         cond.className = "lobby-room-cond"
-        cond.textContent = r.regulationLabel || (r.regulation ? regulationLabel(r.regulation) : "制限なし")
+        cond.textContent = trText(r.regulationLabel || (r.regulation ? regulationLabel(r.regulation) : "制限なし"))
         info.append(cond)
 
         // 自分のデッキが判定できるときだけ条件を通るか確かめ、通らない部屋は薄く出して1件目の理由を添える
@@ -610,14 +611,14 @@ function renderLobby(): void {
             li.classList.add("lobby-room-blocked")
             const reason = document.createElement("span")
             reason.className = "lobby-room-reason"
-            reason.textContent = firstProblem
+            reason.textContent = trText(firstProblem)
             info.append(reason)
         }
 
         li.append(info)
         if (r.pool !== myPubPool) {
             const btn = document.createElement("button")
-            btn.textContent = "入る"
+            btn.textContent = tr`入る`
             btn.addEventListener("click", () => startWaiting("random", r.pool, btn, showPubWait, { joinOnly: true }))
             li.append(btn)
         }
@@ -630,7 +631,7 @@ function renderOnlineCount(online: unknown): void {
     const el = document.getElementById("online-count")
     if (!el) return
     if (typeof online === "number") {
-        el.textContent = `オンライン ${online}`
+        el.textContent = tr`オンライン ${online}`
         el.classList.remove("hidden")
     } else {
         el.classList.add("hidden")
@@ -1029,6 +1030,15 @@ async function init(): Promise<void> {
     const langReady = loadLang()
     const cards = (await (await fetch(assetUrl("/api/cards"))).json()) as CardData[]
     await langReady
+    byId("name-input").setAttribute("placeholder", tr`プレイヤー`)
+    byId("room-input").setAttribute("aria-label", tr`合言葉`)
+    if (lang() === "en") {
+        const attr = document.createElement("p")
+        attr.className = "lobby-attribution"
+        attr.style.cssText = "margin: 16px auto 0; max-width: 600px; font-size: 11px; color: #999; text-align: center;"
+        attr.textContent = tr`カードの英文：Battle Spirits Wiki（Fandom）、CC BY-SA`
+        byId("lobby").appendChild(attr)
+    }
     setCardDb(cards)
     setShowcaseCards(cards)
     // 時代ごとの禁止・制限（一覧表示・事前判定・おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）
@@ -1101,7 +1111,7 @@ async function init(): Promise<void> {
     const startAiBattle = (oppDeck: string, startBtn: HTMLElement) => {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(regErr)
+            showToast(trText(regErr))
             return
         }
         const name =
@@ -1117,7 +1127,7 @@ async function init(): Promise<void> {
             const deckName = myDeck.slice(CUSTOM_DECK_PREFIX.length)
             const deckCards = customDecks.get(deckName)
             if (!deckCards) {
-                showToast(`カスタムデッキが見つかりません: ${deckName}`)
+                showToast(tr`カスタムデッキが見つかりません: ${deckName}`)
                 return
             }
             payload.deckCards = deckCards
@@ -1130,7 +1140,7 @@ async function init(): Promise<void> {
             const deckName = oppDeck.slice(CUSTOM_DECK_PREFIX.length)
             const deckCards = customDecks.get(deckName)
             if (!deckCards) {
-                showToast(`カスタムデッキが見つかりません: ${deckName}`)
+                showToast(tr`カスタムデッキが見つかりません: ${deckName}`)
                 return
             }
             payload.aiDeckCards = deckCards
@@ -1161,13 +1171,13 @@ async function init(): Promise<void> {
     byId("ai-random-start-btn").addEventListener("click", () => {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(regErr)
+            showToast(trText(regErr))
             return
         }
         const oppDeck = pickRandomAiDeckValue(currentRegulation())
         if (!oppDeck) {
             // 理由は欄の下の表示と揃える（#1285：未選択／範囲に候補なし等）
-            showToast(document.getElementById("ai-deck-random-note")?.textContent || "この範囲に選べるデッキがありません")
+            showToast(document.getElementById("ai-deck-random-note")?.textContent || tr`この範囲に選べるデッキがありません`)
             return
         }
         startAiBattle(oppDeck, byId("ai-random-start-btn"))
