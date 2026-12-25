@@ -9,8 +9,8 @@ U=docs/design/${set}_UNITS.md; [ -f "$U" ] || { echo "❌ $U が無い"; exit 1;
 bad=0
 for u in $(grep -oE '^\| (u[0-9]+) ' "$U" | awk '{print $2}'); do
     out=$(npx tsx scripts/unit-packet.ts "$set" "$u" 2>&1)
-    want=$(grep -E "^\| $u " "$U" | grep -oE '[A-Z]+[0-9]+-(10thX[0-9]+|[A-Z]*[0-9]+[A-Z]?)' | wc -l | tr -d ' ')
-    got=$(printf '%s\n' "$out" | grep -cE '^## [A-Z]+[0-9]+-(10thX[0-9]+|[A-Z]*[0-9]+[A-Z]?) ')
+    want=$(grep -E "^\| $u " "$U" | grep -oE '[A-Z]+[0-9]+-(10th)?[A-Z]*[0-9]+[A-Z]?' | grep -vE '^[FN][0-9]' | wc -l | tr -d ' ')
+    got=$(printf '%s\n' "$out" | grep -cE '^## [A-Z]+[0-9]+-(10th)?[A-Z]*[0-9]+[A-Z]? ')
     empty=$(printf '%s\n' "$out" | awk '/^### 処理順/{f=1;n=0;next} f&&/^\| /{n++} f&&/^### 同じ文面/{if(n==0)c++;f=0} END{print c+0}')
     if [ "$got" != "$want" ] || [ "$empty" != 0 ]; then echo "❌ ${u}：カード $got/$want 枚・処理順の行が無いカード $empty 枚"; bad=1; fi
 done

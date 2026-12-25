@@ -25,8 +25,8 @@ const row = units.find((l) => l.startsWith(`| ${unit} `) || l.startsWith(`| ${se
 if (row === undefined) throw new Error(`${unit} が ${unitsFile} に無い`)
 const cols = row.split("|")
 // 単位表の列の並びは表ごとに違う（BSC20_24 は表名・カード・枚数・依存）ので、行全体から拾う
-const ids = [...row.matchAll(/[A-Z]+[0-9]+-(?:10thX[0-9]+|[A-Z]*[0-9]+[A-Z]?)/g)].map((m) => m[0])
-const parts = [...cols.slice(2).join("|").replace(/[A-Z]+[0-9]+-(?:10thX[0-9]+|[A-Z]*[0-9]+[A-Z]?)/g, "").matchAll(/\b[FN][0-9]+\b/g)].map((m) => m[0])
+const ids = [...row.matchAll(/(?<![A-Z0-9])(?![FN][0-9])[A-Z]+[0-9]+-(?:10th)?[A-Z]*[0-9]+[A-Z]?/g)].map((m) => m[0])
+const parts = [...cols.slice(2).join("|").replace(/(?<![A-Z0-9])(?![FN][0-9])[A-Z]+[0-9]+-(?:10th)?[A-Z]*[0-9]+[A-Z]?/g, "").matchAll(/\b[FN][0-9]+(?:-[0-9]+)?\b/g)].map((m) => m[0])
 type StagingCard = { cardId: string; name: string; type: string; cost: number; effect?: string }
 const readStaging = (s: string): StagingCard[] =>
     fs.existsSync(path.join(__dirname, `../data/staging/${s}.json`))
@@ -59,6 +59,10 @@ const hitsUnit = (l: string): boolean => {
 }
 console.log(`# ${set} ${unit} の資料\n\n${row}\n\n## この単位の部品`)
 for (const l of units) if (parts.some((p) => l.startsWith(`| ${p} `)) || (/^\| [FN][0-9]/.test(l) && hitsUnit(l))) console.log(l)
+// 部品の説明が別の表（<弾>_PARTS.md の「## F44-5：…」）にある弾は、その節を丸ごと出す
+const partsFile = path.join(design, `${set}_PARTS.md`)
+const partSections = fs.existsSync(partsFile) ? fs.readFileSync(partsFile, "utf8").split(/^## /m) : []
+for (const p of parts) for (const s of partSections) if (new RegExp(`^${p}[：:]`).test(s)) console.log(`### ${s.trimEnd()}`)
 console.log("\n## 既存の器（単位表から、この単位の節が出てくる行）")
 for (const l of units) {
     if (!l.startsWith("| ") || /^\| ([FNu][0-9]|単位|部品|:|[A-Z]+[0-9]+-u[0-9])/.test(l)) continue
@@ -80,4 +84,4 @@ fs.unlinkSync(tmp)
 console.log(`\n${rules}`)
 
 const known = new Set([...loadAllCards().map((c) => c.cardId), ...staging.map((c) => c.cardId)])
-for (const m of fs.readFileSync(path.join(design, "PATTERNS.md"), "utf8").matchAll(/`([A-Z]+[0-9]+-[A-Z]*[0-9]+[A-Z]?)`/g)) if (!known.has(m[1]!)) throw new Error(`PATTERNS.md の手本 ${m[1]} が無い`)
+for (const m of fs.readFileSync(path.join(design, "PATTERNS.md"), "utf8").matchAll(/`([A-Z]+[0-9]+-(?:10th)?[A-Z]*[0-9]+[A-Z]?)`/g)) if (!known.has(m[1]!)) throw new Error(`PATTERNS.md の手本 ${m[1]} が無い`)
