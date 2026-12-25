@@ -12,7 +12,8 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { LIFE_TOLL_OPT_PAY, LIFE_TOLL_OPT_SKIP } from "../../server/src/logic/lifeToll"
 import { isCombineBanned } from "../../shared/rules/combineBan"
-import { instColors } from "../../shared/rules/level"
+import { zoneCardCostAs } from "../../shared/cost"
+import { instBaseCost, instColors } from "../../shared/rules/level"
 import { lifeTollRequirementsForSummonEffect, lifeTollSummonDenial } from "../../shared/rules/lifeToll"
 import { summonDenial } from "../../shared/rules/summonGate"
 import { countSymbols } from "../../shared/rules/symbols"
@@ -339,6 +340,14 @@ console.log("=== 6. SD41-RVX01：selfCostAs(4)・合体禁止＆分離＋スピ�
     act(s, "p1", { type: "summon", handIndex: 0, level: 2 })
     assert(s.players.p2.field.combinedBraves.length === 0, "SD41-RVX01-e2b: 相手の既存合体が分離される")
     assert(s.players.p2.trashCards.includes(NORMAL_BRAVE), "SD41-RVX01-e2c: 相手はブレイヴをスピリット状態にできずトラッシュへ")
+
+    // 場では、ブレイヴがあってもコスト7のまま（Q16923）。手札・トラッシュは同じ盤面でコスト4
+    putCombined(s, "p1", VAN, NORMAL_BRAVE, 1)
+    const novaOnField = s.players.p1.field.spirits.find((sp) => sp.cardId === NOVA)!
+    assert(instBaseCost(novaOnField) === 7, `SD41-RVX01-e1: 場のノヴァはコスト7のまま（実際 ${instBaseCost(novaOnField)}）`)
+    for (const zone of ["hand", "trash", "tegamoto", "deck"] as const) {
+        assert(zoneCardCostAs(s, "p1", getCard(NOVA), zone) === 4, `SD41-RVX01-e1: ${zone} ではコスト4`)
+    }
 
     // Lv2 無色扱い（色もシンボルも無色）
     const novaInst = s.players.p1.field.spirits.find((sp) => sp.cardId === NOVA)!
