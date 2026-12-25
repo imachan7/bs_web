@@ -21,12 +21,14 @@
 
 ## 1. いまの本線と次の一手
 
-### 進行中：煌臨編（2026-12-24）
+### 進行中：神煌臨編（2026-12-25）
 
-- 段1（BS40・SD37・SD38 154枚）・段2（BS41・SD39 139枚）は実装完了。計画は [KOURIN_ERA.md](./docs/design/KOURIN_ERA.md)、《煌臨》の規則・部品の形は [KOURIN.md](./docs/design/KOURIN.md) §4〜§7。まとめ用ブランチは main に出すたびに作り直す（squash のあとに積むと必ず衝突する）
-- 次は段3（BS42・SD40・SD41 146枚）。処理順の表はできている（ブランチ `docs/bs42-plan-a`。引用は照合済み）。**表の「足りない部品」（F-R・F-P・F-G・F-SD・F-Wh・F-Y・F-B）を1つの設計にまとめ、「読み0件」を自分で読み直してから**単位に割る。BS43・SD42 の表は Gemini d が `docs/bs43-plan-a` で作成中
-- 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果は `keywords/souten.ts` の `resolvePostStackOriginEffects` が入口（BS42-X01 の召喚もここに足す。Q6793）
-- **創界神ネクサスなど新しい種類は、カードを割り振る前に設計をユーザーに見せる**（CLAUDE.md「設計の3原則」の下）
+- 煌臨編1001枚は本番に出した。神煌臨編は1034枚を `data/staging` に読み込み済み（プロモの CP 系列はユーザーが後から足す）。計画は [SHINKOURIN_ERA.md](./docs/design/SHINKOURIN_ERA.md)
+- **創界神ネクサスの設計は確定**：[GRANDWALKER.md](./docs/design/GRANDWALKER.md)（ネクサスの派生の型＋別の置き場 `field.grandwalkers`。《神託》は既定で自動、設定で毎回聞く）。§10 の順に作る。第1段（型・置き場・種類の決まり・神シンボル）から
+- まとめ用ブランチは `feat/shinkourin-cards`。カードの PR はここへ出し、段ごとに main へ
+- 「カードから選ぶ欄」（`feat/card-pick-ui`）は実装済みで、写しの確認待ち
+- 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果は `keywords/souten.ts` の `resolvePostStackOriginEffects` が入口
+- **新しい種類は、カードを割り振る前に設計をユーザーに見せる**（CLAUDE.md「設計の3原則」の下）
 - Gemini は Mac の画面がロック中だと動けない。依頼はデーモンが溜めておき、外れたら送る。急ぐものは Muse
 
 ### 進行中：烈火伝の残り（BS34・SD31・SD32）と「書けない欄を書けなくする」（#1268。2026-12-15）
