@@ -2687,7 +2687,8 @@
          }
         },
         "then": {
-         "type": "peekOpponentHand"
+         "type": "peekOpponentHand",
+         "count": 1
         }
        }
       },

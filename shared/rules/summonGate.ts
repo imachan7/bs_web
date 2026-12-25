@@ -166,6 +166,12 @@ export function summonConditionIgnoreExhaustSources(
 export function summonConditionMet(board: Board, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand", counted?: (counter: EffectCounter) => number): boolean {
     if (card.summonCondition === undefined) return true
     if (summonConditionIgnoreMatches(board, pid, card, from, "plain")) return true
+    return printedSummonConditionMet(board, pid, card, counted)
+}
+
+// 召喚条件を無視する効果を見ない、印刷された条件だけの判定（【召喚/煌臨条件】の《煌臨》側も使う）
+export function printedSummonConditionMet(board: Board, pid: PlayerId, card: CardData, counted?: (counter: EffectCounter) => number): boolean {
+    if (card.summonCondition === undefined) return true
     let countOwnUltimatesAsSpirits = false
     const selfOnlyUltimateIds = new Set<string>()
     let minSpiritCost: number | undefined

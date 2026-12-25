@@ -42,6 +42,7 @@ import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { cardNameContains, fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
 import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
+import { leftByOpponent } from "./leaveCause"
 import { unpayableLine } from "./actions/pay"
 import { canDiscardBurstOf, discardBurstOf, ownHandDiscardModFor } from "./actions/drawDiscard"
 import { matchesPick } from "./actions/revealAction"
@@ -552,10 +553,7 @@ function tryReviveOnDestroy(
         }
         // 「相手によって破壊されたとき」＝相手の効果 **または** バトルのBP比較（BS12-X05）。
         // 自分の効果で自分を破壊した場合は含まない。alsoOnVanishByOpponent の相手による消滅も含む（F17）
-        if (when.byOpponent) {
-            const byOppEffect = context?.sourcePid !== undefined && context.sourcePid !== ownerPid
-            if (!byOppEffect && context?.battle === undefined && context?.vanishedByOpponent !== true) return false
-        }
+        if (when.byOpponent && !leftByOpponent(ownerPid, context)) return false
         if (when.byBattleVsArmorColor) {
             const attackerColors = context?.battle?.attackerColors
             if (attackerColors === undefined || !hasArmorAgainst(state, inst, attackerColors)) return false
@@ -728,7 +726,7 @@ function tryReviveOnDestroy(
         if (effect.cost?.returnCombinedBraveToHand) {
             if (!source || !player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) return false
             if (!hostsOf(player, source).some((h) => h.instanceId === inst.instanceId)) return false
-            returnCombinedBraveToHand(state, ownerPid, inst, source)
+            returnCombinedBraveToHand(state, ownerPid, inst, source, false)
             return !player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)
         }
         // 発生源自身を疲労させる（BS17-069）。COST_MODEL.mdのexhaustSelfと同じく既疲労なら不発。

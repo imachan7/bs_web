@@ -1708,8 +1708,8 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
             const host = battlers(oppPlayer).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === chosen.instanceId))
             if (!host) return
             if (action.mode === "destroy") destroyCombinedBrave(state, opp, host, chosen, destroyContext)
-            else if (action.mode === "toDeckBottom") returnCombinedBraveToDeckBottom(state, opp, host, chosen)
-            else returnCombinedBraveToHand(state, opp, host, chosen)
+            else if (action.mode === "toDeckBottom") returnCombinedBraveToDeckBottom(state, opp, host, chosen, true)
+            else returnCombinedBraveToHand(state, opp, host, chosen, true)
             return
         }
         if (action.mode === "destroy") {
