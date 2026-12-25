@@ -815,6 +815,8 @@ export function stepOfferTrashToHand(
                 "option",
                 ["手札に加える", "手札に加えない"],
                 item.pid,
+                undefined,
+                { sourceCardId: item.cardId }, // 聞いているのはこのカード自身の効果。省くと、置いた側（《神託》など）の効果文が出る
             )
             return
         }

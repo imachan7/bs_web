@@ -442,6 +442,9 @@ export function stepAnyDeckOpenToHand(
                 "option",
                 item.dest === "hand" ? ["手札に加える", "手札に加えない"] : ["配置する", "配置しない"],
                 item.pid,
+                undefined,
+                // 聞いているのはこのカード自身の効果。続き（after）はオープンした側の効果なので、そのときは発生源を変えない
+                action.after === undefined ? { sourceCardId: item.cardId } : undefined,
             )
             return { suspended: true, added }
         }
