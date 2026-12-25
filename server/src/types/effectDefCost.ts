@@ -489,7 +489,7 @@ export type EffectDefCost =
           kind: "flashSummonFromTrash" // トラッシュにあるこのカード自身を、phaseTurn のフラッシュタイミングで召喚コストを通常どおり支払って召喚できる（N1。BSC20-006-1）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）を共用する
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
-          payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
+          payRequirement: "soulCore" | "reserveOnly" // soulCore＝召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）。reserveOnly＝支払いと上に置くコアはリザーブからだけ（CB04-034-1）
       }
     | {
           id: string

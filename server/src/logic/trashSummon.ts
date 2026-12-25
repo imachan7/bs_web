@@ -149,6 +149,8 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
         return "このカードはトラッシュから召喚できません"
     }
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
+    const reserveOnly = permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "reserveOnly"
+    if (reserveOnly && (opts.paySources ?? []).length > 0) return "このカードの召喚コストと上に置くコアは、リザーブからだけ使用できます"
     const discardCost = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free" ? (permit.effect.discardHandCost ?? 0) : 0
     // 召喚条件・召喚禁止は通常召喚として見る
     const denial = summonDenial(state, { pid, cardId, from: "trash", cause: "normal", ...(isFree ? {} : { paid: true as const }), ...(permit.kind !== "trashSummonGrant" ? { flash: true as const } : {}) })
@@ -163,7 +165,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     const exSymbols = isFree ? [] : exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
     if (typeof exSymbols === "string") return exSymbols
     const cost = isFree ? 0 : trashSummonCost(state, pid, card, exSymbols)
-    if (!isFree) {
+    if (!isFree && !reserveOnly) {
         const soulError = soulCorePaymentError({ cost, paySoulCoreFromReserve: opts.paySoulCoreFromReserve, paySources: opts.paySources, soulCore: player.soulCore})
         if (soulError) return soulError
     }
@@ -230,6 +232,11 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
             if (validateTrashSummon(state, pid, trashIndex, opts) === null) return opts
         }
         return null
+    }
+    if (permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "reserveOnly") {
+        // [ソウルコア]は、使わないと足りないときだけ使う
+        const tries: TrashSummonOptions[] = [{ level }, { level, paySoulCoreFromReserve: true }]
+        return tries.find((opts) => validateTrashSummon(state, pid, trashIndex, opts) === null) ?? null
     }
     const cost = trashSummonCost(state, pid, card, [])
     const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, true)

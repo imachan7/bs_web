@@ -67,6 +67,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         summonFromZone(state, owner, sourceName, action.index, action.skipTensho, {
             ...opts,
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(action.sourceCardId !== undefined ? { sourceCardId: action.sourceCardId } : {}) } : {}),
             ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),
         })
     } else {

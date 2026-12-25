@@ -701,6 +701,15 @@ export function finishSummonSequence(state: GameState, pid: PlayerId, inst: Card
     }
 }
 
+// 「『自分のエンドステップ』に、この効果で召喚したスピリットを〜する」の記録（手札・トラッシュからの召喚で共用）
+function scheduleAtEndStep(state: GameState, owner: PlayerId, inst: CardInstance, opts: { atEndStep?: EffectAction; sourceCardId?: string } | undefined): void {
+    if (opts?.atEndStep === undefined) return
+    state.turnEndActions = [
+        ...(state.turnEndActions ?? []),
+        { ownerPid: owner, action: opts.atEndStep, atEndStep: true, selfInstanceId: inst.instanceId, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) },
+    ]
+}
+
 export function summonFreeFromHandIndex(
     state: GameState,
     owner: PlayerId,
@@ -715,6 +724,8 @@ export function summonFreeFromHandIndex(
         costOverride?: number // payCost 併用：総コストの置き換え（「コスト◯として召喚できる」。軽減はさらに効く。BS30-X02-1）
         skipOnSummon?: true
         destroyAtBattleEnd?: true
+        atEndStep?: EffectAction // 『自分のエンドステップ』に、召喚した個体を self として解決する（CB04-053）
+        sourceCardId?: string // atEndStep の発生源のカード
         paySources?: PaySource[]
         surchargeBatch?: true // 複数体を同時に召喚する効果の1体（余分は1回だけ。summonSurcharge.ts）
         // 召喚経路の記録（CardInstance.summonedBy）。
@@ -768,6 +779,7 @@ export function summonFreeFromHandIndex(
         ...(skipTensho ? { skipTensho } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+        ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.exhausted ? { exhausted: true as const } : {}),
         ...(opts?.payCost ? { payCost: true as const } : {}),
@@ -841,6 +853,7 @@ export function summonFreeFromHandIndex(
             ...(skipTensho ? { skipTensho } : {}),
             ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) } : {}),
             ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
             ...(opts?.exhausted ? { exhausted: true as const } : {}),
             ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
@@ -906,6 +919,7 @@ export function summonFreeFromHandIndex(
         ...(skipTensho ? { skipTensho } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+        ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.exhausted ? { exhausted: true as const } : {}),
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
@@ -968,6 +982,7 @@ export function summonFreeFromHandIndex(
     if (soulToPlace) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
+    scheduleAtEndStep(state, owner, inst, opts)
     // ダイレクトブレイヴ：field.spiritsではなくfield.combinedBravesへ入れ、ホストがbraveRefsで参照する
     // （placeSummonedSpiritの合体分岐と同じ処理。二重に書かずここへ寄せる）
     const braveHost =
@@ -1253,12 +1268,7 @@ export function summonFreeFromTrashIndex(
     else placeSummonedOnField(state, owner, inst)
     // 器BS16：destroyAtBattleEnd（BS16-075スケープゴート）
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
-    if (opts?.atEndStep) {
-        state.turnEndActions = [
-            ...(state.turnEndActions ?? []),
-            { ownerPid: owner, action: opts.atEndStep, atEndStep: true, selfInstanceId: inst.instanceId, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) },
-        ]
-    }
+    scheduleAtEndStep(state, owner, inst, opts)
     log(
         state,
         `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}トラッシュから${card.name}を` +

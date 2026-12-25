@@ -214,6 +214,8 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): v
     const isFreeFlashTrash =
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
+    // 支払いも上に置くコアもリザーブだけ（CB04-034）
+    const reserveOnlyTrash = view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromTrash" && e.payRequirement === "reserveOnly")
     // 手札の破棄で払う召喚（SD41-002）：支払いの欄を開く前に、破棄する手札を選ぶ（手札から出すときと同じ選び方）
     const discardPlan = summonExtraDiscardPlan(view, card, null, isFreeFlashTrash)
     if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
@@ -232,7 +234,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): v
         handIndex: trashIndex,
         fromTrash: true,
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
-        ...(isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
+        ...(reserveOnlyTrash ? { reserveOnlySummon: true as const } : isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
         assigned: {},
         discardHandIndices: [],
         millPay: 0,
