@@ -300,7 +300,7 @@ console.log("=== 2. S3: 召喚/煌臨時発揮後バースト（alsoOnKourin）�
     assert(sPharaoh.players.p2.field.spirits.some((sp) => sp.cardId === "BS44-X06"), "BS44-X06 が相手『煌臨時』発揮後に召喚された")
     assert(!sPharaoh.players.p1.field.spirits.some((sp) => sp.cardId === KOURIN_WITH_EFFECT), "BS44-X06 の hasTrigger:[onSummon,onKourin] で煌臨時持ちスピリットを破壊")
     assert(sPharaoh.players.p1.field.spirits.some((sp) => sp.instanceId === p1Vanilla.instanceId), "バニラは破壊されず残る")
-    assert(sPharaoh.turnPlayer === "p2" && sPharaoh.turn > turnBefore, "相手ターンが終了して p2 のターンへ移った")
+    assert((sPharaoh.turnPlayer as PlayerId) === "p2" && sPharaoh.turn > turnBefore, "相手ターンが終了して p2 のターンへ移った")
 }
 
 // ---------------------------------------------------------------------------
