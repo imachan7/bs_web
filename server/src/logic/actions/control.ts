@@ -50,7 +50,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
-import { effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
+import { attackStepSkippedFor, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, newRecordScope, recordMoved, recordTargets } from "../record"
@@ -1181,7 +1181,7 @@ const forceEndMainStepHandler: ActionHandler<"forceEndMainStep"> = (ctx, action)
     } else {
         log(state, `${sourceName}：${state.players[state.turnPlayer].name}のメインステップを終了させた。`)
     }
-    if (nextStep(state) === "attack") toAttackPhase(state)
+    if (nextStep(state) === "attack" && !attackStepSkippedFor(state, state.turnPlayer)) toAttackPhase(state)
     else endTurn(state)
 }
 

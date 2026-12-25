@@ -3,14 +3,14 @@
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { cantActByTimed, hasGlobalConstraint, instCantAttackByCost, instCantAttackByFewOwnSpirits, instCantAttackByOpponentCost, instCostCantAct, instSingleCoreCantAct, timedCantAttackByCost } from "./constraints"
-import { instCantAttack } from "./attack"
+import { attackHandDiscardRequirement, instCantAttack } from "./attack"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 
 // 公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
-// アタックの通行料（リザーブのコア）は払わないので見ない
+// アタックの通行料（リザーブのコア）は払わないので見ない。手札破棄（F31-9）だけは Q26951 で要る
 export function attackInsteadDenial(board: Board, pid: PlayerId, inst: CardInstance): string | null {
     if (board.turnPlayer !== pid || board.phase !== "attack") return "自分のアタックステップではありません"
     if (board.battle) return "バトルの解決中です"
@@ -22,6 +22,9 @@ export function attackInsteadDenial(board: Board, pid: PlayerId, inst: CardInsta
     if (instSingleCoreCantAct(board, pid, inst) || (inst.cores === 1 && hasGlobalConstraint(board, "singleCoreCantAttack"))) return "コア1個しか置いていないスピリットはアタックできません"
     if (instCostCantAct(board, inst) || instCantAttackByOpponentCost(board, pid, inst) || instCantAttackByCost(board, inst) || timedCantAttackByCost(board, pid, inst)) return "コストによりアタックできません"
     if (instCantAttackByFewOwnSpirits(board, pid, inst)) return "自分のフィールドのスピリットが少ないためアタックできません"
+    // F31-9：アタックするかわりの効果にも手札破棄が要る（Q26951）。破棄できる手札が足りなければ使えない
+    const discard = attackHandDiscardRequirement(board, pid, inst)
+    if (discard.eligibleHandIndices.length < discard.count) return "手札を破棄できないためアタックできません"
     return null
 }
 

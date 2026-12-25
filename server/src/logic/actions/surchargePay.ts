@@ -1,7 +1,8 @@
 // 召喚の余分（転召の祭壇など）の支払い待ちから、払い済みとして無償召喚を再開する内部専用アクション
 import type { ActionHandler, ActionRegistry } from "./types"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../summon"
-import { applyFushiSummon, applySpiritMillFreeSummon } from "../revive"
+import { applyFushiSummon } from "../revive"
+import { applySpiritMillFreeSummon } from "../millFreeSummon"
 import { summonSurcharge } from "../../../../shared/cost"
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { millForSummonCost } from "../summonMillCost"

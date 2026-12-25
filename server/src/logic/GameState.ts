@@ -881,6 +881,8 @@ export function clearBattle(state: GameState): void {
 export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined): string | null {
     // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
     if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) return "効果によりドローできない"
+    // F31-5（BSC31-024-1）：効果ドローだけ禁止。通常ドロー（fromDrawStep）は通す
+    if (!fromDrawStep && timedPlayerRules(state, pid).some((r) => r.type === "noEffectDraw")) return "効果によりドローできない"
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) return "効果によりメインステップにドローできない"
     if (fromDrawStep) return handGainDenial(state, { pid, from: "deck", cause: "rule" })
