@@ -538,6 +538,29 @@ console.log("=== 5. 追加8枚のカード動作検証 ===")
     assert(apo3.cores === 5 && !apo3.isRested && s3.players.p1.trashCores === 1, "BS44-X01 e3: トラッシュのソウルコア以外2個で回復")
 }
 
+// BS44-X01 e1: フラッシュ《煌臨：星竜＆コスト3以上》『自分のターン』
+{
+    const scene = (seed: string, turnPid: PlayerId, hostId: string): { s: GameState; host: CardInstance } => {
+        const s = game(seed)
+        s.turnPlayer = turnPid
+        const atk = put(s, turnPid, DINO, 1)
+        const host = put(s, "p1", hostId, 1)
+        enableSoulCore(s, { zone: "reserve" })
+        ok(s, turnPid, { type: "nextPhase" })
+        ok(s, turnPid, { type: "attack", instanceId: atk.instanceId })
+        if (turnPid === "p1") ok(s, "p2", { type: "pass" })
+        s.players.p1.hand = [APOLLOV]
+        return { s, host }
+    }
+    const kourin = (v: { s: GameState; host: CardInstance }): string | null => handleAction(v.s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: v.host.instanceId })
+    const own = scene("x01-kourin-own", "p1", MON)
+    assert(kourin(own) === null && own.host.cardId === APOLLOV && own.s.players.p1.soulCore?.zone === "trash", "BS44-X01 e1: 星竜＆コスト3に煌臨し、[ソウルコア]はトラッシュへ")
+    const opp = scene("x01-kourin-opp", "p2", MON)
+    assert(kourin(opp) !== null && opp.host.cardId === MON, "BS44-X01 e1: 相手のターンには煌臨できない")
+    const low = scene("x01-kourin-low", "p1", DINO)
+    assert(kourin(low) !== null && low.host.cardId === DINO, "BS44-X01 e1: 星竜でないコスト1には煌臨できない")
+}
+
 // BS44-X04 月天神獣ファナテック・エルク（＋Q7756 【界放】でLvアップ）
 {
     // 白創界神あり・対話で【界放：1】を選ぶ → Lv1(1コア)→Lv2(2コア) に上がり、デッキ上に戻す
