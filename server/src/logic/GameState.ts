@@ -2,6 +2,7 @@
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
+import { keepSlotOnChoice, keepSlotOnFrame } from "./magic/slot"
 import { isGrantedEffectStillActive } from "./keywords/souha"
 import { currentRecordScope } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
@@ -345,7 +346,8 @@ export function suspend(state: GameState, choice: PendingChoice): void {
     const withScope = state.recordScope !== undefined && withBurst.recordScope === undefined ? { ...withBurst, recordScope: state.recordScope } : withBurst
     const withLeave: PendingChoice = state.waitingEvent !== undefined && withScope.waitingEvent === undefined ? { ...withScope, waitingEvent: state.waitingEvent } : withScope
     const withEffect: PendingChoice = src?.effectId !== undefined && withLeave.effectId === undefined ? { ...withLeave, effectId: src.effectId } : withLeave
-    state.pendingChoice = state.flashEffect && withEffect.flashEffect === undefined ? { ...withEffect, flashEffect: true } : withEffect
+    const withSlot = keepSlotOnChoice(state, withEffect)
+    state.pendingChoice = state.flashEffect && withSlot.flashEffect === undefined ? { ...withSlot, flashEffect: true } : withSlot
     // 新しい中断の始まり。ここから積まれるフレームは、既にスタックにある古いフレームより前に入る
     state.resumeInsertAt = 0
     if (DEBUG_CHECKS) suspendFingerprint = boardFingerprint(state)
@@ -422,7 +424,8 @@ export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFr
     const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
     const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
     const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
-    return g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
+    const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
+    return keepSlotOnFrame(state, g)
 }
 
 // 同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
@@ -439,6 +442,7 @@ export function pushSameEffectContinuation(
 // トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
 // すでに別の選択待ちが立っているときは、その後に確認が来るよう再開スタックへ積む
 export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: string, onceEffectId?: string): void {
+    if (onceEffectId !== undefined && isOnceNameUsed(state, pid, cardId, onceEffectId)) return
     if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) return // 発揮されないので確認も出さない
     const base = { type: "trashReturnToHandInternal", cardId, ...(onceEffectId !== undefined ? { onceEffectId } : {}) } as const
     if (!state.interactiveTargets) {
@@ -877,6 +881,8 @@ export function clearBattle(state: GameState): void {
 export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined): string | null {
     // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
     if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) return "効果によりドローできない"
+    // F31-5（BSC31-024-1）：効果ドローだけ禁止。通常ドロー（fromDrawStep）は通す
+    if (!fromDrawStep && timedPlayerRules(state, pid).some((r) => r.type === "noEffectDraw")) return "効果によりドローできない"
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) return "効果によりメインステップにドローできない"
     if (fromDrawStep) return handGainDenial(state, { pid, from: "deck", cause: "rule" })

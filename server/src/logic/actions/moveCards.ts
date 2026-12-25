@@ -19,6 +19,7 @@ import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
@@ -28,7 +29,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
 import { grantedZoneNames, matchesPick } from "./revealAction"
-import { keywordRevealCost, openedByEntries, resolveKeywordRevealCostMod, resolveOpenedWithLifeCrush } from "../keywords/openedBy"
+import { friendCostOverridePick, keywordRevealCost, openedByEntries, resolveKeywordRevealCostMod, resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import type { OpenedByEntry } from "../keywords/openedBy"
 import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
@@ -197,7 +198,8 @@ function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto"
 export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string, selfInstance?: CardInstance | null): number[] {
     if ((isSummonMove(action) || action.dest === "hand") && action.picks !== undefined) {
         const { picks, picksOptional: _po, ...rest } = action
-        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, targetInstanceId, selfCardId, selfInstance))
+        // picks を外した残りは元の枝のまま（orderBy の枝分けで spread の型が枝を失うため明示する）
+        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, targetInstanceId, selfCardId, selfInstance))
     }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
@@ -226,7 +228,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id, j }) =>
-                (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
+                (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : undefined) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, zonePid, id)) &&
                 (action.dest !== "summon" || !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
@@ -249,7 +251,7 @@ function sameNameOnField(state: GameState, pid: PlayerId, id: string): boolean {
 function fchangeAsCostMatches(state: GameState, pid: PlayerId, action: MoveCards, id: string, pick: CardPick, selfCardId?: string, selfInstance?: CardInstance | null): boolean {
     if (!isSummonMove(action) || action.summonedBy !== "fchange") return false
     const asCost = fchangeCostAs(state, pid, id)
-    return asCost !== undefined && matchesPick(id, pick, asCost, selfCardId, state, pid, selfInstance)
+    return asCost !== undefined && matchesPick(id, pick, asCost, selfCardId, state, pid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : undefined)
 }
 
 // pay の then に置けるか（「書いてある数どおり」動かせるか）。upTo は0枚でも成り立つので扱わない
@@ -377,6 +379,8 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             // 合体先を聞いたあとなら、その答えを入口のゲートへ渡して二重に聞かない（#1476）
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
+            ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
+            ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
     }
@@ -669,10 +673,11 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
     const ids = action.from === "revealed" ? ctx.state.revealedCards?.cardIds ?? [] : zoneOf(p, action.from)
     // 【フレンド】/【増食】の条件判定はオープン中のコストの扱いを通す（moveRevealed と同じ判定。#1563）
     const keyword = action.from === "revealed" && isSummonMove(action) && (action.summonedBy === "friend" || action.summonedBy === "zoushoku") ? action.summonedBy : undefined
+    const pick = keyword === "friend" ? friendCostOverridePick(ctx.state, ctx.owner, ctx.self, action.pick) : action.pick
     return ids.some((id) =>
         matchesPick(
             id,
-            action.pick,
+            pick,
             keyword !== undefined
                 ? keywordRevealCost(ctx.state, id, keyword, { ownerPid: ctx.owner, zonePid, source: ctx.self })
                 : action.from === "hand" || action.from === "trash" || action.from === "deck"
@@ -790,7 +795,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 }
             }
         }
-        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
+        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.orderBy !== undefined ? { orderBy: action.orderBy } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
         return
     }
     if (dest === "deckTop" || dest === "deckTopOrBottom") return
@@ -866,7 +871,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         if (delta === undefined) return base
         return Array.isArray(base) ? base.map((n) => Math.max(0, n + delta)) : Math.max(0, (base ?? getCard(id).cost) + delta)
     }
-    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const friendPick = keyword === "friend" ? friendCostOverridePick(state, owner, self, action.pick) : action.pick
+    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string, doneBase?: string[]): void => {
@@ -1281,7 +1287,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self))
                     .map((x) => x.i)
             }
-            return moveCardCandidates(state, owner, { ...rest, pick: p }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+            return moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
         }
         moveWithPicks(ctx, action, candsForPick)
         return
@@ -1593,6 +1599,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         if (action.dest === "fieldMagic") {
             for (const id of movedIds) player.field.magics.push(createInstance(id, state.turn, 0))
             log(state, `${player.name}は${names}をオープンしてフィールドに置いた。`)
+            // F31-13：置かれたマジックごとに誘発する（〔重複不可〕は notify 側で同名1枚に絞る）
+            for (const id of movedIds) notifyOwnFieldMagicPlaced(state, zonePid, id)
             return
         }
         const fromZone = effectiveFrom(action)

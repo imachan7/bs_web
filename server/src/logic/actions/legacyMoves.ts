@@ -133,8 +133,12 @@ export function legacyRevealToSteps(a: RevealActionT): EffectAction[] {
               ? { ...pickCommon, dest, ...(a.pay ? { pay: a.pay } : {}) }
               : dest === "placeNexus"
                 ? { ...pickCommon, dest, ...(a.pay ? { pay: a.pay } : {}) }
-                : { ...pickCommon, dest }
-    const rest: EffectAction = { type: "moveCards", from: "revealed", count: "all", dest: a.rest ?? "deckBottom" }
+                : dest === "deckBottom"
+                  ? { ...pickCommon, dest }
+                  : { ...pickCommon, dest }
+    const restDest = a.rest ?? "deckBottom"
+    const rest: EffectAction =
+        restDest === "trash" || restDest === "hand" ? { type: "moveCards", from: "revealed", count: "all", dest: restDest } : { type: "moveCards", from: "revealed", count: "all", dest: restDest }
     const pick2: EffectAction[] = a.pick2 ? [{ type: "moveCards", from: "revealed", count: 1, dest: "hand", pick: a.pick2 }] : []
     return pickCount === 0 ? [open, rest] : [open, pick, ...pick2, rest]
 }

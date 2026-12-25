@@ -23,6 +23,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { revertOncePerTurn, revertDestroyGroupUsage, fireTrigger, activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { derivedHoldId, heldEffectId, holdDerived } from "./derivedSettle"
 import { bindEntry } from "./entryBinding"
+import { bindCauseMagic, causeBattlerId, leaveCauseOn } from "./leaveCause"
 import { fieldEventConditionMet } from "./fieldEventCondition"
 
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
@@ -770,6 +771,7 @@ export function fireFieldEventTriggers(
                 if (w === undefined || !effectSourceTypeMatches(effect.removedByEffectSourceTypes, srcType, srcExtra)) continue
                 if (w.kind === "destroy" && w.context?.battle !== undefined) continue
             }
+            if (effect.leaveCause !== undefined && leaveCauseOn(selfOverride?.inst)?.kind !== effect.leaveCause) continue
             if (event === "ownSpiritReturned" && effect.opponentEffectSourceTypes && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.returnSourceType, eventInfo?.returnExtraSourceTypes)) continue
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
@@ -803,10 +805,10 @@ export function fireFieldEventTriggers(
             ) {
                 continue
             }
-            // event: "ownKeywordActivated" 限定：発揮されたキーワードで絞る（「自分のスピリットが【増幅】を
-            // 発揮した時」＝keywordActivatedFilter:"zofuku"。イベントpayloadのkeywordと突合）
-            if (effect.keywordActivatedFilter !== undefined && eventInfo?.keyword !== effect.keywordActivatedFilter) {
-                continue
+            // event: "ownKeywordActivated" / "ownKeywordResolved" / "beforeKeywordPay" 限定：発揮されたキーワードで絞る（配列＝OR）
+            if (effect.keywordActivatedFilter !== undefined) {
+                const wanted = Array.isArray(effect.keywordActivatedFilter) ? effect.keywordActivatedFilter : [effect.keywordActivatedFilter]
+                if (eventInfo?.keyword === undefined || !wanted.includes(eventInfo.keyword)) continue
             }
             // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードを印刷の色・系統等で絞る（Q6714）
             if (effect.cardPick !== undefined && (eventInfo?.keywordCardId === undefined || !matchesPick(eventInfo.keywordCardId, effect.cardPick, undefined, inst.cardId, state, pid))) {
@@ -976,7 +978,7 @@ export function fireFieldEventTriggers(
             const subjectColors = selfOverride !== undefined ? instColors(selfOverride.inst) : []
             const colorBound = bindEventSubjectColorFilter(actionAfterFamily, subjectColors)
             const boundEffect = colorBound !== undefined || familyBound !== undefined || teamBound !== undefined || costBound !== undefined ? { ...effect, action: colorBound ?? actionAfterFamily } : effect
-            firing.push({ inst, effect: bindEntry(boundEffect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
+            firing.push({ inst, effect: bindEntry(bindCauseMagic(boundEffect, selfOverride?.inst), inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }
 
@@ -1000,11 +1002,13 @@ export function fireFieldEventTriggers(
         })()
         const actionTargetId = effect.byOpponentSpiritEffectOnly || effect.summonedSpiritAsTarget || effect.eventSourceAsTarget
             ? resolvedEventSourceId
-            : effect.attackerAsTarget
-              ? selfOverride?.inst.instanceId
-              : effect.ignoreEventTarget
-                ? undefined
-                : targetInstanceId
+            : effect.leaveCause === "battler"
+              ? causeBattlerId(selfOverride?.inst)
+              : effect.attackerAsTarget
+                ? selfOverride?.inst.instanceId
+                : effect.ignoreEventTarget
+                  ? undefined
+                  : targetInstanceId
         // inst が合体中のブレイヴ自身のときは、self はホスト（＝合体スピリット。1体として振る舞う）にする
         // （BS10鎧馬アルファズル・BS12-053オオヅツナナフシ：refresh{target:"self"} はホストの isRested を操作する必要がある）
         const src = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst

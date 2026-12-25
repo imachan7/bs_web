@@ -1,6 +1,7 @@
 // 場にある1枚の個体 CardInstance（コア・疲労・合体・期間つきの印など）
 import type { EffectDef } from "./effectDef"
 import type { CardPick } from "./effectAction"
+import type { LeaveCause } from "./leaveCause"
 import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
 
 export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" | "kourinOrigin" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
@@ -46,6 +47,8 @@ export interface CardInstance {
     // この分身スピリットの上に重ねられた分身スピリット（BS25-023）。重ねられている間はフィールドから外れており、
     // 体数・シンボル・効果の対象に入らない（Q4772）。バトル終了時かこの個体が場を離れるとき、疲労状態で分離する（Q4775）
     stackedBunshin?: CardInstance
+    // この個体が召喚されるときにデッキの横に置いたコアの残り（CB01-X04）。個体ごとに数え（Q12884）、場を離れたらボイドに戻る（Q12885）。公開情報
+    deckSideCores?: number
     isRested: boolean
     // 重疲労状態（26系）。立つときは isRested も必ず true（重疲労は疲労状態の一種）。
     // 回復ステップ・回復効果では回復せず疲労状態へ1段戻る（2026-10-08 ユーザー確定）。入口は heavyExhaustSpirit / refreshSpirit だけ
@@ -243,11 +246,11 @@ export type WaitingState =
     // context：その破壊の発生源など（「フィールドに残る」の判定と、破壊時効果の条件が読む）。
     // skipRevive：「フィールドに残る」を見ない（復活を断った後の破壊）。
     // burstInfo：破壊後バースト用に、破壊直前（まだ場にいてコアも乗っている時点）で確定させた値。トラッシュ行きの確定で読む
-    | { kind: "destroy"; event: string; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true } // soulCoreAtLeave＝待機に入る時点で[ソウルコア]が置かれていた（BS31-021-1。列の action に写して if の selfHasSoulCore だけが読む。instanceHasSoulCore は変えない。#1138）。firedOpponentLeaveTrigger＝待機中に相手起因の破壊時効果を発揮した（SD34-011 Lv2）。kourinLeaveDone＝離れる直前の煌臨元召喚（KOURIN.md §5）を済ませた印
-    | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）
+    | { kind: "destroy"; event: string; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause } // soulCoreAtLeave＝待機に入る時点で[ソウルコア]が置かれていた（BS31-021-1。列の action に写して if の selfHasSoulCore だけが読む。instanceHasSoulCore は変えない。#1138）。firedOpponentLeaveTrigger＝待機中に相手起因の破壊時効果を発揮した（SD34-011 Lv2）。kourinLeaveDone＝離れる直前の煌臨元召喚（KOURIN.md §5）を済ませた印
+    | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; braveCantRemain?: true; coresToTrash?: true; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true } // bounceRedirect＝手札行きがデッキの上/下へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）
+    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; braveCantRemain?: true; coresToTrash?: true; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true } // bounceRedirect＝手札行きがデッキの上/下へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {
@@ -264,6 +267,6 @@ export type DerivedDestroy = {
 
 // ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
 // suppressOwnEffects＝DestroyContext の印の引き継ぎ（F13③。立っているときは破壊されたネクサス自身を発生源とする項目と「フィールドに残す」項目を出さない）
-export type DerivedNexusDestroy = { byOpponentEffect: boolean; after?: { actorPid: PlayerId; action: EffectAction }; suppressOwnEffects?: true }
+export type DerivedNexusDestroy = { byOpponentEffect: boolean; effectActorPid?: PlayerId; after?: { actorPid: PlayerId; action: EffectAction }; suppressOwnEffects?: true }
 
 export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType; extraSourceTypes?: CardType[]; forbiddenBy?: PlayerId }

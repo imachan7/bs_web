@@ -7010,7 +7010,8 @@
      "type": "sequence",
      "actions": [
       {
-       "type": "peekOpponentHand"
+       "type": "peekOpponentHand",
+       "count": 1
       },
       {
        "type": "destroy",

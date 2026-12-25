@@ -8,6 +8,7 @@ export type CardPick = {
     cardType?: CardType | CardType[]
     family?: FamilyFilter
     familyAll?: string[]
+    familyExclude?: FamilyFilter
     color?: Color | Color[]
     anyOf?: CardPick[]
     noBurst?: true

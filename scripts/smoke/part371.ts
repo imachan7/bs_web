@@ -35,6 +35,8 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     attackStepEndPrevented: "p1",
     negateOwnBlockConstraintForPid: "p1",
     noDraw: "p2",
+    noEffectDraw: "p2",
+    skipAttackStepNextTurn: "p2",
     noBurstSetForPid: "p2",
     noFuuinForPid: "p2",
     redirectAttackLifeDamageToOpponent: "p1",
@@ -68,7 +70,8 @@ console.log("=== 1. 移したカードデータ15か所が、正しい制約を�
         // アブラカダブラは召喚時効果を発揮したスピリットの色（バーストの発動イベント）を読むので、単独では置かない（part622）
         // サンダーストームは相手の手札が6枚以上の間だけ、アザートゥースはブロック前のフラッシュの間だけ効くので、単独の解決では見えない（part658・part661）
         // 風魔神はコストで破壊した相手スピリットの色（pay の束縛）を読むので、単独では置かない（part1824）
-        if (cardId === "BS11-060" || cardId === "BS26-045" || cardId === "BS17-083" || cardId === "BS18-078" || cardId === "BS18-X06" || cardId === "BSC25-X05") continue
+        // ウルトラセブンは直前に破壊したスピリットのコストを読むので、単独では置かない（part1968）
+        if (cardId === "BS11-060" || cardId === "BS26-045" || cardId === "BS17-083" || cardId === "BS18-078" || cardId === "BS18-X06" || cardId === "BSC25-X05" || cardId === "CB01-042") continue
         const s = createGame("p371", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
         resolveAction(s, "p1", null, action)
         // 「次の相手のターン」の制約は相手のターンになってから効く

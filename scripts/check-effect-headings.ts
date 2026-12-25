@@ -17,6 +17,7 @@ const VERIFIED: Record<string, Heading | null> = {
     "BS35-009-e2": "attack", // 『このスピリットのアタック時』の onBattleEnd。本文は「バトルの終了時」で triggersOf の「バトル終了時」に当たらないため読んで登録
     "BS38-CP01-e3": "attack", // 【左合体中/右合体中】『このスピリットのアタック時』の下の【ダブルドライブ】onBattleEnd。本文は「バトル終了後」で triggersOf の「バトル終了時」に当たらないため読んで登録
     "BS37-032-e2": "attackOrBlock", // 【合体時】Lv2『このスピリットのアタック/ブロック時』の onBattleStart。本文に triggersOf の言い回しが無いため読んで登録
+    "CB02-X07-e3": "attack", // Lv3『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリット1体を破壊する」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
 }
 
 function headingKind(text: string): Heading | "other" {

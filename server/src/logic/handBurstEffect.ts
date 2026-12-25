@@ -15,12 +15,16 @@ type BurstEntry = Extract<EffectDef, { kind: "burst" }>
 // マジックカードのバースト効果を発揮する共通本体（handBurstEffectGrant・BS36-043 allowBurstInsteadOfFlash 共用）。
 // 発動でもマジック使用でもないので、効果税・usedMagicCardIds・ownBurstActivated は通らず、thenPay（Q5915）だけ通る
 export function resolveMagicBurstEffect(state: GameState, pid: PlayerId, cardId: string): void {
-    const player = state.players[pid]
+    if (!getCard(cardId).effects.some((e) => e.kind === "burst")) return
+    state.players[pid].trashCards.push(cardId)
+    fireMagicBurstEffect(state, pid, cardId)
+}
+
+// 上のうち、カードを動かさない部分（CB01-008 は原因のマジックがどこにあっても発揮する）
+export function fireMagicBurstEffect(state: GameState, pid: PlayerId, cardId: string): void {
     const card = getCard(cardId)
     const entry = card.effects.find((e): e is BurstEntry => e.kind === "burst")
     if (!entry) return
-    player.trashCards.push(cardId)
-
     const blocked = burstEffectBlocked(state, pid, cardId)
     const action: EffectAction = burstConditionMet(state, pid, entry.condition, card.type) && !blocked ? markPayConfirmed(entry.action) : { type: "noop" }
     // バースト事象の値は無い（バースト条件を見ないため）。前の発動の値を読ませない

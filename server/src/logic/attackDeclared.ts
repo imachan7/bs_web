@@ -2,13 +2,14 @@
 // アタッカーの疲労による「疲労したとき」も同じ列に入れる（＞１-1 の疲労はアタック宣言そのもの。2026-11-03 ユーザー確認）。
 // アタック後バースト（＞１-3）は列を解決し終えてから判定する
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, TriggerRecollect } from "../type"
-import { getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder, suspend } from "./GameState"
+import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder, suspend } from "./GameState"
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
 import { consumeNextAttackTimedEffects } from "./state/continuous"
 import { exhaustedEvents } from "./state/exhaust"
 import { attackEffectsTollActive, instAllCosts } from "../../../shared/rules"
 import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
+import { offerImmediateBurst } from "./keywords/burstImmediate"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
 
 // アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
@@ -90,6 +91,19 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
     // アタック宣言の時点で付与される予約（BS27-059-3）はアタック時効果より前に反映する（2026-12-04 ユーザー確認）
     delete inst.burstsDiscardedBySelf
     consumeNextAttackTimedEffects(state, pid, inst)
+    offerImmediateBurst(state, pid, inst)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "attackDeclared", attackerPid: pid, attackerInstanceId: inst.instanceId, directed, exhausted }])
+        return
+    }
+    resolveAttackTriggers(state, pid, inst.instanceId, directed, exhausted)
+}
+
+// アタック宣言の列を解決する。ただちに発動したバーストの解決でアタックしたスピリットがいなくなっていたら何もしない
+export function resolveAttackTriggers(state: GameState, pid: PlayerId, attackerInstanceId: string, directed: boolean, exhausted: boolean): void {
+    const inst = findBattler(state.players[pid], attackerInstanceId)
+    if (!state.battle || !inst) return
     const checks: EventBurstCheck[] = []
     const items = collectAttackTriggers(state, pid, inst, directed, checks, exhausted)
     // 1つ解決するたびに集め直す（#1090）。すでに出た効果は firedKeys で二度出さず、

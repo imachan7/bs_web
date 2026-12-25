@@ -28,7 +28,7 @@ import { isEndStepLocked } from "./endStepLock"
 import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
-import { refreshBlockedByRule } from "./cantRefresh"
+import { refreshBlockedByRule, refreshByEffectDenial } from "./cantRefresh"
 import {
     canDiscardHand,
     canExhaustNexus,
@@ -173,6 +173,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return "trigger" in action && action.ofSelf === true && action.filter === undefined && action.count === undefined
         case "discard":
             if (action.from === "deck") return false
+            // discardPayableShared は pick を見ない。絞り込みつきの破棄は moveCards（hand→trash）で書く
+            if ("pick" in action && action.pick !== undefined) return false
             if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
@@ -453,7 +455,7 @@ export function moveCardCandidatesShared(
     const fchangeAsCostMatches = (id: string): boolean => {
         if (!(action.dest === "summon" || action.dest === "summonOrPlace") || action.summonedBy !== "fchange") return false
         const asCost = fchangeCostAs(board, zonePid, id)
-        return asCost !== undefined && matchesPick(id, pickRest, asCost, selfCardId)
+        return asCost !== undefined && matchesPick(id, pickRest, asCost, selfCardId, undefined, undefined, from === "hand" ? "hand" : undefined)
     }
     const countedForCondition = ctx?.counted
         ? (counter: Parameters<NonNullable<PayJudgeContext["counted"]>>[0]) => ctx.counted!(counter, null, 1)
@@ -462,7 +464,7 @@ export function moveCardCandidatesShared(
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id }) =>
-                (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid) ||
+                (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid, from === "hand" ? "hand" : undefined) ||
                     fchangeAsCostMatches(id)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnFieldShared(board, owner, id)) &&
@@ -1190,11 +1192,11 @@ export function canPayResolveShared(
                 )
             }
             if (action.to !== "hand") {
-                if (action.to === "deckBottom" && action.target === "self") {
+                if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") {
                     return (
                         self !== null &&
                         battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
-                        bounceDenial(board, owner, self, "deckBottom", true, ctx?.effectSource) === null
+                        bounceDenial(board, owner, self, action.to, true, ctx?.effectSource) === null
                     )
                 }
                 // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）。クライアント側はセット有無だけ見える
@@ -1277,9 +1279,9 @@ export function canPayResolveShared(
         }
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
-            if (action.target === "self") return self !== null && refreshable(self)
+            if (action.target === "self") return self !== null && refreshByEffectDenial(board, owner, self, srcType) === null
             if (action.eventTargetOnly) {
-                return ctx?.eventTarget !== undefined && board.players[owner].field.spirits.some((s) => s.instanceId === ctx.eventTarget && s.isRested)
+                return ctx?.eventTarget !== undefined && board.players[owner].field.spirits.some((s) => s.instanceId === ctx.eventTarget && refreshByEffectDenial(board, owner, s, srcType) === null)
             }
             if (action.all) {
                 const ids = (action.filter as { instanceIn?: string[] } | undefined)?.instanceIn

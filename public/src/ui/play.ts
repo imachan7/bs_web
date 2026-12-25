@@ -8,7 +8,7 @@ import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, sh
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan } from "./paying"
-import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
+import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
@@ -43,6 +43,11 @@ export function confirmExtraCost(action: GameAction): boolean {
     if (action.type === "attack") {
         const inst = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
         const toll = inst ? attackTollTotal(view, view.you, inst) - (action.paySources ? attackPayTollCount(view, view.you, inst) : 0) : 0
+        // F31-9：手札破棄が要るアタックも宣言前に確認する（破棄する1枚はサーバーの選択待ちで選ぶ）
+        const discard = inst ? attackHandDiscardRequirement(view, view.you, inst).count : 0
+        if (inst && discard > 0) {
+            if (!window.confirm(`${master(inst.cardId).name}のアタックには、手札${discard}枚を破棄する必要があります。\n\n破棄してアタックしますか？`)) return false
+        }
         if (!inst || toll === 0) return true
         return window.confirm(
             `${master(inst.cardId).name}のアタックには、リザーブのコア${toll}個をトラッシュに置く必要があります。\n\n` +
@@ -209,6 +214,8 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): v
     const isFreeFlashTrash =
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
+    // 支払いも上に置くコアもリザーブだけ（CB04-034）
+    const reserveOnlyTrash = view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromTrash" && e.payRequirement === "reserveOnly")
     // 手札の破棄で払う召喚（SD41-002）：支払いの欄を開く前に、破棄する手札を選ぶ（手札から出すときと同じ選び方）
     const discardPlan = summonExtraDiscardPlan(view, card, null, isFreeFlashTrash)
     if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
@@ -227,7 +234,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): v
         handIndex: trashIndex,
         fromTrash: true,
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
-        ...(isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
+        ...(reserveOnlyTrash ? { reserveOnlySummon: true as const } : isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
         assigned: {},
         discardHandIndices: [],
         millPay: 0,

@@ -103,7 +103,10 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         log(state, `${sourceName}のBP-：対象が0体だった。`)
         return
     }
-    const baseRecorded = action.repeatStage === "second" ? (action.newlyZeroSoFar ?? []) : lastTargetsOf(state)
+    const baseRecorded =
+        action.repeatStage === "second" || action.repeatLeft !== undefined || action.repeatCount !== undefined
+            ? (action.newlyZeroSoFar ?? [])
+            : lastTargetsOf(state)
     const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
@@ -111,12 +114,21 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         if (totalCount > 1) ctx.resolve({ ...rest, count: totalCount - 1, excludeIds: [...excluded, t.instanceId] })
     }
     // F30：1回目完了後、repeatOptional なら2回目の確認または実行へ（1回目でBP0になった個体は引数 newlyZeroSoFar で渡す）
+    // FC2-7：repeatCount が指定されていれば、残り回数が尽きるまで同じ対象も再選択可で繰り返す（CB02-043-2）
     const finishRound = (recordedIds: string[]): void => {
         recordTargets(state, recordedIds)
+        const left = action.repeatLeft ?? action.repeatCount
+        if (left !== undefined && left > 1) {
+            const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            if (nextCandidates.length === 0) return
+            const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, repeatLeft: _rl, newlyZeroSoFar: _nz, ...cleanRest } = action
+            ctx.resolve({ ...cleanRest, repeatLeft: left - 1, newlyZeroSoFar: recordedIds })
+            return
+        }
         if (action.repeatOptional !== true || action.repeatStage !== undefined) return
         const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
         if (nextCandidates.length === 0) return
-        const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, newlyZeroSoFar: _nz, ...cleanRest } = action
+        const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, repeatLeft: _rl, newlyZeroSoFar: _nz, ...cleanRest } = action
         if (state.interactiveTargets) {
             requestChoice(
                 state,
@@ -140,7 +152,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     let target = reentry !== undefined ? list.find((s) => s.instanceId === reentry) : preChosen ? list.find((s) => s.instanceId === targetInstanceId) : undefined
     if (target === undefined) {
         if (list.length === 0) {
-            if (action.repeatStage === "second") recordTargets(state, baseRecorded)
+            if (action.repeatStage === "second" || action.repeatLeft !== undefined) recordTargets(state, baseRecorded)
             log(state, `${sourceName}のBP-：対象がいなかった。`)
             return
         }

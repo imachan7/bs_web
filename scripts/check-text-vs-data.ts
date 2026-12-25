@@ -116,7 +116,7 @@ const NON_EFFECT_SUMMON_RE = /【神速】|手札からフラッシュ|召喚条
 const POTENTIAL_VERB_RE = /(?:ける|せる|れる|られる)[」”\)）]*$/
 const NON_POTENTIAL_VERB_RE = /(?:させる|される|置かれる|続ける|くれる|受けられる|与えられる)[」”\)）]*$/
 // 効果自体が任意確認を持つ kind（optional 欄を書かない仕様）
-const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField"])
+const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField", "swapWithHand"])
 // 可能動詞の任意確認が漏れていないか検査する対象 kind（継続・キーワードは除く）
 const ACTIONABLE_KINDS = new Set([
     "triggered",
@@ -348,7 +348,7 @@ const RULES: RuleDef[] = [
                 }
                 if (wantsDraw && !drawCoveredByLifeReplace && e.kind !== "lifeDamageReplace") {
                     const draws = collectNodes(e, (n) => n.type === "draw")
-                    if (draws.length > 0 && draws.every((d) => d.optional !== true) && !hasKeyVal(e, "type", "pay")) {
+                    if (draws.length > 0 && draws.every((d) => d.optional !== true && d.upTo !== true) && !hasKeyVal(e, "type", "pay")) {
                         return { entryId: e.id, detail: `draw に optional:true が無い` }
                     }
                 }

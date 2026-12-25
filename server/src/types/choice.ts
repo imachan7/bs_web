@@ -25,6 +25,7 @@ export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
     zone?: "hand" | "trash" | "tegamoto"
+    trashCardId?: string // 手札（cardId）とトラッシュ（これ）のどちらから召喚するかを選ぶ待ち（BSC31-X03-1）
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
@@ -262,6 +263,19 @@ export interface PendingChoice {
         chosenIds?: string[]
         context?: DestroyContext
     }
+    reviveLifeDistribute?: {
+        // reviveOnDestroy.cost.ownLifeAnyToLeaving（FC2-5b・CB02-X06-2）のライフコア配分選択待ち（action は解決しない）
+        pid: PlayerId
+        sourceInstanceId: string
+        sourceCardId: string
+        effectId: string
+        mode: "destroy" | "bounce"
+        placedIds: string[]
+        placedTotal: number
+        declined?: string[]
+        order?: string[]
+        context?: DestroyContext
+    }
     activateCostPick?: {
         // 起動能力（kind:"activated"）の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択待ち。
         // **action は解決しない**。答えを持って doActivateAbility をやり直す（コストも「ターンに1回」の消費も
@@ -422,7 +436,7 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         heavyTollIndex?: number // 疲労でなく重疲労（blockCost heavyExhaustOwnSpirit）。blockHeavyExhaustTolls の何番目の重疲労か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
-        spiritCoreToVoidTollIndex?: number // 疲労でなくスピリットのコアをボイドへ（blockCost spiritCoreToVoid。BS43-X02）。blockSpiritCoreToVoidTolls の何個目の支払いか
+        spiritCoreMoveTollIndex?: number // 疲労でなくスピリットのコアをボイド／トラッシュへ（blockCost spiritCoreToVoid・spiritCoreToTrash）。blockSpiritCoreMoveTolls の何個目の支払いか
     }
     coreCapSoulPick?: {
         // 継続効果 coreCap（【虚空域】BS43-X02）で上限を超えたスピリットに[ソウルコア]が乗っているとき、
@@ -461,6 +475,20 @@ export interface PendingChoice {
         directed: boolean
         coBlockerInstanceId?: string
         soulAnswers: boolean[]
+    }
+    attackDiscardPick?: {
+        // F31-9：アタック／アタックするかわりの起動能力の宣言に要る手札破棄（attackRequiresHandDiscard）で破棄する手札を選ぶ待ち。
+        // **action は解決しない**。選んだ手札を pickedHandIndices に足して、attack なら doAttack、
+        // activate なら doActivateAbility をやり直す（どちらも破棄済みの枚数分だけ要求が減る形で渡す）
+        attackerPid: PlayerId
+        instanceId: string
+        mode: "attack" | "activate"
+        effectId?: string
+        targetSpiritInstanceId?: string
+        paySources?: PaySource[]
+        paySoulCoreFromReserve?: boolean
+        allowRested?: boolean
+        pickedHandIndices: number[]
     }
     blockDiscardPick?: {
         // ブロックの追加コスト（blockCost discardHand／discardMagic。BS13-047・BS26-015ほか）で破棄する手札を選ぶ待ち。
@@ -763,6 +791,7 @@ export type ResumeFrame =
           requiresSourceAtLevels?: { instanceId: string; levels: number[] } // 起導の後続（「そのバースト発動後、〜」）。解決する時点で発生源が場にいて（消滅・破壊の待機中は不可。Q952）現在のLvが levels に入っていなければ空振りさせる（Q954）
           requiresRestStateOf?: { instanceId: string; rested: boolean } // 『疲労したとき』『回復したとき』の続き。解決する時点でこの個体の疲労状態が rested と違えば空振りさせる（公式Q230。#537・#567）
           requiresReturnWaitingOf?: string // 「手札に戻るとき／戻ったとき」の続き。解決する時点でこのカードが戻す待機でなければ空振りさせる（破壊されて待機が変わった。PENDING_STATE §3 C4）
+          requiresActiveOnFieldOf?: string // 【超進化】を持つスピリットの残りのアタック時・ブロック時効果。解決時点でそのスピリットが場にいないか戻す待機に入っていれば発揮しない（Q1124・CB02_PARTS 決まったこと #2）
           requiresVanishWaitingOf?: string // 同時消滅の続き。解決する時点でこの消滅の出来事（vanishEvent）の消滅待機が1体でも残っていなければ空振りさせる（CONFIRMED_RULES 2026-11-26。BS30-013-1）。バッチの後に解決する遅らせた誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）には付けない（遅らせる側が skipVanishGuard で明示する）
           // 名前スコープの「ターンに1回」（onceScope:"name"）や主体ごとの「ターンに1回」（oncePerTurnPerSubject）の効果。消化時に枠を取り、取れなければ何もしない
           onceClaim?: { instanceId: string; effectId: string; key?: string }
@@ -835,6 +864,13 @@ export type ResumeFrame =
           kind: "opponentAttackStartMagic" // 相手のアタックステップ開始時に手札から使用できるマジック（usableAtOpponentAttackStart）の確認
           pid: PlayerId
           cardId: string
+      }
+    | {
+          kind: "attackDeclared" // アタック宣言の列より先に「ただちに」発動するバースト（burst.immediateOn）が選択待ちになったときの続き
+          attackerPid: PlayerId
+          attackerInstanceId: string
+          directed: boolean
+          exhausted: boolean
       }
     | {
           kind: "turnStart" // ターン開始処理（start→core→draw前→ドロー→refresh→main）の続き。

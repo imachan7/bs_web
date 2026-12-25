@@ -1,0 +1,31 @@
+// 効果の量のうち「置き場（手札・トラッシュ・手元・煌臨元・場のマジック）にある、絞り込みに合うカードの枚数」
+import type { CardInstance, CardPick, GameState, PlayerId } from "../type"
+import { getCard, opponentOf } from "./GameState"
+import { trashCardCostAs } from "../../../shared/cost"
+import { matchesPick } from "./actions/revealAction"
+
+export type ZoneCardCounter =
+    | { opponentHandCards: CardPick }
+    | { ownTrashCards: CardPick }
+    | { ownTegamotoCards: CardPick }
+    | { selfKourinOrigins: CardPick }
+    | { ownFieldMagics: CardPick }
+
+export function countZoneCards(state: GameState, owner: PlayerId, self: CardInstance | null, counter: ZoneCardCounter): number {
+    const player = state.players[owner]
+    if ("opponentHandCards" in counter) {
+        const opp = opponentOf(owner)
+        return state.players[opp].hand.filter((id) => matchesPick(id, counter.opponentHandCards, undefined, undefined, state, opp, undefined, "hand")).length
+    }
+    if ("ownTrashCards" in counter) {
+        // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
+        return player.trashCards.filter((id) => matchesPick(id, counter.ownTrashCards, trashCardCostAs(state, owner, getCard(id)), undefined, state, owner)).length
+    }
+    if ("ownTegamotoCards" in counter) {
+        return player.tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, state, owner)).length
+    }
+    if ("selfKourinOrigins" in counter) {
+        return (self?.kourinOrigins ?? []).filter((id) => matchesPick(id, counter.selfKourinOrigins, undefined, self?.cardId, state, owner)).length
+    }
+    return player.field.magics.filter((m) => matchesPick(m.cardId, counter.ownFieldMagics)).length
+}

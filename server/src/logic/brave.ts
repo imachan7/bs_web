@@ -42,6 +42,8 @@ import { battlers } from "../../../shared/rules/level"
 import { noteCoverage } from "../../../shared/coverage"
 import { currentLevel } from "./GameState"
 import { recordDestroyedCount } from "./record"
+import { braveMayGoToTegamoto } from "./braveLeaveReplace"
+import { leftByOpponent } from "./leaveCause"
 
 import {
     emitEvent,
@@ -361,23 +363,45 @@ export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): 
         }
     }
     // 待機が解かれたブレイヴ（手札に戻ったなど）は、解いた側が combinedBraves から抜いている
+    let queued = false
     for (const b of waiting()) {
         player.field.combinedBraves.splice(player.field.combinedBraves.indexOf(b), 1)
+        const context = b.waiting?.kind === "destroy" ? b.waiting.context : undefined
         delete b.waiting
-        player.trashCards.push(b.cardId)
+        if (leftByOpponent(ownerPid, context) && braveMayGoToTegamoto(state, ownerPid, b)) {
+            queueBraveOnlyLeave(state, ownerPid, b, "trash")
+            queued = true
+        } else player.trashCards.push(b.cardId)
     }
     refreshLevelAsOverrides(state)
+    if (queued) flushBraveKeeps(state)
 }
 
-// 合体中のブレイヴ**だけ**を手札へ戻す（destroyCombinedBrave のバウンス版。
-// 「相手のスピリット/ブレイヴ/ネクサス、どれか1つを手札に戻す」の**ブレイヴ**が合体中だったとき。
-// 2026-09-02 ユーザー確認：合体中もスピリット状態も「ブレイヴ」に含む）。ホストは無傷で場に残る
-export function returnCombinedBraveToHand(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance): void {
+// ブレイヴだけが相手によって離れるとき（合体元は残る）の「手元に置きますか？」。フィールドに残すことは選べないので noKeep
+function queueBraveOnlyLeave(state: GameState, pid: PlayerId, brave: CardInstance, dest: BraveLeaveDest): void {
+    ;(state.pendingBraveKeeps ??= []).push({ pid, brave, wasAttacker: false, wasBlocker: false, noKeep: true, mayTegamoto: true, dest })
+}
+
+// 合体中のブレイヴ**だけ**を戻す3つの行き先の共通部分：合体を解いて場から抜く。手元に置けるなら確認に回して true
+function takeCombinedBraveOut(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, dest: "hand" | "deckBottom" | "deckTop", byOpponent: boolean): boolean {
     const player = state.players[ownerPid]
     host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
     if (host.braveRefs.length === 0) delete host.braveRefs
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
     if (at !== -1) player.field.combinedBraves.splice(at, 1)
+    if (!byOpponent || !braveMayGoToTegamoto(state, ownerPid, brave)) return false
+    refreshLevelAsOverrides(state)
+    queueBraveOnlyLeave(state, ownerPid, brave, dest)
+    flushBraveKeeps(state)
+    return true
+}
+
+// 合体中のブレイヴ**だけ**を手札へ戻す（destroyCombinedBrave のバウンス版。
+// 「相手のスピリット/ブレイヴ/ネクサス、どれか1つを手札に戻す」の**ブレイヴ**が合体中だったとき。
+// 2026-09-02 ユーザー確認：合体中もスピリット状態も「ブレイヴ」に含む）。ホストは無傷で場に残る
+export function returnCombinedBraveToHand(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
+    const player = state.players[ownerPid]
+    if (takeCombinedBraveOut(state, ownerPid, host, brave, "hand", byOpponent)) return
     player.hand.push(brave.cardId)
     refreshLevelAsOverrides(state)
     log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」は手札に戻った。`)
@@ -386,12 +410,9 @@ export function returnCombinedBraveToHand(state: GameState, ownerPid: PlayerId, 
 // 合体中のブレイヴ**だけ**をデッキの一番下へ戻す（returnCombinedBraveToHand のデッキ下版。
 // 「相手のスピリット/ブレイヴ/ネクサス、どれか1つをデッキの下に戻す」の**ブレイヴ**が合体中だったとき。
 // ホストは無傷で場に残る（returnCombinedBraveToHandと同じ方針。SD06-017甲竜封絶破）
-export function returnCombinedBraveToDeckBottom(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance): void {
+export function returnCombinedBraveToDeckBottom(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
     const player = state.players[ownerPid]
-    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-    if (host.braveRefs.length === 0) delete host.braveRefs
-    const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
-    if (at !== -1) player.field.combinedBraves.splice(at, 1)
+    if (takeCombinedBraveOut(state, ownerPid, host, brave, "deckBottom", byOpponent)) return
     player.deck.push(brave.cardId)
     refreshLevelAsOverrides(state)
     const name = getCard(brave.cardId).name
@@ -400,12 +421,9 @@ export function returnCombinedBraveToDeckBottom(state: GameState, ownerPid: Play
 }
 
 // 合体中のブレイヴ**だけ**をデッキの一番上へ戻す（returnCombinedBraveToDeckBottom のデッキ上版。BS24-039）
-export function returnCombinedBraveToDeckTop(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance): void {
+export function returnCombinedBraveToDeckTop(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
     const player = state.players[ownerPid]
-    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-    if (host.braveRefs.length === 0) delete host.braveRefs
-    const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
-    if (at !== -1) player.field.combinedBraves.splice(at, 1)
+    if (takeCombinedBraveOut(state, ownerPid, host, brave, "deckTop", byOpponent)) return
     player.deck.unshift(brave.cardId)
     onDeckInsertAt(player, 0, 1)
     refreshLevelAsOverrides(state)
@@ -502,7 +520,8 @@ export function detachBravesOnLeaveFree(state: GameState, ownerPid: PlayerId, ho
 // dest：残さないときの行き先＝ホストの行き先（BRAVE.md §6.3.2）
 // noKeep：効果が「ブレイヴはフィールドに残せない」を指定している。確認を出さず、ホストと同じ領域へ（BRAVE.md §6.3.2。BS22-016・062）
 // remainedAction：破壊の確定でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊のコミット経路だけが渡す。複数のブレイヴが残っても1回だけ）
-export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: CardInstance, deferKeeps = false, dest: BraveLeaveDest = "trash", noKeep = false, remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>): void {
+// byOpponent：相手によって離れた（手元に置く置換 braveLeaveReplace の条件）
+export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: CardInstance, deferKeeps = false, dest: BraveLeaveDest = "trash", noKeep = false, remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>, byOpponent = false): void {
     const player = state.players[ownerPid]
     const braves = bravesOf(player, host)
     if (braves.length === 0) return
@@ -524,9 +543,10 @@ export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: 
         if (at !== -1) player.field.combinedBraves.splice(at, 1)
         // 合体スピリットの疲労状態をそのまま引き継ぐ（合体中は1体なので状態を共有している。§1.3。異魔神は疲労しない）
         brave.isRested = restedByKind(brave.cardId, host.isRested)
+        const mayTegamoto = byOpponent && typeof dest !== "object" && dest !== "tegamoto" && braveMayGoToTegamoto(state, ownerPid, brave)
         state.pendingBraveKeeps = [
             ...(state.pendingBraveKeeps ?? []),
-            { pid: ownerPid, brave, wasAttacker, wasBlocker, ...(wasCoBlocker ? { wasCoBlocker } : {}), hostInstanceId: host.instanceId, ...(forcedKeep ? { forced: true } : {}), ...(noKeep ? { noKeep: true as const } : {}), ...(dest !== "trash" ? { dest } : {}), ...(remainedAction && !carried ? { remainedAction } : {}) },
+            { pid: ownerPid, brave, wasAttacker, wasBlocker, ...(wasCoBlocker ? { wasCoBlocker } : {}), hostInstanceId: host.instanceId, ...(forcedKeep ? { forced: true } : {}), ...(noKeep ? { noKeep: true as const } : {}), ...(mayTegamoto ? { mayTegamoto: true as const } : {}), ...(dest !== "trash" ? { dest } : {}), ...(remainedAction && !carried ? { remainedAction } : {}) },
         ]
         if (remainedAction) carried = true
     }
@@ -557,32 +577,33 @@ export function flushBraveKeeps(state: GameState): void {
     state.pendingBraveKeeps?.sort((a, b) => Number(b.pid === state.turnPlayer) - Number(a.pid === state.turnPlayer))
     while (!state.pendingChoice && (state.pendingBraveKeeps?.length ?? 0) > 0) {
         const entry = state.pendingBraveKeeps![0]!
-        if (entry.noKeep && !entry.forced) {
+        if (entry.noKeep && !entry.forced && !entry.mayTegamoto) {
             state.pendingBraveKeeps!.shift()
             sendUnkeptBrave(state, entry, "残せないため")
             continue
         }
-        if (state.interactiveTargets && !entry.picked && askBraveKeepOrder(state, entry.pid)) return
+        if (state.interactiveTargets && !entry.picked && !entry.noKeep && askBraveKeepOrder(state, entry.pid)) return
         const player = state.players[entry.pid]
         const need = braveKeepCores(entry.brave)
         const name = getCard(entry.brave.cardId).name
         // BS11-X02 滅神星龍ダークヴルム・ノヴァLv3：この持ち主はブレイヴをスピリット状態にできない
         // ＝「残す」を選べない（確認を出さずトラッシュへ）
-        const cantKeep = cantSpiritStateBrave(state, entry.pid)
+        const cantKeep = entry.noKeep === true || cantSpiritStateBrave(state, entry.pid)
         // forced（combinedBraveIndestructible）：ブレイヴは破壊されないので「残さない」を選べない。
         // 確認も出さず無条件で残す。リザーブが維持コアに足りなければ0コアで残す簡略化（コアを
         // 置けない理由が無いので通常はホストのコアがリザーブへ返って間に合う）
         const forced = entry.forced === true
-        if (!forced && !cantKeep && state.interactiveTargets && payableCores(state, entry.pid) >= need) {
+        const canKeep = !cantKeep && payableCores(state, entry.pid) >= need
+        if (!forced && state.interactiveTargets && (canKeep || entry.mayTegamoto)) {
             suspend(state, {
                 pid: entry.pid,
                 kind: "option",
-                prompt: `${name}：コア${need}個を置いて、スピリット状態でフィールドに残しますか？`,
+                prompt: canKeep ? `${name}：コア${need}個を置いて、スピリット状態でフィールドに残しますか？` : `${name}：手元に置きますか？`,
                 candidates: [],
-                options: ["残す"],
+                options: [...(canKeep ? ["残す"] : []), ...(entry.mayTegamoto ? [BRAVE_TO_TEGAMOTO] : [])],
                 optional: true,
                 confirm: true,
-                skipLabel: typeof entry.dest === "object" ? "残さない（煌臨元カードにする）" : `残さない（${DEST_LABEL[entry.dest ?? "trash"]}へ）`,
+                skipLabel: typeof entry.dest === "object" ? "残さない（煌臨元カードにする）" : `${canKeep ? "残さない" : "置かない"}（${DEST_LABEL[entry.dest ?? "trash"]}へ）`,
                 braveKeep: { pid: entry.pid, instanceId: entry.brave.instanceId, cardId: entry.brave.cardId, need },
                 action: { type: "noop" },
                 selfInstanceId: null,
@@ -593,6 +614,10 @@ export function flushBraveKeeps(state: GameState): void {
         // 召喚中の維持コアとして確保済みのぶんは使えない（#771）。見かけのリザーブではなく確保分を引いた額で判定する
         const usableReserve = player.reserve - committedSummonReserve(state, entry.pid)
         if (!forced && (cantKeep || usableReserve < need)) {
+            if (entry.mayTegamoto) {
+                sendUnkeptBrave(state, { ...entry, dest: "tegamoto" }, "")
+                continue
+            }
             // 残せない → **合体元と同時に同じ領域へ**（§1.4・§6.3.2）
             sendUnkeptBrave(state, entry, "コアを置けないため合体元と一緒に")
             continue
@@ -745,6 +770,14 @@ export function declineBraveKeep(state: GameState, info: { pid: PlayerId; instan
     sendUnkeptBrave(state, entry, "残さず")
 }
 
+// 「手元に置く」が選ばれた（braveLeaveReplace）
+export function applyBraveToTegamoto(state: GameState, info: { pid: PlayerId; instanceId: string }): void {
+    const entry = takeBraveKeep(state, info.instanceId)
+    if (entry) sendUnkeptBrave(state, { ...entry, dest: "tegamoto" }, "")
+}
+
+export const BRAVE_TO_TEGAMOTO = "手元に置く"
+
 const DEST_LABEL: Record<Exclude<BraveLeaveDest, object>, string> = { trash: "トラッシュ", hand: "手札", deckTop: "デッキの上", deckBottom: "デッキの下", tegamoto: "手元" }
 
 // 残さないブレイヴを、合体していたスピリットと同じ領域へ置く（デッキならホストのすぐ隣。BRAVE.md §6.3.2）
@@ -770,7 +803,7 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
         player.tegamoto.push(cardId)
         log(state, `${player.name}の${getCard(cardId).name}は、${how}オープンして${DEST_LABEL[dest]}に置かれた。`)
     } else if (dest === "deckTop") {
-        const at = Math.min(1, player.deck.length)
+        const at = entry.hostInstanceId === undefined ? 0 : Math.min(1, player.deck.length) // ブレイヴだけが戻るときは一番上
         player.deck.splice(at, 0, cardId)
         onDeckInsertAt(player, at, 1)
         log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
@@ -788,7 +821,7 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
 // 同じ持ち主の「残しますか？」待ちが2体以上なら、どれから決めるかを持ち主に聞く（BRAVE.md §6.3.2）。聞いたら true
 function askBraveKeepOrder(state: GameState, pid: PlayerId): boolean {
     const asks = (state.pendingBraveKeeps ?? []).filter(
-        (e) => e.pid === pid && !e.forced && !cantSpiritStateBrave(state, pid) && payableCores(state, pid) >= braveKeepCores(e.brave),
+        (e) => e.pid === pid && !e.forced && !e.noKeep && !cantSpiritStateBrave(state, pid) && payableCores(state, pid) >= braveKeepCores(e.brave),
     )
     if (asks.length < 2) return false
     suspend(state, {

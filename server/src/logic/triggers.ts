@@ -1,5 +1,6 @@
 // 誘発の発火とマジックの解決（EffectModules.ts から分割。2026-08-10）
 import { bindEntry } from "./entryBinding"
+import { gainedTrashTriggers } from "./gainedTriggers"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { stampSummonEffect } from "./summonEffectTakeover"
 import { levelStillMet } from "./levelRecheck"
@@ -29,7 +30,7 @@ import {
     getCard,
     log, pushResumeFrames, withWaitingEvent
 } from "./GameState"
-import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
+import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 // 共有ルール層（shared/）へ移設した純粋述語。サーバー／クライアントで同一実装を使う。
 // 外部から EffectModules 経由で import している箇所を壊さないため、再エクスポートで名前を残す
 import type { KeywordInfo } from "../../../shared/rules"
@@ -423,8 +424,9 @@ export function fireTrigger(
     // レベル判定だけはブレイヴ側の合体状態のレベル表を引く必要があるので、発生源を持ち回る
     if (event === "onAttack" || (event === "onBlock" && (rewrites.attackToBlock || rewrites.combinedAttackToBlock))) delete selfInstance.combinedAttackRepeated
     // cardId：src のカードに無いエントリを借りているときの、エントリの載っているカード
-    const entries: { effect: EffectDef; src: CardInstance; cardId?: string }[] = [
+    const entries: { effect: EffectDef; src: CardInstance; cardId?: string; gainId?: string }[] = [
         ...card.effects.map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance })),
+        ...(asCard !== undefined || onlyEffectIds !== undefined ? [] : gainedTrashTriggers(state, owner, selfInstance, event, level)),
         ...(asCard !== undefined ? [] : [
             ...bravesOf(state.players[owner], selfInstance),
             ...state.players[owner].battleVirtualInstances.filter((b) => b.lentImajinHostId === selfInstance.instanceId),
@@ -515,10 +517,20 @@ export function fireTrigger(
         }
     })
     const startedDestroyWaiting = event === "onDestroy" && isDestroyWaiting(selfInstance)
+    // 【超進化】を先に解決して自分が場を離れたら（戻す待機に入ったら）、このスピリットの残りの『アタック時』『ブロック時』は発揮しない（Q1124）。
+    // ほかの「自分を戻すことで〜」のカードには広げていない（公式の答えは【超進化】だけ）
+    const hasChoshinka =
+        (event === "onAttack" || event === "onBlock") &&
+        entries.some((e) => e.src === selfInstance && e.effect.kind === "triggered" && e.effect.keyword === "choshinka" && matches(e.effect, e.src))
+    // entry を省略したら付与された誘発（このスピリット自身の効果）
+    const stopsAfterChoshinka = (entry?: { effect: EffectDef; src: CardInstance }): boolean =>
+        hasChoshinka && (entry === undefined || (entry.src === selfInstance && !(entry.effect.kind === "triggered" && entry.effect.keyword === "choshinka")))
+    const stoppedByChoshinka = (entry?: { effect: EffectDef; src: CardInstance }): boolean =>
+        stopsAfterChoshinka(entry) && (!isStillOnField(state, owner, selfInstance.instanceId) || isReturnWaiting(selfInstance))
     // 後で解決するエントリのフレーム。並べ替えの列（collect）と、選択待ちで中断した残り（下のループ）の両方がこれを使う
     // （#437 F3：以前は残りを効果の中身だけのフレームで積み、発動確認・誰の効果か・対象・ターン1回の記録・対象の付け替えが落ちた）。
     // 「ターンに1回」はフレームを作る時点で消費済みにする（run 経由の markOnceUsed は冪等。断った／不発なら pay の onceRevert が戻す）
-    const entryFrame = (entry: { effect: EffectDef; src: CardInstance; cardId?: string }): ResumeFrame => {
+    const entryFrame = (entry: { effect: EffectDef; src: CardInstance; cardId?: string; gainId?: string }): ResumeFrame => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
         const onceTarget = entry.src.lentImajinHostId !== undefined ? selfInstance : entry.src
         markOpponentLeaveFired(effect)
@@ -538,7 +550,8 @@ export function fireTrigger(
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             ...(startedDestroyWaiting ? { requiresPendingDestructionOf: selfInstance.instanceId } : {}),
-            levelRecheck: { instanceId: entry.src.instanceId, effectId: effect.id },
+            ...(stopsAfterChoshinka(entry) ? { requiresActiveOnFieldOf: selfInstance.instanceId } : {}),
+            levelRecheck: { instanceId: entry.src.instanceId, effectId: entry.gainId ?? effect.id },
             // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
             sourceCardId: entry.src.cardId,
             sourceInstanceId: entry.src.instanceId,
@@ -586,6 +599,7 @@ export function fireTrigger(
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             ...(startedDestroyWaiting ? { requiresPendingDestructionOf: selfInstance.instanceId } : {}),
+            ...(stopsAfterChoshinka() ? { requiresActiveOnFieldOf: selfInstance.instanceId } : {}),
             ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
             // 付与エントリの id をフレームに入れて運ぶ。再開側で確認を断ったとき、この id で
             // 「ターンに1回」の記録を戻す（受け手のカードデータには付与エントリが無いため引き直せない）
@@ -604,13 +618,14 @@ export function fireTrigger(
             if (!matches(entry.effect, entry.src)) continue
             // 合体中のブレイヴのエントリは別のカードの効果なので、ホストと別に発揮順を聞く（#545）
             const brave = entry.src !== selfInstance
+            const isChoshinka = !brave && entry.effect.keyword === "choshinka"
             sink.push({
-                key: brave ? `${owner}:${entry.src.cardId}` : key,
+                key: brave ? `${owner}:${entry.src.cardId}` : isChoshinka ? `${key}:choshinka` : key,
                 firedKey: `${entry.src.instanceId}:${entry.effect.id}`,
                 sourceInstanceId: entry.src.instanceId,
-                label: brave ? `${state.players[owner].name}の${getCard(entry.src.cardId).name}` : label,
+                label: brave ? `${state.players[owner].name}の${getCard(entry.src.cardId).name}` : isChoshinka ? `${label}【超進化】` : label,
                 run: () => resolveEntry(entry),
-                skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.effect.id }),
+                skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.gainId ?? entry.effect.id }) || stoppedByChoshinka(entry),
                 frame: entryFrame(entry),
             })
         }
@@ -624,6 +639,7 @@ export function fireTrigger(
                 sourceInstanceId: selfInstance.instanceId,
                 label,
                 run: () => resolveGranted(g),
+                skip: () => stoppedByChoshinka(),
                 frame: grantedFrame(g),
             })
         }
@@ -635,6 +651,7 @@ export function fireTrigger(
         const effect = entry?.effect
         if (!entry || !effect || !matches(effect, entry.src)) continue
         if (startedDestroyWaiting && !isDestroyWaiting(selfInstance)) return
+        if (stoppedByChoshinka(entry)) continue
         resolveEntry(entry)
         // 選択待ちが立ったら、残りの一致エントリ＋付与分をqueueに積んで中断する
         if (state.pendingChoice) {
@@ -647,6 +664,7 @@ export function fireTrigger(
         const grantedAction = grantedActions[i]
         if (!grantedAction) continue
         if (startedDestroyWaiting && !isDestroyWaiting(selfInstance)) return
+        if (stoppedByChoshinka()) continue
         resolveGranted(grantedAction)
         if (state.pendingChoice) {
             const remaining = grantedActions.slice(i + 1)
@@ -903,7 +921,7 @@ export function notifySpiritCoresRemovedByOpponent(
 
 // 『このスピリットのアタック時』から解決するアクション木の中のデッキ破棄に fromOnAttack を貼る
 // （F21：pendingChoice で中断・再開しても印がアクションに残るよう state ではなく木に持たせる）
-function stampOnAttackMill(a: EffectAction): EffectAction {
+export function stampOnAttackMill(a: EffectAction): EffectAction {
     if (a.type === "discard" && a.from === "deck") return { ...a, fromOnAttack: true }
     if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampOnAttackMill) }
     if (a.type === "if") {

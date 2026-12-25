@@ -7,7 +7,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { iceWallColorsOf, matchesFamilyFilter } from "./keywordState"
-import { battlers, currentLevel, instAllCosts } from "./level"
+import { battlers, currentLevel, instAllCosts, instColors } from "./level"
 import { grantedTargetKinds } from "./targetKindsGrant"
 import { matchesTarget } from "./targetFilter"
 
@@ -74,9 +74,11 @@ export function normalizeFilterForPay(
         costNotSameAsSelf,
         costSameAsOwn,
         maxCostAsSelf,
+        maxCostAsSelfIgnoringBraves,
         lowerCostThanSelf,
         maxLv1BpOfSelf,
         sameIceWallColorAs,
+        sameColorAsSelf,
         maxBpPerOwn,
         maxCostPerOwn,
         ...rest
@@ -109,6 +111,10 @@ export function normalizeFilterForPay(
         if (!self) return SELF_REQUIRED
         resolved.cost = { max: Math.max(...instAllCosts(self)) }
     }
+    if (maxCostAsSelfIgnoringBraves) {
+        if (!self) return SELF_REQUIRED
+        resolved.costIgnoringBraves = { max: Math.max(...instAllCosts(self)) }
+    }
     if (lowerCostThanSelf) {
         if (!self) return SELF_REQUIRED
         resolved.cost = { max: Math.max(...instAllCosts(self)) - 1 }
@@ -118,6 +124,10 @@ export function normalizeFilterForPay(
         const colors = iceWallColorsOf(board, owner, self)
         if (colors.length === 0) return SELF_REQUIRED
         resolved.colorAny = colors
+    }
+    if (sameColorAsSelf) {
+        if (!self) return SELF_REQUIRED
+        resolved.colorAny = instColors(self)
     }
     if (maxLv1BpOfSelf) {
         if (!self) return SELF_REQUIRED

@@ -7,6 +7,7 @@ import { emitEvent } from "./EffectModules"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import type { LifeLossCause } from "./fieldEventTriggers"
 import { log, opponentOf } from "./GameState"
+import { fireOwnSpiritReducedLife } from "./handFreeSummon"
 import { fireTrigger } from "./triggers"
 import type { CardInstance, CardType, GameState, PlayerId } from "../type"
 
@@ -85,7 +86,7 @@ export function fireLifeReducedByEffect(
         lifeLossCause: { pid: actorPid, kind: "effect", sourceType },
     }, "opponentFirst")
     if ((sourceType === "spirit" || sourceType === "ultimate") && self && !state.winner) {
-        fireFieldEventTriggers(state, actorPid, "ownSpiritReducedLife", { pid: actorPid, inst: self })
+        fireOwnSpiritReducedLife(state, actorPid, self)
         if (!state.winner) fireTrigger(state, actorPid, self, "onLifeReduced")
     }
 }

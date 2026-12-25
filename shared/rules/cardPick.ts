@@ -1,12 +1,12 @@
 // ゾーンにあるカードの絞り込み（CardPick）と、ゾーン名の付与判定（#1529 PR2）。
 // 手札は自分の分だけ Board に入る。相手の手札内容を読む形は payResolve の supported 判定で落とす。
-import type { CardPick, Keyword, PlayerId } from "../../server/src/type"
+import type { CardData, CardPick, Color, Keyword, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
-import { cardHasTeam, hasKeyword, isVanillaCard } from "./level"
+import { cardColorsInZone, cardHasTeam, hasKeyword, isVanillaCard } from "./level"
 import { cardFamilies, cardHasFamily } from "./keywordState"
 import { isMagicCard } from "./magicAs"
 import { isImajinBrave } from "./imajin"
@@ -52,7 +52,7 @@ export function isSpiritCardInHand(board: Board, pid: PlayerId, cardId: string, 
     return isSpiritCard(cardId, duringShorai)
 }
 
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, board?: Board, pid?: PlayerId): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, board?: Board, pid?: PlayerId, zone?: "hand" | "other"): boolean {
     if (!pick) return true
     const c = card(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && c.name === card(selfCardId).name) return false
@@ -69,16 +69,17 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             if (!asSpirit && !asMagic) return false
         }
     }
-    if (pick.family !== undefined || pick.familyAll !== undefined) {
+    if (pick.family !== undefined || pick.familyAll !== undefined || pick.familyExclude !== undefined) {
         const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
         if (pick.family !== undefined) {
             const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
             if (!wanted.some((f) => fams.includes(f))) return false
         }
         if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
+        if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
     }
-    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((col) => c.colors.includes(col))) return false
-    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid))) return false
+    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((col) => cardColorsInZone(c, zone).includes(col))) return false
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid, zone))) return false
     if (pick.noBurst === true && c.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !c.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.symbolless === true && c.symbol.length !== 0) return false

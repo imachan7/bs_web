@@ -80,7 +80,6 @@ export function returnToDeckTopCandidateCountForPay(
 
 const RETURN_FIELD_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
 
-
 // 好きなだけ・コスト/BP合計が予算まで：1体ずつ選ばせ、残り予算を budgetLeft に載せて再入する（INTERRUPTION_POINTS.md パターンB）。
 // 非対話・候補1体はコスト最大から
 function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
@@ -251,7 +250,7 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
                 log(state, `${sourceName}：${getCard(brave.cardId).name}は${denied}ため手札に戻らなかった。`)
                 continue
             }
-            returnCombinedBraveToHand(state, opp, host, brave)
+            returnCombinedBraveToHand(state, opp, host, brave, true)
             moved.push(brave.cardId)
         }
         recordMoved(state, moved)
@@ -272,7 +271,7 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
         log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ため手札に戻らなかった。`)
         return
     }
-    returnCombinedBraveToHand(state, opp, chosen.host, chosen.brave)
+    returnCombinedBraveToHand(state, opp, chosen.host, chosen.brave, true)
     recordMoved(state, [chosen.brave.cardId])
 }
 
@@ -283,7 +282,9 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
     const oppPlayer = state.players[opp]
     const posLabel = action.to === "deckTop" ? "上" : "下"
     const hostKinds = action.to === "deckTop" ? action.hostKinds : undefined
+    const hostFilter = action.to === "deckBottom" ? action.hostFilter : undefined
     const pairs = opponentBraveHosts(oppPlayer, hostKinds)
+        .filter((host) => hostFilter === undefined || matchesTarget(state, opp, host, hostFilter, self?.instanceId))
         .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", "targeted").map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
         log(state, `${sourceName}：デッキの${posLabel}に戻せる相手のブレイヴがいなかった。`)
@@ -304,8 +305,8 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
         log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ためデッキの${posLabel}に戻らなかった。`)
         return
     }
-    if (action.to === "deckTop") returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave)
-    else returnCombinedBraveToDeckBottom(state, opp, chosen.host, chosen.brave)
+    if (action.to === "deckTop") returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave, true)
+    else returnCombinedBraveToDeckBottom(state, opp, chosen.host, chosen.brave, true)
     recordMoved(state, [chosen.brave.cardId])
 }
 
@@ -1173,12 +1174,23 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // 選んだ順に積むので、**最後に選んだものがデッキの一番上**になる（「好きな順番で戻す」を選ぶ順で表す）。
         // anySide は自分側に耐性を挟まない。chooserIsTarget（BS07ブリシンガメンの首飾り）は戻される側が選び、解決は発生源の持ち主の効果
         const own = action.side === "own"
-        const pool = own
-            ? targetableSpirits(state, owner, (s) => filterOk(owner, s), poolFilter)
+        const wantHighestCores = poolFilter?.highestCores === true
+        const basePoolFilter: ResolvedTargetFilter = wantHighestCores && poolFilter !== undefined ? (({ highestCores: _hc, ...rest }) => rest)(poolFilter) : (poolFilter ?? {})
+        const baseFilterOk = (pid: PlayerId, s: CardInstance) =>
+            s.instanceId !== excludedId &&
+            action.excludeIds?.includes(s.instanceId) !== true &&
+            matchesTarget(state, pid, s, basePoolFilter, self?.instanceId) &&
+            bounceDenial(state, pid, s, position === "top" ? "deckTop" : "deckBottom", own) === null
+        let pool = own
+            ? targetableSpirits(state, owner, (s) => baseFilterOk(owner, s), basePoolFilter)
             : (action.anySide
-                  ? pickAnySideCandidates(state, owner, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce", poolFilter)
-                  : pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter)
-              ).filter((s) => action.anySide === undefined || filterOk(opp, s))
+                  ? pickAnySideCandidates(state, owner, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce", basePoolFilter)
+                  : pickEnemyCandidates(state, opp, Infinity, (s) => baseFilterOk(opp, s), srcColors, srcType, "bounce", basePoolFilter)
+              ).filter((s) => action.anySide === undefined || baseFilterOk(findSpiritAny(state, s.instanceId)?.pid ?? opp, s))
+        if (wantHighestCores && pool.length > 0) {
+            const maxCores = Math.max(...pool.map((s) => s.cores))
+            pool = pool.filter((s) => s.cores === maxCores)
+        }
         // leaveCount（BS25-X06）：countは「残す体数」。候補のうち count 体を残し、残りすべてを
         // 選んだ順でデッキの下へ戻す（戻す側が残す体の補集合を選ぶ形。結果の分け方は同じ）
         const leave = action.to === "deckBottom" && action.leaveCount === true
@@ -1209,14 +1221,15 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             })
             if (ids === null) return
         } else {
+            const poolIds = new Set(pool.map((s) => s.instanceId))
             ids = []
             for (let i = 0; i < count; i++) {
-                const fresh = (s: CardInstance) => !ids!.includes(s.instanceId)
+                const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !ids!.includes(s.instanceId)
                 const t = own
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, owner, s) > effectiveBp(state, owner, b) ? s : b), null)
                     : action.anySide
-                      ? pickAnySideByBp(state, owner, Infinity, (s) => action.excludeIds?.includes(s.instanceId) !== true && fresh(s), srcColors, srcType, "bounce", true)?.inst ?? null
-                      : pickEnemyByBp(state, opp, Infinity, (sp) => filterOk(opp, sp) && fresh(sp), srcColors, srcType, "bounce", poolFilter)
+                      ? pickAnySideByBp(state, owner, Infinity, fresh, srcColors, srcType, "bounce", true)?.inst ?? null
+                      : pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", basePoolFilter)
                 if (!t) break
                 ids.push(t.instanceId)
             }
@@ -1440,9 +1453,15 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
 }
 
 function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
-    const { state, owner, self } = ctx
+    const { state, owner, self, sourceName } = ctx
         if (!self) return
         const player = state.players[owner]
+        // 場に健在な自身をコストとしてデッキの上に戻す形（BSC31-013-3）。破壊待機・トラッシュの形は下の既存経路
+        if (!isTrashWaiting(self) && battlers(player).some((s) => s.instanceId === self.instanceId)) {
+            returnSpiritToDeckTop(state, owner, self, sourceName)
+            recordMoved(state, [self.cardId])
+            return
+        }
         // returnDestroyedSelfToHand と同じ形：破壊待機状態ならそこからデッキトップへ、既にトラッシュならそこから
         if (isTrashWaiting(self)) {
             if (self.waiting?.kourinLeaveDone !== true && self.bunshinOf === undefined && (self.kourinOrigins?.length ?? 0) > 0) {

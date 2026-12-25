@@ -196,6 +196,13 @@ console.log("=== F1-3 hostKinds：065 の【強襲】はアルティメットに
     const s = game("f1-3a")
     const { host: ult } = putCombined(s, "p1", ULT7, 3, MERCURY, true)
     assert(spiritHasKeyword(s, "p1", ult, "kyoshu") === true, "アルティメットは【強襲】を持つ")
+    const nexus = createInstance("BS07-065", s.turn, 0)
+    s.players.p1.field.nexuses.push(nexus)
+    const e3 = getCard(MERCURY).effects.find((e) => e.id === "BS29-065-e3")
+    if (e3?.kind !== "triggered") throw new Error("065-e3 が無い")
+    ult.isRested = true
+    resolveAction(s, "p1", ult, e3.action)
+    assert(nexus.isRested && !ult.isRested, "疲労状態のアルティメットは、ネクサスを疲労させて回復する")
     assert(kyoshuLimitOf(s, "p1", ult) === 1, "pay の上限も1")
     const t = game("f1-3b")
     const { host: hydra } = putCombined(t, "p1", HYDRA, 3, MERCURY) // 039 は条件無視でスピリットに合体できる

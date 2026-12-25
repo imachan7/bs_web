@@ -5,6 +5,7 @@ import type { CardData, CardInstance, LevelDef, PlayerId } from "../../server/sr
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { adjustedLevels, currentLevel, effectSources } from "./level"
+import { grantedZoneNames } from "./cardPick"
 import { cardHasFamily } from "./keywordState"
 import { entryActive } from "./effectStop"
 import { minLevelCores, minLevelCoresOf } from "./activation"
@@ -31,6 +32,12 @@ export function levelCostModCostIn(costIn: number[] | undefined, costs: number[]
     return costIn === undefined || costs.some((c) => costIn.includes(c))
 }
 
+function levelCostModNameContains(board: Board, pid: PlayerId, cardData: CardData, nameContains: string | undefined): boolean {
+    if (nameContains === undefined) return true
+    if (cardData.name.includes(nameContains)) return true
+    return grantedZoneNames(board, pid, cardData.cardId).some((n) => n.includes(nameContains))
+}
+
 function levelCostModMatchesCardKind(effectKinds: ("spirit" | "ultimate")[] | undefined, cardType: CardData["type"]): boolean {
     const kinds = effectKinds ?? ["spirit"]
     if (cardType === "ultimate") return kinds.includes("ultimate")
@@ -52,6 +59,7 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
                 // costIn（BS32-X02-2）：これから出すカードは印刷コストで見る（場に出た後は continuous.ts が instAllCosts で見る）
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
+                if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 const hitsPid =
                     effect.target === "opponentNexusesAll"
                         ? owner !== pid && nexus
@@ -89,6 +97,7 @@ function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData)
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
+                if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 const hitsPid =
                     effect.target === "opponentNexusesAll"
                         ? owner !== pid && nexus
@@ -123,6 +132,7 @@ export function summonLv1Lock(board: Board, pid: PlayerId, cardData: CardData): 
                 if (!hitsPid) continue
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
+                if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 lock = lock === undefined ? effect.setLv1.value : Math.min(lock, effect.setLv1.value)
             }
         }
@@ -153,6 +163,7 @@ function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { leve
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
+                if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 set = effect.setLevel
             }
         }

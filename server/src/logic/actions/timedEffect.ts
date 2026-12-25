@@ -12,7 +12,7 @@ import { bothSidesPids } from "../magic/redirect"
 import { redirectedTargetId, redirectReentryId, settleList, settleOne, settleTargets } from "../designation"
 import { pickTargets } from "../pickTargets"
 import { COLOR_LABELS } from "../../../../data/constants"
-import { lastMovedOf, lastTargetsOf, recordTargets } from "../record"
+import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../record"
 import { kyokaBonus } from "../keywords/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 
@@ -49,7 +49,7 @@ function recordWhileEntry(ctx: Parameters<ActionHandler<"timedEffect">>[0], reco
     const w = record.whileEntry
     const kind = record.content[0]?.type
     ctx.state.timedEffects = ctx.state.timedEffects.filter(
-        (r) => !(r.whileEntry?.sourceInstanceId === w.sourceInstanceId && r.whileEntry.effectId === w.effectId && r.whileEntry.slot === w.slot && r.content[0]?.type === kind),
+        (r) => !(r.whileEntry?.sourceInstanceId === w.sourceInstanceId && r.whileEntry.effectId === w.effectId && r.whileEntry.slot === w.slot && r.whileEntry.copyKey === w.copyKey && r.content[0]?.type === kind),
     )
     recordFrom(ctx, record)
 }
@@ -775,6 +775,14 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
     }
     if (c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid") {
         throw new Error("cantUseMagicForPid: colors:\"paid\" が束縛されないまま timedEffect に渡された")
+    }
+    if (c.rule.type === "cantUseMagicForPid" && c.rule.maxCostFromLastDestroyedTarget === true) {
+        const moved = lastMovedOf(state)
+        if (moved.length === 0) return null
+        const id = moved[0]!
+        const maxCost = lastLeftCostOf(state, id) ?? getCard(id).cost
+        const { maxCostFromLastDestroyedTarget: _drop, ...rest } = c.rule
+        return { ...c, rule: { ...rest, maxCost } }
     }
     if (c.rule.type !== "cantUseHandCardsForPid" || c.rule.bannedColors !== "last") return c
     const colors = [...new Set(lastMovedOf(state).flatMap((id) => getCard(id).colors))]
@@ -1617,6 +1625,18 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
             return
         }
         log(state, apply(state, owner, subject, action))
+        return
+    }
+    // いまのバトルでアタックしている自分のスピリット/アルティメット。「このスピリット」と書いていない『アタック時』の
+    // 「相手は〜しなければブロックできない」は、発揮したカードが場にいなくてもそのバトルに掛かる（Q23705）
+    if (action.target === "battleAttacker") {
+        const attackerId = state.battle?.attackerInstanceId
+        const attacker = attackerId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === attackerId) : undefined
+        if (attacker === undefined) {
+            log(state, `${sourceName}：対象がいなかった。`)
+            return
+        }
+        log(state, apply(state, owner, attacker, action))
         return
     }
     if (action.target === "self" && !action.content.some((c) => c.type === "bp")) {
