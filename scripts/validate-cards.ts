@@ -19,7 +19,7 @@ import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
 import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
 import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
 import { COLOR_LABELS } from "../data/constants"
-import type { CardData, EffectCounter } from "../server/src/type"
+import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
@@ -1001,6 +1001,13 @@ function checkTargetFilters(
         if (typeof a.type !== "string") continue
         const entry = a as Record<string, unknown>
 
+        if (a.type === "timedEffect" && entry["all"] !== true && entry["target"] !== "lastTargets" && Array.isArray(entry["content"])) {
+            const kinds = (entry["content"] as { type?: string }[]).map((c) => c.type)
+            const oneOnly = ["symbolAdd", "symbolSet", "cost", "symbolLoss"]
+            if (!kinds.includes("bp") && kinds.some((k) => oneOnly.includes(k!)) && kinds.some((k) => !oneOnly.includes(k!))) {
+                add(cardId, `timedEffect の content に ${kinds.join("・")} を並べると、シンボル・コスト以外が消える（BS44-X09 で判明）。2つに分け、後ろは filter:{lastTarget:true} で同じ対象にする`)
+            }
+        }
         if (a.type === "destroy" && entry["side"] === "both" && entry["nexus"] !== "only") {
             add(cardId, 'destroy の side:"both" はネクサス専用（スピリットは相手側しか破壊されない。BS34-X06 で発生）。お互いのスピリットは anySide:true で書く')
         }
@@ -2051,6 +2058,14 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     })
     const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
     if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
+    const printed = new Set([...effect.matchAll(/【神技:(\d+)】/g)].map((m) => Number(m[1])))
+    for (const e of c.effects as GrandwalkerEffectDef[]) {
+        const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+        if (e.ability === undefined) add(id, `${e.id} に ability が無い`)
+        if ((e.ability === "skill") !== counts.length > 0) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
+        for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+        if (e.ability === "domain" && !effect.includes("【神域】")) add(id, `${e.id} は ability:"domain" だが、効果文に【神域】が無い`)
+    }
 }
 
 export function validateCards(cards: CardData[]): ValidationIssue[] {
@@ -2588,6 +2603,7 @@ export function findUndeclaredEffectKeys(cards: CardData[]): { cardId: string; m
             for (const key of Object.keys(effect)) {
                 if (key === "id" || key === "kind") continue
                 if (keys.has(key)) continue
+                if (key === "ability" && card.nexusKind === "grandwalker") continue // GrandwalkerEffectDef の必須の欄（checkGrandwalker が中身を見る）
                 issues.push({
                     cardId: card.cardId,
                     message: `${card.name}: kind:"${kind}" に型宣言の無いキー "${key}" がある（実装は読まないので、この指定は無言で消える）`,
