@@ -2800,7 +2800,6 @@
         "step": "attack",
         "turn": "both",
         "timing": "end",
-        "lentOnly": true,
         "levels": null,
         "optional": true,
         "action": {

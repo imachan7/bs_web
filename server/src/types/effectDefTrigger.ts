@@ -185,7 +185,6 @@ export type EffectDefTrigger =
           step: Phase | "each" // "each"＝スタート〜エンドの全7ステップ開始時（【呪縛】Q5937）
           turn: "own" | "opponent" | "both" // own=持ち主がturnPlayerの時、opponent=非turnPlayerの時、both=常に
           timing?: "end" // 省略時＝開始時。発火点があるのは attack のみ
-          lentOnly?: true // マジックが lendSelfThisTurn で貸した効果（BS44-092「このアタックステップ終了時、…」）
           whileCombined?: WhileCombined
           hostKinds?: ("spirit" | "ultimate")[] // triggered の同名欄と同じ（ブレイヴ側のエントリ用。#882）
           oncePerTurn?: true // 発生源1体につきターン1回（同名複数体はそれぞれ1回）

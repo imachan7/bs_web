@@ -241,8 +241,6 @@ export function fireStepTriggers(
             if (isWaiting(inst)) continue
             for (const effect of card.effects) {
                 if (effect.kind !== "step") continue
-                // 貸し出し中の発生源からは lentOnly の効果だけ。貸す側のステップ効果（BS35-X05 等）が、もう一度発揮して二重に貸すのを防ぐ
-                if ((effect.lentOnly === true) !== isVirtualSource(inst)) continue
                 if (effect.step !== step && effect.step !== "each") continue
                 if ((effect.timing ?? "enter") !== timing) continue
                 if (subStep === "before" && effect.beforeStepAction !== true) continue
