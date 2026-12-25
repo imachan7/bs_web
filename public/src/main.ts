@@ -19,7 +19,7 @@ import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, chan
 import { waitForOpponent, type DeckChoice, type WaitExtra } from "./matchWait"
 import { assetUrl } from "./assetUrl"
 import { loadLang } from "./lang"
-import { cardName, lang, tr, trText } from "../../shared/i18n"
+import { registerCardNames, cardName, lang, tr, trText } from "../../shared/i18n"
 import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
