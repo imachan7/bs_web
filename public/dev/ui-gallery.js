@@ -6572,6 +6572,31 @@ const SCENES = [
       c.notes.push("1枚を手札に、残り1枚をデッキの下へ置くところまで進む OK")
     },
   },
+  // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
+  {
+    id: "negatarosSwap", name: "56a 合体時アタック時に手札/トラッシュから入れ替えを選ぶ CB04-057 ネガタロス", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: ["CB04-024"],
+        trashCards: ["CB04-024"],
+        field: { spirits: [{ cardId: "SD42-006", cores: 2, braves: ["CB04-057"] }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD42-006"].clickable', 800)
+      ;(await find(c.A, "発動する", "#choice-options button", 4000)).click()
+      const trashOpt = await find(c.A, "トラッシュ", "#choice-options button", 4000)
+      await find(c.A, "手札", "#choice-options button")
+      await find(c.A, "入れ替えない", "button")
+      if (isMobile(c) && trashOpt.getBoundingClientRect().height < 44) throw new Error("入れ替え候補ボタンが44px未満")
+      trashOpt.click()
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB04-024"]', 6000)
+      if (c.A.querySelector('#my-spirits .card[data-card-id="SD42-006"]')) throw new Error("元のスピリットが場に残っている")
+      c.notes.push("手札・トラッシュの両方から選べて、入れ替え完了まで進む OK")
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

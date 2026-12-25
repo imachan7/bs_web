@@ -731,7 +731,7 @@ function endStep(s: GameState): void {
     assert(me.cardId === KOURIN_BLUE && me.deckSideCores === undefined, "《煌臨》で重ねられたら、デッキの横のコアはなくなる")
     const other = put(s, "p1", ULTRA, 1)
     other.deckSideCores = 2
-    swapCardWithFieldSpirit(s, "p1", VAN, other, "keep")
+    swapCardWithFieldSpirit(s, "p1", VAN, other, "keep", "hand")
     assert(other.deckSideCores === undefined, "手札のカードと入れ替わったら、デッキの横のコアはなくなる")
 }
 {

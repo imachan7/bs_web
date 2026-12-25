@@ -25,7 +25,7 @@ import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
-import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, hasNexusEffectImmunity, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
+import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, hasNexusEffectImmunity, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, enemyDestroyCandidatesForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
@@ -615,7 +615,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.asMany) return state.players[targetPid].deck.length >= 1 && millAllowed(state, { pid: targetPid, count: 1, actorPid: owner, sourceType: srcType }) >= 1
         return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
     },
-    // refresh：self は回復状態でもよい。それ以外は条件に合う自分のスピリットが1体以上（回復状態も選べる。確定規則298行目。exhaustRefresh.ts の既定経路のみ。
+    // refresh：self は疲労状態で回復できるとき（refreshByEffectDenial）。それ以外は条件に合う自分のスピリットが1体以上（回復状態も選べる。確定規則298行目。exhaustRefresh.ts の既定経路のみ。
     // eventTargetOnly／all／anySide を pay の then に書くケースは想定しない）
     // heavyExhaust：重疲労させられる相手のスピリット（重疲労でない・絞り込みに合う・耐性で弾かれない）が1体以上いるか
     heavyExhaust: (state, owner, self, action, srcColors, srcType) => {
@@ -630,10 +630,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {
         if (action.type !== "refresh") return false
         const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(state, owner, s, { by: "effect", sourceType: srcType })
-        // 「ことで、このスピリットは回復する」は回復状態でも払える。妨げるのは回復できない効果だけ（CONFIRMED_RULES。2026-12-04 ユーザー方針）
-        if (action.target === "self") return self !== null && refreshable(self)
+        if (action.target === "self") return self !== null && refreshByEffectDenial(state, owner, self, srcType) === null
         if (action.eventTargetOnly) {
-            return eventTarget !== undefined && state.players[owner].field.spirits.some((s) => s.instanceId === eventTarget && s.isRested)
+            return eventTarget !== undefined && state.players[owner].field.spirits.some((s) => s.instanceId === eventTarget && refreshByEffectDenial(state, owner, s, srcType) === null)
         }
         // eventTargets を束縛した all（同時に疲労した自分のアルティメットの回復）は、束縛先に疲労状態の個体がいれば払える
         if (action.all) {

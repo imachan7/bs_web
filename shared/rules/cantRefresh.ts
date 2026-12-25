@@ -5,7 +5,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { hasGlobalConstraint, timedPlayerRules, timedRecordsOn } from "./constraints"
 import { matchesTarget } from "./targetFilter"
-import { battlers } from "./level"
+import { battlers, hostsOf } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { isTrashWaiting } from "./waiting"
 
@@ -84,10 +84,12 @@ export function refreshBlocked(board: Board, ownerPid: PlayerId, inst: CardInsta
     return false
 }
 
-// 「このスピリットは回復する」を含む起動効果をいま使えるか（BS43-033【煌飛翔】Q6926：
-// すでに回復状態か、回復できないときは発揮できない）。重疲労でも「1回の回復で疲労状態になる」ので使える
-export function refreshByEffectDenial(board: Board, ownerPid: PlayerId, inst: CardInstance, sourceType: CardType): string | null {
-    if (!inst.isRested) return "このスピリットはすでに回復状態です"
-    if (refreshBlocked(board, ownerPid, inst, sourceType)) return "このスピリットは効果で回復できません"
+// 「〜することで、このスピリットは回復する」（【強襲】も同じ形）をいま使えるか。すでに回復状態か、回復できないときは発揮できない
+// （Q6926・Q13095・Q13151。2026-12-25 ユーザー確認）。重疲労でも「1回の回復で疲労状態になる」ので使える
+export function refreshByEffectDenial(board: Board, ownerPid: PlayerId, inst: CardInstance, sourceType: CardType | undefined): string | null {
+    // 合体中のブレイヴの効果の「このスピリット」は合体スピリット（起動できるかの判定にはブレイヴの個体が渡る。BS32-061）
+    const target = hostsOf(board.players[ownerPid], inst)[0] ?? inst
+    if (!target.isRested) return "このスピリットはすでに回復状態です"
+    if (refreshBlocked(board, ownerPid, target, sourceType)) return "このスピリットは効果で回復できません"
     return null
 }
