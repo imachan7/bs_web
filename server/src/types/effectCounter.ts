@@ -1,5 +1,6 @@
 // 効果の量に使う数え方 EffectCounter（「〜1体につき」「〜の数」）
 import type { CardPick } from "./effectAction";
+import type { GrandwalkerPick } from "./grandwalkerAction";
 import { TargetFilter } from "./targetFilter";
 import { Color, FamilyFilter, Keyword, SymbolMark } from "../type";
 
@@ -54,6 +55,8 @@ export type EffectCounter =
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）
     | "lastCores" // 直前の removeCores が取り除いたコアの数（logic/record.ts）
     | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。複数取り元を扱う placeCoresGather の経路だけが記録する）
+    | "lastGrandwalkerCores" // 直前の placeGrandwalkerCores／takeGrandwalkerCores が実際に動かしたコアの数（logic/record.ts）
+    | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（matchingGrandwalkers）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）
     | "imajinPartnerBp" // 異魔神ブレイヴのもう片方の枠に合体しているスピリットの今の実効 BP（PB16-DD01 光魔神。timedEffect の target:"self" で { bpOfInstance } に束縛し直す）

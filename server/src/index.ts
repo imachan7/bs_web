@@ -62,6 +62,7 @@ const ENGLISH_JSON = JSON.stringify({
         ...JSON.parse(fs.readFileSync(path.join(I18N_DIR, "ui.json"), "utf-8")),
     },
     cards: JSON.parse(fs.readFileSync(path.join(I18N_DIR, "cards.json"), "utf-8")),
+    messages: JSON.parse(fs.readFileSync(path.join(I18N_DIR, "messages.json"), "utf-8")),
 })
 const BANLIST_JSON = JSON.stringify({
     history: {

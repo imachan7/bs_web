@@ -144,6 +144,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MAX_COPIES`（const）
 - `deckCopyLimit`（fn）
 
+## shared/fixedChoices.ts
+
+- `FIXED_CHOICES`（const）：サーバーが選択待ちで送る、決まった文の選択肢。サーバーへ返す値は日本語のままで、画面のボタンの文字だけを訳すために並べる（docs/design/LOCALIZATION.md §…
+
 ## shared/handBurstEffect.ts
 
 - `handBurstEffectDenial`（fn）：使えない理由（使えるなら null）。コストを払えるかは含まない。
@@ -160,6 +164,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trText`（const）：表に入っている文字（色の名前など）を引く。検査は集められないので、表の側を MESSAGE_TABLES（scripts/i18n-check.ts）に載せる
 - `cardName`（const）
 - `cardText`（fn）
+- `registerCardNames`（fn）：英語名はカード番号で持っているので、文の中の日本語名から引けるようにする。カードの一覧を読んだあとに呼ぶ
+- `trMessage`（fn）
 
 ## shared/keywords.ts
 
@@ -539,6 +545,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerSkillCost`（fn）：【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08）はここで足す
 - `printedSkillCount`（fn）：支払いに「このネクサスのコアN個をボイドに置く」を含む効果の、印刷された N。【神技】でなければ null
 - `canPayGrandwalkerSkill`（fn）：[ソウルコア]はボイドに置けないので数えない（Q22727）
+- `grandwalkerCoreRoom`（fn）：この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
+- `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）
+- `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
+- `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
 
 ## shared/rules/handGate.ts
 
@@ -2090,6 +2100,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `restartGame`（fn）：除外ゾーン（excludedCards）とライフのコアは動かさない。
 
+## server/src/logic/grandwalker/cores.ts
+
+- `takeCoresFromGrandwalker`（fn）：創界神ネクサスからコアを減らす唯一の入口。[ソウルコア]はボイドに置けないので to:"void" では数えない（Q22727）
+
 ## server/src/logic/grandwalker/oracle.ts
 
 - `addGrandwalkerCores`（fn）：創界神ネクサスの上のコアを増やす所は、《神託》でもほかの効果でも必ずここを通す。実際に増えた数を返す。
@@ -2769,6 +2783,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordCores`（fn）
 - `recordPlacedCores`（fn）：placeCores のうち複数取り元（ownSpirits・life・to:"self" 等）を扱う経路（placeCoresGather）が実際に置いたコアの数。
 - `lastPlacedCoresOf`（fn）
+- `recordGrandwalkerCores`（fn）
+- `lastGrandwalkerCoresOf`（fn）
 - `recordEmptiedSpirits`（fn）
 - `lastEmptiedSpiritsOf`（fn）
 - `recordMovedSoulCoreToTrash`（fn）
@@ -3501,6 +3517,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/grandwalkerAction.ts
 
+- `GrandwalkerPick`（型）
+- `GrandwalkerCoreFrom`（型）
+- `GrandwalkerCoreTo`（型）
+- `GrandwalkerCoreShare`（型）
 - `GrandwalkerAction`（型）：「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalke…
 - `OracleArrivalKind`（型）：《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）
 
@@ -3706,6 +3726,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/logic/series.ts
 
+- `SERIES_LABELS`（const）：公式サイトの弾の一覧（Q&A 検索のページ。2026-12-23 時点）から、まだ入れていない先の弾まで入れてある。弾を足しても、ここは触らなくてよい
 - `seriesOf`（fn）：プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
 - `seriesGroupOf`（fn）：弾の絞り込みの値。BS・SD・BSC は弾そのもの、それ以外（P13・PX・SJ16 など）は「頭の英字@編の番号」（編ごとに分けて並べるため）
 - `seriesLabel`（fn）
@@ -3838,6 +3859,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/effectText.ts
 
+- `displayEffectSection`（fn）：効果文の一部の節だけを切り出す箇所用：英語では節の数が合わず別の節が出るため全文を出す
 - `EffectBadgeKind`（型）
 - `EffectSegment`（型）
 - `effectBadgeKind`（fn）：【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
@@ -3912,6 +3934,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/banTimeline.ts
 
 - `BanHistoryView`（型）
+- `BAN_STATUS_TEXT`（const）
 - `renderBanTimeline`（fn）：openEra の編の見出しまで送った状態で開く（null なら先頭から）
 
 ## public/src/ui/cardDock.ts
@@ -4164,6 +4187,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/pcThemeSwitcher.ts
 
 - `PcThemeId`（型）
+- `PC_THEME_LABELS`（const）
 - `installPcThemeSwitcher`（fn）
 - `isDevHost`（fn）：手元の開発環境（localhost）か。テスト用の部品を本番に出さないために見る
 

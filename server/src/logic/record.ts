@@ -68,6 +68,14 @@ export function lastPlacedCoresOf(state: GameState, scope: string = currentRecor
     return state.lastPlacedCores?.[scope] ?? 0
 }
 
+export function recordGrandwalkerCores(state: GameState, n: number): void {
+    state.lastGrandwalkerCores = { ...(state.lastGrandwalkerCores ?? {}), [currentRecordScope(state)]: n }
+}
+
+export function lastGrandwalkerCoresOf(state: GameState): number {
+    return probe ?? state.lastGrandwalkerCores?.[currentRecordScope(state)] ?? 0
+}
+
 export function recordEmptiedSpirits(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
     state.lastEmptiedSpirits = { ...(state.lastEmptiedSpirits ?? {}), [scope]: n }
 }

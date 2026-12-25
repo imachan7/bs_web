@@ -3,6 +3,7 @@ import { $, master } from "../renderer"
 import { cardImageUrl } from "../cardArt"
 import type { GameView } from "../../../server/src/type"
 import type { UiState } from "../renderer"
+import { tr, trMessage } from "../../../shared/i18n"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
 import { braveStackOf, dockActionsOf } from "./fieldCard"
 import { handUsageOptions, handUseDenialReason, type HandUsageOption } from "../../../shared/rules/handUsage"
@@ -16,7 +17,11 @@ const mobile = { get matches(): boolean { return typeof window !== "undefined" &
 // 分離・交換は合体中のブレイヴごとにある。欄では「分離」「交換」を1つずつにまとめ、ブレイヴが2つ以上のときだけ押したあとにどれかを選ばせる
 // （1行ずつ「分離：カード名」と並べると長い名前で欄が横にはみ出した。2026-11-24 ユーザー指摘）
 const HAND_SOURCES = ":scope > .burst-set-badge"
-const PLAY_LABEL = { spirit: "召喚", brave: "召喚", nexus: "配置", magic: "使用", ultimate: "召喚" } as const
+function playLabel(type: "spirit" | "brave" | "nexus" | "magic" | "ultimate"): string {
+    if (type === "nexus") return tr`配置`
+    if (type === "magic") return tr`使用`
+    return tr`召喚`
+}
 
 interface Selection { zone: "field" | "hand"; id: string }
 // els が2つ以上なら、押したときにどのブレイヴかを選ぶ（names は els と同じ順のブレイヴ名）
@@ -88,7 +93,7 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
     if (view?.spectating) return []
     // 手札は共有の handUsageOptions から操作ボタンを並べる。使えないカードも絵と名前だけは見せる
     const m = master(sel.id)
-    const verb = PLAY_LABEL[m.type]
+    const verb = playLabel(m.type)
     const short = card.dataset.short
     const handIndex = Number(card.dataset.handIndex)
     const badges: Entry[] = [...card.querySelectorAll<HTMLButtonElement>(HAND_SOURCES)].map((src) => ({
@@ -109,11 +114,11 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
               els: [card],
               title: "",
               disabled: false,
-              label: option.label,
+              label: trMessage(option.label),
               usageOption: { handIndex, cardId: sel.id, option, chosen: available.length >= 2 },
           }))
         : short !== undefined
-          ? [{ els: [card], title: "", disabled: true, label: `${verb}できない（コアがあと${short}個）` }]
+          ? [{ els: [card], title: "", disabled: true, label: tr`${verb}できない（コアがあと${short}個）` }]
           : []
     return [...play, ...badges]
 }
@@ -156,7 +161,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     nameEl.textContent = card.querySelector(".name")?.textContent ?? ""
     // 使えるものが1つも無いときは、コアの内訳より先に使えない理由を出す
     const denied = view && !view.spectating && selected.zone === "hand" && !entries.some((e) => e.usageOption !== undefined) ? handUseDenialReason(view, "hand", Number(card.dataset.handIndex)) : null
-    const info = denied ?? (selected.zone === "hand" ? card.dataset.payInfo : card.dataset.coreNote)
+    const info = denied !== null ? trMessage(denied) : (selected.zone === "hand" ? card.dataset.payInfo : card.dataset.coreNote)
     if (info !== undefined) {
         const line = document.createElement("span")
         line.className = "dock-pay-info"
@@ -190,7 +195,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
                     btn.type = "button"
                     btn.dataset.detach = entry.instanceId
                     btn.dataset.btnRole = "primary"
-                    btn.textContent = "分離"
+                    btn.textContent = tr`分離`
                     btn.title = entry.detachBtn.title
                     row.appendChild(btn)
                 }
@@ -199,7 +204,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
                     btn.type = "button"
                     btn.dataset.exchange = entry.instanceId
                     btn.dataset.btnRole = "ghost"
-                    btn.textContent = "交換"
+                    btn.textContent = tr`交換`
                     btn.title = entry.exchangeBtn.title
                     row.appendChild(btn)
                 }
@@ -208,7 +213,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
                     btn.type = "button"
                     btn.dataset.combine = entry.instanceId
                     btn.dataset.btnRole = "ghost"
-                    btn.textContent = "合体"
+                    btn.textContent = tr`合体`
                     btn.title = entry.combineBtn.title
                     row.appendChild(btn)
                 }
@@ -242,7 +247,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     }
     $("card-dock-buttons").replaceChildren(
         ...(picking !== null && pick?.names
-            ? [...pick.names.map((name, j) => button(`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button("戻る", { dockBack: "" }, "", false, "ghost")]
+            ? [...pick.names.map((name, j) => button(tr`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button(tr`戻る`, { dockBack: "" }, "", false, "ghost")]
             : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled, entry.role ?? "primary", entry.labelNodes, entry.className))),
     )
     dock.classList.remove("hidden")

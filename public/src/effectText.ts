@@ -2,10 +2,16 @@
 
 import type { Color } from "../../server/src/type"
 import { COLOR_LABELS } from "../../data/constants"
+import { cardText, lang, trText } from "../../shared/i18n"
 import { SYMBOL_IMG } from "./ui/deckVisuals"
 
 // 節の切り出しはサーバー側の通知（見出しの特定）とも共有するため shared に置き、ここから出す
 export { effectSections, isEffectBadgeOnlyLine } from "../../shared/rules/effectSections"
+
+// 効果文の一部の節だけを切り出す箇所用：英語では節の数が合わず別の節が出るため全文を出す
+export function displayEffectSection(card: { cardId: string; effect: string }, slice: (jaEffect: string) => string): string {
+    return lang() === "en" ? cardText(card) : slice(card.effect)
+}
 
 export type EffectBadgeKind =
     | "keyword"
@@ -38,7 +44,7 @@ const UTRIGGER_BADGE = /^[WX]?Uトリガー$/
 
 // 英語の効果文の札（docs/design/LOCALIZATION.md §5）。長い言葉を先に見る
 const ENGLISH_BADGES: [string, Exclude<EffectBadgeKind, "change-cost">][] = [
-    ["Soul Burst", "sburst"], ["Burst", "burst"], ["When Braved", "brave"], ["While Braved", "brave"], ["Ultimate Trigger", "utrigger"], ["Double Ultimate Trigger", "utrigger"],
+    ["Soul Burst", "sburst"], ["Burst", "burst"], ["When Braved", "brave"], ["While Braved", "brave"], ["Ultimate Trigger", "utrigger"], ["Double Ultimate Trigger", "utrigger"], ["Triple Ultimate Trigger", "utrigger"], ["Cross Ultimate Trigger", "utrigger"], ["Octa Ultimate Trigger", "utrigger"],
     ["Summon Condition", "condition"], ["Accel", "accel"], ["Change", "change"], ["Advent", "kourin"], ["Seal", "seal"], ["During Seal", "seal"],
 ]
 
@@ -111,7 +117,7 @@ function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegme
 
 // 札・軽減シンボル・ただの文字を HTML に変える（innerHTML に入れるためエスケープ必須）。note は出す側が扱う
 export function effectSegmentHtml(s: EffectSegment, escape: (s: string) => string): string {
-    const symbols = s.symbols?.map((c) => `<img class="effect-sym" src="${SYMBOL_IMG[c]}" alt="${COLOR_LABELS[c]}">`).join("")
+    const symbols = s.symbols?.map((c) => `<img class="effect-sym" src="${SYMBOL_IMG[c]}" alt="${trText(COLOR_LABELS[c])}">`).join("")
     if (s.badge !== undefined) return `<span class="kwb kwb-${s.badge}">${escape(s.text)}${symbols ?? ""}</span>`
     if (symbols !== undefined) return symbols
     return escape(s.text)

@@ -50,6 +50,8 @@ def template(m):
     if name == "!": return "|"
     if name == "ruby": return args[0]
     if name == "tk":
+        # 【Uトリガー】の Lv と発揮の時点は札の外に出す（札の中に入れると [LV4] で札が切れて見える）
+        if args[0].startswith("Ultimate ") or args[0].endswith("Ultimate Trigger"): return " ".join(["【" + args[0] + "】", *args[1:]])
         form = NAMES["tk"].get(args[0].lower())
         if form: return form.replace("{2}", args[1] if len(args) > 1 else "").replace("{*}", "/".join(args[1:]))
         return "【" + " ".join([args[0].rstrip(":") + (":" if len(args) > 1 else ""), *args[1:]]).strip() + "】"
@@ -77,6 +79,9 @@ def rank(label):
     return 2 if re.search(r"\beng?\b|english|before", label) else 0
 
 def clean(s):
+    # 【Uトリガー】の絵は、後ろの札と同じ意味なので落とす
+    s = re.sub(r"\[\[file:\s*[a-z]?ut\.png[^\]]*\]\]", "", s, flags=re.I)
+    s = re.sub(r"( reduc)\.png", r"\1tion.png", s)
     s = re.sub(r"\[\[file:\s*([^|\]]*?)[ _]*(?:core|symbol)?\.(?:png|jpg|gif)[^\]]*\]\]", lambda m: "[" + ("Soul Core" if "soul" in m[1].lower() else m[1].replace("_", " ").strip().title()) + "]", s, flags=re.I)
     s = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]", r"\1", s)
     while re.search(r"\{\{([^{}]*)\}\}", s): s = re.sub(r"\{\{([^{}]*)\}\}", template, s)

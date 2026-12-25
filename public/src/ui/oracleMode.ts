@@ -1,5 +1,6 @@
 // 《神託》の設定（自動／毎回聞く）のボタンと、サーバーへの送信。決まりは docs/design/GRANDWALKER.md §11
 import type { GameAction, GameView } from "../../../server/src/type"
+import { tr } from "../../../shared/i18n"
 import type { OracleMode } from "../../../server/src/types/playerState"
 
 const KEY = "bs_oracle_mode"
@@ -19,10 +20,10 @@ let synced = false
 let post: (action: GameAction) => void = () => {}
 
 function renderLabel(btn: HTMLElement): void {
-    btn.textContent = mode === "ask" ? "神託：毎回聞く" : "神託：自動"
+    btn.textContent = mode === "ask" ? tr`神託：毎回聞く` : tr`神託：自動`
     btn.title = mode === "ask"
-        ? "毎回聞く：《神託》の対象を召喚/煌臨するたびに、コアを置くかを選びます。\nクリックで「自動」に切り替え"
-        : "自動：《神託》の対象を召喚/煌臨したら、聞かずにコアを置きます。\nクリックで「毎回聞く」に切り替え"
+        ? tr`毎回聞く：《神託》の対象を召喚/煌臨するたびに、コアを置くかを選びます。\nクリックで「自動」に切り替え`
+        : tr`自動：《神託》の対象を召喚/煌臨したら、聞かずにコアを置きます。\nクリックで「毎回聞く」に切り替え`
 }
 
 export function installOracleMode(btn: HTMLElement, send: (action: GameAction) => void): void {

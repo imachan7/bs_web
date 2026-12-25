@@ -37,6 +37,7 @@ import type { GlobalConstraintDef } from "./types/globalConstraint"
 export type { TargetFilter } from "./types/targetFilter"
 export type { KourinMode, KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./types/kourin"
 export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
+export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick } from "./types/grandwalkerAction"
 
 // プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
 // サーバー・クライアント両方から参照する共有型定義

@@ -2,7 +2,7 @@
     // 編集中のデッキが各時代の禁止・制限を通るかの一覧表示
     import { SvelteSet } from "svelte/reactivity"
     import { ERAS } from "../../../../shared/deckEra"
-    import { tr, trText } from "../../../../shared/i18n"
+    import { tr, trMessage, trText } from "../../../../shared/i18n"
     import { eraHasBanlist, regulationProblems } from "../../../../shared/rules/regulation"
     import { cardStore } from "../state/cards.svelte"
     import { deckCards } from "../state/deck.svelte"
@@ -58,7 +58,7 @@
                         {#if open}
                             <ul class="reg-problems">
                                 {#each row.problems as msg}
-                                    <li>{msg}</li>
+                                    <li>{trMessage(msg)}</li>
                                 {/each}
                             </ul>
                         {/if}

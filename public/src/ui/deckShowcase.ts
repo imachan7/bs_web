@@ -2,11 +2,13 @@
 // 裏側の <select id="deck-select"> / <select id="ai-opp-deck-select"> と完全同期するため、既存の対戦開始処理は一切壊さない
 import type { CardData, Color } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
+import { cardName, tr, trMessage, trText } from "../../../shared/i18n"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { CUSTOM_DECK_PREFIX, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
 import { getDeckCover, parseStarterLabel, setDeckCover, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "./deckVisuals"
 import {
     deckEraIndex,
+    ERAS,
     eraRangeOptions,
     eraRangeValue,
     groupByEra,
@@ -110,7 +112,7 @@ function collectEntries(targetId: TargetSelectId): DeckEntry[] {
         entries.push({
             value: `${CUSTOM_DECK_PREFIX}${d.name}`,
             kind: "custom",
-            code: "マイデッキ",
+            code: tr`マイデッキ`,
             title: d.name,
             rawName: d.name,
             cards: d.cards,
@@ -149,11 +151,11 @@ function selectDeckValue(targetId: TargetSelectId, value: string): void {
 
 function buildTypeMeta(s: DeckVisualSummary): string {
     const parts: string[] = []
-    if (s.types.spirit > 0) parts.push(`スピ ${s.types.spirit}`)
-    if (s.types.ultimate > 0) parts.push(`アル ${s.types.ultimate}`)
-    if (s.types.brave > 0) parts.push(`ブレ ${s.types.brave}`)
-    if (s.types.nexus > 0) parts.push(`ネク ${s.types.nexus}`)
-    if (s.types.magic > 0) parts.push(`マジ ${s.types.magic}`)
+    if (s.types.spirit > 0) parts.push(tr`スピ ${s.types.spirit}`)
+    if (s.types.ultimate > 0) parts.push(tr`アル ${s.types.ultimate}`)
+    if (s.types.brave > 0) parts.push(tr`ブレ ${s.types.brave}`)
+    if (s.types.nexus > 0) parts.push(tr`ネク ${s.types.nexus}`)
+    if (s.types.magic > 0) parts.push(tr`マジ ${s.types.magic}`)
     return parts.join(" / ")
 }
 
@@ -187,7 +189,7 @@ function createDeckCaseCover(entry: DeckEntry): HTMLDivElement {
 
     const count = document.createElement("span")
     count.className = `deck-case-count${summary.valid ? "" : " invalid"}`
-    count.textContent = summary.valid ? `${summary.total}枚` : `${summary.total}枚（不足）`
+    count.textContent = summary.valid ? tr`${summary.total}枚` : tr`${summary.total}枚（不足）`
     topRow.appendChild(count)
     cover.appendChild(topRow)
 
@@ -197,8 +199,8 @@ function createDeckCaseCover(entry: DeckEntry): HTMLDivElement {
     for (const slice of summary.colors.slice(0, 3)) {
         const icon = document.createElement("img")
         icon.src = SYMBOL_IMG[slice.color]
-        icon.alt = COLOR_LABELS[slice.color]
-        icon.title = `${COLOR_LABELS[slice.color]} ${slice.pct}%`
+        icon.alt = trText(COLOR_LABELS[slice.color])
+        icon.title = tr`${trText(COLOR_LABELS[slice.color])} ${slice.pct}%`
         syms.appendChild(icon)
     }
     cover.appendChild(syms)
@@ -209,10 +211,10 @@ function createDeckCaseCover(entry: DeckEntry): HTMLDivElement {
         ace.className = "deck-case-ace"
         const aceTag = document.createElement("span")
         aceTag.className = "deck-case-ace-tag"
-        aceTag.textContent = summary.isManualCover ? "表紙" : "切り札"
+        aceTag.textContent = summary.isManualCover ? tr`表紙` : tr`切り札`
         const aceName = document.createElement("span")
         aceName.className = "deck-case-ace-name"
-        aceName.textContent = summary.aceCard.name
+        aceName.textContent = cardName(summary.aceCard)
         ace.append(aceTag, aceName)
         cover.appendChild(ace)
     }
@@ -227,7 +229,7 @@ function createColorBar(summary: DeckVisualSummary): HTMLDivElement {
         const seg = document.createElement("span")
         seg.style.flex = String(s.count)
         seg.style.background = `var(--c-${s.color})`
-        seg.title = `${COLOR_LABELS[s.color]} ${s.count}枚 (${s.pct}%)`
+        seg.title = tr`${trText(COLOR_LABELS[s.color])} ${s.count}枚 (${s.pct}%)`
         bar.appendChild(seg)
     }
     return bar
@@ -246,7 +248,7 @@ function renderSelectedPreview(): void {
     if (!current) {
         const empty = document.createElement("div")
         empty.className = "deck-showcase-empty"
-        empty.textContent = "デッキを読み込み中…"
+        empty.textContent = tr`デッキを読み込み中…`
         host.appendChild(empty)
         return
     }
@@ -254,7 +256,7 @@ function renderSelectedPreview(): void {
     const card = document.createElement("button")
     card.type = "button"
     card.className = "deck-showcase-card"
-    card.title = "クリックしてデッキ一覧から選ぶ"
+    card.title = tr`クリックしてデッキ一覧から選ぶ`
     card.addEventListener("click", () => openDeckPicker("deck-select"))
 
     const cover = createDeckCaseCover(current)
@@ -270,7 +272,7 @@ function renderSelectedPreview(): void {
     meta.textContent = buildTypeMeta(current.summary)
     const action = document.createElement("div")
     action.className = "deck-showcase-cta"
-    action.textContent = "デッキを変更する ▸"
+    action.textContent = tr`デッキを変更する ▸`
     body.append(title, meta, action)
 
     card.append(cover, cbar, body)
@@ -288,10 +290,10 @@ function renderAiDeckTrigger(): void {
     const current = entries.find((e) => e.value === select.value) ?? entries[0]
     btn.replaceChildren()
     if (!current) {
-        btn.textContent = "AIのデッキを選ぶ"
+        btn.textContent = tr`AIのデッキを選ぶ`
         return
     }
-    btn.title = `${current.title}（${current.code}）`
+    btn.title = tr`${current.title}（${current.code}）`
     const dot = document.createElement("span")
     dot.className = "ai-deck-dot"
     dot.style.background = `var(--c-${current.summary.primaryColor})`
@@ -322,7 +324,7 @@ function ensureModal(): HTMLDivElement {
     modal.id = "pc-deck-picker-modal"
     modal.setAttribute("role", "dialog")
     modal.setAttribute("aria-modal", "true")
-    modal.setAttribute("aria-label", "デッキ選択")
+    modal.setAttribute("aria-label", tr`デッキ選択`)
     backdrop.appendChild(modal)
 
     document.body.appendChild(backdrop)
@@ -375,14 +377,14 @@ function renderCoverPicker(modal: HTMLElement, entry: DeckEntry): void {
     head.className = "dp-head"
     const title = document.createElement("div")
     title.className = "dp-title"
-    title.textContent = `表紙カードを選ぶ：${entry.title}`
+    title.textContent = tr`表紙カードを選ぶ：${entry.title}`
     const actions = document.createElement("div")
     actions.className = "dp-head-actions"
 
     const resetBtn = document.createElement("button")
     resetBtn.type = "button"
     resetBtn.className = "dp-btn"
-    resetBtn.textContent = "自動選出に戻す"
+    resetBtn.textContent = tr`自動選出に戻す`
     resetBtn.addEventListener("click", () => {
         setDeckCover(entry.rawName, null)
         coverEditingDeck = null
@@ -393,7 +395,7 @@ function renderCoverPicker(modal: HTMLElement, entry: DeckEntry): void {
     const backBtn = document.createElement("button")
     backBtn.type = "button"
     backBtn.className = "dp-btn"
-    backBtn.textContent = "一覧に戻る"
+    backBtn.textContent = tr`一覧に戻る`
     backBtn.addEventListener("click", () => {
         coverEditingDeck = null
         renderModalBody()
@@ -422,7 +424,7 @@ function renderCoverPicker(modal: HTMLElement, entry: DeckEntry): void {
             const img = document.createElement("img")
             img.src = url
             img.srcset = cardImageSrcset(item.cardId) ?? ""
-            img.alt = item.card.name
+            img.alt = cardName(item.card)
             img.loading = "lazy"
             img.onload = () => tile.classList.add("has-art")
             img.onerror = () => img.remove()
@@ -430,7 +432,7 @@ function renderCoverPicker(modal: HTMLElement, entry: DeckEntry): void {
         }
         const label = document.createElement("div")
         label.className = "dp-cover-label"
-        label.textContent = `${item.card.name}（×${item.count}）`
+        label.textContent = tr`${cardName(item.card)}（×${item.count}）`
         tile.appendChild(label)
         tile.addEventListener("click", () => {
             setDeckCover(entry.rawName, item.cardId)
@@ -465,8 +467,8 @@ function renderModalBody(): void {
     const title = document.createElement("div")
     title.className = "dp-title"
     title.textContent = pickerMode === "randomScope"
-        ? `ランダム対戦の候補デッキを選ぶ（${aiRandomScope.selectedValues.length}件選択中）`
-        : activeTarget === "ai-opp-deck-select" ? "AIのデッキを選ぶ" : "使用するデッキを選ぶ"
+        ? tr`ランダム対戦の候補デッキを選ぶ（${aiRandomScope.selectedValues.length}件選択中）`
+        : activeTarget === "ai-opp-deck-select" ? tr`AIのデッキを選ぶ` : tr`使用するデッキを選ぶ`
 
     const headActions = document.createElement("div")
     headActions.className = "dp-head-actions"
@@ -474,7 +476,7 @@ function renderModalBody(): void {
         const allBtn = document.createElement("button")
         allBtn.type = "button"
         allBtn.className = "dp-btn"
-        allBtn.textContent = "すべて選択"
+        allBtn.textContent = tr`すべて選択`
         allBtn.addEventListener("click", () => {
             aiRandomScope.selectedValues = entries.filter((e) => e.summary.valid).map((e) => e.value)
             saveAiRandomScope()
@@ -483,7 +485,7 @@ function renderModalBody(): void {
         const clearBtn = document.createElement("button")
         clearBtn.type = "button"
         clearBtn.className = "dp-btn"
-        clearBtn.textContent = "すべて解除"
+        clearBtn.textContent = tr`すべて解除`
         clearBtn.addEventListener("click", () => {
             aiRandomScope.selectedValues = []
             saveAiRandomScope()
@@ -494,7 +496,7 @@ function renderModalBody(): void {
     const closeBtn = document.createElement("button")
     closeBtn.type = "button"
     closeBtn.className = "dp-close"
-    closeBtn.textContent = "閉じる"
+    closeBtn.textContent = tr`閉じる`
     closeBtn.addEventListener("click", closeDeckPicker)
     headActions.appendChild(closeBtn)
     head.append(title, headActions)
@@ -506,9 +508,9 @@ function renderModalBody(): void {
     const tabs = document.createElement("div")
     tabs.className = "dp-tabs"
     const tabDefs: [PickerTab, string][] = [
-        ["all", `すべて（${entries.length}）`],
-        ["custom", `マイデッキ（${customCount}）`],
-        ["starter", `構築済み（${starterCount}）`],
+        ["all", tr`すべて（${entries.length}）`],
+        ["custom", tr`マイデッキ（${customCount}）`],
+        ["starter", tr`構築済み（${starterCount}）`],
     ]
     for (const [id, label] of tabDefs) {
         const b = document.createElement("button")
@@ -528,7 +530,7 @@ function renderModalBody(): void {
         const b = document.createElement("button")
         b.type = "button"
         b.className = `dp-color chip-${c}${activeColor === c ? " active" : ""}`
-        b.textContent = COLOR_LABELS[c]
+        b.textContent = trText(COLOR_LABELS[c])
         b.addEventListener("click", () => {
             activeColor = activeColor === c ? null : c
             renderModalBody()
@@ -539,7 +541,7 @@ function renderModalBody(): void {
     const search = document.createElement("input")
     search.type = "search"
     search.className = "dp-search"
-    search.placeholder = "デッキ名・切り札で検索"
+    search.placeholder = tr`デッキ名・切り札で検索`
     search.value = searchText
     search.addEventListener("input", () => {
         searchText = search.value
@@ -605,7 +607,7 @@ function createDeckCaseCard(entry: DeckEntry, selectedValue: string): HTMLDivEle
     if (inScope) {
         const check = document.createElement("span")
         check.className = "deck-case-check"
-        check.textContent = "✓ 候補"
+        check.textContent = tr`✓ 候補`
         card.appendChild(check)
     }
 
@@ -616,7 +618,7 @@ function createDeckCaseCard(entry: DeckEntry, selectedValue: string): HTMLDivEle
         const coverBtn = document.createElement("button")
         coverBtn.type = "button"
         coverBtn.className = "deck-case-subbtn"
-        coverBtn.textContent = "表紙変更"
+        coverBtn.textContent = tr`表紙変更`
         coverBtn.addEventListener("click", () => {
             coverEditingDeck = entry
             renderModalBody()
@@ -624,7 +626,7 @@ function createDeckCaseCard(entry: DeckEntry, selectedValue: string): HTMLDivEle
         const editLink = document.createElement("a")
         editLink.className = "deck-case-subbtn"
         editLink.href = `/deck.html?deck=${encodeURIComponent(entry.rawName)}`
-        editLink.textContent = "編集する"
+        editLink.textContent = tr`編集する`
         foot.append(coverBtn, editLink)
         card.appendChild(foot)
     }
@@ -639,7 +641,8 @@ function renderModalGrid(container: HTMLElement, allEntries: DeckEntry[], select
         if (activeTab === "starter" && e.kind !== "starter") return false
         if (activeColor !== null && !e.summary.colors.some((s) => s.color === activeColor && s.pct >= 15)) return false
         if (q !== "") {
-            const hay = `${e.code} ${e.title} ${e.summary.aceCard?.name ?? ""}`.toLowerCase()
+            const ace = e.summary.aceCard ? `${e.summary.aceCard.name} ${cardName(e.summary.aceCard)}` : ""
+            const hay = `${e.code} ${e.title} ${ace}`.toLowerCase()
             if (!hay.includes(q)) return false
         }
         return true
@@ -650,8 +653,8 @@ function renderModalGrid(container: HTMLElement, allEntries: DeckEntry[], select
         const empty = document.createElement("div")
         empty.className = "dp-empty"
         empty.textContent = activeTab === "custom"
-            ? "保存されたマイデッキがありません。「デッキを作る・直す」から作成できます。"
-            : "条件に合うデッキが見つかりません。"
+            ? tr`保存されたマイデッキがありません。「デッキを作る・直す」から作成できます。`
+            : tr`条件に合うデッキが見つかりません。`
         container.appendChild(empty)
         return
     }
@@ -660,7 +663,7 @@ function renderModalGrid(container: HTMLElement, allEntries: DeckEntry[], select
     for (const group of groupByEra(filtered, (e) => e.eraIndex)) {
         const heading = document.createElement("div")
         heading.className = "dp-era-heading"
-        heading.textContent = `${group.heading}（${group.items.length}）`
+        heading.textContent = tr`${trText(group.heading)}（${group.items.length}）`
         container.appendChild(heading)
         const grid = document.createElement("div")
         grid.className = "dp-grid"
@@ -687,12 +690,15 @@ export function installLobbyDeckShowcase(): void {
 
     // AI対戦欄にグラフィカル選択ボタンを差し込む
     const aiSelect = document.getElementById("ai-opp-deck-select")
-    if (aiSelect && !document.getElementById("ai-deck-visual-btn")) {
-        const btn = document.createElement("button")
-        btn.type = "button"
-        btn.id = "ai-deck-visual-btn"
-        btn.addEventListener("click", () => openDeckPicker("ai-opp-deck-select"))
-        aiSelect.after(btn)
+    if (aiSelect) {
+        aiSelect.setAttribute("aria-label", tr`AIのデッキ`)
+        if (!document.getElementById("ai-deck-visual-btn")) {
+            const btn = document.createElement("button")
+            btn.type = "button"
+            btn.id = "ai-deck-visual-btn"
+            btn.addEventListener("click", () => openDeckPicker("ai-opp-deck-select"))
+            aiSelect.after(btn)
+        }
     }
 
     installAiDeckRandom()
@@ -718,11 +724,17 @@ function installAiDeckRandom(): void {
     const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
     if (!rangeSelect || rangeSelect.dataset.installed) return
     rangeSelect.dataset.installed = "1"
+    rangeSelect.setAttribute("aria-label", tr`ランダム対戦の範囲（環境区分）`)
     loadAiRandomScope()
     for (const opt of eraRangeOptions()) {
         const o = document.createElement("option")
         o.value = opt.value
-        o.textContent = opt.label
+        const parsed = parseEraRange(opt.value)
+        o.textContent = parsed.kind === "all"
+            ? tr`全区分`
+            : parsed.kind === "upTo"
+              ? tr`〜${trText(ERAS[parsed.eraIndex]!.heading)}`
+              : tr`${trText(ERAS[parsed.eraIndex]!.heading)}のみ`
         rangeSelect.appendChild(o)
     }
     rangeSelect.value = eraRangeValue(parseEraRange(aiRandomScope.rangeValue))
@@ -770,9 +782,9 @@ function updateAiRandomScopeUI(): void {
     rangeSelect.disabled = aiRandomScope.selectedOnly
     setCheck("ai-random-selected-only", aiRandomScope.selectedOnly, false)
     const pickBtn = document.getElementById("ai-random-pick-btn")
-    if (pickBtn) pickBtn.textContent = `候補デッキを選ぶ（${aiRandomScope.selectedValues.length}件選択中）`
+    if (pickBtn) pickBtn.textContent = tr`候補デッキを選ぶ（${aiRandomScope.selectedValues.length}件選択中）`
     const count = document.getElementById("ai-deck-random-count")
-    if (count) count.textContent = `候補 ${currentRandomCandidates().length}件`
+    if (count) count.textContent = tr`候補 ${currentRandomCandidates().length}件`
 }
 
 // 「ランダム対戦する」を押したときに呼ぶ。範囲内から抽選したデッキ値を返す。
@@ -785,12 +797,12 @@ export function pickRandomAiDeckValue(regulation: Regulation = NO_REGULATION): s
     if (!picked) {
         if (note) {
             note.textContent = !isNoRegulation(regulation)
-                ? `${regulationLabel(regulation)}を通るデッキが候補にありません`
+                ? tr`${trMessage(regulationLabel(regulation))}を通るデッキが候補にありません`
                 : aiRandomScope.selectedOnly
                   ? aiRandomScope.selectedValues.length === 0
-                      ? "候補デッキが選ばれていません。「候補デッキを選ぶ」から選んでください"
-                      : "選択したデッキに使えるものがありません（40枚未満・削除済みなど）"
-                  : "この範囲に選べるデッキがありません"
+                      ? tr`候補デッキが選ばれていません。「候補デッキを選ぶ」から選んでください`
+                      : tr`選択したデッキに使えるものがありません（40枚未満・削除済みなど）`
+                  : tr`この範囲に選べるデッキがありません`
         }
         return null
     }
