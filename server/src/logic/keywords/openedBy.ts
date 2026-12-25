@@ -266,6 +266,7 @@ export function resolveKeywordRevealCostMod(
             prompt: `${getCard(source.cardId).name}：[ソウルコア]をトラッシュに置いて、オープンしたカードのコストを変更しますか？`,
             candidates: [],
             options: choices.map((c) => c.label),
+            optionCards: choices.map((c) => ({ cardId: c.cardId, zone: "reveal" as const, note: `コスト${c.delta >= 0 ? "+" : ""}${c.delta}` })),
             optional: true,
             resolveOnSkip: true,
             action: { ...baseAction, revealCostModAsking: true },

@@ -9,9 +9,43 @@
 //   - 選択待ち（pendingChoice）が残らない
 //   - カードの総数が変わらない（保存則）
 // カバレッジの穴を埋めるついでに、めったに触られないカードのクラッシュを拾う網になる。
-import { assert } from "./helpers"
-import { fireAll, parseShard } from "./fireAll"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { assert, viewFor } from "./helpers"
+import { CARDS, fireAll, parseShard } from "./fireAll"
 
 const { fired, crashed, crashes } = fireAll({}, parseShard(process.env.SMOKE_SHARD))
 for (const c of crashes) assert(false, `火入れで失敗: ${c}`)
 assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／失敗${crashed}件）`)
+
+// ── 選ぶ画面で「何の効果か」「どんなカードか」が分からない待ちを数える（docs/design/CARD_PICK.md §4「機械で止めること」） ──
+// 基準（data/choice-source-baseline.json）は「カード番号 action」→ 理由。増えたら、効果の番号を待ちに届けるか optionCards を付ける。
+// 直せないものだけ、理由を書いて足す
+{
+    // 2文字以下の名前は、カードと関係のない選択肢の文にも当たる
+    const names = [...new Set(CARDS.map((c) => c.name).filter((n) => n.length >= 3))]
+    const baseline = JSON.parse(readFileSync(join(__dirname, "../../data/choice-source-baseline.json"), "utf8")) as Record<"noSource" | "nameOnly", Record<string, string>>
+    const found = { noSource: new Map<string, string>(), nameOnly: new Map<string, string>() }
+    let seen = 0
+    const misaligned = new Set<string>()
+    fireAll({
+        setup: (s) => { s.interactiveTargets = true },
+        onPending: ({ card, label }, s) => {
+            const pc = s.pendingChoice
+            // 効果の順番を選ぶ待ちは、発生源が選択肢ごとに違い、triggerOrder.cards で送る
+            if (!pc || s.winner || pc.triggerOrder) return
+            seen++
+            if (pc.optionCards && pc.optionCards.length !== pc.options?.length) misaligned.add(label)
+            const key = `${card.cardId} ${pc.action.type}`
+            if (viewFor(s, { kind: "player", pid: pc.pid }).pendingChoice?.sourceCardId === undefined) found.noSource.set(key, `${label}「${pc.prompt}」`)
+            const bare = pc.options?.find((o, i) => !pc.optionCards?.[i] && names.some((n) => o.includes(n)))
+            if (bare !== undefined) found.nameOnly.set(key, `${label}「${bare}」`)
+        },
+    }, parseShard(process.env.SMOKE_SHARD))
+    assert(seen > 0, `選択待ちを調べた（${seen}件）`)
+    assert(misaligned.size === 0, `optionCards は options と同じ数（ずれ: ${[...misaligned].join(" ")}）`)
+    for (const [kind, what] of [["noSource", "発生源の分からない選択待ち"], ["nameOnly", "カード名だけの選択肢"]] as const) {
+        const added = [...found[kind]].filter(([key]) => !(key in baseline[kind]))
+        assert(added.length === 0, `${what}が基準より増えていない${added.map(([key, ex]) => `\n    ${key}：${ex}`).join("")}`)
+    }
+}

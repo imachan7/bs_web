@@ -59,10 +59,11 @@
 
 ```ts
 interface CardPickView {
-    source: { cardId: string; effectId?: string } // 何の効果か。必須
+    source: { cardId: string; effectId?: string } | null // 何の効果か。null は分からないとき（画面は止めず、増えたら part190 が落とす）
     ask: string // 何をするか
     audience: "both" | "you" | "none" // 置き場から求める。効果のデータには書かせない
-    cards: { key: string; cardId: string | null; zone: CardPickZone; enabled: boolean }[] // cardId が null なら裏向き
+    cards: { key: string; cardId: string | null; zone: CardPickZone; enabled: boolean; note?: string }[] // cardId が null なら裏向き。note は同じカードを見分ける短い文字
+    others: string[] // カードの付かない選択肢（「配置しない」など）。断るボタンと同じ段に出す
     mode: { kind: "one" } | { kind: "many"; min: number; max: number } | { kind: "order" }
     decline: string | null // 断るボタンの文字。断れなければ null
 }
@@ -70,11 +71,13 @@ interface CardPickView {
 
 - 効果のハンドラは、今までどおり「どこの・どのカードを・何枚」だけを書く。印・置き方・決定ボタンは書けない
 - 新しい置き場が増えたら `CardPickZone` に足す。**見えている人の表（`Record<CardPickZone, …>`）に書かないと型検査で落ちる**
+- **何の効果か**は、効果を解決する入口が立てた効果の番号（`EffectDef.id`）を `suspend` が選択待ちの `effectDefId` に写し、節を引く。案内文からは推測しない。番号が無いときは効果文の全体を出す
+- 案内の「何をするか」の言葉は、行き先から `destVerb`（`server/src/logic/destVerb.ts`）で作る
 - 答えの送り方（`resolveChoice` の中身）は今と変えない。サーバーの選択・再開の処理には触らない
 
 ### 機械で止めること
 
-1. 発生源の分からない選択待ちは、全カードの火入れ（part190）で落とす（`source` が求まらないものを数える）
+1. 発生源の分からない選択待ちは、全カードの火入れ（part190）で落とす（`source` が求まらないものを数える）。例外は理由つきで `data/choice-source-baseline.json`
 2. 選択肢（`options`）の文字にカード名が入っているのに、カードの付いていないものを、同じ所で落とす（煌空蝉で起きた抜け）
 3. ③ の `cardId` は必ず null（漏れの検査 `leakCheck` に足す）
 
@@ -90,4 +93,7 @@ interface CardPickView {
 ## 6. 進め方
 
 1. 試作：オープン・トラッシュ・煌空蝉・順番・残すカード・見た相手の手札の6場面を、本物の画面で作って写しを見せる
-2. OK をもらってから、残りの場面を移し、古い描き方（縦の札・`orderPick`・`keepZonePick` の専用の形）を消す
+2. 残りの場面を移し、古い描き方を消した。欄に移さず残したもの：
+   - 効果の順番（`triggerOrder`）：発生源が選択肢ごとに違い、同じカードの別の効果・対象・持ち主を見分ける札が要る
+   - 場・手札のカードの順番（`orderPick.ts`）：④ なので画面のカードをそのまま押す
+   - 効果文の中から効果を選ぶもの（`chooseActionMode`）：選ぶのがカードではない

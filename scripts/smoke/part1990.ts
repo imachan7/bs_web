@@ -1,8 +1,6 @@
 // smoke パート1990（カードから選ぶ欄 CardPickView：選択待ちからの変換と、相手側へ送ってよい範囲。docs/design/CARD_PICK.md §4）
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart, viewFor } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { noticeOf } from "../../server/src/logic/effectNotice"
-import { extractEffectExcerptByHeading } from "../../shared/rules/effectSectionMatch"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
 
 const VANILLA = "BS01-002" // ロクケラトプス
@@ -53,7 +51,7 @@ console.log("=== 1. オープンしたカード：全部を並べ、選べない
     s.players.p1.deck.unshift(NEXUS, VANILLA, VANILLA)
     cast(s, LAMP, "main")
     const mine = viewFor(s, { kind: "player", pid: "p1" }).cardPick
-    assert(mine?.source.cardId === LAMP && mine.audience === "both", "発生源はマジックランプ、二人に公開")
+    assert(mine?.source?.cardId === LAMP && mine.audience === "both", "発生源はマジックランプ、二人に公開")
     assert(mine?.cards.map((c) => c.enabled).join() === "true,false,false", `ネクサスだけ選べる（${JSON.stringify(mine?.cards)}）`)
     assert(mine?.mode.kind === "one" && mine.decline !== null, "1枚選ぶ・断れる")
     const theirs = viewFor(s, { kind: "player", pid: "p2" }).cardPick
@@ -105,7 +103,7 @@ console.log("=== 4. 【煌空蝉】：何の効果かは相手のマジックで
     cast(s, RIBBON, "flash")
     if (s.pendingChoice?.pid === "p1") act(s, "p1", { type: "resolveChoice", instanceId: j.instanceId })
     const cp = viewFor(s, { kind: "player", pid: "p2" }).cardPick
-    assert(cp?.source.cardId === JIRAIYA, `発生源は児雷也（${cp?.source.cardId}）`)
+    assert(cp?.source?.cardId === JIRAIYA, `発生源は児雷也（${cp?.source?.cardId}）`)
     assert(cp?.cards.map((c) => c.cardId).sort().join() === [ORIGIN_A, ORIGIN_B].sort().join(), "煌臨元の2枚が並ぶ")
     assert(viewFor(s, { kind: "player", pid: "p1" }).cardPick?.cards.length === 2, "煌臨元は公開なので、見ているだけの人にも届く")
 }
@@ -114,13 +112,6 @@ console.log("=== 4.5 何の効果か：『煌臨時』の効果なら、その�
 {
     const text = triggerOrderEffectText(getCard("BS41-023"), "BS41-023-e2")
     assert(text.includes("煌臨元カードとして") && !text.includes("ソウルコア"), `《煌臨》の文でなく『煌臨時』の文（${text}）`)
-    // 選択待ちには効果の番号が無いので、画面は通知の見出しで節を絞る
-    for (const [id, e, want] of [["BS41-023", "e2", "煌臨元カードとして"], ["BS42-X05", "e2a", "手札/フィールドの"], ["BS42-X05", "e2b", "手札/フィールドの"]] as const) {
-        const card = getCard(id)
-        const { heading } = noticeOf(id, card.effects.find((x) => x.id === `${id}-${e}`)!)
-        const part = extractEffectExcerptByHeading(card, "", heading) ?? ""
-        assert(part.includes(want) && !part.includes("ソウルコア"), `${card.name} ${e}：通知の見出し（${heading}）でその節だけに絞れる`)
-    }
 }
 
 console.log("=== 4.6 「〜することで」の効果でも、通知に見出しが付く（付かないと《煌臨》の文が出る） ===")
@@ -163,6 +154,72 @@ console.log("=== 5. 見た相手の手札：選ぶ人だけに届く ===")
     s.pendingChoice = { ...s.pendingChoice, cardOwner: "p1" }
     s.players.p1.hand = [VANILLA, VANILLA]
     assert(viewFor(s, { kind: "player", pid: "p1" }).cardPick === undefined, "自分の手札は欄を出さず、そのまま押す")
+}
+
+console.log("=== 6. カードの付かない選択肢は欄の札にせず others に出す。相手には送らない ===")
+{
+    const s = game("others")
+    s.players.p1.trashCards = [LAMP, NEXUS]
+    s.pendingChoice = {
+        pid: "p1", kind: "option", prompt: "配置するカードを選んでください", candidates: [], optional: false, selfInstanceId: null, sourceCardId: LAMP, action: { type: "noop" },
+        options: [`[${getCard(NEXUS).name}]`, "配置しない"], optionCards: [{ cardId: NEXUS, zone: "trash", note: "コア3個" }, null],
+    }
+    const cp = viewFor(s, { kind: "player", pid: "p1" }).cardPick
+    assert(cp?.cards.length === 1 && cp.cards[0]!.note === "コア3個" && cp.others.join() === "配置しない", `札は1枚・残りは others（${JSON.stringify(cp)}）`)
+    assert(viewFor(s, { kind: "player", pid: "p2" }).cardPick?.others.length === 0, "見ているだけの人に、カードの付かない選択肢は送らない")
+    s.pendingChoice = { ...s.pendingChoice, options: ["はい", "いいえ"], optionCards: [null, null] }
+    assert(viewFor(s, { kind: "player", pid: "p1" }).cardPick === undefined, "カードの付いた選択肢が1つも無ければ欄を出さない")
+}
+
+console.log("=== 7. 手元・手札から選ぶ：手札が混ざるときは相手に送らない ===")
+{
+    const s = game("tegamoto")
+    s.players.p2.tegamoto = [VOLCANO, MAJIRO]
+    s.pendingChoice = { pid: "p1", kind: "target", prompt: "破棄する手元のカードを選んでください", candidates: [VOLCANO, MAJIRO], optional: false, selfInstanceId: null, sourceCardId: LAMP, action: { type: "noop" } }
+    assert(viewFor(s, { kind: "player", pid: "p1" }).cardPick?.cards.map((c) => c.zone).join() === "tegamoto,tegamoto", "相手の手元のカードが欄に並ぶ")
+    s.pendingChoice = { ...s.pendingChoice, kind: "option", candidates: [], options: ["手札の方", "手元の方"], optionCards: [{ cardId: ORIGIN_A, zone: "hand" }, { cardId: VOLCANO, zone: "tegamoto" }] }
+    s.players.p1.hand = [ORIGIN_A]
+    assert(viewFor(s, { kind: "player", pid: "p1" }).cardPick?.audience === "you", "手札が混ざれば「あなただけ」")
+    assert(!JSON.stringify(viewFor(s, { kind: "player", pid: "p2" })).includes(ORIGIN_A), "手札の番号は相手に届かない")
+}
+
+console.log("=== 8. 見せている手札から選ぶ：オープンと区別する ===")
+{
+    const s = game("handOpen")
+    s.revealedCards = { pid: "p2", cardIds: [MAJIRO, NEXUS], fromHand: true }
+    s.pendingChoice = { pid: "p1", kind: "card", prompt: "破棄するカードを選んでください", cardZone: "reveal", cardIndices: [0], candidates: [], optional: false, selfInstanceId: null, sourceCardId: LAMP, action: { type: "noop" } }
+    const cp = viewFor(s, { kind: "player", pid: "p1" }).cardPick
+    assert(cp?.cards.every((c) => c.zone === "handOpen") === true && cp.cards.length === 2, "見せている手札の印になる")
+}
+
+console.log("=== 9. 発生源が分からなくても、選ぶ人の欄は出る（画面を止めない） ===")
+{
+    const s = game("noSource")
+    s.players.p1.trashCards = [MAJIRO]
+    s.pendingChoice = { pid: "p1", kind: "card", prompt: "手札に加えるカードを選んでください", cardZone: "trash", cardIndices: [0], candidates: [], optional: false, selfInstanceId: null, action: { type: "noop" } }
+    const cp = viewFor(s, { kind: "player", pid: "p1" }).cardPick
+    assert(cp?.source === null && cp.cards.length === 1, "source は null・カードは並ぶ")
+    assert(viewFor(s, { kind: "player", pid: "p2" }).cardPick === undefined, "見ているだけの人には送らない")
+}
+
+console.log("=== 10. 何の効果か：海賊レッシャーの『アタック時』で【チェンジ】の文を出さない ===")
+{
+    const LESSHER = "CB04-050"
+    assert(getCard(LESSHER).name === "仮面ライダービルド 海賊レッシャーフォーム", "CB04-050 は海賊レッシャーフォーム")
+    const s = game("lessher")
+    s.phase = "attack"
+    const x = createInstance(LESSHER, 1, 3)
+    s.players.p1.field.spirits = [x, createInstance("SD42-006", 1, 1)]
+    s.players.p1.deck.unshift("SD42-CP09", VANILLA, "CB04-003")
+    refreshLevelAsOverrides(s)
+    act(s, "p1", { type: "attack", instanceId: x.instanceId })
+    const ask = viewFor(s, { kind: "player", pid: "p1" }).pendingChoice
+    assert(ask?.sourceCardId === LESSHER && ask.effectDefId === "CB04-050-e2", `発揮の確認に『アタック時』の番号が付く（${ask?.effectDefId}）`)
+    act(s, "p1", { type: "resolveChoice", option: ask!.options![0]! })
+    const cp = viewFor(s, { kind: "player", pid: "p1" }).cardPick
+    assert(cp?.source?.cardId === LESSHER && cp.source.effectId === "CB04-050-e2", `続きの選択にも同じ番号が届く（${JSON.stringify(cp?.source)}）`)
+    const text = triggerOrderEffectText(getCard(LESSHER), cp!.source!.effectId)
+    assert(text.startsWith("Lv2･Lv3『このスピリットのアタック時』"), `『アタック時』の節だけが出る（${text}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1990）")

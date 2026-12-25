@@ -223,7 +223,9 @@ async function reachPressScene(
         }
         let st: "ok" | "missing" | "hidden" = "missing"
         const p = answer.payload
-        if (document.querySelector("#choice-options .card-pick") && answer.press !== "skip") {
+        const plain = document.querySelector<HTMLElement>(`#choice-options .card-pick [data-option="${esc(String(p["option"]))}"]`)
+        if (plain) st = press(plain)
+        else if (document.querySelector("#choice-options .card-pick") && answer.press !== "skip") {
             st = pressCardPick((p["order"] as string[] | undefined) ?? [String(p["option"] ?? p["cardIndex"] ?? p["instanceId"])])
         } else if (answer.press === "target" || answer.press === "spread") {
             const id = String(p["instanceId"])
@@ -286,10 +288,7 @@ async function reachPressScene(
         } else if (answer.press === "card") {
             const idx = String(p["cardIndex"])
             const pc = (view as { pendingChoice?: { cardZone?: string } }).pendingChoice
-            let el =
-                pc?.cardZone === "hand"
-                    ? document.querySelector<HTMLElement>(`#hand [data-hand-index="${idx}"]`)
-                    : document.querySelector<HTMLElement>(`#choice-options [data-card-index="${idx}"]`)
+            let el = document.querySelector<HTMLElement>(`#hand [data-hand-index="${idx}"]`)
             if (!el && pc?.cardZone === "hand") {
                 // 手札は同名カードを束ねて表示するので、2枚目の位置の要素は無い。同じカードの束を押す
                 const v = view as { you: string; players: Record<string, { hand?: string[] }> }
@@ -405,15 +404,12 @@ async function reachPressScene(
     for (const el of document.querySelectorAll<HTMLElement>("#choice-options [data-option]")) {
         checkReverse(el, el.dataset["option"] ?? "", { option: el.dataset["option"] })
     }
-    for (const el of document.querySelectorAll<HTMLElement>("#choice-options [data-card-index]")) {
-        checkReverse(el, el.textContent?.trim() ?? "", { cardIndex: Number(el.dataset["cardIndex"]) })
-    }
     for (const el of document.querySelectorAll<HTMLElement>("#choice-options .card-pick-card:not(.is-off)")) {
-        const pc = (view as { pendingChoice?: { kind?: string; orderPick?: unknown } }).pendingChoice
+        const pc = (view as { pendingChoice?: { kind?: string; orderPick?: unknown; keepZonePick?: unknown } }).pendingChoice
         if (pc?.orderPick) break
         const key = el.dataset["pickKey"] ?? ""
         el.scrollIntoView({ inline: "center", block: "nearest" })
-        checkReverse(el, el.textContent?.trim() ?? "", pc?.kind === "card" ? { cardIndex: Number(key) } : el.dataset["pickZone"] === "field" ? { instanceId: key } : { option: key })
+        checkReverse(el, el.textContent?.trim() ?? "", pc?.kind === "card" ? { cardIndex: Number(key) } : pc?.kind === "target" && (!pc.keepZonePick || el.dataset["pickZone"] === "field") ? { instanceId: key } : { option: key })
     }
     // 場・手札の光りは支払い中のコア割り当てでも付くので、対象選択／手札選択のときだけ見る
     const pcKind = (view as { pendingChoice?: { kind?: string; cardZone?: string; orderPick?: unknown } }).pendingChoice

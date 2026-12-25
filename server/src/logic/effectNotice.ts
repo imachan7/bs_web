@@ -1,5 +1,5 @@
 // 効果の解決通知（画面の「どのカードのどの効果か」の表示）。スピリット・ネクサス・ブレイヴの効果だけで、マジック・バーストは別の出来事を持つ
-import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../type"
+import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { emitEvent } from "./EffectModules"
 import { matchEffectSections, type EffectSection } from "../../../shared/rules/effectSectionMatch"
@@ -172,7 +172,26 @@ function effectOf(card: CardData, action: EffectAction): EffectDef | undefined {
 }
 
 function shapeOf(action: unknown): string {
-    return JSON.stringify(action, (k, v) => (k === "confirmed" || k === "onceRevert" || k === "rensa" || k === "fromOnAttack" ? undefined : v))
+    return JSON.stringify(action, (k, v) => (k === "confirmed" || k === "onceRevert" || k === "rensa" || k === "fromOnAttack" || k === "magicSlot" ? undefined : v))
+}
+
+// いま解決する action が、発生源カードのどの効果（EffectDef.id）か。resolveAction の入口だけが呼ぶ。
+// 効果の途中の手は、別の効果の action と同じ形でも、外側・中断前の効果（inherited）の続きとして扱う。分からなければ undefined（画面は効果文の全体を出す）
+export function resolvingEffectDefId(cardId: string | undefined, action: EffectAction, inherited: string | undefined): string | undefined {
+    if (cardId === undefined) return inherited
+    const card = getCard(cardId)
+    const same = card.effects.find((e) => "action" in e && e.action === action)
+    if (same !== undefined) return same.id
+    return card.effects.some((e) => e.id === inherited) ? inherited : effectOf(card, action)?.id
+}
+
+// 選択待ちが、発生源カードのどの効果か。復活のコストなど、効果の番号を自分の欄に持つ待ちはそれを使い、
+// 効果を解決する前の確認（「発動しますか」）は action から引く
+export function choiceEffectDefId(cardId: string, pc: PendingChoice): string | undefined {
+    const card = getCard(cardId)
+    const own = Object.values(pc).map((v) => (v !== null && typeof v === "object" && "effectId" in v ? (v as { effectId?: unknown }).effectId : undefined))
+    const hit = card.effects.find((e) => own.includes(e.id)) ?? card.effects.find((e) => e.id === pc.effectDefId)
+    return (hit ?? effectOf(card, pc.action))?.id
 }
 
 // timedEffect の grantTrigger で与えられた誘発の中身（バトル終了時など）は、カードの効果の入れ子の奥にある。

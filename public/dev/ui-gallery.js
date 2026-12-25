@@ -62,6 +62,17 @@ async function pickCard(doc, text, confirm = true, wait = 650) {
   ;(await find(doc, text, "#choice-options .card-pick-card")).click(); await sleep(200)
   if (confirm) await clickSel(doc, "#choice-options [data-pick-confirm]:not(:disabled)", wait)
 }
+// 出ている選択を、断らずに1つ進める（カードから選ぶ欄なら、選べる1枚目を決定する）
+async function acceptChoice(doc) {
+  const card = [...doc.querySelectorAll("#choice-options .card-pick-card:not(.is-off)")].find(vis)
+  if (card) { card.click(); await sleep(200) }
+  const b = card
+    ? doc.querySelector("#choice-options [data-pick-confirm]:not(:disabled)")
+    : [...doc.querySelectorAll("#choice-options button")].find((e) => vis(e) && !/しない|選ばない|使わない/.test(e.textContent || ""))
+  if (!b) return false
+  b.click(); await sleep(700)
+  return true
+}
 async function clickSel(doc, sel, wait = 650) {
   const el = [...doc.querySelectorAll(sel)].find(vis)
   if (!el) throw new Error(`${sel} が見つからない`)
@@ -483,9 +494,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.B, "#my-spirits .card.clickable", 1500)
       for (let i = 0; i < 6 && !c.A.querySelector("#choice-options .pay-sheet"); i++) {
-        const b = [...c.A.querySelectorAll("#choice-options button, #btn-skip-choice")].find((e) => vis(e) && !/しない|選ばない|使わない/.test(e.textContent || ""))
-        if (!b) break
-        b.click(); await sleep(700)
+        if (!(await acceptChoice(c.A))) break
       }
       await waitSel(c.A, "#choice-options .pay-sheet")
     },
@@ -782,9 +791,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.B, "#my-spirits .card.clickable", 1500)
       for (let i = 0; i < 6 && !c.A.querySelector("#btn-skip-choice:not(.hidden)")?.textContent?.includes("召喚しない"); i++) {
-        const b = [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && !/しない|選ばない|使わない/.test(e.textContent || ""))
-        if (!b) break
-        b.click(); await sleep(700)
+        if (!(await acceptChoice(c.A))) break
       }
       await find(c.A, "召喚しない")
     },
@@ -2563,15 +2570,34 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-050"]', 1200)
       await press(c.A, "発動する", 1200)
-      await waitSel(c.A, "#choice-options [data-card-index]")
-      if (c.A.querySelectorAll("#choice-options [data-card-index]").length !== 2) throw new Error("【チェンジ】の無いカードが選べてしまう")
-      await clickSel(c.A, '#choice-options [data-card-index="0"]', 1500)
+      await waitSel(c.A, "#choice-options .card-pick-card")
+      if (c.A.querySelectorAll("#choice-options .card-pick-card:not(.is-off)").length !== 2) throw new Error("【チェンジ】の無いカードが選べてしまう")
+      const src = c.A.querySelector(".card-pick-src-text")?.textContent || ""
+      if (!src.includes("アタック時")) throw new Error(`何の効果かが『アタック時』の文でない: ${src}`)
+      await clickSel(c.A, '#choice-options .card-pick-card[data-pick-key="0"]', 300)
+      await clickSel(c.A, "#choice-options [data-pick-confirm]", 1500)
       const swap = '#my-spirits .card.targetable[data-card-id="SD42-006"]'
       await waitSel(c.A, swap)
       await clickSel(c.A, swap, 1500)
       await waitSel(c.A, '#my-spirits .card[data-card-id="SD42-CP09"]')
       await waitSel(c.A, '#hand .card[data-card-id="SD42-006"]')
       c.notes.push("オープン→【チェンジ】→入れ替え OK")
+    },
+  },
+  // 『アタック時』の選択なのに【チェンジ】の文が出ていた（CARD_PICK.md §3 の1）
+  {
+    id: "lessherPick", name: "54a2 海賊レッシャーの『アタック時』で選んでいるところ（選べないカードつき・アタック中）", phase: "attack",
+    board: () => ({
+      me: base({
+        deck: ["SD42-CP09", "BS01-002", "CB04-003", GRIP, GRIP],
+        field: { spirits: [{ cardId: "CB04-050", cores: 3 }, { cardId: "SD42-006", cores: 1, isRested: true }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 1 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB04-050"]', 1200)
+      await press(c.A, "発動する", 1200)
+      await waitSel(c.A, "#choice-options .card-pick-card")
     },
   },
   // CB04 u03（FC4-2）：アタック中のフラッシュで手札の【チェンジ】を使い、入れ替えずに召喚する
@@ -6535,11 +6561,12 @@ const SCENES = [
     run: async (c) => {
       await press(c.B, "ターン終了", 600)
       ;(await find(c.A, "発動する", "#choice-options button", 8000)).click()
-      await waitSel(c.A, "#choice-options [data-card-index]", 4000)
+      await waitSel(c.A, "#choice-options .card-pick-card", 4000)
       if (c.B.querySelector('[data-card-id="BS05-024"], [data-card-id="BS36-019"]')) throw new Error("相手の画面に見ているカードが出ている")
-      await clickSel(c.A, "#choice-options [data-card-index]", 800)
-      await waitSel(c.A, "#choice-options [data-card-index]", 4000)
-      await clickSel(c.A, "#choice-options [data-card-index]", 800)
+      for (let i = 0; i < 2; i++) {
+        await clickSel(c.A, "#choice-options .card-pick-card", 300)
+        await clickSel(c.A, "#choice-options [data-pick-confirm]", 800)
+      }
       for (let t = 0; t < 8000 && !c.A.querySelector('#hand .card[data-card-id="BS05-024"]'); t += 200) await sleep(200)
       if (!c.A.querySelector('#hand .card[data-card-id="BS05-024"]')) throw new Error("選んだカードが手札に加わっていない")
       c.notes.push("1枚を手札に、残り1枚をデッキの下へ置くところまで進む OK")

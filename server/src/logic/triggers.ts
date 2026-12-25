@@ -485,6 +485,7 @@ export function fireTrigger(
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
                 return withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
             }
+            state.resumeEffectDefId = effect.id
             // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
             // interactiveTargets=false（テスト）では従来どおり常に発動する
             if (effect.optional && state.interactiveTargets) {

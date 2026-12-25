@@ -14,6 +14,7 @@ const ZONE_AUDIENCE: Record<CardPickZone, CardPickAudience> = {
     deck: "you",
     burst: "you",
     oppHandSeen: "you",
+    handOpen: "both",
     oppHandHidden: "none",
 }
 
@@ -25,26 +26,33 @@ function audienceOf(cards: Cards): CardPickAudience {
     return seen.includes("none") ? "none" : seen.includes("you") ? "you" : "both"
 }
 
-function pickSource(state: GameState, pc: PendingChoice): CardPickView["source"] | null {
+function pickSource(state: GameState, pc: PendingChoice): CardPickView["source"] {
     // 【煌空蝉】だけを聞く待ちの sourceCardId は、付け替えられる側（相手）の効果のカードを指している
     const kourin = pc.kagemusha?.kourinOptions
     const own = kourin?.length === pc.options?.length ? kourin?.[0] : undefined
     const cardId = (own ? findInstanceAnywhere(state, own.sourceInstanceId)?.cardId : undefined) ?? pc.sourceCardId ?? pc.burst?.cardId
     if (cardId === undefined) return null
-    // pc.effectId は解決1回ごとの番号で、効果の定義の id ではない。節は画面が効果の通知の見出しで絞る
-    return { cardId, ...(own ? { effectId: own.effectId } : {}) }
+    const effectId = own?.effectId ?? (cardId === pc.sourceCardId ? pc.effectDefId : undefined)
+    return { cardId, ...(effectId !== undefined ? { effectId } : {}) }
 }
 
 // 何の効果かは欄の頭に、あと何枚かは決定ボタンに必ず出るので、案内には重ねない
-function askOf(pc: PendingChoice, sourceCardId: string): string {
-    const head = `${getCard(sourceCardId).name}：`
+function askOf(pc: PendingChoice, source: CardPickView["source"]): string {
+    const head = source ? `${getCard(source.cardId).name}：` : ""
     const text = pc.prompt.startsWith(head) ? pc.prompt.slice(head.length) : pc.prompt.replace(/^効果：/, "")
     return pc.keepZonePick ? text.replace(/（あと \d+ 枚）$/, "") : text
 }
 
-function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: CardPickView["mode"] } | null {
+// keepAndReturnRest の順番の key は「置き場:番号」の形
+const ORDER_KEY_ZONE: Record<string, CardPickZone> = { hand: "oppHandSeen", tegamoto: "tegamoto", field: "field", brave: "field", origin: "kourinOrigin" }
+
+function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: CardPickView["mode"]; others?: string[] } | null {
+    if (pc.orderPick && pc.action.type === "keepAndReturnRest") {
+        const { keys, cardIds } = pc.orderPick
+        return { cards: keys.map((key, i) => ({ key, cardId: cardIds[i]!, zone: ORDER_KEY_ZONE[key.split(":")[0]!]!, enabled: true })), mode: { kind: "order" } }
+    }
     if (pc.orderPick) {
-        // 場・手札のカードの順番は、画面に出ているカードをそのまま押す形（④）と合わせて次の段で移す
+        // 場・手札のカードの順番は、画面に出ているカードをそのまま押す（④。ui/orderPick.ts）
         const zone = pc.cardZone
         if (zone !== "reveal" && zone !== "deck") return null
         const { keys, cardIds } = pc.orderPick
@@ -65,15 +73,21 @@ function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: C
     if (pc.kind === "option") {
         const options = pc.options ?? []
         const shown = pc.optionCards ?? []
-        // カードの付いていない選択肢が混ざる待ち（「配置しない」など）は、欄に並べられないので今までの札で出す
-        if (shown.length === 0 || shown.length !== options.length) return null
-        return { cards: shown.map((c, i) => ({ key: options[i]!, cardId: c.cardId, zone: c.zone, enabled: true })), mode: { kind: "one" } }
+        if (shown.every((c) => c === null)) return null
+        const cards = shown.flatMap((c, i) => (c === null ? [] : [{ key: options[i]!, cardId: c.cardId, zone: c.zone, enabled: true, ...(c.note !== undefined ? { note: c.note } : {}) }]))
+        return { cards, mode: { kind: "one" }, others: options.filter((_, i) => shown[i] === null) }
     }
-    // 押すたびにサーバーが印を付け外しする待ち（selectedCardIndices）は、画面だけで印を付けるこの欄と合わない
+    // 相手の手元から選ぶ待ちは、候補にカードの番号が入っている（actions/drawDiscard.ts）
+    const tegamoto = [...state.players.p1.tegamoto, ...state.players.p2.tegamoto]
+    if (pc.kind === "target" && pc.candidates.length > 0 && pc.candidates.every((id) => tegamoto.includes(id))) {
+        return { cards: pc.candidates.map((id) => ({ key: id, cardId: id, zone: "tegamoto" as const, enabled: true })), mode: { kind: "one" } }
+    }
+    // 押すたびにサーバーが印を付け外しする待ち（selectedCardIndices）は、自分の手札をそのまま押すもの（④）だけ
     if (pc.kind !== "card" || pc.cardZone === undefined || pc.selectedCardIndices !== undefined) return null
     const indices = pc.cardIndices ?? []
     if (pc.cardZone === "reveal") {
-        const cards = (state.revealedCards?.cardIds ?? []).map((cardId, i) => ({ key: String(i), cardId, zone: "reveal" as const, enabled: indices.includes(i) }))
+        const zone = state.revealedCards?.fromHand ? ("handOpen" as const) : ("reveal" as const)
+        const cards = (state.revealedCards?.cardIds ?? []).map((cardId, i) => ({ key: String(i), cardId, zone, enabled: indices.includes(i) }))
         return { cards, mode: { kind: "one" } }
     }
     const owner = state.players[pc.cardOwner ?? pc.pid]
@@ -88,13 +102,12 @@ export function cardPickViewFor(state: GameState, viewer: PlayerId | null, pc: P
     const picked = pickCards(state, pc)
     if (picked === null || picked.cards.length === 0) return null
     const source = pickSource(state, pc)
-    if (source === null) return null
-    const { cards, mode } = picked
+    const { cards, mode, others = [] } = picked
     const audience = audienceOf(cards)
     if (viewer === pc.pid) {
-        return { source, ask: askOf(pc, source.cardId), audience, cards, mode, decline: pc.optional ? pc.skipLabel ?? declineLabelOf(pc) : null }
+        return { source, ask: askOf(pc, source), audience, cards, others, mode, decline: pc.optional ? pc.skipLabel ?? declineLabelOf(pc) : null }
     }
     // 見ているだけの人には、全部が二人に見えているときだけ送る。案内の文は選ぶ人だけの情報を含みうるので差し替える
-    if (audience !== "both" || cards.every((c) => c.zone === "field") || !isPublic(source.cardId)) return null
-    return { source, ask: `${state.players[pc.pid].name}がカードを選んでいます`, audience, cards, mode, decline: null }
+    if (audience !== "both" || cards.every((c) => c.zone === "field") || source === null || !isPublic(source.cardId)) return null
+    return { source, ask: `${state.players[pc.pid].name}がカードを選んでいます`, audience, cards, others: [], mode, decline: null }
 }

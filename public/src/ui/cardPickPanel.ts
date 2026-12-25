@@ -1,26 +1,38 @@
 // カードから選ぶ欄（docs/design/CARD_PICK.md §3）。サーバーが作った CardPickView だけを見て描く。
 // 押しただけでは送らず、印を付けて「決定」で送る。印は画面の中だけにあり、答えの形は選択待ちの種類のまま変えない
 import type { CardPickView, CardPickZone, GameAction, GameView } from "../../../server/src/type"
-import { extractEffectExcerptByHeading } from "../../../shared/rules/effectSectionMatch"
 import { triggerOrderEffectText } from "../../../shared/rules/triggerOrderText"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { effectInlineHtml } from "../effectText"
-import { activeEffectHeading, escapeHtml, master, revealCardEl } from "../renderer"
-import { OPTION_CARD_ZONE_LABELS } from "./choiceList"
+import { escapeHtml, master, revealCardEl } from "../renderer"
+import { isSpectating } from "./spectate"
 
 type PickCard = CardPickView["cards"][number]
+type Source = NonNullable<CardPickView["source"]>
 
 const ZONE_LABELS: Record<CardPickZone, string> = {
-    ...OPTION_CARD_ZONE_LABELS,
+    field: "フィールド",
+    hand: "手札",
+    trash: "トラッシュ",
+    tegamoto: "手元",
+    kourinOrigin: "煌臨元",
+    burst: "バースト",
     reveal: "オープン",
     deck: "デッキ",
     oppHandSeen: "相手の手札",
+    handOpen: "相手の手札",
     oppHandHidden: "相手の手札",
 }
 const AUDIENCE_LABELS: Record<CardPickView["audience"], string> = {
     both: "二人に公開",
     you: "あなただけに見えています",
     none: "裏向き",
+}
+
+// 全部見せている手札は、二人とも見えていても場に公開したカードではない。持ち主から見れば自分の手札
+function audienceLabel(cp: CardPickView, watching: boolean): string {
+    if (!cp.cards.every((c) => c.zone === "handOpen")) return AUDIENCE_LABELS[cp.audience]
+    return !watching ? "相手の手札" : isSpectating() ? "見せている手札" : "あなたの手札"
 }
 
 let pickKey = ""
@@ -33,7 +45,7 @@ let sent = false
 let watchClosed = ""
 let watchFocused: string | null = null
 
-const keyOf = (cp: CardPickView): string => `${cp.source.cardId}|${cp.ask}|${cp.mode.kind}|${cp.cards.map((c) => c.key + (c.cardId ?? "")).join(",")}`
+const keyOf = (cp: CardPickView): string => `${cp.source?.cardId ?? ""}|${cp.ask}|${cp.mode.kind}|${cp.cards.map((c) => c.key + (c.cardId ?? "")).join(",")}`
 
 function reset(key: string): void {
     pickKey = key
@@ -73,7 +85,7 @@ export function isCardPicked(cp: CardPickView, key: string): boolean {
 function answerOf(view: GameView, cp: CardPickView, key: string): GameAction {
     const pc = view.pendingChoice!
     if (pc.kind === "card") return { type: "resolveChoice", cardIndex: Number(key) }
-    if (pc.kind === "option" || cp.cards.find((c) => c.key === key)?.zone !== "field") return { type: "resolveChoice", option: key }
+    if (pc.kind === "option" || (pc.keepZonePick && cp.cards.find((c) => c.key === key)?.zone !== "field")) return { type: "resolveChoice", option: key }
     return { type: "resolveChoice", instanceId: key }
 }
 
@@ -107,7 +119,7 @@ export function driveCardPick(view: GameView, send: (a: GameAction) => void): vo
     const next = sending?.rest.shift()
     const canPick = (key: string): boolean => cp?.cards.some((c) => c.key === key && c.enabled) === true
     // 直前の1枚がまだ選べるなら、その答えは受け付けられていない。続きを送らず選び直してもらう
-    if (sending && cp && next !== undefined && cp.source.cardId === sending.view.source.cardId && !canPick(sending.last) && canPick(next)) {
+    if (sending && cp && next !== undefined && cp.source?.cardId === sending.view.source?.cardId && !canPick(sending.last) && canPick(next)) {
         sending.last = next
         send(answerOf(view, cp, next))
         return
@@ -135,15 +147,16 @@ function tilesOf(cp: CardPickView, chosen: string[]): { card: PickCard; count: n
     const groups = new Map<string, { card: PickCard; count: number }>()
     for (const card of rest) {
         // 1枚だけ選ぶときは、どの1枚でも同じなので、押したあとも「×2」のまま分けない
+        const same = `${card.cardId}|${card.zone}|${card.note ?? ""}|${String(card.enabled)}`
         const alone = card.cardId === null || card.zone === "field" || (cp.mode.kind !== "one" && chosen.includes(card.key))
-        const g = alone ? undefined : groups.get(`${card.cardId}|${card.zone}|${String(card.enabled)}`)
+        const g = alone ? undefined : groups.get(same)
         if (g) {
             g.count++
             continue
         }
         const tile = { card, count: 1 }
         tiles.push(tile)
-        if (!alone) groups.set(`${card.cardId}|${card.zone}|${String(card.enabled)}`, tile)
+        if (!alone) groups.set(same, tile)
     }
     return tiles
 }
@@ -167,20 +180,16 @@ function tileEl(cp: CardPickView, tile: { card: PickCard; count: number }, chose
     if (!card.enabled) b.classList.add("is-off")
     if (focus === card.key) b.classList.add("is-focus")
     if (count > 1) b.append(el("span", "card-pick-count", `×${count}`))
-    if (zones) b.append(el("span", "card-pick-zone", ZONE_LABELS[card.zone]))
+    if (card.note !== undefined || zones) b.append(el("span", "card-pick-zone", card.note ?? ZONE_LABELS[card.zone]))
     b.setAttribute("aria-pressed", String(at >= 0))
     return b
 }
 
-// 効果の番号が無い選択待ちは、直前の効果の通知の見出しで節を絞る（今の案内の帯と同じ）。絞れなければ全文
-function sourceText(cp: CardPickView): string {
-    const card = master(cp.source.cardId)
-    const byNotice = cp.source.effectId === undefined ? extractEffectExcerptByHeading(card, "", activeEffectHeading(card.cardId)) : null
-    return byNotice ?? triggerOrderEffectText(card, cp.source.effectId)
-}
+// 効果の番号が分からなければ、違う節を出さずに全文を出す
+const sourceText = (source: Source): string => triggerOrderEffectText(master(source.cardId), source.effectId)
 
-function sourceEl(cp: CardPickView): HTMLButtonElement {
-    const card = master(cp.source.cardId)
+function sourceEl(source: Source): HTMLButtonElement {
+    const card = master(source.cardId)
     const b = el("button", "card-pick-src")
     b.dataset.pickSource = "1"
     b.dataset.wide = "何の効果かの行。どこを押しても全文が出る"
@@ -195,7 +204,7 @@ function sourceEl(cp: CardPickView): HTMLButtonElement {
     }
     const text = el("span", "card-pick-src-text")
     // 2行しか無いので、キーワードの札にせず文字だけで出す（札は1行の高さに収まらず、カード名にかぶる）
-    text.textContent = sourceText(cp)
+    text.textContent = sourceText(source)
     const body = el("span", "card-pick-src-body")
     body.append(el("span", "card-pick-src-name", card.name), text)
     b.append(body)
@@ -205,27 +214,29 @@ function sourceEl(cp: CardPickView): HTMLButtonElement {
 function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
     const box = el("div", "card-pick-effect")
     const picked = cp.cards.find((c) => c.key === focus)
-    const id = focus === "source" ? cp.source.cardId : picked?.cardId
+    const source = focus === "source" ? cp.source : null
+    const id = source?.cardId ?? picked?.cardId
     if (id) {
         const card = master(id)
         box.append(el("div", "card-pick-effect-name", card.name))
         const text = el("div", "")
-        text.innerHTML = effectInlineHtml((focus === "source" ? sourceText(cp) : card.effect) || "効果なし", escapeHtml, card.colors)
+        text.innerHTML = effectInlineHtml((source ? sourceText(source) : card.effect) || "効果なし", escapeHtml, card.colors)
         box.append(text)
     } else box.append(el("div", "card-pick-hint", picked ? "裏向きのカードです" : "カードを押すと効果が出ます"))
     return box
 }
 
-function build(cp: CardPickView, chosen: string[], focus: string | null): { panel: HTMLDivElement; row: HTMLDivElement } {
+function build(cp: CardPickView, chosen: string[], focus: string | null, watching = false): { panel: HTMLDivElement; row: HTMLDivElement } {
     const panel = el("div", "card-pick")
     const ask = el("div", "card-pick-ask")
     const askText = el("span", "")
     askText.innerHTML = effectInlineHtml(cp.ask, escapeHtml)
-    ask.append(el("span", `card-pick-audience is-${cp.audience}`, AUDIENCE_LABELS[cp.audience]), askText)
+    ask.append(el("span", `card-pick-audience is-${cp.audience}`, audienceLabel(cp, watching)), askText)
     const row = el("div", "card-pick-row")
     const zones = new Set(cp.cards.map((c) => c.zone)).size > 1
     for (const tile of tilesOf(cp, chosen)) row.append(tileEl(cp, tile, chosen, focus, zones))
-    panel.append(sourceEl(cp), ask, row, effectEl(cp, focus))
+    if (cp.source) panel.append(sourceEl(cp.source))
+    panel.append(ask, row, effectEl(cp, focus))
     return { panel, row }
 }
 
@@ -234,6 +245,12 @@ export function renderCardPick(host: HTMLElement, current: CardPickView): void {
     if (!sent && pickKey !== keyOf(cp)) reset(keyOf(cp))
     const { panel, row } = build(cp, picks, focused)
     const foot = el("div", "card-pick-foot")
+    for (const opt of cp.others) {
+        const b = el("button", "", opt)
+        b.dataset.option = opt
+        b.disabled = sent
+        foot.append(b)
+    }
     if (cp.decline !== null) {
         const skip = el("button", "", cp.decline)
         skip.dataset.skipChoice = "1"
@@ -271,7 +288,7 @@ export function renderCardPickWatch(view: GameView, onClose: () => void): void {
     }
     const oldRow = panel.querySelector<HTMLElement>(".card-pick-row")
     const left = oldRow?.scrollLeft ?? 0
-    const built = build(cp, [], watchFocused)
+    const built = build(cp, [], watchFocused, true)
     const close = el("button", "card-pick-close", "×")
     close.setAttribute("aria-label", "閉じる")
     built.panel.append(close)

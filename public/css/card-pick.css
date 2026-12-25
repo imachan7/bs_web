@@ -116,7 +116,7 @@
     font-weight: 900;
 }
 #game .card-pick-count { top: 0; font-size: 13px; line-height: 18px; border-radius: 0 6px 0 4px; }
-#game .card-pick-zone { left: 0; bottom: 0; font-size: 10px; line-height: 15px; text-align: center; white-space: nowrap; border-radius: 0 0 6px 6px; }
+#game .card-pick-zone { left: 0; bottom: 0; font-size: 10px; line-height: 15px; text-align: center; overflow-wrap: anywhere; border-radius: 0 0 6px 6px; }
 #game .card-pick-effect {
     height: var(--pick-effect-h);
     padding: 3px 6px;
@@ -130,8 +130,8 @@
 }
 #game .card-pick-effect-name { font-weight: 700; }
 #game .card-pick-hint { color: var(--text-muted); }
-#game .card-pick-foot { display: flex; gap: 6px; }
-#game #choice-options .card-pick-foot > button { flex: 1; min-width: 0; min-height: 44px; margin: 0; }
+#game .card-pick-foot { display: flex; flex-wrap: wrap; gap: 6px; }
+#game #choice-options .card-pick-foot > button { flex: 1 1 30%; min-width: 0; min-height: 44px; margin: 0; }
 /* 背の高い画面と PC は、効果文を見せる行を増やす */
 @media (min-height: 700px) {
     #game :is(#choice-options, #card-pick-watch) .card-pick { --pick-effect-h: 88px; }
@@ -182,6 +182,12 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag),
         background: var(--t-rail, #101412);
         border: 1.5px solid var(--t-gold, #D4A64A);
     }
+    /* 右端に欄（幅360px）が出ている間、中央の帯の文（「〜でアタック中」など）を欄の左に収める。帯の高さと盤面は動かない */
+    #game:has(#choice-options:not(.hidden) .card-pick, #card-pick-watch) #center-info-area { padding-right: 392px; }
+}
+@media (min-width: 1100px) {
+    /* 「現行UI」のテーマは、欄がデッキ・トラッシュの列の左に出る（style.css の #action-buttons-container） */
+    :root:is(:not([data-pc-theme]), [data-pc-theme="legacy"]) #game:has(#choice-options:not(.hidden) .card-pick) #center-info-area { padding-right: 568px; }
 }
 @media (max-width: 768px) {
     #game #action-buttons-container:has(.card-pick) { max-height: none; }
@@ -203,4 +209,11 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag),
         text-overflow: ellipsis;
     }
     .choice-ctx-wrap:has(.choice-ctx-source) > *:not(.choice-ctx-head) { grid-column: 1 / -1; }
+}
+/* 背の低いスマホで両方の場に対象があるときは、帯が上下の対象にかからない高さに詰める（audit:reach の 375×553 が見る）。効果文の続きは絵を押すと読める */
+@media (max-width: 768px) and (max-height: 666px) {
+    #game:has(#opponent-area .targetable):has(#player-area .targetable) .choice-ctx-wrap { row-gap: 0; }
+    #game:has(#opponent-area .targetable):has(#player-area .targetable) .choice-ctx-wrap .choice-ctx-excerpt { -webkit-line-clamp: 1; line-clamp: 1; }
+    #game:has(#opponent-area .targetable):has(#player-area .targetable) .choice-ctx-wrap .choice-ctx-thumb { width: 12px; height: 17px; }
+    #game:has(#opponent-area .targetable):has(#player-area .targetable):has(.choice-ctx-wrap) #battle-info .battle-hint { display: none; }
 }

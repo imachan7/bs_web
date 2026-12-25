@@ -14,6 +14,7 @@ import { noteInstance } from "../../../shared/coverage"
 import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import { cardPickViewFor } from "./cardPickView"
+import { choiceEffectDefId } from "./effectNotice"
 import type {
     CardData,
     CardInstance,
@@ -75,6 +76,7 @@ export const ALL_CARDS: CardData[] = loadAllCards().map(applyDeckPolicy)
 export const CARD_DB: Map<string, CardData> = new Map(
     ALL_CARDS.map((c) => [c.cardId, c]),
 )
+const EFFECT_CARD: Map<string, string> = new Map(ALL_CARDS.flatMap((c) => c.effects.map((e) => [e.id, c.cardId] as const)))
 startCoverageIfRequested(CARD_DB)
 
 export function getCard(cardId: string): CardData {
@@ -348,7 +350,10 @@ export function suspend(state: GameState, choice: PendingChoice): void {
     const withScope = state.recordScope !== undefined && withBurst.recordScope === undefined ? { ...withBurst, recordScope: state.recordScope } : withBurst
     const withLeave: PendingChoice = state.waitingEvent !== undefined && withScope.waitingEvent === undefined ? { ...withScope, waitingEvent: state.waitingEvent } : withScope
     const withEffect: PendingChoice = src?.effectId !== undefined && withLeave.effectId === undefined ? { ...withLeave, effectId: src.effectId } : withLeave
-    const withSlot = keepSlotOnChoice(state, withEffect)
+    const defId = withEffect.effectDefId ?? src?.effectDefId ?? state.resumeEffectDefId
+    delete state.resumeEffectDefId
+    const withDef: PendingChoice = defId !== undefined ? { ...withEffect, effectDefId: defId } : withEffect
+    const withSlot = keepSlotOnChoice(state, withDef)
     state.pendingChoice = state.flashEffect && withSlot.flashEffect === undefined ? { ...withSlot, flashEffect: true } : withSlot
     // 新しい中断の始まり。ここから積まれるフレームは、既にスタックにある古いフレームより前に入る
     state.resumeInsertAt = 0
@@ -427,7 +432,7 @@ export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFr
     const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
     const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
     const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
-    return keepSlotOnFrame(state, g)
+    return keepSlotOnFrame(state, g.kind === "action" && g.effectDefId === undefined && burst?.effectDefId !== undefined ? { ...g, effectDefId: burst.effectDefId } : g)
 }
 
 // 同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
@@ -1335,6 +1340,7 @@ function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice, who: 
         !isHiddenOriginChoice(pc) && rawSourceCardId !== undefined && isPublicSourceCard(state, rawSourceCardId)
             ? rawSourceCardId
             : undefined
+    const effectDefId = sourceCardId !== undefined ? choiceEffectDefId(sourceCardId, pc) : undefined
     return {
         pid: pc.pid,
         kind: pc.kind,
@@ -1342,6 +1348,7 @@ function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice, who: 
         candidates: [],
         selfInstanceId: selfInstId,
         ...(sourceCardId !== undefined ? { sourceCardId } : {}),
+        ...(effectDefId !== undefined ? { effectDefId } : {}),
         ...(effectInstId !== null ? { effectSource: { instanceId: effectInstId } } : {}),
     }
 }
@@ -1349,15 +1356,18 @@ function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice, who: 
 // 選択待ちを直接立てる経路もあるので、送る時点で発生源のカードを補う
 function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const self = pc.selfInstanceId ? findInstanceAnywhere(state, pc.selfInstanceId) : undefined
-    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? self?.cardId
+    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
     const deck = pc.cardZone === "deck" ? state.players[pc.cardOwner ?? pc.pid].deck : undefined
     const oppHand =
         pc.cardZone === "hand" && pc.cardOwner !== undefined && pc.cardOwner !== pc.pid
             ? state.players[pc.cardOwner].hand
             : undefined
     const zoneCards = deck ?? oppHand
+    const { effectDefId: _raw, ...rest } = pc
+    const effectDefId = cardId !== undefined ? choiceEffectDefId(cardId, pc) : undefined
     return {
-        ...pc,
+        ...rest,
+        ...(effectDefId !== undefined ? { effectDefId } : {}),
         ...(cardId !== undefined ? { sourceCardId: cardId } : {}),
         ...(zoneCards ? { cardIds: (pc.cardIndices ?? []).map((i) => zoneCards[i]!) } : {}),
     }

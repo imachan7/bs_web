@@ -1646,15 +1646,6 @@ async function init(): Promise<void> {
             send({ type: "resolveChoice", order: takeOrderPicks() })
             return
         }
-        const cardEl = closestData(e, "data-card-index")
-        if (cardEl) {
-            const cardIndex = Number(cardEl.dataset.cardIndex)
-            // トラッシュから召喚・使用する効果でリザーブが足りないときは、
-            // 通常の召喚と同じ支払いモードへ入ってフィールドのコアを割り当ててもらう
-            if (startChoicePaying(cardIndex)) return
-            send({ type: "resolveChoice", cardIndex })
-            return
-        }
         const altEl = closestData(e, "data-alt-summon")
         if (altEl && ui.altSummonSelect) {
             const choice = altEl.dataset.altSummon

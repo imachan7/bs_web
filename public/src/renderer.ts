@@ -18,7 +18,8 @@ import { holdDeferredStat, setDeferredStatsListener } from "./ui/deferredStats"
 import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
-import { isZoneCardsChoice, OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, zoneCardsForChoice, type ChoiceFilterUi } from "./ui/choiceList"
+import { renderLeadOptionsChoice, type ChoiceFilterUi } from "./ui/choiceList"
+import { highlightActiveEffectSource, renderPendingChoiceBanner } from "./ui/choiceBanner"
 import { renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
@@ -44,7 +45,6 @@ import {
     spiritHasKeyword, type DirectAttackFilter, attackStepUnavailable
 } from "../../shared/rules"
 import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui/tooltip"
-import { extractEffectExcerptByHeading } from "../../shared/rules/effectSectionMatch"
 import { renderPayStageSheet, renderHandPickBar, payStageHeading, effectSummonSheet } from "./ui/payStages"
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
@@ -92,6 +92,8 @@ export function setCardDb(cards: CardData[]): void {
         }
     }
 }
+
+export const cardByName = (name: string): CardData | undefined => cardNameMap.get(name)
 
 export function master(cardId: string): CardData {
     const card = DB.get(cardId)
@@ -578,7 +580,7 @@ function renderRevealPanel(view: GameView): void {
     if (revealShown && revealShown.turn !== undefined && revealShown.turn !== view.turn && !(live && live.cardIds.length > 0)) revealShown = null
     const src = live && live.cardIds.length > 0 ? { pid: live.pid, cardIds: live.cardIds } : revealShown
     // 同じカードがカードから選ぶ欄にも並ぶので、二重に出さない
-    if (!src || view.cardPick?.cards.some((c) => c.zone === "reveal")) {
+    if (!src || view.cardPick?.cards.some((c) => c.zone === "reveal" || c.zone === "handOpen")) {
         panel?.remove()
         return
     }
@@ -950,7 +952,6 @@ export function render(view: GameView, ui: UiState): void {
     show("btn-confirm-pay", ui.paying !== null && ui.paying.step === undefined && payingRemaining(view, ui.paying) === 0)
     show("btn-attack-player", ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds)
     // カードから選ぶ欄は、何の効果か・何をするかを自分の中に出すので、案内の帯は重ねない
-    rememberActiveEffectContext(view, effectNoticeEvents)
     const cardPick = myPendingChoice && !inPaySheet ? view.cardPick : undefined
     show("targeting-info", anyMode || (pendingChoiceActive && !cardPick))
     // 任意の召喚・配置の支払い（#743）は、支払いのシートを開いている間も「召喚しない」でやめられるようにする
@@ -964,12 +965,7 @@ export function render(view: GameView, ui: UiState): void {
         (cardPick !== undefined ||
             myPendingChoice.kind === "option" ||
             myPendingChoice.renjinSecondBlocker !== undefined ||
-            myPendingChoice.blockerDesignate !== undefined ||
-            (myPendingChoice.kind === "card" &&
-                (myPendingChoice.cardZone === "trash" ||
-                    myPendingChoice.cardZone === "tegamoto" ||
-                    myPendingChoice.cardZone === "reveal" ||
-                    myPendingChoice.cardZone === "deck")))
+            myPendingChoice.blockerDesignate !== undefined)
     const makeInlineSkip = (): HTMLButtonElement | null => {
         if (!choiceOptionsHasSkip || !myPendingChoice) return null
         const skip = document.createElement("button")
@@ -1105,25 +1101,17 @@ export function render(view: GameView, ui: UiState): void {
                 : `コスト${thenPay.cost}：リザーブのコアは${reserve}個。足りない${thenPay.cost - reserve}個は場のコアから払います`
             choiceOptionsEl.appendChild(pay)
         }
-        if (myPendingChoice.optionCards && myPendingChoice.optionCards.length > 0) {
-            renderOptionCardsChoice(choiceOptionsEl, myPendingChoice, makeInlineSkip(), (b, cardId, zone) => appendTriggerOrderCard(b, { cardId, zone }, view.you), (t) => effectInlineHtml(t, escapeHtml))
-            show("choice-options", true)
-        } else {
-            for (const [i, opt] of (myPendingChoice.options ?? []).entries()) {
-                const b = document.createElement("button")
-                b.dataset.option = opt
-                // 同時誘発の解決順（triggerOrder）は、カード名だけではどの効果か分からないので
-                // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
-                const src = myPendingChoice.triggerOrder?.cards?.[i]
-                if (src) appendTriggerOrderCard(b, src, view.you)
-                else b.innerHTML = effectInlineHtml(opt, escapeHtml)
-                choiceOptionsEl.appendChild(b)
-            }
-            appendInlineSkip()
-            show("choice-options", true)
+        for (const [i, opt] of (myPendingChoice.options ?? []).entries()) {
+            const b = document.createElement("button")
+            b.dataset.option = opt
+            // 同時誘発の解決順（triggerOrder）は、カード名だけではどの効果か分からないので
+            // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
+            const src = myPendingChoice.triggerOrder?.cards?.[i]
+            if (src) appendTriggerOrderCard(b, src, view.you)
+            else b.innerHTML = effectInlineHtml(opt, escapeHtml)
+            choiceOptionsEl.appendChild(b)
         }
-    } else if (myPendingChoice && isZoneCardsChoice(myPendingChoice, view.you)) {
-        renderZoneCardsChoice(choiceOptionsEl, myPendingChoice, zoneCardsForChoice(view, myPendingChoice), makeInlineSkip(), (b, cardId) => appendTriggerOrderCard(b, { cardId }, view.you))
+        appendInlineSkip()
         show("choice-options", true)
     } else if (ui.extraDiscardPick?.optional === true) {
         renderHandPickBar(ui.extraDiscardPick.picked.length, ui.extraDiscardPick.count, choiceOptionsEl)
@@ -1702,135 +1690,10 @@ function scheduleResultOverlay(message: string): void {
     }), 0)
 }
 
-// 選択待ち中に「いま何のカード・何の効果（【強襲】やコスト支払い等）を処理中か」を保持・表示する
-interface ActiveEffectContext {
-    cardId: string
-    cardName: string
-    heading?: string
-    instanceId?: string
-    label?: string
-}
-let activeEffectCtx: ActiveEffectContext | null = null
-
-function rememberActiveEffectContext(view: GameView, events: GameEvent[]): void {
-    for (const ev of events) {
-        if (ev.type === "effect") {
-            activeEffectCtx = {
-                cardId: ev.cardId,
-                cardName: ev.cardName,
-                ...(ev.heading !== undefined ? { heading: ev.heading } : {}),
-                ...(ev.instanceId !== undefined ? { instanceId: ev.instanceId } : {}),
-            }
-        } else if (ev.type === "magic" && ev.cardId) {
-            activeEffectCtx = {
-                cardId: ev.cardId,
-                cardName: ev.cardName,
-                label: ev.timing === "triggerCounter" ? "トリガーカウンター" : ev.timing === "flash" ? "フラッシュマジック" : "メインマジック",
-            }
-        } else if (ev.type === "burst" && ev.cardId) {
-            activeEffectCtx = {
-                cardId: ev.cardId,
-                cardName: ev.cardName,
-                label: "バースト",
-            }
-        } else if (ev.type === "burstMagicEffect") {
-            activeEffectCtx = {
-                cardId: ev.cardId,
-                cardName: ev.cardName,
-                label: "バースト効果",
-            }
-        }
-    }
-    if (!view.pendingChoice) {
-        activeEffectCtx = null
-    }
-}
-
-export function activeEffectHeading(cardId: string): string | undefined {
-    return activeEffectCtx?.cardId === cardId ? activeEffectCtx.heading : undefined
-}
-
-function findInstanceOnBoard(view: GameView, instanceId: string): CardInstance | undefined {
-    for (const pid of ["p1", "p2"] as const) {
-        const f = view.players[pid].field
-        const hit = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].find(
-            (i) => i.instanceId === instanceId,
-        )
-        if (hit) return hit
-    }
-    return undefined
-}
-
-function resolveChoiceSource(
-    view: GameView,
-    choice: NonNullable<GameView["pendingChoice"]>,
-): { cardId: string | undefined; instanceId: string | undefined; heading: string | undefined; baseLabel: string | undefined } {
-    const instId = choice.effectSource?.instanceId ?? activeEffectCtx?.instanceId
-    const inst = instId ? findInstanceOnBoard(view, instId) : undefined
-    // prompt の先頭「カード名：…」からもフォールバックで発生源カードを特定する
-    const promptHead = choice.prompt.split(/[：:]/)[0]?.trim()
-    const cardByPrompt = promptHead ? cardNameMap.get(promptHead) : undefined
-    // バトル中のアタック時誘発（【強襲】のネクサス疲労など）で sourceCardId が無い場合のフォールバック
-    const attackerInst = view.battle?.attackerInstanceId ? findInstanceOnBoard(view, view.battle.attackerInstanceId) : undefined
-    const cardId =
-        choice.sourceCardId ??
-        choice.burst?.cardId ??
-        choice.handFreeSummon?.cardId ??
-        choice.trashFreeSummon?.cardId ??
-        inst?.cardId ??
-        cardByPrompt?.cardId ??
-        activeEffectCtx?.cardId ??
-        attackerInst?.cardId
-    const heading = activeEffectCtx && (!cardId || activeEffectCtx.cardId === cardId) ? activeEffectCtx.heading : undefined
-    const baseLabel = activeEffectCtx && (!cardId || activeEffectCtx.cardId === cardId) ? activeEffectCtx.label : undefined
-    return { cardId, instanceId: instId ?? (attackerInst && attackerInst.cardId === cardId ? attackerInst.instanceId : undefined), heading, baseLabel }
-}
-
-function detectProcessLabel(
-    choice: NonNullable<GameView["pendingChoice"]>,
-    heading: string | undefined,
-    baseLabel: string | undefined,
-    card: CardData | null,
-): string {
-    const isNexusExhaustPrompt = choice.prompt.includes("ネクサス") && choice.prompt.includes("疲労")
-    // 1. 【強襲】のコスト支払い（ネクサス疲労選択）や発動確認は、汎用「コスト支払い」より先に明確に【強襲】と表示する
-    if (isNexusExhaustPrompt && (card?.effect.includes("【強襲") || heading?.includes("【強襲"))) {
-        return "強襲（コスト）"
-    }
-    // 2. prompt や heading の【キーワード】を最優先で拾う（例：【強襲】【転召】【覚醒】【不死】等）
-    const combined = `${choice.prompt} ${heading ?? ""} ${(choice.options ?? []).join(" ")}`
-    const kwMatch = combined.match(/【([^】]+)】/)
-    if (kwMatch && kwMatch[1]) {
-        const kwName = kwMatch[1].replace(/[：:].*$/, "").trim()
-        return choice.effectCostPay || choice.prompt.includes("コスト") ? `${kwName}（コスト）` : kwName
-    }
-    // 3. 「コストを支払って効果を発揮しますか？」等で発生源カードが【強襲】を持つ場合
-    if (card?.effect.includes("【強襲") && (choice.prompt.includes("コスト") || choice.prompt.includes("支払"))) {
-        return "強襲（コスト）"
-    }
-    if (choice.burst) return "バースト"
-    if (choice.magicNegate) return "マジック無効化"
-    if (choice.effectCostPay) return "効果のコスト支払い"
-    if (choice.reviveNexusConfirm || choice.revivePickMany) return "破壊耐性・復帰"
-    if (heading?.includes("召喚時") || choice.prompt.includes("召喚時")) return "召喚時効果"
-    if (heading?.includes("破壊時") || choice.prompt.includes("破壊時")) return "破壊時効果"
-    if (heading?.includes("アタック時") || choice.prompt.includes("アタック時")) return "アタック時効果"
-    if (heading?.includes("ブロック時") || choice.prompt.includes("ブロック時")) return "ブロック時効果"
-    if (heading?.includes("配置時") || choice.prompt.includes("配置時")) return "配置時効果"
-    if (baseLabel) return baseLabel
-    if (choice.prompt.includes("コスト") || choice.prompt.includes("支払")) return "コスト支払い"
-    if (choice.prompt.includes("効果")) return "効果選択"
-    return "効果処理"
-}
-
-function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined): string | null {
-    return extractEffectExcerptByHeading(card, processLabel, heading)
-}
-
-// 同時誘発の解決順・カード選択の札：左にカードの絵、右にカード名（太字）とその効果の文
+// 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文
 function appendTriggerOrderCard(
     b: HTMLButtonElement,
-    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId; zone?: keyof typeof OPTION_CARD_ZONE_LABELS },
+    src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId },
     you: PlayerId,
 ): void {
     const card = master(src.cardId)
@@ -1857,11 +1720,6 @@ function appendTriggerOrderCard(
         owner.className = `trigger-order-owner${isOpp ? " is-opp" : ""}`
         owner.textContent = isOpp ? "相手" : "自分"
         name.append(owner, document.createTextNode(card.name))
-    } else if (src.zone !== undefined) {
-        const zoneBadge = document.createElement("span")
-        zoneBadge.className = "trigger-order-owner"
-        zoneBadge.textContent = OPTION_CARD_ZONE_LABELS[src.zone]
-        name.append(document.createTextNode(card.name), zoneBadge)
     } else {
         name.textContent = card.name
     }
@@ -1877,91 +1735,6 @@ function appendTriggerOrderCard(
     }
     body.append(text)
     b.appendChild(body)
-}
-
-function renderPendingChoiceBanner(
-    el: HTMLElement,
-    view: GameView,
-    choice: NonNullable<GameView["pendingChoice"]>,
-    isOpp: boolean,
-): void {
-    // 同時誘発の解決順は発生源が選択肢ごとに違うので「処理中」の欄にカードを出さず、prompt だけ出す
-    if (!isOpp && choice.triggerOrder) {
-        const wrap = document.createElement("div")
-        wrap.className = "choice-ctx-wrap"
-        const prompt = document.createElement("div")
-        prompt.className = "choice-ctx-prompt"
-        // 同じ効果が対象ごとに並んでいるだけなら、聞いているのは「どの対象から処理するか」
-        const cards = choice.triggerOrder.cards ?? []
-        const sameEffect = cards.length > 1 && cards.every((c) => c !== null && c.targetCardId !== undefined && c.cardId === cards[0]!.cardId && c.effectId === cards[0]!.effectId)
-        prompt.textContent = sameEffect ? "この効果をどのスピリットから処理しますか？" : choice.prompt
-        wrap.appendChild(prompt)
-        el.replaceChildren(wrap)
-        return
-    }
-    const src = resolveChoiceSource(view, choice)
-    const card = src.cardId ? master(src.cardId) : null
-    const processLabel = detectProcessLabel(choice, src.heading, src.baseLabel, card)
-    const excerpt = !isOpp ? extractEffectExcerpt(card, processLabel, src.heading) : null
-
-    const wrap = document.createElement("div")
-    wrap.className = "choice-ctx-wrap"
-
-    const head = document.createElement("div")
-    head.className = "choice-ctx-head"
-
-    const badge = document.createElement("span")
-    badge.className = `choice-ctx-badge${isOpp ? " is-opp" : ""}`
-    badge.textContent = isOpp ? `${isSpectating() ? `${view.players[choice.pid].name}が` : "相手"}処理中：${processLabel}` : `処理中：${processLabel}`
-    head.appendChild(badge)
-
-    if (card) {
-        const chip = document.createElement("span")
-        chip.className = "tip-card choice-ctx-source"
-        chip.dataset.cardId = card.cardId
-        const artUrl = cardImageUrl(card.cardId, "md")
-        if (artUrl) {
-            const img = document.createElement("img")
-            img.src = artUrl
-            // スマホでは幅84pxで出す（style.css）ので、高精細の画面では大サイズを読む
-            img.srcset = cardImageSrcset(card.cardId) ?? ""
-            img.alt = ""
-            img.className = "choice-ctx-thumb"
-            img.onerror = () => img.remove()
-            chip.appendChild(img)
-        }
-        const nameSpan = document.createElement("span")
-        nameSpan.textContent = card.name
-        chip.appendChild(nameSpan)
-        head.appendChild(chip)
-    }
-
-    const prompt = document.createElement("div")
-    prompt.className = "choice-ctx-prompt"
-    // 直前にカード名と「処理中：〇〇効果」を出しているので、案内の頭の「カード名：」「カード名の破壊時効果：」は重ねて出さない（2026-12-02 ユーザー指摘）
-    const colon = choice.prompt.indexOf("：")
-    const promptText = card && colon > 0 && choice.prompt.startsWith(card.name) ? choice.prompt.slice(colon + 1) : choice.prompt
-    prompt.innerHTML = effectInlineHtml(promptText, escapeHtml, card?.colors)
-
-    wrap.append(head, prompt)
-
-    if (excerpt) {
-        const ex = document.createElement("div")
-        ex.className = "choice-ctx-excerpt"
-        ex.innerHTML = effectInlineHtml(excerpt, escapeHtml, card?.colors)
-        wrap.appendChild(ex)
-    }
-
-    el.replaceChildren(wrap)
-}
-
-function highlightActiveEffectSource(view: GameView): void {
-    document.querySelectorAll(".card.effect-source-active").forEach((el) => el.classList.remove("effect-source-active"))
-    if (!view.pendingChoice) return
-    const src = resolveChoiceSource(view, view.pendingChoice)
-    if (!src.instanceId) return
-    const cardEl = document.querySelector<HTMLElement>(`.card[data-instance-id="${CSS.escape(src.instanceId)}"]`)
-    if (cardEl) cardEl.classList.add("effect-source-active")
 }
 
 // ロビー側の表示制御

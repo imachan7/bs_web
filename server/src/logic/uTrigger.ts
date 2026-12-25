@@ -431,7 +431,7 @@ function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTrigg
     }
     const candidates = counterCandidates(state, opp, hits)
     if (candidates.length === 0) return done()
-    requestChoice(state, ctx.owner, `${ctx.sourceName}のUトリガーがヒットしました。【トリガーカウンター】を使いますか？`, [], false, { ...action, progress }, self, "option", [...candidates.map((id) => counterLabel(id, candidates)), DECLINE], opp)
+    requestChoice(state, ctx.owner, `${ctx.sourceName}のUトリガーがヒットしました。【トリガーカウンター】を使いますか？`, [], false, { ...action, progress }, self, "option", [...candidates.map((id) => counterLabel(id, candidates)), DECLINE], opp, undefined, candidates.length > 1 ? { optionCards: [...candidates.map((cardId) => ({ cardId, zone: "hand" as const })), null] } : undefined)
 }
 
 const DECLINE = "使わない"

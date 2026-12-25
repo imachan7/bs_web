@@ -1160,6 +1160,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
     // マジックのバースト効果の発揮を countsBurst:true の発生源に記録する（解決中に召喚された発生源は数えないよう解決前に記録。Q1911・Q3029・Q3030）
     if (!blocked && !conditionFailed && isMagicCard(card, "revealed", state, d.pid)) recordMagicBurstUsed(state, d.pid)
+    state.resumeEffectDefId = effect.id
     resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
     continueBurstActivation(state, {
         kind: "burstFinish",
@@ -1226,6 +1227,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
     const colorless = !blocked && effect.colorlessWhenVia !== undefined && via === effect.colorlessWhenVia
     if (!blocked && conditionMet && isMagicCard(card, "revealed", state, owner)) recordMagicBurstUsed(state, owner)
+    state.resumeEffectDefId = effect.id
     resolveAction(state, owner, null, actionToRun, undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs, undefined, burstTrackId)
     continueBurstActivation(state, {
         kind: "burstFinish",
