@@ -378,6 +378,13 @@ console.log("=== 10. BS44-025 蛇神妃ハトシェプスト（e1: 召喚時妖�
     assert(s.players.p1.trashCards.includes(C023), "025-e1: 手札の妖蛇を破棄")
     assert(opp.cores === 1, `025-e1: 破棄したコスト5ぶんコア除去 (6→${opp.cores})`)
 
+    // 「破棄できる。その破棄した…」は「ことで」ではないので、相手の場にコアを取る相手がいなくても破棄だけはできる
+    const sNone = game("c025-e1-none")
+    sNone.players.p1.hand.push(C023)
+    const spN = putSpirit(sNone, "p1", C025, 1)
+    fireSummonTrigger(sNone, "p1", spN)
+    assert(sNone.players.p1.trashCards.includes(C023), "025-e1: 相手のスピリットがいなくても破棄できる")
+
     // e1 対話で断る
     const sDec = game("c025-e1-dec", true)
     sDec.players.p1.hand.push(C023)
