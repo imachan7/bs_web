@@ -1,5 +1,6 @@
 // 対戦前の画面：デッキの一覧（組み込み・自作）とお知らせ
 import { DECK_MIN_SIZE } from "../../../data/constants"
+import { tr, trText } from "../../../shared/i18n"
 import { byId } from "../main"
 
 export const DECK_STORAGE_KEY = "bsweb:decks"
@@ -86,12 +87,12 @@ function buildDeckSelect(selectId: string, saved: SavedDeck[], withStarters: boo
     select.replaceChildren()
     if (saved.length > 0) {
         const group = document.createElement("optgroup")
-        group.label = "オリジナル"
+        group.label = tr`オリジナル`
         for (const d of saved) {
             const total = Object.values(d.cards).reduce((a, b) => a + b, 0)
             const option = document.createElement("option")
             option.value = `${CUSTOM_DECK_PREFIX}${d.name}`
-            option.textContent = total >= DECK_MIN_SIZE ? `${d.name}（${total}枚）` : `${d.name}（${total}枚のため使用不可）`
+            option.textContent = total >= DECK_MIN_SIZE ? tr`${d.name}（${total}枚）` : tr`${d.name}（${total}枚のため使用不可）`
             option.disabled = total < DECK_MIN_SIZE
             group.appendChild(option)
         }
@@ -99,7 +100,7 @@ function buildDeckSelect(selectId: string, saved: SavedDeck[], withStarters: boo
     }
     if (withStarters) {
         const group = document.createElement("optgroup")
-        group.label = "スタートデッキ"
+        group.label = tr`スタートデッキ`
         // キー（sd01_blazing・sd03c 等）の順＝商品番号の順に並べる
         for (const [key, recipe] of Object.entries(deckRecipes).sort(([a], [b]) => a.localeCompare(b))) {
             const option = document.createElement("option")
@@ -180,7 +181,7 @@ export function loadChangelog(): void {
             if (entries.length === 0) {
                 const empty = document.createElement("div")
                 empty.className = "announcement-loading"
-                empty.textContent = "更新情報はありません"
+                empty.textContent = tr`更新情報はありません`
                 container.appendChild(empty)
                 return
             }
@@ -202,7 +203,7 @@ export function loadChangelog(): void {
 
                 const badge = document.createElement("span")
                 badge.className = catInfo.cssClass
-                badge.textContent = catInfo.label
+                badge.textContent = trText(catInfo.label)
                 meta.appendChild(badge)
 
                 item.appendChild(meta)
@@ -220,7 +221,7 @@ export function loadChangelog(): void {
             container.textContent = ""
             const err = document.createElement("div")
             err.className = "announcement-loading"
-            err.textContent = "更新情報の取得に失敗しました"
+            err.textContent = tr`更新情報の取得に失敗しました`
             container.appendChild(err)
         })
 }

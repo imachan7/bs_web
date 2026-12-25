@@ -1,0 +1,23 @@
+/* 英語表示のときだけ読み込む（public/src/lang.ts）。CSS の content に書いた文字を差し替える。新しく content に日本語を書いたら、ここにも足す（scripts/i18n-check.ts が数を照らす） */
+@media (max-width: 768px) {
+    #status-bar.menu-open #status-menu #btn-status-menu-close::before { content: "Close" !important; }
+    .spirit-zone[data-above]::before { content: "▲ " attr(data-above) " more" !important; }
+    .spirit-zone[data-below]::after { content: "▼ " attr(data-below) " more" !important; }
+    #hand .field-req-badge::before { content: "Field core" !important; }
+    #hand .burst-set-badge::before { content: "Burst" !important; }
+}
+.leave-ghost.leave-vanish::after { content: "Depleted" !important; }
+.leave-ghost.leave-bounce::after { content: "Returned" !important; }
+@media (min-width: 1000px) {
+    #status-bar .log-toggle-btn { white-space: nowrap; padding-inline: 8px; }
+    .spirit-zone:empty::after { content: "Spirits" !important; }
+    .nexus-zone:empty::after { content: "Nexuses" !important; }
+    .burst-zone::before { content: "Burst" !important; }
+    [id^="mat-trash"]::after { content: "View cards ›" !important; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #mat-trash-self.usable::after { content: "Usable cards ›" !important; }
+}
+/* 狭い PC では上の帯に「Report bug」が収まらない。訳の表は報告ページの見出しと共通なので、ボタンだけ短くする */
+@media (min-width: 1000px) and (max-width: 1199px) {
+    #status-bar #btn-bug-report { font-size: 0 !important; }
+    #status-bar #btn-bug-report::after { content: "Bug"; font-size: 11px; }
+}

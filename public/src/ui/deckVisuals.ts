@@ -2,6 +2,7 @@
 // ロビーとSvelte版デッキビルダーの両方から共通で使う
 import type { CardData, CardType, Color } from "../../../server/src/type"
 import { DECK_MIN_SIZE } from "../../../data/constants"
+import { tr } from "../../../shared/i18n"
 
 const COVERS_STORAGE_KEY = "bsweb:deckCovers"
 
@@ -120,7 +121,7 @@ export function parseStarterLabel(key: string, label: string): { code: string; t
     const m = cleaned.match(/^([A-Za-z]+\d+[A-Za-z]?)\s+(.+)$/)
     if (m) return { code: m[1]!.toUpperCase(), title: m[2]!.trim() }
     const fromKey = key.match(/^([a-z]+\d+[a-z]?)/i)
-    return { code: fromKey ? fromKey[1]!.toUpperCase() : "構築済み", title: cleaned }
+    return { code: fromKey ? fromKey[1]!.toUpperCase() : tr`構築済み`, title: cleaned }
 }
 
 // デッキ内のカード一覧から表紙（切り札）・色構成・タイプ内訳を算出する
