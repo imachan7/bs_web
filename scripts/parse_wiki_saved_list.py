@@ -22,10 +22,10 @@ import re
 import sys
 
 COLOR = {"赤": "red", "紫": "purple", "緑": "green", "白": "white", "黄": "yellow", "青": "blue"}
-SYMBOL = {**COLOR, "極": "ultimate"}
+SYMBOL = {**COLOR, "極": "ultimate", "神": "god"}  # 神＝創界神ネクサスのシンボル（どの色にも使える軽減ではなく、神だけを数える別の印）
 TYPE = {"スピリット": "spirit", "ネクサス": "nexus", "マジック": "magic", "ブレイヴ": "brave", "アルティメット": "ultimate"}
 # 効果文の中の画像の印（span class="Koukatxt A..."）。既存データは [紫] の形
-MARK = {"Aaka": "赤", "Amura": "紫", "Amido": "緑", "Ashiro": "白", "Akii": "黄", "Aao": "青", "Agoku": "極"}
+MARK = {"Aaka": "赤", "Amura": "紫", "Amido": "緑", "Ashiro": "白", "Akii": "黄", "Aao": "青", "Agoku": "極", "Akami": "神"}
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
@@ -53,6 +53,9 @@ def effect_text(cell_html):
     s = re.sub(r'<span class="Koukatxt Accele">\s*</span>', "【アクセル】", s)
     s = re.sub(r'<span class="Koukatxt Change"\s*>\s*</span>', "【チェンジ】", s)
     s = re.sub(r'<span class="Kourin"\s*>\s*</span>', "《煌臨》", s)
+    # 《神託》も名前は画像（神煌臨編）。後ろの〔対象〕(注釈)は同じ行に続ける
+    s = re.sub(r'<span class="Corecharge"\s*>\s*</span>', "《神託》", s)
+    s = re.sub(r'<span class="Ability Corecharge">((?:<span[^>]*>[^<]*</span>|.)*?)</span>', lambda m: "\n《神託》" + re.sub(r"\s+", "", text(re.sub(r'<span class="Team">(.*?)</span>', r"【\1】", m.group(1), flags=re.S)).replace("\n", "")) + "\n", s, flags=re.S)
     # 《煌臨》【チェンジ】も名前は画像（2026-12-23。文字だけ読むと「フラッシュ【コスト3以上…】」になっていた）
     s = re.sub(r'<span class="Ability Change">(.*?)</span>(?=\s*(?:\n|$))',
                lambda m: "\x02【チェンジ：" + re.sub(r"\s*(\(この効果は手札から使用できる\))\s*$", r"】\n\1", text(re.sub(r'<span class="Koukatxt (\w+)">\s*</span>', lambda c: f"[{MARK[c.group(1)]}]", m.group(1)))), s, flags=re.S)
@@ -63,8 +66,10 @@ def effect_text(cell_html):
     # 「フラッシュ【神速】」「フラッシュ『〜』」のように後ろにキーワード・タイミングが続くときは同じ行（既存データ）
     s = re.sub(r'<span class="TFlush">([^<]*)</span>(?=\s*<span class="(?:Ability|Timing))', lambda m: f"\n{text(m.group(1))}\x04", s, flags=re.S)
     s = re.sub(r'<span class="TFlush">(.*?)</span>', lambda m: f"\n{text(m.group(1))}：\n", s, flags=re.S)
-    s = re.sub(r'<span class="Ability Kourin">(.*?)<span class="Timing">(.*?)</span>(?:\s|&nbsp;)*</span>',
-               lambda m: f"\x02《煌臨：{text(m.group(1))}》\x03{text(m.group(2))}", s, flags=re.S)
+    # 《檀黎斗神煌臨》は CB08-045 だけの名前（Q13576：《煌臨》として扱い、《神煌臨》としては扱わない）
+    kourin = {"": "煌臨", "Shin": "神煌臨", "Dan": "檀黎斗神煌臨"}
+    s = re.sub(r'<span class="Ability (Shin|Dan|)Kourin">(.*?)<span class="Timing">(.*?)</span>(?:\s|&nbsp;)*</span>',
+               lambda m: f"\x02《{kourin[m.group(1)]}：{text(m.group(2))}》\x03{text(m.group(3))}", s, flags=re.S)
     s = re.sub(r'<span class="Ability Uhand">(?:\s|&nbsp;)*(\S+?)\s*<span class="Level">(.*?)</span>(?:\s|&nbsp;)*</span>',
                lambda m: f"\n【Uハンド：{text(m.group(1))}】{text(m.group(2))}\n", s, flags=re.S)
     s = re.sub(r'<span class="Level">(.*?)</span>', lambda m: f"\n{text(m.group(1))}\x01", s, flags=re.S)
@@ -72,10 +77,10 @@ def effect_text(cell_html):
     s = re.sub(r'<span class="GJoken">(.*?)</span>', lambda m: f"\n{text(m.group(1)).replace(':', '：')}\n", s, flags=re.S)
     s = re.sub(r'<span class="Shokan">(.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
     # 【Uトリガー】は Lv 行を包む形で書かれている。既存データは「【Uトリガー】Lv4･Lv5『…』」
-    label = {"Utrigger": "Uトリガー", "WUTrigger": "WUトリガー", "XUTrigger": "XUトリガー", "OUTrigger": "OUトリガー"}
-    s = re.sub(r'<span class="Ability (Utrigger|WUTrigger|XUTrigger|OUTrigger)">(.*?)</span>(?=\s*\n|\s*<br)',
+    label = {"Utrigger": "Uトリガー", "WUTrigger": "WUトリガー", "XUTrigger": "XUトリガー", "OUTrigger": "OUトリガー", "TUTrigger": "TUトリガー"}
+    s = re.sub(r'<span class="Ability (Utrigger|WUTrigger|XUTrigger|OUTrigger|TUTrigger)">(.*?)</span>(?=\s*\n|\s*<br)',
                lambda m: f"\n【{label[m.group(1)]}】{m.group(2).lstrip()}", s, flags=re.S)
-    s = re.sub(r'<span class="Ability (WUTrigger|XUTrigger|OUTrigger|Utrigger)">(?:\s|&nbsp;)*</span>', lambda m: f"\n【{label[m.group(1)]}】", s)
+    s = re.sub(r'<span class="Ability (WUTrigger|XUTrigger|OUTrigger|TUTrigger|Utrigger)">(?:\s|&nbsp;)*</span>', lambda m: f"\n【{label[m.group(1)]}】", s)
     s = re.sub(r'<span class="Ability SBurst">(?:\s|&nbsp;)*バースト', '<span class="Ability SBurst">Sバースト', s)
     s = re.sub(r'<span class="Setchu">(.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
     s = re.sub(r'<span class="Setchu Fuuin">(.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
@@ -88,7 +93,7 @@ def effect_text(cell_html):
     s = re.sub(r'<span class="Team">((?:\s|&nbsp;)*チーム：.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
     s = re.sub(r'<span class="(?:Team|Type)">(.*?)</span>', lambda m: f"【{text(m.group(1))}】", s, flags=re.S)
     s = text(s).replace("\u2009", "")
-    s = re.sub(r"(【[WXO]?Uトリガー】)\s*\n", r"\1", s)
+    s = re.sub(r"(【[WXOT]?Uトリガー】)\s*\n", r"\1", s)
     s = re.sub(r"(【合体(?:時|中)】)\s*\x02?\s*\n(?=Lv)", r"\1", s)
     s = re.sub(r"\x01\s*(?=[\x03\x02])", "", s)  # Lv 行に『』（タイミング）・【】を続ける
     s = re.sub(r"\x01\s*", "\n", s)  # Lv 行だけの行（そのあとに地の文）
@@ -100,6 +105,7 @@ def effect_text(cell_html):
     s = re.sub(r"\)\s*(\[[^\]]+\])", r")\n\1", s)  # 連鎖の注釈のあとの色の印は次の行
     s = re.sub(r"(\[[^\]]+\])\s+(?=\[)", r"\1", s)  # 続く色の印の間の空白
     s = re.sub(r"(\])\s+：", r"\1：", s)
+    s = re.sub(r"(【バースト：[^【】\n]*【[^】\n]*】[^【】\n]*】)(?=[^\n])", r"\1\n", s)  # バースト条件の中に【神技】が入る形（BS47-CP01 など）
     lines = [re.sub(r"[ \t]+", " ", x).strip() for x in s.split("\n")]
     return "\n".join(x for x in lines if x)
 

@@ -1,0 +1,686 @@
+[
+ {
+  "cardId": "SD43-001",
+  "name": "イグア・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "星魂",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\n【合体中】Lv1･Lv2\n系統：「星魂」/「神星」/「光導」を持つ自分のスピリットすべてをBP+5000する。"
+ },
+ {
+  "cardId": "SD43-002",
+  "name": "ドラド・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "星魂",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP5000以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。"
+ },
+ {
+  "cardId": "SD43-003",
+  "name": "照準機兵ミューゼス",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "god"
+  ],
+  "family": [
+   "星魂",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手の手札3枚につき、ボイドからコア1個をこのスピリットに置く。\nLv1･Lv2･Lv3\nお互い、バースト効果以外でコストを支払わずにスピリットカードを召喚できない。\nLv2･Lv3【重装甲：赤/緑】\nこのスピリットは、相手の赤/緑のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "SD43-004",
+  "name": "スライダーベア",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "星魂",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2･Lv3【重装甲：赤/紫/青】\nこのスピリットは、相手の赤/紫/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。"
+ },
+ {
+  "cardId": "SD43-005",
+  "name": "砲凰機神フェニック・セイザー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "星魂",
+   "機獣",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n相手のスピリット2体を手札に戻す。\nまたは、相手のネクサス2つを手札に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚/破壊時』\n自分の手札にあるブレイヴカード1枚を1コスト支払って召喚できる。\nLv2『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "SD43-006",
+  "name": "王蛇ペンド・ヴァイパー",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [
+   "星魂",
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n疲労状態の相手のスピリット1体を破壊する。\n合体条件：コスト3以上\n【合体中】『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、自分はデッキから1枚ドローする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上"
+ },
+ {
+  "cardId": "SD43-007",
+  "name": "白砲凰フェニック・ブラスター",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "星魂",
+   "機竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n相手のスピリット/アルティメット2体を手札に戻す。\nまたは、相手のスピリット/アルティメット1体をデッキの下に戻す。\n合体条件：コスト3以上\n【合体中】【重装甲：紫/白】\nこのスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上"
+ },
+ {
+  "cardId": "SD43-008",
+  "name": "双牙皇オルト・ロード",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体中】『このスピリットのアタック時』\n自分の手札3枚を破棄できる。\nそうしたとき、このスピリットは回復する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "SD43-009",
+  "name": "ブレイドロー",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "メイン：\n自分はデッキから2枚ドローする。\nその後、自分のデッキを上から4枚オープンする。\nその中のカード名：「馬神 弾」/「月光のバローネ」1枚を、コストを支払わずに配置する。\n残ったカードは好きな順番でデッキの下に戻す。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。"
+ },
+ {
+  "cardId": "SD43-010",
+  "name": "ライジングフレイム",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\nこのバースト発動時に消滅/破壊された、自分のトラッシュにある系統：「星竜」を持つスピリットカード1枚を1コスト支払って召喚できる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nBP合計8000まで相手のスピリットを好きなだけ破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。"
+ },
+ {
+  "cardId": "SD43-CP01",
+  "name": "馬神 弾",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red",
+   "god"
+  ],
+  "family": [
+   "創界神",
+   "ウル"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": true,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔星竜/星魂/神星/光導/界渡＆コスト3以上〕〔ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：2】\nLv1･Lv2\nフラッシュ：\n〔このネクサスのコア2個をボイドに置く〕BP4000以下の相手のスピリット1体を破壊する。\nまたは、相手のネクサス1つを破壊する。\n【神域】\nLv2『自分のアタックステップ』\n自分の合体スピリットのバトル終了時、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "SD43-CP02",
+  "name": "月光のバローネ",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white",
+   "god"
+  ],
+  "family": [
+   "創界神",
+   "ウル"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔武装/星魂/神星/光導/界渡＆コスト3以上〕〔ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕系統：「武装」/「星魂」/「神星」/「光導」を持つ自分のスピリット1体を回復させる。\n【神域】\nLv2『自分のアタックステップ』\n系統：「武装」/「星魂」/「神星」/「光導」を持つ自分のスピリットがブロックされたとき、そのスピリットを回復させる。"
+ },
+ {
+  "cardId": "SD43-RV001",
+  "name": "ブレイドラ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "翼竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のメインステップ』\n〔重複不可〕自分が創界神ネクサスを配置したとき、自分はデッキから1枚ドローする。",
+  "limitCount": 1
+ },
+ {
+  "cardId": "SD43-RV002",
+  "name": "炎星神龍マルス・ドラグーン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "神星",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：星竜＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nシンボル1つの相手のスピリット/アルティメット2体を破壊する。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\nシンボル2つ以上の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "SD43-RV003",
+  "name": "天王神獣スレイ・ウラノス",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "神星",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【重装甲：緑/白/黄】\nこのスピリットは、相手の緑/白/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。\nこの効果で戻したスピリットがブレイヴのコストを無視してコスト4以下のとき、系統：「星魂」/「神星」/「光導」を持つ自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "SD43-RV004",
+  "name": "砲竜バル・ガンナー",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体中】『このスピリットのアタック時』\n自分はデッキから1枚ドローし、BP6000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "SD43-X01",
+  "name": "太陽龍ジーク・アポロドラゴンX",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "god",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "神星",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n回復状態の相手のスピリット/アルティメット1体を指定してアタックできる。\nそうしたとき、ブロックした相手の対象1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nBP9000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、自分の赤の創界神ネクサスがあるとき、相手のライフのコア1個をリザーブに置く。"
+ },
+ {
+  "cardId": "SD43-X02",
+  "name": "月光龍ストライク・ジークヴルムX",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "god",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "神星",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n相手のスピリットが疲労したとき、このスピリットは回復する。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットのBP以下の相手のスピリット1体をデッキの下に戻す。\nさらに、このスピリットは相手のスピリットの効果を受けない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットをBP+5000する。\nさらに、自分の白の創界神ネクサスがある間、アタックしているこのスピリットはブロックされない。"
+ }
+]
