@@ -1,0 +1,1259 @@
+[
+  {
+    "cardId": "BS46-009",
+    "name": "サンダー・Z・ボアー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス2つを破壊できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+5000する。\nさらに、相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローできる。",
+    "effects": [
+      {
+        "id": "BS46-009-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS46-009-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 5000
+        }
+      },
+      {
+        "id": "BS46-009-e3",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BS46-009-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-013",
+    "name": "ペロロザウラス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\n系統：「地竜」を持つ自分のスピリットすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS46-013-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-013-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "地竜"
+          },
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-015",
+    "name": "サンダー・Z・マンモス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "god",
+      "god"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS46-016",
+    "name": "スモッグ・コック",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 1,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS46-016-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-019",
+    "name": "デモティック・スネーク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n相手のスピリットのコア1個を相手のトラッシュに置く。\nLv2『このスピリットのアタック時』\nターンに1回、相手のスピリットのコア1個を他の相手のスピリットに移動させる。\nさらに、自分のネクサスがあるとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS46-019-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS46-019-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCoresFromSpirit",
+              "maxCount": 1,
+              "exactCount": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownNexuses",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-022",
+    "name": "黒嫁ドール†ザンシア†",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "界渡",
+      "呪鬼",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローできる。\n自分か相手のネクサスがあるとき、この効果で相手のバーストは発動できない。\nLv1･Lv2･Lv3\n系統：「呪鬼」を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3『このスピリットの破壊時』\n相手のスピリット/アルティメット1体を相手が破壊する。",
+    "effects": [
+      {
+        "id": "BS46-022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "suppressOpponentBurst",
+          "cond": {
+            "count": "allNexuses",
+            "atLeast": 1
+          },
+          "action": {
+            "type": "draw",
+            "count": 1,
+            "optional": true
+          }
+        }
+      },
+      {
+        "id": "BS46-022-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "呪鬼",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS46-022-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "chooserIsTarget": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-RV008",
+    "name": "シキツル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "界渡",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローできる。",
+    "effects": [
+      {
+        "id": "BS46-RV008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-032",
+    "name": "タケノコヨーテ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "界渡",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv1･Lv2\nこのスピリットが相手の効果で破壊されたとき、ボイドからコア1個をこのスピリットに置くことで、このスピリットは疲労状態でフィールドに残る。\nLv2『相手のアタックステップ』\n相手の効果で自分のライフが減ったとき、ボイドからコア1個を、このスピリットか自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS46-032-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS46-032-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "optional": true,
+        "cost": {
+          "voidOneToSelf": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS46-032-e3",
+        "kind": "fieldEvent",
+        "event": "ownLifeLost",
+        "byOpponentEffectOnly": true,
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "このスピリットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "自分のライフに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "life",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-034",
+    "name": "タゲリジアンタイム",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「爪鳥」を持つ自分のスピリット/アルティメットがバトルしている間、相手のバーストは発動できない。\nLv2\n系統：「爪鳥」を持つ自分のスピリット/アルティメットが相手の効果で消滅/破壊されたとき、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS46-034-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "either",
+          "ownBattler": {
+            "family": "爪鳥",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-034-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "subjectFilter": {
+          "family": "爪鳥",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-035",
+    "name": "岩樹獣イワボタン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1\nこのスピリットは相手のスピリット/アルティメットの効果を受けない。\nLv2『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を疲労させる。\nまたは、疲労状態の相手のスピリット/アルティメット1体をデッキの上に戻す。",
+    "effects": [
+      {
+        "id": "BS46-035-e1",
+        "kind": "constraint",
+        "levels": [
+          1
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS46-035-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット/アルティメット1体を疲労させる",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "疲労状態の相手のスピリット/アルティメット1体をデッキの上に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckTop",
+                  "count": 1,
+                  "filter": {
+                    "rested": true,
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-037",
+    "name": "七大英雄獣 覇王獣テセウス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "覇皇",
+      "勇傑",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは相手の効果を受けず、セットしているこのカードは相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、相手のスピリット/アルティメット2体を疲労させ、このターンの間、系統：「剣獣」を持つ自分のスピリットすべてをBP+10000する。\nLv2『このスピリットのアタック/ブロック時』\nBPを比べ相手のスピリット/アルティメットだけを破壊したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS46-037-e1",
+        "kind": "handSelfImmune",
+        "levels": null
+      },
+      {
+        "id": "BS46-037-e2",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "exhaust",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "family": "剣獣",
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 10000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-037-e3",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "attackOrBlock",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-083",
+    "name": "剣獣魔神",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "異魔神",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n左右合体条件：コスト3以上\n【左合体中/右合体中】『このスピリットのアタック時』\nBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア1個を相手のトラッシュに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "minCost": 3
+      },
+      "right": {
+        "minCost": 3
+      }
+    },
+    "effects": [
+      {
+        "id": "BS46-083-e1",
+        "kind": "battleWon",
+        "role": "attacker",
+        "levels": [
+          1
+        ],
+        "whileCombined": true,
+        "selfOnly": true,
+        "loserKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-RV003",
+    "name": "調査員ラーテン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "調査員",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「調査員」を持つ自分のスピリットがアタックしている間、相手のバーストは発動できない。\nLv2･Lv3『自分のエンドステップ』\n系統：「調査員」を持つ自分のスピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "BS46-RV003-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker",
+          "ownBattler": {
+            "family": "調査員",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-RV003-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "refresh",
+          "all": true,
+          "filter": {
+            "family": "調査員",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-039",
+    "name": "スコレステッドゲッコー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS46-039-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-039-e2",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-045",
+    "name": "ブラックツリーナイトリザード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の白のスピリット1体につき、このスピリットをBP+1000する。\nLv2『このスピリットのアタック/ブロック時』\nこのスピリットのBP以下の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS46-045-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 1000,
+          "counter": {
+            "ownColor": "white"
+          }
+        }
+      },
+      {
+        "id": "BS46-045-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "maxBpFromSelf": true
+        }
+      },
+      {
+        "id": "BS46-045-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "maxBpFromSelf": true
+        }
+      }
+    ]
+  }
+]

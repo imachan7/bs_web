@@ -300,7 +300,11 @@ console.log("=== 4. 統一絞り込み（BS44-086 / 088 / 092 / 077） ===")
     assert(gw.cores === 3, "《神託》の2コア＋手札に加えたときの+1コア＝3コア")
 }
 {
+<<<<<<< HEAD
     // 4-5. 対話モード：辞退ケース（トラッシュに残り、+1コアも起きない。BS44-092-e2 も実行）
+=======
+    // 4-5. 対話モード：辞退ケース（トラッシュに残り、+1コアも起きない）
+>>>>>>> origin/feat/shinkourin-cards
     const s = game("oracle-trash-hand-no", true)
     s.players.p1.hand.push(ARTEMIS)
     s.players.p1.deck.unshift(GARM, GARM, ARTEMIC)
@@ -314,6 +318,19 @@ console.log("=== 4. 統一絞り込み（BS44-086 / 088 / 092 / 077） ===")
     assert(gw.cores === 2, "辞退時は追加の+1コアなし")
 }
 {
+<<<<<<< HEAD
+=======
+    // 4-5b. BS44-092 e2：自分の白の《神託》で置かれたアルテミックシールドを手札へ加え、白1色の創界神に+1コア
+    const s = game("artemic-trash-hand-yes")
+    s.players.p1.hand.push(ARTEMIS)
+    s.players.p1.deck.unshift(GARM, GARM, ARTEMIC)
+    ok(s, "p1", { type: "setNexus", handIndex: 0 })
+    const gw = s.players.p1.field.grandwalkers.find((g) => g.cardId === ARTEMIS)!
+    assert(s.players.p1.hand.includes(ARTEMIC) && !s.players.p1.trashCards.includes(ARTEMIC), "アルテミックシールドが手札へ")
+    assert(gw.cores === 3, `《神託》の2コア＋手札に加えたときの+1コア＝3コア（${gw.cores}）`)
+}
+{
+>>>>>>> origin/feat/shinkourin-cards
     // 4-6. BS44-077 オリンの黄金街道：剣獣スピリットのオープンでのみノーコスト配置（e1）＋ノーコスト召喚封じ（e2）
     const s = game("road-open")
     const wolf = put(s, "p1", WOLF, 1)
