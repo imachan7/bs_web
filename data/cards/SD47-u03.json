@@ -1,0 +1,386 @@
+[
+  {
+    "cardId": "SD47-004",
+    "name": "ヤツギョリュウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト3(1)】\n(この効果は手札から使用できる)\n自分のデッキを上から4枚オープンできる。\nその中の系統：「十冠」/「界渡」/「化神」を持つ緑のスピリットカード1枚と、系統：「異魔神」/「界渡」を持つ緑のブレイヴカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\n【封印中】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "SD47-004-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 4
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "color": "green",
+                      "family": [
+                        "十冠",
+                        "界渡",
+                        "化神"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "color": "green",
+                      "family": [
+                        "異魔神",
+                        "界渡"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "deckBottom"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD47-004-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD47-005",
+    "name": "天空勇士フェニックジャク",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\n相手のスピリット/アルティメット2体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚時』\n効果で召喚していたとき、疲労状態の相手のスピリット/アルティメット1体をデッキの下に戻す。\nLv2『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "SD47-005-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "heavyExhaust",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD47-005-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfSummonedByEffect": "any"
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD47-005-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "SD47-005-e3",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "SD47-005-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "SD47-005-e3",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD47-X02",
+    "name": "天空戦艦ピラミッドウィング",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手による自分のスピリット消滅/破壊後】\n自分のデッキを上から2枚オープンできる。\nその中の系統：「爪鳥」を持つスピリットカード/アルティメットカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット1体をデッキの上に戻せる。",
+    "effects": [
+      {
+        "id": "SD47-X02-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 2
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "upTo": true,
+                    "dest": "summon",
+                    "pay": "free",
+                    "pick": {
+                      "cardType": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "family": "爪鳥"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD47-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "deckTop",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      }
+    ]
+  }
+]
