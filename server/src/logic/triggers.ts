@@ -485,6 +485,7 @@ export function fireTrigger(
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
                 return withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
             }
+            state.resumeEffectDefId = effect.id
             // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
             // interactiveTargets=false（テスト）では従来どおり常に発動する
             if (effect.optional && state.interactiveTargets) {
@@ -923,7 +924,11 @@ export function notifySpiritCoresRemovedByOpponent(
 // （F21：pendingChoice で中断・再開しても印がアクションに残るよう state ではなく木に持たせる）
 export function stampOnAttackMill(a: EffectAction): EffectAction {
     if (a.type === "discard" && a.from === "deck") return { ...a, fromOnAttack: true }
-    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampOnAttackMill) }
+    if (a.type === "sequence" || a.type === "simultaneous") {
+        // 印を貼る所が無ければ元の物を返す（効果の通知は、カードデータの action と同じ物かで効果を引く）
+        const actions = a.actions.map(stampOnAttackMill)
+        return actions.every((x, i) => x === a.actions[i]) ? a : { ...a, actions }
+    }
     if (a.type === "if") {
         return { ...a, then: stampOnAttackMill(a.then), ...(a.else !== undefined ? { else: stampOnAttackMill(a.else) } : {}) }
     }

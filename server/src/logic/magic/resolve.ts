@@ -254,6 +254,7 @@ function magicEntryBlocked(state: GameState, owner: PlayerId, card: CardData, ef
 function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry, targetInstanceId?: string, hitCardId?: string, actionOverride?: EffectAction, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, onSoulCoreTrashed?: (pid: PlayerId) => void): void {
     const magicUseId = [...(state.magicsInUse ?? [])].reverse().find((e) => e.pid === owner && e.cardId === card.cardId && e.dest === undefined)?.id
     const body = bindMagicUseId(actionOverride ?? effect.action, magicUseId)
+    state.resumeEffectDefId = effect.id // body は写しを作り直していて、カードのどの効果かを引けない
     resolveAction(state, owner, null, withMagicSlot(markPayConfirmed(withCounterHitCost(withEventTarget(body, eventTargetInstanceId), hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), effect.timing), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, undefined, undefined, onSoulCoreTrashed)
 }
 

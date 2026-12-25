@@ -8,6 +8,7 @@
     import { encodeDeckString, extractDeckLinkPayload } from "../logic/deckLink"
     import { copyTextToClipboard, deckLinkUrl, importFromDeckLinkText, linkImportResult } from "../state/deckLink.svelte"
     import { copyDeckImageToClipboard, downloadDeckImage, fetchDeckImageBlob } from "../state/deckImage.svelte"
+    import { tr } from "../../../../shared/i18n"
     import { SvelteSet } from "svelte/reactivity"
 
     let { open = false, onclose }: { open: boolean; onclose: () => void } = $props()
@@ -58,16 +59,16 @@
     async function copyLink(url: string): Promise<void> {
         if (await copyTextToClipboard(url)) {
             manualLink = ""
-            showToast("コピーしました")
+            showToast(tr`コピーしました`)
         } else {
             manualLink = url
-            showToast("コピーできませんでした。下のリンクを選択してコピーしてください")
+            showToast(tr`コピーできませんでした。下のリンクを選択してコピーしてください`)
         }
     }
 
     // 編集中のデッキ1つをリンクにしてコピーする（#d=）
     async function copyDeckLink(): Promise<void> {
-        if (deckCards.size === 0) return showToast("デッキが空です")
+        if (deckCards.size === 0) return showToast(tr`デッキが空です`)
         const name = deck.name.trim() || "無題のデッキ"
         const payload = await encodeDeckString([{ name, cards: Object.fromEntries(deckCards) }])
         await copyLink(deckLinkUrl(payload, "d"))
@@ -75,7 +76,7 @@
 
     // 編集中のデッキ画像を生成してクリップボードにコピーする（#917）
     async function copyDeckImage(): Promise<void> {
-        if (deckCards.size === 0) return showToast("デッキが空です")
+        if (deckCards.size === 0) return showToast(tr`デッキが空です`)
         if (imageBusy) return
         const name = deck.name.trim() || "無題のデッキ"
         const cards = Object.fromEntries(deckCards)
@@ -87,13 +88,13 @@
                 return fetchDeckImageBlob(payload)
             })
             if (result.ok) {
-                showToast("デッキ画像をコピーしました")
+                showToast(tr`デッキ画像をコピーしました`)
             } else if (result.reason === "fetch_failed") {
-                showToast("デッキ画像の生成に失敗しました")
+                showToast(tr`デッキ画像の生成に失敗しました`)
             } else {
                 fallbackBlob = result.blob
                 fallbackName = name
-                showToast("コピーできませんでした。下の画像を保存してください")
+                showToast(tr`コピーできませんでした。下の画像を保存してください`)
             }
         } finally {
             imageBusy = false
@@ -102,7 +103,7 @@
 
     // 編集中のデッキ画像を PNG ファイルとして保存する（#917 予備・フォールバック）
     async function saveDeckImage(): Promise<void> {
-        if (deckCards.size === 0) return showToast("デッキが空です")
+        if (deckCards.size === 0) return showToast(tr`デッキが空です`)
         if (imageBusy) return
         const name = deck.name.trim() || "無題のデッキ"
         imageBusy = true
@@ -110,9 +111,9 @@
             const payload = await encodeDeckString([{ name, cards: Object.fromEntries(deckCards) }])
             const blob = await fetchDeckImageBlob(payload)
             downloadDeckImage(blob, name)
-            showToast("デッキ画像を保存しました")
+            showToast(tr`デッキ画像を保存しました`)
         } catch {
-            showToast("デッキ画像の生成に失敗しました")
+            showToast(tr`デッキ画像の生成に失敗しました`)
         } finally {
             imageBusy = false
         }
@@ -121,18 +122,18 @@
     // 棚のリンクをコピーする（選んだデッキだけ。既定は全部）
     async function copyShelfLink(): Promise<void> {
         const targets = saved.list.filter((d) => picked.has(d.name))
-        if (targets.length === 0) return showToast("送るデッキを選んでください")
+        if (targets.length === 0) return showToast(tr`送るデッキを選んでください`)
         const payload = await encodeDeckString(targets.map((d) => ({ name: d.name, cards: d.cards })))
         await copyLink(deckLinkUrl(payload, "ds"))
     }
 
     // 編集中のデッキ1つを端末の共有メニューで送る（#d=）
     async function shareDeck(): Promise<void> {
-        if (deckCards.size === 0) return showToast("デッキが空です")
+        if (deckCards.size === 0) return showToast(tr`デッキが空です`)
         const name = deck.name.trim() || "無題のデッキ"
         const payload = await encodeDeckString([{ name, cards: Object.fromEntries(deckCards) }])
         try {
-            await navigator.share({ title: `デッキ「${name}」`, url: deckLinkUrl(payload, "d") })
+            await navigator.share({ title: tr`デッキ「${name}」`, url: deckLinkUrl(payload, "d") })
         } catch {
             // 共有をやめたときは何もしない
         }
@@ -152,7 +153,7 @@
     async function importPasted(): Promise<void> {
         pasteFailure = ""
         if (!extractDeckLinkPayload(pasteText)) {
-            pasteFailure = "デッキのリンク／文字列として読めませんでした"
+            pasteFailure = tr`デッキのリンク／文字列として読めませんでした`
             return
         }
         // 棚への追加は importDecksToShelf 側でまとめ、問題の詳細は下の結果欄に出る
@@ -163,7 +164,7 @@
     }
 
     const shelfLabel = $derived(
-        picked.size === saved.list.length ? "棚ぜんぶのリンクをコピー" : `選択中の${picked.size}件のリンクをコピー`,
+        picked.size === saved.list.length ? tr`棚ぜんぶのリンクをコピー` : tr`選択中の${picked.size}件のリンクをコピー`,
     )
 </script>
 
@@ -174,32 +175,32 @@
 {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="overlay" onclick={(e) => e.target === e.currentTarget && onclose()}>
-        <div class="menu" role="dialog" aria-modal="true" aria-label="デッキの共有">
-            <div class="title">共有</div>
-            <button type="button" class="deck-btn-normal item" onclick={copyDeckLink}>このデッキのリンクをコピー</button>
+        <div class="menu" role="dialog" aria-modal="true" aria-label={tr`デッキの共有`}>
+            <div class="title">{tr`共有`}</div>
+            <button type="button" class="deck-btn-normal item" onclick={copyDeckLink}>{tr`このデッキのリンクをコピー`}</button>
             <button type="button" class="deck-btn-normal item" onclick={copyDeckImage} disabled={imageBusy}>
-                {imageBusy ? "デッキ画像を準備中…" : "このデッキの画像をコピー"}
+                {imageBusy ? tr`デッキ画像を準備中…` : tr`このデッキの画像をコピー`}
             </button>
-            <button type="button" class="deck-btn-normal item" onclick={saveDeckImage} disabled={imageBusy}>デッキ画像を保存（PNG）</button>
+            <button type="button" class="deck-btn-normal item" onclick={saveDeckImage} disabled={imageBusy}>{tr`デッキ画像を保存（PNG）`}</button>
             {#if fallbackImageUrl}
                 <div class="image-fallback">
-                    <img class="preview-img" src={fallbackImageUrl} alt="デッキ画像" />
+                    <img class="preview-img" src={fallbackImageUrl} alt={tr`デッキ画像`} />
                     <button
                         type="button"
                         class="deck-btn-normal item"
                         onclick={() => fallbackBlob && downloadDeckImage(fallbackBlob, fallbackName)}>
-                        画像を保存（PNG）
+                        {tr`画像を保存（PNG）`}
                     </button>
                 </div>
             {/if}
             <button type="button" class="deck-btn-normal item" onclick={copyShelfLink}>{shelfLabel}</button>
             <button type="button" class="deck-btn-normal item sub" onclick={() => (showPicker = !showPicker)}>
-                送るデッキを選ぶ（{picked.size}/{saved.list.length}）{showPicker ? "▾" : "▸"}
+                {tr`送るデッキを選ぶ（${picked.size}/${saved.list.length}）`}{showPicker ? "▾" : "▸"}
             </button>
             {#if showPicker}
                 {#if saved.list.length > 0}
                     <button type="button" class="deck-btn-normal pick-all" onclick={toggleAllPicked}>
-                        {picked.size > 0 ? "すべて外す" : "すべて選ぶ"}
+                        {picked.size > 0 ? tr`すべて外す` : tr`すべて選ぶ`}
                     </button>
                 {/if}
                 <div class="picker">
@@ -212,19 +213,19 @@
                             {d.name}
                         </label>
                     {:else}
-                        <p class="empty">保存済みのデッキはありません</p>
+                        <p class="empty">{tr`保存済みのデッキはありません`}</p>
                     {/each}
                 </div>
             {/if}
             {#if canShare}
-                <button type="button" class="deck-btn-normal item" onclick={shareDeck}>LINEなどで送る</button>
+                <button type="button" class="deck-btn-normal item" onclick={shareDeck}>{tr`LINEなどで送る`}</button>
             {/if}
             <button type="button" class="deck-btn-normal item" onclick={() => (showPaste = !showPaste)}>
-                コードから読み込む {showPaste ? "▾" : "▸"}
+                {tr`コードから読み込む`} {showPaste ? "▾" : "▸"}
             </button>
             {#if showPaste}
-                <textarea class="io-text" rows="2" placeholder="デッキの文字列またはリンクを貼り付け" bind:value={pasteText}></textarea>
-                <button type="button" class="deck-btn-normal item" onclick={importPasted} disabled={pasteText.trim() === ""}>読み込む</button>
+                <textarea class="io-text" rows="2" placeholder={tr`デッキの文字列またはリンクを貼り付け`} bind:value={pasteText}></textarea>
+                <button type="button" class="deck-btn-normal item" onclick={importPasted} disabled={pasteText.trim() === ""}>{tr`読み込む`}</button>
                 {#if pasteFailure}<div class="paste-error">{pasteFailure}</div>{/if}
                 {#if linkImportResult.errors.length > 0}
                     <div class="result">
@@ -235,7 +236,7 @@
             {#if manualLink}
                 <textarea class="io-text" readonly rows="2" value={manualLink} onfocus={(e) => e.currentTarget.select()}></textarea>
             {/if}
-            <button type="button" class="deck-btn-normal close" onclick={onclose}>閉じる</button>
+            <button type="button" class="deck-btn-normal close" onclick={onclose}>{tr`閉じる`}</button>
         </div>
     </div>
 {/if}

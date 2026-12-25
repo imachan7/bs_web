@@ -1,6 +1,7 @@
 // インポートした JSON の検証。致命的な問題があれば読み込まずエラー一覧を返す（旧 deck.ts の validateImport と同じ規則）
 import type { CardData } from "../../../../server/src/type"
 import { DECK_MIN_SIZE } from "../../../../data/constants"
+import { cardName as displayCardName, tr } from "../../../../shared/i18n"
 
 export interface ImportResult {
     errors: string[]
@@ -20,42 +21,44 @@ export function validateImport(
     const result: Record<string, number> = {}
 
     if (typeof data !== "object" || data === null) {
-        errors.push("JSONのルートがオブジェクトではありません")
+        errors.push(tr`JSONのルートがオブジェクトではありません`)
         return { errors, warnings, name, cards: result }
     }
     const obj = data as Record<string, unknown>
     if (typeof obj.name === "string" && obj.name.trim() !== "") name = obj.name.trim()
     if (typeof obj.cards !== "object" || obj.cards === null) {
-        errors.push("cards プロパティ（cardId → 枚数）がありません")
+        errors.push(tr`cards プロパティ（cardId → 枚数）がありません`)
         return { errors, warnings, name, cards: result }
     }
 
     const byName = new Map<string, number>()
+    const displayByName = new Map<string, string>()
     let total = 0
     for (const [cardId, rawCount] of Object.entries(obj.cards as Record<string, unknown>)) {
         if (typeof rawCount !== "number" || !Number.isInteger(rawCount) || rawCount < 1) {
-            errors.push(`枚数が不正です: ${cardId} → ${String(rawCount)}`)
+            errors.push(tr`枚数が不正です: ${cardId} → ${String(rawCount)}`)
             continue
         }
         const card = cardOf(cardId)
         if (!card) {
-            errors.push(`存在しないカードID: ${cardId}`)
+            errors.push(tr`存在しないカードID: ${cardId}`)
             continue
         }
         if (card.limited) {
-            errors.push(`禁止カードは入れられません: ${card.name}（${cardId}）`)
+            errors.push(tr`禁止カードは入れられません: ${displayCardName(card)}（${cardId}）`)
             continue
         }
         result[cardId] = rawCount
         total += rawCount
         byName.set(card.name, (byName.get(card.name) ?? 0) + rawCount)
+        if (!displayByName.has(card.name)) displayByName.set(card.name, displayCardName(card))
     }
     for (const [cardName, count] of byName) {
         const limit = nameLimit(cardName)
-        if (count > limit) errors.push(`同名カードが${limit}枚を超えています: ${cardName}（${count}枚）`)
+        if (count > limit) errors.push(tr`同名カードが${limit}枚を超えています: ${displayByName.get(cardName) ?? cardName}（${count}枚）`)
     }
     if (errors.length === 0 && total < DECK_MIN_SIZE) {
-        warnings.push(`合計が${DECK_MIN_SIZE}枚未満です（${total}枚）。編集を続けてください`)
+        warnings.push(tr`合計が${DECK_MIN_SIZE}枚未満です（${total}枚）。編集を続けてください`)
     }
     return { errors, warnings, name, cards: result }
 }

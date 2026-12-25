@@ -6,6 +6,7 @@
     import Filters from "./Filters.svelte"
     import PoolTile from "./PoolTile.svelte"
     import PoolRow from "./PoolRow.svelte"
+    import { tr } from "../../../../shared/i18n"
 
     const PAGE = 200 // 全カードを一度に描かない
     // 一覧の絵は、広い画面では高画質（lg）、狭い画面では軽い md（通信量を増やさない。2026-11-24 ユーザー方針）
@@ -27,14 +28,14 @@
 
 <section class="pool">
     <Filters count={visible.length} {searchOpen} {onsearchopenchange}>
-        <div class="view-toggle" role="group" aria-label="表示形式">
+        <div class="view-toggle" role="group" aria-label={tr`表示形式`}>
             <button
                 type="button"
                 class="deck-btn-chip"
                 class:active={mode === "grid"}
                 aria-pressed={mode === "grid"}
-                title="グリッド表示"
-                aria-label="グリッド表示"
+                title={tr`グリッド表示`}
+                aria-label={tr`グリッド表示`}
                 onclick={() => (mode = "grid")}
             >▦</button>
             <button
@@ -42,8 +43,8 @@
                 class="deck-btn-chip"
                 class:active={mode === "list"}
                 aria-pressed={mode === "list"}
-                title="リスト表示"
-                aria-label="リスト表示"
+                title={tr`リスト表示`}
+                aria-label={tr`リスト表示`}
                 onclick={() => (mode = "list")}
             >☰</button>
         </div>
@@ -52,12 +53,12 @@
     {#if cardStore.error}
         <p>{cardStore.error}</p>
     {:else if !cardStore.loaded}
-        <p>読み込み中</p>
+        <p>{tr`読み込み中`}</p>
     {:else}
         {#if visible.length === 0}
             <p class="empty">
-                条件に合うカードがありません
-                {#if filters.favoriteOnly && favoriteCardCount() === 0}<br />お気に入りはまだありません。カードの☆でリストに入れられます{/if}
+                {tr`条件に合うカードがありません`}
+                {#if filters.favoriteOnly && favoriteCardCount() === 0}<br />{tr`お気に入りはまだありません。カードの☆でリストに入れられます`}{/if}
             </p>
         {/if}
         <div class="body {mode}">
@@ -65,7 +66,7 @@
                 {#each grouped as group (group.key)}
                     <h3 class="group-head group-{group.colorKey}">
                         <span>{group.label}</span>
-                        <span class="group-count">{group.totalCount}枚</span>
+                        <span class="group-count">{tr`${group.totalCount}枚`}</span>
                     </h3>
                     {#each group.cards as card (card.cardId)}
                         {#if mode === "grid"}
@@ -86,7 +87,7 @@
             {/if}
             {#if visible.length > limit}
                 <button type="button" class="deck-btn-normal more" onclick={() => (limit += PAGE)}>
-                    もっと見る（残り{visible.length - limit}件）
+                    {tr`もっと見る（残り${visible.length - limit}件）`}
                 </button>
             {/if}
         </div>

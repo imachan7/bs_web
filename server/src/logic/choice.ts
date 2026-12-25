@@ -190,6 +190,7 @@ export function doResolveChoice(
     const prevBurst = state.resumeBurst
     if (state.pendingChoice?.burst) state.resumeBurst = state.pendingChoice.burst
     if (state.pendingChoice?.effectId !== undefined) state.resumeEffectId = state.pendingChoice.effectId
+    if (state.pendingChoice?.effectDefId !== undefined) state.resumeEffectDefId = state.pendingChoice.effectDefId
     // 確認・対象選択のあとに効果コストの支払い待ちが立ったら、「ターンに1回」の巻き戻し情報を引き継ぐ（#1118）
     const prevPending = state.pendingChoice
     try {
@@ -202,6 +203,7 @@ export function doResolveChoice(
         return result
     } finally {
         delete state.resumeEffectId
+        delete state.resumeEffectDefId
         if (prevBurst) state.resumeBurst = prevBurst
         else delete state.resumeBurst
         if (prev) state.flashEffect = true
@@ -1516,6 +1518,8 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     else delete state.resumeBurst
     if (frame.effectId !== undefined) state.resumeEffectId = frame.effectId
     else delete state.resumeEffectId
+    if (frame.effectDefId !== undefined) state.resumeEffectDefId = frame.effectDefId
+    else delete state.resumeEffectDefId
     resolveAction(
         state,
         frame.actorPid ?? pid,
@@ -1546,6 +1550,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         if (Object.keys(state.kidoBurstRemovedCounts).length === 0) delete state.kidoBurstRemovedCounts
     }
     delete state.resumeEffectId
+    delete state.resumeEffectDefId
     if (prevBurst) state.resumeBurst = prevBurst
     else delete state.resumeBurst
 }

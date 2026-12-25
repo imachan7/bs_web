@@ -5,8 +5,10 @@ import { banlistsFromApi, setBanlists } from "../../../../shared/rules/regulatio
 import { assetUrl } from "../../assetUrl"
 import { buildMentionedFamilies } from "../logic/families"
 import { buildMentionedKeywords, type FilterKeyword } from "../logic/keywords"
+import { NOTE_LABELS, type NoteStatus } from "../logic/cardInfo"
+import { tr } from "../../../../shared/i18n"
 
-export type NoteStatus = "unimplemented" | "partial" | "simplified"
+export { NOTE_LABELS, type NoteStatus }
 export interface CardNote {
     status: NoteStatus
     note: string
@@ -59,6 +61,6 @@ export async function loadCards(): Promise<void> {
         cardStore.loaded = true
     } catch (e) {
         console.error(e)
-        cardStore.error = "カードデータの取得に失敗しました"
+        cardStore.error = tr`カードデータの取得に失敗しました`
     }
 }

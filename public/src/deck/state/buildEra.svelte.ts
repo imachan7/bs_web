@@ -3,8 +3,11 @@
 import type { CardData } from "../../../../server/src/type"
 import { eraIndexOfCardId, ERAS } from "../../../../shared/deckEra"
 import { banlistForEra, eraHasBanlist, regulationProblems } from "../../../../shared/rules/regulation"
+import { ERA_MARK_LABELS, type EraMark } from "../logic/cardInfo"
 import { cardStore } from "./cards.svelte"
 import { deckCards } from "./deck.svelte"
+
+export { ERA_MARK_LABELS, type EraMark }
 
 const STORAGE_KEY = "bs_build_era"
 
@@ -35,8 +38,6 @@ const lists = $derived.by(() => {
     return b ? { banned: new Set(b.banned), limit1: new Set(b.limit1), limit20: new Set(b.limit20) } : null
 })
 
-export type EraMark = "out" | "banned" | "limit1" | "limit20"
-
 export function eraMarkOf(card: CardData): EraMark | null {
     if (buildEra.era === null) return null
     const idx = eraIndexOfCardId(card.cardId)
@@ -46,8 +47,6 @@ export function eraMarkOf(card: CardData): EraMark | null {
     if (lists?.limit20.has(card.name)) return "limit20"
     return null
 }
-
-export const ERA_MARK_LABELS: Record<EraMark, string> = { out: "時代外", banned: "禁止", limit1: "制限1", limit20: "制限20" }
 
 // いまのデッキのうち、選んだ時代では使えないもの
 export function buildEraProblems(): string[] {

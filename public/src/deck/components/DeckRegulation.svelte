@@ -2,6 +2,7 @@
     // 編集中のデッキが各時代の禁止・制限を通るかの一覧表示
     import { SvelteSet } from "svelte/reactivity"
     import { ERAS } from "../../../../shared/deckEra"
+    import { tr, trText } from "../../../../shared/i18n"
     import { eraHasBanlist, regulationProblems } from "../../../../shared/rules/regulation"
     import { cardStore } from "../state/cards.svelte"
     import { deckCards } from "../state/deck.svelte"
@@ -29,9 +30,9 @@
 </script>
 
 {#if rows.length > 0}
-    <section class="reg-section" aria-label="時代ごとの禁止・制限">
+    <section class="reg-section" aria-label={tr`時代ごとの禁止・制限`}>
         <button type="button" class="reg-toggle" aria-expanded={sectionOpen} onclick={() => (sectionOpen = !sectionOpen)}>
-            <span>時代ごとの禁止・制限（{rows.length}時代中{passCount}で使える）</span>
+            <span>{tr`時代ごとの禁止・制限（${rows.length}時代中${passCount}で使える）`}</span>
             <span>{sectionOpen ? "△" : "▽"}</span>
         </button>
         {#if sectionOpen}
@@ -40,7 +41,7 @@
                 <div class="reg-item">
                     {#if row.problems.length === 0}
                         <div class="reg-row">
-                            <span class="reg-era">{row.heading}</span>
+                            <span class="reg-era">{trText(row.heading)}</span>
                             <span class="reg-status ok">○</span>
                         </div>
                     {:else}
@@ -51,8 +52,8 @@
                             aria-expanded={open}
                             onclick={() => toggle(row.era)}
                         >
-                            <span class="reg-era">{row.heading}</span>
-                            <span class="reg-status ng">× {row.problems.length}件 {open ? "△" : "▽"}</span>
+                            <span class="reg-era">{trText(row.heading)}</span>
+                            <span class="reg-status ng">{tr`× ${row.problems.length}件`} {open ? "△" : "▽"}</span>
                         </button>
                         {#if open}
                             <ul class="reg-problems">

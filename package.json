@@ -18,6 +18,7 @@
     "ai:bench": "tsx scripts/ai-bench.ts",
     "chatbox": "tsx scripts/chatbox.ts",
     "codemap": "tsx scripts/codemap.ts",
+    "i18n:check": "tsx scripts/i18n-check.ts",
     "codemap:check": "tsx scripts/codemap.ts --check",
     "validate:cards": "tsx scripts/validate-cards.ts && tsx scripts/check-staging-fields.ts && tsx scripts/check-banlist.ts",
     "validate:staging": "tsx scripts/check-staging-fields.ts",

@@ -68,6 +68,9 @@ export function tryOnstageSubstitute(
             host,
             "option",
             [...choices.map((c) => c.label), ONSTAGE_SUBSTITUTE_RETURN],
+            undefined,
+            undefined,
+            options.length > 1 ? { optionCards: [...options.map((opt) => ({ cardId: (opt.restTarget === "subject" ? host : opt.source).cardId, zone: "field" as const })), null] } : undefined,
         )
         return true
     }

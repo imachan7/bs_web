@@ -1685,7 +1685,9 @@ export function resolveAction(
     // （derivedSettle：効果の中で待機に入ったカードの列は、この id の効果が終わってから解決する）
     const prevResumeEffectId = state.resumeEffectId
     const effectId = state.currentEffectSource?.effectId ?? prevResumeEffectId ?? randomId()
+    const resumeEffectDefId = state.resumeEffectDefId
     if (state.currentEffectSource === undefined) delete state.resumeEffectId
+    delete state.resumeEffectDefId
     interruptOtherEffectDrawStreaks(state, effectId)
     const sourceName = self ? getCard(selfIsSource ? self.cardId : sourceCardId!).name : "効果"
     const srcColors = sourceColors ?? (self ? instColors(self) : undefined)
@@ -1715,6 +1717,7 @@ export function resolveAction(
               : undefined
     const srcFamilies = self ? grantedFamilies(state, owner, self) : srcCardId !== undefined ? getCard(srcCardId).family : undefined
     const outerEffectSource = state.currentEffectSource
+    const effectDefId = resolvingEffectDefId(srcCardId, action, resumeEffectDefId ?? (outerEffectSource?.cardId === srcCardId ? outerEffectSource?.effectDefId : undefined))
     const isOutermostEffect = outerEffectSource === undefined
     // 引き継ぐのは「インスタンスを持たない同じカードの解決」だけ（バーストで召喚されたスピリットの召喚時効果は引き継がない）
     const resumed = state.resumeBurst
@@ -1825,6 +1828,7 @@ export function resolveAction(
     const handler = ACTION_HANDLERS[action.type] as (c: ActionCtx, a: EffectAction) => void
     state.currentEffectSource = {
         effectId,
+        ...(effectDefId !== undefined ? { effectDefId } : {}),
         ...(inBurst ? { burst: true as const } : {}),
         pid: owner,
         ...(srcType !== undefined ? { type: srcType } : {}),
@@ -1979,5 +1983,5 @@ export {
 } from "./targeting"
 export { placeBurst, finishBurstActivation, fireOwnBurstActivated, continueBurstActivation, announceBurstActivation, fireEventBursts, eventBurstsFrame, applyDeclaredBursts } from "./keywords/burst"
 import { markSummonEffectResolved } from "./keywords/burst"
-import { emitEffectNotice, emitSourceEffectNotice } from "./effectNotice"
+import { emitEffectNotice, emitSourceEffectNotice, resolvingEffectDefId } from "./effectNotice"
 export { fireSummonSequence, countSummonThisTurn, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"

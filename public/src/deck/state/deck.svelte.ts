@@ -5,6 +5,7 @@ import { DECK_MIN_SIZE } from "../../../../data/constants"
 import { cardStore } from "./cards.svelte"
 import { showToast } from "./toast.svelte"
 import { deckCopyLimit, MAX_COPIES } from "../../../../shared/deckLimit"
+import { cardName, tr } from "../../../../shared/i18n"
 
 
 export const deck = $state({ name: "" })
@@ -43,8 +44,8 @@ export function nameLimit(name: string): number {
 
 // 追加できない理由（できるなら null）。トーストと＋ボタンの無効化で共有する
 export function addBlockReason(card: CardData): string | null {
-    if (card.limited) return `${card.name} は禁止カードのためデッキに入れられません`
-    if (nameCount(card.name) >= nameLimit(card.name)) return `同名カードは${nameLimit(card.name)}枚までです（${card.name}）`
+    if (card.limited) return tr`${cardName(card)} は禁止カードのためデッキに入れられません`
+    if (nameCount(card.name) >= nameLimit(card.name)) return tr`同名カードは${nameLimit(card.name)}枚までです（${cardName(card)}）`
     return null
 }
 
@@ -68,21 +69,23 @@ export function validateDeck(): string[] {
     const errors: string[] = []
     let total = 0
     const byName = new Map<string, number>()
+    const displayByName = new Map<string, string>()
     for (const [cardId, count] of deckCards) {
         const card = byId.get(cardId)
         if (!card) {
-            errors.push(`存在しないカードID: ${cardId}`)
+            errors.push(tr`存在しないカードID: ${cardId}`)
             continue
         }
         total += count
         byName.set(card.name, (byName.get(card.name) ?? 0) + count)
-        if (card.limited) errors.push(`禁止カードが含まれています: ${card.name}`)
+        if (!displayByName.has(card.name)) displayByName.set(card.name, cardName(card))
+        if (card.limited) errors.push(tr`禁止カードが含まれています: ${cardName(card)}`)
     }
     for (const [name, count] of byName) {
         const limit = nameLimit(name)
-        if (count > limit) errors.push(`同名カードが${limit}枚を超えています: ${name}（${count}枚）`)
+        if (count > limit) errors.push(tr`同名カードが${limit}枚を超えています: ${displayByName.get(name) ?? name}（${count}枚）`)
     }
-    if (total < DECK_MIN_SIZE) errors.push(`デッキは${DECK_MIN_SIZE}枚以上必要です（現在${total}枚）`)
+    if (total < DECK_MIN_SIZE) errors.push(tr`デッキは${DECK_MIN_SIZE}枚以上必要です（現在${total}枚）`)
     return errors
 }
 

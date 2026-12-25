@@ -36,9 +36,17 @@ const KEYWORD_BADGE = /【([^】]+)】|《(煌臨)(?:[：:]([^》]+))?》|《([^
 const BRAVE_BADGE = /^(?:左|右)?合体[時中](?:\/(?:左|右)?合体[時中])*$/
 const UTRIGGER_BADGE = /^[WX]?Uトリガー$/
 
+// 英語の効果文の札（docs/design/LOCALIZATION.md §5）。長い言葉を先に見る
+const ENGLISH_BADGES: [string, Exclude<EffectBadgeKind, "change-cost">][] = [
+    ["Soul Burst", "sburst"], ["Burst", "burst"], ["When Braved", "brave"], ["While Braved", "brave"], ["Ultimate Trigger", "utrigger"], ["Double Ultimate Trigger", "utrigger"],
+    ["Summon Condition", "condition"], ["Accel", "accel"], ["Change", "change"], ["Advent", "kourin"], ["Seal", "seal"], ["During Seal", "seal"],
+]
+
 // 【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
 export function effectBadgeKind(text: string): Exclude<EffectBadgeKind, "change-cost"> {
     const head = text.split(/[：:]/)[0]!
+    const en = ENGLISH_BADGES.find(([word]) => text.startsWith(word))
+    if (en) return en[1]
     if (head.includes("封印")) return "seal"
     if (BRAVE_BADGE.test(text)) return "brave"
     if (text.startsWith("Sバースト")) return "sburst"
