@@ -2,6 +2,7 @@
 import { keywordSourceName } from "./keywordSource"
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { cardName as displayCardName, tr, trText } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master, onLeaveVfx } from "../../renderer"
@@ -693,7 +694,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         }
         if (isPcVfxEnabled() && currentVfxMode() === "on" && view.turn === 1 && !view.winner) {
             const mine = view.turnPlayer === view.you
-            showPhaseRibbon(`${sideWord(mine, "あなた")}のターン`, `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
+            showPhaseRibbon(tr`${sideWord(mine, tr`あなた`)}のターン`, tr`ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
         }
         return
     }
@@ -757,12 +758,12 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 const instId = aceCandidate.item.inst.instanceId
                 playLandingPulse(instId, c1, true)
                 queue.push({
-                    badge: "召喚",
-                    label: c.name,
+                    badge: tr`召喚`,
+                    label: displayCardName(c),
                     tone: "gold",
                     holdMs: 1350,
                     run: () => {
-                        showAceSummonCutin(c, c1, c2, bp, spec, `${sideWord(isMine, "あなた")}の召喚`, isMine)
+                        showAceSummonCutin(c, c1, c2, bp, spec, tr`${sideWord(isMine, tr`あなた`)}の召喚`, isMine)
                     },
                 })
                 majorCutinShown = true
@@ -786,9 +787,9 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 ? (view.players[attackerPid].field.spirits.find((s) => s.instanceId === view.battle!.attackerInstanceId)
                     ?? view.players[attackerPid].field.ultimates.find((s) => s.instanceId === view.battle!.attackerInstanceId))
                 : undefined
-            const atkName = atkInst ? master(atkInst.cardId).name : "アタック宣言"
+            const atkName = atkInst ? displayCardName(master(atkInst.cardId)) : tr`アタック宣言`
             queue.push({
-                badge: "アタック",
+                badge: tr`アタック`,
                 label: atkName,
                 tone: "crimson",
                 // 名前の帯（pc-vfx-attack-ribbon）は 1200ms 出ているので、消えてから次（アタック時効果など）へ進む。
@@ -802,8 +803,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         // 3. ブロック宣言・BP激突の検出
         if (currentBlockerId !== null && currentBlockerId !== snap.current.blockerId) {
             queue.push({
-                badge: "ブロック",
-                label: "BP激突",
+                badge: tr`ブロック`,
+                label: tr`BP激突`,
                 tone: "gold",
                 holdMs: 980,
                 run: () => playBlockClash(view, mode),
@@ -820,8 +821,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 const origin = resolveSoulCoreOrigin(prevSoul, isMine)
                 if (origin) {
                     queue.push({
-                        badge: "ソウルコア除外",
-                        label: `${sideWord(isMine, "自分")}のソウルコア`,
+                        badge: tr`ソウルコア除外`,
+                        label: tr`${sideWord(isMine, tr`自分`)}のソウルコア`,
                         tone: "gold",
                         holdMs: 780,
                         noStretch: true,
@@ -841,57 +842,60 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             switch (ev.type) {
                 case "magic": {
                     const card = ev.cardId ? master(ev.cardId) : null
+                    const name = card ? displayCardName(card) : ev.cardName
                     const isCounter = ev.timing === "triggerCounter"
                     queue.push({
-                        badge: isCounter ? "Tカウンター" : ev.timing === "flash" ? "フラッシュ" : "マジック",
-                        label: ev.cardName,
+                        badge: isCounter ? tr`Tカウンター` : ev.timing === "flash" ? tr`フラッシュ` : tr`マジック`,
+                        label: name,
                         detail: extractLogDetail(ev.logAt),
                         tone: isCounter ? "blue" : "gold",
                         // 結果が軽い（ドローなど）ならカットイン（1350ms）が終わったら進む
                         ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
-                        run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false),
+                        run: () => playMagicCastVfx(card, name, ev.timing, isMine, mode, false),
                     })
                     majorCutinShown = true
                     break
                 }
                 case "burst": {
                     const card = ev.cardId ? master(ev.cardId) : null
+                    const name = card ? displayCardName(card) : ev.cardName
                     queue.push({
-                        badge: "バースト",
-                        label: ev.cardName,
+                        badge: tr`バースト`,
+                        label: name,
                         tone: "crimson",
                         holdMs: 2050,
                         derived: markDerived(),
                         deferChoice: true,
-                        run: () => playBurstActivationVfx(card, ev.cardName, isMine, mode),
+                        run: () => playBurstActivationVfx(card, name, isMine, mode),
                     })
                     majorCutinShown = true
                     break
                 }
                 case "burstMagicEffect": {
                     const card = master(ev.cardId)
+                    const name = displayCardName(card)
                     queue.push({
-                        badge: "バースト効果",
-                        label: ev.cardName,
+                        badge: tr`バースト効果`,
+                        label: name,
                         detail: extractLogDetail(ev.logAt),
                         tone: "gold",
                         // 結果が軽い（ドローなど）ならカットイン（1350ms）が終わったら進む
                         ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
-                        run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true),
+                        run: () => playMagicCastVfx(card, name, ev.timing, isMine, mode, true),
                     })
                     majorCutinShown = true
                     break
                 }
                 case "uTrigger": {
                     const hitCount = ev.placed.filter((p) => p.hit === "hit").length
-                    const verdictTag = ev.guarded ? "ガード" : hitCount > 0 ? "ヒット" : "ガード"
+                    const verdictTag = ev.guarded ? tr`ガード` : hitCount > 0 ? tr`ヒット` : tr`ガード`
                     queue.push({
-                        badge: "Uトリガー",
-                        label: `${ev.ultimateName}（${verdictTag}）`,
+                        badge: tr`Uトリガー`,
+                        label: tr`${ev.ultimateName}（${verdictTag}）`,
                         tone: ev.guarded ? "blue" : hitCount > 0 ? "gold" : "neutral",
                         holdMs: 2560,
                         derived: markDerived(),
@@ -918,9 +922,11 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     }
                     evIdx = j - 1
                     if (batch.length > 0) {
-                        const label = batch.length === 1 ? batch[0]!.ev.cardName : `${batch[0]!.ev.cardName} ほか${batch.length - 1}体`
+                        const firstEv = batch[0]!.ev
+                        const firstName = firstEv.cardName
+                        const label = batch.length === 1 ? firstName : tr`${firstName} ほか${batch.length - 1}体`
                         queue.push({
-                            badge: vanish ? "消滅" : "破壊",
+                            badge: vanish ? tr`消滅` : tr`破壊`,
                             label,
                             tone: vanish ? "blue" : "crimson",
                             holdMs: 860,
@@ -939,7 +945,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
                     if (origin) {
                         queue.push({
-                            badge: "手札戻し",
+                            badge: tr`手札戻し`,
                             label: ev.cardName,
                             tone: "blue",
                             holdMs: 760,
@@ -953,7 +959,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
                     if (origin) {
                         queue.push({
-                            badge: ev.position === "top" ? "デッキ上" : "デッキ下",
+                            badge: ev.position === "top" ? tr`デッキ上` : tr`デッキ下`,
                             label: ev.cardName,
                             tone: "gold",
                             holdMs: 760,
@@ -965,16 +971,16 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 }
                 case "braveRemained": {
                     queue.push({
-                        badge: "残留",
-                        label: `${ev.cardName}を残した`,
+                        badge: tr`残留`,
+                        label: tr`${ev.cardName}を残した`,
                         tone: "gold",
                         holdMs: 850,
                         noStretch: true,
                         derived: markDerived(),
                         run: () => {
                             showPhaseRibbon(
-                                `${ev.cardName}を残した`,
-                                isSpectating() ? `${sideWord(isMine, "")}のブレイヴ残留` : isMine ? "ブレイヴ残留" : "相手のブレイヴ残留",
+                                tr`${ev.cardName}を残した`,
+                                isSpectating() ? tr`${sideWord(isMine, "")}のブレイヴ残留` : isMine ? tr`ブレイヴ残留` : tr`相手のブレイヴ残留`,
                                 isMine ? "mine" : "opp",
                                 false,
                             )
@@ -986,8 +992,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     if (ev.cardIds.length > 0) {
                         const cnt = ev.cardIds.length
                         queue.push({
-                            badge: "デッキ破棄",
-                            label: `${sideWord(isMine, "自分")} ${cnt}枚`,
+                            badge: tr`デッキ破棄`,
+                            label: tr`${sideWord(isMine, tr`自分`)} ${cnt}枚`,
                             tone: "blue",
                             holdMs: 760,
                             derived: markDerived(),
@@ -1000,8 +1006,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     if (ev.amount > 0) {
                         const amt = ev.amount
                         queue.push({
-                            badge: "ライフ",
-                            label: `${sideWord(isMine, "自分")} -${amt}`,
+                            badge: tr`ライフ`,
+                            label: `${sideWord(isMine, tr`自分`)} -${amt}`,
                             tone: "crimson",
                             holdMs: 800,
                             derived: markDerived(),
@@ -1023,8 +1029,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                             holdDeferredStat(ev.pid, "hand", cnt)
                             deferredHeld = true
                             queue.push({
-                                badge: "ドロー",
-                                label: `${sideWord(isMine, "自分")} +${cnt}枚`,
+                                badge: tr`ドロー`,
+                                label: tr`${sideWord(isMine, tr`自分`)} +${cnt}枚`,
                                 tone: "blue",
                                 holdMs: 720,
                                 derived: markDerived(),
@@ -1042,8 +1048,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     if (ev.cardIds.length > 0) {
                         const ids = [...ev.cardIds]
                         queue.push({
-                            badge: "オープン",
-                            label: `${sideWord(isMine, "自分")} ${ids.length}枚公開`,
+                            badge: tr`オープン`,
+                            label: tr`${sideWord(isMine, tr`自分`)} ${ids.length}枚公開`,
                             tone: "gold",
                             holdMs: 1180,
                             derived: markDerived(),
@@ -1064,15 +1070,13 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     const detail = extractEffectLines(ev.logAt)
                     const fallbackOrigin = ev.instanceId ? (destroyedOrigins.get(ev.instanceId) ?? null) : null
                     const isPlateEffect =
-                        meta.badge === "破壊時効果" ||
-                        meta.badge === "消滅時効果" ||
-                        meta.badge === "召喚時効果" ||
+                        meta.isMajorTrigger === true ||
                         !ev.instanceId ||
                         !cardElementById(ev.instanceId)
                     const isLight = isLightEffectDetail(detail)
                     queue.push({
                         badge: meta.badge,
-                        label: ev.cardName,
+                        label: displayCardName(master(ev.cardId)),
                         detail,
                         tone: meta.tone,
                         // 結果の行が多いほど読む時間を足す（1行ごとに0.5秒）
@@ -1113,13 +1117,13 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     const nexCard = master(nex.inst.cardId)
                     const isMine = refreshedKyoshu.pid === view.you
                     queue.push({
-                        badge: "強襲",
-                        label: spCard.name,
-                        detail: `${nexCard.name}を疲労させて回復`,
+                        badge: tr`強襲`,
+                        label: displayCardName(spCard),
+                        detail: tr`${displayCardName(nexCard)}を疲労させて回復`,
                         tone: "crimson",
                         holdMs: 960,
                         derived: markDerived(),
-                        run: () => playKeywordVfx("kyoshu", spCard.name, isMine, mode, refreshedKyoshu.inst.instanceId, "【強襲】", nex.inst.instanceId),
+                        run: () => playKeywordVfx("kyoshu", displayCardName(spCard), isMine, mode, refreshedKyoshu.inst.instanceId, "【強襲】", nex.inst.instanceId),
                     })
                     keywordShownThisFrame = true
                     break
@@ -1173,14 +1177,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         null
                     if (matchId) discardedCard = master(matchId)
                 }
-                const cardName = overwriteName ?? discardedCard?.name ?? "バースト"
+                const discardName = discardedCard ? displayCardName(discardedCard) : (overwriteName ?? tr`バースト`)
                 const holdTrash = addedTrash.length > 0
                 holdDeferredStat(pid, "burst", 1, isMine ? (prevCardId ?? discardedCard?.cardId) : undefined)
                 if (holdTrash) holdDeferredStat(pid, "trash", 1)
                 deferredHeld = true
                 queue.push({
-                    badge: "バースト破棄",
-                    label: cardName,
+                    badge: tr`バースト破棄`,
+                    label: discardName,
                     tone: "crimson",
                     holdMs: 1120,
                     noStretch: true,
@@ -1188,7 +1192,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     run: () => {
                         releaseDeferredStat(pid, "burst", 1)
                         if (holdTrash) releaseDeferredStat(pid, "trash", 1)
-                        playBurstDiscardVfx(discardedCard, cardName, isMine)
+                        playBurstDiscardVfx(discardedCard, discardName, isMine)
                     },
                 })
             }
@@ -1198,8 +1202,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             if (didBurstSet && ((!prevSet && currSet) || burstSetLogged)) {
                 const showCenterNotice = burstSetLogged && mode === "on" && !majorCutinShown && isIdle
                 queue.push({
-                    badge: "バーストセット",
-                    label: sideWord(isMine, "自分"),
+                    badge: tr`バーストセット`,
+                    label: sideWord(isMine, tr`自分`),
                     tone: "gold",
                     holdMs: 780,
                     noStretch: true,
@@ -1208,8 +1212,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         playBurstSetVfx(isMine)
                         if (showCenterNotice) {
                             showPhaseRibbon(
-                                isSpectating() ? `${sideWord(isMine, "")}がバーストをセット` : isMine ? "バーストをセット" : "相手がバーストをセット",
-                                `${sideWord(isMine, "あなた")}のバースト`,
+                                isSpectating() ? tr`${sideWord(isMine, "")}がバーストをセット` : isMine ? tr`バーストをセット` : tr`相手がバーストをセット`,
+                                tr`${sideWord(isMine, tr`あなた`)}のバースト`,
                                 "burst",
                                 true,
                             )
@@ -1229,9 +1233,10 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 if (!kw || PASSIVE_KEYWORDS.has(kw) || kw === "kyoshu") continue
                 const myName = view.players[view.you].name
                 const actorIsMine = myName ? line.includes(myName) : view.turnPlayer === view.you
-                const srcName = keywordSourceName(line, [view.players.p1.name, view.players.p2.name]) || KEYWORDS[kw].label
+                const kwLabel = trText(KEYWORDS[kw].label)
+                const srcName = keywordSourceName(line, [view.players.p1.name, view.players.p2.name]) || kwLabel
                 queue.push({
-                    badge: KEYWORDS[kw].label,
+                    badge: kwLabel,
                     label: srcName,
                     tone: kw === "soku" || kw === "bofu" ? "green" : kw === "fushi" || kw === "jugeki" ? "purple" : "gold",
                     holdMs: 900,
@@ -1288,9 +1293,9 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         if (mode === "on" && !majorCutinShown && (queue.length === 0 || !isIdle)) {
             if (view.turn !== snap.current.turn) {
                 const mine = view.turnPlayer === view.you
-                showPhaseRibbon(`${sideWord(mine, "あなた")}のターン`, `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
+                showPhaseRibbon(tr`${sideWord(mine, tr`あなた`)}のターン`, tr`ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
             } else if (view.phase === "attack" && snap.current.phase !== "attack") {
-                showPhaseRibbon("アタックステップ", isSpectating() ? `${view.players[view.turnPlayer].name}の攻撃` : view.turnPlayer === view.you ? "攻撃フェイズ" : "防御フェイズ", "attack", isIdle)
+                showPhaseRibbon(tr`アタックステップ`, isSpectating() ? tr`${view.players[view.turnPlayer].name}の攻撃` : view.turnPlayer === view.you ? tr`攻撃フェイズ` : tr`防御フェイズ`, "attack", isIdle)
             }
         }
     }

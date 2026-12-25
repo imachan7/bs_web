@@ -1,5 +1,6 @@
 // 効果・コストによる疲労、コア減少、Lv/BP低下のカード上演出（#1031）
 import type { GameAction, GameView } from "../../../../server/src/type"
+import { tr } from "../../../../shared/i18n"
 import { displayLevel, effectiveBp } from "../../../../shared/rules"
 import { CardStateSnap } from "./common"
 import { cardElementById, centerInBoard, collectFieldInstances, ensureLayers } from "./queue"
@@ -99,12 +100,12 @@ export function playCardStateChangeVfx(instanceId: string, opts: CardStateChange
 
     const parts: Array<{ cls: string; text: string }> = []
     if (opts.heavyRested) {
-        parts.push({ cls: "rest", text: "重疲労" })
+        parts.push({ cls: "rest", text: tr`重疲労` })
     } else if (opts.rested) {
-        parts.push({ cls: "rest", text: "疲労" })
+        parts.push({ cls: "rest", text: tr`疲労` })
     }
     if (opts.coreLoss && opts.coreLoss > 0) {
-        parts.push({ cls: "core", text: `コア-${opts.coreLoss}` })
+        parts.push({ cls: "core", text: tr`コア-${opts.coreLoss}` })
     }
     if (opts.lvDrop) {
         parts.push({ cls: "lv", text: `Lv${opts.lvDrop.from}→${opts.lvDrop.to}` })

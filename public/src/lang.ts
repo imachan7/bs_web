@@ -26,6 +26,10 @@ export async function loadLang(): Promise<void> {
         return
     }
     document.documentElement.lang = want
+    const css = document.createElement("link")
+    css.rel = "stylesheet"
+    css.href = "/css/lang-en.css"
+    document.head.appendChild(css)
     // HTML に直に書いた文字は、data-t を付けた要素だけを置き換える
     for (const el of document.querySelectorAll<HTMLElement>("[data-t]")) el.textContent = trText(el.textContent!.trim())
 }

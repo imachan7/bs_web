@@ -1,6 +1,7 @@
 // アタック宣言・ブロック激突・ライフダメージ・効果発動タグ・フェーズ帯
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { cardName as displayCardName, tr, trText } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
@@ -60,7 +61,7 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     // アタッカーが【激突】等の攻撃キーワードを現在レベルで持つ場合、専用キーワード演出を発火
     for (const kw of ATTACK_CHECK_KEYWORDS) {
         if (spiritHasKeyword(view, attackerPid, attacker, kw)) {
-            playKeywordVfx(kw, card.name, isMine, mode, attacker.instanceId)
+            playKeywordVfx(kw, displayCardName(card), isMine, mode, attacker.instanceId)
             break
         }
     }
@@ -84,15 +85,15 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
 
     const tag = document.createElement("span")
     tag.className = "pc-vfx-attack-tag"
-    tag.textContent = battle.directed ? "指定アタック" : isAce ? "エースアタック" : "アタック宣言"
+    tag.textContent = battle.directed ? tr`指定アタック` : isAce ? tr`エースアタック` : tr`アタック宣言`
 
     const name = document.createElement("span")
     name.className = "pc-vfx-attack-name"
-    name.textContent = card.name
+    name.textContent = displayCardName(card)
 
     const stats = document.createElement("span")
     stats.className = "pc-vfx-attack-bp"
-    stats.textContent = symCount >= 2 ? `BP ${bp.toLocaleString()}  /  シンボル ${symCount}` : `BP ${bp.toLocaleString()}`
+    stats.textContent = symCount >= 2 ? tr`BP ${bp.toLocaleString()}  /  シンボル ${symCount}` : `BP ${bp.toLocaleString()}`
 
     ribbon.append(sym, tag, name, stats)
     layers.overlay.appendChild(ribbon)
@@ -223,8 +224,8 @@ export function playBlockClash(view: GameView, mode: VfxMode): void {
 
     const left = document.createElement("div")
     left.className = `pc-vfx-clash-side${atkBp >= blkBp ? " win" : ""}`
-    left.innerHTML = `<span class="pc-vfx-clash-role">アタック</span><strong class="pc-vfx-clash-bp">${atkBp.toLocaleString()}</strong><span class="pc-vfx-clash-name"></span>`
-    left.querySelector(".pc-vfx-clash-name")!.textContent = atkCard.name
+    left.innerHTML = `<span class="pc-vfx-clash-role">${tr`アタック`}</span><strong class="pc-vfx-clash-bp">${atkBp.toLocaleString()}</strong><span class="pc-vfx-clash-name"></span>`
+    left.querySelector(".pc-vfx-clash-name")!.textContent = displayCardName(atkCard)
 
     const vs = document.createElement("div")
     vs.className = "pc-vfx-clash-vs"
@@ -232,8 +233,8 @@ export function playBlockClash(view: GameView, mode: VfxMode): void {
 
     const right = document.createElement("div")
     right.className = `pc-vfx-clash-side${blkBp >= atkBp ? " win" : ""}`
-    right.innerHTML = `<span class="pc-vfx-clash-role">ブロック</span><strong class="pc-vfx-clash-bp">${blkBp.toLocaleString()}</strong><span class="pc-vfx-clash-name"></span>`
-    right.querySelector(".pc-vfx-clash-name")!.textContent = blkCard.name
+    right.innerHTML = `<span class="pc-vfx-clash-role">${tr`ブロック`}</span><strong class="pc-vfx-clash-bp">${blkBp.toLocaleString()}</strong><span class="pc-vfx-clash-name"></span>`
+    right.querySelector(".pc-vfx-clash-name")!.textContent = displayCardName(blkCard)
 
     plate.append(left, vs, right)
     layers.overlay.appendChild(plate)
@@ -326,6 +327,7 @@ export interface EffectMeta {
     tone: VfxChainTone
     kw: Keyword | null
     showPlateWhenMissing: boolean
+    isMajorTrigger?: boolean
 }
 
 export function classifyEffectEvent(heading: string, trigger?: string): EffectMeta {
@@ -336,39 +338,40 @@ export function classifyEffectEvent(heading: string, trigger?: string): EffectMe
                 : kw === "fushi" || kw === "jugeki" || kw === "jumetsugeki" ? "purple"
                     : kw === "funsai" || kw === "daifunsai" || kw === "hyoheki" ? "blue"
                         : "gold"
+        const label = trText(KEYWORDS[kw].label)
         return {
-            badge: KEYWORDS[kw].label,
-            plateLabel: `【${KEYWORDS[kw].label}】`,
+            badge: label,
+            plateLabel: `【${label}】`,
             tone,
             kw,
             showPlateWhenMissing: true,
         }
     }
     if (heading.includes("破壊時") || trigger === "onDestroy") {
-        return { badge: "破壊時効果", plateLabel: "破壊時効果 発揮", tone: "purple", kw: null, showPlateWhenMissing: true }
+        return { badge: tr`破壊時効果`, plateLabel: tr`破壊時効果 発揮`, tone: "purple", kw: null, showPlateWhenMissing: true, isMajorTrigger: true }
     }
     if (heading.includes("消滅時")) {
-        return { badge: "消滅時効果", plateLabel: "消滅時効果 発揮", tone: "blue", kw: null, showPlateWhenMissing: true }
+        return { badge: tr`消滅時効果`, plateLabel: tr`消滅時効果 発揮`, tone: "blue", kw: null, showPlateWhenMissing: true, isMajorTrigger: true }
     }
     if (heading.includes("召喚時") || trigger === "onSummon") {
-        return { badge: "召喚時効果", plateLabel: "召喚時効果 発揮", tone: "gold", kw: null, showPlateWhenMissing: true }
+        return { badge: tr`召喚時効果`, plateLabel: tr`召喚時効果 発揮`, tone: "gold", kw: null, showPlateWhenMissing: true, isMajorTrigger: true }
     }
     if (heading.includes("配置時")) {
-        return { badge: "配置時効果", plateLabel: "配置時効果 発揮", tone: "gold", kw: null, showPlateWhenMissing: true }
+        return { badge: tr`配置時効果`, plateLabel: tr`配置時効果 発揮`, tone: "gold", kw: null, showPlateWhenMissing: true }
     }
     if (heading.includes("アタック時") || trigger === "onAttack") {
-        return { badge: "アタック時", plateLabel: "アタック時効果", tone: "crimson", kw: null, showPlateWhenMissing: true }
+        return { badge: tr`アタック時`, plateLabel: tr`アタック時効果`, tone: "crimson", kw: null, showPlateWhenMissing: true }
     }
     if (heading.includes("ブロック時") || trigger === "onBlock") {
-        return { badge: "ブロック時", plateLabel: "ブロック時効果", tone: "blue", kw: null, showPlateWhenMissing: true }
+        return { badge: tr`ブロック時`, plateLabel: tr`ブロック時効果`, tone: "blue", kw: null, showPlateWhenMissing: true }
     }
     if (heading.includes("合体時")) {
-        return { badge: "合体時効果", plateLabel: "合体時効果", tone: "gold", kw: null, showPlateWhenMissing: true }
+        return { badge: tr`合体時効果`, plateLabel: tr`合体時効果`, tone: "gold", kw: null, showPlateWhenMissing: true }
     }
     if (heading.includes("バトル時")) {
-        return { badge: "バトル時", plateLabel: "バトル時効果", tone: "crimson", kw: null, showPlateWhenMissing: true }
+        return { badge: tr`バトル時`, plateLabel: tr`バトル時効果`, tone: "crimson", kw: null, showPlateWhenMissing: true }
     }
-    return { badge: "効果発動", plateLabel: "効果発揮", tone: "gold", kw: null, showPlateWhenMissing: true }
+    return { badge: tr`効果発動`, plateLabel: tr`効果発揮`, tone: "gold", kw: null, showPlateWhenMissing: true }
 }
 
 // 破壊時・消滅時など既に盤面から消えたカード（または重要な誘発効果）のための中央コンパクト効果発揮プレート
@@ -423,7 +426,7 @@ export function playEffectPlateVfx(
 
     const owner = document.createElement("span")
     owner.className = "pc-vfx-effect-plate-owner"
-    owner.textContent = `${sideWord(isMine, "あなた")}の効果`
+    owner.textContent = tr`${sideWord(isMine, tr`あなた`)}の効果`
 
     head.append(badge, owner)
 
@@ -477,7 +480,7 @@ export function playDrawVfx(isMine: boolean, count: number): void {
         pop.className = "pc-vfx-draw-pop"
         pop.style.left = `${from.x}px`
         pop.style.top = `${Math.max(28, from.y - 24)}px`
-        pop.textContent = `+${count}枚ドロー`
+        pop.textContent = tr`+${count}枚ドロー`
         layers.overlay.appendChild(pop)
         window.setTimeout(() => pop.remove(), 920)
     }
@@ -494,7 +497,7 @@ export function playRevealCardsVfx(cardIds: readonly string[], isMine: boolean):
 
     const head = document.createElement("div")
     head.className = "pc-vfx-reveal-head"
-    head.textContent = `${sideWord(isMine, "あなた")}のカードオープン（${cardIds.length}枚）`
+    head.textContent = tr`${sideWord(isMine, tr`あなた`)}のカードオープン（${cardIds.length}枚）`
 
     const row = document.createElement("div")
     row.className = "pc-vfx-reveal-row"
@@ -503,22 +506,23 @@ export function playRevealCardsVfx(cardIds: readonly string[], isMine: boolean):
         const slot = document.createElement("div")
         slot.className = "pc-vfx-reveal-card"
         const url = card ? cardImageUrl(card.cardId, "md") : null
+        const label = card ? displayCardName(card) : cid
         if (url) {
             const img = document.createElement("img")
             img.src = url
-            img.alt = card?.name ?? cid
+            img.alt = label
             img.onerror = () => {
                 img.remove()
                 const fb = document.createElement("span")
                 fb.className = "pc-vfx-reveal-fallback"
-                fb.textContent = card?.name ?? cid
+                fb.textContent = label
                 slot.appendChild(fb)
             }
             slot.appendChild(img)
         } else {
             const fb = document.createElement("span")
             fb.className = "pc-vfx-reveal-fallback"
-            fb.textContent = card?.name ?? cid
+            fb.textContent = label
             slot.appendChild(fb)
         }
         row.appendChild(slot)
@@ -545,7 +549,7 @@ export function playCardEffectTrigger(
     const meta = classifyEffectEvent(heading, ev.trigger)
 
     if (meta.kw) {
-        playKeywordVfx(meta.kw, card.name, isMine, mode, ev.instanceId, heading)
+        playKeywordVfx(meta.kw, displayCardName(card), isMine, mode, ev.instanceId, heading)
         return true
     }
 
@@ -573,8 +577,8 @@ export function playCardEffectTrigger(
         }
         // 召喚時・破壊時などの重要誘発はカードタグに加えてコンパクトプレートでも視認させる
         // 結果の行がある効果も出す（効果の結果は別の通知を出さず、この札で見せる）
-        if (mode === "on" && (meta.badge === "破壊時効果" || meta.badge === "消滅時効果" || meta.badge === "召喚時効果" || detailText !== undefined)) {
-            playEffectPlateVfx(card, card.name, meta.plateLabel, isMine, hex, detailText)
+        if (mode === "on" && (meta.isMajorTrigger === true || detailText !== undefined)) {
+            playEffectPlateVfx(card, displayCardName(card), meta.plateLabel, isMine, hex, detailText)
         }
         return false
     }
@@ -582,7 +586,7 @@ export function playCardEffectTrigger(
     // 破壊時効果など既に盤面から離れたカード：消えた位置のリング＋中央コンパクト効果プレートを必ず出す
     if (mode !== "off") {
         const origin = fallbackOrigin ?? resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
-        playEffectPlateVfx(card, card.name, meta.plateLabel, isMine, hex, detailText, origin)
+        playEffectPlateVfx(card, displayCardName(card), meta.plateLabel, isMine, hex, detailText, origin)
     }
     return false
 }

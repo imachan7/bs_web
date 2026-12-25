@@ -144,6 +144,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MAX_COPIES`（const）
 - `deckCopyLimit`（fn）
 
+## shared/fixedChoices.ts
+
+- `FIXED_CHOICES`（const）：サーバーが選択待ちで送る、決まった文の選択肢。サーバーへ返す値は日本語のままで、画面のボタンの文字だけを訳すために並べる（docs/design/LOCALIZATION.md §…
+
 ## shared/handBurstEffect.ts
 
 - `handBurstEffectDenial`（fn）：使えない理由（使えるなら null）。コストを払えるかは含まない。
@@ -3793,6 +3797,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/effectText.ts
 
+- `displayEffectSection`（fn）：効果文の一部の節だけを切り出す箇所用：英語では節の数が合わず別の節が出るため全文を出す
 - `EffectBadgeKind`（型）
 - `EffectSegment`（型）
 - `effectBadgeKind`（fn）：【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）

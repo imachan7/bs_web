@@ -1,6 +1,7 @@
 // アルティメットトリガー（Uトリガー）専用演出（ロックオン → デッキトップ3D反転＆コスト比較 → ヒット／ガード判定）
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { cardName as displayCardName, tr } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
@@ -64,7 +65,7 @@ export function playUltimateTriggerVfx(
 
     const badge = document.createElement("span")
     badge.className = "pc-vfx-ut-badge"
-    badge.textContent = "アルティメットトリガー"
+    badge.textContent = tr`アルティメットトリガー`
 
     const uName = document.createElement("span")
     uName.className = "pc-vfx-ut-uname"
@@ -72,7 +73,7 @@ export function playUltimateTriggerVfx(
 
     const uCost = document.createElement("span")
     uCost.className = "pc-vfx-ut-ucost"
-    uCost.textContent = `判定コスト ${ultimateCost}`
+    uCost.textContent = tr`判定コスト ${ultimateCost}`
 
     head.append(badge, uName, uCost)
 
@@ -113,11 +114,11 @@ export function playUltimateTriggerVfx(
             img.alt = ""
             img.onerror = () => {
                 img.remove()
-                front.appendChild(buildUtFallbackFace(color, card?.name ?? item.cardId, item.cost))
+                front.appendChild(buildUtFallbackFace(color, card ? displayCardName(card) : item.cardId, item.cost))
             }
             front.appendChild(img)
         } else {
-            front.appendChild(buildUtFallbackFace(color, card?.name ?? item.cardId, item.cost))
+            front.appendChild(buildUtFallbackFace(color, card ? displayCardName(card) : item.cardId, item.cost))
         }
 
         flipWrap.append(back, front)
@@ -127,7 +128,7 @@ export function playUltimateTriggerVfx(
         if (itemOutcome === "guard") {
             const mark = document.createElement("div")
             mark.className = "pc-vfx-ut-compare outcome-guard"
-            mark.textContent = "ガード"
+            mark.textContent = tr`ガード`
             slot.append(mark)
         }
         cardsRow.appendChild(slot)
@@ -144,17 +145,17 @@ export function playUltimateTriggerVfx(
     verdictMain.className = "pc-vfx-ut-verdict-main"
     verdictMain.textContent =
         overall === "hit"
-            ? (hitCount >= 2 ? `ヒット！ ×${hitCount}` : "ヒット！")
+            ? (hitCount >= 2 ? tr`ヒット！ ×${hitCount}` : tr`ヒット！`)
             : overall === "guard"
-                ? "ガード！"
-                : "ガード！"
+                ? tr`ガード！`
+                : tr`ガード！`
 
     verdict.append(verdictFlash, verdictMain)
     // コストの高い低いの説明は出さない（冷める。2026-12-03 ユーザー指摘）。コスト以外の理由（トリガーカウンター）だけ添える
     if (overall !== "hit" && guarded) {
         const verdictSub = document.createElement("div")
         verdictSub.className = "pc-vfx-ut-verdict-sub"
-        verdictSub.textContent = "トリガーカウンターによりガード"
+        verdictSub.textContent = tr`トリガーカウンターによりガード`
         verdict.append(verdictSub)
     }
 
@@ -174,7 +175,7 @@ export function buildUtFallbackFace(color: Color, cardName: string, cost: number
 
     const costChip = document.createElement("span")
     costChip.className = "pc-vfx-ut-fallback-cost"
-    costChip.textContent = `コスト ${cost}`
+    costChip.textContent = tr`コスト ${cost}`
 
     const sym = document.createElement("img")
     sym.src = SYMBOL_IMG[color]

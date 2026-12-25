@@ -2,6 +2,7 @@
 // 盤面は破棄の後の枚数で届くので、まだ数えていないカードを持っておき、デッキには足し・トラッシュからは引いて出す。
 // 数える間は、印（data-mill-deck／data-mill-trash／data-mill-box）の付いた要素の文字とクラスだけを書き換え、盤面は描き直さない
 import type { PlayerId } from "../../../server/src/type"
+import { tr } from "../../../shared/i18n"
 import { revealCardEl } from "../renderer"
 import { sideWord } from "./spectate"
 
@@ -22,7 +23,7 @@ export function startMillCount(pid: PlayerId, cardIds: string[], mine: boolean):
     if (cardIds.length === 0) return
     for (const cardId of cardIds) queue.push({ pid, cardId })
     stepMs = Math.max(60, Math.min(150, 1000 / queue.length))
-    openPanel(`🗑 ${sideWord(mine, "あなた")}のデッキから破棄`)
+    openPanel(tr`🗑 ${sideWord(mine, tr`あなた`)}のデッキから破棄`)
     if (timer === null) timer = setTimeout(tick, stepMs)
 }
 

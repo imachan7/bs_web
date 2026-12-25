@@ -2,6 +2,7 @@
 // 最初は全部未配分で、場のカードを押すか、広げて −／＋ で置く数を決める。
 // 召喚するカード自身は置き先に含まない（Q19299）
 import type { PendingChoice } from "../../../server/src/type"
+import { cardName, tr } from "../../../shared/i18n"
 import { master } from "../renderer"
 
 type Dist = NonNullable<PendingChoice["distributeCores"]>
@@ -20,7 +21,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
 }
 
 function restText(n: number): string {
-    return `残り${n}個はリザーブへ`
+    return tr`残り${n}個はリザーブへ`
 }
 
 function stepBtn(label: string, dest: string, delta: 1 | -1, disabled: boolean): HTMLButtonElement {
@@ -51,16 +52,16 @@ export function renderCoreAllocSheet(pc: PendingChoice, alloc: CoreAlloc, open: 
         const bar = el("div", "pay-bar")
         const info = el("div", "pay-bar-info")
         const counts = el("div", "pay-bar-counts")
-        counts.append(el("span", "pay-bar-count active", `置くコア ${moved}／${d.remaining}`))
+        counts.append(el("span", "pay-bar-count active", tr`置くコア ${moved}／${d.remaining}`))
         info.append(counts)
         if (d.remaining - moved > 0) info.append(el("div", "pay-bar-note", restText(d.remaining - moved)))
         const actions = el("div", "pay-bar-actions")
-        const ok = el("button", "", "この配分で置く")
+        const ok = el("button", "", tr`この配分で置く`)
         ok.dataset.allocSubmit = "1"
         ok.dataset.btnRole = "primary"
         const toggle = el("button", "core-alloc-toggle pay-sheet-toggle", "▴")
         toggle.dataset.allocToggle = "1"
-        toggle.setAttribute("aria-label", "広げる")
+        toggle.setAttribute("aria-label", tr`広げる`)
         actions.append(ok, toggle)
         bar.append(info, actions)
         sheet.append(bar)
@@ -70,11 +71,11 @@ export function renderCoreAllocSheet(pc: PendingChoice, alloc: CoreAlloc, open: 
     const sheet = el("div", "pay-sheet core-alloc")
     // 「置くコア n / 置く数」。置く数はトラッシュのコアの残り全部
     const meter = el("div", "pay-meter")
-    const toggle = el("button", "core-alloc-toggle pay-sheet-toggle", "▾ たたむ")
+    const toggle = el("button", "core-alloc-toggle pay-sheet-toggle", tr`▾ たたむ`)
     toggle.dataset.allocToggle = "1"
-    meter.append(el("span", "pay-stage-title", `置くコア ${moved} / ${d.remaining}`), el("span", "pay-boxes", "■".repeat(moved) + "□".repeat(Math.max(d.remaining - moved, 0))), toggle)
+    meter.append(el("span", "pay-stage-title", tr`置くコア ${moved} / ${d.remaining}`), el("span", "pay-boxes", "■".repeat(moved) + "□".repeat(Math.max(d.remaining - moved, 0))), toggle)
     sheet.append(meter)
-    sheet.append(el("div", "pay-warn", `${master(d.cardId).name}：トラッシュのコア${d.remaining}個をフィールド／リザーブに置く（召喚するカード自身には置けない）`))
+    sheet.append(el("div", "pay-warn", tr`${cardName(master(d.cardId))}：トラッシュのコア${d.remaining}個をフィールド／リザーブに置く（召喚するカード自身には置けない）`))
 
     if (open) {
         // リザーブはいつも出し、場のスピリット・アルティメット・ネクサスは置いたものだけ出す（全員ぶん並べるとスマホで溢れた）。場のカードを押すと +1 で行が増える
@@ -82,21 +83,21 @@ export function renderCoreAllocSheet(pc: PendingChoice, alloc: CoreAlloc, open: 
         for (const dest of othersOf(d)) {
             const n = alloc[dest] ?? 0
             if (dest !== "reserve" && n === 0) continue
-            const label = dest === "reserve" ? "リザーブ" : (options[d.destinations.indexOf(dest)] ?? dest).replace(/に置く$/, "")
+            const label = dest === "reserve" ? tr`リザーブ` : (options[d.destinations.indexOf(dest)] ?? dest).replace(/に置く$/, "")
             const row = el("div", dest === "reserve" ? "stepper-row" : "stepper-row alloc-field-row")
             row.append(stepBtn("−", dest, -1, n <= 0), el("span", "stepper-value", `${label} +${n}`), stepBtn("＋", dest, 1, !canMove))
             list.append(row)
         }
-        if (canMove && othersOf(d).some((x) => x !== "reserve")) list.append(el("div", "pay-hint", "場のスピリット／アルティメット／ネクサスを押すと、そこに1個置けます"))
+        if (canMove && othersOf(d).some((x) => x !== "reserve")) list.append(el("div", "pay-hint", tr`場のスピリット／アルティメット／ネクサスを押すと、そこに1個置けます`))
         if (canMove) list.append(el("div", "pay-hint pay-reason", restText(d.remaining - moved)))
         sheet.append(list)
     }
 
     const nav = el("div", "pay-nav")
-    const reset = el("button", "", "やり直す")
+    const reset = el("button", "", tr`やり直す`)
     reset.dataset.allocReset = "1"
     reset.dataset.btnRole = "ghost"
-    const ok = el("button", "", "この配分で置く")
+    const ok = el("button", "", tr`この配分で置く`)
     ok.dataset.allocSubmit = "1"
     ok.dataset.btnRole = "primary"
     nav.append(reset, ok)
