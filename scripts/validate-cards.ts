@@ -2074,7 +2074,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         if (Array.isArray(c.colors) && (c.reduction ?? []).length > 0 && id !== "SD42-CP09") {
             // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える。
             // SD42-CP09（仮面ライダーW ジョーカージョーカー）は公式印刷が紫で軽減が赤2緑2（自色なし）
-            if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col))) {
+            // 仮面ライダーW（CB04-012 ほか）は、色が赤/白でも軽減とシンボルが緑（印刷を確認済み）。シンボルの色と合っていれば取り込みミスではない
+            if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col) || (c.symbol as string[] | undefined)?.includes(col))) {
                 add(id, `reduction に自色が1つも含まれない（colors=${c.colors.join("/")} / reduction=${(c.reduction ?? []).join("/")}）`)
             }
         }
