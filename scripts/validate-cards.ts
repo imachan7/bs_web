@@ -1647,6 +1647,11 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 if (groupForms.length > 1) {
                     add(c.cardId, `${where} は ${groupForms.join(" + ")} を併用できない（同時破壊の扱いは1形だけ）`)
                 }
+                // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
+                if ("reviveGroupAll" in obj) {
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne")
+                    if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
+                }
                 if ("returnOnly" in obj && !("alsoOnReturn" in obj)) {
                     add(c.cardId, `${where} の returnOnly は alsoOnReturn と併用しないと読まれない（死に軸）`)
                 }

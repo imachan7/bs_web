@@ -70,7 +70,12 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
                 group.pickMany[key] = []
                 continue
             }
-            return { pid: row.pid, source, effect, candidates: row.candidates, handIdx: [] }
+            const groupHandIdx = effect.cost?.handDiscardOne ? handIndices(state, row.pid, effect) : []
+            if (effect.cost?.handDiscardOne && groupHandIdx.length === 0) {
+                group.pickMany[key] = []
+                continue
+            }
+            return { pid: row.pid, source, effect, candidates: row.candidates, handIdx: groupHandIdx }
         }
         const handIdx = handIndices(state, row.pid, effect)
         if (handIdx.length === 0) {
@@ -115,6 +120,9 @@ function suspendBodies(state: GameState, offer: Offer, chosen: string[], context
     })
 }
 
+// 破棄する枚数。「手札1枚を破棄することで、そのスピリットすべてを残す」（reviveGroupAll）は体数に関わらず1枚
+const cardsToDiscard = (effect: ReviveEffect, bodies: string[]): number => (effect.reviveGroupAll ? 1 : bodies.length)
+
 function suspendCards(state: GameState, offer: Offer, bodies: string[], chosen: number[], context?: DestroyContext): void {
     suspend(state, {
         pid: offer.pid,
@@ -125,7 +133,7 @@ function suspendCards(state: GameState, offer: Offer, bodies: string[], chosen: 
         cardOwner: offer.pid,
         cardIndices: offer.handIdx,
         selectedCardIndices: chosen,
-        counter: { label: "破棄する", current: chosen.length, max: bodies.length },
+        counter: { label: "破棄する", current: chosen.length, max: cardsToDiscard(offer.effect, bodies) },
         skipLabel: `これで破棄する（${chosen.length}枚）`,
         optional: true,
         revivePickMany: { pid: offer.pid, sourceInstanceId: offer.source.instanceId, effectId: offer.effect.id, phase: "cards", chosenIds: bodies, ...(context ? { context } : {}) },
@@ -162,6 +170,7 @@ export function askNextPickMany(state: GameState, targets: Target[], context?: D
             }
             const n = offer.effect.cost?.opponentMillCount
             const ok = n === undefined || payOpponentMillCount(state, offer.pid, n, getCard(offer.source.cardId).type)
+            if (offer.effect.cost?.handDiscardOne) discardHand(state, offer.pid, offer.handIdx.slice(-1))
             record(state, offer, ok ? offer.candidates : [], needsChoice)
             continue
         }
@@ -187,6 +196,10 @@ export function resolveRevivePickMany(state: GameState, pending: PendingChoice, 
     if (info.phase === "confirm") {
         if (option !== "残す" && option !== "残さない") return "選択できない候補です"
         state.pendingChoice = null
+        if (option === "残す" && effect.cost?.handDiscardOne) {
+            suspendCards(state, offer, pending.candidates, [], info.context)
+            return null
+        }
         if (option === "残す") {
             const n = effect.cost?.opponentMillCount
             const ok = n === undefined || payOpponentMillCount(state, info.pid, n, getCard(source.cardId).type)
@@ -215,14 +228,15 @@ export function resolveRevivePickMany(state: GameState, pending: PendingChoice, 
     }
 
     const bodies = info.chosenIds ?? []
+    const need = cardsToDiscard(effect, bodies)
     const chosen = pending.selectedCardIndices ?? []
     if (cardIndex !== undefined) {
         if (!(pending.cardIndices ?? []).includes(cardIndex)) return "選択できない対象です"
-        if (!chosen.includes(cardIndex) && chosen.length >= bodies.length) return `これ以上選べません（${bodies.length}枚）`
+        if (!chosen.includes(cardIndex) && chosen.length >= need) return `これ以上選べません（${need}枚）`
         suspendCards(state, offer, bodies, chosen.includes(cardIndex) ? chosen.filter((i) => i !== cardIndex) : [...chosen, cardIndex], info.context)
         return null
     }
-    if (chosen.length !== bodies.length) return `破棄する手札を${bodies.length}枚選んでください`
+    if (chosen.length !== need) return `破棄する手札を${need}枚選んでください`
     state.pendingChoice = null
     discardHand(state, info.pid, chosen)
     log(state, `${state.players[info.pid].name}は手札${chosen.length}枚を破棄した。`)
