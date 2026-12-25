@@ -7,13 +7,18 @@ import * as path from "node:path"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../data/constants"
 import { ERA_MARK_LABELS, NOTE_LABELS } from "../public/src/deck/logic/cardInfo"
 import { FAMILY_GROUPS } from "../public/src/deck/logic/families"
-import { SERIES_ROWS } from "../public/src/deck/logic/series"
+import { SERIES_LABELS, SERIES_ROWS } from "../public/src/deck/logic/series"
+import { BAN_STATUS_TEXT } from "../public/src/ui/banTimeline"
+import { PC_THEME_LABELS } from "../public/src/ui/pcThemeSwitcher"
 import { AFTER_ERA_LABEL, ERAS, OTHER_ERA_LABEL } from "../shared/deckEra"
 import { KEYWORD_REGISTRY } from "../shared/keywords"
 
 const ROOT = path.resolve(__dirname, "..")
 // 画面で trText に渡す表。中身はどれも訳が要る
 const EXTRA_TEXT_KEYWORDS = ["バースト", "Uトリガー", "Sバースト", "クリティカルヒット", "ダブルヒット"]
+const EXTRA_REGULATION_TEXTS = ["禁止・制限の指定が不正です"]
+// lobby.ts は main.ts（ブラウザ専用）を読むので、お知らせのカテゴリ名だけここに並べる
+const CHANGELOG_CATEGORIES = ["バグ修正", "UI改善", "機能追加", "お知らせ", "更新"]
 const ERA_HEADINGS = [...ERAS.map((e) => e.heading), AFTER_ERA_LABEL, OTHER_ERA_LABEL, "真・転醒編"]
 const MESSAGE_TABLES: Record<string, string>[] = [
     COLOR_LABELS,
@@ -21,10 +26,15 @@ const MESSAGE_TABLES: Record<string, string>[] = [
     NOTE_LABELS,
     ERA_MARK_LABELS,
     Object.fromEntries(FAMILY_GROUPS),
+    SERIES_LABELS,
     Object.fromEntries(SERIES_ROWS.map((r) => [r, r])),
     Object.fromEntries(ERA_HEADINGS.map((h) => [h, h])),
     Object.fromEntries(Object.values(KEYWORD_REGISTRY).map((e) => [e.label, e.label])),
     Object.fromEntries(EXTRA_TEXT_KEYWORDS.map((k) => [k, k])),
+    Object.fromEntries(EXTRA_REGULATION_TEXTS.map((t) => [t, t])),
+    BAN_STATUS_TEXT,
+    Object.fromEntries(CHANGELOG_CATEGORIES.map((c) => [c, c])),
+    PC_THEME_LABELS,
 ]
 const files = (dir: string): string[] =>
     fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : /\.(ts|svelte)$/.test(e.name) ? [`${dir}/${e.name}`] : []))
@@ -81,7 +91,7 @@ export function compare(keys: Iterable<string>, ui: Record<string, string>): { m
 if (process.argv[1]?.endsWith("i18n-check.ts")) {
     const keys = [...files("public/src"), ...files("shared")].flatMap((f) => keysIn(fs.readFileSync(path.join(ROOT, f), "utf-8").replace(/^\s*\/\/.*$/gm, "")))
     keys.push(...MESSAGE_TABLES.flatMap((t) => Object.values(t)))
-    for (const name of ["index.html", "deck.html"]) {
+    for (const name of ["index.html", "deck.html", "bugreport.html"]) {
         for (const m of fs.readFileSync(path.join(ROOT, "public", name), "utf-8").matchAll(/\bdata-t(?=[\s>])[^>]*>([^<]*)</g)) keys.push(m[1]!.trim())
     }
     const r = compare(keys, JSON.parse(fs.readFileSync(path.join(ROOT, "data/i18n/en/ui.json"), "utf-8")))
