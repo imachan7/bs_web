@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { cardName } from "../../../../shared/i18n"
+    import { cardName, tr, trText } from "../../../../shared/i18n"
     import PinIcon from "./PinIcon.svelte"
     import type { CardData } from "../../../../server/src/type"
     import { CARD_TYPE_LABELS } from "../../../../data/constants"
     import { cardArt } from "../actions/cardArt"
     import { maxBp, braveBpGain } from "../logic/cardInfo"
-    import { cardStore } from "../state/cards.svelte"
+    import { cardStore, NOTE_LABELS } from "../state/cards.svelte"
     import { addBlockReason, deckCards } from "../state/deck.svelte"
     import { selection, toggleSelection } from "../state/selection.svelte"
     import { detail, hoverCard, leaveCard, pressPoolCard, selectDetail } from "../state/detail.svelte"
@@ -23,15 +23,14 @@
     const pinned = $derived(detail.pinned && detail.cardId === card.cardId)
     const open = $derived(selection.key === `${area}:${card.cardId}`)
 
-    const NOTE_LABELS = { unimplemented: "未実装", partial: "一部未実装", simplified: "簡略化" }
     const note = $derived(cardStore.notes[card.cardId])
     // 絵が読めたときは絵に入っているので、このテキストは絵が無いときだけ出る
     const sub = $derived.by(() => {
-        const parts: string[] = card.type === "spirit" ? [] : [CARD_TYPE_LABELS[card.type]]
+        const parts: string[] = card.type === "spirit" ? [] : [trText(CARD_TYPE_LABELS[card.type])]
         const bp = maxBp(card)
         if (bp !== null) parts.push(`BP${bp}`)
         const gain = braveBpGain(card)
-        if (gain !== null) parts.push(`合体+${gain}`)
+        if (gain !== null) parts.push(tr`合体+${gain}`)
         return parts.join(" / ")
     })
     function press(): void {
@@ -78,9 +77,9 @@
     <span class="favpos"><FavoriteButton cardId={card.cardId} cardName={cardName(card)} /></span>
     <div class="name">{cardName(card)}</div>
     <div class="sub">{sub}</div>
-    {#if note}<span class="note {note.status}">{NOTE_LABELS[note.status]}</span>{/if}
-    {#if mark}<span class="era-mark {mark}">{ERA_MARK_LABELS[mark]}</span>{:else if card.limited}<span class="limited">禁止</span>{/if}
-    {#if pinned}<span class="pinmark" title="詳細に固定中"><PinIcon /></span>{/if}
+    {#if note}<span class="note {note.status}">{trText(NOTE_LABELS[note.status])}</span>{/if}
+    {#if mark}<span class="era-mark {mark}">{trText(ERA_MARK_LABELS[mark])}</span>{:else if card.limited}<span class="limited">{trText("禁止")}</span>{/if}
+    {#if pinned}<span class="pinmark" title={tr`詳細に固定中`}><PinIcon /></span>{/if}
     {#if count > 0}<span class="count">×{count}</span>{/if}
     <!-- プールは − ＋ を常に出す（入れる操作が主なので。2026-11-24 ユーザー）。デッキ欄は小さく絵が隠れるので押したときだけ -->
     {#if area === "pool"}<div class="ctl always"><AdjustButtons {card} /></div>

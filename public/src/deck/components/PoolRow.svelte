@@ -1,9 +1,9 @@
 <script lang="ts">
-    import { cardName } from "../../../../shared/i18n"
+    import { cardName, trText } from "../../../../shared/i18n"
     import type { CardData } from "../../../../server/src/type"
     import { CARD_TYPE_LABELS } from "../../../../data/constants"
     import { maxBp } from "../logic/cardInfo"
-    import { cardStore } from "../state/cards.svelte"
+    import { cardStore, NOTE_LABELS } from "../state/cards.svelte"
     import { addBlockReason, deckCards } from "../state/deck.svelte"
     import { hoverCard, leaveCard, pressPoolCard } from "../state/detail.svelte"
     import { showTip, hideTip } from "../state/hoverTip.svelte"
@@ -12,7 +12,6 @@
     import FavoriteButton from "./FavoriteButton.svelte"
 
     let { card }: { card: CardData } = $props()
-    const NOTE_LABELS = { unimplemented: "未実装", partial: "一部未実装", simplified: "簡略化" }
     const note = $derived(cardStore.notes[card.cardId])
     const bp = $derived(maxBp(card))
     const count = $derived(deckCards.get(card.cardId) ?? 0)
@@ -43,9 +42,9 @@
 >
     <span class="cost">{card.cost}</span>
     <span class="name">{cardName(card)}</span>
-    {#if mark}<span class="era-mark {mark}">{ERA_MARK_LABELS[mark]}</span>{/if}
-    {#if note}<span class="note {note.status}">{NOTE_LABELS[note.status]}</span>{/if}
-    <span class="type">{CARD_TYPE_LABELS[card.type]}</span>
+    {#if mark}<span class="era-mark {mark}">{trText(ERA_MARK_LABELS[mark])}</span>{/if}
+    {#if note}<span class="note {note.status}">{trText(NOTE_LABELS[note.status])}</span>{/if}
+    <span class="type">{trText(CARD_TYPE_LABELS[card.type])}</span>
     <span class="bp">{bp === null ? "" : `BP${bp}`}</span>
     {#if count > 0}<span class="count">×{count}</span>{/if}
     <FavoriteButton cardId={card.cardId} cardName={cardName(card)} />

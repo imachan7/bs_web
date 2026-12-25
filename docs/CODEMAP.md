@@ -3576,6 +3576,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/logic/cardInfo.ts
 
+- `NoteStatus`（型）
+- `NOTE_LABELS`（const）
+- `EraMark`（型）
+- `ERA_MARK_LABELS`（const）
 - `maxBp`（fn）：スピリット状態の最高レベルBP（ネクサス・マジックは null）。ブレイヴもスピリット状態のBPを表示する
 - `braveConditionText`（fn）：合体条件の表示文言（例: "系統：「神星」" "コスト3以上" "「○○」" "効果の記述を持たないスピリット"）
 - `braveSlotsText`（fn）：異魔神ブレイヴの左右の合体条件（braveSlots）。左右が同じなら1回だけ書く
@@ -3648,14 +3652,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `buildEra`（const）
 - `setBuildEra`（fn）
-- `EraMark`（型）
 - `eraMarkOf`（fn）
-- `ERA_MARK_LABELS`（const）
 - `buildEraProblems`（fn）：いまのデッキのうち、選んだ時代では使えないもの
 
 ## public/src/deck/state/cards.svelte.ts
 
-- `NoteStatus`（型）
 - `CardNote`（型）
 - `cardStore`（const）
 - `loadCards`（fn）

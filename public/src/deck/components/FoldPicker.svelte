@@ -2,6 +2,7 @@
     // 絞り込みウィンドウの中の1項目（見出しを押して開閉できるチップ群）。選択は呼び出し側の下書きの集合
     import { untrack, type Snippet } from "svelte"
     import type { EffectBadgeKind } from "../../effectText"
+    import { tr, trText } from "../../../../shared/i18n"
     import { SvelteSet } from "svelte/reactivity"
 
     export interface PickerGroup {
@@ -44,7 +45,7 @@
 
 <section class="sec">
     <button type="button" class="sec-toggle" data-wide="折りたたみの見出し行は横いっぱいにして押しやすくする" aria-expanded={sectionOpen} onclick={() => (sectionOpen = !sectionOpen)}>
-        <h3>{label}{#if selected.size > 0}<span class="sec-count">（{selected.size}）</span>{/if}</h3>
+        <h3>{label}{#if selected.size > 0}<span class="sec-count">{tr`（${selected.size}）`}</span>{/if}</h3>
         <span class="arrow">{sectionOpen ? "△" : "▽"}</span>
     </button>
     {#if sectionOpen}
@@ -56,23 +57,23 @@
                     {@const gOpen = openGroups.has(g.heading)}
                     <div class="sub">
                         <button type="button" class="sub-toggle" data-wide="折りたたみの年代見出し行は横いっぱいにして押しやすくする" aria-expanded={gOpen} onclick={() => flipGroup(g.heading as string)}>
-                            <span class="sub-label">{#if g.logo}<img class="era-logo" src={g.logo} alt={g.heading} loading="lazy" />{:else}{g.heading}{/if}{#if gCount > 0}<span class="sec-count">（{gCount}）</span>{/if}</span>
+                            <span class="sub-label">{#if g.logo}<img class="era-logo" src={g.logo} alt={trText(g.heading)} loading="lazy" />{:else}{trText(g.heading)}{/if}{#if gCount > 0}<span class="sec-count">{tr`（${gCount}）`}</span>{/if}</span>
                             <span class="arrow">{gOpen ? "△" : "▽"}</span>
                         </button>
                         {#if gOpen}
                             <div class="chips">
                                 {#each g.items as item, i (item.value)}
-                                    {#if item.row !== undefined && item.row !== g.items[i - 1]?.row}<span class="row-label">{item.row}</span>{/if}
+                                    {#if item.row !== undefined && item.row !== g.items[i - 1]?.row}<span class="row-label">{trText(item.row)}</span>{/if}
                                     <button type="button" class="deck-btn-chip chip {item.cls ?? ''}" class:badged={item.badge !== undefined} class:active={selected.has(item.value)} aria-pressed={selected.has(item.value)} onclick={() => flip(item.value)}>{#if item.badge}<span class="kwb kwb-{item.badge}">{item.text}</span>{:else}{item.text}{/if}</button>
                                 {/each}
                             </div>
                         {/if}
                     </div>
                 {:else}
-                    {#if g.heading !== null}<div class="label" class:colored={g.color !== undefined} data-color={g.color}>{g.heading}</div>{/if}
+                    {#if g.heading !== null}<div class="label" class:colored={g.color !== undefined} data-color={g.color}>{trText(g.heading)}</div>{/if}
                     <div class="chips">
                         {#each g.items as item, i (item.value)}
-                            {#if item.row !== undefined && item.row !== g.items[i - 1]?.row}<span class="row-label">{item.row}</span>{/if}
+                            {#if item.row !== undefined && item.row !== g.items[i - 1]?.row}<span class="row-label">{trText(item.row)}</span>{/if}
                             <button type="button" class="deck-btn-chip chip {item.cls ?? ''}" class:badged={item.badge !== undefined} class:active={selected.has(item.value)} aria-pressed={selected.has(item.value)} onclick={() => flip(item.value)}>{#if item.badge}<span class="kwb kwb-{item.badge}">{item.text}</span>{:else}{item.text}{/if}</button>
                         {/each}
                     </div>

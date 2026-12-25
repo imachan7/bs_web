@@ -5,13 +5,12 @@
     import { SYMBOL_IMG } from "../../ui/deckVisuals"
     import { cardName, cardText, lang, tr, trText } from "../../../../shared/i18n"
     import { braveBpGain, braveConditionText, braveSlotsText, maxBp } from "../logic/cardInfo"
-    import { cardStore } from "../state/cards.svelte"
+    import { cardStore, NOTE_LABELS } from "../state/cards.svelte"
 
     // 詳細カラムとホバーの欄の共通部分（絵とボタンは含まない）
     let { card }: { card: CardData } = $props()
 
     const note = $derived(cardStore.notes[card.cardId])
-    const NOTE_LABELS = { unimplemented: "未実装", partial: "一部未実装", simplified: "簡略化" }
 
     const sep = lang() === "en" ? " / " : "・"
     const reductionText = $derived.by(() => {
@@ -29,8 +28,8 @@
         if (card.family.length > 0) out.push(tr`系統: ${card.family.map(trText).join(sep)}`)
         if (bp !== null && card.type !== "nexus") out.push(`BP${bp}`)
         if (gain !== null) out.push(tr`合体時BP+${gain}`)
-        if (card.braveCondition) out.push(`合体条件: ${braveConditionText(card.braveCondition)}`)
-        if (card.braveSlots) out.push(`合体条件: ${braveSlotsText(card.braveSlots)}`)
+        if (card.braveCondition) out.push(tr`合体条件: ${braveConditionText(card.braveCondition)}`)
+        if (card.braveSlots) out.push(tr`合体条件: ${braveSlotsText(card.braveSlots)}`)
         if (card.rarity !== "") out.push(tr`レアリティ: ${card.rarity}`)
         if (card.limited) out.push(tr`【禁止カード】デッキに入れられません`)
         return out
@@ -56,10 +55,10 @@
     <div class="effect">
         {#if card.effect === ""}{tr`（効果なし）`}{:else}{#each effectLineSegments(cardText(card), card.colors) as segs, i}{#if i > 0}{"\n"}{/if}{#each segs as s}{#if s.note}<span
                             class="effect-note"
-                            title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">{s.text}</span
-                        >{:else if s.badge}<span class="kwb kwb-{s.badge}">{s.text}</span>{:else if s.symbols}{#each s.symbols as c}<img class="effect-sym" src={SYMBOL_IMG[c]} alt={COLOR_LABELS[c]} />{/each}{:else}{s.text}{/if}{/each}{/each}{/if}
+                            title={tr`補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）`}>{s.text}</span
+                        >{:else if s.badge}<span class="kwb kwb-{s.badge}">{s.text}</span>{:else if s.symbols}{#each s.symbols as c}<img class="effect-sym" src={SYMBOL_IMG[c]} alt={trText(COLOR_LABELS[c])} />{/each}{:else}{s.text}{/if}{/each}{/each}{/if}
     </div>
-    {#if note}<div class="note {note.status}">【{NOTE_LABELS[note.status]}】 {note.note}</div>{/if}
+    {#if note}<div class="note {note.status}">{tr`【${trText(NOTE_LABELS[note.status])}】`} {note.note}</div>{/if}
 </div>
 
 <style>

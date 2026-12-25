@@ -5,10 +5,27 @@
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../data/constants"
+import { ERA_MARK_LABELS, NOTE_LABELS } from "../public/src/deck/logic/cardInfo"
+import { FAMILY_GROUPS } from "../public/src/deck/logic/families"
+import { SERIES_ROWS } from "../public/src/deck/logic/series"
+import { AFTER_ERA_LABEL, ERAS, OTHER_ERA_LABEL } from "../shared/deckEra"
+import { KEYWORD_REGISTRY } from "../shared/keywords"
 
 const ROOT = path.resolve(__dirname, "..")
 // 画面で trText に渡す表。中身はどれも訳が要る
-const MESSAGE_TABLES: Record<string, string>[] = [COLOR_LABELS, CARD_TYPE_LABELS]
+const EXTRA_TEXT_KEYWORDS = ["バースト", "Uトリガー", "Sバースト", "クリティカルヒット", "ダブルヒット"]
+const ERA_HEADINGS = [...ERAS.map((e) => e.heading), AFTER_ERA_LABEL, OTHER_ERA_LABEL, "真・転醒編"]
+const MESSAGE_TABLES: Record<string, string>[] = [
+    COLOR_LABELS,
+    CARD_TYPE_LABELS,
+    NOTE_LABELS,
+    ERA_MARK_LABELS,
+    Object.fromEntries(FAMILY_GROUPS),
+    Object.fromEntries(SERIES_ROWS.map((r) => [r, r])),
+    Object.fromEntries(ERA_HEADINGS.map((h) => [h, h])),
+    Object.fromEntries(Object.values(KEYWORD_REGISTRY).map((e) => [e.label, e.label])),
+    Object.fromEntries(EXTRA_TEXT_KEYWORDS.map((k) => [k, k])),
+]
 const files = (dir: string): string[] =>
     fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : /\.(ts|svelte)$/.test(e.name) ? [`${dir}/${e.name}`] : []))
 

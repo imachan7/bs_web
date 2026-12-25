@@ -1,6 +1,7 @@
 // お気に入りリスト。デッキを組むたびに汎用カードを探さなくて済むよう、名前を付けたリスト（「白 汎用」など）をブラウザに保存する
 // 保存デッキ（savedDecks.svelte.ts）と同じ流儀。カードは複数のリストに入れられる
 import { showToast } from "./toast.svelte"
+import { tr } from "../../../../shared/i18n"
 
 const FAVORITE_LISTS_KEY = "bsweb:favoriteLists"
 // 単一リストだった頃のキー。あれば「お気に入り」リストとして引き継ぐ
@@ -73,21 +74,21 @@ export function createFavoriteList(name: string, cardId?: string): string | null
     const trimmed = name.trim()
     if (trimmed === "") return null
     if (read().some((l) => l.name === trimmed)) {
-        showToast("同名のリストが既にあります")
+        showToast(tr`同名のリストが既にあります`)
         return null
     }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     update((lists) => {
         lists.push({ id, name: trimmed, cards: cardId ? [cardId] : [] })
     })
-    showToast(`リスト「${trimmed}」を作りました`)
+    showToast(tr`リスト「${trimmed}」を作りました`)
     return id
 }
 
 export function renameFavoriteList(id: string, name: string): void {
     const trimmed = name.trim()
     if (trimmed === "") return
-    if (read().some((l) => l.id !== id && l.name === trimmed)) return showToast("同名のリストが既にあります")
+    if (read().some((l) => l.id !== id && l.name === trimmed)) return showToast(tr`同名のリストが既にあります`)
     update((lists) => {
         const target = lists.find((l) => l.id === id)
         if (target) target.name = trimmed

@@ -1,11 +1,12 @@
 <script lang="ts">
     import { createFavoriteList, favoriteLists, toggleInList } from "../state/favorites.svelte"
     import { filters } from "../state/filters.svelte"
+    import { tr } from "../../../../shared/i18n"
 
     let { cardId, cardName, onclose }: { cardId: string; cardName: string; onclose: () => void } = $props()
 
     function newList() {
-        const name = prompt("新しいリスト名を入力してください（例：白 汎用）")?.trim() ?? ""
+        const name = prompt(tr`新しいリスト名を入力してください（例：白 汎用）`)?.trim() ?? ""
         if (name === "") return
         const id = createFavoriteList(name, cardId)
         // 作ったリストをそのまま追加先にして、次からは☆だけで入れられるようにする
@@ -19,22 +20,22 @@
 <!-- カードをどのリストに入れるか選ぶ。複数リストに入れられる -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={onclose}></div>
-<div class="win" role="dialog" aria-label="お気に入りリスト">
-    <div class="winhead"><b>「{cardName}」を入れるリスト</b><button type="button" class="deck-btn-normal ghost" aria-label="閉じる" onclick={onclose}>×</button></div>
+<div class="win" role="dialog" aria-label={tr`お気に入りリスト`}>
+    <div class="winhead"><b>{tr`「${cardName}」を入れるリスト`}</b><button type="button" class="deck-btn-normal ghost" aria-label={tr`閉じる`} onclick={onclose}>×</button></div>
     <div class="winbody">
         {#if favoriteLists.list.length === 0}
-            <p class="hint">リストがまだありません。「白 汎用」「紫 汎用」のように名前を付けて作れます</p>
+            <p class="hint">{tr`リストがまだありません。「白 汎用」「紫 汎用」のように名前を付けて作れます`}</p>
         {/if}
         {#each favoriteLists.list as list (list.id)}
             <button type="button" class="deck-btn-chip row" class:active={list.cards.includes(cardId)} class:on={list.cards.includes(cardId)} aria-pressed={list.cards.includes(cardId)} onclick={() => toggleInList(list.id, cardId)}>
                 <span class="mark">{list.cards.includes(cardId) ? "★" : "☆"}</span>
                 <span class="name">{list.name}</span>
-                <span class="n">{list.cards.length}枚</span>
+                <span class="n">{tr`${list.cards.length}枚`}</span>
             </button>
         {/each}
-        <button type="button" class="deck-btn-normal row new" onclick={newList}>＋ 新しいリストを作って入れる</button>
+        <button type="button" class="deck-btn-normal row new" onclick={newList}>{tr`＋ 新しいリストを作って入れる`}</button>
     </div>
-    <div class="winfoot"><button type="button" class="deck-btn-primary apply" onclick={onclose}>閉じる</button></div>
+    <div class="winfoot"><button type="button" class="deck-btn-primary apply" onclick={onclose}>{tr`閉じる`}</button></div>
 </div>
 
 <style>

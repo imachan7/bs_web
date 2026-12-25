@@ -1,6 +1,7 @@
 // プール一覧の「色→タイプ→コスト」並び順と、見出し（色×タイプ、多色は別枠）の生成
 import type { CardData, CardType } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
+import { tr, trText } from "../../../../shared/i18n"
 import { FAMILY_GROUPS } from "./families"
 
 // デッキ欄（DeckPane.svelte）と共用するカード種別の並び順
@@ -22,7 +23,7 @@ export function groupKeyOf(card: CardData): string {
 export function groupLabelOf(card: CardData): string {
     const colorKey = colorGroupOf(card)
     const colorLabel = COLOR_LABEL_MAP.get(colorKey) ?? "多色"
-    return `${colorLabel}・${CARD_TYPE_LABELS[card.type]}`
+    return tr`${trText(colorLabel)}・${trText(CARD_TYPE_LABELS[card.type])}`
 }
 
 export function compareByColorTypeCost(a: CardData, b: CardData): number {

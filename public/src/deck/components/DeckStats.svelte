@@ -2,6 +2,7 @@
     import type { Snippet } from "svelte"
     import type { CardType, Color } from "../../../../server/src/type"
     import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../../data/constants"
+    import { lang, tr, trText } from "../../../../shared/i18n"
     import type { DeckStats } from "../logic/deckStats"
 
     // children: コスト・色・タイプの下（系統トップ5の上）に差し込む種類別のカード一覧
@@ -23,18 +24,18 @@
     </div>
     <ul class="legend">
         {#each segs as s}
-            <li><i style:background={s.bg}></i>{s.label} {s.count}枚（{pct(s.count)}%）</li>
+            <li><i style:background={s.bg}></i>{tr`${s.label} ${s.count}枚（${pct(s.count)}%）`}</li>
         {/each}
     </ul>
 {/snippet}
 
 <div class="stats">
     <div class="chips">
-        <span class="chip">種類 <b>{stats.kinds}</b></span>
-        <span class="chip">平均コスト <b>{stats.avgCost.toFixed(1)}</b></span>
+        <span class="chip">{tr`種類`} <b>{stats.kinds}</b></span>
+        <span class="chip">{tr`平均コスト`} <b>{stats.avgCost.toFixed(1)}</b></span>
     </div>
 
-    <h4>コストカーブ</h4>
+    <h4>{tr`コストカーブ`}</h4>
     <div class="curve">
         {#each stats.byCost as n}
             <div class="col">
@@ -45,10 +46,10 @@
     <div class="labels">{#each stats.byCost as _, cost}<div>{cost}</div>{/each}</div>
 
     {#if stats.total > 0}
-        <h4>色の内訳</h4>
-        {@render bar(stats.byColor.map((c) => ({ label: c.colors.map((x) => COLOR_LABELS[x]).join("・"), count: c.count, bg: colorBg(c.colors) })))}
-        <h4>タイプ内訳</h4>
-        {@render bar(stats.byType.map((t) => ({ label: CARD_TYPE_LABELS[t.type], count: t.count, bg: TYPE_BG[t.type] })))}
+        <h4>{tr`色の内訳`}</h4>
+        {@render bar(stats.byColor.map((c) => ({ label: c.colors.map((x) => trText(COLOR_LABELS[x])).join(lang() === "en" ? " / " : "・"), count: c.count, bg: colorBg(c.colors) })))}
+        <h4>{tr`タイプ内訳`}</h4>
+        {@render bar(stats.byType.map((t) => ({ label: trText(CARD_TYPE_LABELS[t.type]), count: t.count, bg: TYPE_BG[t.type] })))}
     {/if}
 </div>
 
@@ -56,25 +57,25 @@
 
 <div class="stats">
     {#if stats.total > 0}
-        <h4>系統トップ5</h4>
+        <h4>{tr`系統トップ5`}</h4>
         <div class="chips">
-            {#each stats.families as f}<span class="chip">{f.name} <b>{f.count}</b></span>{/each}
+            {#each stats.families as f}<span class="chip">{trText(f.name)} <b>{f.count}</b></span>{/each}
         </div>
     {/if}
 
-    <button type="button" class="toggle" onclick={() => (detail = !detail)}>詳細（シンボル供給・軽減） {detail ? "△" : "▽"}</button>
+    <button type="button" class="toggle" onclick={() => (detail = !detail)}>{tr`詳細（シンボル供給・軽減）`} {detail ? "△" : "▽"}</button>
     {#if detail}
-        <h4>シンボル供給（軽減に使える色）</h4>
+        <h4>{tr`シンボル供給（軽減に使える色）`}</h4>
         <div class="syms">
-            {#each COLORS as c}{#if stats.symbols[c]}<span class="chip"><i style:background="var(--c-{c})"></i>{COLOR_LABELS[c]} {stats.symbols[c]}</span>{/if}{/each}
-            {#if stats.symbols.ultimate}<span class="chip"><i style:background="#888"></i>極 {stats.symbols.ultimate}</span>{/if}
+            {#each COLORS as c}{#if stats.symbols[c]}<span class="chip"><i style:background="var(--c-{c})"></i>{trText(COLOR_LABELS[c])} {stats.symbols[c]}</span>{/if}{/each}
+            {#if stats.symbols.ultimate}<span class="chip"><i style:background="#888"></i>{tr`極`} {stats.symbols.ultimate}</span>{/if}
             {#if COLORS.every((c) => !stats.symbols[c]) && !stats.symbols.ultimate}<span class="none">－</span>{/if}
         </div>
-        <h4>軽減シンボル</h4>
+        <h4>{tr`軽減シンボル`}</h4>
         <div class="syms">
-            {#each COLORS as c}{#if stats.reduction[c]}<span class="chip"><i style:background="var(--c-{c})"></i>{COLOR_LABELS[c]} {stats.reduction[c]}</span>{/if}{/each}
-            {#if stats.reduction.ultimate}<span class="chip"><i style:background="#888"></i>極 {stats.reduction.ultimate}</span>{/if}
-            {#if COLORS.every((c) => !stats.reduction[c]) && !stats.reduction.ultimate}<span class="none">軽減なし</span>{/if}
+            {#each COLORS as c}{#if stats.reduction[c]}<span class="chip"><i style:background="var(--c-{c})"></i>{trText(COLOR_LABELS[c])} {stats.reduction[c]}</span>{/if}{/each}
+            {#if stats.reduction.ultimate}<span class="chip"><i style:background="#888"></i>{tr`極`} {stats.reduction.ultimate}</span>{/if}
+            {#if COLORS.every((c) => !stats.reduction[c]) && !stats.reduction.ultimate}<span class="none">{tr`軽減なし`}</span>{/if}
         </div>
     {/if}
 </div>
