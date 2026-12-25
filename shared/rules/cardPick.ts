@@ -69,6 +69,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             if (!asSpirit && !asMagic) return false
         }
     }
+    if (pick.nexusKind !== undefined && (c.type !== "nexus" || c.nexusKind !== pick.nexusKind)) return false
     if (pick.family !== undefined || pick.familyAll !== undefined || pick.familyExclude !== undefined) {
         const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
         if (pick.family !== undefined) {

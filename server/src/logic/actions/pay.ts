@@ -135,7 +135,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "chooseActionMode",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "chooseActionMode", "returnLastUsedMagicToHand",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -333,6 +333,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     accelRepeatAfter: () => true,
     // addOpenedToHand：オープンされたカードの任意手札回収の内部専用（revealAction.ts）
     addOpenedToHand: () => true,
+    // offerTrashToHand：トラッシュに置かれたカードの任意手札回収の内部専用（zones/mill.ts）
+    offerTrashToHand: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
@@ -449,7 +451,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
-        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs")) return true
+        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
         const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
         if (filter.kinds === undefined) {

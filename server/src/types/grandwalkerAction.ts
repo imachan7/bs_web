@@ -12,6 +12,8 @@ export interface GrandwalkerPick {
     minCores?: number
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
     level?: number
+    eventTarget?: true // fieldEvent の対象になった創界神ネクサス（bindEventTargets が instanceIn へ結ぶ。未結合のまま読まれたら不一致）
+    instanceIn?: Runtime<string[]> // 内部専用（bindEventTargets が eventTarget から結ぶ）
 }
 
 export type GrandwalkerCoreFrom = "void" | "ownTrash" | "ownLife" | "self"

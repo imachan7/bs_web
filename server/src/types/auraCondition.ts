@@ -3,7 +3,7 @@ import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
 import type { GrandwalkerPick } from "./grandwalkerAction";
 import type { SoulCoreZoneCond } from "./soulCoreCond";
-import { Color, FamilyFilter, ResolvedTargetFilter, SelfRelativeBpFilter } from "../type";
+import { Color, FamilyFilter, ResolvedTargetFilter, SelfRelativeBpFilter, SymbolMark } from "../type";
 
 // 常時BP修正（オーラ）の発動条件。満たすときのみ amount を適用する。
 export type AuraCondition =
@@ -49,7 +49,7 @@ export type AuraCondition =
     | { opponentSpiritMatches: TargetFilter } // 持ち主から見た相手のスピリットのうち絞り込みに合うものが1体以上いる間（ownSpiritMatches の相手側。X13-16）
     | { ownSpiritMatches: TargetFilter } // 自分のスピリットのうち絞り込みに合うものが1体以上いる間（発生源自身も数える。excludeSelf は効かない。26RBS03-062「効果の記述を持たない自分の青のスピリットがいるなら」）
     | { selfSpiritCores: { atLeast?: number; atMost?: number } } // 発生源のスピリット（合体中のブレイヴはホスト）の上のコア数が範囲内の間（BS17-057「このスピリットのコアが2個の間」）
-    | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色シンボルの合計がcount個以上（スピリット/ネクサス両方。countSymbols と同じ数え方。26RSD04-002「自分の白シンボルが3つ以上あるなら」）
+    | { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } // 自分のフィールドの指定色・神シンボルの合計がcount個以上（スピリット/ネクサス/創界神。countSymbols と同じ数え方。26RSD04-002・Q600）
     | { ownSymbolColorsAtLeast: number } // 自分のフィールドのシンボルから作れる異なる色の最大数がこれ以上（1シンボル1色・究極シンボル除外。ownSymbolColorCount。【六天連鎖】等。Q16787〜Q16789）
     | { ownTrashAllColor: Color } // 自分のトラッシュのカードすべてがこの色を持つ間（多色は色のどれかが一致すれば可。**0枚は不成立**＝ownTrashOnlyColor と逆。26RBS02-X06「トラッシュのカードすべてが紫なら」）
     | { ownEffectVanishedOpponentSpirit: true } // このターンに自分の効果で相手のスピリットが消滅（破壊ではない。コア0で場を離れた）していた間（oppSpiritRemovedByEffectThisTurn の "vanish"。26RSD02-X02）
@@ -69,3 +69,4 @@ export type AuraCondition =
     | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たす間
     | { combinedWithSymbollessBrave: true } // 発生源自身がシンボルを持たないブレイヴと合体している間（BS36 F1）
     | { selfMatches: ResolvedTargetFilter } // 発生源自身（合体しているブレイヴの効果なら合体先のスピリット）がフィルタを満たす間（F-W14。SD39-010-2・SD39-011-3）
+    | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } // 指定陣営のフィールドに指定キーワードを持つスピリットがいる間（「《煌臨》を持つスピリットがいる間」＝both、「自分の〜」＝own）

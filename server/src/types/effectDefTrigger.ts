@@ -5,6 +5,7 @@ import type { SummonedFrom } from "./cardInstance"
 import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
 import type { GrandwalkerPick } from "./grandwalkerAction"
+import type { DeckEffectSourceFilter } from "./deckSourceFilter"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { DateRange } from "../../../shared/rules/dateRange"
 
@@ -651,6 +652,8 @@ export type EffectDefTrigger =
           soulCorePlacedTo?: "instance" | "reserve" | "trash" // soulCorePlaced 限定。[ソウルコア]の置き先（instance＝スピリット・ネクサスの上。種別は subjectFilter.kinds で絞る）
           soulCorePlacedBy?: "awaken" | "effect" | "manual" // soulCorePlaced 限定。原因（【覚醒】／効果／操作（手動のコア移動・交換））。支払いでは出来事を出さない。効果の持ち主・種別は causedByOwnEffect・causedByOpponent で絞る
           eventSourceAsTarget?: true // coresGainedFromVoid・opponentDeckMilled 限定。アクションの対象を「その効果を発揮した発生源の個体」（eventInfo.sourceInstanceId）にする。場にいなければ対象なしで不発（BS18-001・BS31-X06-2）
+          alsoOracle?: true // coresGainedFromVoid：《神託》でも発火
+          nexusKind?: "grandwalker" // ownNexusDeployed：創界神のみ
           byOpponentSpiritEffectOnly?: true // ownSpiritDestroyed 限定。DestroyContext.sourceType=="spirit" かつ sourcePid が持ち主と異なるとき
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
           keywordActivatedFilter?: Keyword | Keyword[] // ownKeywordActivated／ownKeywordResolved／beforeKeywordPay 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku／hogeki／shinka／choshinka）と突合する（#1567。配列はOR。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
@@ -854,6 +857,20 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "onMilledFromDeck" // 発生源絞り込み版（《神託》含む。BS44-086/088/092）
+          levels: null
+          by: "source"
+          source: DeckEffectSourceFilter
+          alsoOracle: boolean
+          optional: true
+          then: "returnThisToHand"
+          thenIfAddedFromTrash?: EffectAction
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
+      }
+    | {
+          id: string
           kind: "magicBeforeOpponentMill" // 手札にあるこのマジックは、相手の「デッキ破棄効果」が発揮するとき、その効果発揮前にコストを支払ってフラッシュ効果を使用できる（BS41-092 アフターイメージ）
           levels: null
       }
@@ -933,6 +950,13 @@ export type EffectDefTrigger =
             }
           | {
                 by: "anyDeckOpen" // お互いのどの効果でデッキからオープンされたときでも（F-SD2。SD40-004-1・SD40-X03-1。Q16887・Q16906。dest:"placeNexus"＝ネクサスをコストを支払わずに配置できる。BS43-083-1）
+                timing: "immediate"
+                dest: "hand" | "placeNexus"
+                optional: true
+            }
+          | {
+                by: "sourceDeckOpen" // 発生源絞り込みオープン（BS44-077/086/088/092）
+                source: DeckEffectSourceFilter
                 timing: "immediate"
                 dest: "hand" | "placeNexus"
                 optional: true

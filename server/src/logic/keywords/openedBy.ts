@@ -18,6 +18,7 @@ import { checkNexusDeplete } from "../nexusVanish"
 import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
+import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
 
 export type OpenedByEntry = Extract<EffectDef, { kind: "openedBy" }>
 export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
@@ -296,12 +297,24 @@ export type AnyDeckOpenItem = AddOpenedToHandAction["items"][number]
 // 「コストを支払わずに配置できる」任意効果（BS43-083）の判定・確認・移動を1か所にまとめた共通関数。
 // revealOpen / openBothCompareCost / openBothSummon はここを呼ぶだけ。
 // 手札を増やせない／配置できない間は聞かずにオープンされたまま残し、元の効果の続きへ進む。
+export function deckOpenSourceFromCtx(ctx: ActionCtx): DeckEffectSourceInfo {
+    const { owner, self, srcColors, srcType, srcExtraTypes, sourceCardId } = ctx
+    return {
+        actorPid: owner,
+        instance: self,
+        ...(sourceCardId !== undefined ? { cardId: sourceCardId } : self !== null ? { cardId: self.cardId } : {}),
+        ...(srcColors !== undefined ? { colors: srcColors } : {}),
+        ...(srcType !== undefined ? { type: srcType } : {}),
+        ...(srcExtraTypes !== undefined ? { extraTypes: srcExtraTypes } : {}),
+    }
+}
+
 export function offerAnyDeckOpenToHand(
     ctx: ActionCtx,
     opened: { pid: PlayerId; cardId: string }[],
     after?: AddOpenedToHandAction["after"],
 ): { suspended: boolean; added: { pid: PlayerId; cardId: string }[] } {
-    const items = anyDeckOpenItems(ctx.state, opened)
+    const items = anyDeckOpenItems(ctx.state, opened, deckOpenSourceFromCtx(ctx))
     if (items.length === 0) return { suspended: false, added: [] }
     return stepAnyDeckOpenToHand(ctx, { type: "addOpenedToHand", items, cursor: 0, ...(after !== undefined ? { after } : {}) })
 }
@@ -316,12 +329,21 @@ function anyDeckOpenDestAvailable(state: GameState, item: AnyDeckOpenItem): bool
 
 // オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
 // （絞らずに渡すと、オープンしたカードが全部手札に入る）
-export function anyDeckOpenItems(state: GameState, opened: { pid: PlayerId; cardId: string }[]): AnyDeckOpenItem[] {
+export function anyDeckOpenItems(
+    state: GameState,
+    opened: { pid: PlayerId; cardId: string }[],
+    source?: DeckEffectSourceInfo,
+): AnyDeckOpenItem[] {
     const items: AnyDeckOpenItem[] = []
     for (const item of opened) {
-        const entry = openedByAnyDeckOpenEntries(item.cardId)[0]
+        const entry = getCard(item.cardId).effects.find(
+            (e): e is Extract<OpenedByEntry, { by: "anyDeckOpen" | "sourceDeckOpen" }> =>
+                e.kind === "openedBy" &&
+                (("by" in e && e.by === "anyDeckOpen") ||
+                    ("by" in e && e.by === "sourceDeckOpen" && matchesDeckEffectSource(state, item.pid, e.source, source))),
+        )
         if (entry === undefined) continue
-        const withDest: AnyDeckOpenItem = { ...item, dest: entry.dest }
+        const withDest: AnyDeckOpenItem = { ...item, dest: entry.dest, effectId: entry.id }
         if (anyDeckOpenDestAvailable(state, withDest)) items.push(withDest)
     }
     return items
@@ -341,7 +363,10 @@ export function stepAnyDeckOpenToHand(
             log(state, `${getCard(item.cardId).name}：${item.dest === "hand" ? "手札を増やせない" : "配置できない"}ため、オープンされたまま残った。`)
             return false
         }
-        const entry = openedByAnyDeckOpenEntries(item.cardId)[0]
+        const entry =
+            item.effectId !== undefined
+                ? getCard(item.cardId).effects.find((e) => e.kind === "openedBy" && e.id === item.effectId)
+                : openedByAnyDeckOpenEntries(item.cardId)[0]
         if (entry !== undefined) noteCoverage(entry, "openedBy")
         if (item.dest === "placeNexus") {
             // 配置の手順（置くコアの選択・配置時誘発）は revealApplyOne の placeNexus に任せる。
@@ -417,6 +442,9 @@ export function stepAnyDeckOpenToHand(
                 "option",
                 item.dest === "hand" ? ["手札に加える", "手札に加えない"] : ["配置する", "配置しない"],
                 item.pid,
+                undefined,
+                // 聞いているのはこのカード自身の効果。続き（after）はオープンした側の効果なので、そのときは発生源を変えない
+                action.after === undefined ? { sourceCardId: item.cardId } : undefined,
             )
             return { suspended: true, added }
         }
