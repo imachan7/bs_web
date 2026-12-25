@@ -114,7 +114,7 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     if (self === null || !state.players[owner].field.grandwalkers.includes(self) || !canReceive(state, owner, self, action.kind)) return
     const name = getCard(self.cardId).name
     if (state.interactiveTargets && state.players[owner].oracleMode === "ask" && action.confirmed !== true) {
-        requestActivationConfirm(state, owner, `${name}《神託》：コアを置きますか？`, { ...action, confirmed: true }, self)
+        requestActivationConfirm(state, owner, `${name}《神託》：コアを置きますか？`, { ...action, confirmed: true }, self, undefined, undefined, "置く")
         return
     }
     const once = onceKey(state, oracleOf(self), action.kind)
@@ -129,7 +129,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     const name = getCard(self.cardId).name
     const count = Math.min(DEPLOY_CARDS, player.deck.length)
     if (state.interactiveTargets && action.confirmed !== true) {
-        requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self)
+        requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self, undefined, undefined, "置く")
         return
     }
     // デッキの破棄ではないので millDeck を通さない（Q614）

@@ -1206,15 +1206,15 @@ export function render(view: GameView, ui: UiState): void {
         show("choice-options", true)
     } else if (ui.abilitySelect) {
         // 起動能力が複数ある個体：発生源ごとに1ボタン（#772）
-        const host = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
+        const host = [...battlers(view.players[view.you]), ...nexusInstances(view.players[view.you])].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
         if (host) {
-            for (const ability of activatableAbilities(view, view.you, host)) {
+            for (const [ability, sameSource] of activatableAbilities(view, view.you, host).map((a, _, all) => [a, all.filter((b) => b.instanceId === a.instanceId).length] as const)) {
                 const sourceId = ability.instanceId ?? host.instanceId
                 const source = [...battlers(view.players[view.you]), ...view.players[view.you].field.combinedBraves].find((s) => s.instanceId === sourceId)
                 const b = document.createElement("button")
                 b.dataset.abilityPick = sourceId
                 b.dataset.effect = ability.effectId
-                b.textContent = `${master(source?.cardId ?? host.cardId).name}の効果`
+                b.textContent = `${master(source?.cardId ?? host.cardId).name}の効果${sameSource > 1 ? `（${ability.costLabel}）` : ""}`
                 b.title = ability.costLabel
                 choiceOptionsEl.appendChild(b)
             }

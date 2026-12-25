@@ -12,6 +12,8 @@ import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
 import { activeDesignatedBlockerIds } from "./infoPanels"
+import { coreLockedNote, nexusRow, skillButtons } from "./grandwalkerCard"
+import { nexusKindRules } from "../../../shared/rules/grandwalker"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
 // 隠しが #game の中でしか効かず、消滅・破壊の演出でカードを写したときにボタンまで写っていた（2026-11-25 ユーザー指摘）。
@@ -463,7 +465,7 @@ export function renderField(
         nextSpirits.push(fieldCardEl(view, ui, inst, isMine, pid))
     }
     const nextNexuses = [
-        ...player.field.nexuses.map((inst) => fieldCardEl(view, ui, inst, isMine, pid, true)),
+        ...nexusRow(player.field).map((inst) => fieldCardEl(view, ui, inst, isMine, pid, true)),
         // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
         // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
         ...(player.field.magics ?? []).map((inst) =>
@@ -611,6 +613,7 @@ export function fieldCardEl(
 
     const el = document.createElement("div")
     el.className = m.type === "ultimate" ? "card ultimate" : "card"
+    if (m.nexusKind === "grandwalker") el.classList.add("grandwalker")
     el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
     el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
     // 縁は**今の色**（合体したブレイヴ・付与された色を含む）。多色はカードの周りを等分に塗り分ける
@@ -929,7 +932,11 @@ export function fieldCardEl(
 
     const symbolsDiv = document.createElement("div")
     symbolsDiv.className = "symbols"
-    const symbols = instanceSymbolUnits(inst)
+    // 神シンボルは色ではないので instanceSymbolUnits に出ない。「◯色としても扱う」ときは、神とその色のどちらか1つとして数える1つの丸にする。
+    // shortcut: 神と色のシンボルを両方印刷したカードは無い前提。出たら、シンボルごとに神かどうかを instanceSymbolUnits から受け取る
+    const godMarks = inst.colorless || effectiveColorOverride(inst) !== undefined ? 0 : m.symbol.filter((s) => s === "god").length
+    const colorUnits: SymbolFace[][] = instanceSymbolUnits(inst).map(displayOrder)
+    const symbols = godMarks === 0 ? colorUnits : colorUnits.length > 0 ? colorUnits.map((u): SymbolFace[] => ["god", ...u]) : Array.from({ length: godMarks }, (): SymbolFace[] => ["god"])
     // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる（置き換え中は色シンボルとして出るので 0）
     const ultimateMarks = inst.colorless || effectiveColorOverride(inst) !== undefined ? 0 : m.symbol.filter((s) => s === "ultimate").length
     const totalSymbols = ultimateMarks + symbols.length
@@ -939,7 +946,7 @@ export function fieldCardEl(
         // シンボルが5つ以上は「シンボル×数」にまとめてカードの幅に収める（#985）
         el.classList.add("has-compact-symbols")
         symbolsDiv.classList.add("symbols-compact")
-        const symColors = displayOrder([...new Set(symbols.flat())])
+        const symColors = godMarks === 0 ? displayOrder(instanceSymbolUnits(inst).flat()) : [...new Set(symbols.flat())]
         if (symColors.length > 0) {
             symbolsDiv.appendChild(symbolIcon(symColors))
         } else {
@@ -972,7 +979,7 @@ export function fieldCardEl(
             symbolsDiv.style.color = "var(--text-muted)"
             symbolsDiv.style.fontSize = "10px"
         }
-        symbols.forEach((colors) => symbolsDiv.appendChild(symbolIcon(displayOrder(colors))))
+        symbols.forEach((colors) => symbolsDiv.appendChild(symbolIcon(colors)))
     }
     el.appendChild(symbolsDiv)
 
@@ -1082,6 +1089,13 @@ export function fieldCardEl(
         return el
     }
 
+    if (!nexusKindRules(inst.cardId).coresMovable) {
+        if (!isMine) return el
+        const note = coreLockedNote(view, ui.paying !== null)
+        if (note !== null) el.dataset.coreNote = note
+        if (ui.paying === null) for (const btn of skillButtons(view, inst, mobile.matches)) offer(el, btn, (b) => cardActions(el).appendChild(b))
+        return el
+    }
     if (isNexus) {
         // コア取り除き spread：ここから取った数（＋ドックでためた予定）を残りの数で出す（#927）。
         // スピリットと同じ見た目（→残り）で、リザーブ／トラッシュの印とそろえる（#928 方針変更）。
@@ -1425,15 +1439,16 @@ function frameGradient(colors: readonly string[]): string {
 
 // シンボル1つ。どれか1色として数えられるシンボル（「◯色としても扱う」）は、1つの丸を中心から角度で等分して描く。
 // 右上（-45°）から時計回りに切るので、2色は右上→左下の斜めの線で半分になる
-function symbolIcon(colors: Color[]): HTMLElement {
+type SymbolFace = Color | "god"
+function symbolIcon(colors: SymbolFace[]): HTMLElement {
     const sym = document.createElement("span")
     if (colors.length === 1) {
         sym.className = `sym-icon bg-${colors[0]}`
-        sym.dataset.colorLabel = COLOR_SYMBOLS[colors[0]!] || ""
+        sym.dataset.colorLabel = colors[0] === "god" ? "" : COLOR_SYMBOLS[colors[0]!] || ""
         return sym
     }
     sym.className = `sym-icon sym-either${colors.length === 2 ? " two" : ""}`
-    sym.title = `${colors.map((c) => COLOR_LABELS[c]).join("または")}のシンボル1つとして数える`
+    sym.title = `${colors.map((c) => (c === "god" ? "神" : COLOR_LABELS[c])).join("または")}のシンボル1つとして数える`
     const sweep = 360 / colors.length
     colors.forEach((c, i) => {
         const part = document.createElement("span")

@@ -303,6 +303,8 @@ export function requestActivationConfirm(
     revertTriggered?: { instanceId: string; effectId: string },
     // 承認後の解決に渡す対象と発生源（確認を挟むと失われるため。BS13-053 モクバオー）
     carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined },
+    // 断るボタンの文字は、画面がこの動詞の打ち消しにする（declineLabel.ts）
+    accept = "発動する",
 ): void {
     // 発生源が分からない呼び出し（マジック・バースト）は名前を出せないので従来どおり確認する
     if (self && skipUnpayablePay(state, pid, self, revertTriggered ? { ...action, onceRevert: revertTriggered } as EffectAction : action, getCard(self.cardId).name)) return
@@ -311,7 +313,7 @@ export function requestActivationConfirm(
         kind: "option",
         prompt,
         candidates: [],
-        options: ["発動する"],
+        options: [accept],
         optional: true,
         confirm: true,
         action: markPays(action, { confirmed: true, ...(revertTriggered ? { onceRevert: revertTriggered } : {}) }),

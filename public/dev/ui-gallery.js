@@ -6498,6 +6498,132 @@ const SCENES = [
       c.notes.push("1枚を手札に、残り1枚をデッキの下へ置くところまで進む OK")
     },
   },
+  // 創界神ネクサス（docs/design/GRANDWALKER.md §7）
+  {
+    id: "gwMixed", name: "60a 創界神ネクサス1枚＋ネクサス2枚（自分・相手とも）",
+    board: () => {
+      const side = () => ({ spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 1 }, { cardId: "BS07-065", cores: 0 }], grandwalkers: [{ cardId: "BS44-X07", cores: 3 }] })
+      return { me: base({ reserve: 4, field: side() }), opp: base({ field: side() }) }
+    },
+    run: async () => {},
+  },
+  {
+    id: "gwThree", name: "60b 創界神ネクサス3枚（コア 0・4・10）",
+    board: () => ({
+      me: base({ reserve: 4, field: { spirits: spirits(3), nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 0 }, { cardId: "BS44-X08", cores: 4 }, { cardId: "BS44-XX02", cores: 10 }] } }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [], grandwalkers: [{ cardId: "BS44-X09", cores: 5 }] } }),
+    }),
+    run: async () => {},
+  },
+  {
+    id: "gwSkillTwo", name: "60c 【神技】が2つある創界神ネクサス（オシリス・コア4個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS44-X08", cores: 4 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 3 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="BS44-X08"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const buttons = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].filter((b) => vis(b) && b.textContent.includes("神技"))
+      if (buttons.length !== 2) throw new Error(`【神技】のボタンが2つでない: ${buttons.map((b) => b.textContent.trim()).join("｜")}`)
+      c.notes.push(`ボタン：${buttons.map((b) => b.textContent.trim()).join("｜")}`)
+    },
+  },
+  {
+    id: "gwSkillUse", name: "60c2 【神技：2】を使ってコアを取り除く（オシリス）", phase: "attack",
+    board: () => sceneOf("gwSkillTwo").board(),
+    run: async (c) => {
+      await sceneOf("gwSkillTwo").run(c)
+      const card = '#my-nexuses .card[data-card-id="BS44-X08"]'
+      const two = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((b) => vis(b) && b.textContent.includes("神技：2"))
+      two.click()
+      await sleep(900)
+      await pressOpt(c.A, "発動する", 700)
+      const foe = "#opp-spirits .card.targetable"
+      if (c.A.querySelector(foe)) await clickSel(c.A, foe, 900)
+      await pressOpt(c.A, "決定", 900)
+      await sleep(600)
+      const text = c.A.querySelector(card)?.textContent || ""
+      if (!/2/.test(text)) throw new Error(`コアが2個に減っていない: ${text}`)
+      c.notes.push("神技：2 → 相手のコアを取り除くまで進む OK")
+    },
+  },
+  {
+    id: "gwSkillShort", name: "60d コアが足りない【神技】（アポローン・コア1個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 1 }] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="BS44-X07"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const b = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((x) => vis(x) && x.textContent.includes("神技"))
+      if (!b || !b.disabled || !b.textContent.includes("あと")) throw new Error(`足りない【神技】が、押せない形で出ていない: ${b?.textContent}`)
+    },
+  },
+  {
+    id: "gwOracle", name: "60e 《神託》でコアが増えた直後",
+    board: () => ({
+      me: base({ reserve: 8, hand: ["BS43-002", GRIP], field: { spirits: spirits(1), nexuses: [], grandwalkers: [{ cardId: "BS44-XX02", cores: 2 }] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS43-002")
+      if (!hand) throw new Error("召喚するカードが手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-spirits .card[data-card-id="BS43-002"]'); i++) if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS43-002"]', 4000)
+      if (!/3/.test(c.A.querySelector('#my-nexuses .card[data-card-id="BS44-XX02"]')?.textContent || "")) throw new Error("《神託》でコアが増えていない")
+    },
+  },
+  {
+    id: "gwOracleAsk", name: "60f 《神託》を毎回聞く設定で召喚したとき",
+    board: () => sceneOf("gwOracle").board(),
+    run: async (c) => {
+      const mode = c.A.querySelector("#btn-oracle-mode")
+      if (!mode || mode.classList.contains("hidden")) throw new Error("「神託：自動」のボタンが出ていない")
+      mode.click(); await sleep(400)
+      if (!mode.textContent.includes("毎回聞く")) throw new Error(`切り替わっていない: ${mode.textContent}`)
+      try {
+        const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS43-002")
+        hand.click(); await sleep(500)
+        if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+        for (let i = 0; i < 4 && !c.A.querySelector('#my-spirits .card[data-card-id="BS43-002"]'); i++) if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+        await find(c.A, "置く", "#choice-options button", 4000)
+        await find(c.A, "置かない", "button")
+      } finally {
+        mode.click() // 次の場面に設定を残さない
+      }
+    },
+  },
+  {
+    id: "gwDeploy", name: "60g 配置して、デッキの上から3枚を置くか聞かれているところ",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS44-X07", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-X07")
+      hand.click(); await sleep(500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]'); i++) if (!(await pressOpt(c.A, "配置", 600))) await pressOpt(c.A, "決定", 500)
+      await find(c.A, "置く", "#choice-options button", 4000)
+      await find(c.A, "置かない", "button")
+    },
+  },
+  {
+    id: "gwCoreLocked", name: "60h 創界神ネクサスを押したとき（コアは動かせない）",
+    board: () => sceneOf("gwMixed").board(),
+    run: async (c) => {
+      await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X07"]', 500)
+      const said = (c.A.querySelector("#card-dock")?.textContent || "") + (c.A.querySelector("#toast")?.textContent || "")
+      if (!said.includes("コア")) throw new Error("コアを動かせない理由が出ていない")
+    },
+  },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
   {
     id: "negatarosSwap", name: "56a 合体時アタック時に手札/トラッシュから入れ替えを選ぶ CB04-057 ネガタロス", phase: "attack",

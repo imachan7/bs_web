@@ -1,6 +1,6 @@
 // 起動能力の発動条件（ActivatedCondition 全14軸）の判定（#1529 PR3）。
 // サーバーの受理（RuleValidator.validateActivateAbility）とクライアントのボタン表示
-// （activation.ts の activatableAbilityOf）が同じこの関数を呼ぶ。以前はクライアントが
+// （activation.ts の activatableAbilitiesOf）が同じこの関数を呼ぶ。以前はクライアントが
 // 5軸だけの部分判定を持ち、残り7軸は素通りだった（ボタンが出てサーバーに拒否される形）。
 // 理由の文言はサーバーがそのまま返し、クライアントは null かどうかだけを見る。
 // 材料はすべて Board（公開情報）で足りる（keishoExcludedCardIds は #1529 PR2 で追加済み）。
