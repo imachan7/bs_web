@@ -603,8 +603,8 @@ export function collectSummonTriggerItems(
         // 召喚された個体はバースト判定の引数（info）で運び、state の一時欄に置かない（原則3）
         const effectActorPid = state.currentEffectSource?.pid ?? pid
         const summonedByEffectId = state.currentEffectSource?.effectId
-        // 相手の効果でスピリットが召喚されたとき、手札の無償使用マジック（BS43-090-1）も『召喚時』と同じ列に並ぶ（Q25554）
-        if (getCard(inst.cardId).type === "spirit" && inst.summonedBy !== "soku" && inst.summonedBy !== "soulSoku") {
+        // 相手の効果でスピリットが召喚されたとき、手札の無償使用マジック（BS43-090-1）も『召喚時』と同じ列に並ぶ（Q25554）。【神速】も「効果で召喚」（Q270）
+        if (getCard(inst.cardId).type === "spirit") {
             items.push(...opponentEffectSpiritSummonedHandMagicItems(state, opponentOf(effectActorPid)))
         }
         checks.push({

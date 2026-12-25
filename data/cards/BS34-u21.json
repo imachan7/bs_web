@@ -163,7 +163,7 @@
        "type": "destroy",
        "count": 1,
        "all": true,
-       "side": "both",
+       "anySide": true,
        "filter": {
         "familyExclude": [
          "主君",
