@@ -607,6 +607,10 @@ export function collectSummonTriggerItems(
         if (getCard(inst.cardId).type === "spirit") {
             items.push(...opponentEffectSpiritSummonedHandMagicItems(state, opponentOf(effectActorPid)))
         }
+        // フィールドの「相手のスピリットが相手の効果で召喚されたとき」（CB04-031-1）。合体した状態で出たブレイヴはスピリットの召喚ではない
+        if (stillOnField()) {
+            fireFieldEventTriggers(state, opponentOf(effectActorPid), "opponentEffectSummoned", { pid, inst }, instColors(inst), undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+        }
         checks.push({
             pid: opponentOf(effectActorPid),
             event: "opponentEffectSummoned",

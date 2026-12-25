@@ -136,6 +136,7 @@ export type EffectDefTrigger =
           kind: "burst" // 発生源は場でなくバーストエリア（docs/design/BURST.md）
           // effectSources には入れない＝継続効果（aura/constraint 等）の発生源にはならない
           event: BurstEvent // バースト条件として書ける出来事だけ（fieldEvent.ts の BURST_EVENTS。#1261）
+          immediateOn?: { event: "ownSpiritAttacked"; subjectFilter: ResolvedTargetFilter } // セット中、この出来事の直後にバースト条件を無視して「ただちに」発動できる。出来事で誘発した効果の列より先に解決する（Q13128・Q13129。CB04-055）
           sBurst?: true // Sバースト（BS32）。通常条件でも発動でき、起導では条件無視で発動できる（Q450）。hasSBurst の絞り込みが読む
           summonSourceTypes?: CardType[] // opponentSummonEffectResolved 限定：発揮した『召喚時』効果の発生源の種別（F26。省略時はスピリット／ブレイヴ。BS32-070 はスピリット／アルティメット）
           subjectSide?: "own" | "opponent" // fieldEvent の同名軸と同じ意味
@@ -751,6 +752,14 @@ export type EffectDefTrigger =
           levels: null
           event: "ownSpiritAttacked"
           attackerFilter: ResolvedTargetFilter
+          mode: KourinMode
+      }
+    | {
+          id: string
+          kind: "kourinFromHandOnEvent" // 絞り込みに合う自分のスピリットが相手のライフを減らしたとき（アタック・効果の両方）、そのスピリットだけに《煌臨》で重ねられる。煌臨条件と[ソウルコア]は要る（Q13036）
+          levels: null
+          event: "ownSpiritReducedLife"
+          subjectFilter: ResolvedTargetFilter
           mode: KourinMode
       }
     | {

@@ -893,6 +893,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `placeDenial`（fn）：ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
 - `summonConditionIgnoreExhaustSources`（fn）：発生源を疲労させることで召喚条件を無視できる発生源（SD36-005）。条件を満たしている・条件が無いときは空
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
+- `printedSummonConditionMet`（fn）：召喚条件を無視する効果を見ない、印刷された条件だけの判定（【召喚/煌臨条件】の《煌臨》側も使う）
 - `summonConditionIgnoreNeedsSoulCore`（fn）：通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
 - `summonDenial`（fn）
 - `SummonZone`（型）
@@ -1659,6 +1660,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `collectAttackTriggers`（fn）：アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 - `resolveAttackDeclared`（fn）
+- `resolveAttackTriggers`（fn）：アタック宣言の列を解決する。ただちに発動したバーストの解決でアタックしたスピリットがいなくなっていたら何もしない
 
 ## server/src/logic/attackDiscardToll.ts
 
@@ -1784,6 +1786,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `maybeAskBattleContinue`（fn）：同じホストから残したブレイヴのうちバトルの役割を引き継げるものが2つ以上あり、
 - `applyBraveKeep`（fn）：「残す」が選ばれた（doResolveChoice から呼ぶ）。支払いは召喚と同じ payCost に通す
 - `declineBraveKeep`（fn）：「残さない」が選ばれた（doResolveChoice から呼ぶ）。合体元と同じ領域へ
+- `applyBraveToTegamoto`（fn）：「手元に置く」が選ばれた（braveLeaveReplace）
+- `BRAVE_TO_TEGAMOTO`（const）
 - `pickBraveKeepOrder`（fn）：「これから決める」ブレイヴが選ばれた（doResolveChoice から呼ぶ）。その項目を先頭へ移す
 - `swapImajinSlots`（fn）：メインステップの異魔神ブレイヴ左右入れ替え（Q576）。スピリット状態にせず slot だけを切り替える
 
@@ -1802,6 +1806,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/braveFreeSummon.ts
 
 - `tryBraveFreeSummon`（fn）：undefined＝この経路には乗らない（通常の召喚へ進む）。null／文字列＝この経路で処理した結果（文字列は拒否理由）
+
+## server/src/logic/braveLeaveReplace.ts
+
+- `braveMayGoToTegamoto`（fn）
 
 ## server/src/logic/braveTargetGate.ts
 
@@ -2078,6 +2086,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveHandKourinHandler`（const）
 - `ownAccelResolvedHandKourinItems`（fn）：自分の【アクセル】の効果発揮後、手札の「自分のスピリットに《煌臨》で重ねられる」すべて（BS43-019-2）。
 - `ownSpiritAttackedHandKourinItems`（fn）：絞り込みに合う自分のスピリットがアタックしたとき、手札の「そのスピリットに《煌臨》で重ねられる」すべて（BS43-033-2）。
+- `fireOwnSpiritReducedLife`（fn）：自分のスピリットが相手のライフを減らしたとき。アタック・効果のどの経路もここを通す（場の誘発と手札の《煌臨》を同じ列に並べる）
 - `opponentEndStepHandKourinItems`（fn）：『相手のエンドステップ』に手札から《煌臨》で重ねられるすべて（BSC30-X03-2）。
 - `ownSpiritAttackedHandFreeSummonItems`（fn）：指定名の自分のスピリットがアタックしたとき、手札/手元の「コストを支払わずに召喚できる」すべて（BS43-RVX05-1）。
 - `opponentEffectSpiritSummonedHandMagicItems`（fn）：相手の効果でスピリットが召喚されたとき、手札の「コストを支払わずに使用できる」マジックすべて（BS43-090-1）。
@@ -2211,18 +2220,20 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activateBurstCard`（fn）：オープンしたバーストのカードを、バーストとして発動させる（reveal の dest:"activateBurst"。BS16-X01）。
 - `burstConditionMet`（fn）：kind:"burst" の condition 判定（docs/design/BURST.md）。未指定なら常に満たす
 
+## server/src/logic/keywords/burstImmediate.ts
+
+- `offerImmediateBurst`（fn）
+
 ## server/src/logic/keywords/burstMagicEffect.ts
 
 - `announceBurstMagicEffect`（fn）
 
 ## server/src/logic/keywords/change.ts
 
-- `ChangeUseFrom`（型）
-- `ChangeUseAs`（型）
-- `ChangeUsePay`（型）
 - `ChangeUseMode`（型）
 - `ChangeUseInput`（型）
 - `runChangeUse`（fn）
+- `changeFreeCandidates`（fn）：コストを支払わずに使用できる【チェンジ】の位置（手札またはオープンしたカードの中）
 
 ## server/src/logic/keywords/chimei.ts
 
@@ -2455,6 +2466,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/leaveCause.ts
 
 - `leaveCauseOf`（fn）
+- `leftByOpponent`（fn）：「相手によってフィールドを離れる」＝相手の効果・バトルのBP比べ・相手による消滅。自分の効果で離れた場合は含まない
 - `leaveCauseOn`（fn）
 - `causeBattlerId`（fn）
 - `bindCauseMagic`（fn）：発揮し直すマジックを action に入れる（選択待ち・再開を挟んでも一緒に運ばれる）
@@ -3139,6 +3151,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `whenSummonedApplies`（fn）
 - `queueWhenSummoned`（fn）
 
+## server/src/logic/zoneCardCount.ts
+
+- `ZoneCardCounter`（型）
+- `countZoneCards`（fn）
+
 ## server/src/logic/zones/deckFaceUp.ts
 
 - `isDeckIndexFaceUp`（fn）
@@ -3340,6 +3357,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectActionBorrowed.ts
 
 - `BorrowedEffectAction`（型）
+
+## server/src/types/effectActionChange.ts
+
+- `ChangeSwapMode`（型）：効果発揮後の入れ替えの扱い。"summonInsteadOfSwap"＝入れ替えられるスピリットがいるときだけ、
+- `UseChangeFreeAction`（型）：【チェンジ】1枚をコストを支払わずに使用する（CB04-050・069・X03）。optional＝使用しないことを選べる
 
 ## server/src/types/effectActionDeckSide.ts
 

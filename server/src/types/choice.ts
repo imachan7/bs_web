@@ -866,6 +866,13 @@ export type ResumeFrame =
           cardId: string
       }
     | {
+          kind: "attackDeclared" // アタック宣言の列より先に「ただちに」発動するバースト（burst.immediateOn）が選択待ちになったときの続き
+          attackerPid: PlayerId
+          attackerInstanceId: string
+          directed: boolean
+          exhausted: boolean
+      }
+    | {
           kind: "turnStart" // ターン開始処理（start→core→draw前→ドロー→refresh→main）の続き。
           // ステップ誘発が選択待ちを立てたときに、次のステップ番号を積む
           step: number

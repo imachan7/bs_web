@@ -449,6 +449,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "braveLeaveReplace" // pick に合う自分の合体中のブレイヴが、相手によって合体元ごと／ブレイヴだけでフィールドを離れるとき、行き先のかわりに手元に置ける（Q23746・Q23747。CB04-070）
+          levels: number[] | null
+          pick: CardPick
+          to: "tegamoto"
+      }
+    | {
+          id: string
           kind: "coreStepReplace" // 自分のコアステップでコアを増やすかわりに別の効果を発揮する（N4。BS40-042-3）
           levels: number[] | null
           optional: boolean // 「〜できる」なら true、強制なら false

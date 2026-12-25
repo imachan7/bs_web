@@ -250,7 +250,7 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
                 log(state, `${sourceName}：${getCard(brave.cardId).name}は${denied}ため手札に戻らなかった。`)
                 continue
             }
-            returnCombinedBraveToHand(state, opp, host, brave)
+            returnCombinedBraveToHand(state, opp, host, brave, true)
             moved.push(brave.cardId)
         }
         recordMoved(state, moved)
@@ -271,7 +271,7 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
         log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ため手札に戻らなかった。`)
         return
     }
-    returnCombinedBraveToHand(state, opp, chosen.host, chosen.brave)
+    returnCombinedBraveToHand(state, opp, chosen.host, chosen.brave, true)
     recordMoved(state, [chosen.brave.cardId])
 }
 
@@ -305,8 +305,8 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
         log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ためデッキの${posLabel}に戻らなかった。`)
         return
     }
-    if (action.to === "deckTop") returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave)
-    else returnCombinedBraveToDeckBottom(state, opp, chosen.host, chosen.brave)
+    if (action.to === "deckTop") returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave, true)
+    else returnCombinedBraveToDeckBottom(state, opp, chosen.host, chosen.brave, true)
     recordMoved(state, [chosen.brave.cardId])
 }
 

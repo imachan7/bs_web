@@ -20,6 +20,7 @@ import { entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
 import { battlers, cardHasColor, currentLevel, effectSources, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
+import { printedSummonConditionMet } from "./summonGate"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
@@ -117,7 +118,7 @@ export function kourinTargetCostOptions(
             if (e.kind !== "kourinTargetCostAs") continue
             if (!entryActive(board, pid, source, e, level)) continue
             if (e.costAs.target === "self" && source.instanceId !== target.instanceId) continue
-            if (e.costAs.target === "ownAll" && card(target.cardId).type !== "spirit") continue
+            if (e.costAs.target === "ownAll" && (card(target.cardId).type !== "spirit" || !matchesTarget(board, pid, target, e.costAs.targetFilter as unknown as ResolvedTargetFilter))) continue
             if (e.costAs.phaseTurn !== null && !phaseTurnMatches(board, pid, e.costAs.phaseTurn)) continue
             if (e.costAs.whileAttacking && board.battle?.attackerInstanceId !== source.instanceId) continue
             if (!kourinCardMatches(kourinCardId, e.costAs.kourinCardFilter)) continue
@@ -254,6 +255,8 @@ export function canKourinOnto(
         for (const g of ignoreGrants) noteCoverage(g, "kourinOntoGrant")
         return true
     }
+    // 【召喚/煌臨条件】は、書き換えた条件（replace・kourinConditionReplace）で重ねるときも残る
+    if (effect.requireSummonCondition === true && !printedSummonConditionMet(board, pid, kourinCard)) return false
     const targetKind = targetType === "ultimate" ? "ultimate" : "spirit"
     const filter = mode.condition === "asPrinted" ? effect.filter : mode.condition.replace
     if (matchesKourinCondition(board, pid, kourinCardId, target, filter, targetKind)) return true

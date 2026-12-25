@@ -81,7 +81,8 @@ export const FIELD_EVENTS = [
     "ownSpiritRefreshed", // 自分のスピリットが回復したとき、持ち主のフィールド発生源から発火（refreshSpiritの唯一の入口から。**self には回復したスピリットが渡る**）。subjectFilter.excludeSelf と組み合わせて「[カード名]以外の」を表現する（BS13-024武神獣ディアル・ユキムラLv2）
     "anySpiritRefreshed", // 両陣営どちらかのスピリットが回復したとき、**両者の**フィールド発生源から発火する（anySpiritAttackedと同じ形。subjectSideで主体の陣営を絞る。selfには回復したスピリットが渡る。eventInfo.refreshSourceTypeで回復元の効果種別が分かる＝refreshSourceTypeFilterの判定に使う。BS14-085賛美するパイプオルガンLv2：「スピリット/マジックの効果で回復した〜すべてを破壊する」）
     "opponentSummonEffectResolved", // 相手の『このスピリット/ブレイヴの召喚時』効果が**実際に解決された**後（単なる召喚では発火しない。kind:"triggered" trigger:"onSummon" が現在のレベルで有効な状態で1件でもあるときに発火する簡略化。任意発動の未発動・条件不一致まではここでは見分けない。BURST.md）
-    "opponentEffectSummoned", // 相手の効果によってスピリット/ブレイヴが召喚された後（BS39-009。fireSummonSequence からバースト判定へ渡す）
+    "opponentEffectSummoned", // 相手の効果によってスピリット/ブレイヴが召喚された後（BS39-009・CB04-031。バースト判定と、フィールドの誘発〈召喚時と同じ列〉の両方へ渡す）。**self には召喚された個体が渡る**。フィールドの誘発は、スピリットとして場に出たときだけ（合体した状態で出たブレイヴでは出ない）
+    "opponentSpiritSwapped", // 相手のスピリットが、手札のカードとの入れ替え（【チェンジ】など。召喚ではない）で入れ替わったとき。**self には入れ替わった後の個体が渡る**。発火は logic/handSwap.ts の swapCardWithFieldSpirit の1か所
     "ownBurstSet", // 自分がバーストをセットしたとき（効果によるセットも含む。setBurst / setBurstFromHand の両方から発火）
     "opponentBurstSet", // 相手がバーストをセットしたとき
     "ownBurstDiscardedByOpponent", // セットしている自分のバーストが相手によって破棄されたとき（discardBurstOf から発火。self には破棄されたカードの仮想発生源が渡り、破棄された札は eventInfo.discardedCardIds。BS28-040・BS28-043）

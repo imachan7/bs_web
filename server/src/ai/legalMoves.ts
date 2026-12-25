@@ -9,6 +9,7 @@
 import { isImajinBrave } from "../../../shared/rules/imajin"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { validateAwaken } from "../logic/keywords/awaken"
+import { changeFreeCandidates } from "../logic/keywords/change"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
 import { kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
@@ -587,6 +588,8 @@ function abilityMoves(state: GameState, pid: PlayerId): AiMove[] {
             // 候補の無い cancelable 召喚は押せても不発で盤面が変わらない。CPU が同じ起動を繰り返して手数上限で降参していた（#497）
             const effect = [inst, ...bravesOf(state.players[pid], inst)].flatMap((src) => getCard(src.cardId).effects).find((e) => e.id === ability.effectId)
             if (effect?.kind === "activated" && "cancelable" in effect.action && effect.action.cancelable === true && !activatedActionResolvable(state, pid, inst, effect.action)) continue
+            // 使える【チェンジ】が無い起動も同じく空振りになる（CB04-X03-3）
+            if (effect?.kind === "activated" && effect.action.type === "useChangeFree" && changeFreeCandidates(state, pid, inst, effect.action).length === 0) continue
             // 「このスピリットを疲労させる。そうしたとき〜」は、疲労済みなら何も起きない。フラッシュでは使うたびに相手へ手番が渡るので、
             // 相手がパスするたびに同じ起動を繰り返し、ステップが進まなくなっていた（2026-12-13 今関さん報告。BS30-037）
             if (effect?.kind === "activated" && inst.isRested && selfExhaustGated(effect.action)) continue

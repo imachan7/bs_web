@@ -38,6 +38,7 @@ export type { KourinByEffectAction, KourinByEffectCardSource, KourinByEffectTarg
 import type { PresentedHandCard } from "./choice"
 import type { IfCond } from "./ifCond"
 import type { AccelAction } from "./effectActionAccel"
+import type { UseChangeFreeAction } from "./effectActionChange"
 import type { BorrowedEffectAction } from "./effectActionBorrowed"
 import type { DeckSideCoreAction } from "./effectActionDeckSide"
 import type { ScheduledAction } from "./effectActionScheduled"
@@ -246,10 +247,10 @@ export type EffectAction =
  | { type: "borrowTrashSummonEffect"; nameExcludes?: string; chosenCardIndex?: Runtime<number>} // 自分のトラッシュのスピリットカード1枚の『召喚時』効果1つを、発生源の効果として発揮する（BS22-045）。chosenCardIndex は選択の再入用
  | { type: "repeatBurstEffect" } // 直前に自分が発動したバースト（GameState.lastBurstActivated）のアクションをもう1度解決する。対象は選び直す（P072。Q17811〜Q17813）。pay の then に置くと、選べる対象が無いときは疲労などのコストも払わない
  | { type: "peekOpponentBurst" } // 効果の持ち主だけが見る（盤面は変わらない）。PlayerState.peekedOpponentBurstCardId に控える。バーストが無ければ不発
- | { type: "peekOpponentHand" } // 相手の手札1枚を**内容を見ないで選び**（ランダム。SEMANTICS_AUDIT.md §3.14）、その内容だけを見る。PlayerState.peekedOpponentCardIds に積み、持ち主の PlayerView にだけ返す
+ | { type: "peekOpponentHand"; count: 1 | "all" } // 1＝相手の手札1枚を**内容を見ないで選び**（ランダム。SEMANTICS_AUDIT.md §3.14）、その内容だけを見る。"all"＝手札すべてを見る。PlayerState.peekedOpponentCardIds に積み、持ち主の PlayerView にだけ返す
 | { type: "peekOpponentDeckTop" } // 相手のデッキの1番上の内容だけを見る（盤面は変わらない。BS26-021）。PlayerState.peekedOpponentDeckTop に控え、持ち主の PlayerView にだけ返す
  | { type: "flipDeckTop"; side?: "own" | "opponent" | "any" } // 自分／相手のデッキの1番上のカードをひっくり返す（表↔裏。N7・BS33-045。side:"any"は持ち主が選ぶ）
- | { type: "peekOwnDeckTop"; count: number; stage?: Runtime<"bottom" | "top">; bottom?: Runtime<number[]>} // 自分のデッキ上を自分だけが見て下／上へ振り分ける（BS33-064。Q22701。位置だけ運ぶ）
+ | { type: "peekOwnDeckTop"; count: number; takeToHand: number; stage?: Runtime<"take" | "bottom" | "top">; taken?: Runtime<number[]>; bottom?: Runtime<number[]>} // 自分のデッキ上を自分だけが見て、takeToHand 枚を手札に加え（0＝加えない）、残りを下／上へ振り分ける（BS33-064。Q22701。位置だけ運ぶ）
  // all＝countを無視し、各自の手札すべて（枚数は各自バラバラ。count自体は0を置く）
  // countCounter指定時はcountを無視し、EffectCounterの値を破棄枚数として使う（0ならログのみ）
  | { type: "renjin"; levels?: number[] } // 【連刃】（BS31-X01-3 の pay の then）：このバトルに2体ブロックの義務を立てる（BattleState.renjin）。指定アタックと競合したら後から発揮した方が残る（Q943）。levels 指定時は義務判定で発生源の現在Lvと照らす（Q18673：Lv低下で一時無効・復帰で再有効）
@@ -392,6 +393,7 @@ export type EffectAction =
  | { type: "change"; then: EffectAction; swap: { filter: ResolvedTargetFilter; state: "refreshed" } } // 【チェンジ】：then を派生効果まで解決し終えた後、このカードを破棄するか、swap.filter に合う自分のスピリットと swap.state 状態で入れ替える（SD42。Q1137〜Q1144）
  | { type: "excludeDeckAndTrash"; deckRemaining: number } // 【EXドライブ】のコスト：自分のデッキを下から deckRemaining 枚残して上から除外し、自分のトラッシュのカードすべてもゲームから除外する（P17-EXG01〜06。Q18056〜Q18096）
  | AccelAction
+ | UseChangeFreeAction
  | BorrowedEffectAction
  | DeckSideCoreAction
 

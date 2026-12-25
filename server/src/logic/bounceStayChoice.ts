@@ -50,6 +50,12 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
 function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect): boolean {
     if (!payBounceStayCost(state, ownerPid, inst, source, effect)) return false
     noteCoverage(effect, "reviveOnDestroy")
+    if ("toTegamoto" in effect.revived && inst.waiting?.kind === "return") {
+        // フィールドは離れるので、戻し待機のまま行き先だけを変える
+        inst.waiting.to = "tegamoto"
+        log(state, `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに手元に置かれる。`)
+        return true
+    }
     delete inst.waiting
     if ("rested" in effect.revived) inst.isRested = restedByKind(inst.cardId, effect.revived.rested)
     const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
@@ -64,7 +70,7 @@ function findBounceStayOffer(
 ): { ownerPid: PlayerId; inst: CardInstance; source: CardInstance; effect: ReviveEffect; key: string } | null {
     for (const { pid: ownerPid, inst } of fresh) {
         const w = inst.waiting
-        if (w?.kind !== "return" || w.resolving === true || w.to === "burst" || w.byOpponent !== true) continue
+        if (w?.kind !== "return" || w.resolving === true || w.to === "burst" || w.to === "tegamoto" || w.byOpponent !== true) continue
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.alsoOnReturn !== true || effect.optional !== true) continue
@@ -144,12 +150,13 @@ export function suspendBounceStayChoiceIfNeeded(
             queueBounceStayFlush(state, order, declined)
             return true
         }
+        const toTegamoto = "toTegamoto" in offer.effect.revived
         suspend(state, {
             pid: offer.ownerPid,
             kind: "option",
-            prompt: `${getCard(offer.source.cardId).name}：${getCard(offer.inst.cardId).name}をフィールドに残しますか？`,
+            prompt: `${getCard(offer.source.cardId).name}：${getCard(offer.inst.cardId).name}を${toTegamoto ? "手元に置き" : "フィールドに残し"}ますか？`,
             candidates: [],
-            options: ["フィールドに残る", "残らない"],
+            options: toTegamoto ? ["手元に置く", "置かない"] : ["フィールドに残る", "残らない"],
             optional: false,
             bounceStayChoice: {
                 pid: offer.ownerPid,
@@ -175,10 +182,10 @@ export function applyBounceStayChoice(
 ): string | null {
     const info = pending.bounceStayChoice
     if (!info) return "選択待ちが見つかりません"
-    if (option !== "フィールドに残る" && option !== "残らない") return "選択できない候補です"
+    if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
     state.pendingChoice = null
     const key = offerKey(info.instanceId, info.sourceInstanceId, info.effectId)
-    if (option === "残らない") {
+    if (option === "残らない" || option === "置かない") {
         const nextDeclined = info.declined.includes(key) ? info.declined : [...info.declined, key]
         flush(state, info.order, nextDeclined)
         return null

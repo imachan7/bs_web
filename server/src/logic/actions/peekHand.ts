@@ -8,6 +8,8 @@ import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 import { onDeckInsertAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { burstCardIgnoresEffects } from "../keywords/burst"
+import { notifyHandGained } from "../fieldEventTriggers"
+import { handGainDenial } from "../handGate"
 
 // revealOpponentBurst の then の中にある colorNotInRevealed の印を、オープンしたカードの色で置き換える／外す。
 // 色は recordScope の記録から読まず、開いたカードから action へ載せ替えて運ぶ（設計の原則3。F13②）
@@ -40,14 +42,21 @@ export function stripRevealedColor(action: EffectAction): EffectAction {
     return mapRevealedColor(action, null)
 }
 
-// 相手の手札1枚を「内容を見ないで選び」その内容だけを見る。
+// 相手の手札を見る。count:1 は「内容を見ないで選び」その内容だけを見る。
 // **どの1枚を選ぶかはランダム**（SEMANTICS_AUDIT.md §3.14。見る側が並び順から内容を推測できないため）
-const peekOpponentHandHandler: ActionHandler<"peekOpponentHand"> = (ctx) => {
+const peekOpponentHandHandler: ActionHandler<"peekOpponentHand"> = (ctx, action) => {
     const { state, owner, opp, sourceName } = ctx
     const player = state.players[owner]
     const target = state.players[opp]
     if (target.hand.length === 0) {
         log(state, `${sourceName}：${target.name}の手札がなく、発動しなかった。`)
+        return
+    }
+    if (action.count === "all") {
+        // 手札全体が分かるので、前に見た記録は今の手札で置き換える
+        player.peekedOpponentCardIds = [...target.hand]
+        recordMoved(state, [...target.hand])
+        log(state, `${player.name}は${target.name}の手札${target.hand.length}枚すべての内容を見た。`)
         return
     }
     const peeked = target.hand[Math.floor(Math.random() * target.hand.length)]!
@@ -136,7 +145,7 @@ const revealHandCardHandler: ActionHandler<"revealHandCard"> = (ctx, action) => 
     reveal(indices[0]!)
 }
 
-// 自分のデッキの上 count 枚を自分だけが見て、好きなだけ下へ置き、残りを好きな順で上に戻す（BS33-064）。
+// 自分のデッキの上 count 枚を自分だけが見て、takeToHand 枚を手札に加え、残りを好きなだけ下へ置き、残りを好きな順で上に戻す（BS33-064）。
 // Q22701：相手は内容を見られない。選択は kind:"card" cardZone:"deck" で出し、
 // カードIDは viewFor が選ぶ本人の view にだけ付ける。action には位置（添字）だけを運ぶ
 // （相手視点の選択待ちにも action は残るため、IDを載せると漏れる）。
@@ -149,12 +158,15 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         log(state, `${sourceName}：デッキがなく、見るカードがなかった。`)
         return
     }
-    if (!state.interactiveTargets) {
-        log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見た。`)
-        return
-    }
+    const takeCount = action.takeToHand > 0 && handGainDenial(state, { pid: owner, from: "deck", cause: "effect", srcColors: ctx.srcColors }) === null
+        ? Math.min(action.takeToHand, count)
+        : 0
     const bottom = action.bottom ?? []
-    const remaining = Array.from({ length: count }, (_, i) => i).filter((i) => !bottom.includes(i))
+    const taken = [
+        ...(action.taken ?? (state.interactiveTargets ? [] : Array.from({ length: takeCount }, (_, i) => i))),
+        ...(action.stage === "take" && chosenCardIndex !== undefined && chosenCardIndex < count && !action.taken?.includes(chosenCardIndex) ? [chosenCardIndex] : []),
+    ]
+    const remaining = Array.from({ length: count }, (_, i) => i).filter((i) => !bottom.includes(i) && !taken.includes(i))
     const ask = (prompt: string, indices: number[], optional: boolean, next: typeof action, orderPick = false): void => {
         suspend(state, {
             pid: owner,
@@ -181,7 +193,22 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         // 見てから戻したカードは裏向き（オープンして戻すときと同じ扱い。Q5572）
         onDeckInsertAt(player, 0, topOrder.length)
         // ログにはカード名を出さない（両者が読むため）
-        log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${bottomOrder.length}枚をデッキの下に置いた。`)
+        log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${taken.length > 0 ? `${taken.length}枚を手札に加え、` : ""}${bottomOrder.length}枚をデッキの下に置いた。`)
+        if (taken.length === 0) return
+        player.hand.push(...taken.map((i) => top[i]!))
+        notifyHandGained(state, owner, taken.length)
+    }
+    if (!state.interactiveTargets) {
+        finish(remaining)
+        return
+    }
+    if (taken.length < takeCount) {
+        ask(`${sourceName}：デッキの上${count}枚を見ています。手札に加えるカードを選んでください`, remaining, false, { ...action, stage: "take", taken })
+        return
+    }
+    if (remaining.length === 0) {
+        finish([])
+        return
     }
     if (action.stage === "top") {
         // 上に戻す順：先に選んだカードが一番上。順番は1回で全部受ける（#1784）
@@ -209,7 +236,7 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         finish(remaining)
         return
     }
-    ask(`${sourceName}：デッキの上${count}枚を見ています。下に置くカードを選んでください（選ばなければ残りを上に戻します）`, remaining, true, { ...action, stage: "bottom", bottom: [] })
+    ask(`${sourceName}：デッキの上${count}枚を見ています。下に置くカードを選んでください（選ばなければ残りを上に戻します）`, remaining, true, { ...action, stage: "bottom", bottom: [], taken })
 }
 
 const handlers = {

@@ -17,7 +17,7 @@ import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
-import { resolveAttackDeclared } from "./attackDeclared"
+import { resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
@@ -71,7 +71,7 @@ import {
 import { blockerDesignateCandidates, validatePaySources } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
 import { useMagicByEffect } from "./magic/effectUse"
-import { resumeBraveDestroy } from "./brave"
+import { applyBraveToTegamoto, BRAVE_TO_TEGAMOTO, resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
@@ -908,7 +908,8 @@ function resolveChoiceInner(
             if (invalid) return invalid
         }
         state.pendingChoice = null
-        if (option !== undefined) applyBraveKeep(state, info, paySources, placeSoulCoreFromReserve)
+        if (option === BRAVE_TO_TEGAMOTO) applyBraveToTegamoto(state, info)
+        else if (option !== undefined) applyBraveKeep(state, info, paySources, placeSoulCoreFromReserve)
         else declineBraveKeep(state, info)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -1598,6 +1599,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "opponentAttackStartMagic") {
             offerOpponentAttackStartMagic(state, frame.pid, frame.cardId)
+            continue
+        }
+        if (frame.kind === "attackDeclared") {
+            resolveAttackTriggers(state, frame.attackerPid, frame.attackerInstanceId, frame.directed, frame.exhausted)
             continue
         }
         if (frame.kind === "turnStart") {

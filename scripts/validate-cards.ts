@@ -856,6 +856,8 @@ function checkFilterAxes(
                 !((typeof cost["set"] === "number" && cost["add"] === undefined) ||
                     (typeof cost["add"] === "number" && cost["set"] === undefined)) ||
                 !["self", "ownAll"].includes(String(costAs["target"])) ||
+                // targetFilter は ownAll だけに必須（制限なしも {}）。self には書かない
+                (costAs["target"] === "ownAll") !== (typeof costAs["targetFilter"] === "object" && costAs["targetFilter"] !== null) ||
                 typeof costAs["kourinCardFilter"] !== "object" || costAs["kourinCardFilter"] === null ||
                 !(phaseTurn === null || (typeof phaseTurn === "object" && phaseTurn !== null &&
                     typeof phaseTurn["phase"] === "string" &&
