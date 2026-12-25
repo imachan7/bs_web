@@ -1,5 +1,6 @@
 // ゲームエンジンの簡易動作確認スクリプト（npm run smoke で実行）
 // ソケットを介さず、エンジンを直接叩いて一連の流れを検証する
+import { nexusInstances } from "../../shared/rules/grandwalker"
 import {
     createGame as engineCreateGame,
     createInstance,
@@ -269,7 +270,7 @@ function checkCoreSanity(state: GameState): string | null {
         ] as [string, number][]) {
             if (!Number.isInteger(v) || v < 0) return `${pid}の${name}が不正: ${v}`
         }
-        for (const inst of [...p.field.spirits, ...p.field.nexuses, ...p.field.combinedBraves]) {
+        for (const inst of [...p.field.spirits, ...nexusInstances(p), ...p.field.combinedBraves]) {
             if (!Number.isInteger(inst.cores) || inst.cores < 0) {
                 return `${pid}の${inst.instanceId}のコアが不正: ${inst.cores}`
             }
@@ -374,7 +375,7 @@ export function assertSoulCoreConsistent(state: GameState): string | null {
         const inst =
             insts.spirits.find((s) => s.instanceId === soul.instanceId) ??
             insts.ultimates.find((u) => u.instanceId === soul.instanceId) ??
-            insts.nexuses.find((n) => n.instanceId === soul.instanceId) ??
+            nexusInstances(p).find((n) => n.instanceId === soul.instanceId) ??
             insts.combinedBraves.find((b) => b.instanceId === soul.instanceId)
         if (!inst) return `${pid}のソウルコアが場にいない個体 ${soul.instanceId} を指している`
         if (inst.cores < 1) return `${pid}の[ソウルコア]が載った ${soul.instanceId} のコア数が0`

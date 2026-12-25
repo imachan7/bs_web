@@ -78,6 +78,7 @@
   "cardId": "BS16-067",
   "name": "氷聖女の塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -166,6 +167,7 @@
   "cardId": "BS16-068",
   "name": "イ・ケダヤンの階段山脈",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],

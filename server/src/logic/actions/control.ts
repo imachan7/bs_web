@@ -1,5 +1,7 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
+import { onlyColors } from "../../../../shared/rules/symbols"
+import { placeNexusOnField } from "../nexusZone"
 import { createSummoned } from "../summonInstance"
 import { pickEnemyCandidates, requestActivationConfirm, targetableNexuses, targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -1155,8 +1157,8 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
         ctx.resolve(branch)
         return
     }
-    // ownColorSymbols は究極シンボル（"ultimate"）も数えられるが、【連鎖】が発揮したときの色は色シンボルのときだけ
-    const rensaColor = met && cond !== undefined && "count" in cond && typeof cond.count === "object" && "ownColorSymbols" in cond.count && cond.count.ownColorSymbols !== "ultimate" ? cond.count.ownColorSymbols : undefined
+    // ownColorSymbols は究極・神のシンボルも数えられるが、【連鎖】が発揮したときの色は色シンボルのときだけ
+    const rensaColor = met && cond !== undefined && "count" in cond && typeof cond.count === "object" && "ownColorSymbols" in cond.count ? onlyColors([cond.count.ownColorSymbols])[0] : undefined
     // マジックは self が無く、「【連鎖】が発揮したとき」の誘発先も無い
     if (rensaColor !== undefined && self !== null) {
         ctx.resolve({ type: "sequence", actions: [markRensa(branch), { type: "rensaActivated", color: rensaColor, drawFrom: state.drawCount?.[owner] ?? 0 }] })
@@ -1220,7 +1222,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         }
         const inst = createInstance(cardId, state.turn, 0)
         action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
-        player.field.nexuses.push(inst)
+        placeNexusOnField(player, inst)
         log(state, `${player.name}はバーストとして${card.name}を配置した。`)
         fireNexusDeployed(state, owner, inst)
         return

@@ -1,4 +1,5 @@
 // ステップの開始・終了、バトルに勝ったとき、BP が達したときの誘発
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CollectedTrigger } from "./blockDeclared"
 import { emitReservedNotice } from "./effectNotice"
 import { levelStillMet } from "./levelRecheck"
@@ -229,7 +230,7 @@ export function fireStepTriggers(
     const noStackSeen = new Set<string>()
     for (const pid of order) {
         const player = state.players[pid]
-        const instances = [...battlers(player), ...player.field.nexuses]
+        const instances = [...battlers(player), ...nexusInstances(player)]
         // 合体中のブレイヴの【合体時】ステップ効果も発火させる（色・数の集計 instances には混ぜない）
         for (const inst of [...instances, ...player.field.combinedBraves]) {
             const card = getCard(inst.cardId)

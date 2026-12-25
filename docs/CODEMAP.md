@@ -514,6 +514,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
 
+## shared/rules/grandwalker.ts
+
+- `NexusKindRules`（型）
+- `nexusKindRules`（fn）：ネクサス以外（種類の欄が無い）には、種類による制限が無い
+- `referencedNexuses`（fn）：「自分のネクサスが3つ以上」「自分の白のネクサスがいる間」のように、数える・いる・あるで参照するときのネクサス（Q618・Q635）。
+- `nexusInstances`（fn）：場にいるネクサスの個体すべて。効果の発生源を回すとき・instanceId で個体を探すときに使う。
+
 ## shared/rules/handGate.ts
 
 - `handGainDenial`（fn）
@@ -958,7 +965,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `tegamotoFieldSymbolUnits`（fn）：手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列（1シンボル＝満たせる色の集合）。
 - `tegamotoFieldSymbols`（fn）
-- `onlyColors`（fn）：極は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
+- `onlyColors`（fn）：極と神は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
 - `effectiveColorOverride`（fn）：置き換え継続効果（colorOverrideContinuous）と色の追加（colorsAsContinuous・timedColors）の優先を1か所で決める。
 - `reductionColorCount`（fn）：軽減シンボルの色数（6色のみを数え、究極シンボル等は色として数えない：Q22719）
 - `grantedColorsOf`（fn）：「◯色としても扱う」で与えられた色（期間つき・継続・合体中のブレイヴに与えられた色）。
@@ -973,7 +980,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instanceSymbolCount`（fn）：インスタンスのシンボル数。ライフダメージ計算・シンボル数の条件・比較が共用する
 - `countSymbols`（fn）：軽減計算用：プレイヤーのフィールドにある指定色シンボルの数を数える。
 - `symbolUnitsForInstance`（fn）：1個体が持つシンボルを1つずつ「満たせる色の集合」にして返す（symbolWhenSummoning の alsoColors 用。BS42-081）
-- `symbolUnitToEntry`（fn）：シンボル1単位（満たせる色の集合）を記録用の単一値または { anyOf } に畳む（究極シンボルは "ultimate" を維持）
+- `symbolUnitToEntry`（fn）：シンボル1単位（満たせる色の集合）を記録用の単一値または { anyOf } に畳む（究極・神は印を維持する。付与色は写さない）
 - `flexibleSymbolUnits`（fn）：軽減計算用：2色以上として扱うシンボル（colorAs・ultimateSymbolAs・{ anyOf }）を、1つずつ「満たせる色の集合」にして返す。
 - `ownSymbolColorUnits`（fn）：自分のフィールドにあるシンボルから作れる異なる色の最大数（Q26613・Q16780・Q16781・Q16787・Q16788・Q16789・Q5752・Q5644）。
 - `ownSymbolColorCount`（fn）
@@ -2660,6 +2667,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `vanishNexus`（fn）：Lvコスト上昇やコア除去でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので通常の破壊時誘発・破壊後バーストは出ない。
 - `checkNexusDeplete`（fn）：ネクサスからコアを動かした直後の維持コア割れ検査。割っていればその場で消滅させ、動かした側（actorPid）を原因として渡す
 
+## server/src/logic/nexusZone.ts
+
+- `placeNexusOnField`（fn）
+- `takeNexusOffField`（fn）：場にいなければ undefined
+
 ## server/src/logic/oncePerTurn.ts
 
 - `OnceSlot`（型）
@@ -3245,7 +3257,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlayerId`（型）：プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
 - `Phase`（型）
 - `Color`（型）
-- `SymbolMark`（型）：極（アルティメット）は色ではない。色を見る所は onlyColors（shared/rules/symbols.ts）で除く
+- `ColorlessMark`（型）：極（アルティメット）と神（創界神ネクサス）は色ではない。色を見る所は onlyColors（shared/rules/symbols.ts）で除く
+- `SymbolMark`（型）
 - `CardType`（型）：ブレイヴは「カードタイプ」。単体で場に出すとスピリットとして扱われ、
 - `ImmuneSource`（型）
 - `DeckSpec`（型）：デッキの指定方法: DECK_RECIPES・TEST_DECK_RECIPES のキー（"sd02"・テスト用の "red" 等）またはカスタムデッキのカードリスト（cardId…
@@ -3263,6 +3276,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DestroyContext`（型）：破壊の発生源コンテキスト（省略可）。復活系効果（reviveOnDestroy）が参照する。
 - `MagicEntryDef`（型）：kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
 - `BraveKind`（型）：ブレイヴの種類。種類が共通して持つ決まりは shared/rules/braveKind.ts の表に置き、カードの effects には書かない。
+- `NexusKind`（型）：ネクサスの種類。種類が共通して持つ決まりは shared/rules/grandwalker.ts の表に置き、カードの effects には書かない
+- `Oracle`（型）：《神託》の条件
 - `CardData`（型）
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態

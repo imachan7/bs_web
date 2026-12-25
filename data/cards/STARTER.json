@@ -339,6 +339,7 @@
     "cardId": "BSC05-019",
     "name": "絶望壁の要塞",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -404,6 +405,7 @@
     "cardId": "BSC05-020",
     "name": "星空の冠",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -1770,6 +1772,7 @@
     "cardId": "SD03-013",
     "name": "炎の楽園",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -1830,6 +1833,7 @@
     "cardId": "SD03-014",
     "name": "オリンスピア競技場",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -2768,6 +2772,7 @@
     "cardId": "SD10-012",
     "name": "噴き上がるマグマの星都",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -2841,6 +2846,7 @@
     "cardId": "SD10-013",
     "name": "天目指す竜射台",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -4074,6 +4080,7 @@
     "cardId": "SD11-012",
     "name": "氷刃の地底湖",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -4146,6 +4153,7 @@
     "cardId": "SD11-013",
     "name": "迷子水晶",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -7064,6 +7072,7 @@
     "cardId": "SD16-008",
     "name": "鉄壁なる巨人城塞",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -7933,6 +7942,7 @@
     "cardId": "SD17-012",
     "name": "原始の森",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -8002,6 +8012,7 @@
     "cardId": "SD17-013",
     "name": "黄昏の暗黒銀河",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "green"
@@ -8975,6 +8986,7 @@
   "cardId": "BS01-103",
   "name": "命を吸う沼",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -9043,6 +9055,7 @@
   "cardId": "BS01-110",
   "name": "時止まりの氷原",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -9117,6 +9130,7 @@
   "cardId": "BS01-111",
   "name": "ダイヤモンドの月",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -10103,6 +10117,7 @@
   "cardId": "BSC05-017",
   "name": "古の魔王城",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -10170,6 +10185,7 @@
   "cardId": "BSC05-018",
   "name": "動かざる山の本陣",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],

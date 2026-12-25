@@ -686,6 +686,7 @@
     "cardId": "BS16-071",
     "name": "海の主を祭る島",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -751,6 +752,7 @@
     "cardId": "BS16-072",
     "name": "二つの川に挟まれた王国",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

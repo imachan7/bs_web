@@ -180,6 +180,7 @@
     "cardId": "BS30-069",
     "name": "天翼の剣刃探知機",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

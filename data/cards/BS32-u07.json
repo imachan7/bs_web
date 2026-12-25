@@ -443,6 +443,7 @@
     "cardId": "BS32-066",
     "name": "天守ドッグ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

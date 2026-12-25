@@ -1,4 +1,5 @@
 // 破壊されるネクサスを場に残す効果（reviveOnDestroy の scope:"self"／"ownNexus"）の判定・確認・支払い
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { noteCoverage } from "../../../shared/coverage"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -65,7 +66,7 @@ export function nexusReviveSource(
 ): { source: CardInstance; effect: Extract<EffectDef, { kind: "reviveOnDestroy" }> } | undefined {
     const selfFound = findSelfNexusRevive(state, ownerPid, inst, byOpponentEffect)
     if (selfFound) return selfFound
-    for (const source of state.players[ownerPid].field.nexuses) {
+    for (const source of nexusInstances(state.players[ownerPid])) {
         if (source.instanceId === inst.instanceId) continue
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownNexus") continue
@@ -106,8 +107,8 @@ export function tryNexusReviveOnDestroy(state: GameState, ownerPid: PlayerId, in
 // 確認で「残す」が選ばれたときの後処理（choice.ts から呼ぶ）。コストを払って復活を確定させる
 export function applyNexusReviveConfirm(state: GameState, entry: NonNullable<PendingChoice["reviveNexusConfirm"]>): void {
     const player = state.players[entry.pid]
-    const inst = player.field.nexuses.find((n) => n.instanceId === entry.instanceId)
-    const source = player.field.nexuses.find((n) => n.instanceId === entry.sourceInstanceId)
+    const inst = nexusInstances(player).find((n) => n.instanceId === entry.instanceId)
+    const source = nexusInstances(player).find((n) => n.instanceId === entry.sourceInstanceId)
     if (!inst || !source || !isTrashWaiting(inst)) return
     const effect = getCard(source.cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "reviveOnDestroy" }> =>

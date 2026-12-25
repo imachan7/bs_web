@@ -3504,6 +3504,7 @@
     "cardId": "BSC25-041",
     "name": "目覚める炎の異魔神",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -3579,6 +3580,7 @@
     "cardId": "BSC25-042",
     "name": "聖と魔の凱旋門",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -3655,6 +3657,7 @@
     "cardId": "BSC25-043",
     "name": "眠れる風の異魔神",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

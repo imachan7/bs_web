@@ -1,4 +1,5 @@
 // ドローと手札破棄アクションのハンドラ（noop を含む）
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { discardFromDeck } from "./mill"
@@ -23,7 +24,7 @@ import { recordDrawn, recordMoved } from "../record"
 export function ownHandDiscardModFor(state: GameState, owner: PlayerId, srcColors: Color[] | undefined, srcType: CardType | undefined, srcExtraTypes?: CardType[]): number {
     const player = state.players[owner]
     let mod = 0
-    for (const source of [...battlers(player), ...player.field.nexuses]) {
+    for (const source of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "ownHandDiscardMod") continue

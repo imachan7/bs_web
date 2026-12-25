@@ -2,6 +2,7 @@
 // サーバー（GameState）とクライアント（GameView）が同じ Board で同じ答えを出すため、
 // 解決中の一時状態（currentEffectSource）は EffectSourceContext で明示的に渡す。
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
+import { nexusKindRules } from "./grandwalker"
 import type { CardInstance, CardType, PaySource, PlayerId } from "../../server/src/type"
 import type { CoresProtectedRule } from "../../server/src/types/coresProtected"
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
@@ -215,7 +216,7 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
     const hasSoul = soulCoreOnInstance(player, target.instanceId)
     const normalHave = normalCoresOn(player, target)
     const have = Math.max(0, Math.min(a.amount, target.cores))
-    if (have === 0) return { normal: 0, soul: false, total: 0 }
+    if (have === 0 || !nexusKindRules(target.cardId).coresMovable) return { normal: 0, soul: false, total: 0 }
     if (a.pierce === "all" && cause === "effect") {
         return { normal: Math.min(have, normalHave), soul: hasSoul, total: have }
     }

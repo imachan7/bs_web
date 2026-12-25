@@ -1,4 +1,5 @@
 // キーワードの定義・レベルと BP・ブレイヴの合成・盤面の位置（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
@@ -314,6 +315,8 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         ...player.field.nexuses.filter(
             (n) => !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
         ),
+        // 「ネクサスすべての効果は発揮されない」は受けない（Q599）
+        ...player.field.grandwalkers,
         // **合体中のブレイヴ**（BRAVE.md §4）。これで aura / constraint / keywordGrant / fieldEvent /
         // reviveOnDestroy / mustBlockGrant など走査すべてが【合体中】効果に対応する。
         // ⚠️ ホストが「持つ効果すべては発揮されない」を受けていたら、**合体中ブレイヴの効果も止まる**
@@ -400,7 +403,7 @@ export function nexusEffectsDisabledFor(
     const opp = board.players[pid === "p1" ? "p2" : "p1"]
     const sources = [
         ...battlers(opp),
-        ...opp.field.nexuses,
+        ...nexusInstances(opp),
         ...opp.turnVirtualInstances,
         ...opp.battleVirtualInstances,
         ...opp.gameVirtualInstances,
@@ -427,7 +430,7 @@ export function nexusEffectsDisabledFor(
     const own = board.players[pid]
     const ownSources = [
         ...battlers(own),
-        ...own.field.nexuses,
+        ...nexusInstances(own),
         ...own.turnVirtualInstances,
         ...own.battleVirtualInstances,
         ...own.gameVirtualInstances,
@@ -633,7 +636,7 @@ export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = fals
     const p = board.players[side]
     const insts = spiritsOnly
         ? includeUltimates ? [...p.field.spirits, ...p.field.ultimates] : p.field.spirits
-        : includeUltimates ? [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses] : [...p.field.spirits, ...p.field.nexuses]
+        : includeUltimates ? [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)] : [...p.field.spirits, ...referencedNexuses(p)]
     const colors = new Set<Color>()
     for (const inst of insts) for (const c of instColors(inst)) colors.add(c)
     return colors.size
@@ -644,7 +647,7 @@ export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = fals
 // 多色が1枚でもあれば不成立、0枚でも不成立（空虚な真にしない）
 export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spiritsOnly = false): boolean {
     const own = board.players[pid]
-    const insts = spiritsOnly ? own.field.spirits : [...own.field.spirits, ...own.field.nexuses]
+    const insts = spiritsOnly ? own.field.spirits : [...own.field.spirits, ...referencedNexuses(own)]
     if (insts.length === 0) return false
     return insts.every((inst) => {
         const colors = instColors(inst)
@@ -779,14 +782,14 @@ export function ownFamilyNameKindsAtLeast(board: Board, pid: PlayerId, spec: { f
 // （破壊時効果の解決時点ではカードがフィールドに残っているが、残り場で判定する。part506が捕捉）
 export function ownAllHaveTeam(board: Board, pid: PlayerId, team: string): boolean {
     const own = board.players[pid]
-    const insts = [...own.field.spirits, ...own.field.nexuses].filter((inst) => !isTrashWaiting(inst))
+    const insts = [...own.field.spirits, ...referencedNexuses(own)].filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     return insts.every((inst) => instTeams(board, pid, inst).includes(team))
 }
 
 export function ownAllHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
     const own = board.players[pid]
-    const insts = [...own.field.spirits, ...own.field.nexuses].filter((inst) => !isTrashWaiting(inst))
+    const insts = [...own.field.spirits, ...referencedNexuses(own)].filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     return insts.every((inst) => instFamilies(inst).includes(family))
 }
@@ -805,7 +808,7 @@ export function ownAllUltimatesHaveFamily(board: Board, pid: PlayerId, families:
 }
 
 export function ownAllNexusesHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
-    const insts = board.players[pid].field.nexuses
+    const insts = referencedNexuses(board.players[pid])
     if (insts.length === 0) return false
     return insts.every((inst) => instFamilies(inst).includes(family))
 }
@@ -1118,7 +1121,7 @@ export function isOnFieldAnyZone(player: BoardPlayer, instanceId: string): boole
     return (
         player.field.spirits.some((x) => x.instanceId === instanceId) ||
         player.field.ultimates.some((x) => x.instanceId === instanceId) ||
-        player.field.nexuses.some((x) => x.instanceId === instanceId) ||
+        nexusInstances(player).some((x) => x.instanceId === instanceId) ||
         player.field.combinedBraves.some((x) => x.instanceId === instanceId) ||
         player.field.magics.some((x) => x.instanceId === instanceId)
     )

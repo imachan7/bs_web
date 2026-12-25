@@ -4738,6 +4738,7 @@
   "cardId": "BS21-067",
   "name": "アポロニア岩窟寺院",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4817,6 +4818,7 @@
   "cardId": "BS21-068",
   "name": "暗き棺桶洞",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4884,6 +4886,7 @@
   "cardId": "BS21-069",
   "name": "リュウケツの大樹",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4954,6 +4957,7 @@
   "cardId": "BS21-070",
   "name": "フィアナ空母都市",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5024,6 +5028,7 @@
   "cardId": "BS21-071",
   "name": "四雲庵",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5114,6 +5119,7 @@
   "cardId": "BS21-072",
   "name": "珊瑚の樹海",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue",
    "purple"

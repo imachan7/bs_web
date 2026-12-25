@@ -576,6 +576,7 @@
     "cardId": "SD29-011",
     "name": "激龍城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

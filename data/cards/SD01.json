@@ -1356,6 +1356,7 @@
     "cardId": "SD01-027",
     "name": "溶岩の大瀑布",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -1428,6 +1429,7 @@
     "cardId": "SD01-028",
     "name": "呪われし神殿",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -1495,6 +1497,7 @@
     "cardId": "SD01-029",
     "name": "蠢く地下墓地",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -1587,6 +1590,7 @@
     "cardId": "SD01-030",
     "name": "豊穣の大地",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -1651,6 +1655,7 @@
     "cardId": "SD01-031",
     "name": "朝焼け岬",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -1720,6 +1725,7 @@
     "cardId": "SD01-032",
     "name": "機械神の加護",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

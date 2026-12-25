@@ -4279,6 +4279,7 @@
     "cardId": "BS12-061",
     "name": "剣の誕生地",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -4342,6 +4343,7 @@
     "cardId": "BS12-062",
     "name": "白煙の大山脈",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -4409,6 +4411,7 @@
     "cardId": "BS12-063",
     "name": "旅団の摩天楼",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -4478,6 +4481,7 @@
     "cardId": "BS12-064",
     "name": "偶像の館",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -4540,6 +4544,7 @@
     "cardId": "BS12-065",
     "name": "大樹茂る天守閣",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -4635,6 +4640,7 @@
     "cardId": "BS12-066",
     "name": "巨木の門",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -4703,6 +4709,7 @@
     "cardId": "BS12-067",
     "name": "月光集める塔",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -4760,6 +4767,7 @@
     "cardId": "BS12-068",
     "name": "光の聖剣",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -4850,6 +4858,7 @@
     "cardId": "BS12-069",
     "name": "定規山脈",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -4908,6 +4917,7 @@
     "cardId": "BS12-070",
     "name": "天の階",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -4992,6 +5002,7 @@
     "cardId": "BS12-071",
     "name": "未完成の古代戦艦：帆",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -5061,6 +5072,7 @@
     "cardId": "BS12-072",
     "name": "海賊王の秘宝島",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

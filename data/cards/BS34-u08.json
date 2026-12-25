@@ -192,6 +192,7 @@
     "cardId": "BS34-062",
     "name": "No.23 ラブウィズダム",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],

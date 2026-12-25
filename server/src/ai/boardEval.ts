@@ -2,6 +2,7 @@
 //
 // 重みは置き値。実測前の一般的な勝ち筋からの仮置きで、ai:bench の新旧対戦で調整する。
 // 重みを変えるときは BOARD_WEIGHTS だけを書き換え、式はいじらない。
+import { referencedNexuses } from "../../../shared/rules/grandwalker"
 import type { GameView, PlayerId } from "../type"
 import { battlers } from "../../../shared/rules/level"
 import { currentLevel, instanceSymbolCount } from "../../../shared/rules"
@@ -48,7 +49,7 @@ function opponentOf(pid: PlayerId): PlayerId {
 function sideParts(view: GameView, pid: PlayerId): Record<string, number> {
     const player = view.players[pid]
     const spirits = battlers(player)
-    const nexuses = player.field.nexuses
+    const nexuses = referencedNexuses(player)
     const parts: Record<string, number> = { life: 0, bp: 0, symbol: 0, untapped: 0, nexus: 0, fieldFx: 0, fieldCore: 0, reserve: 0, hand: 0, deck: 0 }
 
     // ライフ
@@ -83,8 +84,8 @@ function sideParts(view: GameView, pid: PlayerId): Record<string, number> {
         if (tags.has("draw")) parts.fieldFx! += W.FIELD_FX_DRAW
     }
 
-    // 場のコア（スピリット・ネクサスの上）
-    const fieldCores = [...spirits, ...nexuses].reduce((sum, inst) => sum + inst.cores, 0)
+    // 場のコア（スピリット・ネクサスの上）。使えない創界神ネクサスのコアは数えない（Q607・Q608）
+    const fieldCores = [...spirits, ...player.field.nexuses].reduce((sum, inst) => sum + inst.cores, 0)
     parts.fieldCore = W.FIELD_CORE * fieldCores
 
     // リザーブのコア・トラッシュのコアは 0

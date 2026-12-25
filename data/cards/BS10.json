@@ -1808,6 +1808,7 @@
     "cardId": "BS10-079",
     "name": "そびえる机山群",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -1867,6 +1868,7 @@
     "cardId": "BS10-080",
     "name": "炎の結晶石",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -1934,6 +1936,7 @@
     "cardId": "BS10-081",
     "name": "戦星燃ゆる渓谷",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -1996,6 +1999,7 @@
     "cardId": "BS10-096",
     "name": "最後の優勝旗",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -2910,6 +2914,7 @@
     "cardId": "BS10-082",
     "name": "六分儀天文台",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -2982,6 +2987,7 @@
     "cardId": "BS10-083",
     "name": "魔星輝く古戦場",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -3043,6 +3049,7 @@
     "cardId": "BS10-084",
     "name": "虚実の口",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -3829,6 +3836,7 @@
     "cardId": "BS10-085",
     "name": "浮遊する岩塊",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -3896,6 +3904,7 @@
     "cardId": "BS10-087",
     "name": "戦場に息づく命",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -4677,6 +4686,7 @@
     "cardId": "BS10-088",
     "name": "天貫く塔の城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -4749,6 +4759,7 @@
     "cardId": "BS10-089",
     "name": "月照す氷結湖",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -4815,6 +4826,7 @@
     "cardId": "BS10-090",
     "name": "空中珊瑚礁",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -5688,6 +5700,7 @@
     "cardId": "BS10-091",
     "name": "シャボンの湖畔",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5761,6 +5774,7 @@
     "cardId": "BS10-093",
     "name": "時刻む花時計",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5850,6 +5864,7 @@
     "cardId": "BS10-092",
     "name": "明星きらめく花園",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -6699,6 +6714,7 @@
     "cardId": "BS10-094",
     "name": "未完成の古代戦艦：竜骨",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -6944,6 +6960,7 @@
     "cardId": "BS10-095",
     "name": "俊星流れるコロッセオ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -7213,6 +7230,7 @@
     "cardId": "BS10-086",
     "name": "巨星望む大樹",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

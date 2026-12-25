@@ -1,4 +1,5 @@
 // ゲームの再開始（PB13-05 グラウンド・オブ・ロロ）。全カードをデッキへ戻して切り直し、先攻を決め直して1ターン目から始める
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { log, shuffle } from "./GameState"
 import { clearDeckFaceUp } from "./zones/deckFaceUp"
@@ -30,14 +31,14 @@ export function restartGame(state: GameState): void {
             ...p.trashCards,
             ...p.tegamoto,
             ...(p.burst === null ? [] : [p.burst]),
-            ...[...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].flatMap(cardsOfInstance),
+            ...[...f.spirits, ...f.ultimates, ...nexusInstances(p), ...f.combinedBraves, ...f.magics].flatMap(cardsOfInstance),
         ]
         p.deck = shuffle(all)
         clearDeckFaceUp(p)
         p.hand = p.deck.splice(0, RESTART_HAND)
         p.trashCards = []
         p.tegamoto = []
-        p.field = { spirits: [], ultimates: [], nexuses: [], combinedBraves: [], magics: [] }
+        p.field = { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] }
         p.burst = null
         p.burstSet = false
         p.burstSetThisTurn = false

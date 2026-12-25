@@ -576,6 +576,7 @@
     "cardId": "BS31-087",
     "name": "千本槍の合戦場",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -657,6 +658,7 @@
     "cardId": "BS31-088",
     "name": "No.3 ロックハンド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],

@@ -1064,6 +1064,7 @@
   "cardId": "SD24-011",
   "name": "首都アレクサンドーラ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -1168,6 +1169,7 @@
   "cardId": "SD24-012",
   "name": "ガルガンドの城門",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

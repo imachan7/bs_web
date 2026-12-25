@@ -1,6 +1,7 @@
 // コアを「置く」器（R5。旧 coreGain/voidCoreToSelf/voidCoreToOther/voidCoreToOwnNexuses/
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowance, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -287,7 +288,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
             t = candidates.find((c) => chosen.includes(c.instanceId)) ?? candidates[0]!
         }
         const targetOwner =
-            player.field.spirits.includes(t) || player.field.ultimates.includes(t) || player.field.nexuses.includes(t)
+            player.field.spirits.includes(t) || player.field.ultimates.includes(t) || nexusInstances(player).includes(t)
                 ? owner
                 : opponentOf(owner)
         let includeSoulThis = false
@@ -409,7 +410,7 @@ function voidCoreRedirectTotal(ctx: ActionCtx, action: PlaceCoresAction): number
     if (action.spread) return candidates.length > 0 ? perTarget : 0
     if (action.target === "self") {
         const player = state.players[owner]
-        const onField = [...battlers(player), ...player.field.nexuses].includes(self as CardInstance)
+        const onField = [...battlers(player), ...nexusInstances(player)].includes(self as CardInstance)
         const resolvedFilter = normalizeFilter(ctx, action) as ResolvedTargetFilter
         return self && onField && matchesTarget(state, owner, self, resolvedFilter, self.instanceId) ? perTarget : 0
     }
@@ -426,7 +427,7 @@ function voidCoreRedirectTotal(ctx: ActionCtx, action: PlaceCoresAction): number
 function voidCoreRedirectAction(ctx: ActionCtx, action: PlaceCoresAction): PlaceCoresAction | null {
     const { state, owner } = ctx
     const foePid = opponentOf(owner)
-    for (const inst of [...battlers(state.players[foePid]), ...state.players[foePid].field.nexuses]) {
+    for (const inst of [...battlers(state.players[foePid]), ...nexusInstances(state.players[foePid])]) {
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "voidCoreRedirect") continue
             if (!entryActive(state, foePid, inst, effect, currentLevel(inst).level)) continue
@@ -542,7 +543,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
 
         if (action.target === "self") {
             // 「自分自身」は発生源そのもの。ネクサスの誘発で召喚されたスピリットを指すこともあるので、to に関係なく両方から探す
-            const onField = [...battlers(player), ...player.field.nexuses].includes(self as CardInstance)
+            const onField = [...battlers(player), ...nexusInstances(player)].includes(self as CardInstance)
             // candidates が SELF_REQUIRED でない時点で normalizeFilter は解決済み（同じ ctx/action への再呼び出しは同じ結果になる）
             const resolvedFilter = normalizeFilter(ctx, action) as ResolvedTargetFilter
             if (!self || !onField || !matchesTarget(state, owner, self, resolvedFilter, self.instanceId)) {
@@ -745,7 +746,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         t === null ||
         state.players[owner].field.spirits.includes(t) ||
         state.players[owner].field.ultimates.includes(t) ||
-        state.players[owner].field.nexuses.includes(t)
+        nexusInstances(state.players[owner]).includes(t)
     const lifeFrom = action.from === "life" && (action.downTo !== undefined || action.replacedFromVoid === true) && action.to !== "life" && action.to !== "deckSide" && action.to !== "deckSideToReserve"
     const zoneHasSoul =
         action.from === "reserve"

@@ -6966,6 +6966,7 @@
     "cardId": "BS41-072",
     "name": "星の砂漠",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -7030,6 +7031,7 @@
     "cardId": "BS41-073",
     "name": "恐龍同盟本拠地",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -7104,6 +7106,7 @@
     "cardId": "BS41-074",
     "name": "巨大蛇の抜け殻",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -7192,6 +7195,7 @@
     "cardId": "BS41-075",
     "name": "魔界七将眠る霊廟",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -7278,6 +7282,7 @@
     "cardId": "BS41-076",
     "name": "広大なる丘陵",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -7371,6 +7376,7 @@
     "cardId": "BS41-077",
     "name": "緑に飲まれた寺院",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -7437,6 +7443,7 @@
     "cardId": "BS41-078",
     "name": "白の聖遺物",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -7528,6 +7535,7 @@
     "cardId": "BS41-079",
     "name": "氷石柱の大地",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -7610,6 +7618,7 @@
     "cardId": "BS41-080",
     "name": "華麗なるマウチュー城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -7672,6 +7681,7 @@
     "cardId": "BS41-081",
     "name": "天空の泉",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -7763,6 +7773,7 @@
     "cardId": "BS41-082",
     "name": "宝の地図",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -7869,6 +7880,7 @@
     "cardId": "BS41-083",
     "name": "進め！ 海賊船ジークフリード号",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

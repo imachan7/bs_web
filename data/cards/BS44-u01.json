@@ -1,0 +1,377 @@
+[
+  {
+    "cardId": "BS44-062",
+    "name": "さすらいの砂海賊キャプテン・ザトウ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nこの効果でスピリットカードを破棄したとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS44-062-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit"
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-091",
+    "name": "ドリームスノー",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nブレイヴの「BP+」を無視して、BP7000以下の相手のスピリットすべてを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS44-091-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 7000,
+            "bpIgnoresBraves": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-X07",
+    "name": "創界神アポローン",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "創界神",
+      "オリン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔星竜/界渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスのシンボルは赤としても扱う。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕BP6000以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。\n【神域】\nLv2『自分のアタックステップ』\n〔重複不可〕系統：「星竜」を持つ自分のスピリットが、相手のスピリット/アルティメットを破壊したとき、相手のライフのコア1個をリザーブに置く。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "星竜",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS44-X07-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-X08",
+    "name": "創界神オシリス",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "創界神",
+      "エジット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔妖蛇/界渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは紫としても扱う。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕相手のスピリット/アルティメットのコア1個をリザーブに置く。\n【神技：4】\nLv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕相手のスピリット/アルティメットのコア2個をトラッシュに置く。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "妖蛇",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS44-X08-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "purple"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-X09",
+    "name": "創界神アルテミス",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "創界神",
+      "オリン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔機獣/界渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスのシンボルは白としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ『相手のアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このバトルの間、自分のライフは、アタックでは減らない。\n【神域】\nLv2『自分のアタックステップ開始時』\nブレイヴのコストを無視して、系統：「機獣」を持つコスト6以上の自分のスピリット1体を指定できる。\nこのターンの間、その対象は白シンボル1つを追加され、ブロックされない。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "機獣",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS44-X09-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-XX02",
+    "name": "創界神ロロ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔コスト3以上〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分はデッキから1枚ドローする。\nまたは、ボイドからコア1個を自分のリザーブに置く。\n【神域】\nLv2『自分のメインステップ』\nこのネクサスのシンボルは、赤/紫/緑/白/黄/青としても扱う。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": []
+  }
+]

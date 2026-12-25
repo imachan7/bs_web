@@ -1,4 +1,5 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
 import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
@@ -1257,7 +1258,7 @@ function tryReviveOnDestroy(
         // 破壊は通常の destroySpirit 経由で行う（破壊待機・誘発・耐性を通る）
         if (effect.cost?.destroySelf) {
             if (!source || isTrashWaiting(source)) return false
-            if (player.field.nexuses.some((n) => n.instanceId === source.instanceId)) {
+            if (nexusInstances(player).some((n) => n.instanceId === source.instanceId)) {
                 return destroyNexus(state, ownerPid, source.instanceId, { sourcePid: ownerPid })
             }
             if (!battlers(player).some((s) => s.instanceId === source.instanceId)) return false
@@ -1457,7 +1458,7 @@ function tryReviveOnDestroy(
         }
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source)) return "破壊できない"
-            if (player.field.nexuses.some((n) => n.instanceId === source.instanceId)) {
+            if (nexusInstances(player).some((n) => n.instanceId === source.instanceId)) {
                 if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "nexus" }) !== null) return "破壊できない"
                 return null
             }

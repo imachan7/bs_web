@@ -115,6 +115,7 @@
   "cardId": "BS29-069",
   "name": "デッキマウンテン",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],

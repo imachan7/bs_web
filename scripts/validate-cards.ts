@@ -2029,6 +2029,30 @@ function checkKeywordHeadings(c: CardData, add: (cardId: string, message: string
     }
 }
 
+// 創界神ネクサスの必須の欄を、効果文の《神託》〔…〕と「最大N個」に照らす（取り込み元に欄が無く、手で書き写すため）
+function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwalker" }>, add: (cardId: string, message: string) => void): void {
+    const effect = String(c.effect ?? "").normalize("NFKC")
+    const minLevel = c.levels.reduce((a, b) => (b.level < a.level ? b : a))
+    if (minLevel.cores !== 0) add(id, "創界神ネクサスの最小Lvのコアが0でない（配置のときにコアを置けないので場に残れない）")
+    const limit = effect.match(/コアは最大(\d+)個/)?.[1]
+    if (c.coreLimit !== (limit === undefined ? null : Number(limit))) add(id, `coreLimit が ${String(c.coreLimit)} だが、効果文は${limit === undefined ? "上限なし" : `最大${limit}個`}`)
+    const heading = effect.match(/^《神託》.*$/m)?.[0]
+    if (heading === undefined || c.oracle === undefined) {
+        add(id, "創界神ネクサスに oracle か、効果文の《神託》が無い")
+        return
+    }
+    const terms = [...heading.matchAll(/〔([^〕]*)〕/g)].map((m) => m[1]!)
+    if (terms.length !== c.oracle.targets.length) add(id, `《神託》の〔…〕が${terms.length}個だが、oracle.targets は${c.oracle.targets.length}個`)
+    terms.forEach((term, i) => {
+        const min = term.match(/コスト(\d+)以上/)?.[1]
+        const cost = c.oracle.targets[i]?.cost
+        const got = typeof cost === "object" ? cost.min : undefined
+        if (got !== (min === undefined ? undefined : Number(min))) add(id, `《神託》の〔${term}〕と oracle.targets[${i}] のコストが違う`)
+    })
+    const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
+    if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
+}
+
 export function validateCards(cards: CardData[]): ValidationIssue[] {
     // coverage:effects はカードデータのオブジェクトに計測用の __eid を刻むので、smoke から呼ばれたときに未知の軸と数えないよう外す
     cards = JSON.parse(JSON.stringify(cards, (k, v: unknown) => (k === "__eid" ? undefined : v))) as CardData[]
@@ -2065,10 +2089,10 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         }
         if (c.type === "ultimate" && c.summonCondition === undefined) add(id, "アルティメットに summonCondition が無い（ULTIMATE.md §10）")
         for (const col of c.reduction ?? []) {
-            if (col !== "ultimate" && !VALID_COLORS.has(col)) add(id, `reduction に未知の色: ${String(col)}`)
+            if (col !== "ultimate" && col !== "god" && !VALID_COLORS.has(col)) add(id, `reduction に未知の色: ${String(col)}`)
         }
         for (const col of c.symbol ?? []) {
-            if (col !== "ultimate" && !VALID_COLORS.has(col)) add(id, `symbol に未知の色: ${String(col)}`)
+            if (col !== "ultimate" && col !== "god" && !VALID_COLORS.has(col)) add(id, `symbol に未知の色: ${String(col)}`)
         }
         // 軽減シンボルには**自色が少なくとも1つ**含まれるはず。
         // ⚠️ かつては「自色の範囲に収まるはず」という検査だったが、
@@ -2080,7 +2104,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える。
             // SD42-CP09（仮面ライダーW ジョーカージョーカー）は公式印刷が紫で軽減が赤2緑2（自色なし）
             // 仮面ライダーW（CB04-012 ほか）は、色が赤/白でも軽減とシンボルが緑（印刷を確認済み）。シンボルの色と合っていれば取り込みミスではない
-            if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col) || (c.symbol as string[] | undefined)?.includes(col))) {
+            if (!(c.reduction ?? []).some((col) => col === "ultimate" || col === "god" || (c.colors as string[]).includes(col) || (c.symbol as string[] | undefined)?.includes(col))) {
                 add(id, `reduction に自色が1つも含まれない（colors=${c.colors.join("/")} / reduction=${(c.reduction ?? []).join("/")}）`)
             }
         }
@@ -2170,6 +2194,16 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
         } else if (c.braveKind !== undefined || c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
             add(id, "ブレイヴでないのに braveKind/braveLevels/braveCondition/braveSlots を持つ")
+        }
+
+        if (c.type === "nexus") {
+            // 種類は系統・効果文と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる）
+            const grandwalker = c.family.includes("創界神")
+            if (c.nexusKind !== (grandwalker ? "grandwalker" : "normal")) add(id, `nexusKind が ${String(c.nexusKind)} だが、系統は${grandwalker ? "創界神" : "普通"}のネクサス`)
+            if (c.nexusKind === "grandwalker") checkGrandwalker(id, c, add)
+            else if (c.oracle !== undefined || c.coreLimit !== undefined) add(id, "創界神ネクサスでないのに oracle/coreLimit を持つ")
+        } else if (c.nexusKind !== undefined || c.oracle !== undefined || c.coreLimit !== undefined) {
+            add(id, "ネクサスでないのに nexusKind/oracle/coreLimit を持つ")
         }
 
         // --- 効果 ---

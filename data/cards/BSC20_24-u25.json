@@ -85,6 +85,7 @@
     "cardId": "BSC22-110",
     "name": "時止まりの氷原",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -156,6 +157,7 @@
     "cardId": "BSC22-111",
     "name": "ダイヤモンドの月",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -243,6 +245,7 @@
     "cardId": "BSC22-112",
     "name": "千年雪の尖塔",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -319,6 +322,7 @@
     "cardId": "BSC22-113",
     "name": "侵食されゆく銀世界",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

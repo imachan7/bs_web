@@ -7,6 +7,7 @@
 //
 // 通常コアだけを扱いたい場面（通常コアの取り出し上限・「リザーブからコアを置く」の候補数等）では
 // normalReserveOf / normalTrashOf / normalCoresOn を使うこと（ソウルコアぶんを差し引いた数）。
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, DeckSpec, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
 import { buildDeck, instMinLevelCores, getCard, findBattler, nextInstanceSeq } from "./GameState"
 import { requestChoice } from "./targeting"
@@ -77,7 +78,7 @@ export function stampSoulCorePlaced(inst: CardInstance): void {
 function soulInstance(player: PlayerState, instanceId: string): CardInstance | undefined {
     return (
         findBattler(player, instanceId) ??
-        player.field.nexuses.find((n) => n.instanceId === instanceId) ??
+        nexusInstances(player).find((n) => n.instanceId === instanceId) ??
         player.field.combinedBraves.find((b) => b.instanceId === instanceId)
     )
 }

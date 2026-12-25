@@ -178,7 +178,7 @@ export interface CardInstance {
     braveImmuneMatchArmorColors?: true // kind:"braveImmuneGrant"のscope:"matchArmorColors"分。自身が持つ【装甲】の色と一致する相手のブレイヴの効果だけ受けない（BS12-067月光集める塔Lv2）
     braveImmuneMatchArmorFamilyColors?: true // kind:"braveImmuneGrant"のscope:"matchArmorFamilyColors"分。効果名に「装甲」と入っている効果（【装甲】【重装甲】【超装甲】）で指定された色の相手のブレイヴの効果だけ受けない（BS39-RV033月光集める塔【封印時】Lv2）
     grantedMagicNegate?: Extract<EffectDef, { kind: "magicNegate" }>[] // kind:"effectEntryGrant"で継続付与されたmagicNegateエントリ。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、triggers.findMagicNegateSourceがcard自身のeffectsと合わせて走査する（BS12-068光の聖剣Lv1）
-    timedSymbolLoss?: (SymbolMark | "god")[] // このターンの間、指定したシンボルを1つ失う（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。その色のシンボルを持たなければ無変化
+    timedSymbolLoss?: SymbolMark[] // このターンの間、指定したシンボルを1つ失う（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。その色のシンボルを持たなければ無変化
     returnToDeckBottomAtEndStep?: boolean // このスピリットはエンドステップに持ち主のデッキの下へ戻る
     // （action:"reveal" の returnToDeckBottomAtEndStep が立てる。PhaseManager.endTurn がステップ誘発の直後に処理する）
     treatedAsVanillaContinuous?: boolean // 継続付与された「カードに効果の記述を持たないスピリットとしても扱う」（kind:"vanillaAsGrant"）。

@@ -820,6 +820,7 @@
     "cardId": "SD35-011",
     "name": "No.46 ディアチャイルドアイランド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],

@@ -6,6 +6,7 @@
 // （クライアントUIが共有層の activatableAbility を通してボタンを出すのと同じ考え方）。
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { isImajinBrave } from "../../../shared/rules/imajin"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { validateAwaken } from "../logic/keywords/awaken"
@@ -179,7 +180,7 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     const self =
         choice.selfInstanceId === null
             ? null
-            : ([...state.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...state.players.p1.field.nexuses, ...state.players.p2.field.spirits, ...state.players.p2.field.ultimates, ...state.players.p2.field.nexuses].find(
+            : ([...state.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...nexusInstances(state.players.p1), ...state.players.p2.field.spirits, ...state.players.p2.field.ultimates, ...nexusInstances(state.players.p2)].find(
                   (inst) => inst.instanceId === choice.selfInstanceId,
               ) ?? null)
     const sourceKeep = sourceKeepOf(self, typeof act.sourceKeepLevel === "number" ? act.sourceKeepLevel : undefined)
@@ -579,8 +580,7 @@ function burstMoves(state: GameState, pid: PlayerId): AiMove[] {
 // 合体ブレイヴのぶんとホスト自身のぶんを**すべて**合法手にする（#772。以前は1つだけだった）
 function abilityMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    const field = state.players[pid].field
-    for (const inst of [...battlers(state.players[pid]), ...field.nexuses]) {
+    for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid])]) {
         for (const ability of activatableAbilities(state, pid, inst)) {
             // 起動対象は発生源（合体ブレイヴの起動能力ならブレイヴ自身）
             const sourceId = ability.instanceId ?? inst.instanceId

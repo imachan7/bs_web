@@ -718,6 +718,7 @@
   "cardId": "SD06-011",
   "name": "英雄皇の神剣",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -809,6 +810,7 @@
   "cardId": "SD06-012",
   "name": "英雄皇の御盾",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],

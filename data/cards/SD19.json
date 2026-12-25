@@ -733,6 +733,7 @@
   "cardId": "SD19-011",
   "name": "狩る者の集落",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -829,6 +830,7 @@
   "cardId": "SD19-012",
   "name": "赤き黎明の空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],

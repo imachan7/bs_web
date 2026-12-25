@@ -144,6 +144,7 @@
     "cardId": "BS34-065",
     "name": "燃える梵能寺テンプル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

@@ -1,4 +1,5 @@
 // 起動能力（kind:"activated"）の発動：コスト支払い（選択式コストは持ち主に選ばせる。#1269）と効果解決の枠組み
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
@@ -23,7 +24,7 @@ export function revertActivatedUse(state: GameState, inst: CardInstance, effectI
     if (effect?.kind === "activated" && effect.oncePerGameByKeyword !== undefined) {
         const ownerPid: PlayerId | undefined = (["p1", "p2"] as const).find((p) => {
             const f = state.players[p].field
-            return [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves].some((x) => x.instanceId === inst.instanceId)
+            return [...f.spirits, ...f.ultimates, ...nexusInstances(state.players[p]), ...f.combinedBraves].some((x) => x.instanceId === inst.instanceId)
         })
         if (ownerPid !== undefined) {
             const used = state.players[ownerPid].usedOncePerGameKeywords
@@ -54,7 +55,7 @@ export function doActivateAbility(
     const brave = player.field.combinedBraves.find((b) => b.instanceId === instanceId)
     const inst =
         findBattler(player, instanceId) ??
-        player.field.nexuses.find((n) => n.instanceId === instanceId) ??
+        nexusInstances(player).find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
     // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。判定は共通の swapWithHandCheck、

@@ -4,6 +4,7 @@
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 // コストを払って防ぐ耐性（円卓）は probing では防がない。迷彩は払えなければ候補から外れるので、
 // autoPayPlan で払えるかだけを見る（払う副作用はサーバーの適用点だけ）。
+import { nexusInstances, nexusKindRules } from "./grandwalker"
 import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
@@ -403,7 +404,7 @@ function hasIndestructibleConstraint(board: Board, ownerPid: PlayerId, inst: Car
 
 function hasOwnNexusIndestructible(board: Board, ownerPid: PlayerId, target: CardInstance, q: DestroyDenialQuery): boolean {
     const player = board.players[ownerPid]
-    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+    for (const inst of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownNexusIndestructible") continue
@@ -437,7 +438,7 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     if (q.cause === "effect" && q.actorPid !== undefined && hasDestroyImmunity(board, q.ownerPid, q.target, q.sourceType, q.actorPid)) {
         return "破壊耐性"
     }
-    if (card(q.target.cardId).type !== "nexus") return null
+    if (card(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
     if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
     if (
         q.cause === "effect" &&

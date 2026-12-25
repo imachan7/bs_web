@@ -3,6 +3,7 @@
   "cardId": "BS34-070",
   "name": "No.35 マウンテンマウス",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

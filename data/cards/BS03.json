@@ -5560,6 +5560,7 @@
   "cardId": "BS03-102",
   "name": "無法者の荒野",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5638,6 +5639,7 @@
   "cardId": "BS03-103",
   "name": "熾烈極める最前線",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5708,6 +5710,7 @@
   "cardId": "BS03-104",
   "name": "運命分かつ岐路",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -5776,6 +5779,7 @@
   "cardId": "BS03-105",
   "name": "暗礁海域",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -5838,6 +5842,7 @@
   "cardId": "BS03-106",
   "name": "深緑の樹海",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5915,6 +5920,7 @@
   "cardId": "BS03-107",
   "name": "果て無き地平線",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5990,6 +5996,7 @@
   "cardId": "BS03-108",
   "name": "鋼に覆われた高空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -6057,6 +6064,7 @@
   "cardId": "BS03-109",
   "name": "極光の大地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -6119,6 +6127,7 @@
   "cardId": "BS03-110",
   "name": "星降る巡礼地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6180,6 +6189,7 @@
   "cardId": "BS03-111",
   "name": "子供部屋 午前0時",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6261,6 +6271,7 @@
   "cardId": "BS03-112",
   "name": "トランプの王国",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6335,6 +6346,7 @@
   "cardId": "BS03-113",
   "name": "力奪う凱旋門",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6387,6 +6399,7 @@
   "cardId": "BS03-114",
   "name": "サファイアの城壁",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6450,6 +6463,7 @@
   "cardId": "BS03-115",
   "name": "崩壊する戦線",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6506,6 +6520,7 @@
   "cardId": "BS03-116",
   "name": "英雄の喪失",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6577,6 +6592,7 @@
   "cardId": "BS03-117",
   "name": "士気高き大本営",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

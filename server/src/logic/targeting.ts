@@ -1,4 +1,5 @@
 // 効果の対象の選び方（候補の列挙・自動選択）と、プレイヤーへの選択待ち（pendingChoice）の発行
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { canBeTargeted, isTrashWaiting } from "../../../shared/rules/waiting"
 import { isResisted, resolveAction } from "./EffectModules"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId } from "../type"
@@ -367,7 +368,7 @@ export function requestChoice(
     }
     // 安全網：場の待機中のカードで対象にできないものは候補から落とす（手札・トラッシュの id は場にいないのでそのまま通る）
     const onField = (id: string): CardInstance | undefined =>
-        [state.players.p1, state.players.p2].flatMap((p) => [...battlers(p), ...p.field.nexuses]).find((c) => c.instanceId === id)
+        [state.players.p1, state.players.p2].flatMap((p) => [...battlers(p), ...nexusInstances(p)]).find((c) => c.instanceId === id)
     candidates = candidates.filter((id) => canBeTargeted(state, onField(id)))
     if (candidates.length === 0) {
         log(state, `${state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).name : self ? getCard(self.cardId).name : "効果"}：対象がいなかった。`)

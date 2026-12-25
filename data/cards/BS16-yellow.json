@@ -689,6 +689,7 @@
   "cardId": "BS16-069",
   "name": "セブンブリッジ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -770,6 +771,7 @@
   "cardId": "BS16-070",
   "name": "創造の原典",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],

@@ -1,5 +1,7 @@
 // 破壊系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { placeNexusOnField } from "../nexusZone"
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
 import { resolveHandFreeMagicHandler, resolveHandKourinHandler } from "../handFreeSummon"
@@ -1359,7 +1361,7 @@ const destroySelfHandler = (ctx: ActionCtx): void => {
             return
         }
         // 自分のネクサス自身（26RSD02-010「このネクサスを破壊する▶」）
-        if (state.players[owner].field.nexuses.some((n) => n.instanceId === self.instanceId)) {
+        if (nexusInstances(state.players[owner]).some((n) => n.instanceId === self.instanceId)) {
             destroyNexus(state, owner, self.instanceId, ctx.destroyContext)
             return
         }
@@ -1450,7 +1452,7 @@ const reviveLastDestroyedNexusHandler: ActionHandler<"reviveLastDestroyedNexus">
         } else {
             // 破壊が確定した後（既にトラッシュへ行っている）経路への保険
             if (takeFromTrash(state, owner, trashIndex, "effect") === null) return
-            player.field.nexuses.push(createInstance(last.cardId, state.turn, 0))
+            placeNexusOnField(player, createInstance(last.cardId, state.turn, 0))
             notifyNexusDeployed(state, owner)
         }
         state.lastDestroyedNexus = null
@@ -1684,7 +1686,7 @@ const resolveOwnDestroyTriggersHandler: ActionHandler<"resolveOwnDestroyTriggers
     const { state } = ctx
     const found = findSpiritAny(state, action.instanceId)
         ?? (["p1", "p2"] as PlayerId[]).flatMap((pid) => {
-            const inst = state.players[pid].field.nexuses.find((n) => n.instanceId === action.instanceId)
+            const inst = nexusInstances(state.players[pid]).find((n) => n.instanceId === action.instanceId)
             return inst ? [{ pid, inst }] : []
         })[0]
         ?? null
@@ -1741,7 +1743,7 @@ const applyReviveOnDestroyHandler: ActionHandler<"applyReviveOnDestroy"> = (ctx,
 const applyNexusReviveOnDestroyHandler: ActionHandler<"applyNexusReviveOnDestroy"> = (ctx, action) => {
     const { state } = ctx
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const inst = state.players[pid].field.nexuses.find((n) => n.instanceId === action.instanceId)
+        const inst = nexusInstances(state.players[pid]).find((n) => n.instanceId === action.instanceId)
         if (inst && isTrashWaiting(inst)) tryNexusReviveOnDestroy(state, pid, inst, action.byOpponentEffect)
     }
 }

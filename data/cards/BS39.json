@@ -5860,6 +5860,7 @@
     "cardId": "BS39-060",
     "name": "情熱サーキット",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -5953,6 +5954,7 @@
     "cardId": "BS39-061",
     "name": "神皇祀る霊廟",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -6023,6 +6025,7 @@
     "cardId": "BS39-062",
     "name": "力集める翼風車",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -6109,6 +6112,7 @@
     "cardId": "BS39-063",
     "name": "No.24 トリプルヘビー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -6194,6 +6198,7 @@
     "cardId": "BS39-064",
     "name": "No.14 ゴッドアップルリバー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -6282,6 +6287,7 @@
     "cardId": "BS39-065",
     "name": "No.41 サポートセレブレーション",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue",
       "green"
@@ -9575,6 +9581,7 @@
     "cardId": "BS39-RV028",
     "name": "そびえる机山群",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "white"
@@ -9647,6 +9654,7 @@
     "cardId": "BS39-RV029",
     "name": "剣の誕生地",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -9721,6 +9729,7 @@
     "cardId": "BS39-RV030",
     "name": "偶像の館",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -9809,6 +9818,7 @@
     "cardId": "BS39-RV031",
     "name": "終末描かれしキャンバス",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple",
       "green"
@@ -9899,6 +9909,7 @@
     "cardId": "BS39-RV032",
     "name": "巨木の門",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -9978,6 +9989,7 @@
     "cardId": "BS39-RV033",
     "name": "月光集める塔",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -10046,6 +10058,7 @@
     "cardId": "BS39-RV034",
     "name": "遥かなる衛星砲",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -10126,6 +10139,7 @@
     "cardId": "BS39-RV035",
     "name": "定規山脈",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -10203,6 +10217,7 @@
     "cardId": "BS39-RV036",
     "name": "未完成の古代戦艦：帆",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -10281,6 +10296,7 @@
     "cardId": "BS39-RV037",
     "name": "未完成の古代戦艦：羅針盤",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

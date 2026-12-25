@@ -10,6 +10,7 @@
 //
 // 旧フィールドの再発は scripts/validate-cards.ts が検査する（型に無いキーは JSON では
 // 無言で無視されてしまうため、データ側の検査が必要）。
+import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import type { ResolvedTargetFilter, TargetFilter } from "../../type"
 import type { EffectAttempt } from "../../../../shared/rules"
 import { effectiveBp, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers } from "../../../../shared/rules"
@@ -349,7 +350,7 @@ export function normalizeFilter(
         const per = maxCostPerOwn.per as unknown as ResolvedTargetFilter
         const f = ctx.state.players[ctx.owner].field
         // per.kinds にアルティメットを書いたときだけ field.ultimates も数える（BS24-055「自分のアルティメット1体につき」）
-        const pool = [...(maxCostPerOwn.includeNexus ? f.nexuses : []), ...f.spirits, ...(per.kinds?.includes("ultimate") ? f.ultimates : [])]
+        const pool = [...(maxCostPerOwn.includeNexus ? referencedNexuses(ctx.state.players[ctx.owner]) : []), ...f.spirits, ...(per.kinds?.includes("ultimate") ? f.ultimates : [])]
         const n = pool.filter((s) => matchesTarget(ctx.state, ctx.owner, s, per, ctx.self?.instanceId)).length
         resolved.cost = { ...resolved.cost, max: resolved.cost.max + maxCostPerOwn.amount * n }
     }

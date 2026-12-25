@@ -234,6 +234,7 @@
     "cardId": "BS33-063",
     "name": "鬼岩要塞",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],

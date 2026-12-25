@@ -1,5 +1,6 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { placeNexusOnField } from "../nexusZone"
 import { canTakeBattleRole, setBattler } from "../battler"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { grantedTargetKinds } from "../targetKindsGrant"
@@ -23,7 +24,7 @@ import { resolveFunsai } from "../keywords/funsai"
 import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import { handleLifeCrushUpTo } from "./lifeCrushUpTo"
 import type { CardInstance, EffectAction } from "../../type"
-import { clearBattle, createInstance, currentLevel, draw, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
+import { createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
@@ -464,7 +465,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             const soul = soulAmongPlaced(placeCores)
             if (placeCores !== undefined) player.reserve -= placeCores - (soul ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
-            player.field.nexuses.push(inst)
+            placeNexusOnField(player, inst)
             if (soul) placeSoulCoreOnSummoned(player, inst)
             log(
                 state,
@@ -474,7 +475,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             return false
         }
         if (action.fireInstanceId !== undefined) {
-            const inst = player.field.nexuses.find((n) => n.instanceId === action.fireInstanceId)
+            const inst = findNexus(player, action.fireInstanceId)
             if (inst) fireNexusDeployed(state, owner, inst, action.fireFromHand === true)
             return
         }
@@ -498,7 +499,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             const soul = soulAmongPlaced(action.placeCores)
             if (action.placeCores !== undefined) player.reserve -= action.placeCores - (soul ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
-            player.field.nexuses.push(inst)
+            placeNexusOnField(player, inst)
             if (soul) placeSoulCoreOnSummoned(player, inst)
             log(state, `${player.name}はバーストとして${card.name}を配置した。`)
             fireNexusDeployed(state, owner, inst)
@@ -562,14 +563,14 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                     if (e.placeCores !== undefined && e.coresDrawn !== true) player.reserve -= e.placeCores
                     // moveSoulCore が置いた先のコアを1個増やすので、その分を除いて作る
                     const inst = createInstance(e.cardId, state.turn, maintain - (e.placeSoulCore === true ? 1 : 0))
-                    player.field.nexuses.push(inst)
+                    placeNexusOnField(player, inst)
                     if (e.placeSoulCore === true) moveSoulCore(player, { zone: "instance", instanceId: inst.instanceId })
                     log(state, `${player.name}は${sourceName}の効果で、${e.zone === "hand" ? "手札" : "トラッシュ"}から${getCard(e.cardId).name}をコストを支払わずに配置した。`)
                     return { inst, fromHand: e.zone === "hand" }
                 })
                 // 全部が場に出た後、選んだ順に配置時効果を発揮する。選択待ちで止まっても残りは積む
                 resolveInOrder(state, placed, {
-                    skip: ({ inst }) => !player.field.nexuses.some((n) => n.instanceId === inst.instanceId),
+                    skip: ({ inst }) => !findNexus(player, inst.instanceId),
                     resolve: ({ inst, fromHand }) => fireNexusDeployed(state, owner, inst, fromHand),
                     frame: ({ inst, fromHand }) => ({
                         kind: "action" as const,

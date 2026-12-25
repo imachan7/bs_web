@@ -3284,6 +3284,7 @@
     "cardId": "BSC26-043",
     "name": "シン・ゴジラの侵攻",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -3376,6 +3377,7 @@
     "cardId": "BSC26-044",
     "name": "怪獣王出現",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "green"
@@ -3444,6 +3446,7 @@
     "cardId": "BSC26-045",
     "name": "湖に咲く薔薇",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -3528,6 +3531,7 @@
     "cardId": "BSC26-046",
     "name": "メカキングギドラ頭部残骸",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

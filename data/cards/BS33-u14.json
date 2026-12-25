@@ -198,6 +198,7 @@
     "cardId": "BS33-069",
     "name": "姫たちの空中庭園",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

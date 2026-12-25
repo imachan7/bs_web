@@ -5641,6 +5641,7 @@
   "cardId": "BS25-064",
   "name": "惑星十字直列",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5722,6 +5723,7 @@
   "cardId": "BS25-065",
   "name": "冥都アンテノーラ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -5820,6 +5822,7 @@
   "cardId": "BS25-066",
   "name": "翠牙草の実",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5906,6 +5909,7 @@
   "cardId": "BS25-067",
   "name": "装甲都市シールドニア",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5985,6 +5989,7 @@
   "cardId": "BS25-068",
   "name": "甲竜の狩り場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white",
    "blue"
@@ -6060,6 +6065,7 @@
   "cardId": "BS25-069",
   "name": "黄金翼のパイプオルガン",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6134,6 +6140,7 @@
   "cardId": "BS25-070",
   "name": "三つ首竜の海賊旗",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6223,6 +6230,7 @@
   "cardId": "BS25-071",
   "name": "レアメタル採掘場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

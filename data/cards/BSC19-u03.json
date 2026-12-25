@@ -3,6 +3,7 @@
   "cardId": "BSC19-040",
   "name": "結晶地帯",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -70,6 +71,7 @@
   "cardId": "BSC19-041",
   "name": "妖星ゴラス",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],

@@ -5357,6 +5357,7 @@
     "cardId": "BS36-066",
     "name": "No.31 バードハンティング",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -5463,6 +5464,7 @@
     "cardId": "BS36-067",
     "name": "No.16 リッチマウンテン",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -5546,6 +5548,7 @@
     "cardId": "BS36-068",
     "name": "No.8 ソーンキャッスル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -5640,6 +5643,7 @@
     "cardId": "BS36-069",
     "name": "No.28 ソルジャーストアハウス",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -5749,6 +5753,7 @@
     "cardId": "BS36-070",
     "name": "No.29 アップルグッド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5823,6 +5828,7 @@
     "cardId": "BS36-071",
     "name": "No.47 オフィングロープ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

@@ -1,4 +1,5 @@
 // マジックの使用（コスト支払いから解決まで）
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { takeFromTrash } from "../zones/trash"
 import type { CardData, Color, GameState, MagicEntryDef, PlayerId, EffectAction, PaySource, PendingChoice, EffectDef } from "../../type"
 import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler, pushResumeFrames } from "../GameState"
@@ -308,7 +309,7 @@ export function usableMagicTarget(
     const found = findInstanceAnywhere(state, targetInstanceId)
     if (!found) return targetInstanceId // 見つからない対象は validateCastMagic 側の判定に任せる
     const p1 = state.players.p1.field
-    const ownerPid = [...p1.spirits, ...p1.ultimates, ...p1.nexuses, ...p1.combinedBraves].includes(found) ? "p1" : "p2"
+    const ownerPid = [...p1.spirits, ...p1.ultimates, ...nexusInstances(state.players.p1), ...p1.combinedBraves].includes(found) ? "p1" : "p2"
     // 陣営違い（相手限定の効果に自分のスピリット）も捨てる。渡したままだと解決時に「対象にできない」で不発になる
     const sided = action as { side?: string; anySide?: true }
     const side = sided.anySide || sided.side === "both" || sided.side === "any" ? undefined
@@ -464,7 +465,7 @@ export function doCastMagic(
     if (!useSoulCoreOnly && cost > 0) {
         const assist = magicPayAssistCandidates(state, pid)[0]
         if (assist) {
-            const src = [...battlers(player), ...player.field.nexuses].find((s) => s.instanceId === assist.instanceId)
+            const src = [...battlers(player), ...nexusInstances(player)].find((s) => s.instanceId === assist.instanceId)
             if (src) {
                 src.isRested = true // コスト肩代わり。効果による疲労ではないので入口を通さない（#1641 棚卸し）
                 noteCoverage(getCard(src.cardId).effects.find((e) => e.kind === "payAssistByExhaust"), "payAssistByExhaust")

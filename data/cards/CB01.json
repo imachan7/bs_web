@@ -4481,6 +4481,7 @@
     "cardId": "CB01-051",
     "name": "タワーに集まる邪悪",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -4557,6 +4558,7 @@
     "cardId": "CB01-052",
     "name": "フューチャーアース",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -4639,6 +4641,7 @@
     "cardId": "CB01-053",
     "name": "宝石になった都市",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -4710,6 +4713,7 @@
     "cardId": "CB01-054",
     "name": "バルタン星人の宇宙船",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple",
       "green"
@@ -4769,6 +4773,7 @@
     "cardId": "CB01-055",
     "name": "絆の力、おかりします！",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -4815,6 +4820,7 @@
     "cardId": "CB01-056",
     "name": "光の国",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

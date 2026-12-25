@@ -655,6 +655,7 @@
     "cardId": "BS30-070",
     "name": "巨海の剣刃探知機",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

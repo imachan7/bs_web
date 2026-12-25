@@ -3,6 +3,7 @@
     "cardId": "BS33-066",
     "name": "No.15 ニューラグーン",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -89,6 +90,7 @@
     "cardId": "BS33-067",
     "name": "機巧戦艦フツノミタマ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -176,6 +178,7 @@
     "cardId": "BS33-068",
     "name": "No.37 フレグランスリバー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

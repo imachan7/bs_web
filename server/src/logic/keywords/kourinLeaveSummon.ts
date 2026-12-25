@@ -2,6 +2,7 @@
 // 待機（破壊・消滅・手札/デッキに戻る）で誘発した効果が全部終わり、「残る」効果でも残らず、
 // 離れることが決まったあと、カードを動かす直前に1回だけ呼ぶ（Q25533・Q6398・Q6445）。
 // 同時に何体も離れるときは、全員ぶんを1体ずつ処理してから、呼び出し元がまとめて動かす。
+import { placeNexusOnField } from "../nexusZone"
 import { noteCoverage } from "../../../../shared/coverage"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { battlers, currentLevel } from "../../../../shared/rules/level"
@@ -337,7 +338,7 @@ function drive(state: GameState, ds: DriveState): boolean {
             origins.splice(origins.indexOf(cardId), 1)
             player.reserve -= maintain - (soul ? 1 : 0)
             const nexus = createInstance(cardId, state.turn, maintain)
-            player.field.nexuses.push(nexus)
+            placeNexusOnField(player, nexus)
             if (soul) placeSoulCoreOnSummoned(player, nexus)
             log(state, `${player.name}は${getCard(inst.cardId).name}の効果で、煌臨元の${card.name}をコストを支払わずに配置した。`)
             fireNexusDeployed(state, pid, nexus)

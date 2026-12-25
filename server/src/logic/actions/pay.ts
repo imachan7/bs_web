@@ -1,6 +1,7 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
@@ -495,7 +496,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         // 予算つきは、予算に収まる相手のスピリットが1体以上いること
         if (action.budget) return budgetDestroyHasTarget(state, owner, self, action, srcColors, srcType)
         // ネクサス自身も自分自身として払える
-        if (action.target === "self") return self !== null && [...battlers(state.players[owner]), ...state.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)
+        if (action.target === "self") return self !== null && [...battlers(state.players[owner]), ...nexusInstances(state.players[owner])].some((s) => s.instanceId === self.instanceId)
         if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(state, owner, action, srcType) >= (action.count ?? 1)
         return action.count === "any" || destroyCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (action.count ?? 1)
     },
@@ -661,7 +662,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.to === "spirit" || action.to === "nexus") {
             if (action.target === "self") {
                 if (!self) return false
-                const onField = [...battlers(state.players[owner]), ...state.players[owner].field.nexuses].includes(self)
+                const onField = [...battlers(state.players[owner]), ...nexusInstances(state.players[owner])].includes(self)
                 if (!onField) return false
             } else {
                 const ctx = { state, owner, self, targetInstanceId: undefined } as ActionCtx

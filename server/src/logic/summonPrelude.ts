@@ -1,4 +1,5 @@
 // 概念: kind:"summonPrelude"（召喚コスト支払いの前に選んだ対象を破壊・疲労させ、結果で召喚コストを下げる。N3：BS39-023-1・BS39-040-1）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { Color, GameAction, GameState, PaySource, PlayerId } from "../type"
 import type { EffectAttempt } from "../../../shared/rules"
 import { flashSummonPayableInstanceIds, payAssistCandidates } from "../../../shared/rules"
@@ -110,7 +111,7 @@ export function prepareSummonPreludeBeforeMove(
             spec.sourceInstanceId === null
                 ? null
                 : battlers(state.players[pid]).find((b) => b.instanceId === spec.sourceInstanceId) ??
-                  state.players[pid].field.nexuses.find((n) => n.instanceId === spec.sourceInstanceId) ??
+                  nexusInstances(state.players[pid]).find((n) => n.instanceId === spec.sourceInstanceId) ??
                   null
         for (const id of ids) {
             const key = preludeTargetKey(spec, id)
@@ -287,7 +288,7 @@ export function executeSummonPreludes(
         const sourceInst =
             spec.sourceInstanceId === null
                 ? null
-                : battlers(state.players[pid]).find((b) => b.instanceId === spec.sourceInstanceId) ?? state.players[pid].field.nexuses.find((n) => n.instanceId === spec.sourceInstanceId) ?? null
+                : battlers(state.players[pid]).find((b) => b.instanceId === spec.sourceInstanceId) ?? nexusInstances(state.players[pid]).find((n) => n.instanceId === spec.sourceInstanceId) ?? null
         if (spec.effect.scope === "field" && spec.effect.oncePerTurn && sourceInst !== null) {
             markOnceNameUsed(state, pid, sourceInst.cardId, spec.effect.id)
         }

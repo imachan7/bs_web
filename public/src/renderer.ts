@@ -1,4 +1,5 @@
 // 受け取った状態をDOMへ反映する描画処理
+import { nexusInstances } from "../../shared/rules/grandwalker"
 import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
@@ -799,7 +800,7 @@ function flushPendingLeaves(view: GameView, vfxHandled: boolean): void {
     const onField = new Map<string, CardInstance>()
     for (const pid of ["p1", "p2"] as const) {
         const f = view.players[pid].field
-        for (const inst of [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...(f.magics ?? [])]) onField.set(inst.instanceId, inst)
+        for (const inst of [...f.spirits, ...f.ultimates, ...nexusInstances(view.players[pid]), ...f.combinedBraves, ...(f.magics ?? [])]) onField.set(inst.instanceId, inst)
     }
     for (const [id, kind] of pendingLeaves) {
         const inst = onField.get(id)
@@ -1744,7 +1745,7 @@ function rememberActiveEffectContext(view: GameView, events: GameEvent[]): void 
 function findInstanceOnBoard(view: GameView, instanceId: string): CardInstance | undefined {
     for (const pid of ["p1", "p2"] as const) {
         const f = view.players[pid].field
-        const hit = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].find(
+        const hit = [...f.spirits, ...f.ultimates, ...nexusInstances(view.players[pid]), ...f.combinedBraves, ...f.magics].find(
             (i) => i.instanceId === instanceId,
         )
         if (hit) return hit

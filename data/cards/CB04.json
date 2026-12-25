@@ -6368,6 +6368,7 @@
     "cardId": "CB04-066",
     "name": "九郎ヶ岳遺跡",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -6433,6 +6434,7 @@
     "cardId": "CB04-067",
     "name": "園咲家",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -6510,6 +6512,7 @@
     "cardId": "CB04-068",
     "name": "地球の本棚",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -6614,6 +6617,7 @@
     "cardId": "CB04-069",
     "name": "風都タワー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -6713,6 +6717,7 @@
     "cardId": "CB04-070",
     "name": "デンライナー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -6818,6 +6823,7 @@
     "cardId": "CB04-071",
     "name": "時の分岐点",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

@@ -1,5 +1,6 @@
 // 内部専用 summonEffectLifeTollResume / nexusDeployLifeTollResume：
 // globalConstraint "lifeToll"（gate:"summonEffect"：BS42-003・BS42-009）の確認待ち・支払い後再開
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { lifeTollRequirementsForSummonEffect } from "../../../../shared/rules/lifeToll"
 import { LIFE_TOLL_OPT_PAY, payLifeTolls } from "../lifeToll"
@@ -40,7 +41,7 @@ const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResu
 
 const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume"> = (ctx, action) => {
     const { state, owner, chosenOption } = ctx
-    const inst = state.players[owner].field.nexuses.find((n) => n.instanceId === action.instanceId)
+    const inst = nexusInstances(state.players[owner]).find((n) => n.instanceId === action.instanceId)
     if (!inst) {
         notifyNexusDeployed(state, owner)
         return

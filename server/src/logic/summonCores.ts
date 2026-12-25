@@ -1,4 +1,5 @@
 // 効果による召喚・配置で、置くコアの数（Lv）を選ばせる。選ぶのは支払いの時点（場に出す前。2026-11-11 ユーザー決定）
+import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, CardInstance, EffectAction, GameState, PaySource, PlayerId } from "../type"
 import { costPayPlan } from "./EffectModules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
@@ -55,6 +56,7 @@ export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardDat
     const options: { level: number; cores: number }[] = []
     for (let n = min; summonPayPlan(state, pid, cost + n + toll, reserveOnly, requireSoulForCost, sourceKeep) !== null; n++) {
         options.push({ level: levels.filter((l) => l.cores <= n).at(-1)?.level ?? levels[0]!.level, cores: n })
+        if (!nexusKindRules(card.cardId).coresMovable) break
     }
     return options
 }

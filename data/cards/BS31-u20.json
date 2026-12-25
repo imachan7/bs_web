@@ -473,6 +473,7 @@
   "cardId": "BS31-095",
   "name": "No.34 ラージアイランド",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

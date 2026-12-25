@@ -363,6 +363,7 @@
     "cardId": "BS34-069",
     "name": "暁の寺院城アルン",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

@@ -1,5 +1,6 @@
 // placeCores のうち、取り元が複数（配列）・自分のスピリット／ライフ・行き先が発生源自身・個数が「好きなだけ」のもの。
 // どこから何個取るかは持ち主が選ぶ（取り元1つ＋個数ごとに中断して再入する。gathered／gatherNeed／gatherPick が持ち回る内部状態）
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionCtx } from "./types"
 import type { CardInstance, PlaceCoresGatherAction } from "../../type"
 import { findBattler, findNexus, getCard, log, suspend } from "../GameState"
@@ -126,7 +127,7 @@ export function gatherPayable(ctx: ActionCtx, action: WidePlaceCores): boolean {
     const { state, owner, self } = ctx
     if (action.to === "self") {
         const p = state.players[owner]
-        if (!self || ![...battlers(p), ...p.field.nexuses].includes(self)) return false
+        if (!self || ![...battlers(p), ...nexusInstances(p)].includes(self)) return false
     } else if (action.to !== "life" && action.to !== "reserve" && action.to !== "trash") return false
     if (typeof action.count !== "number") return true
     return sourcesOf(ctx, action).reduce((sum, s) => sum + s.cap, 0) >= action.count
@@ -290,7 +291,7 @@ function place(ctx: ActionCtx, action: WidePlaceCores, gathered: number): void {
             fireSoulCorePlaced(state, owner, { zone: "reserve" }, soulCause)
         }
     } else if (action.to === "trash") player.trashCores += gathered
-    else if (self && [...battlers(player), ...player.field.nexuses].includes(self)) {
+    else if (self && [...battlers(player), ...nexusInstances(player)].includes(self)) {
         placeCoresOnSpirit(state, self, gathered, owner, { from: "other", srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes })
         if (moveTrashSoulCore) {
             player.soulCore = { zone: "instance", instanceId: self.instanceId }

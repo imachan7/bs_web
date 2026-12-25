@@ -3850,6 +3850,7 @@
   "cardId": "BS08-055",
   "name": "竜騎集う円卓",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -3918,6 +3919,7 @@
   "cardId": "BS08-056",
   "name": "太陽石の神殿",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -3991,6 +3993,7 @@
   "cardId": "BS08-057",
   "name": "赤き砂の座",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4051,6 +4054,7 @@
   "cardId": "BS08-058",
   "name": "倒逆ピラミッド群",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4122,6 +4126,7 @@
   "cardId": "BS08-059",
   "name": "聖なる柱状彫刻",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4188,6 +4193,7 @@
   "cardId": "BS08-060",
   "name": "無限蟻の地底都市",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4268,6 +4274,7 @@
   "cardId": "BS08-061",
   "name": "共鳴する音叉の塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4329,6 +4336,7 @@
   "cardId": "BS08-062",
   "name": "超時空重力炉",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4392,6 +4400,7 @@
   "cardId": "BS08-063",
   "name": "勝者のグリーンフィールド",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4469,6 +4478,7 @@
   "cardId": "BS08-064",
   "name": "鳳翼の聖剣",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4537,6 +4547,7 @@
   "cardId": "BS08-065",
   "name": "五行寺院",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -4608,6 +4619,7 @@
   "cardId": "BS08-066",
   "name": "海底に眠りし古代都市",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

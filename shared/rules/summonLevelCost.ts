@@ -1,6 +1,7 @@
 // levelCostMod（BS09-017・BS15-X02・BS15-015）が、これから出すカードの置くコアに足す数。
 // 場の個体への加算は continuous.ts（levelCostBonusContinuous）が行うので、召喚・配置で置く数もここで同じ判定に揃える
 // （揃えないと、置いた瞬間に維持コアが足りず消滅する。2026-11-24 ユーザー報告）
+import { nexusKindRules } from "./grandwalker"
 import type { CardData, CardInstance, LevelDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -45,6 +46,7 @@ function levelCostModMatchesCardKind(effectKinds: ("spirit" | "ultimate")[] | un
 }
 
 export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: CardData): number {
+    if (!nexusKindRules(cardData.cardId).takesNexusEffects) return 0
     // ブレイヴ単体は field.spirits に載るのでスピリット扱い
     const nexus = cardData.type === "nexus"
     if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate" && !nexus) return 0
@@ -87,6 +89,7 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
 function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData): { bonus: Record<number, number>; min: Record<number, number> } {
     const bonus: Record<number, number> = {}
     const min: Record<number, number> = {}
+    if (!nexusKindRules(cardData.cardId).takesNexusEffects) return { bonus, min }
     const nexus = cardData.type === "nexus"
     if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate" && !nexus) return { bonus, min }
     for (const owner of ["p1", "p2"] as PlayerId[]) {
@@ -174,7 +177,9 @@ function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { leve
 // これから出すカードのレベル表（Lvコストの増減を反映したもの）。置く数から Lv を求めるときに使う
 export function summonLevels(board: Board, pid: PlayerId, cardData: CardData): LevelDef[] {
     const byLevel = summonLevelCostByLevel(board, pid, cardData)
-    return adjustedLevels(cardData.levels, {
+    // 出すときにコアを置けない種類は、コア0で届く Lv だけ
+    const levels = nexusKindRules(cardData.cardId).coresMovable ? cardData.levels : cardData.levels.filter((l) => l.cores === 0)
+    return adjustedLevels(levels, {
         bonus: summonLevelCostBonus(board, pid, cardData),
         lv1Lock: summonLv1Lock(board, pid, cardData),
         set: summonLevelSet(board, pid, cardData),

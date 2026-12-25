@@ -6,6 +6,8 @@
 // カバレッジで「盤面にあるのに一度も適用されていない」と出ていた9件がまさにそれだった。
 //
 // ここでは**エントリごとに条件を満たす盤面を組み立てて**撃ち、盤面が実際に動くことを確かめる。
+import { placeNexusOnField } from "../../server/src/logic/nexusZone"
+import { nexusInstances } from "../../shared/rules/grandwalker"
 import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireFieldEventTriggers, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
@@ -24,6 +26,7 @@ interface CardRow {
     cardId: string
     name: string
     type?: string
+    nexusKind?: string
     cost?: number
     colors?: string[]
     family?: string[]
@@ -61,7 +64,7 @@ function put(s: GameState, pid: PlayerId, card: CardRow, cores: number): ReturnT
 }
 function putNexus(s: GameState, pid: PlayerId, card: CardRow, cores: number): ReturnType<typeof createInstance> {
     const inst = createInstance(card.cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    placeNexusOnField(s.players[pid], inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -86,7 +89,7 @@ function snapshot(s: GameState): string {
         parts.push(`${p.hand.length}/${p.tegamoto.length}/${p.deck.length}/${p.trashCards.length}/${p.reserve}/${p.trashCores}/${p.life}/${p.field.spirits.length}/${p.field.nexuses.length}`)
         for (const sp of p.field.spirits) parts.push(`${effectiveBp(s, pid, sp)}:${JSON.stringify(sp)}`)
         // ネクサスにコアを置く効果（BSC18-040-2）も盤面の変化として数える
-        for (const nx of p.field.nexuses) parts.push(JSON.stringify(nx))
+        for (const nx of nexusInstances(p)) parts.push(JSON.stringify(nx))
         // 合体中のブレイヴも数える（合体時の効果の置き先になる）
         for (const br of p.field.combinedBraves) parts.push(JSON.stringify(br))
     }
@@ -472,7 +475,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 sourceInst.waiting = { kind: "destroy", event: "part197-nexus" }
                 waitingNexusInfo = { eventTargetIds: [sourceInst.instanceId], pendingDestructionOf: sourceInst.instanceId }
             } else if (event === "ownNexusDestroyed" && JSON.stringify(entry["action"] ?? {}).includes('"waitingEventSubjects"')) {
-                const nxCard = CARDS.find((c) => c.type === "nexus" && (c.effects ?? []).length === 0) ?? CARDS.find((c) => c.type === "nexus")
+                const nxCard = CARDS.find((c) => c.nexusKind === "normal")
                 const nx = s.players.p1.field.nexuses[0] ?? (nxCard ? putNexus(s, "p1", nxCard, coresFor(nxCard, 1)) : undefined)
                 if (nx) {
                     nx.waiting = { kind: "destroy", event: "part197-nexus" }

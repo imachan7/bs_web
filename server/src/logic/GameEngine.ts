@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
 import { setBattler } from "./battler"
@@ -709,12 +710,12 @@ export function doSummon(
         const summonCardId = player.hand[handIndex]!
         const candidates = new Map(payAssistCandidates(state, pid, { cardId: summonCardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         for (const id of shinsokuAssistInstanceIds) {
-            const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
+            const inst = [...player.field.spirits, ...nexusInstances(player)].find((s) => s.instanceId === id)
             if (inst) inst.isRested = true // コスト肩代わり。入口を通さない（#1641 棚卸し）
             noteCoverage(inst ? getCard(inst.cardId).effects.find((e) => e.kind === "payAssistByExhaust") : undefined, "payAssistByExhaust")
             const c = candidates.get(id)
             if (c?.byGrant) {
-                for (const s of [...player.field.spirits, ...player.field.nexuses]) {
+                for (const s of [...player.field.spirits, ...nexusInstances(player)]) {
                     const g = getCard(s.cardId).effects.find((e) => e.kind === "summonPayByNexusExhaustGrant")
                     if (g) noteCoverage(g, "summonPayByNexusExhaustGrant")
                 }
@@ -797,7 +798,7 @@ export function doSummon(
     }
     const cost = sokuFree && baseCost > 0 ? 0 : baseCost
     if (sokuFree && baseCost > 0) {
-        const src = [...battlers(player), ...player.field.nexuses].find((s) => s.instanceId === sokuFreeSource)
+        const src = [...battlers(player), ...nexusInstances(player)].find((s) => s.instanceId === sokuFreeSource)
         if (src) src.sokuFreeSummonUsedTurn = state.turn
     }
     // 「〜ならコストNにする。同じカード名でターンに1回」：この注記のコストで召喚したら1回と数える

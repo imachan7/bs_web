@@ -1,4 +1,5 @@
 // 手札に入る／手札を破棄する枚数の共有判定（#1529 PR2）。
+import { nexusInstances } from "./grandwalker"
 import type { CardType, Color, PlayerId } from "../../server/src/type"
 import type { HandGainFrom } from "../../server/src/types/globalConstraint"
 import type { Board, EffectSourceContext } from "../board"
@@ -46,7 +47,7 @@ export function handGainDenial(
 export function ownHandDiscardModFor(board: Board, owner: PlayerId, srcColors: Color[] | undefined, srcType: CardType | undefined, effectSource?: EffectSourceContext): number {
     const player = board.players[owner]
     let mod = 0
-    for (const source of [...battlers(player), ...player.field.nexuses]) {
+    for (const source of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "ownHandDiscardMod") continue

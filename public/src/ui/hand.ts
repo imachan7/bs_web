@@ -1,7 +1,7 @@
 // 手札の表示
 import { handToggleTarget, markSelected } from "../handToggleChoice"
-import type { GameView } from "../../../server/src/type"
-import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
+import type { GameView, SymbolMark } from "../../../server/src/type"
+import { CARD_TYPE_LABELS, COLOR_LABELS, SYMBOL_LABELS } from "../../../data/constants"
 import { attachCardArt, preserveImages } from "../cardArt"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { handUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
@@ -214,7 +214,7 @@ export function handCardEl(
             reductionCounts[c] = (reductionCounts[c] || 0) + 1
         }
         const reductionText = Object.entries(reductionCounts)
-            .map(([c, count]) => `${c === "ultimate" ? "極" : COLOR_LABELS[c as keyof typeof COLOR_LABELS]}${count}`)
+            .map(([c, count]) => `${SYMBOL_LABELS[c as SymbolMark]}${count}`)
             .join("")
 
         const stats = document.createElement("div")

@@ -284,6 +284,7 @@
   "cardId": "BS29-068",
   "name": "翡翠の老木",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -342,6 +343,7 @@
   "cardId": "BS29-071",
   "name": "剣帝眠る霊廟",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

@@ -181,6 +181,7 @@
     "cardId": "BS34-060",
     "name": "No.20 ロングフィールド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

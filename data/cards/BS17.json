@@ -4147,6 +4147,7 @@
   "cardId": "BS17-061",
   "name": "神焔の高天ヶ原",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4225,6 +4226,7 @@
   "cardId": "BS17-062",
   "name": "彷徨う天空寺院",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4270,6 +4272,7 @@
   "cardId": "BS17-063",
   "name": "黒き聖杯",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4354,6 +4357,7 @@
   "cardId": "BS17-064",
   "name": "死者の湖",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4420,6 +4424,7 @@
   "cardId": "BS17-065",
   "name": "獣の楽園",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4487,6 +4492,7 @@
   "cardId": "BS17-066",
   "name": "聖者の樹の実",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4554,6 +4560,7 @@
   "cardId": "BS17-067",
   "name": "凍えるフィヨルド",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4623,6 +4630,7 @@
   "cardId": "BS17-068",
   "name": "最果ての大地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4700,6 +4708,7 @@
   "cardId": "BS17-069",
   "name": "輝く三連王墓",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4798,6 +4807,7 @@
   "cardId": "BS17-070",
   "name": "密林の秘境都市",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4896,6 +4906,7 @@
   "cardId": "BS17-071",
   "name": "開かれた岩扉",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -4963,6 +4974,7 @@
   "cardId": "BS17-072",
   "name": "願い叶えるランプ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

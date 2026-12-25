@@ -4329,6 +4329,7 @@
   "cardId": "BS02-076",
   "name": "太古の断層",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4413,6 +4414,7 @@
   "cardId": "BS02-077",
   "name": "決闘台地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4479,6 +4481,7 @@
   "cardId": "BS02-078",
   "name": "夢魔の寝所",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4541,6 +4544,7 @@
   "cardId": "BS02-079",
   "name": "紫水晶の森",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4616,6 +4620,7 @@
   "cardId": "BS02-080",
   "name": "エメラルドに輝く鍾乳洞",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4688,6 +4693,7 @@
   "cardId": "BS02-081",
   "name": "緑芽吹く原野",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4754,6 +4760,7 @@
   "cardId": "BS02-082",
   "name": "生み出される尖兵",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4820,6 +4827,7 @@
   "cardId": "BS02-083",
   "name": "鏡の回廊",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4885,6 +4893,7 @@
   "cardId": "BS02-084",
   "name": "祝福されし大聖堂",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4955,6 +4964,7 @@
   "cardId": "BS02-085",
   "name": "トパーズの流星",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5012,6 +5022,7 @@
   "cardId": "BS02-086",
   "name": "螺旋の塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5073,6 +5084,7 @@
   "cardId": "BS02-087",
   "name": "封印された魔導書",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],

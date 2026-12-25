@@ -99,6 +99,7 @@
     "cardId": "BS33-062",
     "name": "No.21 ダイバージェンスヒル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],

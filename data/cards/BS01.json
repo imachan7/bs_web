@@ -4524,6 +4524,7 @@
   "cardId": "BS01-098",
   "name": "燃えさかる戦場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4589,6 +4590,7 @@
   "cardId": "BS01-099",
   "name": "百識の谷",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4653,6 +4655,7 @@
   "cardId": "BS01-100",
   "name": "ルビーの太陽",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4711,6 +4714,7 @@
   "cardId": "BS01-101",
   "name": "古龍の縄張り",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4768,6 +4772,7 @@
   "cardId": "BS01-102",
   "name": "主無き古城",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4833,6 +4838,7 @@
   "cardId": "BS01-104",
   "name": "千本槍の古戦場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4910,6 +4916,7 @@
   "cardId": "BS01-105",
   "name": "魔帝の墓標",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4973,6 +4980,7 @@
   "cardId": "BS01-106",
   "name": "隠されたる賢者の樹",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5035,6 +5043,7 @@
   "cardId": "BS01-107",
   "name": "命の果実",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5098,6 +5107,7 @@
   "cardId": "BS01-108",
   "name": "無限蟲の蟻塚",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5158,6 +5168,7 @@
   "cardId": "BS01-109",
   "name": "風吹く丘陵",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5224,6 +5235,7 @@
   "cardId": "BS01-112",
   "name": "千年雪の尖塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5291,6 +5303,7 @@
   "cardId": "BS01-113",
   "name": "侵食されゆく銀世界",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],

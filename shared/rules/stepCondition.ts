@@ -2,6 +2,7 @@
 // クライアントの「発動中」バッジ（ui/fieldCard.ts）が同じ判定を使うため共有層に置く（#1717）。
 // 材料はすべて Board（公開情報）で足りる（手札・デッキは枚数だけ見る）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
+import { referencedNexuses } from "./grandwalker"
 import type { CardInstance, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { deckCountOf } from "../board"
@@ -44,7 +45,7 @@ export function stepConditionMet(
     } else if ("ownColorTotalAtLeast" in cond) {
         // 道化師クラン：自分のフィールドに指定色のスピリット+ネクサスが合計count以上あるときのみ発火
         const { color, count} = cond.ownColorTotalAtLeast
-        const instances = [...battlers(player),...player.field.nexuses]
+        const instances = [...battlers(player),...referencedNexuses(player)]
         return instances.filter((s) => instHasColor(s, color)).length >= count
     } else if ("ownFamilyCountAtLeast" in cond) {
         // 王蛇の住処：自分のフィールドに指定系統（配列＝OR）のスピリットがcount体以上いるときのみ発火

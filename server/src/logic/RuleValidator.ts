@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { braveKindRules } from "../../../shared/rules/braveKind"
 import { } from "../../../shared/rules/endStepLock"
 import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
@@ -380,7 +381,7 @@ export function validateSummon(
             const cand = candidates.get(id)
             if (cand === undefined) return "指定したスピリットはこの効果を使えません"
             if (cand.oncePerTurn && cand.onceScope === "name" && cand.effectId !== undefined) {
-                const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
+                const inst = [...player.field.spirits, ...nexusInstances(player)].find((s) => s.instanceId === id)
                 if (inst) {
                     const key = onceNameKey(inst.cardId, cand.effectId)
                     if (seenNameKeys.has(key)) return "この効果はターンに1回しか使えません"
@@ -634,6 +635,7 @@ export function validateSummonCores(state: GameState, pid: PlayerId, card: CardD
     if (cores === undefined) return null
     const min = summonMinCores(state, pid, card)
     if (!Number.isInteger(cores) || cores < min) return `置くコアは${min}個以上の整数で指定してください`
+    if (cores > 0 && !nexusKindRules(card.cardId).coresMovable) return `${card.name}は、配置するときにコアを置けません`
     return null
 }
 
@@ -642,6 +644,7 @@ export function validateSummonLevel(card: CardData, level?: number): string | nu
     if (!Number.isInteger(level) || level < 1) return "レベルの指定が不正です"
     const cores = coresForLevel(card, level)
     if (cores === null) return `${card.name}にLv${level}はありません`
+    if (cores > 0 && !nexusKindRules(card.cardId).coresMovable) return `${card.name}は、配置するときにコアを置けません`
     return null
 }
 
@@ -1185,7 +1188,7 @@ export function validateActivateAbility(
     const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === instanceId)
     const inst =
         findBattler(state.players[pid], instanceId) ??
-        state.players[pid].field.nexuses.find((n) => n.instanceId === instanceId) ??
+        nexusInstances(state.players[pid]).find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
     // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）は起動ボタン共用。

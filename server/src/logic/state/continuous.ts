@@ -1,4 +1,5 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
@@ -93,7 +94,7 @@ function applyTimedCopies(state: GameState): void {
     const all: CardInstance[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
-        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
             inst.timedColors = []
             inst.tempBpBuff = 0
             delete inst.battleBpBuff
@@ -123,7 +124,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.hasCombinedBraveEffects
         }
         // 合体中のブレイヴにも写す。スピリット状態で与えた色は合体しても残る（#507。2026-11-14 ユーザー確認）
-        all.push(...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves)
+        all.push(...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves)
     }
     // 合体スピリットのコストと色はブレイヴの分も含むので、照合の前に載せておく（「コスト4以上のスピリットすべて」など。2026-12-23）。
     // この後の組み直しで上書きされる。ブレイヴのコストを変える【合体時】（SD26-X02）はここでは見えない
@@ -137,7 +138,7 @@ function applyTimedCopies(state: GameState): void {
     // 照合は写しを空にした状態で全員ぶん先に済ませる（写しを書きながら照合すると処理順で結果が変わるため）
     const ownerOf = new Map<string, PlayerId>()
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const inst of [...battlers(state.players[pid]), ...state.players[pid].field.nexuses, ...state.players[pid].field.combinedBraves]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...state.players[pid].field.combinedBraves]) {
             ownerOf.set(inst.instanceId, pid)
         }
     }
@@ -294,7 +295,7 @@ function levelAsSnapshot(state: GameState): LevelAsSnapshot {
     const snap: LevelAsSnapshot = new Map()
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
-        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
             if (inst.levelAsContinuous !== undefined) {
                 snap.set(inst.instanceId, { level: inst.levelAsContinuous, effectsOnly: inst.levelAsEffectsOnly === true })
             }
@@ -474,7 +475,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of [
             ...battlers(state.players[pid]),
-            ...state.players[pid].field.nexuses,
+            ...nexusInstances(state.players[pid]),
             ...state.players[pid].field.combinedBraves,
         ]) {
             delete inst.levelAsContinuous
@@ -535,7 +536,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // costDelta の増減・場からの setTo より先に適用し、合体ブレイヴのコストは通常どおり instBaseCost で加算される
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
-        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
             const level = currentLevel(inst).level
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind !== "selfCostAs") continue
@@ -549,7 +550,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
-        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
             const seed = prevLevelAs.get(inst.instanceId)
             if (seed === undefined) continue
             inst.levelAsContinuous = seed.level
@@ -1437,7 +1438,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // 効果が止まった分）。これで今周の結果が次の周の種になる
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
-        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
             if (levelAsWritten.has(inst.instanceId)) continue
             delete inst.levelAsContinuous
             delete inst.levelAsEffectsOnly
@@ -1668,7 +1669,7 @@ function applyTimedSymbolSets(state: GameState): void {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
         for (const inst of battlers(state.players[pid])) entries.push({ pid, inst, isBattler: true })
-        for (const inst of [...field.nexuses, ...field.combinedBraves]) entries.push({ pid, inst, isBattler: false })
+        for (const inst of [...nexusInstances(state.players[pid]), ...field.combinedBraves]) entries.push({ pid, inst, isBattler: false })
     }
     for (const r of state.timedEffects) {
         const sets = r.content.filter((c): c is Extract<TimedContent, { type: "symbolSet" }> => c.type === "symbolSet")
@@ -1801,7 +1802,7 @@ function applyLiveTimedSymbolAdds(state: GameState): void {
     const all: CardInstance[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
-        all.push(...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves)
+        all.push(...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves)
     }
     for (const inst of all) {
         for (const r of timedRecordsOn(state, inst)) {
