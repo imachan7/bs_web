@@ -635,7 +635,9 @@ function checkCostSetEffects(
                     "ownSpiritWithColorOtherThan" in e.condition ||
                     "ownFieldNameAtLeast" in e.condition ||
                     "ownFieldHasNames" in e.condition ||
-                    "ownAttackerMatches" in e.condition)
+                    "ownAttackerMatches" in e.condition ||
+                    "grandwalkers" in e.condition ||
+                    "keywordSpirit" in e.condition)
             )
         ) {
             add(
@@ -976,8 +978,20 @@ function checkFilterAxes(
                 continue
             }
             // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
-            // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）
-            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
+            // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）。
+            // openedBy (by:"sourceDeckOpen") / onMilledFromDeck (by:"source") の source も DeckEffectSourceFilter なので別枠で照らす
+            const isDeckSourceFilter =
+                key === "source" &&
+                ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
+                    (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
+            if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
+                const validDeckSourceKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes"])
+                for (const k of Object.keys(value as Record<string, unknown>)) {
+                    if (!validDeckSourceKeys.has(k)) {
+                        add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
+                    }
+                }
+            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -2228,6 +2242,18 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         if (!Array.isArray(c.effects)) {
             add(id, "effects が配列でない")
             continue
+        }
+        // 「《神託》か効果でボイドからコアが増え」と coresGainedFromVoid.alsoOracle: true の対応検査
+        const effectTextNfkc = String(c.effect ?? "").normalize("NFKC")
+        const hasOracleCoreGainText = effectTextNfkc.includes("《神託》か効果でボイドからコアが増え")
+        const hasAlsoOracleFieldEvent = (c.effects as { kind?: string; event?: string; alsoOracle?: unknown }[]).some(
+            (e) => e.kind === "fieldEvent" && e.event === "coresGainedFromVoid" && e.alsoOracle === true,
+        )
+        if (hasOracleCoreGainText && !hasAlsoOracleFieldEvent) {
+            add(id, "効果文に「《神託》か効果でボイドからコアが増え」があるが、alsoOracle: true の coresGainedFromVoid が無い")
+        }
+        if (!hasOracleCoreGainText && hasAlsoOracleFieldEvent) {
+            add(id, "alsoOracle: true の coresGainedFromVoid があるが、効果文に「《神託》か効果でボイドからコアが増え」が無い")
         }
         const seenEffectIds = new Set<string>()
         for (const e of c.effects as {

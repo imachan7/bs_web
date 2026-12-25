@@ -1091,7 +1091,7 @@ export function commitPendingDestruction(
     const rawDestroyRedirect = commitContext?.destroyRedirect
     let destroyRedirect: typeof rawDestroyRedirect
     if (rawDestroyRedirect !== undefined) {
-        if (rawDestroyRedirect.kind === "coresToVoidByLevel" || rawDestroyRedirect.kind === "toDeckBottom") {
+        if (rawDestroyRedirect.kind === "coresToVoidByLevel" || rawDestroyRedirect.kind === "toDeckBottom" || rawDestroyRedirect.kind === "coresToTrash") {
             destroyRedirect = rawDestroyRedirect
         } else {
             const msg = `想定外の destroyRedirect: ${String((rawDestroyRedirect as { kind?: unknown }).kind)}`
@@ -1221,7 +1221,7 @@ export function commitPendingDestruction(
     // 破壊されたコアがトラッシュへ行く間だけ一緒にトラッシュへ、それ以外（ボイド行きを含む）はリザーブへ）
     let soulTrashed = false
     if (soulCoreOnInstance(player, inst.instanceId)) {
-        soulTrashed = moveSoulCore(player, redirect === "trash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
+        soulTrashed = moveSoulCore(player, redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
     }
     // 破壊によって発揮する部分的ボイド送り（BSC22-101 古龍の縄張り）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
     // ソウルコアは上で退避済みなので、ここで動かすのは通常コアのみ。残りは他の効果の行き先、無ければリザーブへ
@@ -1233,7 +1233,7 @@ export function commitPendingDestruction(
             log(state, `破壊された${getCard(inst.cardId).name}のコア${voided}個はボイドに置かれた。`)
         }
     }
-    const baseDest: "reserve" | "trash" | "void" = redirect === "void" ? "void" : redirect === "trash" || destroyedCoresGoToTrash(state) ? "trash" : "reserve"
+    const baseDest: "reserve" | "trash" | "void" = redirect === "void" ? "void" : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state) ? "trash" : "reserve"
     // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み
     if (destroyRedirect?.kind === "coresToVoidByLevel" && inst.cores > 0) {
         const voidCores = Math.min(inst.cores, levelAtDestroy)

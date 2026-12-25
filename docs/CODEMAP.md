@@ -1946,6 +1946,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `applyDeckPolicy`（fn）：カードデータの limited / limitCount を、上のポリシーに沿って上書きしたコピーを返す。
 
+## server/src/logic/deckSourceMatch.ts
+
+- `DeckEffectSourceInfo`（型）
+- `matchesDeckEffectSource`（fn）
+
 ## server/src/logic/derivedSettle.ts
 
 - `hasPendingFramesOfEffect`（fn）：この効果の続きがまだ再開スタックに残っているか（残っているあいだは効果が終わっていない）
@@ -2457,7 +2462,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveKeywordRevealCostMod`（fn）：N1（BSC28-051-3。Q23629・Q23630）：自分の【フレンド】等でオープンされたカードのコストを、
 - `AddOpenedToHandAction`（型）
 - `AnyDeckOpenItem`（型）
-- `offerAnyDeckOpenToHand`（fn）：デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）と
+- `deckOpenSourceFromCtx`（fn）：デッキからオープンされたカードの「手札に加えられる」任意効果（SD40-004・SD40-X03。Q16887・Q16906）と
+- `offerAnyDeckOpenToHand`（fn）
 - `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
 - `stepAnyDeckOpenToHand`（fn）
 
@@ -3260,6 +3266,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyDeckMillNegate`（fn）：保留していた「デッキ破棄の無効化」の確認で、承認されたときの処理。
 - `declineDeckMillNegate`（fn）：同上、断られたときの処理。見送っていた破棄をここで行う（skipNegate で確認の再入を防ぐ）
 - `resolveMilledFromDeck`（fn）：破棄されたカードのうち kind:"onMilledFromDeck" を持つものを解決する。
+- `OfferTrashToHandAction`（型）
+- `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でデッキからトラッシュに置かれたカードのうち、
+- `stepOfferTrashToHand`（fn）
 
 ## server/src/logic/zones/trash.ts
 
@@ -3413,6 +3422,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `CoreProtectCause`（型）：止める原因。省略＝全部（【転召】を含む）。【転召】を通したい場合は tensho を外して書く（BS13-065・X03）
 - `CoresProtectedRule`（型）
+
+## server/src/types/deckSourceFilter.ts
+
+- `DeckEffectSourceFilter`（型）
 
 ## server/src/types/effectAction.ts
 

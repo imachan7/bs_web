@@ -242,6 +242,10 @@ export function fireFieldEventTriggers(
         byAttack?: boolean
         // event: "coresGainedFromVoid" | "lifeCorePlaced" | "anyHandAdded" 限定：コア／手札が増えた側（subjectSide はこの陣営で判定する）
         gainerPid?: PlayerId
+        // event: "coresGainedFromVoid" 限定：《神託》によってコアが増えたときの印（alsoOracle: true を持つ誘発だけ発火する）
+        byOracle?: true
+        // event: "ownNexusDeployed" 限定：配置されたネクサスの種類（nexusKind:"grandwalker" の絞り込みに使う）
+        nexusKind?: "normal" | "grandwalker"
         // event: "anyHandAdded" 限定：手札が増えた直後の手札枚数（handCountAtLeast の判定に使う。N3・BS35-X06）
         handCountAfter?: number
         // event: "anyEffectDrewAtLeastTwo" 限定：2枚以上引かせた効果の持ち主（returnFieldAndHandToDeckBottom へ結ぶ）
@@ -778,14 +782,22 @@ export function fireFieldEventTriggers(
             if (event === "ownSpiritReturned" && effect.opponentEffectSourceTypes && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.returnSourceType, eventInfo?.returnExtraSourceTypes)) continue
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
+            // 《神託》で増えたコアは、alsoOracle: true を持つ coresGainedFromVoid だけで受ける（既存カードは発火しない）
+            if (event === "coresGainedFromVoid" && eventInfo?.byOracle === true && effect.alsoOracle !== true) continue
+            if (effect.nexusKind !== undefined && eventInfo?.nexusKind !== effect.nexusKind) continue
             if (effect.exhaustedBy !== undefined && eventInfo?.cause !== effect.exhaustedBy) continue
             // soulCorePlaced の置き先・原因の絞り込み（部品 G）
             if (effect.soulCorePlacedTo !== undefined && eventInfo?.soulCoreTo !== effect.soulCorePlacedTo) continue
             if (effect.soulCorePlacedBy !== undefined && eventInfo?.soulCoreBy !== effect.soulCorePlacedBy) continue
             if (effect.causedByOpponent && !(eventInfo?.causePid !== undefined && eventInfo.causePid !== pid)) continue
             if (effect.causedByOwnEffect !== undefined) {
-                if (eventInfo?.causePid !== pid || eventInfo.causeType === undefined) continue
-                if (effect.causedByOwnEffect === "spirit" && !effectSourceTypeMatches(["spirit"], eventInfo.causeType, eventInfo.causeExtraTypes)) continue
+                if (eventInfo?.causePid !== pid) continue
+                if (eventInfo.byOracle === true) {
+                    if (effect.alsoOracle !== true || effect.causedByOwnEffect === "spirit") continue
+                } else {
+                    if (eventInfo.causeType === undefined) continue
+                    if (effect.causedByOwnEffect === "spirit" && !effectSourceTypeMatches(["spirit"], eventInfo.causeType, eventInfo.causeExtraTypes)) continue
+                }
             }
             // 「相手によって破壊されたとき」（BS15-061幼竜の揺り籠Lv2）：相手の効果による破壊 **または**
             // バトルのBP比較による破壊（reviveOnDestroy.when.byOpponentと同じ判定。byOpponentEffectOnlyより広い）
@@ -1442,9 +1454,10 @@ export function fireQueuedHandGained(state: GameState): void {
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
 // 通常の配置（setNexus.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
 // いずれからも呼ぶ。ネクサスを1つ置くたびに1回発火する（「配置されるたび」）
-export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId): void {
+export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?: CardInstance): void {
     if (state.winner) return
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, undefined, undefined, ownNexusDeployedHandItems(state, ownerPid))
+    const info = inst ? { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] } : undefined
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, ownNexusDeployedHandItems(state, ownerPid))
 }
 
 // ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
@@ -1506,12 +1519,13 @@ export function fireDeployColumn(state: GameState, ownerPid: PlayerId, inst: Car
         fireTrigger(state, ownerPid, inst, "onDeploy", undefined, undefined, undefined, undefined, onDeploy.fromHand, undefined, items, undefined, undefined, undefined, undefined, undefined, undefined, undefined, onDeploy.paidWithSoulCore ? true : undefined)
     }
     if (items === undefined) {
-        notifyNexusDeployed(state, ownerPid)
+        notifyNexusDeployed(state, ownerPid, inst)
         return
     }
     items.push(...oracle)
     if (state.winner) return
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, undefined, undefined, ownNexusDeployedHandItems(state, ownerPid), undefined, undefined, items)
+    const deployInfo = { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] }
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, ownNexusDeployedHandItems(state, ownerPid), undefined, undefined, items)
     resolveCollected(state, items)
 }
 
@@ -1656,6 +1670,11 @@ export function bindEventTargets(action: EffectAction, ids: string[] | undefined
         if (f && f.eventTargets === true) {
             const { eventTargets: _e, ...rest } = f
             out.filter = { ...rest, instanceIn: ids }
+        }
+        const p = out.pick as Record<string, unknown> | undefined
+        if (p && p.eventTarget === true) {
+            const { eventTarget: _e, ...rest } = p
+            out.pick = { ...rest, instanceIn: ids }
         }
         const cc = out.countCounter as Record<string, unknown> | undefined
         if (cc && cc.waitingEventSubjects === true) {

@@ -9,16 +9,18 @@ import { recordDeferredMilled, recordMoved } from "../record"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
-import type { CardInstance, CardType, PendingChoice, EffectDef, GameState, PlayerId, PlayerRuleDef } from "../../type"
+import type { CardInstance, CardType, Color, EffectAction, PendingChoice, EffectDef, GameState, PlayerId, PlayerRuleDef } from "../../type"
 import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, suspend, findBattler } from "../GameState"
 import { deckMillHandItems } from "../removal"
 import { returnSpiritToDeckBottom } from "../bounce"
 import { spiritMillFreeSummonOrConfirm } from "../millFreeSummon"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers, fireNexusDeployed, notifyHandGained } from "../fieldEventTriggers"
+import { handGainDenial } from "../handGate"
+import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
 import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
 import { exhaustSpirit } from "../state/exhaust"
-import { emitEvent, recordPlayerRule, resolveAction } from "../EffectModules"
+import { emitEvent, recordPlayerRule, requestChoice, resolveAction } from "../EffectModules"
 
 // globalConstraint "millCap"（BS05エターナルシールド）：pid自身のeffectSources（フィールド＋
 // このターンの仮想発生源。lendSelfThisTurnで貸与可）を走査し、レベル有効な millCap のうち
@@ -179,7 +181,7 @@ export function millDeck(
     actorPid?: PlayerId,
     // sourceInstanceId：破棄を起こした効果の発生源の個体（【粉砕】のように resolveAction の外で破棄するときは
     // 呼び出し側が渡す。opponentDeckMilled の bySelfEffectOnly や onMilledFromDeck の sourceName が読む）
-    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; funsai?: true; sourceInstanceId?: string; sourceCardId?: string; uTriggerHit?: true; onAttackEffect?: true },
+    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; funsai?: true; sourceInstanceId?: string; sourceCardId?: string; sourceColors?: Color[]; uTriggerHit?: true; onAttackEffect?: true },
     // skipNegate: kind:"deckMillNegate" の確認で「無効にしない」が選ばれたあとの破棄。
     // 再び確認待ちへ積んで無限に確認を出すのを防ぐ（destroySpirit の skipRevive と同型）
     // until：このカードを破棄したところで止める（「〜が出るまで破棄する」）
@@ -249,6 +251,7 @@ export function millDeck(
             const protects = getCard(cardId).effects.some(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
+                    e.by !== "source" &&
                     e.thenProtectDeckThisTurn === true &&
                     (e.by !== "opponentSpiritEffect" || effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)),
             )
@@ -550,6 +553,8 @@ function onMilledByMatches(
             return onlyAlsoByUTrigger !== true || effect.alsoByOpponentUTrigger === true
         case "ownEffect":
             return !byOpponent && onlyAlsoByUTrigger !== true
+        case "source":
+            return false
         default: {
             const _exhaustive: never = by
             throw new Error(`未対応の onMilledFromDeck.by: ${String(_exhaustive)}`)
@@ -563,7 +568,7 @@ export function resolveMilledFromDeck(
     state: GameState,
     pid: PlayerId,
     milled: string[],
-    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string },
+    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string; sourceColors?: Color[] },
     onlyAlsoByUTrigger?: true,
     byOpponent = true,
 ): void {
@@ -578,6 +583,7 @@ export function resolveMilledFromDeck(
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck") continue
             if ("interceptBeforeTrash" in effect && effect.interceptBeforeTrash) continue
+            if (effect.by === "source") continue
             if (!onMilledByMatches(effect, byOpponent, onlyAlsoByUTrigger, cause)) continue
             if (effect.sourceName !== undefined && (sourceCardId === undefined || getCard(sourceCardId).name !== effect.sourceName)) continue
             // F8②（BS29-008-1）：thenAction＝then の代わりに解決するアクション（draw count:2）。
@@ -693,6 +699,136 @@ export function resolveMilledFromDeck(
                 resolveMagicEffects(state, pid, cardId, "flash", undefined)
             }
             break
+        }
+    }
+    if (onlyAlsoByUTrigger !== true && !state.winner) {
+        const inst = cause?.sourceInstanceId !== undefined ? (findInstanceAnywhere(state, cause.sourceInstanceId) ?? null) : null
+        const fallbackSrc = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource : undefined
+        const sourceInfo: DeckEffectSourceInfo = {
+            actorPid,
+            instance: inst,
+            ...(sourceCardId !== undefined ? { cardId: sourceCardId } : {}),
+            ...(cause?.sourceColors !== undefined ? { colors: cause.sourceColors } : fallbackSrc?.colors !== undefined ? { colors: fallbackSrc.colors } : {}),
+            ...(cause?.sourceType !== undefined ? { type: cause.sourceType } : fallbackSrc?.type !== undefined ? { type: fallbackSrc.type } : {}),
+            ...(cause?.extraSourceTypes !== undefined ? { extraTypes: cause.extraSourceTypes } : fallbackSrc?.extraSourceTypes !== undefined ? { extraTypes: fallbackSrc.extraSourceTypes } : {}),
+        }
+        offerMilledSourceToHand(state, pid, milled, sourceInfo, false)
+    }
+}
+
+export type OfferTrashToHandAction = Extract<EffectAction, { type: "offerTrashToHand" }>
+
+function trashToHandAvailable(state: GameState, pid: PlayerId, cardId: string): boolean {
+    if (trashFrozen(state)) return false
+    if (!state.players[pid].trashCards.includes(cardId)) return false
+    return handGainDenial(state, { pid, from: "trash", cause: "effect" }) === null
+}
+
+// 自分の◯◯の効果（《神託》の配置時含む）でデッキからトラッシュに置かれたカードのうち、
+// onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収へ渡す（BS44-086/088/092。Q614・Q25559）
+export function offerMilledSourceToHand(
+    state: GameState,
+    pid: PlayerId,
+    placedCardIds: string[],
+    source: DeckEffectSourceInfo,
+    fromOracle: boolean,
+): void {
+    const items: OfferTrashToHandAction["items"] = []
+    for (const cardId of placedCardIds) {
+        if (trashCardEffectsDisabled(state, cardId, pid)) continue
+        for (const effect of getCard(cardId).effects) {
+            if (effect.kind !== "onMilledFromDeck" || effect.by !== "source") continue
+            if (fromOracle && !effect.alsoOracle) continue
+            if (!matchesDeckEffectSource(state, pid, effect.source, source)) continue
+            if (!trashToHandAvailable(state, pid, cardId)) continue
+            items.push({
+                pid,
+                cardId,
+                effectId: effect.id,
+                ...(effect.thenIfAddedFromTrash !== undefined ? { thenAction: effect.thenIfAddedFromTrash } : {}),
+            })
+            break
+        }
+    }
+    if (items.length === 0) return
+    const action: OfferTrashToHandAction = { type: "offerTrashToHand", items, cursor: 0 }
+    if (state.pendingChoice) {
+        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action }])
+        return
+    }
+    stepOfferTrashToHand(state, pid, action)
+}
+
+export function stepOfferTrashToHand(
+    state: GameState,
+    owner: PlayerId,
+    action: OfferTrashToHandAction,
+    chosenOption?: string,
+): void {
+    const moveOne = (item: OfferTrashToHandAction["items"][number]): void => {
+        if (!trashToHandAvailable(state, item.pid, item.cardId)) return
+        const player = state.players[item.pid]
+        const idx = player.trashCards.lastIndexOf(item.cardId)
+        if (idx === -1) return
+        if (takeFromTrash(state, item.pid, idx, "effect") === null) return
+        const card = getCard(item.cardId)
+        const entry = card.effects.find((e) => e.kind === "onMilledFromDeck" && e.id === item.effectId)
+        if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
+        player.hand.push(item.cardId)
+        notifyHandGained(state, item.pid, 1, item.pid)
+        log(state, `${player.name}は${card.name}の効果で、トラッシュから手札に加えた。`)
+        if (item.thenAction !== undefined) {
+            resolveAction(state, item.pid, null, item.thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+        }
+    }
+
+    if (action.cursor > 0) {
+        const prev = action.items[action.cursor - 1]
+        if (prev !== undefined && chosenOption === "手札に加える") {
+            moveOne(prev)
+            if (state.pendingChoice) {
+                if (action.cursor < action.items.length) {
+                    pushSameEffectContinuation(state, [{
+                        kind: "action",
+                        selfInstanceId: null,
+                        actorPid: owner,
+                        action: { type: "offerTrashToHand", items: action.items, cursor: action.cursor },
+                    }])
+                }
+                return
+            }
+        }
+    }
+
+    for (let i = action.cursor; i < action.items.length; i++) {
+        const item = action.items[i]!
+        if (!trashToHandAvailable(state, item.pid, item.cardId)) continue
+        if (state.interactiveTargets) {
+            requestChoice(
+                state,
+                item.pid,
+                `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
+                [],
+                false,
+                { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
+                null,
+                "option",
+                ["手札に加える", "手札に加えない"],
+                item.pid,
+            )
+            return
+        }
+        moveOne(item)
+        if (state.pendingChoice) {
+            if (i + 1 < action.items.length) {
+                pushSameEffectContinuation(state, [{
+                    kind: "action",
+                    selfInstanceId: null,
+                    actorPid: owner,
+                    action: { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
+                }])
+            }
+            return
         }
     }
 }
