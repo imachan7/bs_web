@@ -25,8 +25,8 @@ const row = units.find((l) => l.startsWith(`| ${unit} `) || l.startsWith(`| ${se
 if (row === undefined) throw new Error(`${unit} が ${unitsFile} に無い`)
 const cols = row.split("|")
 // 単位表の列の並びは表ごとに違う（BSC20_24 は表名・カード・枚数・依存）ので、行全体から拾う
-const ids = [...row.matchAll(/[A-Z]+[0-9]+-[A-Z]*[0-9]+[A-Z]?/g)].map((m) => m[0])
-const parts = [...cols.slice(2).join("|").replace(/[A-Z]+[0-9]+-[A-Z]*[0-9]+[A-Z]?/g, "").matchAll(/\b[FN][0-9]+\b/g)].map((m) => m[0])
+const ids = [...row.matchAll(/[A-Z]+[0-9]+-(?:10thX[0-9]+|[A-Z]*[0-9]+[A-Z]?)/g)].map((m) => m[0])
+const parts = [...cols.slice(2).join("|").replace(/[A-Z]+[0-9]+-(?:10thX[0-9]+|[A-Z]*[0-9]+[A-Z]?)/g, "").matchAll(/\b[FN][0-9]+\b/g)].map((m) => m[0])
 type StagingCard = { cardId: string; name: string; type: string; cost: number; effect?: string }
 const readStaging = (s: string): StagingCard[] =>
     fs.existsSync(path.join(__dirname, `../data/staging/${s}.json`))

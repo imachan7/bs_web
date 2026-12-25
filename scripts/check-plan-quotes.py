@@ -32,7 +32,7 @@ bad = none = rows = ghost = 0
 for f in sys.argv[1:]:
     card = None; seen = {}
     for line in open(f):
-        m = re.match(r"## ([A-Z]+\d*-[A-Z]*\d+[A-Z]?)", line)
+        m = re.match(r"## ([A-Z]+\d*-(?:10thX\d+|[A-Z]*\d+[A-Z]?))", line)
         if m: card = m[1]; seen.setdefault(card, 0); continue
         m = re.match(r"\| ((?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?-)?\d+[a-z]?) \| (.*)", line.replace("\\n", ""))
         if not m or card is None: continue
