@@ -2399,8 +2399,7 @@ button:active {
 .nexus-zone .card.grandwalker.has-art > .card-art,
 .nexus-zone .card.grandwalker.has-art > .card-art-plate { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
 .nexus-zone .card.grandwalker > .card-overlay { top: 34%; bottom: 14px; padding: 0; background: none; align-items: center; }
-.nexus-zone .card.grandwalker > .card-overlay .core-icon { display: none; }
-.nexus-zone .card.grandwalker > .card-overlay .stat-label { display: inline; font-size: 10px; }
+.nexus-zone .card.grandwalker > .card-overlay .stat-label { display: none; }
 .nexus-zone .card.grandwalker > .card-overlay .cores {
     padding: 0 5px;
     border-radius: 3px;
