@@ -375,6 +375,7 @@ export function doCastMagic(
             candidates: [],
             options: MAGIC_FREE_OPTIONS,
             optional: false,
+            sourceCardId: card.cardId,
             magicFreeChoice: {
                 handIndex,
                 ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),

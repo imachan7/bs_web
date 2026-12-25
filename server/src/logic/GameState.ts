@@ -443,7 +443,21 @@ export function pushSameEffectContinuation(
     state: GameState,
     frames: Omit<Extract<ResumeFrame, { kind: "action" }>, "recordScope">[],
 ): void {
-    pushResumeFrames(state, frames.map((f) => ({ ...f, recordScope: currentRecordScope(state) })))
+    // マジック・アクセルは個体が無い（selfInstanceId が null）ので、どのカードの・何色の・どう使った効果かを枠に写す。
+    // 写さないと、2枚目以降を選ぶときに「何の効果か」も、耐性の判定に使う種類・色も消える（BS37-060）
+    const src = state.currentEffectSource
+    pushResumeFrames(state, frames.map((f) => ({
+        ...(f.selfInstanceId === null && src !== undefined
+            ? {
+                  ...(src.cardId !== undefined ? { sourceCardId: src.cardId } : {}),
+                  ...(src.type !== undefined ? { sourceType: src.type } : {}),
+                  ...(src.colors !== undefined ? { sourceColors: src.colors } : {}),
+                  ...(src.usedVia !== undefined ? { usedVia: src.usedVia } : {}),
+              }
+            : {}),
+        ...f,
+        recordScope: currentRecordScope(state),
+    })))
 }
 
 // トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
@@ -1356,7 +1370,7 @@ function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice, who: 
 // 選択待ちを直接立てる経路もあるので、送る時点で発生源のカードを補う
 function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const self = pc.selfInstanceId ? findInstanceAnywhere(state, pc.selfInstanceId) : undefined
-    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
+    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? pc.spiritMillFreeSummon?.cardId ?? pc.braveKeep?.cardId ?? pc.reviveDestination?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
     const deck = pc.cardZone === "deck" ? state.players[pc.cardOwner ?? pc.pid].deck : undefined
     const oppHand =
         pc.cardZone === "hand" && pc.cardOwner !== undefined && pc.cardOwner !== pc.pid

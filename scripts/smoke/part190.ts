@@ -38,7 +38,9 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
             if (pc.optionCards && pc.optionCards.length !== pc.options?.length) misaligned.add(label)
             const key = `${card.cardId} ${pc.action.type}`
             if (viewFor(s, { kind: "player", pid: pc.pid }).pendingChoice?.sourceCardId === undefined) found.noSource.set(key, `${label}「${pc.prompt}」`)
-            const bare = pc.options?.find((o, i) => !pc.optionCards?.[i] && names.some((n) => o.includes(n)))
+            // 発生源のカード自身の名前は、もう「何の効果か」で出ている（「手元の◯◯を破棄してライフを守る」の1択など）
+            const own = found.noSource.has(key) ? undefined : CARDS.find((c) => c.cardId === pc.sourceCardId)?.name
+            const bare = pc.options?.find((o, i) => !pc.optionCards?.[i] && names.some((n) => n !== own && (own === undefined ? o : o.replaceAll(own, "")).includes(n)))
             if (bare !== undefined) found.nameOnly.set(key, `${label}「${bare}」`)
         },
     }, parseShard(process.env.SMOKE_SHARD))

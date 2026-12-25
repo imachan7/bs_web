@@ -69,7 +69,7 @@ export function applySpiritMillFreeSummon(
             trashIndex: index,
             braveChoice: "asked" as const,
         }
-        if (askBraveCombineChoice(state, info.pid, info.cardId, askResume, null, { sourceName: card.name })) return
+        if (askBraveCombineChoice(state, info.pid, info.cardId, askResume, null, { sourceName: card.name, sourceCardId: info.cardId })) return
     }
     const braveHostId = braveChoiceHostId(braveChoice)
     const maintain = braveHostId !== undefined ? 0 : placeCores ?? summonMinCores(state, info.pid, card)

@@ -222,4 +222,17 @@ console.log("=== 10. 何の効果か：海賊レッシャーの『アタック�
     assert(text.startsWith("Lv2･Lv3『このスピリットのアタック時』"), `『アタック時』の節だけが出る（${text}）`)
 }
 
+{
+    // 個体の無い効果（マジック・アクセル）で2枚選ぶとき、2枚目の待ちにも発生源・種類・使い方が残る（BS37-060）
+    const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
+    s.interactiveTargets = true
+    s.players.p1.hand = ["BS01-001", "BS01-002", "BS01-003"]
+    resolveAction(s, "p1", null, { type: "discard", from: "hand", side: "own", count: 2 }, undefined, ["blue"], "spirit", undefined, undefined, "BS37-060", undefined, undefined, undefined, "accel")
+    const first = s.pendingChoice!
+    assert(first.sourceCardId === "BS37-060" && first.effectSource?.usedVia === "accel", "1枚目：発生源とアクセルの使用が付いている")
+    act(s, "p1", { type: "resolveChoice", cardIndex: 0 })
+    const second = s.pendingChoice!
+    assert(second.sourceCardId === "BS37-060" && second.effectSource?.type === "spirit" && second.effectSource.usedVia === "accel", "2枚目：発生源とアクセルの使用が残っている")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1990）")

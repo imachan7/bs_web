@@ -286,11 +286,11 @@ function guardCardOf(c: GuardCandidate): OptionCard {
 }
 
 // 守り方が1つだけのときは、はい・いいえの確認なので、カードから選ぶ欄にしない（CARD_PICK.md §2.2）
-function buildOptions(candidates: GuardCandidate[]): { options: string[]; extra: { optionCards?: (OptionCard | null)[] } } {
+function buildOptions(candidates: GuardCandidate[]): { options: string[]; extra: { sourceCardId: string; optionCards?: (OptionCard | null)[] } } {
     const distinct = candidates.filter((c, i) => candidates.findIndex((x) => x.label === c.label) === i)
     return {
         options: [...distinct.map((c) => c.label), declineOptionFor(candidates)],
-        extra: distinct.length > 1 ? { optionCards: [...distinct.map(guardCardOf), null] } : {},
+        extra: { sourceCardId: guardCardOf(distinct[0]!).cardId, ...(distinct.length > 1 ? { optionCards: [...distinct.map(guardCardOf), null] } : {}) },
     }
 }
 
