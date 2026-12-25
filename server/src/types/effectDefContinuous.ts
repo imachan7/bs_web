@@ -1296,9 +1296,8 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "beforeOwnLifeDamagedFromHand" // 相手によって自分のライフが1度に minLoss 以上減るとき、手札にあるこのカードを pay で召喚することでその1回のライフ減少を防ぐ（BS44-048。Q7227〜Q7229）
+          kind: "beforeOwnLifeDamagedFromHand" // 相手によって自分のライフが1度に minLoss 以上減るとき、手札にあるこのカードを pay で召喚することで（アタック・効果のどちらでも）その1回のライフ減少を防ぐ（BS44-048。Q7227〜Q7229）
           mode: "summon"
-          cause: "any" // アタック・効果の両方（破棄側の既存エントリは相手の効果のみ）
           minLoss: number
           pay: Exclude<EffectPay, "free"> // 例: { fixed: 1 }
           ownTrashMonoColor?: Color // 自分のトラッシュが指定色1色のカードのみ（空不可・多色不可。Q7228）

@@ -232,7 +232,6 @@
         "id": "BS44-048-e1",
         "kind": "beforeOwnLifeDamagedFromHand",
         "mode": "summon",
-        "cause": "any",
         "minLoss": 2,
         "pay": {
           "fixed": 1
