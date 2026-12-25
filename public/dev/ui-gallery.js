@@ -57,6 +57,11 @@ async function waitSel(doc, sel, ms = 4000) {
 }
 async function press(doc, text, wait = 650) { (await find(doc, text)).click(); await sleep(wait) }
 async function pressOpt(doc, text, wait = 650) { try { await press(doc, text, wait); return true } catch { return false } }
+// カードから選ぶ欄（CARD_PICK.md）で、名前に text を含むカードを押す。confirm なら続けて「決定」で送る
+async function pickCard(doc, text, confirm = true, wait = 650) {
+  ;(await find(doc, text, "#choice-options .card-pick-card")).click(); await sleep(200)
+  if (confirm) await clickSel(doc, "#choice-options [data-pick-confirm]:not(:disabled)", wait)
+}
 async function clickSel(doc, sel, wait = 650) {
   const el = [...doc.querySelectorAll(sel)].find(vis)
   if (!el) throw new Error(`${sel} が見つからない`)
@@ -80,8 +85,18 @@ async function lampToOpen(c) {
 // 効果による配置も、手札からと同じ支払いの画面（②置くコア）で開く
 async function lampToPay(c) {
   await lampToOpen(c)
-  await press(c.A, "燃えさかる戦場（ネクサス）")
+  await pickCard(c.A, "燃えさかる戦場")
   await waitSel(c.A, "#choice-options .pay-sheet")
+}
+
+// 魔界元帥ヴァルヴロッソの煌臨時：トラッシュの「魔界」を煌臨元に加える（49a〜49c。元の場面は originPickTrash）
+const trashPickBoard = (trashCards) => ({
+  me: base({ reserve: 6, soulCore: "reserve", hand: ["BS41-023"], trashCards, field: { spirits: [{ cardId: "BS41-018", cores: 3 }, { cardId: "BS41-022", cores: 3 }, { cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+  opp: base(),
+})
+async function trashPickRun(c) {
+  await SCENES.find((s) => s.id === "originPickTrash").run(c)
+  await waitSel(c.A, "#choice-options .card-pick-card")
 }
 
 // #1717 の表示確認用盤面（除外・デッキ表向き・六天）
@@ -338,7 +353,7 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
-      await waitSel(c.A, "#choice-options button[data-order-key], #choice-options button[data-card-index]")
+      await waitSel(c.A, "#choice-options .card-pick-card")
       await sleep(1200)
     },
   },
@@ -349,12 +364,8 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
-      await waitSel(c.A, "#choice-options button[data-order-key]")
-      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
-      btns[1]?.click(); await sleep(500)
-      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
-      ;(btns2.find((b) => !b.classList.contains("order-picked")) || btns2[0])?.click()
-      await sleep(800)
+      await waitSel(c.A, "#choice-options .card-pick-card")
+      for (let i = 0; i < 2; i++) await clickSel(c.A, "#choice-options .card-pick-card:not(.is-picked)", 400)
     },
   },
   {
@@ -364,9 +375,10 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
-      await waitSel(c.A, "#choice-options button[data-order-key]")
-      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-key]")][i]?.click(); await sleep(400) }
-      await press(c.A, "決定（この順番で戻す）", 2000)
+      await waitSel(c.A, "#choice-options .card-pick-card")
+      for (let i = 0; i < 3; i++) await clickSel(c.A, "#choice-options .card-pick-card:not(.is-picked)", 400)
+      await press(c.A, "決定（3/3）", 2000)
+      if (c.A.querySelector(".card-pick")) throw new Error("順番を送ったあとも欄が残っている")
     },
   },
   {
@@ -390,7 +402,7 @@ const SCENES = [
     run: async (c) => { // B が打つ。B はスマホ幅なので手札を押して欄のボタン
       await clickSel(c.B, `#hand .card[data-card-id="${LAMP}"]`)
       await press(c.B, "メイン効果を使う"); await pressOpt(c.B, "この支払いで確定")
-      await press(c.B, "燃えさかる戦場")
+      await pickCard(c.B, "燃えさかる戦場")
       await pressOpt(c.B, "決定"); await pressOpt(c.B, "この支払いで確定"); await sleep(800)
     },
   },
@@ -1708,7 +1720,7 @@ const SCENES = [
       await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 400)
       ;(await find(c.A, "メイン効果を使う", boxSel)).click(); await sleep(400)
       await pressOpt(c.A, "この支払いで確定", 400)
-      await find(c.A, "燃えさかる戦場（ネクサス）")
+      await find(c.A, "燃えさかる戦場", "#choice-options .card-pick-card")
       c.notes.push("全3種（フラッシュ専用・メイン専用・両持ち）の「やめる」／「使う」を確認済み")
     },
   },
@@ -1842,7 +1854,7 @@ const SCENES = [
       await waitSel(c.A, "#choice-options .pay-sheet")
       await fillPay(c.A); await sleep(150)
       c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click(); await sleep(500)
-      ;(await find(c.A, "燃えさかる戦場（ネクサス）")).click(); await sleep(400)
+      await pickCard(c.A, "燃えさかる戦場", true, 400)
       await waitSel(c.A, "#choice-options .pay-sheet")
       c.notes.push("DOM同一性OK（＋/−10回・Lv操作・マジック・効果配置すべて再生成なし）")
     },
@@ -5854,8 +5866,7 @@ const SCENES = [
       if (oppTarget) { oppTarget.click(); await sleep(600) }
       await find(c.A, "原始鳥フェニキオス", "#choice-options button")
       await find(c.A, "スケル・バイパー", "#choice-options button")
-      const cards = [...c.A.querySelectorAll("#choice-options button.trigger-order-card")]
-      if (cards.length !== 2 || cards.some((b) => !b.querySelector(".trigger-order-text")?.textContent)) throw new Error("煌臨元カードの効果文が出ていない")
+      if (!c.A.querySelector(".card-pick-src")?.textContent.includes("児雷也")) throw new Error("何の効果か（忍煌龍ジークフリード・児雷也）が出ていない")
       c.notes.push("【煌空蝉】煌臨元2枚を効果つきで選ぶ表示 OK")
     },
   },
@@ -5930,10 +5941,10 @@ const SCENES = [
       await pressOpt(c.A, "この配分で置く")
       await pressOpt(c.A, "決定")
       // 残す4枚の選択待ち（盤面の対象＋手札の裏向き札・手元）が出る
-      await waitSel(c.A, '#choice-options button[data-option^="hand:"]', 3000)
+      await waitSel(c.A, '#choice-options [data-pick-key^="hand:"]', 3000)
       await waitSel(c.A, "#opp-spirits .card.targetable", 3000)
-      const prompt = (c.A.querySelector("#targeting-info")?.textContent || "").trim()
-      if (!prompt.includes("残すカードを選んでください（あと 4 枚）")) throw new Error(`残す4枚選択の案内が想定外: ${prompt}`)
+      const prompt = (c.A.querySelector(".card-pick-ask")?.textContent || "").trim()
+      if (!prompt.includes("残すカードを選んでください")) throw new Error(`残す4枚選択の案内が想定外: ${prompt}`)
       c.notes.push(`残す4枚選択表示 OK: ${prompt}`)
     },
   },
@@ -6057,6 +6068,44 @@ const SCENES = [
       // 召喚した側の画面に、リンクウの名前もカードも出ない
       if (c.B.body.textContent.includes("リンクウ") || c.B.querySelector('[data-card-id="P17-17"]')) throw new Error("相手の画面に手札のリンクウが見えている")
       c.notes.push("効果を発動しますか（発動する／発動しない）OK")
+    },
+  },
+  // カードから選ぶ欄（CARD_PICK.md §5）：候補7枚以上・同じカード3枚・長い効果文・断れない・見ているだけの人
+  { id: "pickMany7", name: "49a カードから選ぶ欄：候補9枚（横送り）", turn: "opp", phase: "attack", board: () => trashPickBoard(["BS43-011", "SD41-004", "BS03-021", "SD41-002", "BS03-019", "BS09-X36", "BS02-X06", "BS41-018", "SD41-006", GRIP]), run: trashPickRun },
+  { id: "pickSame3", name: "49b カードから選ぶ欄：同じカード3枚", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-004", "SD41-004", "SD41-004", "BS03-021"]), run: trashPickRun },
+  { id: "pickLongText", name: "49c カードから選ぶ欄：効果文が長いカード", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-X01", "BS41-023", "BS43-RVX03"]), run: trashPickRun },
+  {
+    id: "pickNoDecline", name: "49d カードから選ぶ欄：断れない（順番。同じカード2枚）",
+    board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: [GRIP, GRIP, "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "決定")
+      await waitSel(c.A, "#choice-options .card-pick-card")
+      if (c.A.querySelector("#choice-options [data-skip-choice]")) throw new Error("断れない選択に断るボタンが出ている")
+    },
+  },
+  {
+    id: "pickWatchOpen", name: "49e 相手がオープンしたカードを選んでいるところ（見ているだけの人）", turn: "opp",
+    board: () => ({ me: base(), opp: base({ reserve: 3, hand: [LAMP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(2, 0, 3), nexuses: [] } }) }),
+    run: async (c) => {
+      await clickSel(c.B, `#hand .card[data-card-id="${LAMP}"]`)
+      await press(c.B, "メイン効果を使う"); await pressOpt(c.B, "決定")
+      await waitSel(c.A, "#card-pick-watch .card-pick-card")
+    },
+  },
+  {
+    id: "pickWatchKouutsusemi", name: "49f 相手が【煌空蝉】を選んでいるところ（見ているだけの人）",
+    board: () => ({
+      me: base({ reserve: 8, hand: ["BS01-146"], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
+      opp: base({ reserve: 6, hand: ["SD06-001"], field: { spirits: [{ cardId: "BS43-X03", cores: 3, kourinOrigins: ["BS01-023", "BS01-038"] }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS01-146"]')
+      await press(c.A, "使う")
+      await pressOpt(c.A, "決定"); await pressOpt(c.A, "この支払いで確定"); await sleep(500)
+      c.A.querySelector("#opp-spirits .card.targetable")?.click()
+      await waitSel(c.A, "#card-pick-watch .card-pick-card")
     },
   },
 ]
@@ -6343,6 +6392,54 @@ function startLayoutRecorder(doc) {
   }
 }
 
+// ---- カードから選ぶ欄の点検（CARD_PICK.md §5 の不合格の条件） ----
+const PICK_ROWS = { 見出し: ".card-pick-src", 案内: ".card-pick-ask", 横並び: ".card-pick-row", 効果文: ".card-pick-effect", ボタン: ".card-pick-foot" }
+const pickPanel = (d) => d.querySelector("#choice-options:not(.hidden) .card-pick") || d.querySelector("#card-pick-watch .card-pick")
+function pickRects(d) {
+  const panel = pickPanel(d), out = {}
+  const put = (k, el) => { if (el) out[k] = el.getBoundingClientRect() }
+  put("自分の場", d.querySelector("#my-spirits")); put("相手の場", d.querySelector("#opp-spirits")); put("手札", d.querySelector("#hand")); put("欄", panel)
+  if (panel) for (const k of Object.keys(PICK_ROWS)) put(k, panel.querySelector(PICK_ROWS[k]))
+  return out
+}
+function auditCardPick(f) {
+  const d = f.contentDocument, panel = d && pickPanel(d), out = []
+  if (!panel) return out
+  const W = f.contentWindow.innerWidth, H = f.contentWindow.innerHeight, r = pickRects(d), watching = !!panel.closest("#card-pick-watch")
+  if (r.欄.left < 0 || r.欄.top < 0 || r.欄.right > W || r.欄.bottom > H) out.push("選ぶ欄が画面からはみ出す")
+  const rows = Object.keys(PICK_ROWS).filter((k) => r[k])
+  for (let i = 1; i < rows.length; i++) if (r[rows[i]].top < r[rows[i - 1]].bottom - 0.5) out.push(`選ぶ欄の${rows[i - 1]}と${rows[i]}が重なる`)
+  for (const b of panel.querySelectorAll("button")) {
+    const q = b.getBoundingClientRect(), x = (q.left + q.right) / 2, name = b.textContent.slice(0, 10)
+    if (q.width < 44 || q.height < 44) out.push(`44px未満 ${Math.round(q.width)}×${Math.round(q.height)}: ${name}`)
+    if (b.matches(".card-pick-card") && (x < r.横並び.left || x > r.横並び.right)) continue
+    if (!b.contains(d.elementFromPoint(x, (q.top + q.bottom) / 2))) out.push(`選ぶ欄のボタンが隠れている: ${name}`)
+  }
+  const ok = panel.querySelector("[data-pick-confirm]")
+  if (watching ? ok || panel.querySelector("[data-skip-choice]") : !ok || (W <= 768 && ok.getBoundingClientRect().top < H * 0.6)) out.push("決定ボタンの場所か有無が違う")
+  const tiles = [...panel.querySelectorAll(".card-pick-card")]
+  if (tiles[1] && panel.querySelector(".card-pick-row").scrollLeft === 0 && tiles[1].getBoundingClientRect().right > r.横並び.right + 1) out.push("2枚目が見えない")
+  // 場のカードは別の個体、押した分は1枚ずつ分ける作りなので数えない
+  const faces = tiles.filter((t) => t.querySelector(".reveal-card") && !t.matches(".is-picked, [data-pick-zone=field]"))
+    .map((t) => t.querySelector(".reveal-card").dataset.cardId + t.dataset.pickZone + t.matches(".is-off"))
+  if (new Set(faces).size !== faces.length) out.push("同じカードが2回出る")
+  if (d.querySelector("#reveal-panel")) out.push("オープンの欄と二重に出ている")
+  for (const e of panel.querySelectorAll(".card-pick-src-name, .card-pick-ask, .card-pick-foot button")) {
+    if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`文字が切れる: ${e.textContent.slice(0, 24)}`)
+  }
+  if (!panel.querySelector(".card-pick-src-name")?.textContent || !panel.querySelector(".card-pick-src-text")?.textContent) out.push("何の効果か分からない")
+  return out
+}
+// 「1枚押した後」の場面：押す前と比べて、盤面・手札・欄の各行が動いたら出す
+async function pressOneCard(f) {
+  const d = f.contentDocument, before = pickRects(d), panel = pickPanel(d)
+  const card = panel ? panel.querySelector(".card-pick-card:not(.is-off, .is-picked)") : d.querySelector("#hand .card.targetable")
+  if (!card) return ["押すカードが無い"]
+  card.click(); await sleep(500)
+  const after = pickRects(d)
+  return Object.keys(before).filter((k) => !after[k] || ["left", "top", "width", "height"].some((x) => Math.abs(before[k][x] - after[k][x]) > 1)).map((k) => `押すと「${k}」が動く`)
+}
+
 // ---- 1 場面×大きさを作る ----
 const post = (roomId, board) =>
   fetch("/api/debug/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ roomId, board }) }).then((r) => r.json())
@@ -6433,6 +6530,7 @@ function audit(f) {
     .map((b) => ({ b, r: b.getBoundingClientRect(), vr: visRect(b), t: b.textContent.trim().slice(0, 14) }))
     .filter((x) => x.r.width > 0)
   for (const x of rs) {
+    if (x.b.matches(".card-pick-card")) continue // 横送りの列の中。欄の点検（auditCardPick）で見る
     if (x.r.bottom > H + 1 || x.r.right > W + 1 || x.r.top < -1) out.push(`画面外: ${x.t}`)
     if (x.b.scrollWidth > x.b.clientWidth + 2 && getComputedStyle(x.b).textOverflow !== "ellipsis") out.push(`文字はみ出し: ${x.t}`)
     if (mob && x.b.closest("#action-buttons, #card-dock-buttons, #choice-options")) {
@@ -6828,11 +6926,12 @@ async function buildInner(scene, size, cell, head) {
       if (!A.contentDocument?.getElementById("game")?.classList.contains("vfx-choice-defer")) break
       await sleep(250)
     }
+    const pressed = scene.pressOne ? [...auditCardPick(A).map((x) => `押す前: ${x}`), ...(await pressOneCard(A))] : []
     const rawMotion = await watch.stop()
     const motion = scene.expectNoStateVfx
       ? rawMotion.filter((m) => !/^演出なし: (?:自分の|相手の).*(コア|Lv|BP)/.test(m))
       : rawMotion
-    const found = [...audit(A), ...motion]
+    const found = [...audit(A), ...auditCardPick(A), ...pressed, ...motion]
     c.notes.push(...auditControlWidth(A))
     head.dataset.issues = JSON.stringify(found)
     head.dataset.motion = JSON.stringify(motion)
@@ -6846,6 +6945,12 @@ async function buildInner(scene, size, cell, head) {
   } finally {
     if (B && !location.search.includes("scene=")) B.remove() // 1枚撮りでは相手役を残す（消すと「相手の接続が切れました」が写る）
   }
+}
+
+// カードから選ぶ欄の場面は「1枚押した後」も並べる（場面ID＋Pressed）
+for (const id of ["lampOpen", "orderOpen", "originPickTrash", "accelPickHandOrField", "oppHandPick", "bs43U14cKouutsusemi", "bs43X04KeepPick", "handMultiCounterClear", "pickMany7", "pickSame3", "pickLongText", "pickNoDecline", "pickWatchOpen", "pickWatchKouutsusemi"]) {
+  const sc = SCENES.find((s) => s.id === id)
+  SCENES.push({ ...sc, id: `${id}Pressed`, name: `${sc.name}（1枚押した後）`, pressOne: true })
 }
 
 // ---- 画面 ----

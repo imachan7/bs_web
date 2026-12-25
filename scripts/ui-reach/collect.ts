@@ -144,6 +144,10 @@ function answersOf(s: GameState, pc: PendingChoice): { answers: ReachAnswer[]; a
                 where: whereOfInstance(s, pc.pid, id),
             })
         }
+        // 残すカードの選択は、場の候補と並べて相手の手札・手元も選べる（答えは option）
+        if (pc.keepZonePick) {
+            for (const opt of pc.options ?? []) tries.push({ press: "option", label: opt, payload: { option: opt }, where: "相手の手札・手元" })
+        }
     } else if (pc.kind === "option") {
         for (const opt of pc.options ?? []) {
             tries.push({ press: "option", label: opt, payload: { option: opt }, where: "選択肢" })

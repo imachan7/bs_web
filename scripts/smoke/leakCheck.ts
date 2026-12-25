@@ -37,6 +37,7 @@ export const ALLOWED_LEAK_PATHS: readonly AllowedLeakRule[] = [
     { role: "*", path: "players.self.peekedOpponentCardIds[]", reason: "効果で確認した相手の手札（見た本人 self の view にだけ返す）" },
     { role: "*", path: "pendingChoice.sourceCardId", usedMagicOnly: true, reason: "使用中のマジック（magicIdsUsedThisTurn に載った公開済みカード）の発生源表示" },
     { role: "選ぶ人", path: "pendingChoice.cardIds[]", reason: "デッキから選ぶ効果（cardZone:\"deck\"）で選ぶ本人にだけ渡す候補一覧" },
+    { role: "選ぶ人", path: "cardPick.cards[].cardId", reason: "カードから選ぶ欄の候補（デッキから選ぶ・見た相手の手札）。選ぶ本人にだけ渡る。裏向きのまま選ぶ相手の手札は null になる（part1972）" },
     { role: "選ぶ人", path: "pendingChoice.action.ownCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で両者のデッキトップをすでに表向きに公開済みのカード" },
     { role: "選ぶ人", path: "pendingChoice.action.oppCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で両者のデッキトップをすでに表向きに公開済みのカード" },
     { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で公開済みカードの支払い対象" },

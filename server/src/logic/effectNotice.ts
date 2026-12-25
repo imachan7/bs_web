@@ -12,6 +12,7 @@ type Spec = { cls: string; head?: RegExp; trig?: RegExp; showTrigger?: boolean }
 const TRIGGERED: Record<string, { head?: RegExp; trig?: RegExp }> = {
     onSummon: { head: /召喚時/, trig: /召喚/ },
     onDeploy: { head: /配置時/, trig: /配置/ },
+    onKourin: { head: /煌臨時|煌臨\/(?:アタック|破壊)時/ },
     onAttack: { head: /アタック時/, trig: /アタックした/ },
     onBlock: { head: /ブロック時/, trig: /ブロックした/ },
     onDestroy: { head: /破壊時/, trig: /破壊された/ },
@@ -162,7 +163,16 @@ function effectOf(card: CardData, action: EffectAction): EffectDef | undefined {
     if (wrapped !== undefined) return card.effects.find((e) => e.kind === "triggered" && e.trigger === wrapped)
     if (action.type === "applyReviveOnDestroy") return card.effects.find((e) => e.id === action.effectId)
     // action は EffectDef が持つ同じオブジェクトで来るので、参照一致で引く（ターン1回の包み直しなどで外れたら見出しだけ省く）
-    return card.effects.find((e) => "action" in e && e.action === action)
+    const same = card.effects.find((e) => "action" in e && e.action === action)
+    if (same !== undefined) return same
+    // 確認済みの印（markPays）やアタック時の印を付けた写しで来ることがあるので、印を除いた形で引く。見出しの違う効果が同じ形なら決めない
+    const shape = shapeOf(action)
+    const hits = card.effects.filter((e) => "action" in e && (e.action as EffectAction).type === action.type && shapeOf(e.action) === shape)
+    return new Set(hits.map((e) => noticeOf(card.cardId, e).heading)).size === 1 ? hits[0] : undefined
+}
+
+function shapeOf(action: unknown): string {
+    return JSON.stringify(action, (k, v) => (k === "confirmed" || k === "onceRevert" || k === "rensa" || k === "fromOnAttack" ? undefined : v))
 }
 
 // timedEffect の grantTrigger で与えられた誘発の中身（バトル終了時など）は、カードの効果の入れ子の奥にある。

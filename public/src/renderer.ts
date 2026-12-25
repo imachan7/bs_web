@@ -19,7 +19,7 @@ import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
 import { isZoneCardsChoice, OPTION_CARD_ZONE_LABELS, renderLeadOptionsChoice, renderOptionCardsChoice, renderZoneCardsChoice, zoneCardsForChoice, type ChoiceFilterUi } from "./ui/choiceList"
-import { renderKeepZonePick } from "./ui/keepZonePick"
+import { renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
@@ -576,7 +576,8 @@ function renderRevealPanel(view: GameView): void {
     // 選び終えたオープンは、ターンが変わったら消す（× を押さないと残り続けた。2026-12-03 ユーザー指示）
     if (revealShown && revealShown.turn !== undefined && revealShown.turn !== view.turn && !(live && live.cardIds.length > 0)) revealShown = null
     const src = live && live.cardIds.length > 0 ? { pid: live.pid, cardIds: live.cardIds } : revealShown
-    if (!src) {
+    // 同じカードがカードから選ぶ欄にも並ぶので、二重に出さない
+    if (!src || view.cardPick?.cards.some((c) => c.zone === "reveal")) {
         panel?.remove()
         return
     }
@@ -945,7 +946,10 @@ export function render(view: GameView, ui: UiState): void {
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
     show("btn-confirm-pay", ui.paying !== null && ui.paying.step === undefined && payingRemaining(view, ui.paying) === 0)
     show("btn-attack-player", ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds)
-    show("targeting-info", anyMode || pendingChoiceActive)
+    // カードから選ぶ欄は、何の効果か・何をするかを自分の中に出すので、案内の帯は重ねない
+    rememberActiveEffectContext(view, effectNoticeEvents)
+    const cardPick = myPendingChoice && !inPaySheet ? view.cardPick : undefined
+    show("targeting-info", anyMode || (pendingChoiceActive && !cardPick))
     // 任意の召喚・配置の支払い（#743）は、支払いのシートを開いている間も「召喚しない」でやめられるようにする
     const skippable = myPendingChoice ?? (view.pendingChoice?.pid === view.you && view.pendingChoice.effectCostPay ? view.pendingChoice : null)
     // #choice-options に選択肢を出す任意選択（効果発動の確認・オープン/トラッシュ選択等）は、断るボタンを同じ欄の中に並べて外側の「選ばない」と離れないようにする
@@ -954,7 +958,8 @@ export function render(view: GameView, ui: UiState): void {
         myPendingChoice?.optional === true &&
         !myPendingChoice.distributeCores &&
         !myPendingChoice.coreSpread &&
-        (myPendingChoice.kind === "option" ||
+        (cardPick !== undefined ||
+            myPendingChoice.kind === "option" ||
             myPendingChoice.renjinSecondBlocker !== undefined ||
             myPendingChoice.blockerDesignate !== undefined ||
             (myPendingChoice.kind === "card" &&
@@ -999,14 +1004,14 @@ export function render(view: GameView, ui: UiState): void {
         // 召喚・配置の支払い（2段）。選択肢の列に、①コスト／②置くコアの画面を組む
         renderPayStageSheet(view, ui.paying, choiceOptionsEl)
         show("choice-options", true)
+    } else if (cardPick) {
+        show("choice-options", true) // 横送りの位置を戻すので、見える状態にしてから描く
+        renderCardPick(choiceOptionsEl, cardPick)
     } else if (myPendingChoice?.orderPick) {
         // デッキへ戻す順番の選択（#1784）。orderPick があることが唯一の合図で、場・手札・公開ゾーン共通
         renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.orderPick, master)
         appendInlineSkip()
         show("choice-options", true)
-    } else if (myPendingChoice?.keepZonePick) {
-        // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札（裏向き）・手元を選ぶ
-        show("choice-options", renderKeepZonePick(choiceOptionsEl, myPendingChoice.keepZonePick, view, master))
     } else if (myPendingChoice?.distributeCores) {
         renderCoreAllocSheet(myPendingChoice, ui.coreAlloc ?? {}, ui.coreAllocOpen || window.innerWidth > 768, choiceOptionsEl)
         show("choice-options", true)
@@ -1326,7 +1331,6 @@ export function render(view: GameView, ui: UiState): void {
     }
     // 選択待ちの解決として支払い中（起動効果の召喚コストをフィールドのコアから払う）のときは、
     // 選択待ちの文言ではなく支払いの案内を優先して出す（2026-08-23）
-    rememberActiveEffectContext(view, effectNoticeEvents)
     if (myPendingChoice && ui.paying?.forChoiceCardIndex === undefined) {
         renderPendingChoiceBanner($("targeting-info"), view, myPendingChoice, false)
     } else if (oppPendingChoice) {
@@ -1537,6 +1541,7 @@ export function render(view: GameView, ui: UiState): void {
     layoutSpirits()
     revealBattlingSpirits([view.battle?.attackerInstanceId, view.battle?.blockerInstanceId])
     renderRevealPanel(view)
+    renderCardPickWatch(view, () => (revealShown = null))
 
     // バーストエリア（docs/design/BURST.md）。相手のバーストは常に裏面のみ（cardIdは来ない）
     renderBurst("opp-burst", view, opp, false)
@@ -1729,6 +1734,10 @@ function rememberActiveEffectContext(view: GameView, events: GameEvent[]): void 
     if (!view.pendingChoice) {
         activeEffectCtx = null
     }
+}
+
+export function activeEffectHeading(cardId: string): string | undefined {
+    return activeEffectCtx?.cardId === cardId ? activeEffectCtx.heading : undefined
 }
 
 function findInstanceOnBoard(view: GameView, instanceId: string): CardInstance | undefined {

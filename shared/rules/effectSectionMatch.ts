@@ -23,6 +23,7 @@ const TRIGGER_HEADINGS: Record<string, string[]> = {
     onBlock: ["ブロック時", "アタック/ブロック時"],
     onSummon: ["召喚時"],
     onDeploy: ["配置時"],
+    onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
     onDestroy: ["破壊時", "破壊/消滅時"],
     onVanish: ["消滅時", "破壊/消滅時"],
     onBattleEnd: ["バトル終了時", "バトル時"],

@@ -12,9 +12,11 @@ import { computeHandUseDenials } from "./handUseDenials"
 import { noteInstance } from "../../../shared/coverage"
 import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
+import { cardPickViewFor } from "./cardPickView"
 import type {
     CardData,
     CardInstance,
+    CardPickView,
     CardType,
     Color,
     DeckSpec,
@@ -1334,6 +1336,16 @@ function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendi
     }
 }
 
+// 「カードから選ぶ欄」。非公開のカードから出た効果は、断れば公開されないので、見ているだけの人に発生源を送らない
+// （【煌空蝉】の発生源は場のスピリットなので送ってよい）
+function cardPickOf(state: GameState, viewer: PlayerId): { cardPick?: CardPickView } {
+    const pc = state.pendingChoice
+    if (!pc) return {}
+    const hidden = isHiddenOriginChoice(pc) && pc.kagemusha === undefined
+    const cardPick = cardPickViewFor(state, viewer, withChoiceSourceCard(state, pc), (id) => !hidden && isPublicSourceCard(state, id))
+    return cardPick ? { cardPick } : {}
+}
+
 export function viewFor(state: GameState, viewer: PlayerId): GameView {
     return {
         gameId: state.gameId,
@@ -1421,6 +1433,7 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
                 ? withChoiceSourceCard(state, state.pendingChoice)
                 : (maskPendingChoiceForOpponent(state, state.pendingChoice) as unknown as PendingChoice)
             : null,
+        ...cardPickOf(state, viewer),
         events: [...state.events],
         // 公開ゾーンは「オープンする」効果で両者に見える情報のためマスクしない
         ...(state.revealedCards ? { revealedCards: { ...state.revealedCards, cardIds: [...state.revealedCards.cardIds] } } : {}),
