@@ -3148,7 +3148,7 @@
   "自分の白の創界神ネクサスのコア1個をこのスピリットに置き、かわりにデッキの上に戻す": "Place 1 core from your white Grandwalker Nexus on this Spirit to return them to the top of the Deck instead",
   "{0}：トラッシュに置かれたこのカードを手札に加えますか？": "{0}: Add this card from the Trash to your Hand?",
   "{0}：{1}は使用した{2}を{3}の煌臨元カードとして追加した。": "{0}: {1} added the used {2} to {3} as a Pre-Advent Card.",
-  "{0}：{1}を手元に置かずに、煌臨元カードとして追加しますか？": "{0}: Add {1} as a Pre-Advent Card instead of placing it in Tegamoto?",
+  "{0}：{1}を手元に置かずに、煌臨元カードとして追加しますか？": "{0}: Add {1} as a Pre-Advent Card instead of placing it in the Removed Zone?",
   "煌臨元カードとして追加する": "Add as a Pre-Advent Card",
   "{0}：{1}を煌臨元カードとして追加する対象を選んでください": "{0}: Choose where to add {1} as a Pre-Advent Card",
   "{0}の効果を発揮しますか？": "Use {0}'s effect?",

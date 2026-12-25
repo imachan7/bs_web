@@ -481,7 +481,8 @@ const RULES: RuleDef[] = [
         pattern: /この効果はターンに1回しか使えない|同じカード名のこの効果はターンに1回/,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
-                if (e.kind !== "magic" && e.oncePerTurn === true && e.onceScope !== "name") {
+                // trashReturnOnOwnSpiritDestroyed はトラッシュのカードなので個体が無く、回数は常にカードごと（同名で共有）に数える
+                if (e.kind !== "magic" && e.kind !== "trashReturnOnOwnSpiritDestroyed" && e.oncePerTurn === true && e.onceScope !== "name") {
                     return { entryId: e.id, detail: `oncePerTurn:true に onceScope:"name" が無い` }
                 }
             }
