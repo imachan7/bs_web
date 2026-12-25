@@ -21,7 +21,7 @@
 | 発生源・個体を探す | 162 | `nexusInstances` | 創界神ネクサスの効果も働き、個体としても見つかる必要がある（Q603） |
 | コア | 78 | 足さない | 上のコアは支払い・移動・「フィールドのコアの数」に入らない（Q605・Q607・Q608） |
 | 配置・離脱 | 29 | `nexusZone.ts` の共通関数 | 置き場とコアの行き先を種類の決まりで決める（Q629） |
-| 画面の表示・操作 | 16 | 第3段で足す | 画面は第3段（GRANDWALKER.md §7） |
+| 画面の表示・操作 | 16 | 下の表のとおり1行ずつ | 描く所は同じ列、コア・疲労の候補には足さない |
 | 対象外（型・文字・同じ名前の変数） | 35 | — | 場のネクサスを読んでいない |
 | 合計 | 484 | | |
 
@@ -46,9 +46,10 @@
 | ファイル | 数 |
 | :-- | --: |
 | `public/src/main.ts` | 1 |
-| `public/src/renderer.ts` | 4 |
+| `public/src/renderer.ts` | 3 |
 | `public/src/ui/coreSpreadDock.ts` | 2 |
-| `public/src/ui/fieldCard.ts` | 2 |
+| `public/src/ui/fieldCard.ts` | 1 |
+| `public/src/ui/grandwalkerCard.ts` | 1 |
 | `public/src/ui/payInput.ts` | 1 |
 | `public/src/ui/payStages.ts` | 1 |
 | `public/src/ui/paying.ts` | 1 |
@@ -1175,21 +1176,21 @@
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
-| `init` | `byId("my-nexuses").addEventListener("click", (e) => {` | 画面の表示・操作 | 第3段で足す |
-| `init` | `const target = view.players[view.you].field.nexuses.find((n) => n.instanceId === instanceId)` | 画面の表示・操作 | 第3段で足す |
-| `init` | `byId("opp-nexuses").addEventListener("click", (e) => {` | 画面の表示・操作 | 第3段で足す |
+| `init` | `byId("my-nexuses").addEventListener("click", (e) => {` | 画面の表示・操作 | そのまま（同じ列に描くので、画面の場所は同じ） |
+| `init` | `const target = view.players[view.you].field.nexuses.find((n) => n.instanceId === instanceId)` | 画面の表示・操作 | 足さない（コアの移動・支払い、疲労させる候補。Q602・Q607） |
+| `init` | `byId("opp-nexuses").addEventListener("click", (e) => {` | 画面の表示・操作 | そのまま（同じ列に描くので、画面の場所は同じ） |
 
 ### public/src/renderer.ts
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `flushPendingLeaves` | `for (const inst of [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...(f.magics ?? [])]) onField.set(inst.instan` | 発生源・個体を探す | `nexusInstances` |
-| `render` | `const hasRyukiEntaku = view.players[you].field.nexuses.some(n => n.cardId === "BS08-055")` | 画面の表示・操作 | 第3段で足す |
-| `render` | `const host = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)` | 画面の表示・操作 | 第3段で足す |
-| `render` | `const nexus = view.players[view.you].field.nexuses.find((n) => n.instanceId === nexusId)` | 画面の表示・操作 | 第3段で足す |
-| `render` | `const inst = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === c.instanceId)` | 画面の表示・操作 | 第3段で足す |
-| `render` | `renderField("opp-spirits", "opp-nexuses", view, ui, opp, false)` | 画面の表示・操作 | 第3段で足す |
-| `render` | `renderField("my-spirits", "my-nexuses", view, ui, you, !spectating)` | 画面の表示・操作 | 第3段で足す |
+| `render` | `const hasRyukiEntaku = view.players[you].field.nexuses.some(n => n.cardId === "BS08-055")` | 画面の表示・操作 | 足さない（特定の普通のネクサスを探すだけ） |
+| `render` | `const host = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)` | 画面の表示・操作 | `nexusInstances`（起動効果の発生源） |
+| `render` | `const nexus = view.players[view.you].field.nexuses.find((n) => n.instanceId === nexusId)` | 画面の表示・操作 | 足さない（コアの移動・支払い、疲労させる候補。Q602・Q607） |
+| `render` | `const inst = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === c.instanceId)` | 画面の表示・操作 | 足さない（コアの移動・支払い、疲労させる候補。Q602・Q607） |
+| `render` | `renderField("opp-spirits", "opp-nexuses", view, ui, opp, false)` | 画面の表示・操作 | そのまま（同じ列に描くので、画面の場所は同じ） |
+| `render` | `renderField("my-spirits", "my-nexuses", view, ui, you, !spectating)` | 画面の表示・操作 | そのまま（同じ列に描くので、画面の場所は同じ） |
 | `findInstanceOnBoard` | `const hit = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].find(` | 発生源・個体を探す | `nexusInstances` |
 
 ### public/src/ui/aiPacing.ts
@@ -1202,8 +1203,8 @@
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
-| `findCard` | `'#my-spirits .card[data-instance-id="${sel.id}"], #my-nexuses .card[data-instance-id="${sel.id}"], #opp-spirits .card[data-instan` | 画面の表示・操作 | 第3段で足す |
-| `installCardDock` | `for (const id of ["my-spirits", "my-nexuses"]) {` | 画面の表示・操作 | 第3段で足す |
+| `findCard` | `'#my-spirits .card[data-instance-id="${sel.id}"], #my-nexuses .card[data-instance-id="${sel.id}"], #opp-spirits .card[data-instan` | 画面の表示・操作 | そのまま（同じ列に描くので、画面の場所は同じ） |
+| `installCardDock` | `for (const id of ["my-spirits", "my-nexuses"]) {` | 画面の表示・操作 | そのまま（同じ列に描くので、画面の場所は同じ） |
 
 ### public/src/ui/coreSpreadDock.ts
 
@@ -1222,8 +1223,8 @@
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
-| `renderField` | `...player.field.nexuses.map((inst) => fieldCardEl(view, ui, inst, isMine, pid, true)),` | 画面の表示・操作 | 第3段で足す |
-| `fieldCardEl` | `const otherNexuses = view.players[otherPid].field.nexuses` | 画面の表示・操作 | 第3段で足す |
+| `renderField` | `...player.field.nexuses.map((inst) => fieldCardEl(view, ui, inst, isMine, pid, true)),` | 画面の表示・操作 | `nexusRow`（場に出た順に1列で並べる。`ui/grandwalkerCard.ts`） |
+| `fieldCardEl` | `const otherNexuses = view.players[otherPid].field.nexuses` | 画面の表示・操作 | 足さない（特定の普通のネクサスを探すだけ） |
 
 ### public/src/ui/infoPanels.ts
 
@@ -1242,7 +1243,7 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `fieldInsts` | `return [...battlers(p), ...p.field.nexuses]` | コア | 足さない |
-| `updatePayUi` | `for (const zoneId of ["my-spirits", "my-nexuses"]) {` | 画面の表示・操作 | 第3段で足す |
+| `updatePayUi` | `for (const zoneId of ["my-spirits", "my-nexuses"]) {` | 画面の表示・操作 | そのまま（同じ列に描くので、画面の場所は同じ） |
 
 ### public/src/ui/paying.ts
 
@@ -1254,7 +1255,7 @@
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
-| `playKeywordVfx` | `const nexusZone = document.getElementById(actorIsMine ? "my-nexuses" : "opp-nexuses")` | 画面の表示・操作 | 第3段で足す |
+| `playKeywordVfx` | `const nexusZone = document.getElementById(actorIsMine ? "my-nexuses" : "opp-nexuses")` | 画面の表示・操作 | そのまま（同じ列に描くので、画面の場所は同じ） |
 
 ### public/src/ui/vfx/queue.ts
 

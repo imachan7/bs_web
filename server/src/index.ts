@@ -841,7 +841,8 @@ io.on("connection", (socket: Socket) => {
         const error = handleAction(found.room.game, found.playerId, action)
         if (error) {
             socket.emit("errorMessage", error)
-        } else {
+        } else if (action.type !== "setOracleMode") {
+            // 設定はどの画面にも見えない。盤面を配ると、選んでいる途中の支払いや対象が両者の画面で消える
             broadcastState(found.room)
         }
     })

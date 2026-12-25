@@ -716,7 +716,8 @@
     /* 並び順を再構成：左＝ログ/表示/支払い、中央＝ターン＆フェーズ、右＝バグ報告/降参 */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-toggle-log { order: 1; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .display-settings-wrap { order: 2; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-pay-mode { order: 3; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-pay-mode,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-oracle-mode { order: 3; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lbl-pay-to-negate { order: 4; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #end-step-lock { order: 5; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #turn-info { order: 10; margin-left: auto !important; }

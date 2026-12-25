@@ -2391,6 +2391,31 @@ button:active {
     z-index: -1;
 }
 
+/* 創界神ネクサス：六角形は同じで、金の太い縁を付ける（普通のネクサスは絵が縁まで届く）。コアは【神技】で使う数なので、Lv より大きく金の帯に出す */
+/* 縁（z-index:-1）を場の背景の後ろに落とさない。相手側は向きを変える transform で同じ状態になっている */
+.nexus-zone .card.grandwalker { isolation: isolate; }
+.nexus-zone .card.grandwalker::after { background: linear-gradient(145deg, #fff0b0, #d4a017 45%, #8a5a00); }
+.nexus-zone .card.grandwalker.targetable::after { background: linear-gradient(145deg, #22d3ee, #20232c); }
+.nexus-zone .card.grandwalker.has-art > .card-art,
+.nexus-zone .card.grandwalker.has-art > .card-art-plate { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+.nexus-zone .card.grandwalker > .card-overlay { top: 34%; bottom: 14px; padding: 0; background: none; align-items: center; }
+.nexus-zone .card.grandwalker > .card-overlay .stat-label { display: none; }
+.nexus-zone .card.grandwalker > .card-overlay .cores {
+    padding: 0 5px;
+    border-radius: 3px;
+    background: #ffd95a;
+    color: #1b1200;
+    font-size: 15px;
+    line-height: 1.15;
+    text-shadow: none;
+    white-space: nowrap;
+}
+.skill-badge { min-width: 0; padding: 4px 5px; width: max-content; white-space: nowrap; }
+/* 【神技】が2つ並ぶと、押せる範囲（8px広げてある）が重なって隣が反応するので、横は広げない */
+.skill-badge::after { inset: -8px -2px; }
+.skill-badge:disabled { background: #4b5563; color: #e5e7eb; cursor: not-allowed; }
+.card-actions .skill-short { display: block; font-size: 10px; }
+
 /* ホバー時の上書き（トークン用。transform を使うと相手の rotate(180deg) や疲労の rotate(±90deg) を打ち消してくるくる回るため translate を使う） */
 .spirit-zone .card.clickable:hover {
     translate: 0 -4px;
@@ -2488,6 +2513,8 @@ button:active {
 /* 神シンボルは画像がまだ無いので文字で出す */
 .sym-icon.bg-god { display: inline-flex; align-items: center; justify-content: center; background: #8a7434; }
 .sym-icon.bg-god::before { content: '神'; font-size: 9px; line-height: 1; color: #fff; }
+/* 色と分け合う丸では、切られた文字が読めないので金色だけにする */
+.sym-icon.sym-either > .sym-icon.bg-god::before { content: none; }
 .sym-icon.bg-red { background-image: url('/imgs/symbols/red_symbol.png'); }
 .sym-icon.bg-purple { background-image: url('/imgs/symbols/violet_symbol.png'); }
 .sym-icon.bg-green { background-image: url('/imgs/symbols/green_symbol.png'); }

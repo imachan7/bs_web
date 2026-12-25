@@ -85,7 +85,7 @@ function deploy(s: GameState, cardId: string, deck: string[]): CardInstance | un
     ok(s, "p1", { type: "setNexus", handIndex: 0 })
     return s.players.p1.field.grandwalkers.find((g) => !before.has(g.instanceId))
 }
-const yes = (s: GameState, pid: PlayerId = "p1"): void => ok(s, pid, { type: "resolveChoice", option: "発動する" })
+const yes = (s: GameState, pid: PlayerId = "p1"): void => ok(s, pid, { type: "resolveChoice", option: s.pendingChoice?.options?.[0] ?? "" })
 const no = (s: GameState, pid: PlayerId = "p1"): void => ok(s, pid, { type: "resolveChoice" })
 const prompt = (s: GameState): string => s.pendingChoice?.prompt ?? ""
 // 印刷に無い形（上限つき・条件〔ネクサス〕など、まだ入れていないカードの形）は、写しを作って見る

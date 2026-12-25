@@ -58,7 +58,6 @@ function wordIn(source: string, word: string): boolean {
 // 既知の漏れ（理由と issue を必ず書く。直ったらここから消す。消し忘れると検査が落ちる）
 const KNOWN_CLIENT_ACTION_GAPS: Record<string, string> = {
     handSwapWithField: "入れ替え（BS35-XX02）のクライアント入口が無い（#1718）",
-    setOracleMode: "《神託》の設定の画面は、創界神ネクサスの画面の段で作る（GRANDWALKER.md §11）",
 }
 const KNOWN_CLIENT_FIELD_GAPS: Record<string, string> = {
     braveFreeChoice: "無償合体召喚の使用確認の答えをクライアントが送らない（#1719）",

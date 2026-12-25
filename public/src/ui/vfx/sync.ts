@@ -1259,6 +1259,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         const allowCoreDropVfx = hasEffectEvent || resolvedEffectChoice
         const attackDeclaredThisFrame = currentBattleKey !== null && currentBattleKey !== snap.current.battleKey && !takenOver
         const blockDeclaredThisFrame = currentBlockerId !== null && currentBlockerId !== snap.current.blockerId
+        const grandwalkerIds = new Set([...view.players.p1.field.grandwalkers, ...view.players.p2.field.grandwalkers].map((gw) => gw.instanceId))
         for (const [instanceId, curr] of currentCardStates) {
             const prev = snap.current.cardStates.get(instanceId)
             if (!prev) continue
@@ -1269,14 +1270,16 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             const rawCoreLoss = prev.cores > curr.cores ? prev.cores - curr.cores : 0
             const ownCoreSpent = rawCoreLoss > 0 ? consumeOwnCoreSpend(instanceId, rawCoreLoss) : 0
             const coreLoss = allowCoreDropVfx ? Math.max(0, rawCoreLoss - ownCoreSpent) : 0
+            const coreGain = grandwalkerIds.has(instanceId) ? Math.max(0, curr.cores - prev.cores) : 0
             const pureOwnSpend = ownCoreSpent > 0 && coreLoss === 0
             const lvDrop = allowCoreDropVfx && !pureOwnSpend && prev.lv > curr.lv ? { from: prev.lv, to: curr.lv } : null
             const bpDrop = allowCoreDropVfx && !pureOwnSpend && prev.bp !== null && curr.bp !== null && prev.bp > curr.bp ? { from: prev.bp, to: curr.bp } : null
-            if (newlyRested || newlyHeavyRested || coreLoss > 0 || lvDrop || bpDrop) {
+            if (newlyRested || newlyHeavyRested || coreLoss > 0 || coreGain > 0 || lvDrop || bpDrop) {
                 playCardStateChangeVfx(instanceId, {
                     rested: newlyRested,
                     heavyRested: newlyHeavyRested,
                     coreLoss,
+                    coreGain,
                     lvDrop,
                     bpDrop,
                 })

@@ -1,5 +1,5 @@
 // 【オンステージ】のように「アタックのかわりに使う」起動能力（timing:"attackInstead"）の使用枠。
-// サーバー（validateActivateAbility）とクライアント（activatableAbilityOf）で同じ判定を共有する。
+// サーバー（validateActivateAbility）とクライアント（activatableAbilitiesOf）で同じ判定を共有する。
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { cantActByTimed, hasGlobalConstraint, instCantAttackByCost, instCantAttackByFewOwnSpirits, instCantAttackByOpponentCost, instCostCantAct, instSingleCoreCantAct, timedCantAttackByCost } from "./constraints"

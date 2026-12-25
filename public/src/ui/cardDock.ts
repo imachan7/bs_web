@@ -145,7 +145,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     const stack = selected?.zone === "field" && card ? braveStackOf(card) : []
     const hasStack = stack.length >= 3
     // 場のカードも、支払いなど別の操作に入ったら閉じる（分離の支払いのシートの上に欄が残っていた。2026-11-25）
-    if (!selected || !card || entries.length === 0 && !hasStack && selected.zone === "field" || !uiIsFree()) {
+    if (!selected || !card || entries.length === 0 && !hasStack && card.dataset.coreNote === undefined && selected.zone === "field" || !uiIsFree()) {
         selected = null
         picking = null
         dock.classList.add("hidden")
@@ -156,7 +156,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     nameEl.textContent = card.querySelector(".name")?.textContent ?? ""
     // 使えるものが1つも無いときは、コアの内訳より先に使えない理由を出す
     const denied = view && !view.spectating && selected.zone === "hand" && !entries.some((e) => e.usageOption !== undefined) ? handUseDenialReason(view, "hand", Number(card.dataset.handIndex)) : null
-    const info = denied ?? (selected.zone === "hand" ? card.dataset.payInfo : undefined)
+    const info = denied ?? (selected.zone === "hand" ? card.dataset.payInfo : card.dataset.coreNote)
     if (info !== undefined) {
         const line = document.createElement("span")
         line.className = "dock-pay-info"
@@ -261,7 +261,7 @@ export function installCardDock(
             if (!mobile.matches || !uiIsFree()) return
             const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-instance-id]")
             if (!card || card.classList.contains("clickable")) return
-            if (dockActionsOf(card).length === 0 && braveStackOf(card).length < 3) return
+            if (dockActionsOf(card).length === 0 && braveStackOf(card).length < 3 && card.dataset.coreNote === undefined) return
             e.stopPropagation()
             select({ zone: "field", id: card.dataset.instanceId ?? "" })
         }, true)

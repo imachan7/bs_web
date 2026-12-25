@@ -5,6 +5,7 @@ export function declineLabelOf(pc: { confirm?: boolean; options?: string[] } | n
     const only = pc?.confirm && pc.options?.length === 1 ? pc.options[0]! : undefined
     if (only === undefined) return "選ばない"
     if (only.endsWith("する")) return only.slice(0, -2) + "しない"
+    if (only.endsWith("く")) return only.slice(0, -1) + "かない"
     if (only.endsWith("す")) return only.slice(0, -1) + "さない"
     if (only.endsWith("る")) return only.slice(0, -1) + "ない"
     return "選ばない"
