@@ -44,18 +44,11 @@
     "effects": [
       {
         "id": "SD44-006-e1",
-        "kind": "costMod",
+        "kind": "selfCostAs",
         "levels": null,
-        "mode": "set",
-        "setTo": 4,
-        "scope": "self",
-        "anyZone": true,
-        "zones": [
-          "hand",
-          "tegamoto",
-          "deck",
-          "trash"
-        ],
+        "counter": {
+          "fixed": 4
+        },
         "condition": {
           "ownLifeAtMost": 3
         }
@@ -322,42 +315,36 @@
         ],
         "optional": false,
         "action": {
-          "type": "draw",
-          "count": 1
-        }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "white"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "maxBp": 6000
+                }
+              }
+            }
+          ]
+        },
+        "keyword": "rensa"
       },
       {
         "id": "SD44-RV001-e2",
-        "kind": "triggered",
-        "keyword": "rensa",
-        "trigger": "onAttack",
-        "levels": [
-          1,
-          2,
-          3
-        ],
-        "optional": false,
-        "action": {
-          "type": "if",
-          "rensa": true,
-          "cond": {
-            "count": {
-              "ownColorSymbols": "white"
-            },
-            "atLeast": 1
-          },
-          "then": {
-            "type": "return",
-            "to": "hand",
-            "count": 1,
-            "filter": {
-              "maxBp": 6000
-            }
-          }
-        }
-      },
-      {
-        "id": "SD44-RV001-e3",
         "kind": "immunityGrant",
         "levels": [
           2,
