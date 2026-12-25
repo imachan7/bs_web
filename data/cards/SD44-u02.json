@@ -1,0 +1,562 @@
+[
+  {
+    "cardId": "SD44-006",
+    "name": "闇の剣聖トータルエクリプス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "剣使",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のライフが3以下の間、このカードをコスト4にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット/アルティメット2体を手札に戻す。\nLv2･Lv3『自分のエンドステップ』\n系統：「剣使」/「機獣」を持つ自分のスピリットすべてを回復させる。\nLv3『自分のアタックステップ』\n系統：「剣使」/「機獣」を持つ自分のスピリットすべては、BP7000以下の相手のスピリット/アルティメットからブロックされない。",
+    "effects": [
+      {
+        "id": "SD44-006-e1",
+        "kind": "selfCostAs",
+        "levels": null,
+        "onField": false,
+        "counter": {
+          "fixed": 4
+        },
+        "condition": {
+          "ownLifeAtMost": 3
+        }
+      },
+      {
+        "id": "SD44-006-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD44-006-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "refresh",
+          "filter": {
+            "family": [
+              "剣使",
+              "機獣"
+            ]
+          },
+          "all": true
+        }
+      },
+      {
+        "id": "SD44-006-e4",
+        "kind": "constraintGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "剣使",
+            "機獣"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "maxBp": 7000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD44-007",
+    "name": "竜射砲台",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、BP5000以下の相手のスピリット1体を破壊する。\nLv2『自分のアタックステップ』\n相手のスピリットを破壊したとき、自分はデッキから1枚ドローする。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD44-007-e1",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": [
+          1,
+          2
+        ],
+        "ignoreEventTarget": true,
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      },
+      {
+        "id": "SD44-007-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD44-010",
+    "name": "エッジドリーム",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nその後、自分のデッキを上から4枚オープンする。\nその中のカード名：「ツルギ・タテワキ」/「白夜王ヤイバ」1枚を、コストを支払わずに配置する。\n残ったカードは好きな順番でデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "SD44-010-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summonOrPlace",
+              "pay": "free",
+              "pick": {
+                "anyOf": [
+                  {
+                    "name": "ツルギ・タテワキ"
+                  },
+                  {
+                    "name": "白夜王ヤイバ"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD44-RV001",
+    "name": "魔炎の剣使いシュマルド",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "god"
+    ],
+    "family": [
+      "剣使",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\n【連鎖：条件《白シンボル》】\n(自分の白シンボルがあるとき、下の効果を続けて発揮する)\n[白]：BP6000以下の相手のスピリット1体を手札に戻す。\nLv2･Lv3\n系統：「剣使」を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "SD44-RV001-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "white"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "maxBp": 6000
+                }
+              }
+            }
+          ]
+        },
+        "keyword": "rensa"
+      },
+      {
+        "id": "SD44-RV001-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "剣使",
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "SD44-RV003",
+    "name": "輝きの聖剣シャイニング・ソード",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト5(赤3神1)】\n(この効果は手札から使用できる)\nBP6000以下の相手のスピリットすべてを破壊し、破壊したスピリット1体につき、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\n合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n相手は、相手のライフのコア1個をリザーブに置かなければ、マジックカード/【アクセル】を使用できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "SD44-RV003-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "red",
+            "red",
+            "red",
+            "god"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "maxBp": 6000
+              },
+              "drawPerDestroyed": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD44-RV003-e2",
+        "kind": "effectTax",
+        "levels": null,
+        "whileCombined": true,
+        "heading": "attack",
+        "on": "magicOrAccel",
+        "blocksUse": true,
+        "cost": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+            "life"
+          ],
+          "to": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD44-RV004",
+    "name": "白夜の宝剣ミッドナイト・サン",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(白2神1)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\n合体条件：コスト5以上\n【合体中】【重装甲：赤/緑/黄/青】\nこのスピリットは、相手の赤/緑/黄/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\n【合体中】\nこのスピリットの【連鎖】は、条件を無視して発揮する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "SD44-RV004-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "white",
+            "god"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD44-RV004-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": null,
+        "whileCombined": true,
+        "colors": [
+          "red",
+          "green",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "SD44-RV004-e3",
+        "kind": "rensaIgnoreCondition",
+        "levels": null,
+        "whileCombined": true
+      }
+    ]
+  }
+]
