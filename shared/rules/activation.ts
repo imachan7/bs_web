@@ -740,6 +740,7 @@ export interface DirectAttackFilter {
     bpBonusOnHighestBpTarget?: number // この効果で最もBPの高い相手のスピリットを指定したとき、バトル中 BP+数値（BSC26-015）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
     noExhaust?: true
+    ignoresArmor?: true // S5：「装甲」を含む効果では防げない
 }
 
 // canDirectAttack の定義から対象条件を組む。forced＝相手の効果で指定が決まっている個体（mustBeAttackTarget）
@@ -763,6 +764,7 @@ export function directAttackFilterOf(
     if (constraint.bpBonusOnUltimateTarget !== undefined) filter.bpBonusOnUltimateTarget = constraint.bpBonusOnUltimateTarget
     if (constraint.bpBonusOnHighestBpTarget !== undefined) filter.bpBonusOnHighestBpTarget = constraint.bpBonusOnHighestBpTarget
     if (constraint.noExhaust) filter.noExhaust = true
+    if (constraint.ignoresArmor) filter.ignoresArmor = true
     return filter
 }
 
@@ -773,12 +775,15 @@ export function directAttackFilter(
     inst: CardInstance,
 ): DirectAttackFilter | null {
     const forced = mustBeAttackTargetIds(board, pid, inst)
-    const constraint = activeConstraints(board, pid, inst).find((c) => c.type === "canDirectAttack")
+    const constraints = activeConstraints(board, pid, inst)
+    const constraint = constraints.find((c) => c.type === "canDirectAttack")
     // 宣言前の判定なので、ターン最初のアタックはまだ 1 回も宣言されていない（attacksThisTurn は doAttack で加算）
     if (!constraint || constraint.type !== "canDirectAttack" || (constraint.firstAttackOfTurnOnly && board.attacksThisTurn > 0)) {
         return forced.length > 0 ? { targetFilter: "any", onlyInstanceIds: forced } : null
     }
-    return directAttackFilterOf(constraint, forced)
+    const filter = directAttackFilterOf(constraint, forced)
+    if (constraints.some((c) => c.type === "directAttackIgnoresArmor")) filter.ignoresArmor = true
+    return filter
 }
 
 // アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。

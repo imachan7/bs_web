@@ -54,7 +54,7 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "levelCostMod") continue
+                if (effect.kind !== "levelCostMod" || effect.target === "self") continue
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
                 // familyFilter（F7）：これから出すカードの系統で見る（場の外での系統付与も含む）
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
@@ -95,7 +95,7 @@ function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData)
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "levelCostMod" || effect.amount === undefined || !Array.isArray(effect.targetLevels)) continue
+                if (effect.kind !== "levelCostMod" || effect.target === "self" || effect.amount === undefined || !Array.isArray(effect.targetLevels)) continue
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue

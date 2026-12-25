@@ -67,6 +67,7 @@ export interface EffectAttempt {
     sourceColors?: Color[] // 装甲の判定に必要。**渡さないと装甲を判定できない**（不明時は防がない側に倒す）
     burst?: true // バースト効果の解決中（against:"burst"の一時耐性が読む。発生源の種別とは別の軸）。サーバーの resistanceAgainst が currentEffectSource から入れる
     ignoreSuperArmor?: true // 【超装甲】でのみ防げない効果（BS34-002-2・Q5627・Q5628。ほかの「効果を受けない」は防ぐ）
+    ignoreAllArmor?: true // S5（BS45-004・BS46-006）：「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】）では防げない。それ以外の耐性（「効果を受けない」等）は通常どおり防ぐ
     // 「候補を数えているだけで、まだ適用しない」問い合わせ。**候補列挙（pickEnemy* / pickAnySide*）だけが立てる。**
     //
     // コストを払って防ぐ耐性（kind:"targetNegateByHandDiscard"。BS08竜騎集う円卓Lv2）のためにある。
@@ -195,22 +196,24 @@ function boardResistanceAgainstOne(
     }
     // 【超重装甲】（BS36。Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
     // 効果を受けない。【装甲】【重装甲】【超装甲】とは別枠のため armorDisabled・ignoreSuperArmor の影響を受けない
-    if (hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
-        return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
-    }
-    if (attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
-        return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
-    }
-    // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は
-    // 装甲と同じく防がない（確定規則：ブレイヴの効果は【装甲】で防げない。合体中のブレイヴがホストへ
-    // 付与している効果は合体スピリット扱いで防げる）。「装甲」を名指しする効果（アーマーパージ）は届かない
-    // （重装甲と同じ扱い）
-    if (!attempt.ignoreSuperArmor && attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
-        return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
-    }
-    // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】も防げない＝上）
-    if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
-        return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
+    if (!attempt.ignoreAllArmor) {
+        if (hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
+            return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
+        }
+        if (attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
+            return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
+        }
+        // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は
+        // 装甲と同じく防がない（確定規則：ブレイヴの効果は【装甲】で防げない。合体中のブレイヴがホストへ
+        // 付与している効果は合体スピリット扱いで防げる）。「装甲」を名指しする効果（アーマーパージ）は届かない
+        // （重装甲と同じ扱い）
+        if (!attempt.ignoreSuperArmor && attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
+            return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
+        }
+        // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】も防げない＝上）
+        if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
+            return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
+        }
     }
     if (
         attempt.burst === true &&

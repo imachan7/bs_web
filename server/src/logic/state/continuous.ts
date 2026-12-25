@@ -858,11 +858,21 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 「相手のスピリットすべてのLvコストを+1する」（BS09-017蛇凰神バァラルLv2-3）。
                     // 加算は重ねられる（同名を2体並べたら+2）。維持コア割れの掃除は
                     // GameEngine.handleAction の事後フック（sweepLevelCostDepletion）が行う
-                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    // F44-7（BS44-020）：target:"self" で自身の Lv1 コストを 0 にする効果は、
+                    // 再計算の先頭で levelCostSetContinuous が消えた直後のコア 0 個でも自分の Lv1 として判定する
+                    const sourceLv =
+                        effect.target === "self" &&
+                        effect.setLevel !== undefined &&
+                        source.cores >= effect.setLevel.value &&
+                        (effect.levels === null || effect.levels.includes(effect.setLevel.level))
+                            ? Math.max(currentLevel(source).level, effect.setLevel.level)
+                            : currentLevel(source).level
+                    if (!entryActive(state, pid, source, effect, sourceLv)) continue
                     // 相手側へ当てる加算は装甲などで防げる（Q5469。BS32-X02-2）。発生源の種別はカードの種別そのまま渡す
                     // （「スピリットの効果を受けない」等の種別で結果が変わる耐性のため）。ownAll には付けない
                     const reaches = (targetPid: PlayerId, target: typeof source): boolean =>
                         effect.target === "ownAll" ||
+                        effect.target === "self" ||
                         continuousEffectReaches(state, targetPid, target, {
                             pid,
                             type: getCard(source.cardId).type,
@@ -892,6 +902,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (fromOpponent && effect.amount > 0 && minLv !== undefined && effect.targetLevels.includes(minLv)) {
                             target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
                         }
+                    }
+                    if (effect.target === "self") {
+                        if (!continuousNegatedFor(state, source, source.instanceId, effect.id)) {
+                            noteCoverage(effect, "levelCostMod")
+                            applyAmount(source, false)
+                            if (effect.setLevel) source.levelCostSetContinuous = effect.setLevel
+                            if (effect.setLv1) {
+                                source.levelCostLv1LockContinuous =
+                                    source.levelCostLv1LockContinuous === undefined
+                                        ? effect.setLv1.value
+                                        : Math.min(source.levelCostLv1LockContinuous, effect.setLv1.value)
+                            }
+                        }
+                        continue
                     }
                     if (effect.target === "opponentNexusesAll") {
                         // BS15-015吸血令嬢エサルフリーダ：相手のネクサスすべての「Lvコスト」を+amount

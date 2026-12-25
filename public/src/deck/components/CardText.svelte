@@ -56,7 +56,7 @@
         {#if card.effect === ""}{tr`（効果なし）`}{:else}{#each effectLineSegments(cardText(card), card.colors) as segs, i}{#if i > 0}{"\n"}{/if}{#each segs as s}{#if s.note}<span
                             class="effect-note"
                             title={tr`補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）`}>{s.text}</span
-                        >{:else if s.badge}<span class="kwb kwb-{s.badge}">{s.text}</span>{:else if s.symbols}{#each s.symbols as c}<img class="effect-sym" src={SYMBOL_IMG[c]} alt={trText(COLOR_LABELS[c])} />{/each}{:else}{s.text}{/if}{/each}{/each}{/if}
+                        >{:else if s.badge}<span class="kwb kwb-{s.badge}">{s.text}</span>{:else if s.symbols}{#each s.symbols as c}<img class="effect-sym" src={SYMBOL_IMG[c]} alt={trText(SYMBOL_LABELS[c])} />{/each}{:else}{s.text}{/if}{/each}{/each}{/if}
     </div>
     {#if note}<div class="note {note.status}">{tr`【${trText(NOTE_LABELS[note.status])}】`} {note.note}</div>{/if}
 </div>
