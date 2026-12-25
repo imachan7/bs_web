@@ -164,6 +164,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trText`（const）：表に入っている文字（色の名前など）を引く。検査は集められないので、表の側を MESSAGE_TABLES（scripts/i18n-check.ts）に載せる
 - `cardName`（const）
 - `cardText`（fn）
+- `registerCardNames`（fn）：英語名はカード番号で持っているので、文の中の日本語名から引けるようにする。カードの一覧を読んだあとに呼ぶ
+- `trMessage`（fn）
 
 ## shared/keywords.ts
 

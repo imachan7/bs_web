@@ -1060,6 +1060,7 @@ async function init(): Promise<void> {
         byId("lobby").appendChild(attr)
     }
     setCardDb(cards)
+    registerCardNames(cards)
     setShowcaseCards(cards)
     // 時代ごとの禁止・制限（一覧表示・事前判定・おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）
     try {
