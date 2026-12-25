@@ -28,6 +28,8 @@ if (!process.env.UI_SHEET_SKIP_BUILD) {
   const b = spawnSync("npm", ["run", "build:client"], { stdio: "inherit" })
   if (b.status !== 0) { console.error("build:client に失敗"); process.exit(1) }
 }
+// 番号がふさがっていると、残っていた古いサーバーの画面を撮ってしまう（2026-12-25 に起きた）
+if (await fetch(`http://127.0.0.1:${PORT}/`).then(() => true, () => false)) { console.error(`${PORT} 番がほかのプロセスに使われている。UI_SHEET_PORT で変える`); process.exit(1) }
 const tsx = existsSync("node_modules/.bin/tsx") ? "node_modules/.bin/tsx" : "npx"
 const server = spawn(tsx, tsx === "npx" ? ["tsx", "server/src/index.ts"] : ["server/src/index.ts"], {
   env: { ...process.env, HOST: "127.0.0.1", PORT: String(PORT) },
@@ -95,10 +97,15 @@ ws.onmessage = (ev) => {
 }
 const cdp = (method, params = {}, sessionId) => new Promise((res, rej) => {
   const id = ++seq
-  pending.set(id, { res, rej })
+  // 答えが返らない呼び出しで全体が固まらないように打ち切る（2026-12-25 に2時間固まった）
+  const timer = setTimeout(() => { pending.delete(id); rej(new Error(`${method} が60秒返らない`)) }, 60_000)
+  pending.set(id, { res: (v) => { clearTimeout(timer); res(v) }, rej: (e) => { clearTimeout(timer); rej(e) } })
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }))
 })
 const on = (method, h) => { if (!handlers.has(method)) handlers.set(method, []); handlers.get(method).push(h) }
+
+// alert・confirm が開くとページが止まり、答えが返らなくなる。開いたら OK で閉じる（shot.mjs と同じ）
+on("Page.javascriptDialogOpening", (_p, sessionId) => { cdp("Page.handleJavaScriptDialog", { accept: true }, sessionId).catch(() => {}) })
 
 // HTTP リクエストを Node 経由でリレーする
 on("Fetch.requestPaused", async (p, sessionId) => {

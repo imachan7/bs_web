@@ -168,7 +168,7 @@ const godatsuHandler: ActionHandler<"godatsu"> = (ctx) => {
 
     if (state.interactiveTargets) {
         // 手札から公開ゾーンへ移して全公開（コピーではなく移動して保存則を保つ）
-        state.revealedCards = { pid: opp, cardIds: [...oppPlayer.hand] }
+        state.revealedCards = { pid: opp, cardIds: [...oppPlayer.hand], fromHand: true }
         oppPlayer.hand = []
         const targetLabel = allowAccel ? "マジックまたは【アクセル】を持つスピリットカード" : "マジックカード"
         requestCardChoice(

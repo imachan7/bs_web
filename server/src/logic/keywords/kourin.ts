@@ -45,6 +45,7 @@ import { currentRecordScope, recordMoved } from "../record"
 import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./kourinOriginEffect"
 import { runBeforeOnKourinOpen } from "./beforeOnKourinOpen"
 import { resolvePostStackOriginEffects } from "./souten"
+import { destVerb } from "../destVerb"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
 export function takeKourinOrigins(inst: CardInstance): string[] {
@@ -496,6 +497,7 @@ function stackKourin(
             action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, discardCandidates: candidates },
             selfInstanceId: target.instanceId,
             options: candidates.map((id, i) => `${i + 1}. ${getCard(id).name}`),
+            optionCards: candidates.map((cardId) => ({ cardId, zone: "hand" as const })),
         })
         return "pending"
     }
@@ -757,20 +759,6 @@ function candidateKey(c: KourinOriginCandidate): string {
     return `${c.hostInstanceId}:${c.index}:${c.cardId}`
 }
 
-function destLabel(action: MoveKourinOriginFromOriginAction): string {
-    return action.dest.to === "trash"
-        ? "破棄する"
-        : action.dest.to === "hand"
-          ? "手札に戻す"
-          : action.dest.to === "deckBottom"
-            ? "デッキの下に戻す"
-            : action.dest.to === "tegamoto"
-              ? "手元に置く"
-              : action.dest.to === "summonFree"
-                ? "召喚する"
-                : "下に足す"
-}
-
 export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status: "done" | "pending" | "failed"; candidates?: KourinOriginCandidate[] } {
     const { state, owner, self, action, sourceName } = params
     const count = action.source.count
@@ -859,9 +847,10 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
         suspend(state, {
             pid: chooser,
             kind: "option",
-            prompt: `${sourceName}：${destLabel(action)}煌臨元カードを選んでください`,
+            prompt: `${sourceName}：${destVerb(action.dest.to)}煌臨元カードを選んでください`,
             candidates: [],
             options: candidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${getCard(c.hostCardId).name}の下）`),
+            optionCards: candidates.map((c) => ({ cardId: c.cardId, zone: "kourinOrigin" as const, note: `${getCard(c.hostCardId).name}の下` })),
             optional: count.kind === "any" || count.kind === "upTo",
             ...(count.kind === "any" || count.kind === "upTo" ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
             action: internal,

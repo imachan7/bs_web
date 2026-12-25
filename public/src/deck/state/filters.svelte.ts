@@ -1,4 +1,5 @@
 // 絞り込みと並び順。S1 で UI があるのは検索と並び順だけ。ほかの状態と判定は旧 deck.ts の passesFilter と同じ（UI は S3）
+import { cardName, cardText } from "../../../../shared/i18n"
 import type { CardData, CardType, Color } from "../../../../server/src/type"
 import { SvelteSet } from "svelte/reactivity"
 import { seriesGroupOf } from "../logic/series"
@@ -64,7 +65,7 @@ export function passesFilter(card: CardData): boolean {
     }
     if (filters.search !== "") {
         const q = normalizeText(filters.search)
-        if (!normalizeText(card.name).includes(q) && !normalizeText(card.effect ?? "").includes(q)) return false
+        if (![card.name, card.effect ?? "", cardName(card), cardText(card)].some((s) => normalizeText(s).includes(q))) return false
     }
     if (filterNotes.size > 0) {
         const note = cardStore.notes[card.cardId]

@@ -100,19 +100,20 @@ checkGaps("クライアント欄", actionFields, (name) => wordIn(clientSource, 
 // 4. PendingChoice の全欄の分類
 // generic = kind/prompt/candidates/options の汎用回答UIで答える（欄自体はクライアントが読まなくてよい）
 // client  = クライアントが欄を読んで回答UIを変える（public/src に参照が必須）
+// cardPick = サーバーが「カードから選ぶ欄」に直して送る（server/src/logic/cardPickView.ts に参照が必須）
 // internal = 再開用の内部情報で、回答UIには関係しない
-type ChoiceFieldKind = "generic" | "client" | "internal"
+type ChoiceFieldKind = "generic" | "client" | "cardPick" | "internal"
 const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
-    pid: "client", recordScope: "internal", waitingEvent: "internal", effectId: "client",
+    pid: "client", recordScope: "internal", waitingEvent: "internal", effectId: "client", effectDefId: "client",
     burst: "client", flashEffect: "internal", confirmTargetInstanceId: "internal",
     sourceCardId: "client", effectSource: "client", kind: "client", prompt: "client",
-    candidates: "client", options: "client", leadOptions: "client", optionCards: "client", cardZone: "client", cardOwner: "generic",
-    cardIndices: "client", cardIds: "client", orderPick: "client", keepZonePick: "client", optional: "client",
+    candidates: "client", options: "client", leadOptions: "client", optionCards: "cardPick", cardZone: "client", cardOwner: "generic",
+    cardIndices: "client", cardIds: "client", orderPick: "client", keepZonePick: "generic", optional: "client",
     selectedCardIndices: "client", selectedIds: "client", counter: "client",
     skipLabel: "client", stepper: "client", resolveOnSkip: "internal",
     declineAction: "internal", lifeDamageReplace: "internal", confirm: "client",
-    magicNegate: "client", actionTaxNegate: "generic", handFreeSummon: "client",
-    trashFreeSummon: "client", reviveNexusConfirm: "client", revivePickMany: "client",
+    magicNegate: "generic", actionTaxNegate: "generic", handFreeSummon: "generic",
+    trashFreeSummon: "generic", reviveNexusConfirm: "generic", revivePickMany: "generic",
     activateCostPick: "generic", reviveLifeDistribute: "generic", reviveCostPick: "generic", reviveDestination: "generic",
     bounceStayChoice: "generic", coreCapSoulPick: "generic", bounceRedirectChoice: "generic", bounceRedirectOrder: "generic", returnMoveOrder: "generic",
     reviveConfirm: "generic", meisaiPay: "client", effectCostPay: "client",
@@ -129,6 +130,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     kagemusha: "internal", actorPid: "client", selfInstanceId: "client",
 }
 
+const cardPickSource = readFileSync(join(ROOT, "server/src/logic/cardPickView.ts"), "utf8")
 const choiceBody = /export interface PendingChoice \{([\s\S]*?)\n\}/.exec(choiceSource)?.[1] ?? ""
 const choiceFields: string[] = []
 let depth = 0
@@ -146,6 +148,8 @@ for (const field of choiceFields) {
         problems.push(`PendingChoice: 新しい欄 ${field} が未分類。回答UIの形を決めて分類表に足すこと（UIが無いまま欄だけ足さない）`)
     } else if (kind === "client" && !wordIn(clientSource, field)) {
         problems.push(`PendingChoice: ${field} はクライアントが読む分類なのに public/src に参照が無い`)
+    } else if (kind === "cardPick" && !wordIn(cardPickSource, field)) {
+        problems.push(`PendingChoice: ${field} は「カードから選ぶ欄」に直す分類なのに cardPickView.ts に参照が無い`)
     }
 }
 for (const field of Object.keys(CHOICE_FIELD_KINDS)) {

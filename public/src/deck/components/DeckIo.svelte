@@ -3,13 +3,14 @@
     import { showToast } from "../state/toast.svelte"
     import { validateImport } from "../logic/deckImport"
     import { linkImportResult } from "../state/deckLink.svelte"
+    import { tr } from "../../../../shared/i18n"
 
     let errors = $state<string[]>([])
     let warnings = $state<string[]>([])
     let failure = $state("")
 
     function exportDeck() {
-        if (deckCards.size === 0) return showToast("デッキが空です")
+        if (deckCards.size === 0) return showToast(tr`デッキが空です`)
         const name = deck.name.trim() || "無題のデッキ"
         const blob = new Blob([JSON.stringify({ name, cards: Object.fromEntries(deckCards) }, null, 2)], { type: "application/json" })
         const url = URL.createObjectURL(blob)
@@ -32,7 +33,7 @@
         try {
             parsed = JSON.parse(await file.text())
         } catch {
-            failure = "読み込み失敗: JSONとして解析できませんでした"
+            failure = tr`読み込み失敗: JSONとして解析できませんでした`
             return
         }
         const r = validateImport(parsed, cardOf, nameLimit)
@@ -42,25 +43,25 @@
         }
         replaceDeck(r.cards, r.name)
         warnings = r.warnings
-        showToast(`「${r.name}」をインポートしました`)
+        showToast(tr`「${r.name}」をインポートしました`)
     }
 </script>
 
 <section>
-    <h2>書き出し・読み込み</h2>
+    <h2>{tr`書き出し・読み込み`}</h2>
     <div class="row">
-        <button type="button" class="deck-btn-normal" onclick={exportDeck}>JSONを書き出す</button>
-        <label class="deck-btn-normal btn">JSONを読み込む<input type="file" accept=".json,application/json" onchange={importFile} /></label>
+        <button type="button" class="deck-btn-normal" onclick={exportDeck}>{tr`JSONを書き出す`}</button>
+        <label class="deck-btn-normal btn">{tr`JSONを読み込む`}<input type="file" accept=".json,application/json" onchange={importFile} /></label>
     </div>
     {#if failure || errors.length > 0 || warnings.length > 0 || linkImportResult.errors.length > 0 || linkImportResult.warnings.length > 0}
         <div class="result">
             {#if failure}<div class="error">{failure}</div>{/if}
             {#if errors.length > 0}
-                <div class="error head">読み込みを中止しました。以下の問題があります:</div>
+                <div class="error head">{tr`読み込みを中止しました。以下の問題があります:`}</div>
                 {#each errors as m}<div class="error">{m}</div>{/each}
             {/if}
             {#if linkImportResult.errors.length > 0}
-                <div class="error head">リンク／文字列からの読み込みで問題がありました:</div>
+                <div class="error head">{tr`リンク／文字列からの読み込みで問題がありました:`}</div>
                 {#each linkImportResult.errors as m}<div class="error">{m}</div>{/each}
             {/if}
             {#each warnings as m}<div class="warning">{m}</div>{/each}

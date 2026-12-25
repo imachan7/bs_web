@@ -212,6 +212,8 @@ function resolveMagicInner(
                 prompt: `${handKourinNegate.card.name}：どのスピリットに《煌臨》して${card.name}の効果を無効にしますか？`,
                 candidates: [],
                 options: handKourinNegate.candidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}に煌臨して無効にする`),
+                optionCards: handKourinNegate.candidates.map((c) => ({ cardId: c.cardId, zone: "field" as const })),
+                sourceCardId: handKourinNegate.card.cardId,
                 optional: true,
                 confirm: true,
                 magicNegate: {
@@ -374,6 +376,7 @@ export function doCastMagic(
             candidates: [],
             options: MAGIC_FREE_OPTIONS,
             optional: false,
+            sourceCardId: card.cardId,
             magicFreeChoice: {
                 handIndex,
                 ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),

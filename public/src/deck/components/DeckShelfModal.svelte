@@ -8,6 +8,7 @@
     import { coverEpoch, deckCoverOf, deleteSaved, duplicateSaved, loadSaved, renameSaved, saved, updateDeckCover, type SavedDeck } from "../state/savedDecks.svelte"
     import { parseStarterLabel, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "../../ui/deckVisuals"
     import { deckEraIndex, groupByEra } from "../../../../shared/deckEra"
+    import { cardName, tr, trText } from "../../../../shared/i18n"
 
     let { open = false, initialTab = "starter", onclose }: { open: boolean; initialTab?: "custom" | "starter"; onclose: () => void } = $props()
 
@@ -29,11 +30,11 @@
 
     function typeMeta(s: DeckVisualSummary): string {
         const parts: string[] = []
-        if (s.types.spirit > 0) parts.push(`スピ ${s.types.spirit}`)
-        if (s.types.ultimate > 0) parts.push(`アル ${s.types.ultimate}`)
-        if (s.types.brave > 0) parts.push(`ブレ ${s.types.brave}`)
-        if (s.types.nexus > 0) parts.push(`ネク ${s.types.nexus}`)
-        if (s.types.magic > 0) parts.push(`マジ ${s.types.magic}`)
+        if (s.types.spirit > 0) parts.push(tr`スピ ${s.types.spirit}`)
+        if (s.types.ultimate > 0) parts.push(tr`アル ${s.types.ultimate}`)
+        if (s.types.brave > 0) parts.push(tr`ブレ ${s.types.brave}`)
+        if (s.types.nexus > 0) parts.push(tr`ネク ${s.types.nexus}`)
+        if (s.types.magic > 0) parts.push(tr`マジ ${s.types.magic}`)
         return parts.join(" / ")
     }
 
@@ -56,7 +57,7 @@
             }))
             .filter(({ deck: d, summary }) => {
                 if (colorFilter && !summary.colors.some((s) => s.color === colorFilter && s.pct >= 15)) return false
-                if (q && !`${d.name} ${summary.aceCard?.name ?? ""}`.toLowerCase().includes(q)) return false
+                if (q && !`${d.name} ${summary.aceCard?.name ?? ""} ${summary.aceCard ? cardName(summary.aceCard) : ""}`.toLowerCase().includes(q)) return false
                 return true
             })
     })
@@ -77,7 +78,7 @@
             })
             .filter(({ code, title, summary }) => {
                 if (colorFilter && !summary.colors.some((s) => s.color === colorFilter && s.pct >= 15)) return false
-                if (q && !`${code} ${title} ${summary.aceCard?.name ?? ""}`.toLowerCase().includes(q)) return false
+                if (q && !`${code} ${title} ${summary.aceCard?.name ?? ""} ${summary.aceCard ? cardName(summary.aceCard) : ""}`.toLowerCase().includes(q)) return false
                 return true
             })
     })
@@ -97,7 +98,7 @@
     }
 
     function pickStarter(title: string, cards: Record<string, number>): void {
-        if (deckCards.size > 0 && !confirm("編集中のデッキを破棄して構築済みデッキを読み込みますか？")) return
+        if (deckCards.size > 0 && !confirm(tr`編集中のデッキを破棄して構築済みデッキを読み込みますか？`)) return
         replaceDeck(cards, title)
         onclose()
     }
@@ -112,15 +113,15 @@
 {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div id="pc-deck-picker-backdrop" onclick={(e) => e.target === e.currentTarget && onclose()}>
-        <div id="pc-deck-picker-modal" role="dialog" aria-modal="true" aria-label="デッキ棚">
+        <div id="pc-deck-picker-modal" role="dialog" aria-modal="true" aria-label={tr`デッキ棚`}>
             {#if coverTarget}
                 {@const target = coverTarget}
                 {@const currentCover = deckCoverOf(target.name)}
                 <div class="dp-head">
-                    <div class="dp-title">表紙カードを選ぶ：{target.name}</div>
+                    <div class="dp-title">{tr`表紙カードを選ぶ：${target.name}`}</div>
                     <div class="dp-head-actions">
-                        <button type="button" class="deck-btn-normal dp-btn" onclick={() => { updateDeckCover(target.name, null); coverTarget = null }}>自動選出に戻す</button>
-                        <button type="button" class="deck-btn-normal dp-btn" onclick={() => (coverTarget = null)}>一覧に戻る</button>
+                        <button type="button" class="deck-btn-normal dp-btn" onclick={() => { updateDeckCover(target.name, null); coverTarget = null }}>{tr`自動選出に戻す`}</button>
+                        <button type="button" class="deck-btn-normal dp-btn" onclick={() => (coverTarget = null)}>{tr`一覧に戻る`}</button>
                     </div>
                 </div>
                 <div class="dp-cover-grid">
@@ -135,25 +136,25 @@
                             onclick={() => { updateDeckCover(target.name, item.card.cardId); coverTarget = null }}
                         >
                             {#if imgUrl}
-                                <img src={imgUrl} srcset={cardImageSrcset(item.card.cardId) ?? undefined} alt={item.card.name} loading="lazy" onerror={() => (failedArt = { ...failedArt, [imgUrl]: true })} />
+                                <img src={imgUrl} srcset={cardImageSrcset(item.card.cardId) ?? undefined} alt={cardName(item.card)} loading="lazy" onerror={() => (failedArt = { ...failedArt, [imgUrl]: true })} />
                             {/if}
-                            <div class="dp-cover-label">{item.card.name}（×{item.count}）</div>
+                            <div class="dp-cover-label">{tr`${cardName(item.card)}（×${item.count}）`}</div>
                         </button>
                     {/each}
                 </div>
             {:else}
                 <div class="dp-head">
-                    <div class="dp-title">デッキ棚（マイデッキ・構築済み）</div>
-                    <button type="button" class="deck-btn-normal dp-close" onclick={onclose}>閉じる</button>
+                    <div class="dp-title">{tr`デッキ棚（マイデッキ・構築済み）`}</div>
+                    <button type="button" class="deck-btn-normal dp-close" onclick={onclose}>{tr`閉じる`}</button>
                 </div>
 
                 <div class="dp-tools">
                     <div class="dp-tabs">
                         <button type="button" class="deck-btn-chip dp-tab" class:active={tab === "custom"} aria-pressed={tab === "custom"} onclick={() => (tab = "custom")}>
-                            マイデッキ（{saved.list.length}）
+                            {tr`マイデッキ（${saved.list.length}）`}
                         </button>
                         <button type="button" class="deck-btn-chip dp-tab" class:active={tab === "starter"} aria-pressed={tab === "starter"} onclick={() => (tab = "starter")}>
-                            構築済みデッキ（{recipes.list.length}）
+                            {tr`構築済みデッキ（${recipes.list.length}）`}
                         </button>
                     </div>
                     <div class="dp-colors">
@@ -164,21 +165,21 @@
                                 class:active={colorFilter === c}
                                 aria-pressed={colorFilter === c}
                                 onclick={() => (colorFilter = colorFilter === c ? null : c)}
-                            >{COLOR_LABELS[c]}</button>
+                            >{trText(COLOR_LABELS[c])}</button>
                         {/each}
                     </div>
-                    <input type="search" class="dp-search" placeholder="デッキ名・切り札で検索" bind:value={query} />
+                    <input type="search" class="dp-search" placeholder={tr`デッキ名・切り札で検索`} bind:value={query} />
                 </div>
 
                 <div class="dp-grid-wrap">
                     {#if tab === "custom"}
                         {#if customItems.length === 0}
                             <div class="dp-empty">
-                                {saved.list.length === 0 ? "保存済みのマイデッキはまだありません。「ブラウザに保存」で登録できます。" : "条件に合うマイデッキが見つかりません。"}
+                                {saved.list.length === 0 ? tr`保存済みのマイデッキはまだありません。「ブラウザに保存」で登録できます。` : tr`条件に合うマイデッキが見つかりません。`}
                             </div>
                         {:else}
                             {#each groupByEra(customItems, (it) => it.eraIndex) as group (group.heading)}
-                            <div class="dp-era-heading">{group.heading}（{group.items.length}）</div>
+                            <div class="dp-era-heading">{tr`${trText(group.heading)}（${group.items.length}）`}</div>
                             <div class="dp-grid">
                                 {#each group.items as { deck: d, eraIndex, summary } (d.name)}
                                     {@const imgUrl = artFor(summary.aceCard?.cardId, "lg")}
@@ -194,26 +195,26 @@
                                                     <img class="deck-case-art" src={imgUrl} alt="" loading="lazy" onerror={() => (failedArt = { ...failedArt, [imgUrl]: true })} />
                                                 {/if}
                                                 <div class="deck-case-top">
-                                                    <span class="deck-case-code custom">マイデッキ</span>
+                                                    <span class="deck-case-code custom">{tr`マイデッキ`}</span>
                                                     <span class="deck-case-count" class:invalid={!summary.valid}>
-                                                        {summary.valid ? `${summary.total}枚` : `${summary.total}枚（不足）`}
+                                                        {summary.valid ? tr`${summary.total}枚` : tr`${summary.total}枚（不足）`}
                                                     </span>
                                                 </div>
                                                 <div class="deck-case-symbols">
                                                     {#each summary.colors.slice(0, 3) as slice (slice.color)}
-                                                        <img src={SYMBOL_IMG[slice.color]} alt={COLOR_LABELS[slice.color]} title="{COLOR_LABELS[slice.color]} {slice.pct}%" />
+                                                        <img src={SYMBOL_IMG[slice.color]} alt={trText(COLOR_LABELS[slice.color])} title="{trText(COLOR_LABELS[slice.color])} {slice.pct}%" />
                                                     {/each}
                                                 </div>
                                                 {#if summary.aceCard}
                                                     <div class="deck-case-ace">
-                                                        <span class="deck-case-ace-tag">{summary.isManualCover ? "表紙" : "切り札"}</span>
-                                                        <span class="deck-case-ace-name">{summary.aceCard.name}</span>
+                                                        <span class="deck-case-ace-tag">{summary.isManualCover ? tr`表紙` : tr`切り札`}</span>
+                                                        <span class="deck-case-ace-name">{cardName(summary.aceCard)}</span>
                                                     </div>
                                                 {/if}
                                             </div>
                                             <div class="deck-case-cbar">
                                                 {#each summary.colors as s (s.color)}
-                                                    <span style:flex={s.count} style:background="var(--c-{s.color})" title="{COLOR_LABELS[s.color]} {s.count}枚"></span>
+                                                    <span style:flex={s.count} style:background="var(--c-{s.color})" title={tr`${trText(COLOR_LABELS[s.color])} ${s.count}枚`}></span>
                                                 {/each}
                                             </div>
                                             <div class="deck-case-info">
@@ -222,10 +223,10 @@
                                             </div>
                                         </button>
                                         <div class="deck-case-foot">
-                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => (coverTarget = d)}>表紙変更</button>
-                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => duplicateSaved(d)}>複製</button>
-                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => renameSaved(d.name, prompt("新しいデッキ名を入力してください", d.name)?.trim() ?? "")}>名前</button>
-                                            <button type="button" class="deck-btn-normal deck-case-subbtn danger" onclick={() => confirm(`「${d.name}」を削除しますか？`) && deleteSaved(d.name)}>削除</button>
+                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => (coverTarget = d)}>{tr`表紙変更`}</button>
+                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => duplicateSaved(d)}>{tr`複製`}</button>
+                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => renameSaved(d.name, prompt(tr`新しいデッキ名を入力してください`, d.name)?.trim() ?? "")}>{tr`名前`}</button>
+                                            <button type="button" class="deck-btn-normal deck-case-subbtn danger" onclick={() => confirm(tr`「${d.name}」を削除しますか？`) && deleteSaved(d.name)}>{tr`削除`}</button>
                                         </div>
                                     </div>
                                 {/each}
@@ -234,10 +235,10 @@
                         {/if}
                     {:else}
                         {#if starterItems.length === 0}
-                            <div class="dp-empty">条件に合う構築済みデッキが見つかりません。</div>
+                            <div class="dp-empty">{tr`条件に合う構築済みデッキが見つかりません。`}</div>
                         {:else}
                             {#each groupByEra(starterItems, (it) => it.eraIndex) as group (group.heading)}
-                            <div class="dp-era-heading">{group.heading}（{group.items.length}）</div>
+                            <div class="dp-era-heading">{tr`${trText(group.heading)}（${group.items.length}）`}</div>
                             <div class="dp-grid">
                                 {#each group.items as { recipe, code, title, eraIndex, summary } (recipe.key)}
                                     {@const imgUrl = artFor(summary.aceCard?.cardId, "lg")}
@@ -254,23 +255,23 @@
                                                 {/if}
                                                 <div class="deck-case-top">
                                                     <span class="deck-case-code starter">{code}</span>
-                                                    <span class="deck-case-count">{summary.total}枚</span>
+                                                    <span class="deck-case-count">{tr`${summary.total}枚`}</span>
                                                 </div>
                                                 <div class="deck-case-symbols">
                                                     {#each summary.colors.slice(0, 3) as slice (slice.color)}
-                                                        <img src={SYMBOL_IMG[slice.color]} alt={COLOR_LABELS[slice.color]} title="{COLOR_LABELS[slice.color]} {slice.pct}%" />
+                                                        <img src={SYMBOL_IMG[slice.color]} alt={trText(COLOR_LABELS[slice.color])} title="{trText(COLOR_LABELS[slice.color])} {slice.pct}%" />
                                                     {/each}
                                                 </div>
                                                 {#if summary.aceCard}
                                                     <div class="deck-case-ace">
-                                                        <span class="deck-case-ace-tag">切り札</span>
-                                                        <span class="deck-case-ace-name">{summary.aceCard.name}</span>
+                                                        <span class="deck-case-ace-tag">{tr`切り札`}</span>
+                                                        <span class="deck-case-ace-name">{cardName(summary.aceCard)}</span>
                                                     </div>
                                                 {/if}
                                             </div>
                                             <div class="deck-case-cbar">
                                                 {#each summary.colors as s (s.color)}
-                                                    <span style:flex={s.count} style:background="var(--c-{s.color})" title="{COLOR_LABELS[s.color]} {s.count}枚"></span>
+                                                    <span style:flex={s.count} style:background="var(--c-{s.color})" title={tr`${trText(COLOR_LABELS[s.color])} ${s.count}枚`}></span>
                                                 {/each}
                                             </div>
                                             <div class="deck-case-info">

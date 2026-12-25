@@ -25,7 +25,7 @@ export function askBraveCombineChoice(
     cardId: string,
     resumeAction: EffectAction,
     selfInstanceId: string | null,
-    opts?: { canSpiritState?: boolean; sourceName?: string },
+    opts?: { canSpiritState?: boolean; sourceName?: string; sourceCardId?: string },
 ): boolean {
     if (getCard(cardId).type !== "brave" || !state.interactiveTargets) return false
     const hosts = braveCombineCandidates(state, pid, cardId)
@@ -41,6 +41,7 @@ export function askBraveCombineChoice(
         ...(canSpiritState ? { resolveOnSkip: true as const } : {}),
         action: resumeAction,
         selfInstanceId,
+        ...(opts?.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}),
     })
     return true
 }

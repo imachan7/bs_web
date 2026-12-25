@@ -1,6 +1,6 @@
 // 手元（tegamoto）のマジックを使うアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { EffectAction, EffectDef, GameState, PlayerId } from "../../type"
+import type { EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { cardHasFamily, handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
@@ -131,12 +131,15 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
 
     if (state.interactiveTargets) {
         const options: string[] = []
+        const optionCards: OptionCard[] = []
         for (const { id, zone } of all) {
             const label = `${zone === "hand" ? "手札" : "手元"}：${getCard(id).name}`
             if (action.allowBurstInsteadOfFlash === true && hasBurstEffect(id)) {
                 options.push(`${label}（フラッシュ効果）`, `${label}（バースト効果）`)
+                optionCards.push({ cardId: id, zone, note: "フラッシュ効果" }, { cardId: id, zone, note: "バースト効果" })
             } else {
                 options.push(label)
+                optionCards.push({ cardId: id, zone })
             }
         }
         requestChoice(
@@ -149,6 +152,9 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
             self,
             "option",
             options,
+            undefined,
+            undefined,
+            { optionCards },
         )
         return
     }
@@ -214,6 +220,9 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
             self,
             "option",
             options,
+            undefined,
+            undefined,
+            { optionCards: candidates.map((cardId) => ({ cardId, zone: "tegamoto" as const })) },
         )
         return
     }

@@ -272,6 +272,7 @@ export function askRedirectOrKagemusha(
         ...(kourinOptions.length > 0 ? { kourinOptions } : {}),
         presented: [],
         ...(cur?.effectId !== undefined ? { effectId: cur.effectId } : {}),
+        ...(cur?.effectDefId !== undefined ? { effectDefId: cur.effectDefId } : {}),
         ...(cur?.burst === true && cur.cardId !== undefined ? { burst: { pid: cur.pid, cardId: cur.cardId } } : {}),
         ...(state.flashEffect ? { flashEffect: true as const } : {}),
         ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
@@ -379,6 +380,7 @@ function reenterOriginal(state: GameState, info: KagemushaResume, fieldRedirectI
     state.recordScope = info.recordScope ?? newRecordScope()
     setWaitingEvent(state, info.waitingEvent)
     if (info.effectId !== undefined) state.resumeEffectId = info.effectId
+    if (info.effectDefId !== undefined) state.resumeEffectDefId = info.effectDefId
     if (info.burst !== undefined) state.resumeBurst = info.burst
     if (info.flashEffect) state.flashEffect = true
     const origSelf = info.selfInstanceId ? findInstanceAnywhere(state, info.selfInstanceId) ?? null : null
@@ -412,6 +414,7 @@ function reenterOriginal(state: GameState, info: KagemushaResume, fieldRedirectI
         info.effectSource?.soulCoreAtLeave,
     )
     delete state.resumeEffectId
+    delete state.resumeEffectDefId
     if (prevBurst) state.resumeBurst = prevBurst
     else delete state.resumeBurst
     if (prevFlash) state.flashEffect = prevFlash
@@ -721,6 +724,7 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
                 prompt: `${kagemushaLabelOf(nextCardId)}${getCard(nextCardId).name}の召喚方法を選んでください`,
                 candidates: [],
                 options: [...nexusOptions.map((o) => o.label), ...(canPay ? [NORMAL_PAY_LABEL] : [])],
+                optionCards: [...[...seenCardIds].map((cardId) => ({ cardId, zone: "field" as const, note: "疲労させる" })), ...(canPay ? [null] : [])],
                 optional: !canPay,
                 ...(!canPay ? { resolveOnSkip: true as const, skipLabel: "使わない" } : {}),
                 kagemusha: info,

@@ -5,6 +5,7 @@
     import { showToast } from "../state/toast.svelte"
     import DeckShelfModal from "./DeckShelfModal.svelte"
     import DeckShareMenu from "./DeckShareMenu.svelte"
+    import { tr } from "../../../../shared/i18n"
 
     loadRecipes()
     let shelfOpen = $state(false)
@@ -21,27 +22,27 @@
         if (deckCards.size === 0) return
         const prev = new Map(deckCards)
         deckCards.clear()
-        showToast("デッキを空にしました", {
-            label: "元に戻す",
+        showToast(tr`デッキを空にしました`, {
+            label: tr`元に戻す`,
             onClick: () => {
                 deckCards.clear()
                 for (const [id, count] of prev) deckCards.set(id, count)
-                showToast("元に戻しました")
+                showToast(tr`元に戻しました`)
             },
         })
     }
 </script>
 
 <section>
-    <h2>保存・読み込み</h2>
+    <h2>{tr`保存・読み込み`}</h2>
     <div class="row shelf-row">
-        <button type="button" class="deck-btn-normal shelf-btn" onclick={() => openShelf("custom")}>マイデッキ棚（{saved.list.length}）</button>
-        <button type="button" class="deck-btn-normal shelf-btn" onclick={() => openShelf("starter")}>構築済みデッキ棚（{recipes.list.length}）</button>
-        <button type="button" class="deck-btn-normal" onclick={() => (shareOpen = true)}>共有</button>
+        <button type="button" class="deck-btn-normal shelf-btn" onclick={() => openShelf("custom")}>{tr`マイデッキ棚（${saved.list.length}）`}</button>
+        <button type="button" class="deck-btn-normal shelf-btn" onclick={() => openShelf("starter")}>{tr`構築済みデッキ棚（${recipes.list.length}）`}</button>
+        <button type="button" class="deck-btn-normal" onclick={() => (shareOpen = true)}>{tr`共有`}</button>
     </div>
     <div class="row action-row">
-        <button type="button" class="deck-btn-normal" onclick={saveCurrentDeck}>ブラウザに保存</button>
-        <button type="button" class="deck-btn-normal clear-btn" onclick={clear}>デッキを空にする</button>
+        <button type="button" class="deck-btn-normal" onclick={saveCurrentDeck}>{tr`ブラウザに保存`}</button>
+        <button type="button" class="deck-btn-normal clear-btn" onclick={clear}>{tr`デッキを空にする`}</button>
     </div>
 </section>
 

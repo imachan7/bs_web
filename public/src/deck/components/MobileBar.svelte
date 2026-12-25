@@ -6,6 +6,7 @@
         filterSeries, filterKeywords, filterFamilies, filterNotes,
     } from "../state/filters.svelte"
     import { activeChipCount, hasActiveFilter } from "../logic/filterState"
+    import { tr } from "../../../../shared/i18n"
 
     let { onopen, onsearch }: { onopen: () => void; onsearch: () => void } = $props()
     const total = $derived(deckTotal())
@@ -28,11 +29,11 @@
 <!-- 高さ固定。デッキの量や検索条件では伸びない -->
 <div class="bar">
     <button type="button" class="deck-btn-chip msearch" class:active={filtered} class:used={filtered} aria-pressed={filtered} onclick={onsearch}>
-        検索・絞込{usedCount > 0 ? `(${usedCount})` : ""}
+        {usedCount > 0 ? tr`検索・絞込(${usedCount})` : tr`検索・絞込`}
     </button>
     <span class="n" class:ok={total >= DECK_MIN_SIZE}>{total}/{DECK_MIN_SIZE}</span>
     <progress max={DECK_MIN_SIZE} value={Math.min(total, DECK_MIN_SIZE)}></progress>
-    <button type="button" class="deck-btn-primary mdeck" onclick={onopen}>デッキを見る</button>
+    <button type="button" class="deck-btn-primary mdeck" onclick={onopen}>{tr`デッキを見る`}</button>
 </div>
 
 <style>

@@ -300,7 +300,7 @@ for (const [pick, handLeft, trashLeft] of [["手札から召喚する", 0, 1], [
     s.players.p1.reserve = 10
     resolveAction(s, "p1", put(s, "p1", VAN, 1), { type: "moveCards", from: "hand", dest: "fieldMagic", count: 1, pick: { cardType: "magic", typeTag: "歌" } })
     if (s.pendingChoice?.kind === "card") act(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice.cardIndices![0]! })
-    assert(s.pendingChoice?.optionCards?.map((c) => c.zone).join() === "hand,trash", "手札とトラッシュの2枚から選べる")
+    assert(s.pendingChoice?.optionCards?.map((c) => c?.zone).join() === "hand,trash", "手札とトラッシュの2枚から選べる")
     act(s, "p1", { type: "resolveChoice", ...(pick !== undefined ? { option: pick } : {}) })
     settle(s, "X03-1-both")
     const count = (ids: string[]): number => ids.filter((id) => id === "BSC31-X03").length

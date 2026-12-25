@@ -1,0 +1,224 @@
+/* カードから選ぶ欄（docs/design/CARD_PICK.md §3。ui/cardPickPanel.ts）。
+   どの行も高さを決めておき、押しても欄が伸び縮みしないようにする。先頭の #game は、テーマの「#choice-options button」に勝つため */
+#game :is(#choice-options, #card-pick-watch) .card-pick {
+    --pick-card-w: 70px; /* 375幅で4枚半。半端に切れるので、続きがあると分かる */
+    --pick-effect-h: 72px;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    color: var(--text-main);
+    text-align: left;
+}
+#game :is(#choice-options, #card-pick-watch) .card-pick > * { flex: none; box-sizing: border-box; min-width: 0; }
+/* 押せる箱は44px、見える行は28px（::before）。はみ出す8pxずつは、押す所の無い上の余白と案内の行に重ねる */
+#game :is(#choice-options, #card-pick-watch) .card-pick-src {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 44px;
+    margin: -8px 0;
+    padding: 0 6px;
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: inherit;
+    text-align: left;
+}
+#game .card-pick-src::before {
+    content: '';
+    position: absolute;
+    inset: 8px 0;
+    z-index: -1;
+    background: rgba(15, 18, 24, 0.6);
+    border: 1px solid #555;
+    border-radius: 4px;
+}
+#game .card-pick-src-art { flex: none; width: 16px; height: 23px; border-radius: 2px; }
+#game .card-pick-src-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#game .card-pick-ask { height: 42px; overflow-y: auto; font-size: 13px; font-weight: 700; line-height: 18px; }
+#game .card-pick-audience {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 6px;
+    border-radius: 2px;
+    background: #D4A64A;
+    color: #111411;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 16px;
+}
+#game .card-pick-audience.is-both { background: #4fb3d9; }
+#game .card-pick-audience.is-none { background: #7A8680; }
+#game .card-pick-row {
+    display: flex;
+    gap: 6px;
+    height: calc(var(--pick-card-w) * 985 / 675 + 8px);
+    padding: 3px 3px 5px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+#game :is(#choice-options, #card-pick-watch) .card-pick-card {
+    position: relative;
+    flex: none;
+    width: var(--pick-card-w);
+    height: calc(var(--pick-card-w) * 985 / 675);
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    box-shadow: none;
+    transform: none;
+}
+#game .card-pick-card > .reveal-card,
+#game .card-pick-card > .card-pick-back { display: block; width: 100%; height: 100%; padding: 4px; text-align: left; cursor: inherit; }
+#game .card-pick-card > .card-pick-back { padding: 0; border-radius: 6px; }
+#game .card-pick-card.is-off > :is(.reveal-card, .card-pick-back) { opacity: 0.38; }
+#game :is(#choice-options, #card-pick-watch) .card-pick-card.is-focus { outline: 2px solid #4fb3d9; }
+#game :is(#choice-options, #card-pick-watch) .card-pick-card.is-picked { outline: 3px solid #fff; }
+#game .card-pick-mark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 28px;
+    border-radius: 14px;
+    background: #fff;
+    color: #111411;
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 28px;
+    text-align: center;
+}
+#game .card-pick-count,
+#game .card-pick-zone {
+    position: absolute;
+    right: 0;
+    padding: 0 4px;
+    background: rgba(12, 14, 13, 0.9);
+    color: #FCF9F0;
+    font-weight: 900;
+}
+#game .card-pick-count { top: 0; font-size: 13px; line-height: 18px; border-radius: 0 6px 0 4px; }
+#game .card-pick-zone { left: 0; bottom: 0; font-size: 10px; line-height: 15px; text-align: center; overflow-wrap: anywhere; border-radius: 0 0 6px 6px; }
+#game .card-pick-effect {
+    height: var(--pick-effect-h);
+    padding: 3px 6px;
+    overflow-y: auto;
+    /* 続きがある側にだけ明るい帯が出る。端まで送ると、文と一緒に動く地の色が帯を隠す */
+    background:
+        linear-gradient(#171b22 40%, transparent) top / 100% 28px no-repeat local,
+        linear-gradient(transparent, #171b22 60%) bottom / 100% 28px no-repeat local,
+        linear-gradient(rgba(212, 166, 74, 0.55), transparent) top / 100% 12px no-repeat scroll,
+        linear-gradient(transparent, rgba(212, 166, 74, 0.55)) bottom / 100% 12px no-repeat scroll,
+        #171b22;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+#game .card-pick-effect-name { font-weight: 700; }
+#game .card-pick-hint { color: var(--text-muted); }
+#game .card-pick-foot { display: flex; flex-wrap: wrap; gap: 6px; }
+#game #choice-options .card-pick-foot > button { flex: 1 1 30%; min-width: 0; min-height: 44px; margin: 0; }
+/* 背の高い画面と PC は、効果文を見せる行を増やす */
+@media (min-height: 700px) {
+    #game :is(#choice-options, #card-pick-watch) .card-pick { --pick-effect-h: 108px; }
+}
+
+/* 見ているだけの人の欄。オープンの欄（#reveal-panel）と同じ場所・同じ見た目 */
+#card-pick-watch {
+    position: fixed;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 111; /* 中央の帯（z-index 110）と、その真ん中の線より上 */
+    width: min(360px, calc(100vw - 24px));
+    box-sizing: border-box;
+    padding: 8px;
+    border-radius: 10px;
+    background: #1a1d24;
+    border: 1px solid #4fb3d9;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+#game #card-pick-watch .card-pick { --pick-effect-h: 72px; }
+#game #card-pick-watch .card-pick-src { width: calc(100% - 50px); }
+#game #card-pick-watch .card-pick-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 4px;
+    color: inherit;
+    font-size: 18px;
+}
+
+/* 欄に同じカードが並ぶので、オープンの演出の窓は重ねない。効果発動の札も、何の効果かの行に重なるので出さない。見ているだけの人の欄は「相手が選んでいる」も自分で出す */
+body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effect-plate),
+#game:has(#card-pick-watch) #targeting-info { display: none !important; }
+
+@media (min-width: 769px) {
+    /* 幅1099px以下はテーマ（pc-theme.css）の欄の見た目が効かず、盤面が透けるので、地の色をここでも決める */
+    :root #game #choice-options:not(.hidden):has(.card-pick) {
+        width: min(360px, calc(100vw - 36px));
+        box-sizing: border-box;
+        padding: 10px;
+        background: var(--t-rail, #101412);
+        border: 1.5px solid var(--t-gold, #D4A64A);
+    }
+    /* 右端に欄（幅360px）が出ている間、中央の帯の文（「〜でアタック中」など）を欄の左に収める。帯の高さと盤面は動かない */
+    #game:has(#choice-options:not(.hidden) .card-pick, #card-pick-watch) #center-info-area { padding-right: 392px; }
+}
+@media (min-width: 1100px) {
+    /* 「現行UI」のテーマは、欄がデッキ・トラッシュの列の左に出る（style.css の #action-buttons-container） */
+    :root:is(:not([data-pc-theme]), [data-pc-theme="legacy"]) #game:has(#choice-options:not(.hidden) .card-pick) #center-info-area { padding-right: 568px; }
+}
+@media (max-width: 768px) {
+    #game #action-buttons-container:has(.card-pick) { max-height: none; }
+    #card-pick-watch { top: 44px; left: 8px; right: 8px; width: auto; transform: none; }
+    body:has(#card-pick-watch) :is(#event-layer, #effect-notice-stack) { top: 320px; }
+    /* ④ 手札・場のカードをそのまま押すときの案内の帯。何の効果かが分かるよう、小さい絵とカード名を出す（CARD_PICK.md §2） */
+    .choice-ctx-wrap:has(.choice-ctx-source) { grid-template-columns: auto auto 1fr; column-gap: 6px; }
+    .choice-ctx-wrap .choice-ctx-thumb { display: block; grid-column: 1; grid-row: 1; width: 18px; height: 26px; align-self: center; }
+    .choice-ctx-wrap:has(.choice-ctx-source) .choice-ctx-badge { grid-column: 2; grid-row: 1; align-self: center; }
+    .choice-ctx-wrap .choice-ctx-source > span {
+        display: block;
+        grid-column: 3;
+        grid-row: 1;
+        align-self: center;
+        min-width: 0;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .choice-ctx-wrap:has(.choice-ctx-source) > *:not(.choice-ctx-head) { grid-column: 1 / -1; }
+}
+/* 背の低いスマホで両方の場に対象があるときは、帯が上下の対象にかからない高さに詰める（audit:reach の 375×553 が見る）。効果文の続きは絵を押すと読める */
+@media (max-width: 768px) and (max-height: 666px) {
+    #game:has(#opponent-area .targetable):has(#player-area .targetable) .choice-ctx-wrap { row-gap: 0; }
+    #game:has(#opponent-area .targetable):has(#player-area .targetable) .choice-ctx-wrap .choice-ctx-excerpt { -webkit-line-clamp: 1; line-clamp: 1; }
+    #game:has(#opponent-area .targetable):has(#player-area .targetable) .choice-ctx-wrap .choice-ctx-thumb { width: 12px; height: 17px; }
+    #game:has(#opponent-area .targetable):has(#player-area .targetable):has(.choice-ctx-wrap) #battle-info .battle-hint { display: none; }
+}

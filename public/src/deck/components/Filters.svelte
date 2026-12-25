@@ -13,6 +13,7 @@
     import { hasActiveFilter } from "../logic/filterState"
     import { createFavoriteList, deleteFavoriteList, favoriteCardCount, favoriteLists, renameFavoriteList } from "../state/favorites.svelte"
     import { ERAS } from "../../../../shared/deckEra"
+    import { lang, tr, trText } from "../../../../shared/i18n"
     import { buildEra, setBuildEra } from "../state/buildEra.svelte"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
 
@@ -84,16 +85,16 @@
     const COLORS = [["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"]] as const
     const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
     const COSTS = Array.from({ length: COST_CHIP_MAX + 1 }, (_, i) => i)
-    const NOTE_GROUPS: PickerGroup[] = [
+    const NOTE_GROUPS: PickerGroup[] = $derived([
         {
             heading: null,
             items: [
-                { value: "unimplemented", text: "未実装", cls: "note-unimplemented" },
-                { value: "partial", text: "一部未実装", cls: "note-partial" },
-                { value: "simplified", text: "簡略化", cls: "note-simplified" },
+                { value: "unimplemented", text: trText("未実装"), cls: "note-unimplemented" },
+                { value: "partial", text: trText("一部未実装"), cls: "note-partial" },
+                { value: "simplified", text: trText("簡略化"), cls: "note-simplified" },
             ],
         },
-    ]
+    ])
 
     function flip<T>(set: SvelteSet<T>, v: T) {
         if (set.has(v)) set.delete(v)
@@ -118,9 +119,13 @@
             return { ...g, ...(era >= 1 && era <= ERA_LOGO_MAX ? { logo: `/imgs/era/${era}.webp` } : {}) }
         })
         // カードの文と同じ札で出し、系統と同じく色の見出しで分ける（2026-12-23 ユーザー）。中は札の種類ごとにまとめ、五十音順
+        const locale = lang() === "en" ? "en" : "ja"
         const keywordItems = Array.from(keywords)
-            .map((kw) => ({ value: kw, text: keywordFilterLabel(kw), badge: effectBadgeKind(keywordFilterLabel(kw)) }))
-            .sort((a, b) => BADGE_ORDER.indexOf(a.badge) - BADGE_ORDER.indexOf(b.badge) || a.text.localeCompare(b.text, "ja"))
+            .map((kw) => {
+                const raw = keywordFilterLabel(kw)
+                return { value: kw, text: trText(raw), badge: effectBadgeKind(raw) }
+            })
+            .sort((a, b) => BADGE_ORDER.indexOf(a.badge) - BADGE_ORDER.indexOf(b.badge) || a.text.localeCompare(b.text, locale))
         const keywordColor = colorGroupsOf(cardStore.cards, keywords, ownedKeywordsOf)
         const keywordGroups: PickerGroup[] = FAMILY_GROUPS.map(([key, label]) => ({
             heading: label,
@@ -133,8 +138,8 @@
             color: key,
             items: Array.from(families)
                 .filter((f) => color.get(f) === key)
-                .sort((a, b) => a.localeCompare(b, "ja"))
-                .map((f) => ({ value: f, text: f, cls: key === "multi" ? undefined : `chip-${key}` })),
+                .map((f) => ({ value: f, text: trText(f), cls: key === "multi" ? undefined : `chip-${key}` }))
+                .sort((a, b) => a.text.localeCompare(b.text, locale)),
         }))
         return { seriesGroups, keywordGroups, familyGroups }
     })
@@ -208,7 +213,7 @@
 
 <!-- スマホ閉じ時だけ見える固定高の1行案内（一覧の上に常設し高さを変えない） -->
 <div class="mstatus">
-    <span class="mstatus-text">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚` : `全 ${cardStore.cards.length} 枚（下の「検索・絞込」から探せます）`}{favTarget ? `　☆追加先「${favTarget.name}」` : ""}</span>
+    <span class="mstatus-text">{hasFilter ? tr`絞り込み中：${count} / ${cardStore.cards.length} 枚` : tr`全 ${cardStore.cards.length} 枚（下の「検索・絞込」から探せます）`}{favTarget ? tr`　☆追加先「${favTarget.name}」` : ""}</span>
 </div>
 
 <div class="filters" class:unfolded={searchOpen} style:--vvt="{vvTop}px" style:--vvh={vvHeight !== null ? `${vvHeight}px` : "100dvh"}>
@@ -217,45 +222,45 @@
             type="search"
             class="search-input"
             class:lead={!hasFilter}
-            placeholder="名前・効果文で検索（例：破壊、ドロー、激突）"
+            placeholder={tr`名前・効果文で検索（例：破壊、ドロー、激突）`}
             bind:this={searchInput}
             bind:value={filters.search}
         />
     </div>
     {#if hasFilter || favTarget}
-        <p class="guide">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : ""}{favTarget ? `${hasFilter ? "　" : ""}☆を押すと「${favTarget.name}」に入ります` : ""}</p>
+        <p class="guide">{hasFilter ? tr`絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : ""}{favTarget ? `${hasFilter ? (lang() === "en" ? "  " : "　") : ""}${tr`☆を押すと「${favTarget.name}」に入ります`}` : ""}</p>
     {/if}
     <div class="sheet-body">
         <div class="row">
             <label class="item fold eraitem">
-                <span class="label">時代</span>
-                <select value={buildEra.era === null ? "" : String(buildEra.era)} title="選んだ時代より後のカードを外し、その時代の禁止・制限に札を付けます" onchange={(e) => setBuildEra(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
-                    <option value="">指定なし（全部のカード）</option>
-                    {#each ERAS as era, i (era.heading)}<option value={String(i)}>{era.heading}まで</option>{/each}
+                <span class="label">{tr`時代`}</span>
+                <select value={buildEra.era === null ? "" : String(buildEra.era)} title={tr`選んだ時代より後のカードを外し、その時代の禁止・制限に札を付けます`} onchange={(e) => setBuildEra(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
+                    <option value="">{tr`指定なし（全部のカード）`}</option>
+                    {#each ERAS as era, i (era.heading)}<option value={String(i)}>{tr`${trText(era.heading)}まで`}</option>{/each}
                 </select>
             </label>
             <div class="item fold">
-                <span class="label">色</span>
+                <span class="label">{tr`色`}</span>
                 <div class="chips">
                     {#each COLORS as [c, text] (c)}
-                        <button type="button" class="deck-btn-chip chip chip-{c}" class:active={filterColors.has(c)} aria-pressed={filterColors.has(c)} onclick={() => flip(filterColors, c)}>{text}</button>
+                        <button type="button" class="deck-btn-chip chip chip-{c}" class:active={filterColors.has(c)} aria-pressed={filterColors.has(c)} onclick={() => flip(filterColors, c)}>{trText(text)}</button>
                     {/each}
-                    <button type="button" class="deck-btn-chip chip chip-multi" class:active={filterFlags.has("multicolor")} aria-pressed={filterFlags.has("multicolor")} title="2色以上のカードだけ（色と重ねると、その色を含む混色だけ）" onclick={() => flip(filterFlags, "multicolor")}>混色</button>
+                    <button type="button" class="deck-btn-chip chip chip-multi" class:active={filterFlags.has("multicolor")} aria-pressed={filterFlags.has("multicolor")} title={tr`2色以上のカードだけ（色と重ねると、その色を含む混色だけ）`} onclick={() => flip(filterFlags, "multicolor")}>{tr`混色`}</button>
                 </div>
             </div>
             <div class="item fold">
-                <span class="label">タイプ</span>
+                <span class="label">{tr`タイプ`}</span>
                 <div class="chips">
                     {#each TYPES as [t, text] (t)}
-                        <button type="button" class="deck-btn-chip chip type-{t}" class:active={filterTypes.has(t)} aria-pressed={filterTypes.has(t)} onclick={() => flip(filterTypes, t)}>{text}</button>
+                        <button type="button" class="deck-btn-chip chip type-{t}" class:active={filterTypes.has(t)} aria-pressed={filterTypes.has(t)} onclick={() => flip(filterTypes, t)}>{trText(text)}</button>
                     {/each}
                 </div>
             </div>
             <div class="item fold">
-                <span class="label">コスト</span>
+                <span class="label">{tr`コスト`}</span>
                 <div class="chips">
                     {#each COSTS as n (n)}
-                        <button type="button" class="deck-btn-chip chip cost" class:active={filterCosts.has(n)} aria-pressed={filterCosts.has(n)} onclick={() => flip(filterCosts, n)}>{n === COST_CHIP_MAX ? `${n}以上` : n}</button>
+                        <button type="button" class="deck-btn-chip chip cost" class:active={filterCosts.has(n)} aria-pressed={filterCosts.has(n)} onclick={() => flip(filterCosts, n)}>{n === COST_CHIP_MAX ? tr`${n}以上` : n}</button>
                     {/each}
                 </div>
             </div>
@@ -263,72 +268,72 @@
         <!-- 選択欄もボタンも中身の幅にする（残り幅いっぱいに伸ばすと、広い画面で文字の何倍にもなる）。入りきらない画面だけ折り返す -->
         <div class="tools fold">
             <div class="toolrow toolrow-top">
-                <select class="sortsel" bind:value={filters.sort} aria-label="並び順">
-                    <option value="id">ID順</option>
-                    <option value="group">色→タイプ→コスト順</option>
-                    <option value="cost-asc">コスト昇順</option>
-                    <option value="cost-desc">コスト降順</option>
+                <select class="sortsel" bind:value={filters.sort} aria-label={tr`並び順`}>
+                    <option value="id">{tr`ID順`}</option>
+                    <option value="group">{tr`色→タイプ→コスト順`}</option>
+                    <option value="cost-asc">{tr`コスト昇順`}</option>
+                    <option value="cost-desc">{tr`コスト降順`}</option>
                 </select>
                 <button
                     type="button"
                     class="deck-btn-chip chip favonly"
                     class:active={filters.favoriteOnly}
                     aria-pressed={filters.favoriteOnly}
-                    title={favTarget ? `「${favTarget.name}」に入っているカードだけを表示` : "お気に入りに入っているカードだけを表示"}
+                    title={favTarget ? tr`「${favTarget.name}」に入っているカードだけを表示` : tr`お気に入りに入っているカードだけを表示`}
                     onclick={() => (filters.favoriteOnly = !filters.favoriteOnly)}
-                >★お気に入りだけ表示（{favTarget ? favTarget.cards.length : favoriteCardCount()}枚）</button>
+                >{tr`★お気に入りだけ表示（${favTarget ? favTarget.cards.length : favoriteCardCount()}枚）`}</button>
                 {@render children?.()}
             </div>
             <div class="toolrow">
-                <select class="favselect" class:used={filters.favoriteList !== ""} value={filters.favoriteList} aria-label="お気に入りの追加先リスト" onchange={pickFavoriteList}>
-                    <option value="">★追加先：なし</option>
+                <select class="favselect" class:used={filters.favoriteList !== ""} value={filters.favoriteList} aria-label={tr`お気に入りの追加先リスト`} onchange={pickFavoriteList}>
+                    <option value="">{tr`★追加先：なし`}</option>
                     {#each favoriteLists.list as list (list.id)}
-                        <option value={list.id}>★追加先：{list.name}（{list.cards.length}枚）</option>
+                        <option value={list.id}>{tr`★追加先：${list.name}（${list.cards.length}枚）`}</option>
                     {/each}
                 </select>
-                <button type="button" class="deck-btn-normal ghost tool-sub" title="リストの作成・名前変更・削除" onclick={() => (manageOpen = true)}>★リスト管理</button>
+                <button type="button" class="deck-btn-normal ghost tool-sub" title={tr`リストの作成・名前変更・削除`} onclick={() => (manageOpen = true)}>{tr`★リスト管理`}</button>
                 <button type="button" class="deck-btn-normal detailbtn" class:used={detailCount > 0} aria-expanded={open} bind:this={anchor} onclick={() => (open ? (open = false) : openPanel())}>
-                    詳しい絞り込み{detailCount > 0 ? `（${detailCount}）` : ""}
+                    {detailCount > 0 ? tr`詳しい絞り込み（${detailCount}）` : tr`詳しい絞り込み`}
                 </button>
-                <button type="button" class="deck-btn-normal ghost tool-sub" onclick={reset}>条件クリア</button>
+                <button type="button" class="deck-btn-normal ghost tool-sub" onclick={reset}>{tr`条件クリア`}</button>
             </div>
         </div>
     </div>
     <div class="sheet-foot">
-        <button type="button" class="deck-btn-primary apply" onclick={closeSheet}>決定（{count}枚）</button>
+        <button type="button" class="deck-btn-primary apply" onclick={closeSheet}>{tr`決定（${count}枚）`}</button>
     </div>
 </div>
 
 {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="backdrop" onclick={() => (open = false)}></div>
-    <div class="win" role="dialog" aria-label="絞り込み" style:--left="{pos.left}px">
-        <div class="winhead"><b>詳しい絞り込み</b></div>
+    <div class="win" role="dialog" aria-label={tr`絞り込み`} style:--left="{pos.left}px">
+        <div class="winhead"><b>{tr`詳しい絞り込み`}</b></div>
         <div class="winbody">
-            <FoldPicker label="キーワード" selected={draftKeywords} groups={options.keywordGroups}>
+            <FoldPicker label={tr`キーワード`} selected={draftKeywords} groups={options.keywordGroups}>
                 {#snippet extra()}
                     <div class="chips">
-                        <button type="button" class="deck-btn-chip chip" class:active={draftKeywordHas} aria-pressed={draftKeywordHas} onclick={() => (draftKeywordHas = !draftKeywordHas)}>キーワードを持つ</button>
-                        <button type="button" class="deck-btn-chip chip" class:active={draftKeywordMention} aria-pressed={draftKeywordMention} onclick={() => (draftKeywordMention = !draftKeywordMention)}>効果で扱う</button>
+                        <button type="button" class="deck-btn-chip chip" class:active={draftKeywordHas} aria-pressed={draftKeywordHas} onclick={() => (draftKeywordHas = !draftKeywordHas)}>{tr`キーワードを持つ`}</button>
+                        <button type="button" class="deck-btn-chip chip" class:active={draftKeywordMention} aria-pressed={draftKeywordMention} onclick={() => (draftKeywordMention = !draftKeywordMention)}>{tr`効果で扱う`}</button>
                     </div>
                 {/snippet}
             </FoldPicker>
-            <FoldPicker label="系統" selected={draftFamilies} groups={options.familyGroups}>
+            <FoldPicker label={tr`系統`} selected={draftFamilies} groups={options.familyGroups}>
                 {#snippet extra()}
                     <div class="chips">
-                        <button type="button" class="deck-btn-chip chip" class:active={draftHas} aria-pressed={draftHas} onclick={() => (draftHas = !draftHas)}>系統を持つ</button>
-                        <button type="button" class="deck-btn-chip chip" class:active={draftMention} aria-pressed={draftMention} onclick={() => (draftMention = !draftMention)}>効果で扱う</button>
+                        <button type="button" class="deck-btn-chip chip" class:active={draftHas} aria-pressed={draftHas} onclick={() => (draftHas = !draftHas)}>{tr`系統を持つ`}</button>
+                        <button type="button" class="deck-btn-chip chip" class:active={draftMention} aria-pressed={draftMention} onclick={() => (draftMention = !draftMention)}>{tr`効果で扱う`}</button>
                     </div>
                 {/snippet}
             </FoldPicker>
-            <FoldPicker label="弾" selected={draftSeries} groups={options.seriesGroups} foldGroups />
-            <FoldPicker label="注意" selected={draftNotes} groups={NOTE_GROUPS} />
+            <FoldPicker label={tr`弾`} selected={draftSeries} groups={options.seriesGroups} foldGroups />
+            <FoldPicker label={tr`注意`} selected={draftNotes} groups={NOTE_GROUPS} />
         </div>
         <div class="winfoot">
-            <button type="button" class="deck-btn-normal ghost" onclick={clearDraft}>クリア</button>
+            <button type="button" class="deck-btn-normal ghost" onclick={clearDraft}>{tr`クリア`}</button>
             <span class="sp"></span>
-            <button type="button" class="deck-btn-normal ghost" onclick={() => (open = false)}>キャンセル</button>
-            <button type="button" class="deck-btn-primary apply" onclick={apply}>適用</button>
+            <button type="button" class="deck-btn-normal ghost" onclick={() => (open = false)}>{tr`キャンセル`}</button>
+            <button type="button" class="deck-btn-primary apply" onclick={apply}>{tr`適用`}</button>
         </div>
     </div>
 {/if}
@@ -336,28 +341,28 @@
 {#if manageOpen}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="backdrop dim" onclick={() => (manageOpen = false)}></div>
-    <div class="win manage" role="dialog" aria-label="お気に入りリスト管理">
-        <div class="winhead"><b>お気に入りリスト</b><button type="button" class="deck-btn-normal ghost" aria-label="閉じる" onclick={() => (manageOpen = false)}>×</button></div>
+    <div class="win manage" role="dialog" aria-label={tr`お気に入りリスト管理`}>
+        <div class="winhead"><b>{tr`お気に入りリスト`}</b><button type="button" class="deck-btn-normal ghost" aria-label={tr`閉じる`} onclick={() => (manageOpen = false)}>×</button></div>
         <div class="winbody">
             {#if favoriteLists.list.length === 0}
-                <p class="hint">リストがまだありません。「白 汎用」「紫 汎用」のように作れます。作ったら追加先に選んで、カードの☆を押すだけで入れられます</p>
+                <p class="hint">{tr`リストがまだありません。「白 汎用」「紫 汎用」のように作れます。作ったら追加先に選んで、カードの☆を押すだけで入れられます`}</p>
             {/if}
             {#each favoriteLists.list as list (list.id)}
                 <div class="mrow">
                     <span class="mmeta">
                         <span class="mname">★{list.name}</span>
-                        <span class="mn">{list.cards.length}枚</span>
+                        <span class="mn">{tr`${list.cards.length}枚`}</span>
                     </span>
-                    <button type="button" class="deck-btn-normal ghost mbtn" onclick={() => renameFavoriteList(list.id, prompt("新しいリスト名を入力してください", list.name)?.trim() ?? "")}>名前</button>
+                    <button type="button" class="deck-btn-normal ghost mbtn" onclick={() => renameFavoriteList(list.id, prompt(tr`新しいリスト名を入力してください`, list.name)?.trim() ?? "")}>{tr`名前`}</button>
                     <button
                         type="button"
                         class="deck-btn-normal ghost danger mbtn"
                         onclick={() => {
-                            if (!confirm(`リスト「${list.name}」を削除しますか？`)) return
+                            if (!confirm(tr`リスト「${list.name}」を削除しますか？`)) return
                             if (filters.favoriteList === list.id) { filters.favoriteList = ""; filters.favoriteOnly = false }
                             deleteFavoriteList(list.id)
                         }}
-                    >削除</button>
+                    >{tr`削除`}</button>
                 </div>
             {/each}
             <!-- 新規作成は☆のシート（FavoritePicker）と同じ、リストの並びの最後の破線ボタンに置く。
@@ -367,17 +372,17 @@
                 class="deck-btn-normal mnew"
                 data-wide="リスト末尾の新規追加枠として横いっぱいにする"
                 onclick={() => {
-                    const id = createFavoriteList(prompt("新しいリスト名を入力してください（例：白 汎用）")?.trim() ?? "")
+                    const id = createFavoriteList(prompt(tr`新しいリスト名を入力してください（例：白 汎用）`)?.trim() ?? "")
                     if (id !== null) {
                         filters.favoriteList = id
                         filters.favoriteOnly = false
                     }
                 }}
-            >＋ 新しいリスト</button>
+            >{tr`＋ 新しいリスト`}</button>
         </div>
         <div class="winfoot">
             <span class="sp"></span>
-            <button type="button" class="deck-btn-primary apply" onclick={() => (manageOpen = false)}>閉じる</button>
+            <button type="button" class="deck-btn-primary apply" onclick={() => (manageOpen = false)}>{tr`閉じる`}</button>
         </div>
     </div>
 {/if}

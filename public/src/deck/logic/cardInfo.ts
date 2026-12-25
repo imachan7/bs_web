@@ -2,6 +2,13 @@
 import type { CardData, BraveCondition, BraveConditionTerm } from "../../../../server/src/type"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
+import { lang, tr, trText } from "../../../../shared/i18n"
+
+export type NoteStatus = "unimplemented" | "partial" | "simplified"
+export const NOTE_LABELS: Record<NoteStatus, string> = { unimplemented: "未実装", partial: "一部未実装", simplified: "簡略化" }
+
+export type EraMark = "out" | "banned" | "limit1" | "limit20"
+export const ERA_MARK_LABELS: Record<EraMark, string> = { out: "時代外", banned: "禁止", limit1: "制限1", limit20: "制限20" }
 
 // スピリット状態の最高レベルBP（ネクサス・マジックは null）。ブレイヴもスピリット状態のBPを表示する
 export function maxBp(card: CardData): number | null {
@@ -14,18 +21,18 @@ function braveConditionTermText(term: BraveConditionTerm): string {
     const parts: string[] = []
     if (term.kind !== undefined) {
         const kinds = Array.isArray(term.kind) ? term.kind : [term.kind]
-        parts.push(kinds.map((k) => (k === "ultimate" ? "アルティメット" : "スピリット")).join("/"))
+        parts.push(kinds.map((k) => trText(k === "ultimate" ? "アルティメット" : "スピリット")).join("/"))
     }
-    if (term.family !== undefined) parts.push(`系統：「${term.family}」`)
-    if (term.minCost !== undefined) parts.push(`コスト${term.minCost}以上`)
-    if (term.maxCost !== undefined) parts.push(`コスト${term.maxCost}以下`)
-    if (term.minSymbols !== undefined) parts.push(`シンボル${term.minSymbols}つ以上`)
-    if (term.symbolColor !== undefined) parts.push(`${COLOR_LABELS[term.symbolColor]}のシンボルを持つ`)
-    if (term.color !== undefined) parts.push(COLOR_LABELS[term.color])
-    if (term.cardName !== undefined) parts.push(`「${term.cardName}」`)
-    if (term.vanilla) parts.push("効果の記述を持たないスピリット")
-    if (term.keyword !== undefined) parts.push(`【${KEYWORD_REGISTRY[term.keyword].label}】を持つ`)
-    return parts.join("・")
+    if (term.family !== undefined) parts.push(tr`系統：「${trText(term.family)}」`)
+    if (term.minCost !== undefined) parts.push(tr`コスト${term.minCost}以上`)
+    if (term.maxCost !== undefined) parts.push(tr`コスト${term.maxCost}以下`)
+    if (term.minSymbols !== undefined) parts.push(tr`シンボル${term.minSymbols}つ以上`)
+    if (term.symbolColor !== undefined) parts.push(tr`${trText(COLOR_LABELS[term.symbolColor])}のシンボルを持つ`)
+    if (term.color !== undefined) parts.push(trText(COLOR_LABELS[term.color]))
+    if (term.cardName !== undefined) parts.push(tr`「${term.cardName}」`)
+    if (term.vanilla) parts.push(tr`効果の記述を持たないスピリット`)
+    if (term.keyword !== undefined) parts.push(tr`【${trText(KEYWORD_REGISTRY[term.keyword].label)}】を持つ`)
+    return parts.join(lang() === "en" ? ", " : "・")
 }
 
 // 合体条件の表示文言（例: "系統：「神星」" "コスト3以上" "「○○」" "効果の記述を持たないスピリット"）
@@ -38,7 +45,7 @@ export function braveConditionText(condition: BraveCondition): string {
 export function braveSlotsText(slots: NonNullable<CardData["braveSlots"]>): string {
     const left = braveConditionText(slots.left)
     const right = braveConditionText(slots.right)
-    return left === right ? `左右とも${left}` : `左 ${left} / 右 ${right}`
+    return left === right ? tr`左右とも${left}` : tr`左 ${left} / 右 ${right}`
 }
 
 // 合体時に加算されるBP（braveLevels の最高値。cores は常に0なので levels は1件想定）

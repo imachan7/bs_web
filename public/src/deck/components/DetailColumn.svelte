@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { cardName, tr } from "../../../../shared/i18n"
     import PinIcon from "./PinIcon.svelte"
     import { cardImageUrl } from "../../cardArt"
     import { cardStore } from "../state/cards.svelte"
@@ -26,21 +27,21 @@
 }}>
     <div class="scroll">
         {#if !card}
-            <p class="hint">カードにマウスを載せると詳しく表示します</p>
+            <p class="hint">{tr`カードにマウスを載せると詳しく表示します`}</p>
         {:else}
             {#if detail.pinned && !mobile}
-                <div class="pin"><span><PinIcon /> 固定中</span><button type="button" class="deck-btn-normal" onclick={unpinDetail}>固定を外す</button></div>
+                <div class="pin"><span><PinIcon /> {tr`固定中`}</span><button type="button" class="deck-btn-normal" onclick={unpinDetail}>{tr`固定を外す`}</button></div>
             {/if}
             {#key card.cardId}
                 {#if art && artFailed !== art}
-                    <img class="art" src={art} alt={card.name} onerror={() => (artFailed = art)} />
+                    <img class="art" src={art} alt={cardName(card)} onerror={() => (artFailed = art)} />
                 {/if}
             {/key}
             <CardText {card} />
             <div class="adjust">
                 <AdjustButtons {card} />
-                <span class="n">採用 {inDeckCount} 枚</span>
-                <FavoriteButton cardId={card.cardId} cardName={card.name} labeled />
+                <span class="n">{tr`採用 ${inDeckCount} 枚`}</span>
+                <FavoriteButton cardId={card.cardId} cardName={cardName(card)} labeled />
                 {#if !mobile && inDeckCount > 0}
                     <button
                         type="button"
@@ -49,13 +50,13 @@
                         class:is-cover={isCover}
                         aria-pressed={isCover}
                         onclick={() => updateDeckCover(deck.name, isCover ? null : card.cardId)}
-                    >{isCover ? "表紙に設定中" : "表紙にする"}</button>
+                    >{isCover ? tr`表紙に設定中` : tr`表紙にする`}</button>
                 {/if}
             </div>
         {/if}
     </div>
     {#if mobile}
-        <div class="foot"><button type="button" class="deck-btn-normal closebar" onclick={() => (detail.mobile = false)}>閉じる</button></div>
+        <div class="foot"><button type="button" class="deck-btn-normal closebar" onclick={() => (detail.mobile = false)}>{tr`閉じる`}</button></div>
     {/if}
 </div>
 
