@@ -2627,6 +2627,7 @@ export function findUndeclaredEffectKeys(cards: CardData[]): { cardId: string; m
     for (const card of cards) {
         for (const effect of (card.effects ?? []) as unknown as Record<string, unknown>[]) {
             const kind = String(effect["kind"] ?? "")
+            if (kind === "handActivated" && card.type !== "magic" && effect["asSpiritEffect"] !== true) issues.push({ cardId: card.cardId, message: `${card.name}: マジック以外の【アクセル】に asSpiritEffect が無い（マジックの効果として扱われる）` })
             const keys = declared.get(kind)
             if (!keys) continue // 未知の kind は既存の検査が拾う
             for (const key of Object.keys(effect)) {
