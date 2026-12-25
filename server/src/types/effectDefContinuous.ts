@@ -449,6 +449,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "braveLeaveReplace" // pick に合う自分の合体中のブレイヴが、相手によって合体元ごと／ブレイヴだけでフィールドを離れるとき、行き先のかわりに手元に置ける（Q23746・Q23747。CB04-070）
+          levels: number[] | null
+          pick: CardPick
+          to: "tegamoto"
+      }
+    | {
+          id: string
           kind: "coreStepReplace" // 自分のコアステップでコアを増やすかわりに別の効果を発揮する（N4。BS40-042-3）
           levels: number[] | null
           optional: boolean // 「〜できる」なら true、強制なら false
@@ -648,6 +655,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "friendCostOverride" // 発生源自身の【フレンド】のコスト条件（moveCards pick.costIn）を、有効な間だけ costIn に差し替える（F31-4・BSC31-019-2。元のフレンドのエントリは1つのまま。判定は logic/keywords/openedBy.ts の friendCostOverridePick 1か所）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          costIn: number[]
+      }
+    | {
+          id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
       }
@@ -770,6 +784,11 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
+      }
+    | {
+          id: string
+          kind: "handSelfColorless" // 手札にある間、このカード自身の色を無色（[]）として扱う（CB02-053・056・057。Q12978・Q12990・Q12994）
+          levels: null
       }
     | {
           id: string
@@ -1094,6 +1113,7 @@ export type EffectDefContinuous =
           filter?: TargetFilter // コスト・名前のように状態を読まない軸だけ使う（BP軸などは再構築中に自己参照する）
           keywordExclude?: Keyword // 静的に持たないスピリットのみ。一時/継続付与を見ないのは、spiritHasKeywordがeffectsDisabledContinuousを見て自己参照になるため
           blockingOnly?: true
+          blockingSelfOnly?: true // 発生源自身がアタッカーであるバトルで、発生源をブロックしている相手スピリットのみ対象（CB01 FC1-5a・CB01-011-2。Q12814）
           lentOnly?: boolean
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ（phase省略＝そのターンの間ずっと。BS28-015・BS36-070）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS36-070。entryActive が判定）
@@ -1347,6 +1367,14 @@ export type EffectDefContinuous =
           turn?: "own" | "opponent" // 指定時、持ち主がturnPlayerのとき(own)／でないとき(opponent)のみ有効
       } & (
           | {
+                restriction: "banAll" // 手札からのマジック（alsoAccel:true なら【アクセル】も、accelOnly:true なら【アクセル】のみ）使用を全面禁止（CB01 FC1-5c・CB01-046-3 Q12863／FC2-8b・CB02-046-1・CB02-051-2/3）
+                alsoAccel: boolean
+                accelOnly?: true // true＝手札の【アクセル】使用のみ禁止（通常のマジックカードは使用可。FC2-8b）
+                opponentOnly?: true // 省略＝お互い／true＝発生源の持ち主から見た相手のみ
+                fromHandOnly: true
+                countsBurst?: never
+            }
+          | {
                 restriction: "oncePerTurnAll" // お互い、ターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：手札耐性では防げない Q12118）
                 alsoAccel: boolean // true＝マジックと【アクセル】を合わせてターンに1回（BSC30-005）／false＝マジックだけ（BS03-079・BS04-074・BS11-045）
                 countsBurst: boolean // true＝マジックのバースト効果の発揮も1回に数え、1回使用後は発揮できない（Q3029・Q3030：BS03-079・BS04-074・BS11-045）／false＝バーストは数えない（Q19924：BSC30-005）
@@ -1566,4 +1594,13 @@ export type EffectDefContinuous =
           side: "opponent"
           filter: ResolvedTargetFilter
           max: number
+      }
+    | {
+          id: string
+          kind: "followBraveOnKeywordSummon" // 【合体時】合体スピリットが指定キーワード（【超進化】等）で召喚するとき、このブレイヴを回復状態にし、召喚されたスピリットに合体できる（CB03-CP01-2 ズバモン。FC2-1c。Q20986〜Q20988）
+          levels: null
+          whileCombined: WhileCombined
+          keyword: Keyword
+          refreshOnFollow?: true
+          optional: true
       }

@@ -1,4 +1,4 @@
-// smoke パート1204（「〜することで、このスピリットは回復する」と【強襲】は回復状態でも払える。妨げるのは回復できない効果だけ。CONFIRMED_RULES 2026-12-04 ユーザー方針）
+// smoke パート1204（「〜することで、このスピリットは回復する」と【強襲】は、疲労状態で回復できるときだけ払える。Q6926・Q13095・Q13151。CONFIRMED_RULES 2026-12-25 ユーザー確認）
 import { assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import type { EffectAction } from "../../server/src/type"
@@ -30,12 +30,20 @@ function game(seed: string, library = false): { s: GameState; falcon: ReturnType
     return { s, falcon, nexus }
 }
 
-console.log("=== 動く：回復状態のままでも【強襲】のネクサスを疲労させられ、回数を使う ===")
+console.log("=== 動く：疲労状態なら【強襲】で回復し、回数を使う ===")
+{
+    const { s, falcon, nexus } = game("kyoshu-rested")
+    falcon.isRested = true
+    resolveAction(s, "p1", falcon, KYOSHU)
+    assert(nexus.isRested && !falcon.isRested, "ネクサスが疲労し、スピリットが回復する")
+    assert(falcon.kyoshuUsed?.count === 1, "【強襲】の回数を1使う")
+}
+
+console.log("=== 動かない：すでに回復状態なら【強襲】のネクサスを疲労させない ===")
 {
     const { s, falcon, nexus } = game("kyoshu-ready")
     resolveAction(s, "p1", falcon, KYOSHU)
-    assert(nexus.isRested && !falcon.isRested, "ネクサスが疲労し、スピリットは回復状態のまま")
-    assert(falcon.kyoshuUsed?.count === 1, "【強襲】の回数を1使う")
+    assert(!nexus.isRested && falcon.kyoshuUsed === undefined, "ネクサスは疲労せず、回数も使わない")
 }
 
 console.log("=== 動かない：効果で回復できないときは払わない（回復状態でも疲労状態でも） ===")
@@ -46,9 +54,10 @@ for (const rested of [false, true]) {
     assert(!nexus.isRested && falcon.isRested === rested && falcon.kyoshuUsed === undefined, `魔導書図書館があると払わない（${rested ? "疲労" : "回復"}状態）`)
 }
 
-console.log("=== 動かない：【強襲】の回数を使い切ったら回復状態でも払わない ===")
+console.log("=== 動かない：【強襲】の回数を使い切ったら疲労状態でも払わない ===")
 {
     const { s, falcon, nexus } = game("kyoshu-limit")
+    falcon.isRested = true
     falcon.kyoshuUsed = { turn: s.turn, count: 1 }
     resolveAction(s, "p1", falcon, KYOSHU)
     assert(!nexus.isRested, "上限に達していればネクサスは疲労しない")

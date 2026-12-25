@@ -3,7 +3,7 @@
 import type { CardData, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { oncePerTurnMagicLimitReached } from "../cost"
+import { hasMagicBanAll, oncePerTurnMagicLimitReached } from "../cost"
 import { noteCoverage } from "../coverage"
 import { matchesPick } from "./cardPick"
 import { battleLockedByConstraint, hasGlobalConstraint, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
@@ -63,6 +63,9 @@ export function handAccelUseDenial(board: Board, pid: PlayerId, cardData: CardDa
     }
     if (oncePerTurnMagicLimitReached(board, pid, "accel")) {
         return "このターンはすでにマジックカード/【アクセル】を使用しているため使用できません"
+    }
+    if (hasMagicBanAll(board, pid, "accel", fromHand)) {
+        return "効果により、手札の【アクセル】を使用できません"
     }
     if (
         fromHand &&

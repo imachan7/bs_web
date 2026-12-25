@@ -3,6 +3,7 @@ import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
 import { activatedConditionDenial } from "./activatedCondition"
+import { swapWithHandCheck } from "./handSwap"
 import { noteCoverage } from "../coverage"
 
 import type {
@@ -379,6 +380,14 @@ export function activatableAbilities(
     }
     const own = activatableAbilityOf(board, pid, inst, inst, false)
     if (own) out.push(own)
+    // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）も起動ボタン共用。
+    // 判定はサーバー受理と同じ swapWithHandCheck 1か所
+    for (const e of card(inst.cardId).effects) {
+        if (e.kind !== "swapWithHand") continue
+        if (typeof swapWithHandCheck(board, pid, inst, e.id) !== "string") {
+            out.push({ effectId: e.id, costLabel: "手札のカードと入れ替える" })
+        }
+    }
     return out
 }
 
@@ -671,7 +680,7 @@ function activatableAbilityOf(
             if (!canDiscardHand(board, pid)) continue
             // 器BS16：手札に指定色のカードが無ければ発動できない（BS16-005）
             const color = e.cost.discardHandColor
-            const hasCard = (board.players[pid].hand ?? []).some((cardId) => cardHasColor(card(cardId), color))
+            const hasCard = (board.players[pid].hand ?? []).some((cardId) => cardHasColor(card(cardId), color, "hand"))
             if (!hasCard) continue
             return { effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" }
         }

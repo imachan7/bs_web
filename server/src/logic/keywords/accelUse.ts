@@ -1,7 +1,7 @@
 // 【アクセル】の共通実行（BS42_PARTS.md §1）。
 // 出どころ（from）・扱い（as）・コスト支払い（pay）・解決後の扱い（after）の4軸を必ず明示して受け取り、
 // 手札からの通常使用（doUseHandAbility）も効果からの使用／発揮（useAccel）も同じ手順を通す。
-import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
+import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, hasMagicBanAll, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
@@ -212,6 +212,10 @@ export function runAccelUse(
     const card = getCard(cardId)
     if (mode.as === "use" && oncePerTurnMagicLimitReached(state, pid, "accel")) {
         log(state, `${card.name}：このターンはすでにマジックカード/【アクセル】を使用しているため使用できません。`)
+        return
+    }
+    if (mode.as === "use" && hasMagicBanAll(state, pid, "accel", mode.from === "hand")) {
+        log(state, `${card.name}：効果により、手札の【アクセル】を使用できません。`)
         return
     }
     noteCoverage(effect, "handActivated")

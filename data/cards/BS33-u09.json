@@ -299,7 +299,8 @@
         "optional": true,
         "action": {
           "type": "peekOwnDeckTop",
-          "count": 2
+          "count": 2,
+          "takeToHand": 0
         }
       },
       {

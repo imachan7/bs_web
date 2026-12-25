@@ -5,28 +5,41 @@
 // 煌臨元カードも元のスピリットと一緒に手札に戻す（Q1138）。
 // 入れ替え後のコア不足による消滅・合体条件喪失による分離は handleAction 末尾の settleRuleProcessing が担う。
 import { noteCoverage } from "../../../shared/coverage"
-import { handSwapCheck, type HandSwapEffect } from "../../../shared/rules/handSwap"
+import { matchesPick } from "../../../shared/rules/cardPick"
+import { canSwapWithFieldSpirit, handSwapCheck, swapWithHandCheck, type HandSwapEffect, type SwapWithHandEffect } from "../../../shared/rules/handSwap"
 import { unknownCondition } from "../../../shared/unknownCondition"
-import type { CardInstance, GameState, PlayerId } from "../type"
+import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
-import { getCard, log } from "./GameState"
+import type { CollectedTrigger } from "./blockDeclared"
+import { COST_PAYMENT, heldEffectId, holdDerived } from "./derivedSettle"
+import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { getCard, log, opponentOf, suspend } from "./GameState"
 import { moveKourinOriginsTo } from "./keywords/kourin"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { requestChoice } from "./targeting"
+import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 
-// 場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを手札へ戻す。
-// posture は必須（"keep"＝BS35-XX02 の状態維持／"refreshed"＝【チェンジ】の回復状態）
+// 場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを oldDest（取り元と同じ置き場）へ移す。
+// posture・oldDest はどちらも必須（posture："keep"＝状態維持／"refreshed"＝【チェンジ】の回復状態、oldDest："hand"＝手札／"trash"＝トラッシュ）
 export function swapCardWithFieldSpirit(
     state: GameState,
     pid: PlayerId,
     incomingCardId: string,
     target: CardInstance,
     posture: "keep" | "refreshed",
+    oldDest: "hand" | "trash",
 ): { oldCardId: string } {
     const player = state.players[pid]
     const oldCardId = target.cardId
-    player.hand.push(oldCardId)
-    moveKourinOriginsTo(state, pid, target, "hand")
+    if (oldDest === "hand") {
+        player.hand.push(oldCardId)
+        moveKourinOriginsTo(state, pid, target, "hand")
+    } else if (oldDest === "trash") {
+        player.trashCards.push(oldCardId)
+        moveKourinOriginsTo(state, pid, target, "trash")
+    } else {
+        unknownCondition("swapCardWithFieldSpirit.oldDest", oldDest)
+    }
     target.cardId = incomingCardId
 
     if (posture === "refreshed") {
@@ -48,9 +61,19 @@ export function swapCardWithFieldSpirit(
     delete target.magicFreeUseCount
     delete target.kyoshuUsed
     delete target.noOnSummon
+    delete target.deckSideCores
 
     refreshLevelAsOverrides(state)
+    notifySwapped(state, pid, target)
     return { oldCardId }
+}
+
+// 「相手のスピリットが入れ替わったとき」（CB04-031-1）。入れ替えの途中では解決せず、入れ替えた効果（「〜その後」の続きも含む）を
+// 解決し終えてから解決する。手札からの操作・起動の入れ替えは効果の外で起きるので、行動の終わりに流れる列へ積む
+function notifySwapped(state: GameState, pid: PlayerId, target: CardInstance): void {
+    const items: CollectedTrigger[] = []
+    fireFieldEventTriggers(state, opponentOf(pid), "opponentSpiritSwapped", { pid, inst: target }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+    if (items.length > 0) holdDerived(state, heldEffectId(state) ?? COST_PAYMENT, items)
 }
 
 function applyHandSwap(
@@ -66,7 +89,7 @@ function applyHandSwap(
     noteCoverage(effect, "handSwapWithField")
 
     player.hand.splice(handIndex, 1)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, target, "keep")
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, target, "keep", "hand")
 
     log(
         state,
@@ -126,4 +149,169 @@ export const handSwapWithFieldInternalHandler: ActionHandler<"handSwapWithFieldI
     const target = player.field.spirits.find((s) => s.instanceId === targetInstanceId)
     if (!target) return
     applyHandSwap(state, owner, action.handIndex, effect, target)
+}
+
+// 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。
+// 手札候補が2枚以上で対話モードならカード選択で中断し、答えは swapWithHandInternal で受ける。
+// 入れ替えが成立したら then（追加効果）と発生源カードIDを返し、解決は呼び出し側
+// （doActivateAbility の resolveAction／再開ハンドラの ctx.resolve）が行う。
+// 中断したときは "asked"、成立しなかったときは null
+export type SwapWithHandResult = { then: EffectAction; sourceCardId: string; inst: CardInstance } | "asked" | null
+
+function applySwapWithHand(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    effect: SwapWithHandEffect,
+    handIndex: number,
+): SwapWithHandResult {
+    const player = state.players[pid]
+    const handCardId = player.hand[handIndex]
+    if (handCardId === undefined) return null
+    const sourceCardId = inst.cardId
+    noteCoverage(effect, "swapWithHand")
+    player.hand.splice(handIndex, 1)
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, inst, "keep", "hand")
+    log(
+        state,
+        `${player.name}は${getCard(oldCardId).name}を手札の${getCard(handCardId).name}と入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
+    )
+    return effect.then !== undefined ? { then: effect.then, sourceCardId, inst } : null
+}
+
+export function doSwapWithHand(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    effect: SwapWithHandEffect,
+    handIndices: number[],
+): SwapWithHandResult {
+    if (state.interactiveTargets && handIndices.length >= 2) {
+        suspend(state, {
+            pid,
+            kind: "card",
+            prompt: `${getCard(inst.cardId).name}：入れ替える手札のカードを選んでください`,
+            candidates: [],
+            cardZone: "hand",
+            cardOwner: pid,
+            cardIndices: handIndices,
+            optional: true,
+            action: { type: "swapWithHandInternal", instanceId: inst.instanceId, effectId: effect.id },
+            selfInstanceId: inst.instanceId,
+            sourceCardId: inst.cardId,
+            effectSource: { type: "spirit", colors: getCard(inst.cardId).colors, instanceId: inst.instanceId },
+        })
+        return "asked"
+    }
+    return applySwapWithHand(state, pid, inst, effect, handIndices[0]!)
+}
+
+export const swapWithHandInternalHandler: ActionHandler<"swapWithHandInternal"> = (ctx, action) => {
+    const { state, owner, chosenCardIndex } = ctx
+    if (chosenCardIndex === undefined) return
+    const player = state.players[owner]
+    const inst = player.field.spirits.find((s) => s.instanceId === action.instanceId)
+    if (!inst) return
+    // 選択の間に盤面が変わっていたら、共通判定で確かめ直して候補外なら入れ替えない
+    const checked = swapWithHandCheck(state, owner, inst, action.effectId, { resume: true })
+    if (typeof checked === "string" || !checked.handIndices.includes(chosenCardIndex)) return
+    const result = applySwapWithHand(state, owner, inst, checked.effect, chosenCardIndex)
+    if (result !== null && result !== "asked") {
+        ctx.resolve(result.then, {
+            self: result.inst,
+            sourceColors: getCard(result.sourceCardId).colors,
+            sourceType: "spirit",
+            sourceCardId: result.sourceCardId,
+        })
+    }
+}
+
+// 効果アクションから呼ぶ、このスピリットと手札/トラッシュのカードの同状態入れ替え（FC4-10・CB04-057）。
+// 元のスピリット（と煌臨元）は取り元と同じ置き場へ移す（手札→手札、トラッシュ→トラッシュ。2026-12-25 ユーザー確認）。
+function applySwapSelfWithZone(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    zone: "hand" | "trash",
+    cardId: string,
+): void {
+    const player = state.players[pid]
+    if (zone === "hand") {
+        const idx = player.hand.indexOf(cardId)
+        if (idx === -1) return
+        player.hand.splice(idx, 1)
+    } else if (zone === "trash") {
+        const idx = player.trashCards.indexOf(cardId)
+        if (idx === -1) return
+        if (takeFromTrash(state, pid, idx, "effect") === null) return
+    } else {
+        unknownCondition("applySwapSelfWithZone.zone", zone)
+        return
+    }
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, inst, "keep", zone)
+    const zoneLabel = zone === "hand" ? "手札" : "トラッシュ"
+    const destText = zone === "hand" ? "手札に戻した" : "トラッシュに置いた"
+    log(
+        state,
+        `${player.name}は${getCard(oldCardId).name}を${zoneLabel}の${getCard(cardId).name}と入れ替え、${getCard(oldCardId).name}を${destText}。`,
+    )
+}
+
+export const swapSelfWithZoneHandler: ActionHandler<"swapSelfWithZone"> = (ctx, action) => {
+    const { state, owner, self, sourceName } = ctx
+    const player = state.players[owner]
+    if (!self || !player.field.spirits.some((s) => s.instanceId === self.instanceId)) return
+    const sourceCardId = ctx.sourceCardId ?? self.cardId
+    const entries: { zone: "hand" | "trash"; cardId: string }[] = []
+    const seen = new Set<string>()
+    for (const zone of action.zones) {
+        if (zone !== "hand" && zone !== "trash") {
+            unknownCondition("swapSelfWithZone.zone", zone)
+            continue
+        }
+        if (!canSwapWithFieldSpirit(state, owner, self, {}, { sourceCardId, isChange: false, oldDest: zone })) continue
+        const list = zone === "hand" ? player.hand : player.trashCards
+        for (const cardId of list) {
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) continue
+            if (!matchesPick(cardId, action.pick, undefined, sourceCardId, state, owner, zone === "hand" ? "hand" : "other")) continue
+            const key = `${zone}:${cardId}`
+            if (seen.has(key)) continue
+            seen.add(key)
+            entries.push({ zone, cardId })
+        }
+    }
+    if (entries.length === 0) {
+        log(state, `${sourceName}：入れ替えられるカードがなかった。`)
+        return
+    }
+    if (!state.interactiveTargets || entries.length === 1) {
+        applySwapSelfWithZone(state, owner, self, entries[0]!.zone, entries[0]!.cardId)
+        return
+    }
+    suspend(state, {
+        pid: owner,
+        kind: "option",
+        prompt: `${sourceName}：入れ替えるカードを選んでください`,
+        candidates: [],
+        options: entries.map((e, i) => `${i + 1}. ${getCard(e.cardId).name}（${e.zone === "hand" ? "手札" : "トラッシュ"}）`),
+        optionCards: entries.map((e) => ({ cardId: e.cardId, zone: e.zone })),
+        optional: true,
+        skipLabel: "入れ替えない",
+        action: { type: "swapSelfWithZoneInternal", targetInstanceId: self.instanceId, sourceCardId, entries },
+        selfInstanceId: self.instanceId,
+        sourceCardId,
+        effectSource: { type: "spirit", colors: getCard(sourceCardId).colors, instanceId: self.instanceId },
+    })
+}
+
+export const swapSelfWithZoneInternalHandler: ActionHandler<"swapSelfWithZoneInternal"> = (ctx, action) => {
+    const { state, owner, chosenOption } = ctx
+    if (chosenOption === undefined) return
+    const match = /^(\d+)\.\s/.exec(chosenOption)
+    const entry = match ? action.entries[Number(match[1]) - 1] : undefined
+    if (!entry) return
+    const inst = state.players[owner].field.spirits.find((s) => s.instanceId === action.targetInstanceId)
+    if (!inst) return
+    if (!canSwapWithFieldSpirit(state, owner, inst, {}, { sourceCardId: action.sourceCardId, isChange: false, oldDest: entry.zone })) return
+    applySwapSelfWithZone(state, owner, inst, entry.zone, entry.cardId)
 }

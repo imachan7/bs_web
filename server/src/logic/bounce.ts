@@ -336,7 +336,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
             // （途中で確認の中断を立てると、その後の移動で盤面が変わる。smoke part778 の場面25）
             // 振り替え（bounceRedirect）はスピリット/アルティメットだけが対象なので、合体ブレイヴの行き先は手札のまま
-            detachBravesOnLeave(state, pid, inst, true, pb.to === "burst" ? "trash" : pb.bounceRedirect ? "hand" : pb.to, pb.braveCantRemain === true)
+            detachBravesOnLeave(state, pid, inst, true, pb.to === "burst" ? "trash" : pb.bounceRedirect ? "hand" : pb.to, pb.braveCantRemain === true, undefined, pb.byOpponent === true)
             delete inst.waiting
             const sourceName = bounceSourceNames.get(inst.instanceId)
             bounceSourceNames.delete(inst.instanceId)

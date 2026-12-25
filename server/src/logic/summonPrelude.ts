@@ -19,6 +19,7 @@ import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { summonCostWithPayOff, summonPayOffOptions } from "../../../shared/summonPayOff"
 import { validateSummonPayOff } from "./summonPayOff"
 import { getCard, log } from "./GameState"
+import { markOnceNameUsed } from "./oncePerTurn"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { takeLifeCores } from "./lifeCores"
@@ -287,6 +288,9 @@ export function executeSummonPreludes(
             spec.sourceInstanceId === null
                 ? null
                 : battlers(state.players[pid]).find((b) => b.instanceId === spec.sourceInstanceId) ?? state.players[pid].field.nexuses.find((n) => n.instanceId === spec.sourceInstanceId) ?? null
+        if (spec.effect.scope === "field" && spec.effect.oncePerTurn && sourceInst !== null) {
+            markOnceNameUsed(state, pid, sourceInst.cardId, spec.effect.id)
+        }
         const srcColors = sourceInst ? instColors(sourceInst) : srcCard.colors
         if (spec.op === "destroy") {
             const targets = ids

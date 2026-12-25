@@ -1620,7 +1620,7 @@ async function init(): Promise<void> {
                 return
             }
             const keep = view?.pendingChoice?.braveKeep
-            if (keep && view) {
+            if (keep && view && option === "残す") {
                 openBravePay(view, { forBraveKeep: { option, cardId: keep.cardId, need: keep.need } })
                 rerender()
                 return

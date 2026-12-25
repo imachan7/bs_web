@@ -1,0 +1,8 @@
+// あとの時点（ターン終了時・エンドステップ・バトル終了時など）に解決する予約のアクション（effectAction.ts から切り出し）
+import type { EffectAction, Runtime } from "./effectAction"
+
+export type ScheduledAction =
+    | { type: "atTurnEnd"; action: EffectAction } // このターン終了時に action を解決する（記録はGameState.turnEndActions）。発生源が場を離れていても解決する（公式Q&A Q22394〜Q22396）
+    | { type: "atEndStep"; action: EffectAction } // このターンのエンドステップに、エンドステップの誘発と同じ列で1回だけ解決する（記録はGameState.turnEndActions・atEndStep の印つき）。atTurnEnd は「エンドステップの誘発の後」なので別物。発生源が場を離れていても解決する（BS01-124）
+    | { type: "atBattleEnd"; action: EffectAction; withSelf?: true; onlyIfBlocked?: true; requireGrantActive?: true; grantSource?: Runtime<{ instanceId: string; effectId: string }> } // いま進行中のバトルの終了時に1回だけ解決する予約（記録はGameState.battleEndActions。バトル終了時の段で解決する）。ブロッカーの『バトル終了時』の誘発の後、印の破壊と【光芒】の前になる。バトルの外で使われたときは予約しない（BS24-103）。withSelf＝予約した時点の発生源の個体を、解決時の self として運ぶ（BS26-062 の【招雷】発揮）。onlyIfBlocked＝ブロックされたバトルの終了時だけ解決し、ブロックされなかったら破棄する（BS39-X01【炎走破】Q6273・Q6274）。requireGrantActive＝effectGrant の付与元がバトル終了時も有効（場にありLv・封印等の条件を維持）なときだけ解決する（SD33-X01【走破】Q16801。grantSource は実行時に付与元を結ぶ）
+    | { type: "atBattleResolve"; action: EffectAction } // いま進行中のバトルの解決時に1回だけ解決する予約（記録はGameState.battleResolveActions）。BP を比べる前・ブロックされなければライフを減らす前に解決する（Q19168「はい、その通りです。」）。バトル解決を待たずにバトルが終わったときは解決せずに捨てる（BS25-X05）

@@ -24,10 +24,12 @@ export function summonPayOffOptions(board: Board, pid: PlayerId, cardId: string)
     const summoned = card(cardId)
     const result: SummonPayOffOption[] = []
     for (const source of effectSources(board, pid)) {
-        if (!battlers(player).includes(source)) continue
+        const isNexus = player.field.nexuses.includes(source)
+        if (!battlers(player).includes(source) && !isNexus) continue
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "summonPayOff") continue
+            if (isNexus && effect.payBy !== "exhaust") continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.phaseTurn && (effect.phaseTurn.phase !== board.phase || (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer))) continue
             if (!cardMatchesSummonPick(summoned, effect.pick)) continue

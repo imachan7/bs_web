@@ -10,6 +10,8 @@ import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, hostAva
 import { detachImajinOneSideByEffect, flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineLimitFor, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { isCombineBanned } from "../../../../shared/rules/combineBan"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, recordDestroyedCount, recordTargets } from "../record"
@@ -986,6 +988,102 @@ const swapCombinedHostHandler: ActionHandler<"swapCombinedHost"> = (ctx, action)
     log(state, `${player.name}は${getCard(self.cardId).name}と${getCard(chosen.cardId).name}を交換した。`)
 }
 
+// 【超進化】などで召喚されたスピリットへ、元の合体スピリット（手札戻り待機中）のブレイヴをそのまま合体させる（FC2-1c・CB03-CP01-2。Q20986〜Q20988）
+function executeFollowBraveOnChoshinka(
+    state: GameState,
+    owner: PlayerId,
+    host: CardInstance,
+    oldHost: CardInstance,
+    brave: CardInstance,
+    refreshOnFollow: boolean,
+): void {
+    const player = state.players[owner]
+    const refs = oldHost.braveRefs ?? []
+    const ref = refs.find((r) => r.instanceId === brave.instanceId)
+    if (!ref) return
+    const nextRefs = refs.filter((r) => r.instanceId !== brave.instanceId)
+    if (nextRefs.length > 0) oldHost.braveRefs = nextRefs
+    else delete oldHost.braveRefs
+    if (refreshOnFollow) brave.isRested = false
+    attachBrave(state, owner, host, brave, { slot: ref.slot })
+    if (refreshOnFollow && host.isRested) {
+        refreshSpirit(state, owner, host, "brave")
+    }
+    log(state, `${player.name}は${getCard(brave.cardId).name}の効果で、${getCard(brave.cardId).name}を${getCard(host.cardId).name}に合体させた。`)
+}
+
+export function applyFollowBraveOnKeywordSummon(
+    state: GameState,
+    owner: PlayerId,
+    inst: CardInstance,
+    summonedBy: string,
+): void {
+    const player = state.players[owner]
+    if (activeConstraints(state, owner, inst).some((c) => c.type === "cantCombine")) return
+    for (const oldHost of battlers(player)) {
+        if (oldHost.instanceId === inst.instanceId) continue
+        if (oldHost.waiting?.kind !== "return") continue
+        if (activeConstraints(state, owner, oldHost).some((c) => c.type === "cantSeparate")) continue
+        for (const ref of [...(oldHost.braveRefs ?? [])]) {
+            const brave = player.field.combinedBraves.find((b) => b.instanceId === ref.instanceId)
+            if (!brave) continue
+            const card = getCard(brave.cardId)
+            const followEffect = card.effects.find(
+                (e) =>
+                    e.kind === "followBraveOnKeywordSummon" &&
+                    e.keyword === summonedBy &&
+                    entryActive(state, owner, brave, e, currentLevel(brave).level, oldHost),
+            )
+            if (!followEffect || followEffect.kind !== "followBraveOnKeywordSummon") continue
+            if (isCombineBanned(state, owner, inst, brave.cardId)) continue
+            if ((inst.braveRefs ?? []).length >= combineLimitFor(state, owner, inst)) continue
+            if (!canCombineBraveCount(state, owner, inst, brave.cardId)) continue
+            if (!matchesBraveCondition(state, owner, inst, brave.cardId)) continue
+            noteCoverage(followEffect, "followBraveOnKeywordSummon")
+            if (state.interactiveTargets && followEffect.optional) {
+                suspend(state, {
+                    pid: owner,
+                    kind: "option",
+                    prompt: `${card.name}を${getCard(inst.cardId).name}に合体させますか？`,
+                    candidates: [],
+                    options: ["合体させる", "合体させない"],
+                    optional: false,
+                    selfInstanceId: inst.instanceId,
+                    sourceCardId: brave.cardId,
+                    action: {
+                        type: "followBraveOnChoshinkaInternal",
+                        hostInstanceId: inst.instanceId,
+                        oldHostInstanceId: oldHost.instanceId,
+                        braveInstanceId: brave.instanceId,
+                        effectId: followEffect.id,
+                        ...(followEffect.refreshOnFollow ? { refreshOnFollow: true as const } : {}),
+                    },
+                })
+                return
+            }
+            executeFollowBraveOnChoshinka(state, owner, inst, oldHost, brave, followEffect.refreshOnFollow === true)
+        }
+    }
+}
+
+const followBraveOnChoshinkaInternalHandler: ActionHandler<"followBraveOnChoshinkaInternal"> = (ctx, action) => {
+    const { state, owner, chosenOption } = ctx
+    if (chosenOption === "合体させない") {
+        const declinedBrave = state.players[owner].field.combinedBraves.find((b) => b.instanceId === action.braveInstanceId)
+        log(state, `${declinedBrave ? getCard(declinedBrave.cardId).name : "ブレイヴ"}：合体しなかった。`)
+        return
+    }
+    if (chosenOption !== "合体させる") {
+        throw new Error(`followBraveOnChoshinkaInternal: 想定外の選択肢: ${String(chosenOption)}`)
+    }
+    const player = state.players[owner]
+    const host = battlers(player).find((sp) => sp.instanceId === action.hostInstanceId)
+    const oldHost = battlers(player).find((sp) => sp.instanceId === action.oldHostInstanceId)
+    const brave = player.field.combinedBraves.find((b) => b.instanceId === action.braveInstanceId)
+    if (!host || !oldHost || !brave) return
+    executeFollowBraveOnChoshinka(state, owner, host, oldHost, brave, action.refreshOnFollow === true)
+}
+
 const handlers = {
     destroyBrave: destroyBraveHandler,
     combineOwnBrave: combineOwnBraveHandler,
@@ -997,6 +1095,7 @@ const handlers = {
     detachOpponentBrave: detachOpponentBraveHandler,
     askBraveBattleContinueInternal: askBraveBattleContinueInternalHandler,
     attachImajinSlotInternal: attachImajinSlotInternalHandler,
+    followBraveOnChoshinkaInternal: followBraveOnChoshinkaInternalHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

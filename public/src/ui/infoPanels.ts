@@ -29,7 +29,7 @@ import {
     blockFieldCoreTollCount,
     blockHeavyExhaustRequired,
     blockSpiritCoreRequired,
-    blockSpiritCoreToVoidRequired,
+    blockSpiritCoreMoveRequired,
     blockPayCost,
     blockReserveToTrashCount,
     canBlock,
@@ -72,7 +72,7 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
         blockExhaustSpiritRequired(view, attackerPid, attacker) ||
         blockHeavyExhaustRequired(view, attacker) ||
         blockSpiritCoreRequired(view, attackerPid, attacker) ||
-        blockSpiritCoreToVoidRequired(view, attacker)
+        blockSpiritCoreMoveRequired(view, attacker)
     ) {
         return null
     }

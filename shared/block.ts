@@ -210,28 +210,38 @@ export function blockHeavyExhaustPayable(board: Board, blockerPid: PlayerId, blo
     return pools.every((pool) => pool.length > 0) && union.size >= tolls.length
 }
 
-// blockCost spiritCoreToVoid の「ボイドに置く1個ぶん」を、記録の count だけ並べたもの（BS43-X02・Q7028〜Q7031）
-export function blockSpiritCoreToVoidTolls(board: Board, attackerInst: CardInstance | undefined): TimedRecord[] {
+// blockCost spiritCoreToVoid／spiritCoreToTrash の「スピリットのコア1個ぶん」。rec は発生源の記録
+export interface SpiritCoreMoveToll {
+    rec: TimedRecord
+    to: "void" | "trash"
+}
+
+// 記録の count だけ並べる。同じ内容から出た分は同じ参照（BS43-X02・Q7028〜Q7031。CB02-018・019・Q12917・Q12918）
+export function blockSpiritCoreMoveTolls(board: Board, attackerInst: CardInstance | undefined): SpiritCoreMoveToll[] {
     if (!attackerInst) return []
-    return timedRecordsOn(board, attackerInst).flatMap((r) =>
-        r.content.flatMap((c) => (c.type === "blockCost" && c.cost === "spiritCoreToVoid" ? Array.from({ length: c.count }, () => r) : [])),
+    return timedRecordsOn(board, attackerInst).flatMap((rec) =>
+        rec.content.flatMap((c) => {
+            if (c.type !== "blockCost" || (c.cost !== "spiritCoreToVoid" && c.cost !== "spiritCoreToTrash")) return []
+            const toll: SpiritCoreMoveToll = { rec, to: c.cost === "spiritCoreToVoid" ? "void" : "trash" }
+            return Array.from({ length: c.count }, () => toll)
+        }),
     )
 }
 
-export function blockSpiritCoreToVoidRequired(board: Board, attackerInst: CardInstance | undefined): boolean {
-    return blockSpiritCoreToVoidTolls(board, attackerInst).length > 0
+export function blockSpiritCoreMoveRequired(board: Board, attackerInst: CardInstance | undefined): boolean {
+    return blockSpiritCoreMoveTolls(board, attackerInst).length > 0
 }
 
-// blockCost spiritCoreToVoid で1体のスピリットからボイドに置ける通常コアの最大個数。
-// [ソウルコア]はボイドに置けず、ブロックするスピリット自身は消滅できない（Lv1維持コア以上を残す。Q7029）。
+// 1体のスピリットから払えるコアの最大個数。[ソウルコア]はボイドに置けず（トラッシュには置ける）、ブロックするスピリット自身は消滅できない（Lv1維持コア以上を残す。Q7029）。
 // 発生源の効果を受けないスピリット（【重装甲：紫】等）からは払えない（Q7030・Q7031）
-export function blockSpiritCoreToVoidCapacity(
+export function blockSpiritCoreMoveCapacity(
     board: Board,
     blockerPid: PlayerId,
     blockerInstanceId: string,
     sp: CardInstance,
-    rec: TimedRecord,
+    toll: SpiritCoreMoveToll,
 ): number {
+    const { rec, to } = toll
     if (
         boardResistanceAgainst(board, blockerPid, sp, {
             op: "coreRemove",
@@ -245,9 +255,9 @@ export function blockSpiritCoreToVoidCapacity(
     ) {
         return 0
     }
-    const normal = normalCoresOn(board.players[blockerPid], sp)
+    const movable = to === "void" ? normalCoresOn(board.players[blockerPid], sp) : sp.cores
     const keep = sp.instanceId === blockerInstanceId ? instMinLevelCores(sp) : 0
-    const maxRemovable = Math.min(normal, Math.max(0, sp.cores - keep))
+    const maxRemovable = Math.min(movable, Math.max(0, sp.cores - keep))
     if (maxRemovable <= 0) return 0
     return coreRemovalAllowed(board, {
         ownerPid: blockerPid,
@@ -256,40 +266,40 @@ export function blockSpiritCoreToVoidCapacity(
         cause: "effect",
         actorPid: rec.ownerPid,
         ...(rec.sourceType !== undefined ? { sourceType: rec.sourceType } : {}),
-        soulMode: "normalOnly",
+        ...(to === "void" ? { soulMode: "normalOnly" as const } : {}),
     })
 }
 
-export function blockSpiritCoreToVoidCandidates(
+export function blockSpiritCoreMoveCandidates(
     board: Board,
     blockerPid: PlayerId,
     blockerInstanceId: string,
-    rec: TimedRecord,
+    toll: SpiritCoreMoveToll,
 ): CardInstance[] {
     return board.players[blockerPid].field.spirits.filter(
-        (sp) => blockSpiritCoreToVoidCapacity(board, blockerPid, blockerInstanceId, sp, rec) >= 1,
+        (sp) => blockSpiritCoreMoveCapacity(board, blockerPid, blockerInstanceId, sp, toll) >= 1,
     )
 }
 
-// blockCost spiritCoreToVoid の支払いが全部まかなえるか（画面・サーバー・AI で同じ関数を読む）
-export function blockSpiritCoreToVoidPayable(
+// 支払いが全部まかなえるか（画面・サーバー・AI で同じ関数を読む）
+export function blockSpiritCoreMovePayable(
     board: Board,
     blockerPid: PlayerId,
     blockerInstanceId: string,
     attackerInst: CardInstance | undefined,
 ): boolean {
-    const tolls = blockSpiritCoreToVoidTolls(board, attackerInst)
+    const tolls = blockSpiritCoreMoveTolls(board, attackerInst)
     if (tolls.length === 0) return true
     const spirits = board.players[blockerPid].field.spirits
     // 同じ発生源ごとに必要数を満たせるか、かつ全スピリットの供給上限の合計が総必要数に足りるかを見る
-    const countByRec = new Map<TimedRecord, number>()
-    for (const rec of tolls) countByRec.set(rec, (countByRec.get(rec) ?? 0) + 1)
-    for (const [rec, need] of countByRec) {
-        const sum = spirits.reduce((n, sp) => n + blockSpiritCoreToVoidCapacity(board, blockerPid, blockerInstanceId, sp, rec), 0)
+    const needs = new Map<SpiritCoreMoveToll, number>()
+    for (const toll of tolls) needs.set(toll, (needs.get(toll) ?? 0) + 1)
+    for (const [toll, need] of needs) {
+        const sum = spirits.reduce((n, sp) => n + blockSpiritCoreMoveCapacity(board, blockerPid, blockerInstanceId, sp, toll), 0)
         if (sum < need) return false
     }
     const maxPerSpirit = spirits.reduce(
-        (n, sp) => n + Math.max(0, ...[...countByRec.keys()].map((rec) => blockSpiritCoreToVoidCapacity(board, blockerPid, blockerInstanceId, sp, rec))),
+        (n, sp) => n + Math.max(0, ...[...needs.keys()].map((toll) => blockSpiritCoreMoveCapacity(board, blockerPid, blockerInstanceId, sp, toll))),
         0,
     )
     return maxPerSpirit >= tolls.length
@@ -415,9 +425,9 @@ export function canBlock(
         (attackerInst !== undefined && !blockHeavyExhaustPayable(board, blockerPid, blockerInst.instanceId, attackerInst)
             ? "重疲労させるスピリットがいないためブロックできません"
             : null) ??
-        // blockCost spiritCoreToVoid：ボイドに置けるスピリットのコアが足りなければブロックできない（BS43-X02・Q7029〜Q7031）
-        (attackerInst !== undefined && !blockSpiritCoreToVoidPayable(board, blockerPid, blockerInst.instanceId, attackerInst)
-            ? "ボイドに置けるスピリットのコアが足りないためブロックできません"
+        // blockCost spiritCoreToVoid／spiritCoreToTrash：払えるスピリットのコアが足りなければブロックできない（BS43-X02・Q7029〜Q7031。CB02-018・Q12917・Q12918）
+        (attackerInst !== undefined && !blockSpiritCoreMovePayable(board, blockerPid, blockerInst.instanceId, attackerInst)
+            ? "ブロックのために置くスピリットのコアが足りないためブロックできません"
             : null)
     )
 }
@@ -629,7 +639,7 @@ export function mustBlockDuty(
         blockExhaustSpiritRequired(board, attackerPid, attacker) ||
         blockHeavyExhaustRequired(board, attacker) ||
         blockSpiritCoreRequired(board, attackerPid, attacker) ||
-        blockSpiritCoreToVoidRequired(board, attacker)
+        blockSpiritCoreMoveRequired(board, attacker)
     ) {
         return empty
     }

@@ -47,7 +47,7 @@ function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType
 const PENTAN_ACTION = {
     type: "pay" as const,
     cost: legacy({ type: "discardSelfChoose" as const, count: 1, cardName: "キャラクターロスト" }),
-    then: { type: "peekOpponentHand" as const },
+    then: { type: "peekOpponentHand" as const, count: 1 as const },
 }
 
 console.log("=== ペンタン：名前の違うカードでは払えない ===")

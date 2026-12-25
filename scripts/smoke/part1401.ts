@@ -612,6 +612,9 @@ console.log("=== 061-2：合体中、相手のアタックステップのフラ�
     refreshLevelAsOverrides(s)
     host.isRested = true
     assert(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "相手がアタックする")
+    host.isRested = false
+    assert(act(s, "p1", { type: "activateAbility", instanceId: brave.instanceId, effectId: "BS32-061-e1" }) !== null && !nexus1.isRested, "合体スピリットが回復状態なら発動できない（Q6926）")
+    host.isRested = true
     // フラッシュで061-2を発動する
     const err061 = act(s, "p1", { type: "activateAbility", instanceId: brave.instanceId, effectId: "BS32-061-e1" })
     assert(err061 === null, `061-2を発動する（拒否: ${err061}／優先権: ${s.priorityPlayer}／flash: ${s.isFlashTiming}／選択待ち: ${s.pendingChoice?.prompt ?? "なし"} ${(s.pendingChoice?.options ?? []).join("・")}）`)

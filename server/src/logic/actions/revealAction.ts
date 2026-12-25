@@ -20,7 +20,7 @@ import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
-import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
+import { cardColorsInZone, cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
@@ -99,7 +99,7 @@ export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: stri
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
 // state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
 // 渡さない呼び出しは従来どおりカード印刷だけで判定する
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null, zone?: "hand" | "other"): boolean {
     if (!pick) return true
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
@@ -124,14 +124,16 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (!wanted.some((f) => fams.includes(f))) return false
     }
     if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
-    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => card.colors.includes(c))) return false
+    if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
+    const colors = cardColorsInZone(card, zone)
+    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => colors.includes(c))) return false
     // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
     if (pick.sameColorAsSelfSymbols === true) {
         if (!selfInstance) return false
         const symColors = new Set(instanceSymbolUnits(selfInstance).flat())
-        if (symColors.size === 0 || !card.colors.some((c) => symColors.has(c))) return false
+        if (symColors.size === 0 || !colors.some((c) => symColors.has(c))) return false
     }
-    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid, selfInstance))) return false
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid, selfInstance, zone))) return false
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.symbolless === true && card.symbol.length !== 0) return false
@@ -584,7 +586,8 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         if (zone) delete state.revealedCards
         return
     }
-    // deckTop／deckBottom：戻す順番を1回で選ばせる（使用者(ctx.owner)が選ぶ。公開したのが相手のデッキでも同じ。#1784）
+    // deckTop／deckBottom：戻す順番を1回で選ばせる（使用者(ctx.owner)が選ぶ。公開したのが相手のデッキでも同じ。#1784。
+    // orderBy:"deckOwner" のときだけデッキの持ち主が選ぶ。「オープンしたカードは相手がデッキの下に戻す」BSC31-028・029）
     const toTop = rest === "deckTop"
     const placed = action.placed ?? 0
     const pool = action.pool ? [...action.pool] : [...(state.revealedCards?.cardIds ?? [])]
@@ -604,18 +607,21 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     if (pool.length === 0) return
     if (state.interactiveTargets && pool.length >= 2) {
         state.revealedCards = { pid: action.destPid, cardIds: pool }
+        const chooser = action.orderBy === "deckOwner" ? action.destPid : owner
         suspend(state, {
-            pid: owner,
+            pid: chooser,
             kind: "card",
             prompt: `${sourceName}：${destPlayer.name}のデッキの${toTop ? "上" : "下"}に戻す順番（${pool.length}枚。先に選んだカードが${toTop ? "上" : "下寄り"}）`,
             candidates: [],
             cardZone: "reveal",
-            cardOwner: owner,
+            cardOwner: chooser,
             cardIndices: pool.map((_, i) => i),
             orderPick: { keys: pool.map((_, i) => String(i)), cardIds: [...pool] },
             optional: false,
-            action: { type: "revealRest", destPid: action.destPid, rest, pool, placed, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) },
+            action: { type: "revealRest", destPid: action.destPid, rest, ...(action.orderBy !== undefined ? { orderBy: action.orderBy } : {}), pool, placed, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) },
             selfInstanceId: self ? self.instanceId : null,
+            // 順番を選ぶのが持ち主で、効果の解決は使用者のまま（再開時の ctx.owner を使用者に戻す）
+            ...(chooser !== owner ? { actorPid: owner } : {}),
         })
         return
     }

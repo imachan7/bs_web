@@ -86,9 +86,9 @@ function costModSum(
         if (effect.zones !== undefined && (zone === "other" || !effect.zones.includes(zone))) return 0
         if (effect.colorFilter !== undefined) {
             const colors = Array.isArray(effect.colorFilter) ? effect.colorFilter : [effect.colorFilter]
-            if (!colors.some((c) => cardHasColor(cardData, c))) return 0
+            if (!colors.some((c) => cardHasColor(cardData, c, zone === "hand" ? "hand" : "other"))) return 0
         }
-        if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude)) return 0
+        if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude, zone === "hand" ? "hand" : "other")) return 0
         if (effect.familyFilter !== undefined) {
             if (!cardHasFamily(board, usingPid, cardData, effect.familyFilter)) return 0
         }
@@ -176,7 +176,7 @@ function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): A
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "reductionAlsoColor" || effect.scope === "self" || !entryActive(board, pid, source, effect, level)) continue
-            if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
+            if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor, "hand")) continue
             if (effect.cardTypes !== undefined && !effect.cardTypes.some((t) => cardIsType(board, pid, cardData, t))) continue
             if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
@@ -230,7 +230,7 @@ export function reductionGrantSymbols(
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             if (noReductionGrantFrom(board, card(source.cardId).type)) continue
             if (effect.cardType !== undefined && !cardIsType(board, pid, cardData, effect.cardType)) continue
-            if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
+            if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor, fromHand ? "hand" : "other")) continue
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
             // vanillaFilter（BS10-080炎の結晶石：効果の記述を持たないスピリットカードのみ）
             if (effect.vanillaFilter === true && !isVanillaCard(cardData)) continue
@@ -378,6 +378,33 @@ export function oncePerTurnMagicLimitReached(board: Board, usingPid: PlayerId, u
         if (used >= 1) {
             noteCoverage(effect, "magicRestriction")
             return true
+        }
+    }
+    return false
+}
+
+// 手札からのマジック・【アクセル】使用の全面禁止（restriction:"banAll"）。CB01 FC1-5c・CB01-046-3（Q12863）。
+// 画面（handUsageOptions・accelUse）とサーバー（RuleValidator・magicUse・accelUse）の唯一の判定元
+export function hasMagicBanAll(board: Board, usingPid: PlayerId, useKind: "magic" | "accel", fromHand: boolean): boolean {
+    if (!fromHand) return false
+    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, ownerPid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "magicRestriction" || effect.restriction !== "banAll") continue
+                if (useKind === "accel" && !effect.alsoAccel) continue
+                if (useKind === "magic" && effect.accelOnly) continue
+                if (effect.lentOnly && !isVirtualSource(source)) continue
+                if (effect.opponentOnly && usingPid === ownerPid) continue
+                if (handIgnoresBan(board, usingPid, true, ownerPid, card(source.cardId).type)) continue
+                if (!entryActive(board, ownerPid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source)) continue
+                noteCoverage(effect, "magicRestriction")
+                return true
+            }
         }
     }
     return false
@@ -568,6 +595,7 @@ export function findMagicFreeGrant(
             const isAllScope = isAllHandAndTegamoto || isAllHand
             // scope と colorFilter の両方を持つ発生源（BS09-X39 アンブロシウス＝「黄のマジックすべて」）は、手札・手元の両方で色を見る
             if (isAllScope && effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
+            if (effect.typeTag !== undefined && !(cardData.typeTags ?? []).includes(effect.typeTag)) continue
             if (requireTegamotoScope) {
                 if (!isAllHandAndTegamoto) continue
             } else if (!isAllScope) {
@@ -1057,7 +1085,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
                 if (!cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             }
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
-            if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
+            if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter, zone === "hand" ? "hand" : "other")) continue
             if (effect.fromHandOnly && zone !== "hand") continue
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             if (effect.nameContains !== undefined && !zoneCardNameContains(board, cardData, effect.nameContains)) continue
@@ -1195,7 +1223,7 @@ export function costSetOverride(
     // トラッシュのマジック使用は fromHand:true＋origin:"trash" で来るので、出どころが手札のときだけ
     if (zone === "hand") {
         for (const r of timedPlayerRules(board, pid)) {
-            if (r.type === "handCostSetForPid" && (r.color === undefined || cardData.colors.includes(r.color)) && (r.cardType === undefined || cardIsType(board, pid, cardData, r.cardType)) && (result === undefined || r.value < result)) result = r.value
+            if (r.type === "handCostSetForPid" && (r.color === undefined || cardHasColor(cardData, r.color, "hand")) && (r.cardType === undefined || cardIsType(board, pid, cardData, r.cardType)) && (result === undefined || r.value < result)) result = r.value
             if (r.type === "summonCostSetOnceForPid" && cardData.type === r.cardType && zoneCardNameContains(board, cardData, r.nameContains)) {
                 const value = board.players[pid].life
                 if (result === undefined || value < result) result = value
@@ -1218,7 +1246,7 @@ export function costSetOverride(
                 if (!cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             }
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
-            if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
+            if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter, fromHand ? "hand" : "other")) continue
             if (effect.fromHandOnly && !fromHand) continue
             // F2（BS30-005-1）：zones の絞り。出どころ（手札／デッキ／トラッシュ／それ以外）と照らす。
             // 手札／トラッシュの分は zoneCardCostAs が読んで最後に合流させるので、ここでは
@@ -1395,7 +1423,7 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
             if (effect.kind !== "trashSymbolReduction" || effect.scope !== "ownHand") continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             if (effect.cardType !== undefined && !cardIsType(board, pid, cardData, effect.cardType)) continue
-            if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
+            if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor, "hand")) continue
             noteCoverage(effect, "trashSymbolReduction")
             return true
         }

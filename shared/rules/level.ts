@@ -516,8 +516,20 @@ export function instAllCosts(inst: CardInstance): number[] {
 // カード（手札・デッキ・トラッシュ＝インスタンスが無い経路）の色判定。
 // **色の一致判定は必ずこの述語か instHasColor を通すこと**（`card.color === c` を直接書かない）。
 // BS05 で多色カードが入ると CardData の色が配列になるため、直接比較は静かに壊れる（MULTICOLOR.md 参照）
-export function cardHasColor(cardData: CardData, color: Color): boolean {
-    return cardData.colors.includes(color)
+// zone:"hand" を渡すと、手札で無色として扱うカード（handSelfColorless）を無色で見る
+export function cardHasColor(cardData: CardData, color: Color, zone?: "hand" | "other"): boolean {
+    return cardColorsInZone(cardData, zone).includes(color)
+}
+
+export function cardColorsInZone(cardData: CardData, zone?: "hand" | "other"): Color[] {
+    if (zone === "hand") {
+        const eff = cardData.effects.find((e) => e.kind === "handSelfColorless")
+        if (eff) {
+            noteCoverage(eff, "handSelfColorless")
+            return []
+        }
+    }
+    return cardData.colors
 }
 
 // 召喚するカードが pick（種別・系統・コスト・色・名前・チーム等）に合うか（カード静的な判定）。
@@ -526,9 +538,10 @@ export function cardHasColor(cardData: CardData, color: Color): boolean {
 // import の循環は増えない（#937 論点1）
 export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board, pid?: PlayerId): boolean {
     if (pick.cardType !== undefined && !([] as string[]).concat(pick.cardType).includes(c.type)) return false
-    if (pick.family !== undefined) {
+    if (pick.family !== undefined || pick.familyExclude !== undefined) {
         const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : (c.family ?? [])
-        if (!([] as string[]).concat(pick.family as string | string[]).some((f) => fams.includes(f))) return false
+        if (pick.family !== undefined && !([] as string[]).concat(pick.family).some((f) => fams.includes(f))) return false
+        if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
     }
     if (pick.cost !== undefined && !matchesCostFilter(c.cost, typeof pick.cost === "number" ? { min: pick.cost, max: pick.cost } : pick.cost)) return false
     if (pick.color !== undefined && !([] as Color[]).concat(pick.color).some((col) => cardHasColor(c, col))) return false

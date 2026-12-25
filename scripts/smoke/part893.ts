@@ -3,7 +3,7 @@
 // 同時召喚（1体ずつ Lv を聞き、全員分が決まってから一括で払う）／ネクサスの一括配置（1枚ずつ聞く）／ボイドの通行料つき
 import { assert, handleAction as act, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { applySpiritMillFreeSummon } from "../../server/src/logic/revive"
+import { applySpiritMillFreeSummon } from "../../server/src/logic/millFreeSummon"
 
 const BELD = "BS09-X36" // 魔界七将ベルドゴール（紫・コスト3・Lv1=1コア/Lv2=3コア）
 const ROKU = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）

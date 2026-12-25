@@ -6,6 +6,7 @@ import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shar
 import { markNexusBounce } from "../returnMoveOrder"
 import { bounceDenial } from "../bounceGate"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
+import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { ifCondMet } from "../ifCond"
@@ -49,7 +50,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
-import { effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
+import { attackStepSkippedFor, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, newRecordScope, recordMoved, recordTargets } from "../record"
@@ -1180,7 +1181,7 @@ const forceEndMainStepHandler: ActionHandler<"forceEndMainStep"> = (ctx, action)
     } else {
         log(state, `${sourceName}：${state.players[state.turnPlayer].name}のメインステップを終了させた。`)
     }
-    if (nextStep(state) === "attack") toAttackPhase(state)
+    if (nextStep(state) === "attack" && !attackStepSkippedFor(state, state.turnPlayer)) toAttackPhase(state)
     else endTurn(state)
 }
 
@@ -1738,7 +1739,7 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
         if (!entry) return
         announceBurstMagicEffect(state, owner, action.cardId, entry.timing as "main" | "flash")
         // 経路は "burst"（バースト発動時の無償発揮。BS29-078 の if が ctx.usedVia で読む）
-        resolveAction(state, owner, null, entry.action, undefined, action.colorless ? [] : magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId, undefined, undefined, undefined, "burst")
+        resolveAction(state, owner, null, withMagicSlot(entry.action, entry.timing), undefined, action.colorless ? [] : magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId, undefined, undefined, undefined, "burst")
     }
     if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) {
         resolveFree(magicEntry("main"))
@@ -1751,7 +1752,7 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
     if (action.payTiming === undefined || action.payCost === undefined) return
     const entry = magicEntry(action.payTiming)
     if (entry) {
-        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action, {
+        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, withMagicSlot(entry.action, entry.timing), {
             drawnSeed: action.drawn,
             usedVia: "burst",
             ...(action.colorless ? { colorless: true as const } : {}),
@@ -1799,6 +1800,31 @@ const handlers = {
         if (!inst || !isTrashWaiting(inst)) return
         stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested)
         log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+    },
+    reviveAllDestroyedByHandSummonInternal: (ctx, action) => {
+        const targets = ctx.state.players[ctx.owner].field.spirits.filter((s) => s.waiting?.kind === "destroy")
+        if (targets.length === 0) return
+        if (action.optional && ctx.state.interactiveTargets && ctx.chosenOption === undefined) {
+            suspend(ctx.state, {
+                pid: ctx.owner,
+                kind: "option",
+                prompt: `${action.sourceName}：破壊された自分のスピリットすべてを${action.rested ? "疲労" : "回復"}状態でフィールドに残しますか？`,
+                candidates: [],
+                options: ["フィールドに残す", "残さない"],
+                optional: false,
+                action,
+                selfInstanceId: null,
+            })
+            return
+        }
+        if (action.optional && ctx.chosenOption !== undefined && ctx.chosenOption !== "フィールドに残す") {
+            log(ctx.state, `${action.sourceName}：破壊された自分のスピリットをフィールドに残さなかった。`)
+            return
+        }
+        for (const inst of targets) {
+            stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested)
+            log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+        }
     },
     suppressOpponentBurst: suppressOpponentBurstHandler,
     forceEndMainStep: forceEndMainStepHandler,

@@ -712,7 +712,7 @@ const FILTER_FIELD_NAMES = new Set([
     // count（EffectCounter／AuraCounter）の絞り込み軸
     "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits", "ownDistinctNameSpirits",
     // そのほかの絞り込み欄
-    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "returnOpponentOne", "exhaustOwnOne",
+    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustAnyOne", "returnOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
     // reviveOnDestroy の when の絞り込み（値は ResolvedTargetFilter。F14）
     "killerFilter",
@@ -856,6 +856,8 @@ function checkFilterAxes(
                 !((typeof cost["set"] === "number" && cost["add"] === undefined) ||
                     (typeof cost["add"] === "number" && cost["set"] === undefined)) ||
                 !["self", "ownAll"].includes(String(costAs["target"])) ||
+                // targetFilter は ownAll だけに必須（制限なしも {}）。self には書かない
+                (costAs["target"] === "ownAll") !== (typeof costAs["targetFilter"] === "object" && costAs["targetFilter"] !== null) ||
                 typeof costAs["kourinCardFilter"] !== "object" || costAs["kourinCardFilter"] === null ||
                 !(phaseTurn === null || (typeof phaseTurn === "object" && phaseTurn !== null &&
                     typeof phaseTurn["phase"] === "string" &&
@@ -901,6 +903,7 @@ function checkFilterAxes(
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
                         !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
                         (dest["to"] === "deckBottom" && dest["order"] !== "choose") ||
+                        (dest["to"] === "summonFree" && (typeof dest["exhausted"] !== "boolean" || typeof dest["skipOnSummon"] !== "boolean")) ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
                 } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
@@ -998,6 +1001,9 @@ function checkTargetFilters(
         if (typeof a.type !== "string") continue
         const entry = a as Record<string, unknown>
 
+        if (a.type === "destroy" && entry["side"] === "both" && entry["nexus"] !== "only") {
+            add(cardId, 'destroy の side:"both" はネクサス専用（スピリットは相手側しか破壊されない。BS34-X06 で発生）。お互いのスピリットは anySide:true で書く')
+        }
         if (FILTER_ACTIONS.has(a.type)) {
             for (const f of LEGACY_FILTER_FIELDS) {
                 // nexus:"only" の levelFilter は表示レベルで判定する別軸（filter.level とは別）
@@ -1647,6 +1653,11 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 if (groupForms.length > 1) {
                     add(c.cardId, `${where} は ${groupForms.join(" + ")} を併用できない（同時破壊の扱いは1形だけ）`)
                 }
+                // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
+                if ("reviveGroupAll" in obj) {
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne")
+                    if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
+                }
                 if ("returnOnly" in obj && !("alsoOnReturn" in obj)) {
                     add(c.cardId, `${where} の returnOnly は alsoOnReturn と併用しないと読まれない（死に軸）`)
                 }
@@ -1672,6 +1683,9 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     if (!("then" in obj)) {
                         add(c.cardId, `${where} の thenOnlyOnVanishByOpponent は then と併用しないと読まれない（死に軸）`)
                     }
+                }
+                if ("thenOnlyIfSourceOnField" in obj && !("then" in obj)) {
+                    add(c.cardId, `${where} の thenOnlyIfSourceOnField は then と併用しないと読まれない（死に軸）`)
                 }
                 // when の軸
                 const when = (obj.when ?? {}) as Record<string, unknown>
@@ -2065,7 +2079,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         if (Array.isArray(c.colors) && (c.reduction ?? []).length > 0 && id !== "SD42-CP09") {
             // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える。
             // SD42-CP09（仮面ライダーW ジョーカージョーカー）は公式印刷が紫で軽減が赤2緑2（自色なし）
-            if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col))) {
+            // 仮面ライダーW（CB04-012 ほか）は、色が赤/白でも軽減とシンボルが緑（印刷を確認済み）。シンボルの色と合っていれば取り込みミスではない
+            if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col) || (c.symbol as string[] | undefined)?.includes(col))) {
                 add(id, `reduction に自色が1つも含まれない（colors=${c.colors.join("/")} / reduction=${(c.reduction ?? []).join("/")}）`)
             }
         }
@@ -2235,7 +2250,10 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponentEffectOnly は書けない（cause の "opponentEffect" を使う）: ${String(e.id)}`)
                 }
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.phaseTurn !== undefined || e.condition !== undefined)) {
+            if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
+                add(id, `freeSummonFromHand event:"ownFieldMagicPlaced" の typeTag / zones / uniqueByName:true が未指定: ${String(e.id)}`)
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {

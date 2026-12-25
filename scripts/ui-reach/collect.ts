@@ -144,6 +144,8 @@ function answersOf(s: GameState, pc: PendingChoice): { answers: ReachAnswer[]; a
                 where: whereOfInstance(s, pc.pid, id),
             })
         }
+        // 盤面の候補と並べて出す、相手の手札（裏向き）・手元の候補（BS43-X04）
+        if (pc.keepZonePick) for (const opt of pc.options ?? []) tries.push({ press: "option", label: opt, payload: { option: opt }, where: "選択肢" })
     } else if (pc.kind === "option") {
         for (const opt of pc.options ?? []) {
             tries.push({ press: "option", label: opt, payload: { option: opt }, where: "選択肢" })

@@ -1,7 +1,8 @@
 // 召喚の余分（転召の祭壇など）の支払い待ちから、払い済みとして無償召喚を再開する内部専用アクション
 import type { ActionHandler, ActionRegistry } from "./types"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../summon"
-import { applyFushiSummon, applySpiritMillFreeSummon } from "../revive"
+import { applyFushiSummon } from "../revive"
+import { applySpiritMillFreeSummon } from "../millFreeSummon"
 import { summonSurcharge } from "../../../../shared/cost"
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { millForSummonCost } from "../summonMillCost"
@@ -59,12 +60,14 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.takeover !== undefined ? { takeover: action.takeover } : {}),
         ...(action.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: action.thenTargetInstanceId } : {}),
         ...(action.millDeckCount !== undefined ? { millDeckCount: action.millDeckCount } : {}),
+        ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto") {
         const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : summonFreeFromTegamotoIndex
         summonFromZone(state, owner, sourceName, action.index, action.skipTensho, {
             ...opts,
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(action.sourceCardId !== undefined ? { sourceCardId: action.sourceCardId } : {}) } : {}),
             ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),
         })
     } else {
