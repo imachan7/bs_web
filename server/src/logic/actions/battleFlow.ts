@@ -8,13 +8,13 @@ import { targetableSpirits, targetableNexuses } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { queueWhenSummoned, whenSummonedApplies } from "../whenSummoned"
 import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
-import { resolveSummonRepeatPaid } from "./summonRepeat"
+import { summonBatchPaidInternalHandler } from "./summonResume"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireOwnSpiritReducedLife } from "../handFreeSummon"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
-import { SUMMON_ZONE_LABEL, finishSummonSequence, flushSummonBatch, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
+import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { summonBurstCardFreeHandler } from "./control"
@@ -471,12 +471,12 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                 state,
                 `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "トラッシュ"}から${getCard(cardId).name}をコストを支払わずに配置した。`,
             )
-            fireNexusDeployed(state, owner, inst)
+            fireNexusDeployed(state, owner, inst, [])
             return false
         }
         if (action.fireInstanceId !== undefined) {
             const inst = findNexus(player, action.fireInstanceId)
-            if (inst) fireNexusDeployed(state, owner, inst, action.fireFromHand === true)
+            if (inst) fireNexusDeployed(state, owner, inst, action.placedTogether ?? [], action.fireFromHand === true)
             return
         }
         if (action.from === "burst") {
@@ -502,7 +502,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             placeNexusOnField(player, inst)
             if (soul) placeSoulCoreOnSummoned(player, inst)
             log(state, `${player.name}はバーストとして${card.name}を配置した。`)
-            fireNexusDeployed(state, owner, inst)
+            fireNexusDeployed(state, owner, inst, [])
             return
         }
         if (action.count !== undefined || action.countCounter !== undefined) {
@@ -568,15 +568,16 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                     log(state, `${player.name}は${sourceName}の効果で、${e.zone === "hand" ? "手札" : "トラッシュ"}から${getCard(e.cardId).name}をコストを支払わずに配置した。`)
                     return { inst, fromHand: e.zone === "hand" }
                 })
+                const placedTogether = placed.map(({ inst }) => inst.instanceId)
                 // 全部が場に出た後、選んだ順に配置時効果を発揮する。選択待ちで止まっても残りは積む
                 resolveInOrder(state, placed, {
                     skip: ({ inst }) => !findNexus(player, inst.instanceId),
-                    resolve: ({ inst, fromHand }) => fireNexusDeployed(state, owner, inst, fromHand),
+                    resolve: ({ inst, fromHand }) => fireNexusDeployed(state, owner, inst, placedTogether, fromHand),
                     frame: ({ inst, fromHand }) => ({
                         kind: "action" as const,
                         selfInstanceId: self ? self.instanceId : null,
                         actorPid: owner,
-                        action: { type: "deployNexus" as const, from: "hand" as const, fireInstanceId: inst.instanceId, ...(fromHand ? { fireFromHand: true as const } : {}) },
+                        action: { type: "deployNexus" as const, from: "hand" as const, fireInstanceId: inst.instanceId, placedTogether, ...(fromHand ? { fireFromHand: true as const } : {}) },
                         ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
                     }),
                 })
@@ -1403,40 +1404,6 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         return
 }
 
-const summonBatchPaidInternalHandler: ActionHandler<"summonBatchPaidInternal"> = (ctx, action) => {
-    const { state, owner } = ctx
-    const matchesCardId = (candidateId: string): boolean => {
-        const candidate = getCard(candidateId)
-        if (candidate.type !== "spirit") return false
-        if (action.familyFilter !== undefined && !cardHasFamily(state, owner, candidate, action.familyFilter)) return false
-        const cf = action.costFilter
-        if (!matchesCostFilter(zoneCardCostAs(state, owner, candidate, "hand") ?? candidate.cost, typeof cf === "number" ? { in: [cf] } : cf)) return false
-        return summonDenial(state, { pid: owner, cardId: candidateId, from: "hand", cause: "effect", paid: true }) === null
-    }
-    resolveSummonRepeatPaid(ctx, action, matchesCardId)
-}
-
-// 【転召】の対象選択で中断した召喚の続き（cards.jsonには書かない内部専用）。
-// GameEngine が pendingChoice.queue へ積み、選択の解決後にここで召喚時効果以降へ合流する
-const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => {
-    const { state, owner, self } = ctx
-    if (!self) return
-    // triggerOnly：召喚時と「召喚されたとき」の列が止まったあと、召喚時だけを再開する
-    if (action.tail) finishSummonSequence(state, owner, self, action.tail)
-    else if (action.triggerOnly) {
-        if (self.waiting !== undefined) return
-        fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true, false, action.takeover)
-    } else {
-        // 「手札から召喚したとき」（fromHandOnly）の判定は、確認で止まった後も引き継ぐ
-        if (action.fromHand === true) state.summoningFromHand = true
-        fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true, action.takeover)
-    }
-}
-
-const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {
-    flushSummonBatch(ctx.state, ctx.owner)
-}
-
 // 器：指定アタック（canDirectAttack）を借りて発揮したとき、アタック中に相手のスピリット1体を指定先として立てる
 // （BS13-049イリテバンが BS20-058 等の指定を借りた場合）。指定の確定は今と同じくフラッシュ①を閉じる時（settleDirectedAttack）
 // 対話では任意（選ばない＝指定しない）。「〜できる」は確認式なので、候補が1体でも自動では決めない
@@ -1992,9 +1959,6 @@ const handlers = {
     lifeCoresBySymbolDiff: lifeCoresBySymbolDiffHandler,
     negateContinuousMagicByName: negateContinuousMagicByNameHandler,
     summon: (ctx, action) => (action.from === "hand" ? summonFromHandFreeHandler(ctx, action) : summonBurstCardFreeHandler(ctx, action)),
-    summonBatchPaidInternal: summonBatchPaidInternalHandler,
-    summonSequence: summonSequenceHandler,
-    summonBatchFlush: summonBatchFlushHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

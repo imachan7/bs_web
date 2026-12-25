@@ -1523,7 +1523,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeSymbolAddFromOwn(ctx, action)
         return
     }
-    if (!action.content.some((c) => c.type === "bp") && action.content.some((c) => c.type === "symbolAdd" || c.type === "symbolSet" || c.type === "cost" || c.type === "symbolLoss")) {
+    if (action.target !== "lastTargets" && !action.content.some((c) => c.type === "bp") && action.content.some((c) => c.type === "symbolAdd" || c.type === "symbolSet" || c.type === "cost" || c.type === "symbolLoss")) {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         if (action.all && action.content.some((c) => c.type === "symbolLoss")) placeSymbolLossRule(ctx, action, filter)

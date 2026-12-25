@@ -44,6 +44,7 @@ import { summonDenial } from "../summonGate"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance, swapLifeSoulCoreWithSelfCoreAllowed } from "./soulCoreEffects"
 import { fuuinDenial } from "../keywords/fuuinGate"
+import { withSkillActivated } from "../grandwalker/skill"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
@@ -133,6 +134,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
+    "grandwalkerCores", "chooseActionMode",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -318,6 +320,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     soulDriveActivated: () => true,
     // fuuinActivated：封印の発揮を伝える内部専用（moveSoulCore ハンドラが移動・消滅の後ろに積む）
     fuuinActivated: () => true,
+    // grandwalkerSkillActivated：【神技】の発揮を伝える内部専用（pay が then の後ろに積む）
+    grandwalkerSkillActivated: () => true,
     // applyAttackLifeDamageInternal：アタックによるライフ減少の[ソウルコア]選択の再開専用（battleResolve.ts）
     applyAttackLifeDamageInternal: () => true,
     // applyAttackLifeDamageGuardInternal：アタックによるライフ減少の置換ガード選択の再開専用（battleResolve.ts）
@@ -1763,6 +1767,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (cost.type === "moveSoulCore" && cost.to === "removed" && self !== null) {
         then = { type: "sequence", actions: [then, { type: "settleDerived" }, { type: "soulDriveActivated", source: structuredClone(self) }] }
     }
+    then = withSkillActivated(cost, then, self)
     if (action.tax && state.burstTaxUnpaid) state.burstTaxUnpaid--
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）
     if (action.oncePerTurn === true && self && payOnceKey !== undefined) markOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")

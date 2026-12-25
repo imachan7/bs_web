@@ -27,7 +27,9 @@ import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
-import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, fireNexusDeployed, queueHandReduced, resolveCollected } from "./fieldEventTriggers"
+import { collectOracle, oracleArrivalItems } from "./grandwalker/oracle"
+import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { opponentBattlerSummonedOrKourinedHandItems, opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, opponentEffectSpiritSummonedHandMagicItems, ownBraveSummonedHandKourinItems, ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../shared/cost"
 import { askSummonMillCount } from "./summonMillCost"
@@ -244,17 +246,52 @@ export function startSummonBatch(state: GameState): void {
     if (state.summonBatch === undefined) state.summonBatch = []
 }
 
-// 全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する
+// まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
+export function deployWithSummonBatch(state: GameState, inst: CardInstance): boolean {
+    if (state.summonBatch === undefined || nexusKindRules(inst.cardId).zone !== "grandwalkers") return false
+    state.summonBatch.push({ instanceId: inst.instanceId, only: "deploy" })
+    return true
+}
+
+// 召喚の誘発を起こさない召喚（noSummonEffects・tensho:"asIfDone"）でも、《神託》は召喚時効果ではないので発揮する
+export function fireOracleOnSummon(state: GameState, pid: PlayerId, inst: CardInstance): void {
+    if (state.winner) return
+    if (state.summonBatch !== undefined) {
+        state.summonBatch.push({ instanceId: inst.instanceId, only: "oracle" })
+        return
+    }
+    resolveCollected(state, collectOracle(state, oracleArrivalItems(state, pid, [inst], "summonOrKourin", [])))
+}
+
+// 全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する。
+// 2体以上なら《神託》はここで1回だけ集め、各体の手順には集めさせない（Q627）
 export function flushSummonBatch(state: GameState, pid: PlayerId): void {
     const entries = state.summonBatch
     delete state.summonBatch
     if (!entries || entries.length === 0) return
+    const player = state.players[pid]
+    const together = entries.length >= 2 || entries[0]!.only === "oracle"
+    const deployed = entries.filter((e) => e.only === "deploy").map((e) => e.instanceId)
+    const oracleItems = (): CollectedTrigger[] => {
+        if (!together) return []
+        const summoned = entries
+            .filter((e) => e.only !== "deploy" && isOnFieldAnyZone(player, e.instanceId))
+            .flatMap((e) => findInstanceAnywhere(state, e.instanceId) ?? [])
+        return collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed))
+    }
+    const fireOne = (entry: (typeof entries)[number]): void => {
+        const inst = findInstanceAnywhere(state, entry.instanceId)
+        if (!inst) return
+        if (entry.only === "deploy") fireNexusDeployed(state, pid, inst, deployed)
+        else fireSummonSequence(state, pid, inst, false, undefined, undefined, undefined, undefined, entry.paidOriginalCost, undefined, undefined, undefined, together)
+    }
+    const present = (entry: (typeof entries)[number]): boolean => isOnFieldAnyZone(player, entry.instanceId) || (entry.only === "deploy" && player.field.grandwalkers.some((gw) => gw.instanceId === entry.instanceId))
     // 効果の中では順番を聞かず、各体の誘発をそのまま効果の出口の1本の列へ積む
-    if (heldEffectId(state) !== undefined) {
-        for (const entry of entries) {
-            const inst = findInstanceAnywhere(state, entry.instanceId)
-            if (inst && isOnFieldAnyZone(state.players[pid], entry.instanceId)) fireSummonSequence(state, pid, inst, false, undefined, undefined, undefined, undefined, entry.paidOriginalCost)
-        }
+    const holdId = heldEffectId(state)
+    if (holdId !== undefined) {
+        const oracle = oracleItems()
+        for (const entry of entries) if (entry.only !== "oracle" && present(entry)) fireOne(entry)
+        holdDerived(state, holdId, oracle)
         return
     }
     // 同時召喚の完了時（召喚時効果を集める・順番を聞く前）にルール処理を通す（Q29669・2026-12-14 ユーザー確認）
@@ -265,16 +302,25 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
         pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "summonBatchFlush" } }])
         return
     }
-    const cardIdOf = (entry: { instanceId: string }): string => findInstanceAnywhere(state, entry.instanceId)?.cardId ?? entry.instanceId
-    resolveInOrder(state, entries, {
-        skip: (entry) => !isOnFieldAnyZone(state.players[pid], entry.instanceId),
-        resolve: (entry) => {
-            const inst = findInstanceAnywhere(state, entry.instanceId)
-            if (inst) fireSummonSequence(state, pid, inst, false, undefined, undefined, undefined, undefined, entry.paidOriginalCost)
-        },
-        frame: (entry) => ({ kind: "action", selfInstanceId: entry.instanceId, actorPid: pid, action: { type: "summonSequence", ...(entry.paidOriginalCost ? { paidOriginalCost: true as const } : {}) } }),
-        askOrder: { pid: state.turnPlayer, label: (entry) => getCard(cardIdOf(entry)).name, key: cardIdOf },
+    const sequences = entries.filter((entry) => entry.only !== "oracle").map((entry): CollectedTrigger => {
+        const cardId = findInstanceAnywhere(state, entry.instanceId)?.cardId
+        return {
+            key: cardId ?? entry.instanceId,
+            label: cardId === undefined ? "" : getCard(cardId).name, // 場を離れた個体は skip で飛ばすので表示されない
+            skip: () => !present(entry),
+            run: () => fireOne(entry),
+            frame: {
+                kind: "action",
+                selfInstanceId: entry.instanceId,
+                actorPid: pid,
+                action:
+                    entry.only === "deploy"
+                        ? { type: "deployNexus", from: "hand", fireInstanceId: entry.instanceId, placedTogether: deployed }
+                        : { type: "summonSequence", ...(entry.paidOriginalCost ? { paidOriginalCost: true as const } : {}), ...(together ? { oracleHandled: true as const } : {}) },
+            },
+        }
     })
+    resolveCollected(state, [...sequences, ...oracleItems()])
 }
 
 // このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
@@ -293,7 +339,7 @@ function summonedByEffect(inst: CardInstance): boolean {
     return !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")
 }
 
-export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean, exhaust?: SummonExhaustAnswer, oppFreeSummonChecked?: boolean, takeover?: SummonEffectRef): void {
+export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean, exhaust?: SummonExhaustAnswer, oppFreeSummonChecked?: boolean, takeover?: SummonEffectRef, oracleHandled?: boolean): void {
     if (state.winner) return
     if (summonedByEffect(inst) && inst.summonedByEffectActor === undefined) inst.summonedByEffectActor = state.currentEffectSource?.pid ?? pid
     if (state.summonBatch) {
@@ -313,6 +359,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                     actorPid: pid,
                     action: {
                         type: "summonSequence",
+                        ...(oracleHandled === true ? { oracleHandled: true as const } : {}),
                         ...(takeover !== undefined ? { takeover } : {}),
                         ...(byFushi ? { byFushi: true as const } : {}),
                         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
@@ -331,6 +378,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 疲労状態で召喚するかを聞き、選んだら「そうしたとき」を解決する（召喚時効果を集める前。【神速】の追加 action と同じ段）
     const sequence = (answer: SummonExhaustAnswer): Extract<EffectAction, { type: "summonSequence" }> => ({
         type: "summonSequence",
+        ...(oracleHandled === true ? { oracleHandled: true as const } : {}),
         ...(takeover !== undefined ? { takeover } : {}),
         ...(byFushi ? { byFushi: true as const } : {}),
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
@@ -350,7 +398,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                 noteCoverage(sokuEntry, "keyword")
                 resolveAction(state, pid, inst, sokuEntry.action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
                 if (state.pendingChoice) {
-                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(takeover !== undefined ? { takeover } : {}), exhaust: "settled" as const, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
+                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(oracleHandled === true ? { oracleHandled: true as const } : {}), ...(takeover !== undefined ? { takeover } : {}), exhaust: "settled" as const, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
                     return
                 }
             }
@@ -364,7 +412,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                 noteCoverage(flashEntry, "flashSummonFromHand")
                 resolveAction(state, pid, inst, flashEntry.then, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
                 if (state.pendingChoice) {
-                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(takeover !== undefined ? { takeover } : {}), exhaust: "settled" as const, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
+                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(oracleHandled === true ? { oracleHandled: true as const } : {}), ...(takeover !== undefined ? { takeover } : {}), exhaust: "settled" as const, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
                     return
                 }
             }
@@ -405,6 +453,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                         actorPid: pid,
                         action: {
                             type: "summonSequence",
+                            ...(oracleHandled === true ? { oracleHandled: true as const } : {}),
                             ...(takeover !== undefined ? { takeover } : {}),
                             exhaust: "settled" as const,
                             oppFreeSummonChecked: true as const,
@@ -432,6 +481,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}),
         includeGrantedInItems: holdId !== undefined,
+        ...(oracleHandled === true ? { oracleHandled: true as const } : {}),
         ...(takeover !== undefined ? { takeover } : {}),
     })
     if (collected === null) return
@@ -472,7 +522,7 @@ export function collectSummonTriggerItems(
     pid: PlayerId,
     inst: CardInstance,
     items: CollectedTrigger[],
-    opts?: { byFushi?: boolean; paidWithSoulCore?: boolean; paidOriginalCost?: boolean; includeGrantedInItems?: boolean; takeover?: SummonEffectRef },
+    opts?: { byFushi?: boolean; paidWithSoulCore?: boolean; paidOriginalCost?: boolean; includeGrantedInItems?: boolean; takeover?: SummonEffectRef; oracleHandled?: true },
 ): { checks: EventBurstCheck[]; summoningPaid: boolean } | null {
     const byFushi = opts?.byFushi === true
     const paidWithSoulCore = opts?.paidWithSoulCore
@@ -622,6 +672,9 @@ export function collectSummonTriggerItems(
                 ...(summonedByEffectId !== undefined ? { summonedByEffectId } : {}),
             },
         })
+    }
+    if (!state.winner && opts?.oracleHandled !== true && isOnFieldAnyZone(player, inst.instanceId)) {
+        items.push(...collectOracle(state, oracleArrivalItems(state, pid, [inst], "summonOrKourin", [])))
     }
     return { checks, summoningPaid }
 }

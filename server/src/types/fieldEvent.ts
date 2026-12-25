@@ -103,6 +103,8 @@ export const FIELD_EVENTS = [
     "ownKourinStacking", // 自分が《煌臨》でカードを重ねるとき（対象・条件確認の後、[ソウルコア]を置く前。Q1086・Q1058・Q6411）。《煌臨》した側のフィールドへだけ発火し、**self には重ね先が渡る**。重ねるカードは eventInfo.kourinCardId で渡し、stackedPick で色・系統・コストを絞る（BS40-018-2・030-2・061-2。#1914）
     "ownKourinStacked", // 自分が《煌臨》したとき（重ねた後。『煌臨時』と同じ列でターンプレイヤーが順番を決める。Q1115・Q1067）。発火先・self・eventInfo は ownKourinStacking と同じ。維持コア不足で消滅するときは『煌臨時』と同じく発揮しない（KOURIN.md §1。ターンの記録だけ残る）
     "ownSoutenCombined", // 自分のブレイヴが【装填】で合体したとき（souten.ts の applySoutenCombine から発火し、解決が終わってから『煌臨時』へ進む。F30-10）。主体 self は合体したスピリット、合体したブレイヴの個体は eventInfo.soutenBraveInstanceId で渡す
+    "anyGrandwalkerSkill", // 自分か相手が【神技】を発揮し、派生効果まで解決し終えた後。**self には発揮した創界神ネクサスが渡る**（支払いで Lv が下がった後の個体）。「相手の」は subjectSide で絞り、selfMode:"source" を付ける（付けないと、発揮した側の効果として解決する。anySpiritAttacked と同じ）。発火は grandwalker/skill.ts
+    "ownOraclePlaced", // 自分の創界神ネクサスを配置したときの《神託》で、デッキの上からトラッシュにカードを置いた後。**self にはその創界神ネクサスが渡る**。置いた札は eventInfo.oraclePlacedCardIds（placedPick で絞る）。デッキの破棄ではないので ownDeckMilled は出ない（Q614）
     "beforeKeywordPay", // キーワード付き pay 効果のコスト実行直前に割り込む（相手陣営の発生源も拾う。self は発揮したスピリット。FC2-1b。CB02-057-4 Q12996・Q12997）
 ] as const
 export type FieldEvent = (typeof FIELD_EVENTS)[number]
@@ -121,6 +123,7 @@ export const BURST_EVENTS = [
     "anySpiritAttacked", // 【相手のスピリット/アルティメットのアタック後】（subjectSide で絞る）
     "opponentHandAdded", // 【相手の効果によって相手の手札が増えた後】
     "anyFuuin", // 【自分か相手の《封印》後】封印した側がどちらでも発動できる（PX16-01〜06）
+    "anyGrandwalkerSkill", // 【相手の【神技】発揮後】（subjectSide で絞る）
 ] as const
 export type BurstEvent = (typeof BURST_EVENTS)[number]
 
@@ -134,7 +137,7 @@ export type BurstEvent = (typeof BURST_EVENTS)[number]
 // alsoOnVanishByOpponent は byOpponentEffectOnly との併用も要る（validate 側で見る）
 export const BURST_EVENT_AXES: Record<string, readonly BurstEvent[]> = {
     summonSourceTypes: ["opponentSummonEffectResolved"],
-    subjectSide: ["ownSpiritDestroyed", "anySpiritAttacked"],
+    subjectSide: ["ownSpiritDestroyed", "anySpiritAttacked", "anyGrandwalkerSkill"],
     subjectKinds: ["ownSpiritDestroyed", "anySpiritAttacked"],
     byOpponentEffectOnly: ["ownSpiritDestroyed", "opponentHandAdded", "opponentEffectSummoned"],
     alsoOnVanishByOpponent: ["ownSpiritDestroyed"],

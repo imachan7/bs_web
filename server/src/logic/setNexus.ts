@@ -61,7 +61,7 @@ export function doSetNexus(
     // 2026-08-28 発覚：以前はここで onSummon を発火しておらず、ネクサスの『配置時』効果が実戦で一度も発揮されなかった。
     // ownSpiritSummoned のフィールドイベントは field.spirits だけが対象でネクサスには意図的に効かないため、スピリットとは別の経路
     const presentedHand = soulTrashed ? presentSoulCoreTrashedHandCards(state, pid) : undefined
-    fireNexusDeployed(state, pid, nexusInst, true, soulTrashed)
+    fireNexusDeployed(state, pid, nexusInst, [], true, soulTrashed)
     if (soulTrashed && !state.winner) {
         if (state.pendingChoice) {
             pushResumeFrames(state, [

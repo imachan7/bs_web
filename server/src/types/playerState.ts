@@ -3,6 +3,9 @@ import { CardInstance } from "./cardInstance"
 import { Keyword } from "./keyword"
 import { PlayerId, SoulCoreLocation } from "../type"
 
+// 《神託》の設定
+export type OracleMode = "auto" | "ask"
+
 // プレイヤーの状態
 export interface PlayerState {
     id: PlayerId
@@ -82,6 +85,7 @@ export interface PlayerState {
     burstRevealedCardId?: string
     // バーストがデッキの下へ戻る待機中（cardId のみでインスタンスが無いため、CardInstance.waiting の代わりにここに置く）
     burstWaiting?: { kind: "return"; to: "deckBottom"; rank: number; sourceName?: string; event?: string; resolving?: true }
+    oracleMode: OracleMode // 召喚/煌臨での《神託》で、聞かずに置くか毎回聞くか（GRANDWALKER.md §11）。どの画面にも送らない
     burstSetThisTurn: boolean // このターンにセット済みか（ターン終了でリセット。setBurstFromHandはこの制限を受けない）
     // ソウルコア（26系）。公開情報（盤上で区別できる形で置かれるため両者に見える）。初期値はリザーブ
     soulCore: SoulCoreLocation | null

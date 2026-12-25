@@ -1,7 +1,9 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
 import type { CardInstance, NexusKind } from "../../server/src/type"
+import type { BoardPlayer } from "../board"
 import { card } from "../cardDb"
+import { normalCoresOn } from "./coreGate"
 
 export interface NexusKindRules {
     // 場の置き場。「ネクサス」を対象にする効果・【強襲】・コアの支払いは field.nexuses だけを見るので、
@@ -37,4 +39,14 @@ export function referencedNexuses<T = CardInstance>(player: NexusZones<T>): T[] 
 // 数えるときは referencedNexuses、対象を選ぶときは field.nexuses
 export function nexusInstances<T = CardInstance>(player: NexusZones<T>): T[] {
     return referencedNexuses(player)
+}
+
+// 【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08）はここで足す
+export function grandwalkerSkillCost(printed: number): number {
+    return printed
+}
+
+// [ソウルコア]はボイドに置けないので数えない（Q22727）
+export function canPayGrandwalkerSkill(player: BoardPlayer, self: CardInstance, printed: number): boolean {
+    return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && normalCoresOn(player, self) >= grandwalkerSkillCost(printed)
 }

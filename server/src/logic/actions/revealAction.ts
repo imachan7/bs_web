@@ -22,6 +22,7 @@ import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
+import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
 import { cardColorsInZone, cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
@@ -309,7 +310,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             placeNexusOnField(player, inst)
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}配置した。`)
-            fireNexusDeployed(state, owner, inst)
+            if (!deployWithSummonBatch(state, inst)) fireNexusDeployed(state, owner, inst, [])
             return
         }
         case "cast": {
@@ -513,6 +514,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     // 召喚自体は起きているので「ターンの最初の召喚」の数だけ進める（BS31-091-1）
                     countSummonThisTurn(state, owner, inst)
                     log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
+                    fireOracleOnSummon(state, owner, inst)
                     return
                 }
                 if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
@@ -521,12 +523,14 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.noSummonEffects) {
                 countSummonThisTurn(state, owner, inst)
                 log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
+                fireOracleOnSummon(state, owner, inst)
                 return
             }
             // asIfDone：【転召】を発揮したものとして扱うため resolveTensho は呼ばない。
             // 召喚時効果は fireSummonTrigger のみ（fieldEvent ownSpiritSummoned は起こさない。旧revealAndSummonKeywordの挙動を踏襲）
             if (action.tensho === "asIfDone") {
                 countSummonThisTurn(state, owner, inst)
+                fireOracleOnSummon(state, owner, inst)
                 if (!state.winner) fireSummonTrigger(state, owner, inst, false, undefined, false, undefined, action.asPaidOriginalCost)
                 return
             }
@@ -546,6 +550,7 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
     if (!self || state.winner) return
     if (action.noSummonEffects) {
         countSummonThisTurn(state, owner, self)
+        fireOracleOnSummon(state, owner, self)
         return
     }
     fireSummonSequence(state, owner, self, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)

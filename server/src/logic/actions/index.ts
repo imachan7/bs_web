@@ -13,6 +13,7 @@ import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import battleFlow from "./battleFlow"
+import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
@@ -65,6 +66,8 @@ import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
 import exDrive from "../keywords/exDrive"
 import fuuin from "../keywords/fuuin"
+import grandwalkerSkill from "../grandwalker/skill"
+import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
 import accelUse from "../keywords/accelUse"
@@ -97,6 +100,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...voidCoreEffectRepeat,
     ...lifeTollResume,
     ...battleFlow,
+    ...summonResume,
     ...consecutiveAttack,
     ...braveActions,
     ...burstActivate,
@@ -156,6 +160,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...soulDrive,
     ...exDrive,
     ...fuuin,
+    ...grandwalkerSkill,
+    ...oracle,
     ...keywordResolved,
     ...accel,
     ...accelUse,
