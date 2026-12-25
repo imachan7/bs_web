@@ -1,0 +1,175 @@
+[
+  {
+    "cardId": "BS46-006",
+    "name": "サンダー・Z・ウルフ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「皇獣」を持つ自分のスピリット/アルティメットが相手のスピリット/アルティメットを指定してアタックするとき、その効果は効果名に「装甲」を含む効果では防げない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローできる。\nそうしたとき、ターンに1回、このスピリットは回復する。",
+    "effects": []
+  },
+  {
+    "cardId": "BS46-007",
+    "name": "高速の壬獣皇ライガルド",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "界渡",
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「皇獣」を持つ自分のスピリット1体につき、このスピリットをBP+2000する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nこの効果は効果名に「装甲」を含む効果では防げない。\nLv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊できる。",
+    "effects": []
+  },
+  {
+    "cardId": "BS46-008",
+    "name": "サンダー・Z・クレイン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "界渡",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP7000以下の相手のスピリット/BP12000以下の相手のアルティメット1体を破壊することで、自分のトラッシュの[ソウルコア]以外のコア3個までをこのスピリットに置く。\nLv1･Lv2･Lv3『自分のターン』\n系統：「皇獣」を持つ自分のスピリットが破壊した相手のスピリット/アルティメットの効果は発揮されない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS46-011",
+    "name": "サンダー・Z・フォックス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットが破壊した相手のスピリット/アルティメットの効果は発揮されない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+5000する。",
+    "effects": []
+  }
+]

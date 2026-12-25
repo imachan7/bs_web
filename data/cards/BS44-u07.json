@@ -1,0 +1,267 @@
+[
+  {
+    "cardId": "BS44-002",
+    "name": "ウィンター・トライアングル・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス1つを破壊する。\nさらに、このスピリット以外の系統：「星竜」を持つ自分のスピリットがいるとき、BP5000以下の相手のスピリット2体を破壊する。\nLv2･Lv3\nこのスピリットが破壊した相手のスピリットの効果は発揮されない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-011",
+    "name": "クリスタル・ジークフリードラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「ジークフリード」を含む自分のスピリットが《煌臨》したとき、そのスピリットの下に煌臨元カードとして追加できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP15000以下の相手のスピリット1体を破壊する。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-020",
+    "name": "エジット・グラデュエーター",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "界渡",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットのLv1コストを0にする。\nLv1･Lv2･Lv3『お互いのエンドステップ』\nこのスピリットのコアが0個のとき、このスピリットを破壊する。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-028",
+    "name": "ストレチア・バンディクー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットが相手の効果でフィールドを離れるとき、相手のスピリット2体を疲労させる。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-032",
+    "name": "英雄獣 弓将パンダロ・クロス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "勇傑",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードが相手の効果で破棄されたとき、自分はデッキから3枚までドローできる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を疲労させる。\nLv2･Lv3『このスピリットのアタック時』\n相手のトラッシュにあるカード1枚をゲームから除外できる。\nそうしたとき、疲労状態の相手のスピリット1体を手札に戻す。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-089",
+    "name": "英雄獣の雄叫び",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、系統：「剣獣」を持つ自分のスピリットが相手によって消滅/破壊されたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nフラッシュ：\n疲労状態の相手のスピリット1体を手札に戻す。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-008",
+    "name": "噴火恐龍ステゴ・イラプト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "界渡",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト5(赤2神1)】\n(この効果は手札から使用できる)\nBP12000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\n《煌臨》と系統：「地竜」を持つ自分のスピリットがいるとき、手元に置かずに、そのスピリット1体の下に煌臨元カードとして追加できる。\nLv1･Lv2\n《煌臨》を持つ自分のスピリットがいる間、このスピリットに赤のシンボル1つを追加する。",
+    "effects": []
+  }
+]
