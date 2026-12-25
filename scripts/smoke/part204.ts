@@ -431,6 +431,7 @@ console.log("--- SD02-014 魔法監視塔：ネクサスを戻す／マジック
     const reserveBefore = s.players.p1.reserve
     assert(act(s, "p2", { type: "castMagic", handIndex: 0 }) === null, "相手がマジックを使用")
     assert(s.players.p1.deck[s.players.p1.deck.length - 1] === TOWER.cardId, "監視塔はデッキの下に戻る")
-    assert(s.players.p1.soulCore?.zone === "reserve", "[ソウルコア]はリザーブへ")
+    const soul = s.players.p1.soulCore as { zone: string } | null
+    assert(soul?.zone === "reserve", "[ソウルコア]はリザーブへ")
     assert(s.players.p1.reserve === reserveBefore + coresFor(TOWER, 2), "上のコアは全部リザーブへ（数は変わらない）")
 }
