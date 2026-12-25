@@ -64,6 +64,7 @@ import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
@@ -84,20 +85,28 @@ import type { Board } from "../../../../shared/board"
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
     if (action.side === "either") {
-        return state.players[owner].tegamoto.length + state.players[opponentOf(owner)].tegamoto.length >= action.count
+        const opp = opponentOf(owner)
+        const ownN = state.players[owner].tegamoto.filter((id) => !cardSelfImmuneInZone(state, owner, id, "tegamoto", owner)).length
+        const oppN = state.players[opp].tegamoto.filter((id) => !cardSelfImmuneInZone(state, opp, id, "tegamoto", owner)).length
+        return ownN + oppN >= action.count
     }
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {
         const p = state.players[pid]
         if (action.from === "burst") return p.burst !== null
-        if (action.from === "tegamoto") return p.tegamoto.length >= 1
+        if (action.from === "tegamoto") {
+            if (action.count === "all" && p.tegamoto.some((id) => cardSelfImmuneInZone(state, pid, id, "tegamoto", owner))) return false
+            const tegN = p.tegamoto.filter((id) => !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner)).length
+            return tegN >= (typeof action.count === "number" ? action.count : 1)
+        }
         // 相手の手札が効果を受けない状態なら手札は破棄できないので「ことで」が成立しない（BS30-083-1。#968）。
-        // 自分の手札（pid === owner）は自分の効果では防がない。手元は耐性の対象外なので handAndTegamoto は手元だけで判定する
+        // 自分の手札（pid === owner）は自分の効果では防がない。手元もカード自身耐性（S7）を見る
         const handImmune = pid !== owner && handImmuneFor(state, pid, srcType)
         if (action.from === "handAndTegamoto") {
             const handCount = handImmune ? 0 : p.hand.filter((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))).length
-            return handCount + p.tegamoto.length >= 1
+            const tegCount = p.tegamoto.filter((id) => !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner)).length
+            return handCount + tegCount >= 1
         }
         if (handImmune) return false
         if (action.downToOrLess !== undefined) {

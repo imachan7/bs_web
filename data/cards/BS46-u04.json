@@ -41,7 +41,106 @@
     "rarity": "M",
     "limited": false,
     "effect": "自分のトラッシュに系統：「皇獣」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手による自分のスピリット破壊後】\nシンボル2つ以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードがカード名に「Z」を含むスピリットカードか、マジックカードのとき、このスピリットは回復する。\nオープンしたカードは手札に加える。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-014-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "皇獣"
+        }
+      },
+      {
+        "id": "BS46-014-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "anyOf": [
+                  {
+                    "symbolCount": 0
+                  },
+                  {
+                    "symbolCount": 1
+                  },
+                  {
+                    "symbolCount": 2
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-014-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "anyOf": [
+                      {
+                        "cardType": "spirit",
+                        "nameIncludes": "Z"
+                      },
+                      {
+                        "cardType": "magic"
+                      }
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand"
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-027",
@@ -84,7 +183,108 @@
     "rarity": "R",
     "limited": false,
     "effect": "自分のトラッシュに系統：「呪鬼」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手による自分のスピリット破壊後】\n自分の手札/トラッシュにある系統：「呪鬼」を持つコスト4/5のスピリットカード2枚までを、1コストずつ支払って召喚できる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリット/アルティメットのコア2個を相手のリザーブに置く。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-027-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "呪鬼"
+        }
+      },
+      {
+        "id": "BS46-027-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "summon",
+              "count": 2,
+              "upTo": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": "spirit",
+                "family": "呪鬼",
+                "costIn": [
+                  4,
+                  5
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-027-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-027-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-028",
@@ -126,7 +326,69 @@
     "rarity": "M",
     "limited": false,
     "effect": "トラッシュにあるこのカードは、相手の効果を受けない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローできる。\nさらに、自分か相手のネクサスがあるとき、疲労状態の相手のスピリット/アルティメット2体を破壊できる。\nLv3『このスピリットのアタック/破壊時』\n自分の手札/トラッシュにある系統：「呪鬼」を持つコスト7のスピリットカード1枚を、1コスト支払って召喚できる。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-028-e1",
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "opponent"
+      },
+      {
+        "id": "BS46-028-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": { "count": "allNexuses", "atLeast": 1 },
+              "then": {
+                "type": "destroy",
+                "count": 2,
+                "upTo": true,
+                "filter": { "rested": true, "kinds": ["spirit", "ultimate"] }
+              }
+            },
+            { "type": "draw", "count": 2, "optional": true }
+          ]
+        }
+      },
+      {
+        "id": "BS46-028-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [3],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "pay": { "fixed": 1 },
+          "count": 1,
+          "pick": { "cardType": "spirit", "family": "呪鬼", "costIn": [7] }
+        }
+      },
+      {
+        "id": "BS46-028-e4",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [3],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "pay": { "fixed": 1 },
+          "count": 1,
+          "pick": { "cardType": "spirit", "family": "呪鬼", "costIn": [7] }
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-029",
@@ -169,7 +431,73 @@
     "rarity": "R",
     "limited": false,
     "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手による自分のスピリット/アルティメット破壊後】\n自分のトラッシュにある、系統：「妖蛇」を持つコスト6/7/8のスピリットカード/アルティメットカード2枚までを、1コストずつ支払って召喚できる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\n系統：「妖蛇」を持つ自分のスピリットが召喚されたとき、自分はデッキから1枚ドローできる。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-029-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "count": 2,
+              "upTo": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "family": "妖蛇",
+                "costIn": [
+                  6,
+                  7,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-029-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "妖蛇"
+        },
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-031",
@@ -204,7 +532,119 @@
     "rarity": "C",
     "limited": false,
     "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「爪鳥」を持つスピリットカード/アルティメットカード/ブレイヴカードのとき、1コスト支払って召喚できる。\n残ったカードはデッキの上か下に戻す。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-031-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS46-031-e2a",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "optional": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": [
+                  "spirit",
+                  "ultimate",
+                  "brave"
+                ],
+                "family": "爪鳥"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-031-e2b",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "optional": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": [
+                  "spirit",
+                  "ultimate",
+                  "brave"
+                ],
+                "family": "爪鳥"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-036",
@@ -243,7 +683,68 @@
     "rarity": "C",
     "limited": false,
     "effect": "フラッシュ《煌臨：殻人》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\nボイドからコア2個をこのスピリットに置く。\nさらに、このスピリットの、カード名に「アント」を含む煌臨元カード1枚を、1コスト支払って召喚できる。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-036-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "殻人"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS46-036-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "kourinOrigin",
+                "host": "self",
+                "pick": {
+                  "nameIncludes": "アント"
+                },
+                "count": {
+                  "kind": "upTo",
+                  "count": 1
+                },
+                "position": "choose"
+              },
+              "dest": {
+                "to": "summon",
+                "pay": {
+                  "fixed": 1
+                },
+                "exhausted": false,
+                "skipOnSummon": false
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-040",
@@ -285,7 +786,37 @@
     "rarity": "M",
     "limited": false,
     "effect": "手元にあるこのカードは、相手の効果を受けない。\nフラッシュ：\n【アクセル：コスト3(1)】\n(この効果は手札から使用できる)\nボイドからコア1個を自分のトラッシュに置く。\nこの効果発揮後、このカードは手元に置く。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n相手が白/黄のマジックカードを使用したとき、その効果発揮前に、このスピリット以外の系統：「機人」を持つ自分のスピリット1体を疲労させることで、ただちにその効果を無効にする。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-040-e1",
+        "kind": "cardSelfImmunity",
+        "zones": ["tegamoto"],
+        "from": "opponent"
+      },
+      {
+        "id": "BS46-040-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": { "pay": 3, "reduction": ["white"] },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "placeCores", "from": "void", "to": "trash", "count": 1 },
+            { "type": "settleDerived" },
+            { "type": "redirectUsedMagic", "to": "tegamoto" }
+          ]
+        }
+      },
+      {
+        "id": "BS46-040-e3",
+        "kind": "magicNegate",
+        "levels": [1, 2, 3],
+        "phase": "attack",
+        "colors": ["white", "yellow"],
+        "cost": { "exhaustOwn": { "kinds": ["spirit"], "family": "機人", "excludeSelf": true } }
+      }
+    ]
   },
   {
     "cardId": "BS46-049",
@@ -324,7 +855,91 @@
     "rarity": "R",
     "limited": false,
     "effect": "フラッシュ：\n【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\n自分のデッキを上から2枚オープンする。\nその中のスピリットカード/ブレイヴカードの「鋼鉄」1枚を、1コスト支払って召喚できる。\n残ったカードはデッキの上か下だけに戻す。\nこの効果発揮後、このカードは手元に置く。\nLv2『このスピリットのアタック時』\n相手のスピリット1体を手札に戻せる。\nそうしたとき、ターンに1回、このスピリットは回復する。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-049-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 2,
+          "reduction": [
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "optional": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": [
+                  "spirit",
+                  "brave"
+                ],
+                "nameIncludes": "鋼鉄"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-049-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "upTo": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "oncePerTurn": "BS46-049-e2",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-052",
@@ -362,7 +977,57 @@
     "rarity": "R",
     "limited": false,
     "effect": "自分のトラッシュに系統：「機人」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\nボイドからコア1個を自分のライフに置く。\nさらに、相手のネクサス1つをデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\nこのスピリットはブロックされない。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-052-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "機人"
+        }
+      },
+      {
+        "id": "BS46-052-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-052-e3",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-062",
@@ -405,7 +1070,84 @@
     "rarity": "R",
     "limited": false,
     "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、1コスト支払って召喚できる。\nそうしたとき、効果で自分のライフが減っていたら、ボイドからコア1個を自分のライフに置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-5000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nLv3『このスピリットのアタック時』\n自分のフィールドに、このスピリット以外の黄のシンボルがあるとき、ターンに1回、このスピリットは回復する。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-062-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownLifeLost",
+        "pay": {
+          "fixed": 1
+        },
+        "cause": "opponent",
+        "thenOnEffectLoss": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS46-062-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-062-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "condition": {
+          "ownOtherColorSymbolsAtLeast": {
+            "color": "yellow",
+            "count": 1
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-065",
@@ -444,7 +1186,67 @@
     "rarity": "R",
     "limited": false,
     "effect": "自分のトラッシュに系統：「想獣」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\n自分のトラッシュにある、系統：「想獣」を持つコスト2/4/6のスピリットカード3枚までを召喚できる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2\n系統：「想獣」を持つ自分のスピリット1体につき、このスピリットをBP+3000する。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-065-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "想獣"
+        }
+      },
+      {
+        "id": "BS46-065-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "pay": "cost",
+              "count": 3,
+              "upTo": true,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "想獣",
+                "costIn": [
+                  2,
+                  4,
+                  6
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-065-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 3000,
+          "counter": {
+            "ownFamily": "想獣"
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "BS46-RV005",
@@ -490,6 +1292,57 @@
     "rarity": "C",
     "limited": false,
     "effect": "Lv1･Lv2･Lv3\n系統：「調査員」を持つ自分のスピリットすべてに“『相手によるこのスピリットの破壊時』自分はデッキから1枚ドローする”を与える。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分の手札にある系統：「調査員」を持つスピリットカード1枚を、1コスト支払って召喚できる。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS46-RV005-e1",
+        "kind": "effectGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "調査員",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "granted": {
+          "trigger": "onDestroy",
+          "condition": "selfDestroyedByOpponent",
+          "action": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS46-RV005-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 1
+          },
+          "pick": {
+            "cardType": "spirit",
+            "family": "調査員"
+          }
+        }
+      }
+    ]
   }
 ]

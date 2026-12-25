@@ -399,8 +399,8 @@ function handleOpponentTrashResolve(
     const pool = action.lastMovedOnly === true ? lastMovedOf(state) : oppTrash
     for (const id of pool) {
         if (action.lastMovedOnly === true && !oppTrash.includes(id)) continue
-        // Q6779：トラッシュにあるカードの効果を使えない間は発揮できない
-        if (trashCardEffectsDisabled(state, id, opponentOf(owner))) continue
+        // Q6779：トラッシュにあるカードの効果を使えない間・トラッシュで相手の効果を受けないカードは発揮できない
+        if (isTrashCardProtected(id, state, opponentOf(owner), owner) || trashCardEffectsDisabled(state, id, opponentOf(owner))) continue
         const c = getCard(id)
         const hasAccel = findOpenAccelEntry(id) !== undefined
         const hasMagic = action.includeMagic === true && c.effects.some((e) => e.kind === "magic" && (e.timing === "main" || e.timing === "flash"))
@@ -505,7 +505,7 @@ export function useAccelViable(state: GameState, owner: PlayerId, self: CardInst
     }
     const cards = action.from === "trash" ? state.players[owner].trashCards : state.revealedCards?.cardIds ?? []
     return cards.some((id) => {
-        if (action.from === "trash" && (isTrashCardProtected(id, state, owner) || trashCardEffectsDisabled(state, id, owner))) return false
+        if (action.from === "trash" && (isTrashCardProtected(id, state, owner, owner) || trashCardEffectsDisabled(state, id, owner))) return false
         if (findOpenAccelEntry(id) === undefined) return false
         if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) return false
         const costOverride = action.from === "trash" ? zoneCardCostAs(state, owner, getCard(id), "trash") : undefined
@@ -610,7 +610,7 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
     for (const i of poolIndices) {
         const id = cards[i]
         if (id === undefined) continue
-        if (from === "trash" && (isTrashCardProtected(id, state, owner) || trashCardEffectsDisabled(state, id, owner))) continue
+        if (from === "trash" && (isTrashCardProtected(id, state, owner, owner) || trashCardEffectsDisabled(state, id, owner))) continue
         if (findOpenAccelEntry(id) === undefined) continue
         if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) continue
         const costOverride = from === "trash" ? zoneCardCostAs(state, owner, getCard(id), "trash") : undefined

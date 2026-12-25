@@ -905,9 +905,10 @@ function checkFilterAxes(
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
-                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "summon", "kourinOrigin"].includes(String(dest["to"])) ||
                         (dest["to"] === "deckBottom" && dest["order"] !== "choose") ||
                         (dest["to"] === "summonFree" && (typeof dest["exhausted"] !== "boolean" || typeof dest["skipOnSummon"] !== "boolean")) ||
+                        (dest["to"] === "summon" && (!isValidEffectPay(dest["pay"]) || typeof dest["exhausted"] !== "boolean" || typeof dest["skipOnSummon"] !== "boolean")) ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
                 } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
@@ -2327,9 +2328,20 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     add(id, `freeSummonFromHandOnOwnSummoned に旧 cost は書けない（pay: { as: N } を使う）: ${String(e.id)}`)
                 }
             }
+            // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
+            if (e.kind === "cardSelfImmunity") {
+                const raw = e as { zones?: unknown; from?: unknown }
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash"
+                if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
+                    add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
+                }
+                if (raw.from !== "any" && raw.from !== "opponent") {
+                    add(id, `cardSelfImmunity の from（"any" | "opponent"）が未指定または不正: ${String(e.id)}`)
+                }
+            }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
-            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit") {
-                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit"）が未指定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit" && e.cause !== "opponent") {
+                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit" | "opponent"）が未指定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed") {
                 const cObj = e.cause as { destroyed?: unknown; vanished?: unknown } | undefined

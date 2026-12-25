@@ -71,6 +71,14 @@ function collectFromEffects(effects: unknown): {
                     invalidPays.push(rec.pay)
                 }
             }
+        } else if (rec.type === "moveKourinOrigin" && rec.dest && typeof rec.dest === "object") {
+            const dest = rec.dest as Record<string, unknown>
+            if (dest.to === "summon") {
+                moveCards.push({ dest: "summon", pay: dest.pay, costOverride: undefined })
+                if (!isValidEffectPay(dest.pay)) {
+                    invalidPays.push(dest.pay)
+                }
+            }
         } else if (typeof rec.type === "string" && UNSUPPORTED_FIXED_ACTION_TYPES.has(rec.type)) {
             unsupportedActions.push(rec.type)
         }

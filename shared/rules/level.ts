@@ -23,6 +23,7 @@ import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
+import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
@@ -191,17 +192,15 @@ export function isVanillaCard(cardData: CardData): boolean {
     return cardData.effect === ""
 }
 
-// トラッシュにあるこのカードが、一切の効果を受けない（kind:"trashImmunity"）か。
+// トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashFrozen）か。
 // フィールドの状態・現在Lvと無関係にカード静的なデータだけで判定する（effectSources経由ではない＝
 // トラッシュのカードはそもそも場にいないため、effectActiveOn等のレベル判定が使えない）。
 // **トラッシュにあるカードを対象にする効果は、候補を絞り込む箇所でこれを1つ呼ぶこと**
 // （noTrashRecoveryのように各ハンドラ冒頭へ個別に書くと、書き忘れの経路が残る。
-// BS10-108ルナティックシール：「トラッシュにあるこのマジックカードは、一切の効果を受けない」＝自分の効果からも守られる）
-export function isTrashCardProtected(cardId: string, board?: Board, trashOwnerPid?: PlayerId): boolean {
+// BS10-108ルナティックシール：from:"any"＝自分の効果からも守られる。BS46-028：from:"opponent"＝相手の効果だけ受けない・Q7459）
+export function isTrashCardProtected(cardId: string, board?: Board, trashOwnerPid?: PlayerId, effectOwnerPid?: PlayerId): boolean {
     if (board !== undefined && trashFrozen(board, trashOwnerPid, cardId)) return true
-    const found = card(cardId).effects.find((e) => e.kind === "trashImmunity")
-    if (found) noteCoverage(found, "trashImmunity")
-    return found !== undefined
+    return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid)
 }
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
