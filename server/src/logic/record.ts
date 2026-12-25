@@ -68,8 +68,8 @@ export function lastPlacedCoresOf(state: GameState, scope: string = currentRecor
     return state.lastPlacedCores?.[scope] ?? 0
 }
 
-export function recordGrandwalkerCores(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
-    state.lastGrandwalkerCores = { ...(state.lastGrandwalkerCores ?? {}), [scope]: n }
+export function recordGrandwalkerCores(state: GameState, n: number): void {
+    state.lastGrandwalkerCores = { ...(state.lastGrandwalkerCores ?? {}), [currentRecordScope(state)]: n }
 }
 
 export function lastGrandwalkerCoresOf(state: GameState): number {
