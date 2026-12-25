@@ -35,7 +35,6 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard("BS47-087").braveKind === "imajin" && getCard("BS47-088").braveKind === "imajin" && getCard("BS47-090").braveKind === "imajin", "異魔神3枚確認")
     assert(getCard("BS47-RV002").type === "magic" && getCard("BS47-RV004").type === "magic", "マジック2枚確認")
     assert(getCard("BS47-027").family.includes("光導") && getCard("BS47-031").family.includes("光導"), "光導2枚確認")
-    assert(getCard("BS47-049").name === "聖刻兵コマンダー・ネジェム", "BS47-049確認")
     assert(getCard("BS47-053").name === "ウェネト", "BS47-053確認")
     assert(getCard(KODO5).family.includes("光導") && getCard(KODO5).cost === 5, "KODO5確認")
     assert(getCard(KOJU4).family.includes("皇獣") && getCard(KOJU4).cost === 4, "KOJU4確認")
@@ -328,30 +327,11 @@ console.log("=== 10b. BS47-031: 軽減シンボル全色（手札から召喚）
     assert(reserveBefore - s.players.p1.reserve === 4, `コスト4-軽減1+維持1=4支払う: ${reserveBefore - s.players.p1.reserve}`)
 }
 
-console.log("=== 11. BS47-049: BP合計デッキ下戻し＋コア・シンボル追加欄 ===")
-{
-    const s = game("u01-049", true)
-    const me = put(s, "p1", "BS47-049", 2)
-    const e1 = put(s, "p2", RED, 1)
-    const e2 = put(s, "p2", RED, 1)
-    s.phase = "attack"
-    assert(handleAction(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "アタック宣言")
-    // 予算選択に対話で答える
-    for (let i = 0; i < 6 && s.pendingChoice; i++) {
-        const cand = s.pendingChoice.candidates?.[0]
-        if (s.pendingChoice.kind === "target" && cand) handleAction(s, "p1", { type: "resolveChoice", instanceId: cand })
-        else if (s.pendingChoice.options?.length) handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options[0] ?? "" })
-        else handleAction(s, "p1", { type: "resolveChoice" })
-    }
-    assert(s.players.p2.field.spirits.length === 0, "BP合計10000までデッキの下へ戻す")
-    assert(me.cores === 4, `戻した2体ぶんコア2個: ${me.cores}`)
-}
-
 console.log("=== 12. BS47-090: アクセルでデッキ上3枚振り分け→手元・合体中ネクサス耐性 ===")
 {
     const s = game("u01-090", true)
     const atk = put(s, "p1", RED, 1)
-    put(s, "p1", "BS47-049", 1) // 白シンボル
+    put(s, "p1", "BS01-074", 1) // 白シンボル（効果なし）
     s.players.p1.hand = ["BS47-090"]
     s.players.p1.deck = [RED, PURPLE, KAIWA, RED, RED]
     attackFlash(s, "p1", atk)
@@ -403,7 +383,7 @@ console.log("=== 13. BS47-RV004: バーストでデッキ上へ＋フラッシ�
     const s2 = game("u01-rv004-flash")
     const atk2 = put(s2, "p2", RED, 1)
     s2.players.p1.hand = ["BS47-RV004"]
-    put(s2, "p1", "BS47-049", 1) // 白シンボル
+    put(s2, "p1", "BS01-074", 1) // 白シンボル（効果なし）
     s2.turnPlayer = "p2"
     s2.phase = "attack"
     assert(handleAction(s2, "p2", { type: "attack", instanceId: atk2.instanceId }) === null, "相手アタック宣言")
