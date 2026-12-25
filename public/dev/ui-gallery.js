@@ -6241,9 +6241,12 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.B, `#my-spirits .card[data-card-id="${FILL[1]}"].clickable`, 1500)
       await sleep(400)
-      const btn = c.A.querySelector('#my-spirits .card[data-card-id="BSC31-036"] .activate-badge')
-      if (!btn) throw new Error("入れ替えの起動ボタンが出ていない")
-      btn.click()
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BSC31-036"]', 600)
+        ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
+      } else {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BSC31-036"] .activate-badge', 300)
+      }
       await waitSel(c.A, "#hand .card.targetable", 3000)
       const targetables = c.A.querySelectorAll("#hand .card.targetable").length
       if (targetables !== 2) throw new Error(`衣装のローリア2枚が対象になるはず（実際: ${targetables}枚）`)
