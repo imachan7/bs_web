@@ -2,10 +2,11 @@
 // 何の効果かは、サーバーが送る発生源のカードと効果の番号だけから出す。分からないときは推測せず、効果文の全体を出す
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardData, CardInstance, GameView } from "../../../server/src/type"
+import { cardName, tr, trMessage } from "../../../shared/i18n"
 import { matchEffectSections } from "../../../shared/rules/effectSectionMatch"
 import { triggerOrderEffectText } from "../../../shared/rules/triggerOrderText"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
-import { effectInlineHtml } from "../effectText"
+import { displayEffectSection, effectInlineHtml } from "../effectText"
 import { cardByName, escapeHtml, master } from "../renderer"
 import { isSpectating } from "./spectate"
 
@@ -50,16 +51,21 @@ export function renderPendingChoiceBanner(el: HTMLElement, view: GameView, choic
         // 同じ効果が対象ごとに並んでいるだけなら、聞いているのは「どの対象から処理するか」
         const cards = choice.triggerOrder.cards ?? []
         const sameEffect = cards.length > 1 && cards.every((c) => c !== null && c.targetCardId !== undefined && c.cardId === cards[0]!.cardId && c.effectId === cards[0]!.effectId)
-        wrap.append(div("choice-ctx-prompt", escapeHtml(sameEffect ? "この効果をどのスピリットから処理しますか？" : choice.prompt)))
+        wrap.append(div("choice-ctx-prompt", escapeHtml(sameEffect ? tr`この効果をどのスピリットから処理しますか？` : trMessage(choice.prompt))))
         el.replaceChildren(wrap)
         return
     }
     const card = sourceCardOf(view, choice)
-    const title = card ? sectionTitle(card, choice.effectDefId) : ""
+    const title = card ? trMessage(sectionTitle(card, choice.effectDefId)) : ""
     const head = div("choice-ctx-head", "")
     const badge = document.createElement("span")
     badge.className = `choice-ctx-badge${isOpp ? " is-opp" : ""}`
-    badge.textContent = `${isOpp ? (isSpectating() ? `${view.players[choice.pid].name}が` : "相手") : ""}処理中${title && `：${title}`}`
+    const actor = view.players[choice.pid].name
+    badge.textContent = isOpp
+        ? isSpectating()
+            ? title ? tr`${actor}が処理中：${title}` : tr`${actor}が処理中`
+            : title ? tr`相手処理中：${title}` : tr`相手処理中`
+        : title ? tr`処理中：${title}` : tr`処理中`
     head.append(badge)
     if (card) {
         const chip = document.createElement("span")
@@ -77,15 +83,15 @@ export function renderPendingChoiceBanner(el: HTMLElement, view: GameView, choic
             chip.append(img)
         }
         const name = document.createElement("span")
-        name.textContent = card.name
+        name.textContent = cardName(card)
         chip.append(name)
         head.append(chip)
     }
     // 直前にカード名を出しているので、案内の頭の「カード名：」「カード名の破壊時効果：」は重ねて出さない（2026-12-02 ユーザー指摘）
     const colon = choice.prompt.indexOf("：")
     const prompt = card && colon > 0 && (choice.prompt.startsWith(card.name) || choice.prompt.startsWith("効果：")) ? choice.prompt.slice(colon + 1) : choice.prompt
-    wrap.append(head, div("choice-ctx-prompt", effectInlineHtml(prompt, escapeHtml, card?.colors)))
-    const text = card && !isOpp ? triggerOrderEffectText(card, choice.effectDefId) : ""
+    wrap.append(head, div("choice-ctx-prompt", effectInlineHtml(trMessage(prompt), escapeHtml, card?.colors)))
+    const text = card && !isOpp ? displayEffectSection(card, () => triggerOrderEffectText(card, choice.effectDefId)) : ""
     if (card && text) wrap.append(div("choice-ctx-excerpt", effectInlineHtml(text, escapeHtml, card.colors)))
     el.replaceChildren(wrap)
 }

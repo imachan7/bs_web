@@ -1,5 +1,6 @@
 // PC の対戦画面のプレイマット（ライフ・リザーブ・デッキ・トラッシュの枠）。狭い画面では CSS で隠し、情報の行が同じ数を出す
 import type { GameView, PlayerId } from "../../../server/src/type"
+import { lang, tr } from "../../../shared/i18n"
 import { coreIcon } from "./coreIcon"
 import { applyImagePool, takeImagePool, type ImagePool } from "../cardArt"
 import { deferredStatOffset } from "./deferredStats"
@@ -26,7 +27,7 @@ function slotOf(key: string, side: string, label: string, count: string): HTMLEl
 }
 
 function soulImg(className: string): HTMLImageElement {
-    return Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className, alt: "[ソウルコア]" })
+    return Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className, alt: tr`[ソウルコア]` })
 }
 
 // ソウルコアがある場所では、PC は総数（.mat-n-total）、スマホの「アイコン×数」は通常コア数（.mat-n-normal）＋印で出す
@@ -88,7 +89,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     }
 
     const displayLife = p.life + deferredStatOffset(pid, "life")
-    const life = slotOf("life", side, "ライフ", "")
+    const life = slotOf("life", side, tr`ライフ`, "")
     if (life) {
         life.classList.add("mat-life")
         const soulInLife = p.soulCore?.zone === "life"
@@ -96,7 +97,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         life.appendChild(cores(displayLife, soulInLife))
     }
 
-    const reserve = slotOf("reserve", side, "リザーブ", "")
+    const reserve = slotOf("reserve", side, tr`リザーブ`, "")
     if (reserve) {
         reserve.classList.add("mat-reserve")
         const soulHere = p.soulCore?.zone === "reserve"
@@ -122,9 +123,9 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
                     if (usedHere) {
                         soulBtn.classList.add("active")
                         if (stage === "place") soulBtn.classList.add("maintain")
-                        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">${stage === "place" ? "置く" : "使う"}`
+                        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="${tr`[ソウルコア]`}">${stage === "place" ? tr`置く` : tr`使う`}`
                     } else {
-                        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使わない`
+                        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="${tr`[ソウルコア]`}">${tr`使わない`}`
                     }
                     reserve.appendChild(soulBtn)
                 }
@@ -135,12 +136,12 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     }
 
     const displayDeck = p.deckCount + deferredStatOffset(pid, "deck")
-    const deck = slotOf("deck", side, "デッキ", "")
+    const deck = slotOf("deck", side, tr`デッキ`, "")
     if (deck) {
         deck.classList.add("mat-deck")
         if (displayDeck === 0) deck.classList.add("is-empty")
         deck.dataset.millBox = pid
-        markMillCount(deck.querySelector<HTMLElement>(".mat-n")!, "deck", pid, displayDeck, "", "枚")
+        markMillCount(deck.querySelector<HTMLElement>(".mat-n")!, "deck", pid, displayDeck, "", lang() === "en" ? "" : "枚")
         const body = document.createElement("div")
         body.className = "mat-deck-body"
         const stack = document.createElement("div")
@@ -150,17 +151,17 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     }
 
     const displayTrash = Math.max(0, p.trashCards.length - deferredStatOffset(pid, "trash"))
-    const trash = slotOf("trash", side, "トラッシュ", "")
+    const trash = slotOf("trash", side, tr`トラッシュ`, "")
     if (trash) {
         trash.classList.add("mat-trash")
         if (isSelf && !view.spectating && ((view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid))) trash.classList.add("usable")
         const cards = document.createElement("div")
         cards.className = "mat-half"
-        markMillCount(cards, "trash", pid, displayTrash, "カード ", "枚")
+        markMillCount(cards, "trash", pid, displayTrash, `${tr`カード`} `, lang() === "en" ? "" : "枚")
         trash.dataset.millBox = pid
         const co = document.createElement("div")
         co.className = "mat-half"
-        co.append(coreIcon(), `コア ${p.trashCores}`)
+        co.append(coreIcon(), tr`コア ${p.trashCores}`)
         if (p.soulCore?.zone === "trash") {
             co.append(soulImg("soul-core-inline"))
         }
@@ -171,7 +172,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
 
     // 手元は PC では出さない（CSS）。スマホだけ、カードがあるときの欄。無いときは空にして場所も取らない
     const n = p.tegamoto?.length ?? 0
-    const tegamoto = slotOf("tegamoto", side, "手元", String(n))
+    const tegamoto = slotOf("tegamoto", side, tr`手元`, String(n))
     if (tegamoto && n === 0) {
         tegamoto.className = ""
         tegamoto.replaceChildren()

@@ -1,8 +1,9 @@
 // 弾（シリーズ）の判定と表示名
 import { AFTER_ERA_INDEX, AFTER_ERA_LABEL, ERAS, eraIndexOfCardId, eraIndexOfSeries, OTHER_ERA_LABEL } from "../../../../shared/deckEra"
+import { trText } from "../../../../shared/i18n"
 
 // 公式サイトの弾の一覧（Q&A 検索のページ。2026-12-23 時点）から、まだ入れていない先の弾まで入れてある。弾を足しても、ここは触らなくてよい
-const SERIES_LABELS: Record<string, string> = {
+export const SERIES_LABELS: Record<string, string> = {
     "BS01": "第一弾",
     "BS02": "激翔",
     "BS03": "覇闘",
@@ -232,7 +233,7 @@ function eraHeadingOf(value: string): string {
     if (idx !== AFTER_ERA_INDEX) return ERAS[idx]!.heading
     // deckEra.ts の表にまだ無い編は、弾の名前（「煌臨編 第1章」など）から分ける
     if (promo) return LATE_PROMO_HEADING[value.split("@")[0]!] ?? AFTER_ERA_LABEL
-    return /^(.+?編)[: ]/.exec(seriesLabel(value))?.[1] ?? AFTER_ERA_LABEL
+    return /^(.+?編)[: ]/.exec(SERIES_LABELS[value] ?? "")?.[1] ?? AFTER_ERA_LABEL
 }
 
 // 弾の絞り込みの並び：編 → 通常弾・デッキ・BSC・プロモ（2026-12-23 ユーザー）。空の編は出さない
@@ -242,7 +243,7 @@ export function seriesByEra(values: readonly string[]): SeriesEra[] {
     const last: SeriesEra[] = [AFTER_ERA_LABEL, OTHER_ERA_LABEL].map((heading) => ({ heading, items: [] }))
     for (const value of [...values].sort()) {
         const row: SeriesRow = value.includes("@") ? "プロモ" : value.startsWith("BSC") ? "BSC" : value.startsWith("SD") ? "デッキ" : "通常弾"
-        const text = row === "プロモ" ? value.split("@")[0]! : `${value} ${seriesLabel(value)}`.trim()
+        const text = row === "プロモ" ? value.split("@")[0]! : `${value} ${trText(seriesLabel(value))}`.trim()
         const heading = eraHeadingOf(value)
         const group = groups.get(heading) ?? last.find((g) => g.heading === heading) ?? { heading, items: [] }
         if (!last.includes(group)) groups.set(heading, group)

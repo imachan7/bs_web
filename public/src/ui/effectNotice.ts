@@ -1,9 +1,10 @@
 // 画面と同期する統一通知キュー（画面が正。古いステップの通知は出さず履歴にだけ残す）
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { GameEvent, GameView, Phase } from "../../../server/src/type"
+import { tr, trMessage, trText } from "../../../shared/i18n"
 import { stepOrderIndex } from "../../../shared/rules/stepOrder"
 import { escapeHtml, master } from "../renderer"
-import { effectInlineHtml, effectSections } from "../effectText"
+import { displayEffectSection, effectInlineHtml, effectSections } from "../effectText"
 import { sideWord } from "./spectate"
 
 export type NoticeKind = "effect" | "magic" | "burst" | "utrigger"
@@ -72,8 +73,8 @@ function stepOrderOf(view: GameView, phaseOverride?: Phase): number {
 
 function phaseLabelOf(view: GameView, phaseOverride?: Phase): string {
     const phase = phaseOverride ?? view.phase
-    if (phase === "main" && phaseOverride === undefined && view.secondMainStep) return "第2メイン"
-    return PHASE_LABELS[phase]
+    if (phase === "main" && phaseOverride === undefined && view.secondMainStep) return tr`第2メイン`
+    return trText(PHASE_LABELS[phase])
 }
 
 function isStaleNotice(item: NoticeItem, view: GameView): boolean {
@@ -99,13 +100,15 @@ function isCardOnField(view: GameView, instanceId: string): boolean {
 // 節の頭に付いた【封印時】だけの行も本文の先頭に出す（見出しだけでは封印時と分からない。#1761）
 export function effectBodyText(cardId: string, heading: string | undefined): string {
     if (heading === undefined) return ""
-    for (const section of effectSections(master(cardId).effect)) {
-        const start = section.findIndex((l) => l.startsWith(heading))
-        if (start === -1) continue
-        const rest = section[start]!.slice(heading.length).trim()
-        return [...section.slice(0, start), rest, ...section.slice(start + 1)].filter((l) => l !== "").join("\n")
-    }
-    return ""
+    return displayEffectSection(master(cardId), (effect) => {
+        for (const section of effectSections(effect)) {
+            const start = section.findIndex((l) => l.startsWith(heading))
+            if (start === -1) continue
+            const rest = section[start]!.slice(heading.length).trim()
+            return [...section.slice(0, start), rest, ...section.slice(start + 1)].filter((l) => l !== "").join("\n")
+        }
+        return ""
+    })
 }
 
 // 本文は「何が起きたか」（この通知が出てから増えたログの行）を優先する。
@@ -136,7 +139,7 @@ function freezeLogBodies(view: GameView): void {
         const cut = cuts.find((n) => n > item.logAt!) ?? Infinity
         const end = Math.min(nextNoticeLogAt, cut, item.endAt ?? view.logTotal)
         if (end > item.logAt && item.logAt >= first) {
-            const lines = view.log.slice(item.logAt - first, Math.max(0, end - first))
+            const lines = view.log.slice(item.logAt - first, Math.max(0, end - first)).map(trMessage)
             if (lines.length > 0) item.resultBody = lines.join("\n")
         }
     }
@@ -152,7 +155,7 @@ function timingIcon(kind: "main" | "flash" | "burst"): HTMLImageElement {
     const img = document.createElement("img")
     img.className = "timing-icon"
     img.src = `/imgs/timing/${kind}.png`
-    img.alt = kind === "main" ? "メイン" : kind === "flash" ? "フラッシュ" : "バースト"
+    img.alt = kind === "main" ? tr`メイン` : kind === "flash" ? tr`フラッシュ` : tr`バースト`
     return img
 }
 
@@ -184,11 +187,11 @@ function renderHistoryPanel(): void {
     head.className = "notice-history-head"
     const title = document.createElement("span")
     title.className = "notice-history-title"
-    title.textContent = `通知履歴（${noticeHistory.length}件）`
+    title.textContent = tr`通知履歴（${noticeHistory.length}件）`
     const close = document.createElement("button")
     close.type = "button"
     close.className = "notice-history-close"
-    close.setAttribute("aria-label", "通知履歴を閉じる")
+    close.setAttribute("aria-label", tr`通知履歴を閉じる`)
     close.textContent = "×"
     close.addEventListener("click", () => {
         historyOpen = false
@@ -202,7 +205,7 @@ function renderHistoryPanel(): void {
     if (noticeHistory.length === 0) {
         const empty = document.createElement("div")
         empty.className = "notice-history-empty"
-        empty.textContent = "まだ通知はありません"
+        empty.textContent = tr`まだ通知はありません`
         list.appendChild(empty)
     } else {
         for (let i = noticeHistory.length - 1; i >= 0; i--) {
@@ -265,7 +268,7 @@ function renderStack(): void {
             btn.type = "button"
             btn.id = "notice-history-btn"
             btn.className = "notice-history-pill"
-            btn.textContent = `通知履歴 (${noticeHistory.length})`
+            btn.textContent = tr`通知履歴 (${noticeHistory.length})`
             btn.addEventListener("click", toggleHistory)
             host.appendChild(btn)
         }
@@ -281,7 +284,7 @@ function renderStack(): void {
         card.dataset.noticePhase = item.phase
         card.setAttribute("role", "button")
         card.tabIndex = 0
-        card.title = "クリックで通知履歴を開く"
+        card.title = tr`クリックで通知履歴を開く`
 
         const meta = document.createElement("div")
         meta.className = "notice-meta"
@@ -293,7 +296,7 @@ function renderStack(): void {
         who.textContent = item.who
         const hint = document.createElement("span")
         hint.className = "notice-history-hint"
-        hint.textContent = `履歴 ${noticeHistory.length}`
+        hint.textContent = tr`履歴 ${noticeHistory.length}`
         meta.append(badge, who, hint)
 
         const t = document.createElement("div")
@@ -405,7 +408,7 @@ export function enqueueNotices(view: GameView, inputs: NoticeInput[]): void {
         const item: NoticeItem = {
             ...input,
             id: nextNoticeId++,
-            who: sideWord(input.mine, "自分"),
+            who: sideWord(input.mine, tr`自分`),
             turn: view.turn,
             phase: input.phaseOverride ?? view.phase,
             stepOrder: stepOrderOf(view, input.phaseOverride),

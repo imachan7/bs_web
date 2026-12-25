@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BSweb｜バトスピをブラウザでWeb対戦できる非公式シミュレーター</title>
+    <title data-t>BSweb｜バトスピをブラウザでWeb対戦できる非公式シミュレーター</title>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -44,43 +44,44 @@
                 <a href="https://discord.gg/AJPTAa4kqY" target="_blank" rel="noopener"><svg width="14" height="14" aria-hidden="true" viewBox="0 0 127.14 96.36" fill="currentColor">
                     <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1,105.25,105.25,0,0,0,32.19-16.14c2.64-27.38-4.51-51.11-19.32-72.15ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
                 </svg>Discord</a>
-                <a href="/bugreport.html">バグ報告</a>
+                <a href="/bugreport.html" data-t>バグ報告</a>
             
+                <a href="?lang=en" class="lang-switch">English</a>
             </nav>
         </header>
 
         <!-- 名前とデッキは全部の入り方で共通。いちど選べばどの入り方にも効く -->
         <div class="lobby-player">
             <label class="lobby-field lobby-field-name">
-                名前
+                <span data-t>名前</span>
                 <input id="name-input" type="text" placeholder="プレイヤー" />
             </label>
             <label class="lobby-field lobby-field-deck">
-                デッキ
+                <span data-t>デッキ</span>
                 <select id="deck-select">
                 </select>
             </label>
-            <a id="deck-builder-link" class="btn-link-outline" href="/deck.html">デッキを作る・直す</a>
-            <label class="starter-toggle"><input type="checkbox" data-show-starters /> スタートデッキを表示</label>
+            <a id="deck-builder-link" class="btn-link-outline" href="/deck.html" data-t>デッキを作る・直す</a>
+            <label class="starter-toggle"><input type="checkbox" data-show-starters /> <span data-t>スタートデッキを表示</span></label>
             <div class="lobby-field lobby-field-regulation">
-                <span class="regulation-label">対戦の条件</span>
+                <span class="regulation-label" data-t>対戦の条件</span>
                 <div class="regulation-controls">
                     <label class="regulation-item">
-                        <span class="regulation-sublabel">から</span>
+                        <span class="regulation-sublabel" data-t>から</span>
                         <select id="regulation-from" aria-label="開始時代（から）"></select>
                     </label>
                     <label class="regulation-item">
-                        <span class="regulation-sublabel">まで</span>
+                        <span class="regulation-sublabel" data-t>まで</span>
                         <select id="regulation-to" aria-label="終了時代（まで）"></select>
                     </label>
                     <label class="regulation-item regulation-item-banlist">
-                        <span class="regulation-sublabel">禁止・制限</span>
+                        <span class="regulation-sublabel" data-t>禁止・制限</span>
                         <div class="regulation-banlist-row">
                             <select id="regulation-banlist" aria-label="禁止・制限">
-                                <option value="0">なし</option>
-                                <option value="1">あり</option>
+                                <option value="0" data-t>なし</option>
+                                <option value="1" data-t>あり</option>
                             </select>
-                            <button id="regulation-list-btn" type="button" class="btn-outline">一覧</button>
+                            <button id="regulation-list-btn" type="button" class="btn-outline" data-t>一覧</button>
                         </div>
                     </label>
                 </div>
@@ -90,57 +91,57 @@
 
         <div class="lobby-body">
             <main class="lobby-modes">
-                <h2 class="lobby-heading">対戦する</h2>
+                <h2 class="lobby-heading" data-t>対戦する</h2>
                 <div class="mode-grid">
                     <section class="mode mode-primary">
-                        <h3>ランダムマッチ</h3>
-                        <p>待っている相手と自動で組みます</p>
-                        <button id="random-match-btn">ランダムマッチで対戦</button>
+                        <h3 data-t>ランダムマッチ</h3>
+                        <p data-t>待っている相手と自動で組みます</p>
+                        <button id="random-match-btn" data-t>ランダムマッチで対戦</button>
                         <div id="random-match-status" class="hidden">
                             <p id="random-match-waiting" class="match-waiting-text">相手を探しています（<span id="random-match-count">0</span>人待ち）</p>
-                            <button id="random-match-cancel" class="cancel-btn">待つのをやめる</button>
+                            <button id="random-match-cancel" class="cancel-btn" data-t>待つのをやめる</button>
                         </div>
                     </section>
 
                     <section class="mode">
-                        <h3>公開ルーム</h3>
-                        <p>ロビーの一覧に載せて、入ってくれる相手を待ちます</p>
-                        <button id="pub-room-btn" class="btn-outline">公開ルームを作って待つ</button>
+                        <h3 data-t>公開ルーム</h3>
+                        <p data-t>ロビーの一覧に載せて、入ってくれる相手を待ちます</p>
+                        <button id="pub-room-btn" class="btn-outline" data-t>公開ルームを作って待つ</button>
                         <div id="pub-room-status" class="hidden">
-                            <p class="match-waiting-text">公開ルームで相手を待っています</p>
-                            <button id="pub-room-cancel" class="cancel-btn">待つのをやめる</button>
+                            <p class="match-waiting-text" data-t>公開ルームで相手を待っています</p>
+                            <button id="pub-room-cancel" class="cancel-btn" data-t>待つのをやめる</button>
                         </div>
                     </section>
 
                     <section class="mode">
-                        <h3>合言葉ルーム</h3>
-                        <p>友達と同じ合言葉を入れて対戦します</p>
+                        <h3 data-t>合言葉ルーム</h3>
+                        <p data-t>友達と同じ合言葉を入れて対戦します</p>
                         <div class="mode-inline">
                             <input id="room-input" type="text" value="room1" aria-label="合言葉" />
-                            <button id="join-btn" class="btn-outline">入る</button>
+                            <button id="join-btn" class="btn-outline" data-t>入る</button>
                         </div>
-                        <p id="waiting-message" class="hidden">相手の参加を待っています…</p>
-                        <p id="spectate-offer" class="hidden">この合言葉の部屋は対戦中です <button id="spectate-offer-btn" class="btn-outline">観戦する</button></p>
+                        <p id="waiting-message" class="hidden" data-t>相手の参加を待っています…</p>
+                        <p id="spectate-offer" class="hidden"><span data-t>この合言葉の部屋は対戦中です</span> <button id="spectate-offer-btn" class="btn-outline" data-t>観戦する</button></p>
                     </section>
 
                     <section class="mode mode-ai">
-                        <h3>AIと対戦</h3>
-                        <p>待たずにすぐ始められます</p>
+                        <h3 data-t>AIと対戦</h3>
+                        <p data-t>待たずにすぐ始められます</p>
                         <div class="ai-deck-field">
                             <select id="ai-opp-deck-select" aria-label="AIのデッキ"></select>
                         </div>
-                        <button id="start-ai-btn" type="button" class="btn-outline">デッキ選んで対戦する</button>
+                        <button id="start-ai-btn" type="button" class="btn-outline" data-t>デッキ選んで対戦する</button>
                         <div class="ai-deck-random">
                             <div class="ai-random-row">
                                 <select id="ai-deck-random-range" aria-label="ランダム対戦の範囲（環境区分）"></select>
-                                <button id="ai-random-start-btn" type="button" class="btn-outline">ランダム対戦する</button>
+                                <button id="ai-random-start-btn" type="button" class="btn-outline" data-t>ランダム対戦する</button>
                             </div>
                             <div class="ai-random-scope">
                                 <label class="starter-toggle">
                                     <input id="ai-random-selected-only" type="checkbox" />
-                                    選択したデッキだけを相手にする
+                                    <span data-t>選択したデッキだけを相手にする</span>
                                 </label>
-                                <button id="ai-random-pick-btn" type="button" class="btn-outline">候補デッキを選ぶ</button>
+                                <button id="ai-random-pick-btn" type="button" class="btn-outline" data-t>候補デッキを選ぶ</button>
                                 <span id="ai-deck-random-count" class="ai-deck-random-count" role="status"></span>
                             </div>
                             <span id="ai-deck-random-note" class="ai-deck-random-note" role="status"></span>
@@ -151,43 +152,43 @@
 
             <aside class="lobby-side">
                 <section class="lobby-live">
-                    <h2 class="lobby-heading">いまのロビー</h2>
-                    <p id="lobby-counts" class="lobby-counts">ランダムマッチ待ち -人・対戦中 -卓</p>
+                    <h2 class="lobby-heading" data-t>いまのロビー</h2>
+                    <p id="lobby-counts" class="lobby-counts" data-t>ランダムマッチ待ち -人・対戦中 -卓</p>
                     <ul id="lobby-rooms" class="lobby-rooms"></ul>
                 </section>
 
                 <div class="lobby-announcements">
-                    <div class="announcement-header">最新のアップデート</div>
+                    <div class="announcement-header" data-t>最新のアップデート</div>
                     <div id="announcement-list" class="announcement-list">
-                        <div class="announcement-loading">読み込み中…</div>
+                        <div class="announcement-loading" data-t>読み込み中…</div>
                     </div>
                 </div>
             </aside>
         </div>
 
         <section class="seo-description" style="margin-top: 60px; text-align: left; padding: 20px; background: rgba(0,0,0,0.5); border-radius: 8px; font-size: 13px; color: #bbb; line-height: 1.6; max-width: 600px;">
-            <h2 style="font-size: 16px; color: #fff; margin-top: 0;">BSwebについて</h2>
-            <p>BSweb（バトスピWeb対戦）は、バトルスピリッツをブラウザで遊べる非公式の対戦ゲーム（シミュレーター）です。登録不要で、友だちとのネット対戦（オンライン対戦）や AI との対戦ができます。デッキ作成ツールで3000枚以上のカードからデッキを組み、そのまま対戦に使えます。スマホでも遊べます。</p>
+            <h2 style="font-size: 16px; color: #fff; margin-top: 0;" data-t>BSwebについて</h2>
+            <p data-t>BSweb（バトスピWeb対戦）は、バトルスピリッツをブラウザで遊べる非公式の対戦ゲーム（シミュレーター）です。登録不要で、友だちとのネット対戦（オンライン対戦）や AI との対戦ができます。デッキ作成ツールで3000枚以上のカードからデッキを組み、そのまま対戦に使えます。スマホでも遊べます。</p>
             
-            <h3 style="font-size: 14px; color: #fff; margin-top: 16px;">収録弾・特徴</h3>
+            <h3 style="font-size: 14px; color: #fff; margin-top: 16px;" data-t>収録弾・特徴</h3>
             <ul style="margin: 8px 0; padding-left: 20px;">
-                <li>ブースター・構築済みデッキなど3000枚以上のカードを収録（新しい弾も順次追加）</li>
-                <li>面倒なユーザー登録は一切不要</li>
-                <li>ルームIDを共有するだけで友だちとネット対戦。ランダムマッチや AI 対戦（一人回し）もできます</li>
-                <li>色・タイプ・コスト・弾・系統で絞り込めるデッキ構築ツール（デッキビルダー）を搭載</li>
+                <li data-t>ブースター・構築済みデッキなど3000枚以上のカードを収録（新しい弾も順次追加）</li>
+                <li data-t>面倒なユーザー登録は一切不要</li>
+                <li data-t>ルームIDを共有するだけで友だちとネット対戦。ランダムマッチや AI 対戦（一人回し）もできます</li>
+                <li data-t>色・タイプ・コスト・弾・系統で絞り込めるデッキ構築ツール（デッキビルダー）を搭載</li>
             </ul>
 
-            <h3 style="font-size: 14px; color: #fff; margin-top: 16px;">遊び方</h3>
+            <h3 style="font-size: 14px; color: #fff; margin-top: 16px;" data-t>遊び方</h3>
             <ol style="margin: 8px 0; padding-left: 20px;">
-                <li>「デッキ構築」から好きなカードを選んでデッキを作成・保存</li>
-                <li>対戦相手と同じ「ルームID」を入力</li>
-                <li>「対戦ルームに入る」をクリックしてバトル開始！</li>
+                <li data-t>「デッキ構築」から好きなカードを選んでデッキを作成・保存</li>
+                <li data-t>対戦相手と同じ「ルームID」を入力</li>
+                <li data-t>「対戦ルームに入る」をクリックしてバトル開始！</li>
             </ol>
 
             <div style="margin-top: 20px; padding-top: 12px; border-top: 1px solid #444; font-size: 11px; color: #999;">
-                <strong>※免責事項・権利表記</strong><br>
-                本サイトはファンによる非公式シミュレーターであり、バンダイ等の公式とは一切関係ありません。<br>
-                カード名等の権利は各権利者に帰属します。
+                <strong data-t>※免責事項・権利表記</strong><br>
+                <span data-t>本サイトはファンによる非公式シミュレーターであり、バンダイ等の公式とは一切関係ありません。</span><br>
+                <span data-t>カード名等の権利は各権利者に帰属します。</span>
             </div>
         </section>
     </div>
@@ -198,72 +199,72 @@
             <!-- スマホでは「≡ メニュー」の下に開く欄になる（ui/statusMenu.ts）。PC では display: contents で、外した場合と同じ並び -->
             <div id="status-menu">
                 <button id="btn-status-menu-close" class="log-toggle-btn" aria-label="閉じる">×</button>
-            <button id="btn-toggle-log" class="log-toggle-btn">ログ</button>
-            <button id="btn-toggle-trash" class="log-toggle-btn">トラッシュ</button>
+            <button id="btn-toggle-log" class="log-toggle-btn" data-t>ログ</button>
+            <button id="btn-toggle-trash" class="log-toggle-btn" data-t>トラッシュ</button>
             <span class="display-settings-wrap">
-                <button id="btn-display-settings" class="log-toggle-btn" aria-expanded="false" aria-controls="display-settings">表示</button>
+                <button id="btn-display-settings" class="log-toggle-btn" aria-expanded="false" aria-controls="display-settings" data-t>表示</button>
                 <div id="display-settings" class="display-settings hidden">
                     <fieldset>
-                        <legend>合体したブレイヴ</legend>
-                        <label><input type="radio" name="brave-style" value="art"> イラスト</label>
-                        <label><input type="radio" name="brave-style" value="full"> カード全体</label>
+                        <legend data-t>合体したブレイヴ</legend>
+                        <label><input type="radio" name="brave-style" value="art"> <span data-t>イラスト</span></label>
+                        <label><input type="radio" name="brave-style" value="full"> <span data-t>カード全体</span></label>
                     </fieldset>
                     <fieldset>
-                        <legend>スピリットの縁</legend>
-                        <label><input type="radio" name="frame-style" value="on"> あり</label>
-                        <label><input type="radio" name="frame-style" value="off"> なし</label>
+                        <legend data-t>スピリットの縁</legend>
+                        <label><input type="radio" name="frame-style" value="on"> <span data-t>あり</span></label>
+                        <label><input type="radio" name="frame-style" value="off"> <span data-t>なし</span></label>
                     </fieldset>
                     <fieldset class="vfx-setting-group">
-                        <legend>バトル演出</legend>
-                        <label><input type="radio" name="vfx-style" value="on"> 通常</label>
-                        <label><input type="radio" name="vfx-style" value="minimal"> 控えめ</label>
-                        <label><input type="radio" name="vfx-style" value="off"> なし</label>
+                        <legend data-t>バトル演出</legend>
+                        <label><input type="radio" name="vfx-style" value="on"> <span data-t>通常</span></label>
+                        <label><input type="radio" name="vfx-style" value="minimal"> <span data-t>控えめ</span></label>
+                        <label><input type="radio" name="vfx-style" value="off"> <span data-t>なし</span></label>
                         <div class="vfx-preview-row single">
-                            <button type="button" id="btn-open-vfx-studio">演出テスト一覧を開く</button>
+                            <button type="button" id="btn-open-vfx-studio" data-t>演出テスト一覧を開く</button>
                         </div>
                     </fieldset>
                     <fieldset class="theme-setting-group">
-                        <legend>画面デザイン</legend>
-                        <label><input type="radio" name="ui-theme" value="arena"> 実卓アリーナ</label>
-                        <label><input type="radio" name="ui-theme" value="obsidian"> 黒檀×金</label>
-                        <label><input type="radio" name="ui-theme" value="legacy"> 現行UI</label>
+                        <legend data-t>画面デザイン</legend>
+                        <label><input type="radio" name="ui-theme" value="arena"> <span data-t>実卓アリーナ</span></label>
+                        <label><input type="radio" name="ui-theme" value="obsidian"> <span data-t>黒檀×金</span></label>
+                        <label><input type="radio" name="ui-theme" value="legacy"> <span data-t>現行UI</span></label>
                     </fieldset>
                     <fieldset class="mobile-only">
-                        <legend>操作の寄せ（下に出る選択肢・メニュー）</legend>
-                        <label><input type="radio" name="hand-style" value="center"> 中央</label>
-                        <label><input type="radio" name="hand-style" value="left"> 左</label>
-                        <label><input type="radio" name="hand-style" value="right"> 右</label>
+                        <legend data-t>操作の寄せ（下に出る選択肢・メニュー）</legend>
+                        <label><input type="radio" name="hand-style" value="center"> <span data-t>中央</span></label>
+                        <label><input type="radio" name="hand-style" value="left"> <span data-t>左</span></label>
+                        <label><input type="radio" name="hand-style" value="right"> <span data-t>右</span></label>
                     </fieldset>
                     <fieldset class="mobile-only">
-                        <legend>≡ メニューの位置</legend>
-                        <label><input type="radio" name="menuside-style" value="right"> 右</label>
-                        <label><input type="radio" name="menuside-style" value="left"> 左</label>
+                        <legend data-t>≡ メニューの位置</legend>
+                        <label><input type="radio" name="menuside-style" value="right"> <span data-t>右</span></label>
+                        <label><input type="radio" name="menuside-style" value="left"> <span data-t>左</span></label>
                     </fieldset>
                 </div>
             </span>
-            <button id="btn-vfx-studio" class="log-toggle-btn" aria-expanded="false" aria-controls="pc-vfx-studio">演出テスト</button>
-            <button id="btn-bug-report" class="log-toggle-btn" style="color: #ffcc00; border-color: #ffaa00;">バグ報告</button>
-            <button id="btn-pay-mode" class="log-toggle-btn">支払い：自動</button>
-            <button id="btn-oracle-mode" class="log-toggle-btn hidden">神託：自動</button>
-            <button id="btn-surrender" class="log-toggle-btn">降参</button>
+            <button id="btn-vfx-studio" class="log-toggle-btn" aria-expanded="false" aria-controls="pc-vfx-studio" data-t>演出テスト</button>
+            <button id="btn-bug-report" class="log-toggle-btn" style="color: #ffcc00; border-color: #ffaa00;" data-t>バグ報告</button>
+            <button id="btn-pay-mode" class="log-toggle-btn" data-t>支払い：自動</button>
+            <button id="btn-oracle-mode" class="log-toggle-btn hidden" data-t>神託：自動</button>
+            <button id="btn-surrender" class="log-toggle-btn" data-t>降参</button>
             </div>
             <label id="lbl-pay-to-negate" class="hidden" style="margin-left: 12px; display: flex; align-items: center; gap: 4px; font-size: 12px; color: #ffeb3b; cursor: pointer; border: 1px solid #ffeb3b; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.5);">
                 <input type="checkbox" id="chk-pay-to-negate">
-                手札破棄で防ぐ（竜騎集う円卓）
+                <span data-t>手札破棄で防ぐ（竜騎集う円卓）</span>
             </label>
             <!-- エンドステップを数える封印（ルナティックシール）。デッキの横のコアをカウンターとして出す -->
             <span id="end-step-lock" class="hidden" style="margin-left: 12px; font-size: 12px; color: #9fd8ff; border: 1px solid #9fd8ff; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.5);"></span>
             <span id="turn-info" style="margin-left: auto;"></span>
             <div id="phase-bar">
-                <span class="phase-step" data-phase="start" data-short="ス">スタート</span>
-                <span class="phase-step" data-phase="core" data-short="コ">コア</span>
-                <span class="phase-step" data-phase="draw" data-short="ド">ドロー</span>
-                <span class="phase-step" data-phase="refresh" data-short="リ">リフレ</span>
-                <span class="phase-step" data-phase="main" data-short="メ">メイン</span>
-                <span class="phase-step" data-phase="attack" data-short="ア">アタック</span>
-                <span class="phase-step" data-phase="end" data-short="エ">エンド</span>
+                <span class="phase-step" data-phase="start" data-short="ス" data-t>スタート</span>
+                <span class="phase-step" data-phase="core" data-short="コ" data-t>コア</span>
+                <span class="phase-step" data-phase="draw" data-short="ド" data-t>ドロー</span>
+                <span class="phase-step" data-phase="refresh" data-short="リ" data-t>リフレ</span>
+                <span class="phase-step" data-phase="main" data-short="メ" data-t>メイン</span>
+                <span class="phase-step" data-phase="attack" data-short="ア" data-t>アタック</span>
+                <span class="phase-step" data-phase="end" data-short="エ" data-t>エンド</span>
             </div>
-            <button id="btn-status-menu" class="log-toggle-btn" aria-expanded="false" aria-controls="status-menu">≡ メニュー</button>
+            <button id="btn-status-menu" class="log-toggle-btn" aria-expanded="false" aria-controls="status-menu" data-t>≡ メニュー</button>
         </div>
 
         <div id="board">
@@ -271,7 +272,7 @@
             <div id="opponent-area" class="player-area">
                 <div id="opp-info" class="player-info"></div>
                 <div class="opp-hand-area" style="display: flex; gap: 8px; justify-content: center; margin-bottom: 4px;">
-                    <button id="btn-opp-tegamoto" class="log-toggle-btn hidden">相手の手元(0)</button>
+                    <button id="btn-opp-tegamoto" class="log-toggle-btn hidden" data-t>相手の手元(0)</button>
                 </div>
                 <div class="field-row">
                     <div class="nexus-row">
@@ -294,17 +295,17 @@
 
             <div id="action-buttons-container">
                 <div id="action-buttons">
-                    <button id="btn-attack-phase" class="hidden">アタックステップへ</button>
-                    <button id="btn-end-turn" class="hidden">ターン終了</button>
+                    <button id="btn-attack-phase" class="hidden" data-t>アタックステップへ</button>
+                    <button id="btn-end-turn" class="hidden" data-t>ターン終了</button>
                     <div id="end-turn-blocked-reason" class="hidden"></div>
-                    <button id="btn-take-life" class="hidden">ライフで受ける</button>
-                    <button id="btn-pass" class="hidden">パス</button>
-                    <button id="btn-attack-player" class="hidden">プレイヤーへアタック</button>
-                    <button id="btn-confirm-pay" class="hidden">この支払いで確定</button>
-                    <button id="btn-cancel-target" class="hidden">対象選択をやめる</button>
-                    <button id="btn-skip-choice" class="hidden">選ばない</button>
-                    <button id="btn-swap-side" class="spectate-btn hidden">上下を入替</button>
-                    <button id="btn-stop-spectate" class="spectate-btn hidden">観戦をやめる</button>
+                    <button id="btn-take-life" class="hidden" data-t>ライフで受ける</button>
+                    <button id="btn-pass" class="hidden" data-t>パス</button>
+                    <button id="btn-attack-player" class="hidden" data-t>プレイヤーへアタック</button>
+                    <button id="btn-confirm-pay" class="hidden" data-t>この支払いで確定</button>
+                    <button id="btn-cancel-target" class="hidden" data-t>対象選択をやめる</button>
+                    <button id="btn-skip-choice" class="hidden" data-t>選ばない</button>
+                    <button id="btn-swap-side" class="spectate-btn hidden" data-t>上下を入替</button>
+                    <button id="btn-stop-spectate" class="spectate-btn hidden" data-t>観戦をやめる</button>
                     <div id="choice-counter" class="hidden"></div>
                     <div id="choice-options" class="hidden"></div>
                 </div>
@@ -313,7 +314,7 @@
             <!-- ログパネル -->
             <div id="log-panel" class="hidden">
                 <div class="log-header">
-                    <span>バトルログ</span>
+                    <span data-t>バトルログ</span>
                     <button id="btn-close-log">✕</button>
                 </div>
                 <div id="log"></div>
@@ -323,10 +324,10 @@
             <div id="trash-panel" class="hidden">
                 <div class="trash-header">
                     <div class="trash-tabs">
-                        <button id="tab-my-trash" class="active">自分</button>
-                        <button id="tab-opp-trash">相手</button>
-                        <button id="tab-my-excluded">自分の除外</button>
-                        <button id="tab-opp-excluded">相手の除外</button>
+                        <button id="tab-my-trash" class="active" data-t>自分</button>
+                        <button id="tab-opp-trash" data-t>相手</button>
+                        <button id="tab-my-excluded" data-t>自分の除外</button>
+                        <button id="tab-opp-excluded" data-t>相手の除外</button>
                     </div>
                     <button id="btn-close-trash">✕</button>
                 </div>
@@ -337,8 +338,8 @@
             <div id="tegamoto-panel" class="hidden">
                 <div class="trash-header">
                     <div class="trash-tabs">
-                        <button id="tab-my-tegamoto" class="active">自分</button>
-                        <button id="tab-opp-tegamoto">相手</button>
+                        <button id="tab-my-tegamoto" class="active" data-t>自分</button>
+                        <button id="tab-opp-tegamoto" data-t>相手</button>
                     </div>
                     <button id="btn-close-tegamoto">✕</button>
                 </div>
@@ -360,11 +361,11 @@
                 </div>
                 <div id="my-info" class="player-info"></div>
                 <div class="my-hand-area" style="display: flex; gap: 8px; align-items: flex-start; justify-content: center;">
-                    <button id="btn-my-tegamoto" class="log-toggle-btn hidden" style="margin-top: 8px;">手元(0)</button>
+                    <button id="btn-my-tegamoto" class="log-toggle-btn hidden" style="margin-top: 8px;" data-t>手元(0)</button>
                     <div id="hand"></div>
                     <!-- スマホだけ。押した自分のカード（場・手札）の絵と操作ボタンを、手札と入れ替えてここに出す（ui/cardDock.ts） -->
                     <div id="card-dock" class="hidden">
-                        <button id="card-dock-zoom" type="button" aria-label="カードを拡大" hidden><img id="card-dock-art" alt=""><span class="dock-zoom-label">拡大</span></button>
+                        <button id="card-dock-zoom" type="button" aria-label="カードを拡大" hidden><img id="card-dock-art" alt=""><span class="dock-zoom-label" data-t>拡大</span></button>
                         <span id="card-dock-name"></span>
                         <div id="card-dock-braves" hidden></div>
                         <div id="card-dock-buttons"></div>
@@ -376,13 +377,13 @@
 
         <!-- 相手の情報の行の「観戦 N人」を押したときだけ、その真下に開く（ui/spectate.ts） -->
         <div id="spectators-menu" class="hidden">
-            <button id="btn-show-hand" type="button">見せる</button>
-            <button id="btn-hide-hand" type="button">見せない</button>
+            <button id="btn-show-hand" type="button" data-t>見せる</button>
+            <button id="btn-hide-hand" type="button" data-t>見せない</button>
         </div>
 
         <div id="result-overlay" class="hidden">
             <div id="result-message"></div>
-            <button id="btn-return-lobby" style="margin-top: 24px; padding: 12px 24px; font-size: 16px; font-weight: bold; cursor: pointer; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.5);">対戦エントランスに戻る</button>
+            <button id="btn-return-lobby" style="margin-top: 24px; padding: 12px 24px; font-size: 16px; font-weight: bold; cursor: pointer; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.5);" data-t>対戦エントランスに戻る</button>
         </div>
     </div>
 
