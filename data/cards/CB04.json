@@ -5642,6 +5642,70 @@
     ]
   },
   {
+    "cardId": "CB04-057",
+    "name": "ネガタロス",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\nこのスピリットを自分の手札/トラッシュにあるカード名：「仮面ライダーネガ電王 ネガフォーム」と同じ状態で入れ替えることができる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "CB04-057-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "swapSelfWithZone",
+          "zones": [
+            "hand",
+            "trash"
+          ],
+          "pick": {
+            "name": "仮面ライダーネガ電王 ネガフォーム"
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "CB04-058",
     "name": "プリズムビッカー",
     "type": "brave",
@@ -6721,6 +6785,7 @@
           2
         ],
         "scope": "ownAll",
+        "perDestroyed": true,
         "filter": {
           "braveInSpiritState": true,
           "family": "道化"

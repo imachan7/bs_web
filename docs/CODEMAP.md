@@ -2120,12 +2120,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handSwap.ts
 
-- `swapCardWithFieldSpirit`（fn）：場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを手札へ戻す。
+- `swapCardWithFieldSpirit`（fn）：場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを oldDest（取り元と同じ置き場）へ移す。
 - `doHandSwapWithField`（fn）
 - `handSwapWithFieldInternalHandler`（const）
 - `SwapWithHandResult`（型）：場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。
 - `doSwapWithHand`（fn）
 - `swapWithHandInternalHandler`（const）
+- `swapSelfWithZoneHandler`（const）
+- `swapSelfWithZoneInternalHandler`（const）
 
 ## server/src/logic/handUseDenials.ts
 
