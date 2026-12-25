@@ -6713,6 +6713,8 @@ const SCENES = [
       // リザーブにコアがあっても、創界神だけは「コアを置く・戻す」が出ない。普通のネクサスには出る
       const coreButtons = (id) => {
         const card = c.A.querySelector(`#my-nexuses .card[data-card-id="${id}"]`)
+        // スマホは、押したカードのボタンが下の欄に写される
+        if (isMobile(c)) return [...c.A.querySelectorAll("#card-dock-buttons button")].map((b) => b.textContent.trim()).filter((t) => /コア|[＋+−-]/.test(t))
         return [...c.A.querySelectorAll(`[data-core][data-instance-id="${card.dataset.instanceId}"]`)].map((b) => b.dataset.core)
       }
       if (coreButtons("BS44-X07").length > 0) throw new Error(`創界神にコアを動かすボタンが出ている: ${coreButtons("BS44-X07").join("｜")}`)
