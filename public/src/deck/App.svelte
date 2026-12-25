@@ -12,6 +12,7 @@
     import HoverTip from "./components/HoverTip.svelte"
     import FavoritePicker from "./components/FavoritePicker.svelte"
     import { closeFavoritePicker, favoritePicker } from "./state/favorites.svelte"
+    import { lang, tr } from "../../../shared/i18n"
 
     loadCards()
     // リンク（#d= / #ds= #943）があればそちらを優先し、無ければロビーの「編集する」リンク（?deck=デッキ名）から自動で読み込む
@@ -35,12 +36,14 @@
             counts.set(p, (counts.get(p) ?? 0) + 1)
         }
         const prefixes = [...counts].filter(([, n]) => n >= 5).map(([p]) => p)
+        const dash = lang() === "en" ? "–" : "〜"
+        const sep = lang() === "en" ? ", " : "・"
         const range = (head: string): string => {
             const nums = prefixes.map((p) => p.match(new RegExp(`^${head}(\\d+)$`))?.[1]).filter((n): n is string => n !== undefined).sort((x, y) => Number(x) - Number(y))
-            return nums.length === 0 ? "" : `${head}${nums[0]}〜${head}${nums[nums.length - 1]}`
+            return nums.length === 0 ? "" : `${head}${nums[0]}${dash}${head}${nums[nums.length - 1]}`
         }
         const parts = [range("BS"), range("SD")].filter((x) => x !== "")
-        note.textContent = parts.length > 0 ? `${parts.join("・")} ほか（全${cardStore.cards.length}枚）` : `全${cardStore.cards.length}枚`
+        note.textContent = parts.length > 0 ? tr`${parts.join(sep)} ほか（全${cardStore.cards.length}枚）` : tr`全${cardStore.cards.length}枚`
     })
     // スマホでだけ意味を持つ。PC ではどちらの値でも3カラムが全部出る
     let showDeck = $state(false)
