@@ -289,7 +289,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `refreshBlockedByRule`（fn）
 - `refreshBlockedByMark`（fn）：スクルディアの指定：相手の疲労状態のスピリットから「回復できない」と指定されているか
 - `refreshBlocked`（fn）：回復そのものを止めるもの全部（refreshSpirit の入口と、起動条件の判定が同じものを見る）。
-- `refreshByEffectDenial`（fn）：「このスピリットは回復する」を含む起動効果をいま使えるか（BS43-033【煌飛翔】Q6926：
+- `refreshByEffectDenial`（fn）：「〜することで、このスピリットは回復する」（【強襲】も同じ形）をいま使えるか。すでに回復状態か、回復できないときは発揮できない
 
 ## shared/rules/cardPick.ts
 

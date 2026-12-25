@@ -28,7 +28,7 @@ import { isEndStepLocked } from "./endStepLock"
 import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
-import { refreshBlockedByRule } from "./cantRefresh"
+import { refreshBlockedByRule, refreshByEffectDenial } from "./cantRefresh"
 import {
     canDiscardHand,
     canExhaustNexus,
@@ -1279,9 +1279,9 @@ export function canPayResolveShared(
         }
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
-            if (action.target === "self") return self !== null && refreshable(self)
+            if (action.target === "self") return self !== null && refreshByEffectDenial(board, owner, self, srcType) === null
             if (action.eventTargetOnly) {
-                return ctx?.eventTarget !== undefined && board.players[owner].field.spirits.some((s) => s.instanceId === ctx.eventTarget && s.isRested)
+                return ctx?.eventTarget !== undefined && board.players[owner].field.spirits.some((s) => s.instanceId === ctx.eventTarget && refreshByEffectDenial(board, owner, s, srcType) === null)
             }
             if (action.all) {
                 const ids = (action.filter as { instanceIn?: string[] } | undefined)?.instanceIn
