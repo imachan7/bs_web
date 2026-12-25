@@ -49,7 +49,7 @@
     font-weight: 400;
     line-height: 14px;
 }
-#game .card-pick-ask { height: 36px; overflow-y: auto; font-size: 13px; font-weight: 700; line-height: 18px; }
+#game .card-pick-ask { height: 42px; overflow-y: auto; font-size: 13px; font-weight: 700; line-height: 18px; }
 #game .card-pick-audience {
     display: inline-block;
     margin-right: 6px;
@@ -170,7 +170,7 @@
 }
 
 /* 欄に同じカードが並ぶので、オープンの演出の窓は重ねない。効果発動の札も、何の効果かの行に重なるので出さない。見ているだけの人の欄は「相手が選んでいる」も自分で出す */
-body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag),
+body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effect-plate),
 #game:has(#card-pick-watch) #targeting-info { display: none !important; }
 
 @media (min-width: 769px) {
