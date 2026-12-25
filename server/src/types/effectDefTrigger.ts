@@ -335,8 +335,8 @@ export type EffectDefTrigger =
           opponentEffectSourceTypes?: CardType[] // 「相手のスピリット/マジックの効果で」はネクサスを含まない
           removedByEffectSourceTypes?: CardType[] // ownSpiritDestroyed 限定。「スピリット/アルティメットの効果で消滅/破壊されたとき」＝両陣営の効果で、バトルのBP比較は含まない。消滅（コア0の維持コア割れ）も含む（BS25-002 Q4733）
           leaveCause?: LeaveCause["kind"] // ownSpiritDestroyed 限定（selfOnly と併用）。消滅も含む。battler＝相手のスピリット/アルティメットに（バトル・効果とも）消滅/破壊されたとき。対象はその個体になる。magic＝相手のマジックの効果で消滅/破壊されたとき
-          byOpponentEffectOnly?: true // ownNexusDestroyed | ownSpiritDestroyed | ownSpiritExhausted | ownBraveOnlyDestroyed 限定。
-          // 相手の効果によるものだけ（ownSpiritExhausted はネクサスの効果を含まない）。
+          byOpponentEffectOnly?: true // 「相手の効果で」。ownNexusDestroyed | ownSpiritDestroyed | ownSpiritExhausted | ownBraveOnlyDestroyed 限定。
+          // バトルのBP比較での破壊は含まない（「相手によって」は byOpponentOnly。バースト条件の同名欄はバトルも含むので混同しない）。ownSpiritExhausted はネクサスの効果を含まない。
           // destroyNexus に渡された DestroyContext で判定し、発生源不明のときは発火しない側に倒す（文脈不明時に限定を緩める方が誤りが大きいため）
           alsoOnVanishByOpponent?: true // ownNexusDestroyed／ownSpiritDestroyed 限定。相手の効果による消滅でも発火し、同時の破壊／消滅を mergeKey＋subjectIds で1項目に束ねる（BS32-046-1・BS34-068-1）
           alsoOnReturnByOpponent?: true // ownSpiritDestroyed 限定。相手の効果で手札・デッキに戻るときも発火し、同時に複数体離れても1回だけ発揮する（BS41-074-1・BS41-RV003-3。freeSummonFromHand の同名欄と同じ意味）
