@@ -149,7 +149,7 @@ export function handSwapCheck(
 // 画面の起動ボタン（activation.ts）・サーバーの受理（RuleValidator）・AI列挙が同じここを通る。
 // フラッシュ窓はバトル中のフラッシュタイミング＋優先権（handSwapCheck と同じ窓。手札カードの使用ではないので
 // lockFlash は見ず、場のフラッシュ効果を止める timedAllFlashLocked を見る＝activated timing:"flash" と同じ）。
-// 手札側の候補は handSwapCheck と同じく「手札のカードを使用できない」対象を除く
+// 発揮するのは場のスピリットの効果なので、「手札のカードを使用できない」では止まらない（handSwapCheck は手札のカード自身の効果なので止まる）
 export interface SwapWithHandCheckOk {
     effect: SwapWithHandEffect
     handIndices: number[]
@@ -186,7 +186,7 @@ export function swapWithHandCheck(
     }
     const handIndices = (player.hand ?? [])
         .map((cardId, i) => ({ cardId, i }))
-        .filter(({ cardId }) => handCardBanned(board, pid, cardId) === null && matchesPick(cardId, effect.pick, undefined, inst.cardId, board, pid, "hand"))
+        .filter(({ cardId }) => matchesPick(cardId, effect.pick, undefined, inst.cardId, board, pid, "hand"))
         .map(({ i }) => i)
     if (handIndices.length === 0) return "入れ替えられる手札のカードがありません"
     return { effect, handIndices }

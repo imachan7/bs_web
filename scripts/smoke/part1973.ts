@@ -14,6 +14,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
 import { activatableAbilities } from "../../shared/rules/activation"
+import { handCardBanned } from "../../shared/rules/constraints"
 import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 
 const RED1 = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
@@ -351,6 +352,19 @@ console.log("=== 039 マウ・チュッチュ ===")
     s3.players.p1.hand = ["BSC31-040"]
     ok(act(s3, "p2", { type: "attack", instanceId: atk3.instanceId }), "相手アタック3")
     assert(act(s3, "p1", { type: "activateAbility", instanceId: me3.instanceId, effectId: "BSC31-039-e2" }) !== null, "039-e2: Lv2では使えない")
+}
+
+console.log("=== 「相手は手札のカードを使用できない」中でも、場のスピリットの効果なので入れ替えられる ===")
+{
+    const s = game("swap-under-hand-ban", "attack", "p1")
+    const me = put(s, "p1", "BSC31-039", 3)
+    s.players.p1.hand = ["BSC31-040"]
+    put(s, "p2", "BSC31-CP04", 2) // 詩姫。2体として数える
+    for (let i = 0; i < 4; i++) put(s, "p2", PRIV, 1)
+    assert(handCardBanned(s, "p1", "BSC31-040") !== null, "前提：詩姫6体以上で、p1 は手札のカードを使用できない")
+    ownFlash(s, me)
+    ok(act(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "BSC31-039-e2" }), "入れ替え")
+    assert(me.cardId === "BSC31-040", "入れ替わった")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1973）")
