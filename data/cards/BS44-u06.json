@@ -1,0 +1,80 @@
+[
+  {
+    "cardId": "BS44-038",
+    "name": "コマンド・コリー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「機獣」を持つコスト5以下のスピリットカード1枚を1コスト支払って召喚する。\n残ったカードは好きな順番でデッキの上か下だけに戻す。",
+    "effects": [
+      {
+        "id": "BS44-038-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": "spirit",
+                "family": "機獣",
+                "cost": {
+                  "max": 5
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

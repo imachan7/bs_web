@@ -20,7 +20,7 @@ import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, opened
 import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
-import { countEffectCounter, emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
+import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
 import { cardColorsInZone, cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
@@ -31,6 +31,7 @@ import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUn
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
+import { isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { activateBurstCard, burstCardIgnoresEffects } from "../keywords/burst"
 import { attachBrave } from "../brave"
 import { recordMoved } from "../record"
@@ -285,32 +286,44 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 record?.trashedCardIds.push(cardId)
                 return
             }
-            if (placeDenial(cardId, action.pay === "cost") !== null) {
+            const resolved = resolveEffectPay(state, owner, card, action.pay ?? "free", { fromHand: false, origin: "deck", effectSummon: true })
+            const isPaid = resolved.paid
+            if (placeDenial(cardId, isPaid) !== null) {
                 log(state, `${sourceName}：${card.name}はコストを支払わなければ配置できないため配置できなかった。`)
                 player.trashCards.push(cardId)
                 record?.trashedCardIds.push(cardId)
                 return
             }
-            // placeCores が付いていれば、置くコアの選択待ちで pay:"cost" のコストは払い済み（summonCores.ts）
+            // placeCores が付いていれば、置くコアの選択待ちでコストは払い済み（summonCores.ts）
             const maintain = action.placeCores ?? summonMinCores(state, owner, card)
-            const fullCost = action.pay === "cost" ? effectiveCost(state, owner, card) : 0
+            const fullCost = resolved.cost
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.placeCores === undefined && askCores(fullCost, action)) return
-            if (player.reserve < maintain + cost + summonVoidToll(state, card, owner)) {
+            const toll = summonVoidToll(state, card, owner)
+            const cannotPay = isPaid
+                ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null)
+                : player.reserve < maintain + toll
+            if (cannotPay) {
                 log(state, `${sourceName}：リザーブが足りず${card.name}を配置できなかった。`)
                 player.trashCards.push(cardId)
                 record?.trashedCardIds.push(cardId)
                 return
             }
             payVoidToll(state, owner, card)
-            payCost(state, owner, cost, undefined, maintain)
-            const soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
-            player.reserve -= maintain - (soulMaintain ? 1 : 0)
+            const autoPlan = isPaid && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
+            let placedFromField = 0
+            let soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
+            if (autoPlan) {
+                ;({ placedFromField, soulMaintain } = payAutoPlan(state, owner, cost, maintain, autoPlan))
+            } else {
+                placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
+            }
+            player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
             record?.arrivedInstanceIds.push(inst.instanceId)
             placeNexusOnField(player, inst)
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
-            log(state, `${player.name}は${sourceName}の効果で、${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}配置した。`)
+            log(state, `${player.name}は${sourceName}の効果で、${card.name}を${isPaid ? `コスト${fullCost}を支払って` : "コストを支払わずに"}配置した。`)
             if (!deployWithSummonBatch(state, inst)) fireNexusDeployed(state, owner, inst, [])
             return
         }
@@ -358,8 +371,10 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 const { ultimateTollChoice: _asked, ...rest } = action
                 action = resolved !== undefined ? { ...rest, ultimateTollChoice: resolved } : rest
             }
+            const isPaid = isEffectPayPaid(action.pay)
+            const reducible = isEffectPayReducible(action.pay)
             const hostId = action.braveTargetInstanceId ?? braveChoiceHostId(action.braveChoice)
-            const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
+            const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(isPaid ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
             if (denial) {
                 log(state, `${sourceName}：${denial}：${card.name}を召喚できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
@@ -422,11 +437,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 if (asked) return
                 if (inZone) takeOut()
             }
-            // placeCores が付いていれば、置くコアの選択待ちで pay:"cost" のコストと余分は払い済み（summonCores.ts）
+            // placeCores が付いていれば、置くコアの選択待ちでコストと余分は払い済み（summonCores.ts）
             const maintain = hostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
-            const costAt = (n: number) => (action.pay === "cost" ? effectiveCost(state, owner, card, false, [], false, false, false, "deck", undefined, undefined, true, n) : 0)
+            const costAt = (n: number) => (isPaid ? resolveEffectPay(state, owner, card, action.pay!, { fromHand: false, origin: "deck", effectSummon: true, millDeckCount: n }).cost : 0)
             let millDeckCount = action.millDeckCount ?? 0
-            if (action.pay === "cost" && action.placeCores === undefined && action.millDeckCount === undefined && ctx.paySources === undefined) {
+            if (reducible && action.placeCores === undefined && action.millDeckCount === undefined && ctx.paySources === undefined) {
                 const millRes = askSummonMillCount({
                     state,
                     pid: owner,
@@ -448,34 +463,36 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const fullCost = costAt(millDeckCount)
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.surchargePrepaid) state.summonSurchargePaid = owner
-            const owed = action.pay === "cost" ? fullCost : surchargeOwed(state, owner, card, true)
-            const surchargeOnly = action.pay !== "cost" && owed > 0
+            const owed = isPaid ? fullCost : surchargeOwed(state, owner, card, true)
+            const surchargeOnly = !isPaid && owed > 0
             const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
             if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
             const toll = summonVoidToll(state, card, owner)
-            const cannotPay = action.pay === "cost" ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)
+            const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
             }
-            if (action.pay !== "cost" && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true })) return
-            if (action.pay === "cost") payVoidToll(state, owner, card)
-            const autoPlan = action.pay === "cost" && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
+            if (!isPaid && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true })) return
+            if (isPaid) payVoidToll(state, owner, card)
+            const autoPlan = isPaid && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
             let placedFromField = 0
             // 置くコアにリザーブの[ソウルコア]を選んだ分は、通常コアの支払いから外す（#1428）
             let soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
-            if (action.pay !== "cost") {
+            let soulTrashed = false
+            if (!isPaid) {
                 const paid = payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (soulMaintain ? 1 : 0))
                 placedFromField = paid?.placedFromField ?? 0
                 soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
             } else if (autoPlan) {
-                ;({ placedFromField, soulMaintain } = payAutoPlan(state, owner, cost, maintain, autoPlan))
+                ;({ placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, owner, cost, maintain, autoPlan))
             } else {
-                placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
+                ;({ placedFromField, soulTrashed } = payCostWithSoul(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain))
             }
+            const paidWithSoulCore = isPaid && (action.paidWithSoulCore === true || ctx.paySources?.some((s) => s.includeSoulCore === true) === true || soulTrashed) ? (true as const) : undefined
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
             if (!paySummonLifeToll(state, owner, cardId, { from: "revealed", cause: "effect" })) return
             if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
@@ -497,7 +514,8 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.summonedBy === "friend" || action.summonedBy === "zoushoku") {
                 noteKeywordSummoned(state, owner, action.summonedBy, ctx.self?.instanceId)
             }
-            log(state, `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}召喚した。`)
+            log(state, `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}${card.name}を${isPaid ? `コスト${fullCost}を支払って` : "コストを支払わずに"}召喚した。`)
+            if (isPaid) state.summoningPaid = true
             if (action.tensho === undefined) {
                 if (!state.winner) resolveTensho(state, owner, inst)
                 if (state.pendingChoice) {
@@ -506,7 +524,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                             kind: "action",
                             selfInstanceId: inst.instanceId,
                             actorPid: owner,
-                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}), ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}) },
+                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}), ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}), ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}), ...(soulTrashed ? { soulCoreTrashed: true as const } : {}) },
                         },
                     ])
                     return
@@ -518,7 +536,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     fireOracleOnSummon(state, owner, inst)
                     return
                 }
-                if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
+                if (!state.winner) fireSummonSequence(state, owner, inst, false, paidWithSoulCore, undefined, soulTrashed, undefined, action.asPaidOriginalCost)
                 return
             }
             if (action.noSummonEffects) {
@@ -532,11 +550,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.tensho === "asIfDone") {
                 countSummonThisTurn(state, owner, inst)
                 fireOracleOnSummon(state, owner, inst)
-                if (!state.winner) fireSummonTrigger(state, owner, inst, false, undefined, false, undefined, action.asPaidOriginalCost)
+                if (!state.winner) fireSummonTrigger(state, owner, inst, false, undefined, false, paidWithSoulCore, action.asPaidOriginalCost)
                 return
             }
             // none：転召させない。効果は通常どおり
-            if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
+            if (!state.winner) fireSummonSequence(state, owner, inst, false, paidWithSoulCore, undefined, soulTrashed, undefined, action.asPaidOriginalCost)
             return
         }
     }
@@ -554,7 +572,7 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
         fireOracleOnSummon(state, owner, self)
         return
     }
-    fireSummonSequence(state, owner, self, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
+    fireSummonSequence(state, owner, self, false, action.paidWithSoulCore, undefined, action.soulCoreTrashed, undefined, action.asPaidOriginalCost)
 }
 
 const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {

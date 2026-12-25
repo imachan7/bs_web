@@ -6837,6 +6837,54 @@ const SCENES = [
       await find(c.A, "手札に加える", "#choice-options button", 4000)
     },
   },
+  {
+    id: "effectPayFixed", name: "62a 1コスト支払って召喚する（コマンド・コリー召喚時）",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        hand: ["BS44-038", GRIP],
+        deck: ["BS44-038", GRIP, GRIP, GRIP, GRIP],
+        field: { spirits: spirits(1), nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-038")
+      if (!hand) throw new Error("コマンド・コリーが手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-spirits .card[data-card-id="BS44-038"]'); i++) {
+        if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+      }
+      await find(c.A, "発動する", "#choice-options button", 4000)
+      await pressOpt(c.A, "発動する", 600)
+      // 1コスト支払って召喚する支払い画面が出たら、最後まで進める
+      await waitSel(c.A, "#choice-options .pay-sheet", 4000)
+      const sheetText = c.A.querySelector("#choice-options .pay-sheet")?.textContent ?? ""
+      if (!sheetText.includes("1")) throw new Error(`1コスト支払いの表示が見えない: ${sheetText}`)
+      const clickBtn = (re, sel = "#choice-options button") => {
+        const b = [...c.A.querySelectorAll(sel)].find((e) => vis(e) && !e.disabled && re.test(e.textContent || ""))
+        if (!b) return false
+        b.click()
+        return true
+      }
+      for (let i = 0; i < 12 && c.A.querySelectorAll('#my-spirits .card[data-card-id="BS44-038"]').length < 2; i++) {
+        if (clickBtn(/^(次へ|召喚$|召喚する|この支払いで確定|決定)/, "#choice-options .pay-sheet button")) { await sleep(500); continue }
+        if (clickBtn(/^(次へ|召喚$|召喚する|この支払いで確定|決定)/)) { await sleep(500); continue }
+        await sleep(300)
+      }
+      // 2体目の召喚時は断り、残りのカードをデッキの下に戻すまで進める
+      for (let i = 0; i < 10 && [...c.A.querySelectorAll("#choice-options button")].some(vis); i++) {
+        if (clickBtn(/発動しない/)) { await sleep(500); continue }
+        if (clickBtn(/デッキの下/)) { await sleep(500); continue }
+        if (clickBtn(/決定/)) { await sleep(500); continue }
+        if (await acceptChoice(c.A)) continue
+        await sleep(300)
+      }
+      const summoned = c.A.querySelectorAll('#my-spirits .card[data-card-id="BS44-038"]').length
+      if (summoned < 2) throw new Error(`1コスト支払って召喚したコマンド・コリーが場に揃っていない: ${summoned}体`)
+    },
+  },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
   {
     id: "negatarosSwap", name: "56a 合体時アタック時に手札/トラッシュから入れ替えを選ぶ CB04-057 ネガタロス", phase: "attack",

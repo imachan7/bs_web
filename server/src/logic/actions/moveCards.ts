@@ -41,13 +41,14 @@ import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keywordReveal"
 import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
+import { isEffectPayPaid, isEffectPayReducible, isValidEffectPay, resolveEffectPay } from "../../../../shared/rules/effectPay"
 
 type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
 const isSummonMove = (action: MoveCards): action is MoveCardsSummonAction => action.dest === "summon" || action.dest === "summonOrPlace"
-// 支払い（通常コストまたはフィールドのコアのみ）を伴う moveCards か。
+// 支払い（通常コスト・固定額・コスト置換・フィールドのコアのみ）を伴う moveCards か。
 // 召喚の枝は pay:"free" を必須で持つため、pay !== undefined で支払いありとみなさない
-const isPaidMove = (action: MoveCards): boolean => action.pay === "cost" || action.pay === "fieldCoresOnly"
+const isPaidMove = (action: MoveCards): boolean => isEffectPayPaid(action.pay)
 
 // noDirectCombineToBatch の召喚では、効果開始時に場にいた個体だけをブレイヴの直接合体先候補にする（Q26623）
 function directCombineHosts(state: GameState, pid: PlayerId, cardId: string, action: MoveCardsSummonAction): { hosts: string[]; excludedAll: boolean } {
@@ -204,7 +205,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : undefined) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, zonePid, id)) &&
-                (action.dest !== "summon" || !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
+                (action.dest !== "summon" || !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : "trash", cause: "effect", mayCombine: true, ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
                 (action.dest !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid)) &&
@@ -285,12 +286,20 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     if (action.dest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true, false, sourceKeep)
-        if (action.pay !== "cost") return false
+        if (!isEffectPayPaid(action.pay) || action.pay === "fieldCoresOnly") return false
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
-        const millSpec = selfMillDeckSpec(state, pid, card, soryo, origin ?? (srcFrom === "hand" ? "hand" : "other"))
+        const reducible = isEffectPayReducible(action.pay)
+        const millSpec = reducible ? selfMillDeckSpec(state, pid, card, soryo, origin ?? (srcFrom === "hand" ? "hand" : "other")) : null
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
-        const cost = effectiveCost(state, pid, card, false, [], soryo, srcFrom === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill)
+        const { cost } = resolveEffectPay(state, pid, card, action.pay, {
+            viaSoryo: soryo,
+            fromHand: srcFrom === "hand",
+            fullReduction: action.fullReduction === true,
+            ...(origin !== undefined ? { origin } : {}),
+            effectSummon: true,
+            millDeckCount: maxMill,
+        })
         const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid)
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
@@ -299,7 +308,16 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
         return player.reserve + fieldCores >= totalNeed
     }
     if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
-    if (action.pay === "fieldCoresOnly") return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)
+    if (action.pay === "fieldCoresOnly") {
+        const { cost } = resolveEffectPay(state, pid, card, "fieldCoresOnly", { fromHand: true, ...(effectiveFrom(action) === "trash" ? { origin: "trash" as const } : {}) })
+        return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= cost
+    }
+    if (action.dest === "placeNexus" && isEffectPayPaid(action.pay)) {
+        const srcFrom = effectiveFrom(action)
+        const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
+        const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false })
+        return summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid)) !== null
+    }
     return player.reserve >= summonMinCores(state, pid, card)
 }
 
@@ -340,8 +358,11 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     // summonOrPlace（BS42-X06-2）：ブレイヴは召喚、ネクサスは下の配置分岐へ
     if ((action.dest === "summon" || (action.dest === "summonOrPlace" && card.type !== "nexus")) && effectiveFrom(action) === "hand") {
         const before = zone.length
+        const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
+            ? { payCost: true as const, effectPay: action.pay, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
+            : {}
         summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, {
-            ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...paidOpts,
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
@@ -360,8 +381,11 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     // 手元からの召喚（alsoFrom:"tegamoto"。BS42-021-2）。実行部は手札版と共通で置き場だけ違う
     if (action.dest === "summon" && effectiveFrom(action) === "tegamoto") {
         const before = zone.length
+        const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
+            ? { payCost: true as const, effectPay: action.pay, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
+            : {}
         summonFreeFromTegamotoIndex(state, pid, sourceName, j, action.skipTensho, {
-            ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...paidOpts,
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
@@ -383,7 +407,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             srcPid: pid,
             fromDeck: true,
             dest: "summon",
-            ...(action.pay === "cost" ? { pay: "cost" as const } : {}),
+            ...(isEffectPayPaid(action.pay) ? { pay: action.pay } : {}),
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.skipTensho ? { tensho: "none" as const } : {}),
@@ -400,10 +424,13 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (action.dest === "summon") {
         if (effectiveFrom(action) !== "trash") return false
         const before = zone.length
+        const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
+            ? { payCost: true as const, effectPay: action.pay, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
+            : {}
         summonFreeFromTrashIndex(state, pid, sourceName, j, {
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
             ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
-            ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...paidOpts,
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
@@ -426,12 +453,12 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     }
     if (action.dest === "cast" && action.pay === "cost") return castWithCost(ctx, pid, zone, j, effectiveFrom(action) === "trash" ? "trash" : undefined)
     if (action.dest === "placeNexus" && action.pay === "fieldCoresOnly") return deployByFieldCores(ctx, pid, zone, j, action.from === "hand" ? "hand" : "trash")
-    // コストを支払わない配置／使用：オープンしたカードと同じ送り先の処理に渡す
+    // 配置／使用：オープンしたカードと同じ送り先の処理に渡す
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId, false, ctx.self)) return false
     zone.splice(j, 1)
     if (zone === player.deck) onDeckRemoveAt(player, j, 1)
     if (zone === player.hand) queueHandReduced(state, pid, 1)
-    ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}), ...declinableOf(action) })
+    ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...(action.dest === "placeNexus" && isEffectPayPaid(action.pay) ? { pay: action.pay } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}), ...declinableOf(action) })
     return true
 }
 
@@ -604,7 +631,8 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const choosable = cands.filter(
         (j) =>
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
-            (action.dest !== "summon" || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined)) : action.pay === "cost" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self) : false)) &&
+            (action.dest !== "summon" || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined)) : isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self) : false)) &&
+            (!(action.dest === "placeNexus" && isPaidMove(action)) || affordable(state, pid, action, zone[j]!, false, self)) &&
             (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
             (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, zone[j]!])) &&
@@ -818,7 +846,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         // 本体の召喚は §4.2 H（回復状態で召喚）の修飾を通す
         ...(override !== undefined ? (override.exhausted ? { exhausted: true as const } : {}) : isSummonMove(action) && summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
         ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
-        ...(override === undefined && action.pay === "cost" && (dest === "summon" || dest === "summonOrPlace") ? { pay: "cost" as const } : {}),
+        ...(override === undefined && isEffectPayPaid(action.pay) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus") ? { pay: action.pay } : {}),
         ...(override === undefined && isSummonMove(action) && action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
         ...declinableOf(action),
     })
@@ -832,17 +860,19 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             frame: (a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a }),
         })
     }
-    // 通常のコストを支払う召喚は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）。公開中の札はデッキ出どころ（F2）
-    const payable = (id: string): boolean =>
-        (dest !== "summon" && dest !== "summonOrPlace") ||
-        action.pay === "free" ||
-        (action.pay === "cost" &&
-            summonPayPlan(state, owner, summonMinCores(state, owner, getCard(id)) + effectiveCost(state, owner, getCard(id), false, [], false, false, false, "deck", undefined, undefined, getCard(id).type !== "nexus") + summonVoidToll(state, getCard(id), owner)) !== null)
+    // コストを支払う召喚・配置は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）。公開中の札はデッキ出どころ（F2）
+    const payable = (id: string): boolean => {
+        if (dest !== "summon" && dest !== "summonOrPlace" && dest !== "placeNexus") return true
+        if (!isEffectPayPaid(action.pay)) return true
+        const card = getCard(id)
+        const { cost } = resolveEffectPay(state, owner, card, action.pay, { fromHand: false, origin: "deck", effectSummon: card.type !== "nexus" })
+        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner)) !== null
+    }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     const summonable = (id: string): boolean =>
         (action.dest !== "summon" && action.dest !== "summonOrPlace") ||
         (getCard(id).type !== "spirit" && getCard(id).type !== "brave" && getCard(id).type !== "ultimate") ||
-        summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
+        summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, isPaidMove(action)) === null
     const revealCardCost = (id: string, i: number): number | number[] | undefined => {
@@ -1065,13 +1095,14 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             })
             return
         }
-        // 対話の「好きなだけ」（upTo、行き先不問。#1469）と、召喚で候補にブレイヴがいる場合はまとめて送らず1枚ずつ送る。
-        // まとめて送ると、選ぶ／選ばないも、ブレイヴの合体先選択（BRAVE.md §12.6）も聞く機会がない（#1430）。
+        // 対話の「好きなだけ」（upTo、行き先不問。#1469）、召喚で候補にブレイヴがいる場合、
+        // および1枚ごとにコストを支払う召喚・配置（途中で払えなくなったら残りを公開ゾーンに残す）は1枚ずつ送る。
         // 送った分は done に積んで同じ手順へ戻り、終わりに記録と（召喚系は）同時召喚の発揮をまとめる
         const sequential =
-            state.interactiveTargets &&
-            (action.upTo === true ||
-                ((dest === "summon" || dest === "summonOrPlace") && ids.some((id) => getCard(id).type === "brave")))
+            (isPaidMove(action) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus")) ||
+            (state.interactiveTargets &&
+                (action.upTo === true ||
+                    ((dest === "summon" || dest === "summonOrPlace") && ids.some((id) => getCard(id).type === "brave"))))
         if (sequential) {
             const done = action.done ?? []
             if ((dest === "summon" || dest === "summonOrPlace") && done.length === 0 && ids.length >= 2) startSummonBatch(state)
@@ -1089,7 +1120,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 if ((dest === "summon" || dest === "summonOrPlace") && done.length > 0 && state.summonBatch !== undefined) flushSummonBatch(state, owner)
                 return
             }
-            if (action.upTo === true) {
+            if (state.interactiveTargets && action.upTo === true) {
                 suspend(state, {
                     pid: owner,
                     kind: "card",
@@ -1132,6 +1163,10 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         }
     }
     if (n >= 2) {
+        if (isPaidMove(action) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus")) {
+            sendPicked(cands[0]!)
+            return
+        }
         const take = cands.slice(0, n)
         const ids = take.map((i) => zone.cardIds[i]!)
         sendAll(ids)
@@ -1226,9 +1261,17 @@ function moveCombineToEach(ctx: ActionCtx, action: MoveCardsSummonAction): void 
 // upTo 指定時は0〜count枚を選べる（2026-09-28ユーザー決定。途中で1枚も選ばずに終えられる）
 const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcType, chosenCardIndex, chosenOption } = ctx
-    // 召喚の枝は pay:"free" または pay:"cost" を明示で読む（省略・想定外を無償へ倒さない）
-    if (isSummonMove(action) && action.pay !== "free" && action.pay !== "cost") {
-        const msg = `moveCards(${action.dest}): 想定外の pay (${String(action.pay)})`
+    // 召喚の枝は EffectPay（fieldCoresOnly 除く）を明示で読む（省略・想定外を無償へ倒さない）
+    if (isSummonMove(action) && (!isValidEffectPay(action.pay) || action.pay === "fieldCoresOnly")) {
+        const msg = `moveCards(${action.dest}): 想定外の pay (${JSON.stringify(action.pay)})`
+        if (process.env.NODE_ENV === "production") {
+            log(state, msg)
+            return
+        }
+        throw new Error(msg)
+    }
+    if (action.dest === "placeNexus" && action.pay !== undefined && !isValidEffectPay(action.pay)) {
+        const msg = `moveCards(placeNexus): 想定外の pay (${JSON.stringify(action.pay)})`
         if (process.env.NODE_ENV === "production") {
             log(state, msg)
             return

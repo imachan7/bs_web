@@ -26,6 +26,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { zoneCardCostAs } from "../cost"
 import { isEndStepLocked } from "./endStepLock"
+import { isEffectPayPaid } from "./effectPay"
 import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
@@ -487,13 +488,13 @@ export function moveCardCandidatesShared(
                             from: from === "hand" ? "hand" : from === "deck" ? "deck" : from === "tegamoto" ? "tegamoto" : "trash",
                             cause: "effect",
                             mayCombine: true,
-                            ...(action.pay === "cost" ? { paid: true as const } : {}),
+                            ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}),
                             ...("ignoreSummonCondition" in action && action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}),
                         },
                         ctx?.effectSource,
                         countedForCondition,
                     )) &&
-                (action.dest !== "placeNexus" || placeDenial(id, action.pay !== undefined) === null) &&
+                (action.dest !== "placeNexus" || placeDenial(id, isEffectPayPaid(action.pay)) === null) &&
                 (!action.onlyEventCard || id === targetInstanceId) &&
                 (from !== "trash" || !isTrashCardProtected(id, board, zonePid)),
         )

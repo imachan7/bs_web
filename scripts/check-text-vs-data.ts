@@ -13,6 +13,7 @@ import * as path from "path"
 import { loadAllCards } from "../data/loadCards"
 import type { CardData, EffectDef } from "../server/src/type"
 import { matchEffectSections, parseEffectSections } from "../shared/rules/effectSectionMatch"
+import { isEffectPayPaid, isValidEffectPay } from "../shared/rules/effectPay"
 
 // ---- 型 ----
 interface CardEffect {
@@ -172,8 +173,8 @@ const RULES: RuleDef[] = [
                     (n.type === "summon" && n.from === "hand")
                 )
                 for (const s of summons) {
-                    if (s.type === "moveCards" && s.pay !== "cost" && s.asPaidOriginalCost !== true) {
-                        return { entryId: e.id, detail: `moveCards(${String(s.dest)}) に pay:"cost" が無い` }
+                    if (s.type === "moveCards" && !(isValidEffectPay(s.pay) && isEffectPayPaid(s.pay)) && s.asPaidOriginalCost !== true) {
+                        return { entryId: e.id, detail: `moveCards(${String(s.dest)}) に pay の支払い指定が無い` }
                     }
                     if (s.type === "summon" && s.payCost !== true) {
                         return { entryId: e.id, detail: `summon(hand) に payCost:true が無い` }
@@ -191,7 +192,7 @@ const RULES: RuleDef[] = [
             for (const e of entries) {
                 if (hasBothSummonPays(e)) continue
                 const summons = collectNodes(e, (n) =>
-                    (n.type === "moveCards" && (n.dest === "summon" || n.dest === "summonOrPlace") && n.pay === "cost") ||
+                    (n.type === "moveCards" && (n.dest === "summon" || n.dest === "summonOrPlace") && isValidEffectPay(n.pay) && isEffectPayPaid(n.pay)) ||
                     (n.type === "summon" && n.payCost === true)
                 )
                 if (summons.length > 0) {
