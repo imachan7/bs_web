@@ -9126,6 +9126,7 @@
         "id": "BS41-CP04-e1",
         "kind": "selfCostAs",
         "levels": null,
+        "onField": true,
         "counter": "ownLife"
       },
       {

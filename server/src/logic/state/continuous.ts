@@ -541,7 +541,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
             const level = currentLevel(inst).level
             for (const effect of getCard(inst.cardId).effects) {
-                if (effect.kind !== "selfCostAs") continue
+                if (effect.kind !== "selfCostAs" || !effect.onField) continue
                 if (!entryActive(state, pid, inst, effect, level)) continue
                 const v = resolveSelfCostAs(state, pid, effect)
                 if (v === undefined) continue
