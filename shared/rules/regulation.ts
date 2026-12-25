@@ -29,7 +29,7 @@ export interface Banlist {
 
 // 時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定。
 // 編だけ先に足して改定の一覧がまだ無い時代では「禁止・制限あり」を選べない（eraHasBanlist）
-export const ERA_REVISIONS: readonly number[] = [3, 5, 9, 11, 12, 14, 16, 19]
+export const ERA_REVISIONS: readonly number[] = [3, 5, 9, 11, 12, 14, 16, 19, 22]
 
 export function eraHasBanlist(era: number): boolean {
     return ERA_REVISIONS[era] !== undefined
