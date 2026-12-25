@@ -776,6 +776,7 @@
       {
         "id": "BSC26-011-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -1929,6 +1930,7 @@
       {
         "id": "BSC26-026-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -4278,6 +4280,7 @@
       {
         "id": "BSC26-X05-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {

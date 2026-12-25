@@ -20,7 +20,7 @@ const deck = { "BS01-001": 40 }
         options: ["召喚する"],
         optional: true,
         sourceCardId: "BS20-X04",
-        handFreeSummon: { pid: "p2", cardId: "BS20-X04" },
+        handFreeSummon: { pid: "p2", cardId: "BS20-X04", pay: "free" },
         action: { type: "noop" },
         selfInstanceId: null,
     })
@@ -93,7 +93,7 @@ const deck = { "BS01-001": 40 }
             },
             {
                 label: "2. ネイ・ランテイル（手札からのコスト不払い召喚）",
-                frames: [{ kind: "action" as const, selfInstanceId: null, actorPid: "p2" as const, action: { type: "resolveHandFreeSummon" as const, pid: "p2" as const, cardId: "BSC18-026" } }],
+                frames: [{ kind: "action" as const, selfInstanceId: null, actorPid: "p2" as const, action: { type: "resolveHandFreeSummon" as const, pid: "p2" as const, cardId: "BSC18-026", pay: "free" as const } }],
             },
         ],
     }

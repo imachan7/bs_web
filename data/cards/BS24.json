@@ -6532,6 +6532,7 @@
    {
     "id": "BS24-080-e1",
     "kind": "trashSummonOnNameSummoned",
+    "pay": "free",
     "levels": null,
     "family": "呪鬼"
    },

@@ -1357,6 +1357,7 @@
       {
         "id": "BS38-016-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "opponentSpiritVanishedByOwnEffect",
         "levels": null,
         "sourceFilter": {
@@ -2598,6 +2599,7 @@
       {
         "id": "BS38-030-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownBurstActivated",
         "burstColor": "white",
         "levels": null
@@ -3157,6 +3159,7 @@
       {
         "id": "BS38-036-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownKeywordActivated",
         "keywordActivatedFilter": "fuuin",
         "zones": [

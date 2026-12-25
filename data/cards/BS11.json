@@ -229,6 +229,7 @@
    {
     "id": "BS11-004-e2",
     "kind": "trashSummonOnNameSummoned",
+    "pay": "free",
     "levels": null,
     "nameIncludes": "太陽"
    }

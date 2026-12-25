@@ -184,6 +184,7 @@
    {
     "id": "BS26-003-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownUTriggerGuarded",
     "levels": null
    },
@@ -2277,6 +2278,7 @@
    {
     "id": "BS26-028-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownSpiritDestroyed",
     "levels": null,
     "cause": {

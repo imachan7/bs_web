@@ -440,9 +440,13 @@ console.log("=== 13. validate-cards の効果文×EffectPay 食い違い検査�
     const errWrongPay = runCheck("Lv1『このスピリットの召喚時』\n手札のスピリット1枚を1コスト支払って召喚できる。", [{ id: "e1", kind: "triggered", trigger: "onSummon", levels: [1], optional: true, action: { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: "cost" } }])
     assert(errWrongPay.length === 1 && errWrongPay[0]!.includes("{ fixed: 1 }"), `1コスト支払って召喚 + pay:"cost" は落ちる (${errWrongPay[0] ?? "none"})`)
 
-    // 13c: BS45-RV006 型 — 「1コスト支払って召喚できる」を固定額非対応部品（freeSummonFromHandOnOwnSummoned + cost: 1）で書いたら「固定額を書けない部品」で落ちる
-    const errUnsupported = runCheck("手札にあるこのカードは、自分のアルティメットが召喚されたとき、1コスト支払って召喚できる。", [{ id: "e1", kind: "freeSummonFromHandOnOwnSummoned", when: "ultimateSummoned", zones: ["hand"], cost: 1, levels: null }])
-    assert(errUnsupported.length === 1 && errUnsupported[0]!.includes("固定額を書けない部品（freeSummonFromHandOnOwnSummoned）"), `BS45-RV006型の固定額非対応部品は落ちる (${errUnsupported[0] ?? "none"})`)
+    // 13c: 固定額非対応部品（reviveOnDestroy）で「1コスト支払って召喚」を書いたら「固定額を書けない部品」で落ちる／対応済みの freeSummonFromHandOnOwnSummoned + pay:{ fixed: 1 } は通る
+    const errUnsupported = runCheck("このスピリットが破壊されたとき、1コスト支払って召喚できる。", [{ id: "e1", kind: "reviveOnDestroy", levels: [1] }])
+    assert(errUnsupported.length === 1 && errUnsupported[0]!.includes("固定額を書けない部品（reviveOnDestroy）"), `固定額非対応部品（reviveOnDestroy）は落ちる (${errUnsupported[0] ?? "none"})`)
+    assert(
+        runCheck("手札にあるこのカードは、自分のアルティメットが召喚されたとき、1コスト支払って召喚できる。", [{ id: "e1", kind: "freeSummonFromHandOnOwnSummoned", when: "ultimateSummoned", zones: ["hand"], pay: { fixed: 1 }, levels: null }]).length === 0,
+        "BS45-RV006型: freeSummonFromHandOnOwnSummoned + pay:{ fixed: 1 } は通過",
+    )
 
     // 13d: 「1コスト支払って配置」を pay 省略の moveCards(placeNexus) で書いたら落ちる／{ fixed: 1 } なら通る
     const errNexus = runCheck("Lv1『自分のアタックステップ開始時』\n自分の手札にあるネクサスカード1枚を、1コスト支払って配置できる。", [{ id: "e1", kind: "stepTrigger", step: "attack", timing: "start", turn: "own", levels: [1], optional: true, action: { type: "moveCards", from: "hand", dest: "placeNexus", count: 1 } }])
@@ -452,7 +456,7 @@ console.log("=== 13. validate-cards の効果文×EffectPay 食い違い検査�
         "1コスト支払って配置 + pay:{ fixed: 1 } は通過",
     )
 
-    // 13e: 「コスト3として召喚」を { fixed: 3 } で書いたら落ちる／{ as: 3 } や既存の cost: 3 は通る
+    // 13e: 「コスト3として召喚」を { fixed: 3 } で書いたら落ちる／{ as: 3 } は通る
     const errAsWrong = runCheck("手札にあるこのカードはコスト3として召喚できる。", [{ id: "e1", kind: "triggered", trigger: "onSummon", levels: [1], optional: true, action: { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: { fixed: 3 } } }])
     assert(errAsWrong.length === 1 && errAsWrong[0]!.includes("{ as: 3 }"), `コスト3として召喚 + pay:{ fixed: 3 } は落ちる (${errAsWrong[0] ?? "none"})`)
     assert(
@@ -460,8 +464,8 @@ console.log("=== 13. validate-cards の効果文×EffectPay 食い違い検査�
         "コスト3として召喚 + pay:{ as: 3 } は通過",
     )
     assert(
-        runCheck("手札にあるこのカードはコスト3として召喚できる。", [{ id: "e1", kind: "freeSummonFromHandOnOwnSummoned", when: "braveSummoned", zones: ["hand"], cost: 3, levels: null }]).length === 0,
-        "コスト3として召喚 + 既存 cost: 3 は通過",
+        runCheck("手札にあるこのカードはコスト3として召喚できる。", [{ id: "e1", kind: "freeSummonFromHandOnOwnSummoned", when: "braveSummoned", zones: ["hand"], pay: { as: 3 }, levels: null }]).length === 0,
+        "コスト3として召喚 + freeSummonFromHandOnOwnSummoned pay:{ as: 3 } は通過",
     )
 }
 

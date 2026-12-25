@@ -1479,6 +1479,7 @@
       {
         "id": "CB04-016-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownLifeLost",
         "cause": "opponentSpirit"
@@ -5749,6 +5750,7 @@
       {
         "id": "CB04-058-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownKourinStacked",
         "subjectFilter": {
           "color": "green"

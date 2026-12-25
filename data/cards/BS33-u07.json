@@ -47,6 +47,7 @@
       {
         "id": "BS33-020-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "coresGainedFromVoid",
         "then": {

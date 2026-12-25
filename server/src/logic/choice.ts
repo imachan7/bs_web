@@ -8,6 +8,7 @@ import { heavyExhaustBlockToll, payBlockHeavyExhaustTolls } from "./blockHeavyEx
 import { applyCoreCapExcess } from "./coreCap"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { soulCorePaymentError } from "../../../shared/cost"
+import { isEffectPayPaid } from "../../../shared/rules/effectPay"
 import { isDestroyWaiting, isReturnWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
 import { payMagicCostThenResolve } from "./magic/payThenResolve"
@@ -581,7 +582,16 @@ function resolveChoiceInner(
             // 確認を出したあとにトラッシュが動いている可能性があるので、位置が食い違えばIDで取り直す
             const trash = state.players[info.pid].trashCards
             const index = trash[info.trashIndex] === info.cardId ? info.trashIndex : trash.lastIndexOf(info.cardId)
-            if (index !== -1) summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index)
+            if (index !== -1) {
+                const summonOpts =
+                    isEffectPayPaid(info.pay) || info.then !== undefined
+                        ? {
+                              ...(isEffectPayPaid(info.pay) ? { effectPay: info.pay } : {}),
+                              ...(info.then !== undefined ? { then: info.then } : {}),
+                          }
+                        : undefined
+                summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index, summonOpts)
+            }
         } else {
             log(state, `${getCard(info.cardId).name}：トラッシュから召喚しなかった。`)
         }

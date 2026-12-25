@@ -5547,6 +5547,7 @@
    {
     "id": "BS25-063-e1",
     "kind": "freeSummonFromHandOnOwnSummoned",
+    "pay": "free",
     "when": "shoraiSummoned",
     "zones": [
      "hand"

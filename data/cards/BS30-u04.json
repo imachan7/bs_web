@@ -583,7 +583,7 @@
           "hand"
         ],
         "familyFilter": "剣刃",
-        "cost": 3,
+        "pay": { "as": 3 },
         "levels": null
       },
       {

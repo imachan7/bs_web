@@ -1320,6 +1320,7 @@
    {
     "id": "SD28-X02-e1",
     "kind": "freeSummonFromHandOnOwnSummoned",
+    "pay": "free",
     "when": "ultimateSummoned",
     "zones": [
      "hand"

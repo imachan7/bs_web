@@ -8,15 +8,19 @@ import { isValidEffectPay } from "../shared/rules/effectPay"
 const FIXED_PAY_RE = /([0-9０-９]+)コスト(?:ずつ)?支払って(?![」』])[^。\n]*?(召喚|配置)/g
 const AS_COST_RE = /コスト([0-9０-９]+)として(?!扱う|扱い|も扱う)[^。\n]*?召喚/g
 
-// まだ { fixed: N } を書けない召喚・配置部品（S1 ステップ2 以降の対象）
+// まだ { fixed: N } を書けない召喚・配置部品（S1 ステップ3 以降の対象）
 const UNSUPPORTED_FIXED_KINDS = new Set([
+    "flashSummonFromHand",
+    "reviveOnDestroy",
+    "optionalSummonCost",
+])
+
+const EFFECT_PAY_ENTRY_KINDS = new Set([
     "freeSummonFromHand",
     "freeSummonFromHandOnOwnSummoned",
     "freeSummonFromHandOnDiscarded",
     "freeSummonFromHandOnOwnDeckMill",
-    "flashSummonFromHand",
-    "reviveOnDestroy",
-    "optionalSummonCost",
+    "trashSummonOnNameSummoned",
 ])
 
 const UNSUPPORTED_FIXED_ACTION_TYPES = new Set([
@@ -78,6 +82,9 @@ function collectFromEffects(effects: unknown): {
             if (!entry || typeof entry !== "object") continue
             const rec = entry as Record<string, unknown>
             const kind = typeof rec.kind === "string" ? rec.kind : ""
+            if (EFFECT_PAY_ENTRY_KINDS.has(kind) && !isValidEffectPay(rec.pay)) {
+                invalidPays.push(rec.pay)
+            }
             if (rec.pay !== undefined && typeof rec.pay === "object" && rec.pay !== null && "fixed" in rec.pay) {
                 entryFixed.push({ kind, pay: rec.pay })
             } else if (UNSUPPORTED_FIXED_KINDS.has(kind)) {

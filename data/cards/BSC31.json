@@ -5893,6 +5893,7 @@
     "effects": [
       {
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritDestroyed",
         "cause": {
@@ -6402,6 +6403,7 @@
       {
         "id": "BSC31-X03-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownFieldMagicPlaced",
         "typeTag": "歌",

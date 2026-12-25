@@ -158,6 +158,7 @@
       {
         "id": "LM17-02-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritSummoned",
         "subjectFilter": {
@@ -173,6 +174,7 @@
       {
         "id": "LM17-02-e2",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "subjectFilter": {
@@ -390,6 +392,7 @@
       {
         "id": "LM17-04-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritSummoned",
         "subjectFilter": {
@@ -405,6 +408,7 @@
       {
         "id": "LM17-04-e2",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "subjectFilter": {
@@ -622,6 +626,7 @@
       {
         "id": "LM17-06-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritSummoned",
         "subjectFilter": {
@@ -637,6 +642,7 @@
       {
         "id": "LM17-06-e2",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "subjectFilter": {
@@ -854,6 +860,7 @@
       {
         "id": "LM17-08-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritSummoned",
         "subjectFilter": {
@@ -869,6 +876,7 @@
       {
         "id": "LM17-08-e2",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "subjectFilter": {
@@ -1086,6 +1094,7 @@
       {
         "id": "LM17-10-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritSummoned",
         "subjectFilter": {
@@ -1101,6 +1110,7 @@
       {
         "id": "LM17-10-e2",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "subjectFilter": {
@@ -1318,6 +1328,7 @@
       {
         "id": "LM17-12-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownSpiritSummoned",
         "subjectFilter": {
@@ -1333,6 +1344,7 @@
       {
         "id": "LM17-12-e2",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "subjectFilter": {

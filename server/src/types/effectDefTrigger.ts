@@ -1,5 +1,6 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
 import type { LeaveCause } from "./leaveCause"
+import type { EffectPay } from "./effectPay"
 import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { SummonedFrom } from "./cardInstance"
 import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
@@ -227,8 +228,10 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときにコストを支払わずに召喚できる）
+          kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときに召喚できる）
           by: "opponentSpirit" | "opponent" | "ownEffect" // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
+          then?: EffectAction // 召喚に成功したときに続けて解決する効果（BS45-032-1）
           levels: null // 手札のカードにレベルは無いので常にnull
       }
     | {
@@ -236,9 +239,9 @@ export type EffectDefTrigger =
           kind: "freeSummonFromHandOnOwnSummoned" // 手札/トラッシュにあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150・Q11953・Q11959）
           when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき／braveSummoned＝自分のブレイヴが召喚されたとき（合体した状態・スピリット状態のどちらも。BS30-X02-1）／ownEffectSpiritOrBraveSummoned＝自分の効果で自分のスピリット/ブレイヴが召喚されたとき（BS34-044-1）
           zones: ("hand" | "trash")[] // 誘発する領域（必須。省略で手札にしない）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           familyFilter?: FamilyFilter // when:"braveSummoned" 用。召喚されたブレイヴの系統の絞り込み（配列＝OR）
           bravePick?: CardPick // when:"braveSummoned" 用。召喚されたブレイヴの絞り込み（BS36 F1）
-          cost?: number // 指定時は有償版：そのコストとして召喚できる（軽減はさらに効く。Q5251）。省略時はコストを支払わずに召喚できる
           levels: null
       }
     | {
@@ -247,11 +250,13 @@ export type EffectDefTrigger =
           when: "spiritSummoned" // 特定のカード名の自分のスピリットが召喚されたとき（BSC25-028・Q11953）
           spiritName: string // 召喚された自分のスピリットのカード名（完全一致。必須）
           zones: ("hand" | "trash")[] // 誘発する領域（必須。省略で手札にしない）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           levels: null
       }
     | {
           id: string
           kind: "freeSummonFromHandOnOwnDeckMill" // 手札にあるこのカード自身の効果（「できる」＝任意）。自分の「相手へのデッキ破棄効果」（【粉砕】を含む。Uトリガーのヒット効果は含まない）で相手のデッキから破棄されたとき。手札に同名が複数あれば1枚ずつ（Q18344）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           levels: null // 手札のカードにレベルは無いので常にnull
           milledPick?: CardPick // 破棄されたカードの中に pick に合うカードが1枚以上あるときだけ（fieldEvent の milledPick と同名・同義。F22）
       }
@@ -260,6 +265,7 @@ export type EffectDefTrigger =
           kind: "freeSummonFromHand" // 手札/トラッシュ/手元にあるこのカード自身の効果（「できる」＝任意）。自分のスピリットが破壊/消滅/バウンスされた列に並ぶ（SD42-008・BS43-X06 等）
           levels: null // 手札のカードにレベルは無いので常にnull
           event: "ownSpiritDestroyed"
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           cause: { destroyed: "any" | "opponent" | "opponentEffect"; vanished: "none" | "opponent" | "opponentEffect" } // 破壊・消滅それぞれの対象範囲（省略不可。opponentEffect＝相手の効果のみ・バトルのBP比べは含まない）
           zones?: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（省略時は ["hand"]）
           filter?: TargetFilter // 破壊/消滅された自分のスピリットの絞り込み（色・コスト）
@@ -276,6 +282,7 @@ export type EffectDefTrigger =
           levels: null // 手札のカードにレベルは無いので常にnull
           // ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／opponentSpiritVanishedByOwnEffect＝自分の効果で相手のスピリット/アルティメットが消滅した列に並ぶ（BS38-016）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）／opponentSoulCoreTrashed＝相手の[ソウルコア]が相手のトラッシュに置かれたとき、その効果発揮後（派生効果前に提示・解決後に召喚。Q5733〜Q5740）／opponentBurstActivated＝相手のバースト発動後（効果解決終了後。Q11697）／ownNexusDeployed＝自分のネクサスが配置されたとき（通常・効果・復活いずれも含む）
           event: "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated" | "ownNexusDeployed"
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           keywordActivatedFilter?: Keyword // ownKeywordActivated 限定：発揮されたキーワードで絞る（BSC23-043-1：onstage）
           zones?: ("hand" | "trash")[] // 誘発するゾーン（省略時は ["hand"]）
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
@@ -294,6 +301,7 @@ export type EffectDefTrigger =
           kind: "freeSummonFromHand"
           levels: null
           event: "opponentSpiritVanishedByOwnEffect"
+          pay: EffectPay
           sourceFilter: ResolvedTargetFilter // 消滅させた自分のスピリットの絞り込み
           subjectKinds: ("spirit" | "ultimate")[] // 消滅した相手の種別
           keywordActivatedFilter?: never
@@ -313,12 +321,13 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
-          // 「自分のライフが減ったとき、コストを支払わずに召喚できる」（手札のカード自身。ownLifeLost の列に並ぶ。2026-12-23 ユーザー確認）。
+          // 「自分のライフが減ったとき、召喚できる」（手札のカード自身。ownLifeLost の列に並ぶ。2026-12-23 ユーザー確認）。
           // 原因は省略すると意味が変わるので必須：any＝原因を問わない／opponentSpirit＝相手のスピリット（アタックでも効果でも。アルティメットは含まない）によるものだけ
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "ownLifeLost"
+          pay: EffectPay
           cause: "any" | "opponentSpirit"
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
           condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ
@@ -339,12 +348,13 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
-          // 「手札/手元にあるこのカードは、自分のカード名：「◯◯」がアタックしたとき、コストを支払わずに召喚できる」（BS43-RVX05-1）。
+          // 「手札/手元にあるこのカードは、自分のカード名：「◯◯」がアタックしたとき、召喚できる」（BS43-RVX05-1）。
           // アタック宣言の列に並ぶ。アタックしたスピリットの名前（完全一致）と誘発するゾーンは必須
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "ownSpiritAttacked"
+          pay: EffectPay
           attackerName: string
           zones: ("hand" | "tegamoto")[]
           keywordActivatedFilter?: never
@@ -363,12 +373,13 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
-          // 「手札にあるこのスピリットカードは、自分の◯のバースト発動後、コストを支払わずに召喚できる」（BS38-030。Q6129）。
+          // 「手札にあるこのスピリットカードは、自分の◯のバースト発動後、召喚できる」（BS38-030。Q6129）。
           // 色を絞らないときは "any" を明示し、省略による既定値を作らない
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "ownBurstActivated"
+          pay: EffectPay
           burstColor: Color | "any"
           keywordActivatedFilter?: never
           zones?: never
@@ -387,13 +398,14 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
-          // 「手札にあるこのカードは、自分の◯◯が（【オンステージ】で）召喚されたとき、コストを支払わずに召喚できる」（LM16-D04・PB16-D03）。
+          // 「手札にあるこのカードは、自分の◯◯が（【オンステージ】で）召喚されたとき、召喚できる」（LM16-D04・PB16-D03・BS44-007）。
           // 召喚されたスピリットの絞り込みと召喚の由来は、省略すると意味が変わるので必須にする（問わない由来は "any"）。
           // 召喚された側のスピリット自身は手札にいないので、自分自身の召喚では誘発しない
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "ownSpiritSummoned"
+          pay: EffectPay
           subjectFilter: ResolvedTargetFilter
           summonedBy: "any" | "onstage" // 使うカードが出たら値を足す（誤字を型で止める）
           zones: ("hand" | "trash")[]
@@ -413,12 +425,13 @@ export type EffectDefTrigger =
           reviveDestroyedIfName?: never
       }
     | {
-          // 「トラッシュ/手札にあるこのスピリットカードは、自分の◯◯が《煌臨》したとき、コストを支払わずに召喚できる」（BS41-060。Q6593）。
+          // 「トラッシュ/手札にあるこのスピリットカードは、自分の◯◯が《煌臨》したとき、召喚できる」（BS41-060。Q6593）。
           // 《煌臨》した自分のスピリットを、重ねた後の姿で見る。subjectFilter・zones は必須
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "ownKourinStacked"
+          pay: EffectPay
           subjectFilter: ResolvedTargetFilter
           zones: ("hand" | "trash")[]
           keywordActivatedFilter?: never
@@ -437,14 +450,15 @@ export type EffectDefTrigger =
           uniqueByName?: true
       }
     | {
-          // 「手札にあるこのスピリットカードは、相手がブレイヴを召喚したとき、コストを支払わずに召喚できる」（BS41-XX01。Q6643〜Q6647）。
+          // 「手札にあるこのスピリットカードは、相手がブレイヴを召喚したとき、召喚できる」（BS41-XX01。Q6643〜Q6647）。
           // 召喚されたブレイヴの『召喚時』と同じ列に並び、ターンプレイヤーが解決順を決める
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "opponentBraveSummoned"
+          pay: EffectPay
           excludeFamily?: string // 指定した系統を持つブレイヴの召喚では誘発しない（BS42-069「神銃」を持たないブレイヴ）
-          destroysEventBrave?: true // 召喚されたそのブレイヴを破壊してからこのカードを無償召喚する（既に場に無ければ不発＝Q6769。BS42-069）
+          destroysEventBrave?: true // 召喚されたそのブレイヴを破壊してからこのカードを召喚する（既に場に無ければ不発＝Q6769。BS42-069）
           keywordActivatedFilter?: never
           zones?: never
           attackerFilter?: never
@@ -462,12 +476,13 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
-          // 「バースト効果以外で相手がコストを支払わずにスピリットを召喚したとき、手札にあるこのスピリットカードは、コストを支払わずにただちに召喚できる」（BS41-069。Q6600）。
+          // 「バースト効果以外で相手がコストを支払わずにスピリットを召喚したとき、手札にあるこのスピリットカードは、ただちに召喚できる」（BS41-069。Q6600）。
           // 召喚された側の『召喚時』の列より前に確認して解決する。exceptBurst: true は必須
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "opponentSpiritFreeSummoned"
+          pay: EffectPay
           exceptBurst: true
           then?: EffectAction
           keywordActivatedFilter?: never
@@ -487,11 +502,12 @@ export type EffectDefTrigger =
       }
     | {
           // 『お互いのアタックステップ』等に相手のスピリット/アルティメットが召喚された/《煌臨》したとき、
-          // 手札/トラッシュからコストを支払わずに召喚できる（CB01 FC1-4b・CB01-028-1。Q12836〜Q12838）
+          // 手札/トラッシュから召喚できる（CB01 FC1-4b・CB01-028-1。Q12836〜Q12838）
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "opponentBattlerSummonedOrKourined"
+          pay: EffectPay
           kinds: ("spirit" | "ultimate")[]
           zones: ("hand" | "trash")[]
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -513,13 +529,14 @@ export type EffectDefTrigger =
       }
     | {
           // F31-13：「〔重複不可〕手札/トラッシュにあるこのカードは、自分のフィールドに【歌】を持つ
-          // マジックカードが置かれたとき、コストを支払わずに召喚できる」（BSC31-X03-1）。
+          // マジックカードが置かれたとき、召喚できる」（BSC31-X03-1）。
           // 置かれたマジックのタイプ（typeTag）と誘発するゾーンは必須。uniqueByName:true 必須
           // （同名が手札とトラッシュの両方にあっても1回の配置で聞くのは1枚だけ。手札を優先する）
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "ownFieldMagicPlaced"
+          pay: EffectPay
           typeTag: string
           zones: ("hand" | "trash")[]
           uniqueByName: true
@@ -644,7 +661,7 @@ export type EffectDefTrigger =
           removedByEffectSourceTypes?: CardType[] // ownSpiritDestroyed 限定。「スピリット/アルティメットの効果で消滅/破壊されたとき」＝両陣営の効果で、バトルのBP比較は含まない。消滅（コア0の維持コア割れ）も含む（BS25-002 Q4733）
           leaveCause?: LeaveCause["kind"] // ownSpiritDestroyed 限定（selfOnly と併用）。消滅も含む。battler＝相手のスピリット/アルティメットに（バトル・効果とも）消滅/破壊されたとき。対象はその個体になる。magic＝相手のマジックの効果で消滅/破壊されたとき
           byOpponentEffectOnly?: true // ownNexusDestroyed | ownSpiritDestroyed | ownSpiritExhausted | ownBraveOnlyDestroyed 限定。
-          // ownSpiritDestroyed はバトルのBP比較で敗れた場合も含む。ownSpiritExhausted はネクサスの効果を含まない。
+          // 相手の効果によるものだけ（ownSpiritExhausted はネクサスの効果を含まない）。
           // destroyNexus に渡された DestroyContext で判定し、発生源不明のときは発火しない側に倒す（文脈不明時に限定を緩める方が誤りが大きいため）
           alsoOnVanishByOpponent?: true // ownNexusDestroyed／ownSpiritDestroyed 限定。相手の効果による消滅でも発火し、同時の破壊／消滅を mergeKey＋subjectIds で1項目に束ねる（BS32-046-1・BS34-068-1）
           alsoOnReturnByOpponent?: true // ownSpiritDestroyed 限定。相手の効果で手札・デッキに戻るときも発火し、同時に複数体離れても1回だけ発揮する（BS41-074-1・BS41-RV003-3。freeSummonFromHand の同名欄と同じ意味）
@@ -1115,6 +1132,7 @@ export type EffectDefTrigger =
           id: string
           kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のスピリットが召喚されたとき召喚できる（任意）
           // 【不死】と同じくトラッシュのカードが発生源なので effectSources では拾えず、fireSummonSequence が持ち主のトラッシュを走査する。維持コアはリザーブから払う
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           levels: null
       } & (
           // 召喚されたスピリットの絞り込みは1軸だけ（軸の無い形・複数軸の形は書けない）
@@ -1123,28 +1141,24 @@ export type EffectDefTrigger =
                 nameIncludes?: never
                 family?: never
                 colors?: never
-                pay?: "cost" // 省略＝無償、"cost"＝通常コスト（BS34-010 前鬼）
             }
           | {
                 name?: never
                 nameIncludes: string
                 family?: never
                 colors?: never
-                pay?: "cost"
             }
           | {
                 name?: never
                 nameIncludes?: never
                 family: FamilyFilter // BS24-080「系統：「呪鬼」を持つ自分のスピリットが召喚されたとき」
                 colors?: never
-                pay?: "cost"
             }
           | {
                 name?: never
                 nameIncludes?: never
                 family?: never
                 colors: Color[] // 色のどれかを持つ自分のスピリットが召喚されたとき（BSC26-017）
-                pay: "cost" // コストを支払って召喚（Q11980）
             }
       ))
     | {

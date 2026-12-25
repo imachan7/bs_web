@@ -1238,6 +1238,7 @@
       {
         "id": "BSC25-016-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -2309,6 +2310,7 @@
       {
         "id": "BSC25-028-e1",
         "kind": "freeSummonFromHandOnOwnSummoned",
+        "pay": "free",
         "when": "spiritSummoned",
         "spiritName": "疾走猫ソマリリィ",
         "zones": [
@@ -4215,6 +4217,7 @@
       {
         "id": "BSC25-X02-e1",
         "kind": "freeSummonFromHandOnOwnSummoned",
+        "pay": "free",
         "when": "braveSummoned",
         "zones": [
           "trash"

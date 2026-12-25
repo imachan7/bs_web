@@ -76,5 +76,336 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS44-007",
+    "name": "ファルスクロス・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分が系統：「星竜」を持つスピリットを召喚したとき、手札にあるこのカードをコスト3として召喚できる。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「星竜」を持つ自分のスピリットすべては相手のバースト効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS44-007-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritSummoned",
+        "pay": {
+          "as": 3
+        },
+        "levels": null,
+        "zones": [
+          "hand"
+        ],
+        "summonedBy": "any",
+        "subjectFilter": {
+          "family": "星竜"
+        }
+      },
+      {
+        "id": "BS44-007-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "filter": {
+          "family": "星竜"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": "burst"
+        }
+      },
+      {
+        "id": "BS44-007-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-009",
+    "name": "太陽黒星サンスポット・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分が系統：「星竜」を持つスピリットを召喚したとき、手札にあるこのカードをコスト3として召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP10000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS44-009-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritSummoned",
+        "pay": {
+          "as": 3
+        },
+        "levels": null,
+        "zones": [
+          "hand"
+        ],
+        "summonedBy": "any",
+        "subjectFilter": {
+          "family": "星竜"
+        }
+      },
+      {
+        "id": "BS44-009-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 10000
+          },
+          "suppressOnDestroy": true,
+          "suppressOwnEffects": true
+        }
+      },
+      {
+        "id": "BS44-009-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-010",
+    "name": "太陽皇ヘリオスフィア・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分が系統：「星竜」を持つスピリットを召喚したとき、手札にあるこのカードをコスト4として召喚できる。\nLv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコアを、このスピリットに好きなだけ置く。\nこの効果でコアを5個以上置いたとき、BP10000以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS44-010-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritSummoned",
+        "pay": {
+          "as": 4
+        },
+        "levels": null,
+        "zones": [
+          "hand"
+        ],
+        "summonedBy": "any",
+        "subjectFilter": {
+          "family": "星竜"
+        }
+      },
+      {
+        "id": "BS44-010-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "self",
+              "count": "any",
+              "excludeSoulCore": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastPlacedCores",
+                "atLeast": 5
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 10000
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-010-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      },
+      {
+        "id": "BS44-010-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      }
+    ]
   }
 ]

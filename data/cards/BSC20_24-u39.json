@@ -458,6 +458,7 @@
       {
         "id": "BSC24-035-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownLifeLost",
         "cause": "any",
         "levels": null,
