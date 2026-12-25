@@ -1,6 +1,7 @@
 // 継続効果が発揮される条件 AuraCondition
 import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
+import type { GrandwalkerPick } from "./grandwalkerAction";
 import type { SoulCoreZoneCond } from "./soulCoreCond";
 import { Color, FamilyFilter, ResolvedTargetFilter, SelfRelativeBpFilter } from "../type";
 
@@ -61,6 +62,7 @@ export type AuraCondition =
     | { ownDistinctTeamSpiritsAtLeast: number } // チーム名の異なる自分のスピリットがN体以上いる間（2チーム持ちは1体につき1チーム分の頭数。二部マッチングで最大化する ownDistinctTeamSpiritCount。BSC28-X03-3【詩姫連鎖】、Q12082・Q12083）
     | { ownNexusAtLeast: number } // 自分のネクサスがN個以上ある間（26RBS01-080「自分のネクサスがあるなら」）
     | { ownNexusColorAtLeast: { color: Color; count: number } }
+    | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある間（matchingGrandwalkers）
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っている間（MagicCondition の同名軸と同じ判定。名前の完全一致。BS24-043）
     | { ownUltimateAtLeast: number; color?: Color }
     | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC18-030-3・032-3【歌】。F18）

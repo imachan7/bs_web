@@ -1,6 +1,6 @@
 // 盤面の出来事（kind:"fieldEvent"）の条件判定。fieldEventTriggers.ts から切り出した（#1523 PR2）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
-import { referencedNexuses } from "../../../shared/rules/grandwalker"
+import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, Color, EffectDef, GameState, PlayerId, WhileCombined } from "../type"
 import { battleBlockerIds } from "../type"
 import { getCard, opponentOf } from "./GameState"
@@ -70,6 +70,8 @@ export function fieldEventConditionMet(
     } else if ("ownFieldHasColorNexus" in cond) {
         // 修理屋バラン・バラン：発生源の持ち主のフィールドに指定色のネクサスがある
         return referencedNexuses(player).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+    } else if ("grandwalkers" in cond) {
+        return matchingGrandwalkers(state, pid, cond.grandwalkers).length > 0
     } else if ("lastMilledHasEx" in cond) {
         // ownChimeiMilled 限定（state.lastDeckMill を見る。#1532 C-6 で型を triggered 側から移した）
         return (state.lastDeckMill?.cardIds?? []).some((id) => getCard(id).symbolEx === true)

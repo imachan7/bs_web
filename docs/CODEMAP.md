@@ -539,6 +539,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerSkillCost`（fn）：【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08）はここで足す
 - `printedSkillCount`（fn）：支払いに「このネクサスのコアN個をボイドに置く」を含む効果の、印刷された N。【神技】でなければ null
 - `canPayGrandwalkerSkill`（fn）：[ソウルコア]はボイドに置けないので数えない（Q22727）
+- `grandwalkerCoreRoom`（fn）：この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
+- `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）
+- `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
+- `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
 
 ## shared/rules/handGate.ts
 
@@ -2090,6 +2094,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `restartGame`（fn）：除外ゾーン（excludedCards）とライフのコアは動かさない。
 
+## server/src/logic/grandwalker/cores.ts
+
+- `takeCoresFromGrandwalker`（fn）：創界神ネクサスからコアを減らす唯一の入口。[ソウルコア]はボイドに置けないので to:"void" では数えない（Q22727）
+
 ## server/src/logic/grandwalker/oracle.ts
 
 - `addGrandwalkerCores`（fn）：創界神ネクサスの上のコアを増やす所は、《神託》でもほかの効果でも必ずここを通す。実際に増えた数を返す。
@@ -2769,6 +2777,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordCores`（fn）
 - `recordPlacedCores`（fn）：placeCores のうち複数取り元（ownSpirits・life・to:"self" 等）を扱う経路（placeCoresGather）が実際に置いたコアの数。
 - `lastPlacedCoresOf`（fn）
+- `recordGrandwalkerCores`（fn）
+- `lastGrandwalkerCoresOf`（fn）
 - `recordEmptiedSpirits`（fn）
 - `lastEmptiedSpiritsOf`（fn）
 - `recordMovedSoulCoreToTrash`（fn）
@@ -3501,6 +3511,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/grandwalkerAction.ts
 
+- `GrandwalkerPick`（型）
+- `GrandwalkerCoreFrom`（型）
+- `GrandwalkerCoreTo`（型）
+- `GrandwalkerCoreShare`（型）
 - `GrandwalkerAction`（型）：「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalke…
 - `OracleArrivalKind`（型）：《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）
 

@@ -1,5 +1,5 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { referencedNexuses } from "./grandwalker"
+import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
@@ -388,6 +388,9 @@ export function checkAuraCondition(
     if ("ownNexusColorAtLeast" in condition) {
         const { color, count } = condition.ownNexusColorAtLeast
         return countNexusesWeighted(board, sourcePid, (n) => instHasColor(n, color), srcType) >= count
+    }
+    if ("grandwalkers" in condition) {
+        return matchingGrandwalkers(board, sourcePid, condition.grandwalkers).length > 0
     }
     if ("ownUltimateAtLeast" in condition) {
         const { ownUltimateAtLeast, color } = condition

@@ -10,6 +10,7 @@
 // 予定していた取り元が候補から外れていたら自動送信は止まる（残りの予定は残し、手直しさせる）
 import type { GameAction, GameView, PendingChoice, PlayerId } from "../../../server/src/type"
 import { battlers, removableCoresAt } from "../../../shared/rules"
+import { normalCoresOn } from "../../../shared/rules/coreGate"
 import { master, type UiState } from "../renderer"
 
 export type CoreSpreadPlan = NonNullable<UiState["coreSpreadPlan"]>
@@ -45,15 +46,16 @@ export function spreadDoneCount(pc: PendingChoice, plan: CoreSpreadPlan | null):
 export function spreadSourceInfo(
     view: GameView,
     id: string,
-    to: "reserve" | "trash" | "void" | "life" = "reserve",
+    to: "reserve" | "trash" | "void" | "life" | "instance" = "reserve",
 ): { label: string; have: number } | null {
+    const rmTo = to === "instance" ? "reserve" : to
     const zone = /^__(reserve|trash)__(p[12])$/.exec(id)
     if (zone) {
         const kind = zone[1] as "reserve" | "trash"
         const pid = zone[2] as PlayerId
         return {
             label: `${pid === view.you ? "" : "相手の"}${kind === "reserve" ? "リザーブ" : "トラッシュ"}`,
-            have: removableCoresAt(view, pid, { kind }, to),
+            have: removableCoresAt(view, pid, { kind }, rmTo),
         }
     }
     for (const pid of ["p1", "p2"] as const) {
@@ -61,12 +63,17 @@ export function spreadSourceInfo(
         const bi = battlers(p).findIndex((s) => s.instanceId === id)
         if (bi >= 0) {
             const inst = battlers(p)[bi]!
-            return { label: master(inst.cardId).name, have: removableCoresAt(view, pid, { kind: "instance", inst }, to) }
+            return { label: master(inst.cardId).name, have: removableCoresAt(view, pid, { kind: "instance", inst }, rmTo) }
         }
         const ni = p.field.nexuses.findIndex((n) => n.instanceId === id)
         if (ni >= 0) {
             const nx = p.field.nexuses[ni]!
-            return { label: `${master(nx.cardId).name}（ネクサス）`, have: removableCoresAt(view, pid, { kind: "instance", inst: nx }, to) }
+            return { label: `${master(nx.cardId).name}（ネクサス）`, have: removableCoresAt(view, pid, { kind: "instance", inst: nx }, rmTo) }
+        }
+        const gi = p.field.grandwalkers.findIndex((g) => g.instanceId === id)
+        if (gi >= 0) {
+            const gw = p.field.grandwalkers[gi]!
+            return { label: `${master(gw.cardId).name}（創界神）`, have: to === "void" ? normalCoresOn(p, gw) : gw.cores }
         }
     }
     return null
@@ -172,7 +179,8 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
     // 高さは帯の2行ぶんで固定し、場を動かさない（一覧は開いたときだけ下へ伸びる）
     const srcName = pc.sourceCardId ? master(pc.sourceCardId).name : "効果"
     const meter = el("div", "pay-meter")
-    meter.append(el("span", "pay-stage-title", `${srcName}：コアを取り除く`))
+    const titleText = s.to === "instance" ? `${srcName}：${s.toName ?? srcName}に置く` : `${srcName}：コアを取り除く`
+    meter.append(el("span", "pay-stage-title", titleText))
     const count = el("span", "spread-count")
     // 分母は要求数ではなく実際に取り切れる総数（取り除き済み＋残り）。
     // 要求数が取り除ける総数を超えるとき「4 / 5個」のまま確定できる表示の食い違いを無くす（#1222）

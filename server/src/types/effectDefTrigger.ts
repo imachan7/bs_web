@@ -4,6 +4,7 @@ import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectA
 import type { SummonedFrom } from "./cardInstance"
 import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
+import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { DateRange } from "../../../shared/rules/dateRange"
 
@@ -76,6 +77,7 @@ export type EffectDefTrigger =
               | { ownSpiritMatches: ResolvedTargetFilter } // 自分のスピリットのうち絞り込みに合うものが1体以上いる（発生源自身も数える。AuraCondition.ownSpiritMatches と同じ判定）
               | { anySideSpiritMatches: ResolvedTargetFilter } // 自分か相手のフィールドのいずれかに絞り込みに合うものが1体以上いる（ownSpiritMatches の両陣営版。CP14-X01R）
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
+              | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
               | { targetSameLevelAsSelf: true } // onBlocked 用
               | { firstAttackOfTurn: true }
               | { lastFunsaiHasNexus: true }
@@ -149,6 +151,7 @@ export type EffectDefTrigger =
           condition?:
               | { ownLifeAtMost: number } // 自分のライフ
               | { ownNexusAtLeast: number } // 自分のフィールドのネクサス数
+              | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
               | { ownTrashColorCountAtLeast: { color: Color; count: number } } // 自分のトラッシュ
               | { ownTrashCardTypeCountAtLeast: { cardType: CardType; count: number } } // 自分のトラッシュ
               | { ownCoresTotalAtLeast: number } // 自分のフィールド/リザーブ/トラッシュのコアの合計
@@ -664,6 +667,7 @@ export type EffectDefTrigger =
               | { ownColorTotalAtLeast: { color: Color; count: number } } // スピリット+ネクサス合計
               | { ownHandAtLeast: number } // 自分の手札枚数
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
+              | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // family 配列＝OR
               | "selfInBattle" // 発生源自身が現在のバトルのアタッカーまたはブロッカーのとき（合体中のブレイヴはホストで見る）
               | "selfIsAttacking" // 発生源自身が現在のバトルのアタッカーのとき

@@ -563,7 +563,8 @@ export interface PendingChoice {
         // クライアントはこれを見て内訳ドック（ui/coreSpreadDock.ts）を描く。相手視点ではマスクする
         total: number | null // 全体で取り除く個数。null＝count:"all"（上限なし）
         remaining: number | null // この選択の時点で残っている個数（取り除ける総数までに抑えた値。total が null のときは null）
-        to: "reserve" | "trash" | "void" | "life" // 行き先（表示用）
+        to: "reserve" | "trash" | "void" | "life" | "instance" // 行き先（表示用）
+        toName?: string // to:"instance" のとき、置き先のカード名（例：「太陽神星龍アポロヴルム」）
         picked: { id: string; count: number }[] // ここまでに取り除いた取り元（候補 id＝instanceId か coreZoneChoiceId）と個数
         caps: { id: string; max: number; spirit?: true; used?: true }[] // 候補ごとにあと何個まで取れるか（床・ソウルコアの行き先制限込み。#1222 レビュー対応。ドックの予定を実行可能な組み合わせだけに限る）。spirit＝分散の体数上限の対象、used＝既に取った体（上限の新規枠を消費しない）
         newBodyLimit: number | null // 分散の体数上限のうち新規に選べる体の残り枠。null＝上限なし

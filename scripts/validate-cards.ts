@@ -1920,7 +1920,8 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             }
         }
         for (const [key, value] of Object.entries(obj)) {
-            const isPickField = PICK_FIELD_NAMES.has(key) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
+            const isGrandwalkerPick = (obj["type"] === "takeGrandwalkerCores" || obj["type"] === "placeGrandwalkerCores") && key === "pick"
+            const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
             if (isPickField && value && typeof value === "object") {
                 if (Array.isArray(value)) {
                     for (const el of value) {
