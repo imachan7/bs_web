@@ -20,6 +20,7 @@ import type { CardInstance, GameAction, GameState, PlayerId } from "./helpers"
 import { attachBrave as attachBraveInst } from "../../server/src/logic/brave"
 import { countSymbols } from "../../shared/rules/symbols"
 import { zoneCardCostAs } from "../../shared/cost"
+import { instBaseCost } from "../../shared/rules/level"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・BP1000・バニラ）
 const WHITE1 = "BS01-074" // バーサーカー・ガン（白・コスト1・BP1000）
@@ -131,6 +132,9 @@ console.log("=== SD44-006 闇の剣聖トータルエクリプス（e1 コスト
     for (const zone of ["hand", "trash", "tegamoto", "deck"] as const) {
         assert(zoneCardCostAs(s, "p1", getCard("SD44-006"), zone) === 4, `006-e1 ${zone} でコスト4`)
     }
+    // 場では、ライフ3でもコスト6のまま（Q16923）
+    const onFieldEclipse = put(s, "p1", "SD44-006", 1)
+    assert(instBaseCost(onFieldEclipse) === 6, `006-e1 場ではコスト6のまま（実際 ${instBaseCost(onFieldEclipse)}）`)
     s.players.p1.life = 4
     assert(zoneCardCostAs(s, "p1", getCard("SD44-006"), "hand") === undefined, "006-e1 ライフ4ではコスト4化しない")
     // e1+e2：ライフ3で召喚（コスト4−赤白軽減2＋維持1＝3支払い）、召喚時で相手2体を手札へ
@@ -215,7 +219,7 @@ console.log("=== SD44-010 エッジドリーム（フラッシュ：戻し→4�
     assert(s.players.p1.trashCards.includes("SD44-010"), "010 使用後はトラッシュへ")
 }
 
-console.log("=== SD44-RV001 魔炎の剣使いシュマルド（e1 アタック時ドロー / e2 連鎖・白 / e3 戻り耐性） ===")
+console.log("=== SD44-RV001 魔炎の剣使いシュマルド（e1 アタック時ドロー / 連鎖・白 / e2 戻り耐性） ===")
 {
     const s = game("sd44-rv001-ok")
     const me = put(s, "p1", "SD44-RV001", 1)
@@ -225,7 +229,7 @@ console.log("=== SD44-RV001 魔炎の剣使いシュマルド（e1 アタック�
     ok(handleAction(s, "p1", { type: "attack", instanceId: me.instanceId }), "RV001 アタック")
     drain(s)
     assert(s.players.p1.hand.length === 1, "RV001-e1 アタック時1枚ドロー")
-    assert(!onField(s, "p2", opp) && s.players.p2.hand.length === 1, "RV001-e2 白シンボルがあればBP6000以下を手札に戻す")
+    assert(!onField(s, "p2", opp) && s.players.p2.hand.length === 1, "RV001-e1 の連鎖 白シンボルがあればBP6000以下を手札に戻す")
     // e2 働かない：白シンボルがなければ戻さない
     const s2 = game("sd44-rv001-ng")
     const me2 = put(s2, "p1", "SD44-RV001", 1)
@@ -234,16 +238,16 @@ console.log("=== SD44-RV001 魔炎の剣使いシュマルド（e1 アタック�
     ok(handleAction(s2, "p1", { type: "attack", instanceId: me2.instanceId }), "RV001 アタック（白なし）")
     drain(s2)
     assert(s2.players.p1.hand.length === 1, "RV001-e1 白が無くてもドローはする")
-    assert(onField(s2, "p2", opp2), "RV001-e2 白シンボルがなければ戻さない")
+    assert(onField(s2, "p2", opp2), "RV001-e1 の連鎖 白シンボルがなければ戻さない")
     // e3：Lv2で系統「剣使」すべてが相手効果で手札/デッキに戻らない。Lv1では戻る
     const s3 = game("sd44-rv001-e3")
     const me3 = put(s3, "p1", "SD44-RV001", 3)
     resolveAction(s3, "p2", null, { type: "return", to: "hand", count: 1 })
-    assert(onField(s3, "p1", me3), "RV001-e3 Lv2では相手効果で手札に戻らない")
+    assert(onField(s3, "p1", me3), "RV001-e2 Lv2では相手効果で手札に戻らない")
     const s4 = game("sd44-rv001-e3-ng")
     const me4 = put(s4, "p1", "SD44-RV001", 1)
     resolveAction(s4, "p2", null, { type: "return", to: "hand", count: 1 })
-    assert(!onField(s4, "p1", me4), "RV001-e3 Lv1では戻る")
+    assert(!onField(s4, "p1", me4), "RV001-e2 Lv1では戻る")
 }
 
 console.log("=== SD44-RV003 輝きの聖剣シャイニング・ソード（e1 アクセル全破壊+ドロー / e2 合体中マジック代価） ===")
