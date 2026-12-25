@@ -18,6 +18,7 @@ import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeck
 import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, changeAltPay, startChoicePaying, assignPayCore } from "./ui/payInput"
 import { waitForOpponent, type DeckChoice, type WaitExtra } from "./matchWait"
 import { assetUrl } from "./assetUrl"
+import { loadLang } from "./lang"
 import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
@@ -1022,7 +1023,9 @@ function closestData(
 
 async function init(): Promise<void> {
     // カードデータは弾ごとに分割されているため、結合済みを返すサーバーのAPIから取る
+    const langReady = loadLang()
     const cards = (await (await fetch(assetUrl("/api/cards"))).json()) as CardData[]
+    await langReady
     setCardDb(cards)
     setShowcaseCards(cards)
     // 時代ごとの禁止・制限（一覧表示・事前判定・おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）

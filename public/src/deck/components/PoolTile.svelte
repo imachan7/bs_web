@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { cardName } from "../../../../shared/i18n"
     import PinIcon from "./PinIcon.svelte"
     import type { CardData } from "../../../../server/src/type"
     import { CARD_TYPE_LABELS } from "../../../../data/constants"
@@ -71,11 +72,11 @@
     onkeydown={(e) => e.key === "Enter" && press()}
     style:--c-main="var(--c-{card.colors[0]})"
     style:--c-sub="var(--c-{card.colors[card.colors.length > 1 ? 1 : 0]})"
-    use:cardArt={{ cardId: card.cardId, name: card.name, size }}
+    use:cardArt={{ cardId: card.cardId, name: cardName(card), size }}
 >
     <span class="cost">{card.cost}</span>
-    <span class="favpos"><FavoriteButton cardId={card.cardId} cardName={card.name} /></span>
-    <div class="name">{card.name}</div>
+    <span class="favpos"><FavoriteButton cardId={card.cardId} cardName={cardName(card)} /></span>
+    <div class="name">{cardName(card)}</div>
     <div class="sub">{sub}</div>
     {#if note}<span class="note {note.status}">{NOTE_LABELS[note.status]}</span>{/if}
     {#if mark}<span class="era-mark {mark}">{ERA_MARK_LABELS[mark]}</span>{:else if card.limited}<span class="limited">禁止</span>{/if}

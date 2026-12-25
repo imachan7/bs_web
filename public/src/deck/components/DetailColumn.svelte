@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { cardName } from "../../../../shared/i18n"
     import PinIcon from "./PinIcon.svelte"
     import { cardImageUrl } from "../../cardArt"
     import { cardStore } from "../state/cards.svelte"
@@ -33,14 +34,14 @@
             {/if}
             {#key card.cardId}
                 {#if art && artFailed !== art}
-                    <img class="art" src={art} alt={card.name} onerror={() => (artFailed = art)} />
+                    <img class="art" src={art} alt={cardName(card)} onerror={() => (artFailed = art)} />
                 {/if}
             {/key}
             <CardText {card} />
             <div class="adjust">
                 <AdjustButtons {card} />
                 <span class="n">採用 {inDeckCount} 枚</span>
-                <FavoriteButton cardId={card.cardId} cardName={card.name} labeled />
+                <FavoriteButton cardId={card.cardId} cardName={cardName(card)} labeled />
                 {#if !mobile && inDeckCount > 0}
                     <button
                         type="button"

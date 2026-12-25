@@ -149,6 +149,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handBurstEffectDenial`（fn）：使えない理由（使えるなら null）。コストを払えるかは含まない。
 - `noteHandBurstEffectUsed`（fn）：計測点（サーバーが実際に発揮したときだけ呼ぶ。判定関数はクライアントからも呼ばれるため noteCoverage をここに置かない）
 
+## shared/i18n.ts
+
+- `Lang`（型）
+- `LangData`（型）
+- `setLang`（fn）
+- `lang`（const）
+- `messageKey`（const）
+- `tr`（fn）
+- `trText`（const）：表に入っている文字（色の名前など）を引く。検査は集められないので、表の側を MESSAGE_TABLES（scripts/i18n-check.ts）に載せる
+- `cardName`（const）
+- `cardText`（fn）
+
 ## shared/keywords.ts
 
 - `KeywordGrantForm`（型）：キーワード付与（kind:"keywordGrant"）の形（#1274。validate-cards がこの分類で検査する）
@@ -3772,6 +3784,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `handToggleTarget`（fn）：同じカードの束（indices）のうち、クリックで送るインデックスと選択済みの枚数。
 - `markSelected`（fn）：選択中の束に付ける印（「選択中 ×2」）
+
+## public/src/lang.ts
+
+- `savedLang`（fn）
+- `loadLang`（fn）：画面を描き始める前に待つ。取れなければ日本語で続ける
 
 ## public/src/main.ts
 

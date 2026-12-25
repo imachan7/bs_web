@@ -105,6 +105,7 @@ def alike(a, b):
     return 2 * sum((a & b).values()) / max(1, sum(a.values()) + sum(b.values()))
 
 out, none, low, noeffect, nojp = {}, [], [], [], []
+families = collections.defaultdict(collections.Counter)
 for f in sorted(glob.glob(ROOT + "/data/cards/*.json")):
     for c in json.load(open(f)):
         cid, jp = c["cardId"], norm(c.get("effect") or "")
@@ -119,8 +120,12 @@ for f in sorted(glob.glob(ROOT + "/data/cards/*.json")):
                     score = max(alike(jp, x) if x else 0.65 for x in jps) if jp else 1
                     # 同じくらい似ていれば、番号の一致 → 日本版 → 「(番号)」「LT」の付かないページ
                     key = (round(score, 1), title in numbers.get(cid, []), -rank(label), not re.search(r" (LT|XV)$| \([^)]*\)$", title), score)
-                    if best is None or key > best[0]: best = (key, title, en, any(jps))
-        key, title, en, hasjp = best
+                    if best is None or key > best[0]: best = (key, title, en, any(jps), t)
+        key, title, en, hasjp, table = best
+        # 系統は並び順が同じなので、数が合うカードの組を数えて一番多い訳を取る
+        fam = [clean(x).strip() for k in ("family", *(f"family{i}" for i in range(2, 7))) for x in re.split(r",|<br\s*/?>", table.get(k, "")) if clean(x).strip()]
+        if len(fam) == len(c["family"]):
+            for a, b in zip(c["family"], fam): families[a][b] += 1
         effect = clean(en) if jp else ""
         if cid in REVIEW["typo"]:
             wrong, right = REVIEW["typo"][cid]
@@ -135,6 +140,11 @@ for f in sorted(glob.glob(ROOT + "/data/cards/*.json")):
         elif effect and not hasjp: nojp.append(f"{cid} {c['name']}: {title}")
         
 json.dump(out, open(ROOT + "/data/i18n/en/cards.json", "w"), ensure_ascii=False, indent=0)
-print(f"英語にした {len(out)} 枚")
+fam_out = {jp: c.most_common(1)[0][0] for jp, c in sorted(families.items())}
+json.dump(fam_out, open(ROOT + "/data/i18n/en/families.json", "w"), ensure_ascii=False, indent=1)
+print(f"英語にした {len(out)} 枚・系統 {len(fam_out)} 種")
+print("--- 系統の訳が割れた", [(jp, c.most_common(3)) for jp, c in families.items() if c.most_common(1)[0][1] < 0.8 * sum(c.values())])
+allfam = {f for x in glob.glob(ROOT + "/data/cards/*.json") for c in json.load(open(x)) for f in c["family"]}
+print("--- 訳の無い系統", sorted(allfam - set(fam_out)))
 for label, xs in (("見つからない", none), ("別の版らしい（見比べて fandom-review.json に書く。それまで効果文は日本語のまま）", sorted(low)), ("日本語の効果文がページに無く、比べられない", nojp), ("効果文が無い", noeffect), ("知らないひな形", list(unknown.items())), ("消し残し", [f"{k} {v['effect'][:0]}{re.findall(r'.{0,20}(?:{{|}}|<|>|\[\[|tabber).{0,20}', v['effect'])[:2]}" for k, v in out.items() if re.search(r"\{\{|\}\}|\[\[|\]\]|tabber|<[a-z/]", v["effect"])])):
     print(f"--- {label} {len(xs)}"); [print(x) for x in xs[:40]]
