@@ -6,7 +6,8 @@ import { card } from "../cardDb"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 import { checkHandFlashTimingError } from "../magicTiming"
 import { bounceDenial } from "./bounceGate"
-import { braveCostAsFor, handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { matchesPick } from "./cardPick"
+import { braveCostAsFor, handCardBanned, timedAllFlashLocked, zoneSpiritEffectsDisabled } from "./constraints"
 import { entryActive } from "./effectStop"
 import { bravesOf, currentLevel, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
@@ -14,6 +15,7 @@ import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
 export type HandSwapEffect = Extract<EffectDef, { kind: "handSwapWithField" }>
+export type SwapWithHandEffect = Extract<EffectDef, { kind: "swapWithHand" }>
 
 export interface HandSwapCheckOk {
     effect: HandSwapEffect
@@ -141,4 +143,51 @@ export function handSwapCheck(
         return "入れ替えられる自分のスピリットがいません"
     }
     return { effect, candidates }
+}
+
+// 場のスピリットから始める手札との入れ替え（kind:"swapWithHand"・F31-1）の共通判定。
+// 画面の起動ボタン（activation.ts）・サーバーの受理（RuleValidator）・AI列挙が同じここを通る。
+// フラッシュ窓はバトル中のフラッシュタイミング＋優先権（handSwapCheck と同じ窓。手札カードの使用ではないので
+// lockFlash は見ず、場のフラッシュ効果を止める timedAllFlashLocked を見る＝activated timing:"flash" と同じ）。
+// 手札側の候補は handSwapCheck と同じく「手札のカードを使用できない」対象を除く
+export interface SwapWithHandCheckOk {
+    effect: SwapWithHandEffect
+    handIndices: number[]
+}
+
+export function swapWithHandCheck(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+    effectId?: string,
+    opts?: { resume?: true },
+): SwapWithHandCheckOk | string {
+    const player = board.players[pid]
+    if (!player.field.spirits.some((s) => s.instanceId === inst.instanceId)) {
+        return "対象のカードが見つかりません"
+    }
+    const effect = card(inst.cardId).effects.find(
+        (e): e is SwapWithHandEffect => e.kind === "swapWithHand" && (effectId === undefined || e.id === effectId),
+    )
+    if (!effect) return "このスピリットは入れ替えできません"
+    if (board.phase !== effect.phaseTurn.phase) return "このステップでは発動できません"
+    if (effect.phaseTurn.turn === "own" && board.turnPlayer !== pid) return "このターンでは発動できません"
+    if (!entryActive(board, pid, inst, effect, currentLevel(inst).level)) {
+        return "現在のレベルでは発動できません"
+    }
+    // resume＝手札選択の答えを受けた再開。発動時に優先権は相手へ渡っているので窓だけ見ない
+    if (opts?.resume !== true) {
+        if (!board.battle || !board.isFlashTiming) return "フラッシュタイミングではありません"
+        if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
+        if (timedAllFlashLocked(board, pid)) return "効果により、このバトルの間フラッシュ効果を使えません"
+    }
+    if (!canSwapWithFieldSpirit(board, pid, inst, {}, { sourceCardId: inst.cardId, isChange: false })) {
+        return "このスピリットは入れ替えできません"
+    }
+    const handIndices = (player.hand ?? [])
+        .map((cardId, i) => ({ cardId, i }))
+        .filter(({ cardId }) => handCardBanned(board, pid, cardId) === null && matchesPick(cardId, effect.pick, undefined, inst.cardId, board, pid, "hand"))
+        .map(({ i }) => i)
+    if (handIndices.length === 0) return "入れ替えられる手札のカードがありません"
+    return { effect, handIndices }
 }

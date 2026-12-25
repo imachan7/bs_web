@@ -524,10 +524,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/handSwap.ts
 
 - `HandSwapEffect`（型）
+- `SwapWithHandEffect`（型）
 - `HandSwapCheckOk`（型）
 - `canSwapWithFieldSpirit`（fn）：場のスピリット1体が入れ替え対象になれるかの共通判定（BS35-XX02・【チェンジ】共通）。
 - `changeSwapCandidates`（fn）
 - `handSwapCheck`（fn）
+- `SwapWithHandCheckOk`（型）：場のスピリットから始める手札との入れ替え（kind:"swapWithHand"・F31-1）の共通判定。
+- `swapWithHandCheck`（fn）
 
 ## shared/rules/handUsage.ts
 
@@ -2095,6 +2098,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `swapCardWithFieldSpirit`（fn）：場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを手札へ戻す。
 - `doHandSwapWithField`（fn）
 - `handSwapWithFieldInternalHandler`（const）
+- `SwapWithHandResult`（型）：場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。
+- `doSwapWithHand`（fn）
+- `swapWithHandInternalHandler`（const）
 
 ## server/src/logic/handUseDenials.ts
 

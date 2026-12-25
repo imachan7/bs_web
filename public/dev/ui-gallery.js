@@ -6216,6 +6216,40 @@ const SCENES = [
       c.notes.push("【超進化追従合体】合体確認画面 OK（合体させる / 合体させない）")
     },
   },
+  // BSC31 u06（F31-1）：場のスピリットから始める手札との入れ替え。相手アタックのフラッシュで起動し、手札候補2枚を選ぶ画面
+  {
+    id: "bsc31SwapWithHand",
+    name: "52b BSC31-036 ローリア・シープス（場から手札と入れ替える手札選択）",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: ["BSC28-040", "BSC28-041", GRIP],
+        field: {
+          spirits: [{ cardId: "BSC31-036", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: {
+          spirits: [{ cardId: FILL[1], cores: 2 }],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, `#my-spirits .card[data-card-id="${FILL[1]}"].clickable`, 1500)
+      await sleep(400)
+      const btn = c.A.querySelector('#my-spirits .card[data-card-id="BSC31-036"] .activate-badge')
+      if (!btn) throw new Error("入れ替えの起動ボタンが出ていない")
+      btn.click()
+      await waitSel(c.A, "#hand .card.targetable", 3000)
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (targetables !== 2) throw new Error(`衣装のローリア2枚が対象になるはず（実際: ${targetables}枚）`)
+      c.notes.push(`場から手札と入れ替え OK（手札候補${targetables}枚）`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく
