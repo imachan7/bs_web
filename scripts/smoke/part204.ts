@@ -418,3 +418,19 @@ console.log("--- SD02-014 魔法監視塔：ネクサスを戻す／マジック
     assert(s.players.p1.deck.length === deckBefore + 1, "監視塔はデッキの下に戻る")
     assert(s.players.p1.deck[s.players.p1.deck.length - 1] === TOWER.cardId, "戻り先はデッキの一番下")
 }
+{
+    // [ソウルコア]が乗ったままデッキの下へ戻るときも、[ソウルコア]はリザーブへ（居場所が消えたネクサスを指したままにならない）
+    const s = base("tower-negate-soul")
+    s.turnPlayer = "p2"
+    const tower = putNexus(s, "p1", TOWER, coresFor(TOWER, 2))
+    s.players.p1.soulCore = { zone: "instance", instanceId: tower.instanceId }
+    tower.soulCoreOn = true
+    refreshLevelAsOverrides(s)
+    s.players.p2.hand = [CARDS.find((c) => c.type === "magic" && (c.effects?.length ?? 0) > 0)!.cardId]
+    s.players.p2.reserve = 20
+    const reserveBefore = s.players.p1.reserve
+    assert(act(s, "p2", { type: "castMagic", handIndex: 0 }) === null, "相手がマジックを使用")
+    assert(s.players.p1.deck[s.players.p1.deck.length - 1] === TOWER.cardId, "監視塔はデッキの下に戻る")
+    assert(s.players.p1.soulCore?.zone === "reserve", "[ソウルコア]はリザーブへ")
+    assert(s.players.p1.reserve === reserveBefore + coresFor(TOWER, 2), "上のコアは全部リザーブへ（数は変わらない）")
+}
