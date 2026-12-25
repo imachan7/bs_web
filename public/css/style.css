@@ -4660,3 +4660,11 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
 #choice-options .order-pick-badge { position: absolute; top: -10px; right: -10px; width: 34px; height: 34px; border-radius: 50%; background: #f5c542; color: #111; font-size: 19px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #111; z-index: 2; }
 #choice-options .order-pick-confirm { grid-column: 1 / -1; min-height: 48px; font-size: 16px; font-weight: 900; }
 
+/* 中くらいの幅（タブレット・小さい PC）：上の帯は字と余白を詰めて1行に収める。折れるとフェイズの字が縦に割れ、盤面が下へはみ出す */
+@media (min-width: 769px) and (max-width: 1099px) {
+    #status-bar { gap: 6px; padding-left: 10px; padding-right: 10px; }
+    #status-bar .log-toggle-btn { margin-left: 0; padding: 4px 6px; font-size: 11px; white-space: nowrap; }
+    #status-bar #turn-info { font-size: 13px; white-space: nowrap; }
+    #status-bar #phase-bar { gap: 2px; }
+    #status-bar .phase-step { padding: 4px 5px; font-size: 11px; white-space: nowrap; }
+}
