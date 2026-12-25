@@ -473,10 +473,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 2
-            },
-            {
               "type": "if",
               "cond": {
                 "paidWithSoulCore": true
@@ -488,6 +484,10 @@
                   "maxBp": 4000
                 }
               }
+            },
+            {
+              "type": "draw",
+              "count": 2
             }
           ]
         }

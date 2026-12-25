@@ -4372,12 +4372,12 @@
      "type": "sequence",
      "actions": [
       {
-       "type": "draw",
+       "type": "destroy",
+       "nexus": "only",
        "count": 1
       },
       {
-       "type": "destroy",
-       "nexus": "only",
+       "type": "draw",
        "count": 1
       }
      ]
