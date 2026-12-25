@@ -713,7 +713,7 @@
             "ultimate"
           ]
         },
-        "byOpponentOnly": true,
+        "byOpponentEffectOnly": true,
         "alsoOnVanishByOpponent": true,
         "action": {
           "type": "placeCores",

@@ -304,6 +304,26 @@ console.log("=== 034: 爪鳥バトル中バースト封じ・消滅/破壊でリ
     assert(s.players.p1.reserve === reserveBefore + 1 + 1, "034-e2: 爪鳥が相手の効果で破壊されたときリザーブにコア1個（+破壊分の戻り1）")
 }
 
+{
+    // 「相手の効果で」なので、バトルで負けて破壊されたときは発揮しない
+    const s = game("034-battle", "attack")
+    s.turnPlayer = "p2"
+    put(s, "p1", "BS46-034", 2) // Lv2
+    const bird = put(s, "p1", "BS46-034", 1)
+    const strong = put(s, "p2", "BS35-061", 5) // イノヒョウゾウ BP9000以上
+    const reserveBefore = s.players.p1.reserve
+    ok(act(s, "p2", { type: "attack", instanceId: strong.instanceId }), "相手がアタック")
+    act(s, "p1", { type: "pass" })
+    act(s, "p2", { type: "pass" })
+    ok(act(s, "p1", { type: "block", instanceId: bird.instanceId }), "爪鳥でブロック")
+    for (let i = 0; i < 6 && s.battle; i++) {
+        act(s, "p1", { type: "pass" })
+        act(s, "p2", { type: "pass" })
+    }
+    assert(!onField(s, "p1", bird), "爪鳥がバトルで破壊される")
+    assert(s.players.p1.reserve === reserveBefore + 1, "034-e2: バトルで破壊されたときは増えない（破壊分の戻り1だけ）")
+}
+
 console.log("=== 035: Lv1耐性・Lv2アタック時選択 ===")
 {
     const s = game("035-immune")
