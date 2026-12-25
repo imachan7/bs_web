@@ -282,7 +282,9 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
     const oppPlayer = state.players[opp]
     const posLabel = action.to === "deckTop" ? "上" : "下"
     const hostKinds = action.to === "deckTop" ? action.hostKinds : undefined
+    const hostFilter = action.to === "deckBottom" ? action.hostFilter : undefined
     const pairs = opponentBraveHosts(oppPlayer, hostKinds)
+        .filter((host) => hostFilter === undefined || matchesTarget(state, opp, host, hostFilter, self?.instanceId))
         .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", "targeted").map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
         log(state, `${sourceName}：デッキの${posLabel}に戻せる相手のブレイヴがいなかった。`)
