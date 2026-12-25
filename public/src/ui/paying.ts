@@ -249,7 +249,7 @@ export interface PayingState {
     exReductionTrashIndices?: number[]
     millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
     useOptionalCost?: number // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
-    reserveOnlySummon?: true // メインステップの神速・神速封印召喚（#1756）。フィールドのコアを選ばせない
+    reserveOnlySummon?: true // メインステップの神速・神速封印召喚（#1756）、トラッシュからリザーブだけで払う召喚（CB04-034）。フィールドのコアを選ばせない
     mode?: SummonMode // 召喚の方式（#1756）
     oppReserveCores?: number // kind:"summonPayFromOppReserve"（BS36-016-2）：相手リザーブの通常コアから召喚コストに充当する個数（①のみ。0＝使わない明示。省略だとサーバーが不足分を自動充当する）
 }
