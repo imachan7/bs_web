@@ -441,6 +441,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `inDateRange`（fn）：start > end の範囲は年またぎ（12/1〜2/29）。2/29 はうるう年でない年には存在しない日付なので、
 - `japanMonthDay`（fn）：日本標準時（UTC+9。夏時間なし）の月日
 
+## shared/rules/declineLabel.ts
+
+- `declineLabelOf`（fn）：断るボタンの既定の文言。「発動しますか」型の確認（confirm）は、選択肢の動詞の打ち消しにする（「発動する」→「発動しない」、「戻す」→「戻さない」）。
+
 ## shared/rules/effectHeading.ts
 
 - `HeadingSide`（型）
@@ -460,7 +464,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `parseEffectSections`（fn）
 - `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
 - `effectSectionText`（fn）：効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
-- `extractEffectExcerptByHeading`（fn）：発動中の説明バナー用：見出しの【キーワード】または見出し文字列に合う節だけを返す（複数ならすべてつなぐ）
 
 ## shared/rules/effectSections.ts
 
@@ -1842,6 +1845,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyMagicBurstNegateByChoice`（fn）：magicNegate(alsoBurst:true) の確認で「無効にする」が選ばれたときの後処理。盤面変化で払えなくなっていたら false（呼び出し側が本来の発動を再開する）
 - `applyBurstNegate`（fn）：破壊することを選んだ：スピリットを破壊し、バーストカードをトラッシュへ置く（発動の後始末や「バースト発動後」の誘発は起きない）
 
+## server/src/logic/cardPickView.ts
+
+- `cardPickViewFor`（fn）：viewer＝null は観戦者。pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択…
+
 ## server/src/logic/choice.ts
 
 - `doResolveChoice`（fn）：pendingChoice（効果解決中のプレイヤー選択）への応答を処理する。
@@ -1946,6 +1953,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `redirectedTargetId`（fn）：付け替え（場の targetRedirect または【影武者】）が起きたときの付け替え先 instanceId を返す。
 - `settleOne`（fn）：1体が決まった後の付け替え。付け替え先（または元の1体）を返す。確認を出したら null（呼び出し側は中断する）。
 
+## server/src/logic/destVerb.ts
+
+- `destVerb`（fn）
+
 ## server/src/logic/destroyGate.ts
 
 - `hasOwnNexusBounceProtection`（fn）：ownNexusIndestructible の alsoBounce（BS28-068）：ネクサスの手札戻しは markBounce を通らない
@@ -1962,6 +1973,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/effectNotice.ts
 
 - `noticeOf`（fn）：節の対応付けは shared/rules/effectSectionMatch.ts（matchEffectSections）を使う（#1630）。
+- `resolvingEffectDefId`（fn）：いま解決する action が、発生源カードのどの効果（EffectDef.id）か。resolveAction の入口だけが呼ぶ。
+- `choiceEffectDefId`（fn）：選択待ちが、発生源カードのどの効果か。復活のコストなど、効果の番号を自分の欄に持つ待ちはそれを使い、
 - `emitEffectNotice`（fn）
 - `emitReservedNotice`（fn）：発生源の個体を持たない予約（ターン終了時・エンドステップ）の解決通知。どのカードの予約かは action の記録（sourceCardId）が運ぶ
 - `emitSourceEffectNotice`（fn）：self が発生源でない解決（合体中ブレイヴの効果をホストを self にして解く形）の通知。
@@ -3316,6 +3329,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `CardPick`（型）：払ったスピリットとの関係。pay が払う個体の合計コスト・色（合体中はブレイヴ込み）へ置き換えてから then を解決する（pay.ts の bindPaidValues）。cos…
 
+## server/src/types/cardPickView.ts
+
+- `CardPickZone`（型）：reveal＝オープン中、deck＝選ぶ人だけが見たデッキの中、oppHandSeen＝選ぶ人だけが内容を見た相手の手札、handOpen＝全部見せている手札（持ち主はもともと知っ…
+- `CardPickAudience`（型）
+- `CardPickView`（型）
+
 ## server/src/types/choice.ts
 
 - `MagicUsedDecision`（型）：バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
@@ -3330,6 +3349,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
 - `OptionCardZone`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
+- `OptionCard`（型）：note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 - `PendingChoice`（型）
 - `OpponentPendingChoice`（型）：待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。
@@ -3810,6 +3830,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/renderer.ts
 
 - `setCardDb`（fn）
+- `cardByName`（const）
 - `master`（fn）
 - `registerDebugCards`（fn）
 - `COLOR_SYMBOLS`（const）
@@ -3852,17 +3873,26 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `renderCardDock`（fn）：盤面を描き直すたびに呼ぶ。描き直しでカードもボタンも作り直されるので、欄の中身も作り直す。
 - `installCardDock`（fn）
 
+## public/src/ui/cardPickPanel.ts
+
+- `toggleCardPick`（fn）：欄のカード（または欄に並んでいる場のカード）を押した。欄に無い key なら false
+- `isCardPicked`（fn）
+- `onCardPickClick`（fn）：欄の中を押したとき。欄の操作でなければ false。startPaying はコアが足りないときに支払いの画面へ移る（移ったら true）
+- `driveCardPick`（fn）：状態が届くたびに、描く前に呼ぶ。送った答えの続きがあれば次の1枚を送る
+- `cancelCardPickSend`（fn）：サーバーが断ったとき、もう一度選べる状態に戻す
+- `renderCardPick`（fn）
+- `renderCardPickWatch`（fn）：見ているだけの人の欄。画面の上に出し、カードを押すと効果文だけが出る。× で閉じたら、その選択の間は出さない
+
+## public/src/ui/choiceBanner.ts
+
+- `renderPendingChoiceBanner`（fn）
+- `highlightActiveEffectSource`（fn）
+
 ## public/src/ui/choiceList.ts
 
 - `ChoiceFilterUi`（型）
 - `matchesChoiceFilter`（fn）
 - `renderLeadOptionsChoice`（fn）
-- `OPTION_CARD_ZONE_LABELS`（const）
-- `renderOptionCardsChoice`（fn）
-- `renderZoneCardsChoice`（fn）
-- `isZoneCardsChoice`（fn）
-- `zoneCardsForChoice`（fn）
-- `renderScrollableChoiceList`（fn）
 
 ## public/src/ui/coreAllocSheet.ts
 
@@ -3911,10 +3941,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `parseStarterLabel`（fn）：構築済みデッキの表示名から商品コード（SD01 等）とタイトル本体を切り分ける
 - `summarizeDeck`（fn）：デッキ内のカード一覧から表紙（切り札）・色構成・タイプ内訳を算出する
 
-## public/src/ui/declineLabel.ts
-
-- `declineLabelOf`（fn）：断るボタンの既定の文言。「発動しますか」型の確認（confirm）は、選択肢の動詞の打ち消しにする（「発動する」→「発動しない」、「戻す」→「戻さない」）。
-
 ## public/src/ui/deferredStats.ts
 
 - `DeferredStatKey`（型）
@@ -3961,10 +3987,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashBurstReveal`（fn）
 - `renderBurst`（fn）：バーストエリア（docs/design/BURST.md）。セットされているか否かは公開情報（burstSet）だが、
 - `renderBattle`（fn）
-
-## public/src/ui/keepZonePick.ts
-
-- `renderKeepZonePick`（fn）
 
 ## public/src/ui/kourinOriginsModal.ts
 

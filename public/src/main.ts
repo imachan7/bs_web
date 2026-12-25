@@ -20,6 +20,7 @@ import { waitForOpponent, type DeckChoice, type WaitExtra } from "./matchWait"
 import { assetUrl } from "./assetUrl"
 import { loadLang } from "./lang"
 import { installCardDock } from "./ui/cardDock"
+import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
@@ -686,6 +687,7 @@ onGame("state", (v: GameView) => {
     if (v.spectating) return rerender()
     // 効果による召喚・配置は、置く数の選択も含めて手札からの召喚と同じ2段の支払い画面で開く
     openEffectSummonScreen(v)
+    driveCardPick(v, send)
     rerender()
     // 支払い「自動」なら、効果のコストを[ソウルコア]以外のリザーブだけで払えるときは聞かずに払う（「手動」なら毎回支払い元を選ぶ）
     const costPay = v.pendingChoice?.pid === v.you ? v.pendingChoice.effectCostPay : undefined
@@ -711,6 +713,7 @@ onGame("state", (v: GameView) => {
 onGame("errorMessage", (message: string) => {
     if (joinMode === "ai") aiPacer.clearOwnAction()
     lastErrorText = message
+    cancelCardPickSend()
     ui.coreSpreadAuto = false // spread の自動送信がエラーで止まったら、ドックを操作できる状態に戻す（#927）
     ui.magicTiming = null
     // 送信時に ui.magicConfirm や ui.paying を消して state 待ちにした操作がエラーで却下されたとき、
@@ -1478,6 +1481,10 @@ async function init(): Promise<void> {
     })
     byId("choice-options").addEventListener("click", onPayStageClick)
     byId("choice-options").addEventListener("click", (e) => {
+        if (view && onCardPickClick(e.target as HTMLElement, view, send, startChoicePaying)) {
+            rerender()
+            return
+        }
         // 覚醒の[ソウルコア]／通常コア選択（ui.awakenSoulPick）
         const awakenSoulEl = closestData(e, "data-awaken-soul")
         if (awakenSoulEl && ui.awakenSoulPick) {
@@ -1640,15 +1647,6 @@ async function init(): Promise<void> {
         if (closestData(e, "data-order-confirm")) {
             // 振った順番を1回で全部送る（#1784。1枚ずつ送ると残りのカードが一瞬見える）
             send({ type: "resolveChoice", order: takeOrderPicks() })
-            return
-        }
-        const cardEl = closestData(e, "data-card-index")
-        if (cardEl) {
-            const cardIndex = Number(cardEl.dataset.cardIndex)
-            // トラッシュから召喚・使用する効果でリザーブが足りないときは、
-            // 通常の召喚と同じ支払いモードへ入ってフィールドのコアを割り当ててもらう
-            if (startChoicePaying(cardIndex)) return
-            send({ type: "resolveChoice", cardIndex })
             return
         }
         const altEl = closestData(e, "data-alt-summon")

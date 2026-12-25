@@ -260,7 +260,9 @@ export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void
             })
             return
         }
-        requestChoice(state, owner, `${sourceName}：コアを取る場所を選んでください（あと${need - gathered}個${optional ? "まで" : ""}）`, [], false, next(), self, "option", [...srcs.map((s) => s.label), ...(optional ? ["やめる"] : [])])
+        requestChoice(state, owner, `${sourceName}：コアを取る場所を選んでください（あと${need - gathered}個${optional ? "まで" : ""}）`, [], false, next(), self, "option", [...srcs.map((s) => s.label), ...(optional ? ["やめる"] : [])], undefined, undefined, {
+            optionCards: [...srcs.map((s) => (s.inst ? { cardId: s.inst.cardId, zone: "field" as const, note: `コア${s.cap}個` } : null)), ...(optional ? [null] : [])],
+        })
         return
     }
     finish(ctx, action, gathered, lifeTakenCount())

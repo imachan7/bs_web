@@ -494,7 +494,7 @@
     #choice-options > button[data-skip-choice].skip-half:last-child { grid-column: auto; }
     /* 同時誘発の解決順の札は、絵と効果文が入るので2列に割らず横幅いっぱいに縦に並べる */
     #choice-options > button.trigger-order-card { grid-column: 1 / -1; }
-    /* 候補が多い選択肢（leadOptions・カード選択）：一覧だけを中で縦スクロールさせ、検索欄と下端の決定/戻るボタンは常時表示。
+    /* 候補が多い選択肢（leadOptions）：一覧だけを中で縦スクロールさせ、検索欄と下端の決定/戻るボタンは常時表示。
        高さは画面の38%までに抑え、中央の案内文と自分の場のカードが隠れないようにする */
     #action-buttons-container:has(#choice-options.has-choice-scroll:not(.hidden)) {
         display: flex;

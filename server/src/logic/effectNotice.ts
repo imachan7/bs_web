@@ -1,5 +1,5 @@
 // 効果の解決通知（画面の「どのカードのどの効果か」の表示）。スピリット・ネクサス・ブレイヴの効果だけで、マジック・バーストは別の出来事を持つ
-import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../type"
+import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { emitEvent } from "./EffectModules"
 import { matchEffectSections, type EffectSection } from "../../../shared/rules/effectSectionMatch"
@@ -12,6 +12,7 @@ type Spec = { cls: string; head?: RegExp; trig?: RegExp; showTrigger?: boolean }
 const TRIGGERED: Record<string, { head?: RegExp; trig?: RegExp }> = {
     onSummon: { head: /召喚時/, trig: /召喚/ },
     onDeploy: { head: /配置時/, trig: /配置/ },
+    onKourin: { head: /煌臨時|煌臨\/(?:アタック|破壊)時/ },
     onAttack: { head: /アタック時/, trig: /アタックした/ },
     onBlock: { head: /ブロック時/, trig: /ブロックした/ },
     onDestroy: { head: /破壊時/, trig: /破壊された/ },
@@ -162,7 +163,35 @@ function effectOf(card: CardData, action: EffectAction): EffectDef | undefined {
     if (wrapped !== undefined) return card.effects.find((e) => e.kind === "triggered" && e.trigger === wrapped)
     if (action.type === "applyReviveOnDestroy") return card.effects.find((e) => e.id === action.effectId)
     // action は EffectDef が持つ同じオブジェクトで来るので、参照一致で引く（ターン1回の包み直しなどで外れたら見出しだけ省く）
-    return card.effects.find((e) => "action" in e && e.action === action)
+    const same = card.effects.find((e) => "action" in e && e.action === action)
+    if (same !== undefined) return same
+    // 確認済みの印（markPays）やアタック時の印を付けた写しで来ることがあるので、印を除いた形で引く。見出しの違う効果が同じ形なら決めない
+    const shape = shapeOf(action)
+    const hits = card.effects.filter((e) => "action" in e && (e.action as EffectAction).type === action.type && shapeOf(e.action) === shape)
+    return new Set(hits.map((e) => noticeOf(card.cardId, e).heading)).size === 1 ? hits[0] : undefined
+}
+
+function shapeOf(action: unknown): string {
+    return JSON.stringify(action, (k, v) => (k === "confirmed" || k === "onceRevert" || k === "rensa" || k === "fromOnAttack" || k === "magicSlot" ? undefined : v))
+}
+
+// いま解決する action が、発生源カードのどの効果（EffectDef.id）か。resolveAction の入口だけが呼ぶ。
+// 効果の途中の手は、別の効果の action と同じ形でも、外側・中断前の効果（inherited）の続きとして扱う。分からなければ undefined（画面は効果文の全体を出す）
+export function resolvingEffectDefId(cardId: string | undefined, action: EffectAction, inherited: string | undefined): string | undefined {
+    if (cardId === undefined) return inherited
+    const card = getCard(cardId)
+    const same = card.effects.find((e) => "action" in e && e.action === action)
+    if (same !== undefined) return same.id
+    return card.effects.some((e) => e.id === inherited) ? inherited : effectOf(card, action)?.id
+}
+
+// 選択待ちが、発生源カードのどの効果か。復活のコストなど、効果の番号を自分の欄に持つ待ちはそれを使い、
+// 効果を解決する前の確認（「発動しますか」）は action から引く
+export function choiceEffectDefId(cardId: string, pc: PendingChoice): string | undefined {
+    const card = getCard(cardId)
+    const own = Object.values(pc).map((v) => (v !== null && typeof v === "object" && "effectId" in v ? (v as { effectId?: unknown }).effectId : undefined))
+    const hit = card.effects.find((e) => own.includes(e.id)) ?? card.effects.find((e) => e.id === pc.effectDefId)
+    return (hit ?? effectOf(card, pc.action))?.id
 }
 
 // timedEffect の grantTrigger で与えられた誘発の中身（バトル終了時など）は、カードの効果の入れ子の奥にある。

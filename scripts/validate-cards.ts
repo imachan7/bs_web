@@ -2048,6 +2048,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         // --- 基本構造 ---
         if (typeof c.cardId !== "string" || c.cardId === "") add(id, "cardId が文字列でない")
         if (seenIds.has(c.cardId)) add(id, "cardId が重複している")
+        // 「歌鳥･漂精」のように1つの文字列にまとめると、どちらの系統を指定する効果も当たらない（BS07-039）
+        for (const f of c.family) if (/[･・/、,\s]/.test(f)) add(id, `系統が1つの文字列にまとまっている: ${f}`)
         seenIds.add(c.cardId)
         nameById.set(c.cardId, c.name)
 

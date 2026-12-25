@@ -11,6 +11,7 @@ import { notifyHandGained, summonFreeFromHandIndex, summonFreeFromTrashIndex } f
 import { recordMoved } from "../record"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
 import { handGainDenial } from "../handGate"
+import { destVerb } from "../destVerb"
 
 // picks は召喚の枝と dest:"hand" の picks 枝の欄（#1466・BS36 F2）
 type MoveCards = MoveCardsSummonAction | Extract<MoveCardsOtherAction, { dest: "hand"; picks: CardPick[] }>
@@ -143,7 +144,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
         if (state.interactiveTargets && (valid.length >= 2 || slotOptional)) {
             const chooser = action.chooserIsTarget ? pid : owner
             const cardZone = from === "revealed" ? "reveal" : from === "fieldMagic" ? "trash" : from
-            const verb = action.dest === "hand" ? "手札に加える" : "召喚する"
+            const verb = destVerb(action.dest, action.from)
             suspend(state, {
                 pid: chooser,
                 ...(chooser !== owner ? { actorPid: owner } : {}),

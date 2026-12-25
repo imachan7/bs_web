@@ -157,6 +157,29 @@ async function reachPressScene(
         }
     }
 
+    // カードから選ぶ欄（CARD_PICK.md）：印を付けて「決定」で送る
+    const pickCardsOf = (): { key: string; cardId: string | null; zone: string }[] =>
+        (view as { cardPick?: { cards: { key: string; cardId: string | null; zone: string }[] } }).cardPick?.cards ?? []
+    const pressTile = (el: HTMLElement | null): "ok" | "missing" | "hidden" => {
+        el?.scrollIntoView({ inline: "center", block: "nearest" })
+        return press(el)
+    }
+    const pressCardPick = (keys: string[]): "ok" | "missing" | "hidden" => {
+        for (const key of keys) {
+            const me = pickCardsOf().find((c) => c.key === key)
+            const same = pickCardsOf().filter((c) => c.key === key || (me?.cardId != null && c.cardId === me.cardId && c.zone === me.zone))
+            const tiles = same.map((c) => document.querySelector<HTMLElement>(`#choice-options [data-pick-key="${esc(c.key)}"]:not(.is-picked)`))
+            const st = pressTile(tiles.find((t) => t?.dataset["pickKey"] === key) ?? tiles.find((t) => t) ?? null)
+            if (st !== "ok") return st
+        }
+        // 何枚か選ぶときは、残りをほかの札で埋める。先に送られるのは最初に押した札
+        for (let guard = 0; guard < 20; guard++) {
+            if (!document.querySelector<HTMLButtonElement>("#choice-options [data-pick-confirm]")?.disabled) break
+            if (pressTile(document.querySelector<HTMLElement>("#choice-options .card-pick-card:not(.is-picked, .is-off)")) !== "ok") break
+        }
+        return press(document.querySelector<HTMLElement>("#choice-options [data-pick-confirm]"))
+    }
+
     const matches = (sent: Record<string, unknown>, payload: Record<string, unknown>): boolean => {
         // 手札の同名束を押すと、同じカードの別の位置が送られることがある（束ね表示のため）
         const pc0 = (view as { pendingChoice?: { cardZone?: string; cardIndices?: number[] } }).pendingChoice
@@ -164,6 +187,16 @@ async function reachPressScene(
             const v = view as { you: string; players: Record<string, { hand?: string[] }> }
             const hand = v.players[v.you]?.hand ?? []
             if (hand[payload["cardIndex"]] !== undefined && hand[payload["cardIndex"]] === hand[sent["cardIndex"]]) return true
+        }
+        // カードから選ぶ欄も、同じ置き場の同じカードを1つの札にまとめる
+        const face = (key: unknown): string => {
+            const c = pickCardsOf().find((x) => x.key === String(key))
+            return c ? `${c.cardId}|${c.zone}` : String(key)
+        }
+        for (const k of ["cardIndex", "order"]) {
+            if (pickCardsOf().length === 0 || payload[k] === undefined || sent[k] === undefined) continue
+            const faces = (v: unknown): string => [v].flat().map(face).join(",")
+            if (faces(payload[k]) === faces(sent[k])) return true
         }
         for (const [k, v] of Object.entries(payload)) {
             if (JSON.stringify(sent[k]) !== JSON.stringify(v)) return false
@@ -190,7 +223,11 @@ async function reachPressScene(
         }
         let st: "ok" | "missing" | "hidden" = "missing"
         const p = answer.payload
-        if (answer.press === "target" || answer.press === "spread") {
+        const plain = document.querySelector<HTMLElement>(`#choice-options .card-pick [data-option="${esc(String(p["option"]))}"]`)
+        if (plain) st = press(plain)
+        else if (document.querySelector("#choice-options .card-pick") && answer.press !== "skip") {
+            st = pressCardPick((p["order"] as string[] | undefined) ?? [String(p["option"] ?? p["cardIndex"] ?? p["instanceId"])])
+        } else if (answer.press === "target" || answer.press === "spread") {
             const id = String(p["instanceId"])
             if (answer.press === "spread") {
                 // 内訳ドックは予定をためて確定する形。一覧を開き、候補の＋を押して予定に入れ、
@@ -251,10 +288,7 @@ async function reachPressScene(
         } else if (answer.press === "card") {
             const idx = String(p["cardIndex"])
             const pc = (view as { pendingChoice?: { cardZone?: string } }).pendingChoice
-            let el =
-                pc?.cardZone === "hand"
-                    ? document.querySelector<HTMLElement>(`#hand [data-hand-index="${idx}"]`)
-                    : document.querySelector<HTMLElement>(`#choice-options [data-card-index="${idx}"]`)
+            let el = document.querySelector<HTMLElement>(`#hand [data-hand-index="${idx}"]`)
             if (!el && pc?.cardZone === "hand") {
                 // 手札は同名カードを束ねて表示するので、2枚目の位置の要素は無い。同じカードの束を押す
                 const v = view as { you: string; players: Record<string, { hand?: string[] }> }
@@ -370,8 +404,12 @@ async function reachPressScene(
     for (const el of document.querySelectorAll<HTMLElement>("#choice-options [data-option]")) {
         checkReverse(el, el.dataset["option"] ?? "", { option: el.dataset["option"] })
     }
-    for (const el of document.querySelectorAll<HTMLElement>("#choice-options [data-card-index]")) {
-        checkReverse(el, el.textContent?.trim() ?? "", { cardIndex: Number(el.dataset["cardIndex"]) })
+    for (const el of document.querySelectorAll<HTMLElement>("#choice-options .card-pick-card:not(.is-off)")) {
+        const pc = (view as { pendingChoice?: { kind?: string; orderPick?: unknown; keepZonePick?: unknown } }).pendingChoice
+        if (pc?.orderPick) break
+        const key = el.dataset["pickKey"] ?? ""
+        el.scrollIntoView({ inline: "center", block: "nearest" })
+        checkReverse(el, el.textContent?.trim() ?? "", pc?.kind === "card" ? { cardIndex: Number(key) } : pc?.kind === "target" && (!pc.keepZonePick || el.dataset["pickZone"] === "field") ? { instanceId: key } : { option: key })
     }
     // 場・手札の光りは支払い中のコア割り当てでも付くので、対象選択／手札選択のときだけ見る
     const pcKind = (view as { pendingChoice?: { kind?: string; cardZone?: string; orderPick?: unknown } }).pendingChoice

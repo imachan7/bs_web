@@ -2,7 +2,7 @@
 // - kind:"tegamotoLifeDamageGuard"（BS37-049・055・CP03）：相手の効果によるライフ減少時、手元から破棄（Q6031・Q6038・Q6093）
 // - kind:"beforeOwnLifeDamagedFromHand"（BS38-073）：相手の効果によるライフ減少時、手札から破棄して減少を上限以下に抑え、直後にコストを払ってフラッシュ効果を発揮（Q25489）
 // - kind:"lifeDamageDeckMillGuard"（BS35-X04）：相手によるライフ減少時（アタック・効果の両方）、デッキ上 N 枚破棄（Q5832）
-import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../type"
+import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectiveCost } from "../../../shared/cost"
@@ -268,16 +268,30 @@ function applyGuardCandidate(
     return { kind: "guarded" }
 }
 
-function buildOptions(candidates: GuardCandidate[]): string[] {
-    const seen = new Set<string>()
-    const options: string[] = []
-    for (const c of candidates) {
-        if (seen.has(c.label)) continue
-        seen.add(c.label)
-        options.push(c.label)
+function guardCardOf(c: GuardCandidate): OptionCard {
+    switch (c.kind) {
+        case "tegamoto":
+            return { cardId: c.cardId, zone: "tegamoto", note: "手元から破棄" }
+        case "handDiscard":
+            return { cardId: c.cardId, zone: "hand", note: "手札から破棄" }
+        case "freeMagic":
+            return { cardId: c.cardId, zone: "hand", note: "使用する" }
+        case "deckMill":
+            return { cardId: c.source.cardId, zone: "field", note: `デッキ${c.effect.millCount}枚を破棄` }
+        case "selfToDeckBottom":
+            return { cardId: c.source.cardId, zone: "field", note: "デッキの下に戻す" }
+        case "discardSelfKourinOrigin":
+            return { cardId: c.source.cardId, zone: "field", note: "煌臨元を破棄" }
     }
-    options.push(declineOptionFor(candidates))
-    return options
+}
+
+// 守り方が1つだけのときは、はい・いいえの確認なので、カードから選ぶ欄にしない（CARD_PICK.md §2.2）
+function buildOptions(candidates: GuardCandidate[]): { options: string[]; extra: { sourceCardId: string; optionCards?: (OptionCard | null)[] } } {
+    const distinct = candidates.filter((c, i) => candidates.findIndex((x) => x.label === c.label) === i)
+    return {
+        options: [...distinct.map((c) => c.label), declineOptionFor(candidates)],
+        extra: { sourceCardId: guardCardOf(distinct[0]!).cardId, ...(distinct.length > 1 ? { optionCards: [...distinct.map(guardCardOf), null] } : {}) },
+    }
 }
 
 // 確認の文の頭に出す名前。減らす側でなく、守る効果を持つカードを出す（何の効果で聞かれているか分かるように。2026-12-23 報告）
@@ -336,6 +350,7 @@ export function tegamotoLifeDamageGuardDecision(
     if (!state.interactiveTargets) {
         return toEffectGuardResult(state, actorPid, action, self, applyGuardCandidate(state, targetPid, candidates[0]!))
     }
+    const guard = buildOptions(candidates)
     requestChoice(
         state,
         actorPid,
@@ -345,8 +360,10 @@ export function tegamotoLifeDamageGuardDecision(
         { ...action, tegamotoGuardDecided: true },
         self,
         "option",
-        buildOptions(candidates),
+        guard.options,
         targetPid,
+        undefined,
+        guard.extra,
     )
     return { kind: "asked" }
 }
@@ -383,6 +400,7 @@ export function attackLifeDamageGuardDecision(
         if (res.kind === "usedMagic") return "usedMagic"
         return "proceed"
     }
+    const guard = buildOptions(candidates)
     requestChoice(
         state,
         attackerPid,
@@ -392,8 +410,10 @@ export function attackLifeDamageGuardDecision(
         { type: "applyAttackLifeDamageGuardInternal", attackerPid, attackerInstanceId: attacker.instanceId },
         candidates.map((c) => ("source" in c ? c.source : null)).find((s) => s !== null) ?? null,
         "option",
-        buildOptions(candidates),
+        guard.options,
         defenderPid,
+        undefined,
+        guard.extra,
     )
     return "asked"
 }

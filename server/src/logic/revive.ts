@@ -221,6 +221,7 @@ function suspendReviveCostOption(
         prompt: `${getCard((source ?? inst).cardId).name}：破棄するカードを選んでください`,
         candidates: [],
         options: costOptions.map((o) => o.label),
+        optionCards: costOptions.map((o) => ("cardId" in o ? { cardId: o.cardId, zone: "tegamoto" as const } : null)),
         optional: false,
         reviveCostPick: {
             pid: ownerPid,
@@ -1186,6 +1187,7 @@ function tryReviveOnDestroy(
                     prompt: `${getCard((source ?? inst).cardId).name}：${move.dest.to === "hand" ? "手札に戻す" : "破棄する"}煌臨元カードを選んでください`,
                     candidates: [],
                     options: costOptions.map((o) => o.label),
+                    optionCards: candidates.map((c) => ({ cardId: c.cardId, zone: "kourinOrigin" as const, note: `${getCard(c.hostCardId).name}の下` })),
                     optional: false,
                     reviveCostPick: {
                         pid: ownerPid,
