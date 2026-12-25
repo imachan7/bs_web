@@ -294,13 +294,13 @@
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-links {
-        gap: 8px;
+        gap: 6px;
         font-size: 12px;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-links a {
         color: var(--t-muted);
-        padding: 4px 10px;
+        padding: 4px 6px;
         border: 1px solid var(--t-border);
         border-radius: 2px;
         background: var(--t-panel);
@@ -6936,5 +6936,6 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .log-toggle-btn { padding: 3px 6px; font-size: 11px; white-space: nowrap; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #turn-info { padding-left: 8px; padding-right: 8px; font-size: 12px; white-space: nowrap; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .phase-step { padding-left: 7px; padding-right: 7px; font-size: 11px; white-space: nowrap; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #phase-bar { width: 396px; flex-basis: 396px; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row { grid-template-columns: 140px minmax(0, 1fr) 140px; }
 }

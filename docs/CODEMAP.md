@@ -144,6 +144,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MAX_COPIES`（const）
 - `deckCopyLimit`（fn）
 
+## shared/fixedChoices.ts
+
+- `FIXED_CHOICES`（const）：サーバーが選択待ちで送る、決まった文の選択肢。サーバーへ返す値は日本語のままで、画面のボタンの文字だけを訳すために並べる（docs/design/LOCALIZATION.md §…
+
 ## shared/handBurstEffect.ts
 
 - `handBurstEffectDenial`（fn）：使えない理由（使えるなら null）。コストを払えるかは含まない。
@@ -160,6 +164,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trText`（const）：表に入っている文字（色の名前など）を引く。検査は集められないので、表の側を MESSAGE_TABLES（scripts/i18n-check.ts）に載せる
 - `cardName`（const）
 - `cardText`（fn）
+- `registerCardNames`（fn）：英語名はカード番号で持っているので、文の中の日本語名から引けるようにする。カードの一覧を読んだあとに呼ぶ
+- `trMessage`（fn）
 
 ## shared/keywords.ts
 
@@ -3720,6 +3726,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/logic/series.ts
 
+- `SERIES_LABELS`（const）：公式サイトの弾の一覧（Q&A 検索のページ。2026-12-23 時点）から、まだ入れていない先の弾まで入れてある。弾を足しても、ここは触らなくてよい
 - `seriesOf`（fn）：プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
 - `seriesGroupOf`（fn）：弾の絞り込みの値。BS・SD・BSC は弾そのもの、それ以外（P13・PX・SJ16 など）は「頭の英字@編の番号」（編ごとに分けて並べるため）
 - `seriesLabel`（fn）
@@ -3852,6 +3859,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/effectText.ts
 
+- `displayEffectSection`（fn）：効果文の一部の節だけを切り出す箇所用：英語では節の数が合わず別の節が出るため全文を出す
 - `EffectBadgeKind`（型）
 - `EffectSegment`（型）
 - `effectBadgeKind`（fn）：【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
@@ -3926,6 +3934,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/banTimeline.ts
 
 - `BanHistoryView`（型）
+- `BAN_STATUS_TEXT`（const）
 - `renderBanTimeline`（fn）：openEra の編の見出しまで送った状態で開く（null なら先頭から）
 
 ## public/src/ui/cardDock.ts
@@ -4178,6 +4187,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/pcThemeSwitcher.ts
 
 - `PcThemeId`（型）
+- `PC_THEME_LABELS`（const）
 - `installPcThemeSwitcher`（fn）
 - `isDevHost`（fn）：手元の開発環境（localhost）か。テスト用の部品を本番に出さないために見る
 

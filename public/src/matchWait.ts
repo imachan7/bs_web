@@ -1,5 +1,6 @@
 // 接続を張らずに対戦相手を待つ（サーバー側は server/src/matchTickets.ts）。
 // 数秒おきに問い合わせ、相手が決まったら roomId を受け取る。socket をつなぐのは呼び出し側が roomId を受け取ってから
+import { tr } from "../../shared/i18n"
 import type { Regulation } from "../../shared/rules/regulation"
 
 const POLL_MS = 3000
@@ -63,7 +64,7 @@ export function waitForOpponent(pool: string, deck: DeckChoice, handlers: WaitHa
             if (stopped) return
             if (++failures >= MAX_FAILURES) {
                 stop()
-                return handlers.onFailed("サーバーに接続できませんでした。もう一度お試しください")
+                return handlers.onFailed(tr`サーバーに接続できませんでした。もう一度お試しください`)
             }
         }
         timer = setTimeout(poll, POLL_MS)

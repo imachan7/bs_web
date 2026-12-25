@@ -20,6 +20,7 @@ import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, chan
 import { waitForOpponent, type DeckChoice, type WaitExtra } from "./matchWait"
 import { assetUrl } from "./assetUrl"
 import { loadLang } from "./lang"
+import { registerCardNames, cardName, lang, tr, trMessage } from "../../shared/i18n"
 import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
@@ -88,7 +89,7 @@ const socket = io({ autoConnect: false, auth: { playerRef: loadPlayerRef() } })
 // サーバーから切られたときだけ socket.io は自動で再接続しないので、次の操作かタブ復帰で繋ぎ直す。
 // 切断中の emit は socket.io が溜めて再接続後に送るので、押したボタンはそのまま効く
 socket.on("disconnect", (reason: string) => {
-    if ((inMatch || view?.spectating) && reason !== "io server disconnect") showToast("接続が切れました。再接続しています…")
+    if ((inMatch || view?.spectating) && reason !== "io server disconnect") showToast(tr`接続が切れました。再接続しています…`)
     // 観戦が終わって切られたときは繋ぎ直さない（結果の画面を出したまま、課金の時間を延ばさない）
     if (reason !== "io server disconnect" || view?.spectating) return
     const events = ["pointerdown", "keydown", "visibilitychange"] as const
@@ -114,7 +115,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
     if (btn.disabled) return // 二重クリック防止
     const original = btn.textContent
     btn.disabled = true
-    btn.textContent = "接続中…"
+    btn.textContent = tr`接続中…`
 
     const cleanup = () => {
         clearTimeout(timer)
@@ -129,7 +130,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
     }
     const onError = () => {
         cleanup()
-        showToast("サーバーに接続できませんでした。もう一度お試しください")
+        showToast(tr`サーバーに接続できませんでした。もう一度お試しください`)
     }
     const timer = setTimeout(onError, CONNECT_TIMEOUT_MS)
 
@@ -197,14 +198,14 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
     if (btn.disabled) return
     const original = btn.textContent
     btn.disabled = true
-    btn.textContent = "準備中…"
+    btn.textContent = tr`準備中…`
     const restore = () => {
         btn.disabled = false
         btn.textContent = original
     }
     let worker: Worker
     const fallback = () => {
-        if (view) return showToast("AI戦でエラーが起きました。ロビーに戻ってやり直してください")
+        if (view) return showToast(tr`AI戦でエラーが起きました。ロビーに戻ってやり直してください`)
         worker?.terminate()
         aiWorker = null
         aiPacer.reset()
@@ -246,7 +247,7 @@ export function send(action: GameAction): void {
     if (joinMode === "ai" && aiPacer.pending()) {
         // 古い盤面で選んだ操作は送らない。最新の盤面を出して、選び直してもらう
         aiPacer.flush()
-        showToast("相手の処理の表示を最後まで進めました。もう一度操作してください")
+        showToast(tr`相手の処理の表示を最後まで進めました。もう一度操作してください`)
         return
     }
     if (joinMode === "ai") aiPacer.markOwnAction()
@@ -270,10 +271,10 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
     const trash = (excluded ? view.players[pid].excludedCards : view.players[pid].trashCards) || []
     // タブに枚数を出す（除外があることに気づけるように）
     const tabLabels: [string, string, number][] = [
-        ["tab-my-trash", sideWord(true, "自分"), view.players[view.you].trashCards.length],
+        ["tab-my-trash", sideWord(true, tr`自分`), view.players[view.you].trashCards.length],
         ["tab-opp-trash", sideWord(false, ""), view.players[opponentOf(view.you)].trashCards.length],
-        ["tab-my-excluded", `${sideWord(true, "自分")}の除外`, view.players[view.you].excludedCards.length],
-        ["tab-opp-excluded", `${sideWord(false, "")}の除外`, view.players[opponentOf(view.you)].excludedCards.length],
+        ["tab-my-excluded", tr`${sideWord(true, tr`自分`)}の除外`, view.players[view.you].excludedCards.length],
+        ["tab-opp-excluded", tr`${sideWord(false, "")}の除外`, view.players[opponentOf(view.you)].excludedCards.length],
     ]
     for (const [id, label, n] of tabLabels) {
         const btn = document.getElementById(id)
@@ -282,7 +283,7 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
     if (trash.length === 0) {
         const empty = document.createElement("div")
         empty.className = "trash-empty"
-        empty.textContent = excluded ? "除外されたカードはありません" : "トラッシュにカードはありません"
+        empty.textContent = excluded ? tr`除外されたカードはありません` : tr`トラッシュにカードはありません`
         nextTrash.appendChild(empty)
     }
     const summonableSet = tab === "mine" && view.trashSummonable ? new Set(view.trashSummonable) : null
@@ -314,7 +315,7 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")
         name.className = "name"
-        name.textContent = m.name
+        name.textContent = cardName(m)
         name.style.fontSize = "10px"
         name.style.whiteSpace = "nowrap"
         name.style.overflow = "hidden"
@@ -328,7 +329,7 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
             el.appendChild(badge)
         }
         
-        attachCardArt(el, cardId, m.name)
+        attachCardArt(el, cardId, cardName(m))
         el.dataset.cardId = cardId // enable tooltip
         item.appendChild(el)
         if (summonIdx !== undefined) {
@@ -336,7 +337,7 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
             btn.type = "button"
             btn.className = "trash-summon-btn"
             btn.dataset.trashSummon = String(summonIdx)
-            btn.textContent = "召喚"
+            btn.textContent = tr`召喚`
             item.appendChild(btn)
         }
         if (accelOpt !== undefined) {
@@ -358,7 +359,7 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
     const tegamotoContent = document.getElementById("tegamoto-content")
     if (!tegamotoContent) return
     const nextTegamoto = document.createElement("div")
-    byId("tab-my-tegamoto").textContent = sideWord(true, "自分")
+    byId("tab-my-tegamoto").textContent = sideWord(true, tr`自分`)
     byId("tab-opp-tegamoto").textContent = sideWord(false, "")
 
     const pid = tab === "mine" ? view.you : opponentOf(view.you)
@@ -380,7 +381,7 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")
         name.className = "name"
-        name.textContent = m.name
+        name.textContent = cardName(m)
         el.appendChild(name)
         const costBadge = document.createElement("div")
         costBadge.className = `cost-badge cost-${m.type}`
@@ -388,7 +389,7 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
         if (cost < m.cost) costBadge.classList.add("discounted")
         costBadge.textContent = String(cost)
         el.appendChild(costBadge)
-        attachCardArt(el, cardId, m.name)
+        attachCardArt(el, cardId, cardName(m))
         el.dataset.cardId = cardId // enable tooltip
         nextTegamoto.appendChild(el)
     })
@@ -419,7 +420,7 @@ socket.on("joinCancelled", () => {
     if (arrival?.expired) {
         const { retry } = arrival
         arrival = null
-        showToast("相手が来なかったので、待ち直します")
+        showToast(tr`相手が来なかったので、待ち直します`)
         retry()
     }
 })
@@ -438,7 +439,7 @@ const ARRIVAL_TIMEOUT_MS = 15_000
 function showRandomWait(waiting: number | null): void {
     byId("random-match-btn").classList.toggle("hidden", waiting !== null)
     byId("random-match-status").classList.toggle("hidden", waiting === null)
-    if (waiting !== null) byId("random-match-count").textContent = String(waiting)
+    if (waiting !== null) byId("random-match-waiting").textContent = tr`相手を探しています（${waiting}人待ち）`
 }
 // 自分が作って待っている公開ルームの pool（一覧で自分の部屋に［入る］を出さないため）
 let myPubPool: string | null = null
@@ -496,7 +497,7 @@ function selectedDeck(): DeckChoice | null {
     const deckName = deck.slice(CUSTOM_DECK_PREFIX.length)
     const deckCards = customDecks.get(deckName)
     if (!deckCards) {
-        showToast(`カスタムデッキが見つかりません: ${deckName}`)
+        showToast(tr`カスタムデッキが見つかりません: ${deckName}`)
         return null
     }
     return { deckCards }
@@ -509,7 +510,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
     if (!extra.joinOnly) {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(regErr)
+            showToast(trMessage(regErr))
             return false
         }
     }
@@ -539,14 +540,14 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
         onGone: () => {
             stopWaiting = null
             showWait(null)
-            showToast("その部屋はもう埋まりました")
+            showToast(tr`その部屋はもう埋まりました`)
             void refreshLobby()
         },
         onMatched: (roomId) => {
             stopWaiting = null
             showWait(null)
             offerSpectate(null)
-            showToast("対戦相手が見つかりました")
+            showToast(tr`対戦相手が見つかりました`)
             // 盤面を作るデバッグの入口（/api/debug/setup）が要る実際のルームID。入力したルーム名は待ち合わせの名前で、IDとは別（docs/guide/DEBUG_SETUPS.md）
             ;(window as unknown as { ROOM?: string }).ROOM = roomId
             // 同じ内容の join をもう一度送ると、サーバーは参加の取り消しとして扱う
@@ -584,12 +585,12 @@ let lobbyTimer: ReturnType<typeof setInterval> | undefined
 
 function renderLobby(): void {
     if (!lobbyInfo) return
-    byId("lobby-counts").textContent = `ランダムマッチ待ち ${lobbyInfo.random}人・対戦中 ${lobbyInfo.playing}卓`
+    byId("lobby-counts").textContent = tr`ランダムマッチ待ち ${lobbyInfo.random}人・対戦中 ${lobbyInfo.playing}卓`
     const ul = byId("lobby-rooms")
     ul.replaceChildren()
     if (lobbyInfo.rooms.length + lobbyInfo.tables.length === 0) {
         const li = document.createElement("li")
-        li.textContent = "公開ルームはありません"
+        li.textContent = tr`公開ルームはありません`
         ul.append(li)
     }
     const myDeckSelect = document.getElementById("deck-select") as HTMLSelectElement | null
@@ -602,12 +603,12 @@ function renderLobby(): void {
         const name = document.createElement("span")
         name.className = "lobby-room-name"
         // 名前は利用者の入力なので textContent で入れる
-        name.textContent = `${r.name}（待ち ${Math.max(0, Math.floor((Date.now() - r.since) / 60_000))}分）`
+        name.textContent = tr`${r.name}（待ち ${Math.max(0, Math.floor((Date.now() - r.since) / 60_000))}分）`
         info.append(name)
 
         const cond = document.createElement("span")
         cond.className = "lobby-room-cond"
-        cond.textContent = r.regulationLabel || (r.regulation ? regulationLabel(r.regulation) : "制限なし")
+        cond.textContent = trMessage(r.regulationLabel || (r.regulation ? regulationLabel(r.regulation) : "制限なし"))
         info.append(cond)
 
         // 自分のデッキが判定できるときだけ条件を通るか確かめ、通らない部屋は薄く出して1件目の理由を添える
@@ -616,14 +617,14 @@ function renderLobby(): void {
             li.classList.add("lobby-room-blocked")
             const reason = document.createElement("span")
             reason.className = "lobby-room-reason"
-            reason.textContent = firstProblem
+            reason.textContent = trMessage(firstProblem)
             info.append(reason)
         }
 
         li.append(info)
         if (r.pool !== myPubPool) {
             const btn = document.createElement("button")
-            btn.textContent = "入る"
+            btn.textContent = tr`入る`
             btn.addEventListener("click", () => startWaiting("random", r.pool, btn, showPubWait, { joinOnly: true }))
             li.append(btn)
         }
@@ -636,7 +637,7 @@ function renderOnlineCount(online: unknown): void {
     const el = document.getElementById("online-count")
     if (!el) return
     if (typeof online === "number") {
-        el.textContent = `オンライン ${online}`
+        el.textContent = tr`オンライン ${online}`
         el.classList.remove("hidden")
     } else {
         el.classList.add("hidden")
@@ -738,11 +739,11 @@ socket.on("notice", (message: string | null) => {
 })
 
 socket.on("opponentLeft", () => {
-    showToast("相手の接続が切れました（しばらくは相手が戻れます）")
+    showToast(tr`相手の接続が切れました（しばらくは相手が戻れます）`)
 })
 
 socket.on("opponentBack", () => {
-    showToast("相手が戻りました")
+    showToast(tr`相手が戻りました`)
 })
 
 // ---- 席に戻る ----
@@ -765,7 +766,7 @@ socket.on("resumeFailed", () => {
     const wasPlaying = view !== null
     inMatch = false
     setInMatch(false)
-    if (wasPlaying) showToast("対戦が終了していたため、戻れませんでした")
+    if (wasPlaying) showToast(tr`対戦が終了していたため、戻れませんでした`)
 })
 
 // 入ろうとした合言葉の部屋がもう2人で対戦中だった
@@ -999,7 +1000,7 @@ function cardButtonAction(t: HTMLElement): boolean {
         if (ui.paying.soulPayInstanceId !== id) {
             // 必要数が既に満たされているときは[ソウルコア]を足すと超過するため選ばせない
             if (payingRemaining(view, ui.paying) <= 0) {
-                showToast("必要数に達しているため[ソウルコア]は使えません")
+                showToast(tr`必要数に達しているため[ソウルコア]は使えません`)
                 return true
             }
             ui.paying.soulPayInstanceId = id
@@ -1037,7 +1038,37 @@ async function init(): Promise<void> {
     const langReady = loadLang()
     const cards = (await (await fetch(assetUrl("/api/cards"))).json()) as CardData[]
     await langReady
+    byId("name-input").setAttribute("placeholder", tr`プレイヤー`)
+    byId("room-input").setAttribute("aria-label", tr`合言葉`)
+    byId("btn-status-menu-close").setAttribute("aria-label", tr`閉じる`)
+    byId("card-dock-close").setAttribute("aria-label", tr`閉じる`)
+    byId("card-dock-zoom").setAttribute("aria-label", tr`カードを拡大`)
+    byId("mat-trash-opp").title = tr`トラッシュを開く`
+    byId("mat-trash-self").title = tr`トラッシュを開く`
+    byId("mat-tegamoto-opp").title = tr`手元を開く`
+    byId("mat-tegamoto-self").title = tr`手元を開く`
+    const phaseShort: Record<string, string> = {
+        start: tr`ス`,
+        core: tr`コ`,
+        draw: tr`ド`,
+        refresh: tr`リ`,
+        main: tr`メ`,
+        attack: tr`ア`,
+        end: tr`エ`,
+    }
+    for (const el of document.querySelectorAll<HTMLElement>("#phase-bar .phase-step")) {
+        const short = phaseShort[el.dataset.phase ?? ""]
+        if (short) el.dataset.short = short
+    }
+    if (lang() === "en") {
+        const attr = document.createElement("p")
+        attr.className = "lobby-attribution"
+        attr.style.cssText = "margin: 16px auto 0; max-width: 600px; font-size: 11px; color: #999; text-align: center;"
+        attr.textContent = tr`カードの英文：Battle Spirits Wiki（Fandom）、CC BY-SA`
+        byId("lobby").appendChild(attr)
+    }
     setCardDb(cards)
+    registerCardNames(cards)
     setShowcaseCards(cards)
     // 時代ごとの禁止・制限（一覧表示・事前判定・おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）
     try {
@@ -1109,7 +1140,7 @@ async function init(): Promise<void> {
     const startAiBattle = (oppDeck: string, startBtn: HTMLElement) => {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(regErr)
+            showToast(trMessage(regErr))
             return
         }
         const name =
@@ -1125,7 +1156,7 @@ async function init(): Promise<void> {
             const deckName = myDeck.slice(CUSTOM_DECK_PREFIX.length)
             const deckCards = customDecks.get(deckName)
             if (!deckCards) {
-                showToast(`カスタムデッキが見つかりません: ${deckName}`)
+                showToast(tr`カスタムデッキが見つかりません: ${deckName}`)
                 return
             }
             payload.deckCards = deckCards
@@ -1138,7 +1169,7 @@ async function init(): Promise<void> {
             const deckName = oppDeck.slice(CUSTOM_DECK_PREFIX.length)
             const deckCards = customDecks.get(deckName)
             if (!deckCards) {
-                showToast(`カスタムデッキが見つかりません: ${deckName}`)
+                showToast(tr`カスタムデッキが見つかりません: ${deckName}`)
                 return
             }
             payload.aiDeckCards = deckCards
@@ -1169,13 +1200,13 @@ async function init(): Promise<void> {
     byId("ai-random-start-btn").addEventListener("click", () => {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
-            showToast(regErr)
+            showToast(trMessage(regErr))
             return
         }
         const oppDeck = pickRandomAiDeckValue(currentRegulation())
         if (!oppDeck) {
             // 理由は欄の下の表示と揃える（#1285：未選択／範囲に候補なし等）
-            showToast(document.getElementById("ai-deck-random-note")?.textContent || "この範囲に選べるデッキがありません")
+            showToast(document.getElementById("ai-deck-random-note")?.textContent || tr`この範囲に選べるデッキがありません`)
             return
         }
         startAiBattle(oppDeck, byId("ai-random-start-btn"))
@@ -1349,7 +1380,7 @@ async function init(): Promise<void> {
     byId("btn-pass").addEventListener("click", () => send({ type: "pass" }))
     // 降参は押し間違えると対戦が終わってしまうため、必ず確認をはさむ
     byId("btn-surrender").addEventListener("click", () => {
-        if (!window.confirm("本当に降参しますか？\n相手の勝利になります。")) return
+        if (!window.confirm(tr`本当に降参しますか？\n相手の勝利になります。`)) return
         send({ type: "surrender" })
     })
     const payModeBtn = byId("btn-pay-mode")

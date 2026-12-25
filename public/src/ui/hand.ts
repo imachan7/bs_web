@@ -2,6 +2,7 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView, SymbolMark } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS, SYMBOL_LABELS } from "../../../data/constants"
+import { cardName, lang, tr, trMessage, trText } from "../../../shared/i18n"
 import { attachCardArt, preserveImages } from "../cardArt"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { handUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
@@ -120,19 +121,19 @@ export function handCardEl(
         if (isHand) el.dataset.handIndex = String(activeIndex)
         else el.dataset.tegamotoIndex = String(index)
         el.dataset.cardId = cardId
-        attachCardArt(el, cardId, m.name)
+        attachCardArt(el, cardId, cardName(m))
 
         // スマホの欄に出す、必要なコアと払える元の見比べ（手札のカードは小さく「盤面コア必要」のバッジを隠している。2026-11-25 ユーザー指摘）
         if (isUsableState && (dispNeed > 0 || magicOnlyView || abilityPayOnly)) {
             if (dispNeed === 0) {
-                el.dataset.payInfo = dispCost < m.cost ? `コスト 0（軽減後・元 ${m.cost}）` : "コスト 0"
+                el.dataset.payInfo = dispCost < m.cost ? tr`コスト 0（軽減後・元 ${m.cost}）` : tr`コスト 0`
             } else {
-                const lvPart = minLv && minLv.cores > 0 && summonPrimary ? `＋Lv${minLv.level}の${minLv.cores}` : ""
+                const lvPart = minLv && minLv.cores > 0 && summonPrimary ? tr`＋Lv${minLv.level}の${minLv.cores}` : ""
                 const fromField = Math.max(0, dispMinNeed - reserve)
                 // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
-                const fieldPart = reserve >= dispMinNeed ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
-                const millPart = summonPrimary && minCostWithMill < dispCost ? `（破棄で最大コスト${minCostWithMill}）` : ""
-                el.dataset.payInfo = `必要 ${dispNeed}（コスト${dispCost}${lvPart}）${millPart}／ リザーブ ${reserve}${fieldPart}`
+                const fieldPart = reserve >= dispMinNeed ? "" : usableField ? tr` → 場から${fromField}` : tr`・場 ${fieldCores}`
+                const millPart = summonPrimary && minCostWithMill < dispCost ? tr`（破棄で最大コスト${minCostWithMill}）` : ""
+                el.dataset.payInfo = tr`必要 ${dispNeed}（コスト${dispCost}${lvPart}）${millPart}／ リザーブ ${reserve}${fieldPart}`
             }
         }
         if (usable) el.classList.add("usable", "clickable")
@@ -140,7 +141,7 @@ export function handCardEl(
             el.classList.add("usable-field", "clickable")
             const badge = document.createElement("div")
             badge.className = "field-req-badge"
-            badge.textContent = "盤面コア必要"
+            badge.textContent = tr`盤面コア必要`
             el.appendChild(badge)
         }
         else {
@@ -202,11 +203,11 @@ export function handCardEl(
         el.appendChild(costBadge)
 
         const typeLabel =
-            CARD_TYPE_LABELS[m.type]
+            trText(CARD_TYPE_LABELS[m.type])
 
         const name = document.createElement("div")
         name.className = "name"
-        name.textContent = m.name
+        name.textContent = cardName(m)
         el.appendChild(name)
 
         const reductionCounts: Record<string, number> = {}
@@ -214,18 +215,18 @@ export function handCardEl(
             reductionCounts[c] = (reductionCounts[c] || 0) + 1
         }
         const reductionText = Object.entries(reductionCounts)
-            .map(([c, count]) => `${SYMBOL_LABELS[c as SymbolMark]}${count}`)
+            .map(([c, count]) => `${trText(SYMBOL_LABELS[c as SymbolMark])}${count}`)
             .join("")
 
         const stats = document.createElement("div")
         stats.className = "stats"
-        stats.textContent = `${m.colors.map((c) => COLOR_LABELS[c]).join("・")}/${typeLabel}`
+        stats.textContent = `${m.colors.map((c) => trText(COLOR_LABELS[c])).join(lang() === "en" ? "/" : "・")}/${typeLabel}`
         el.appendChild(stats)
 
         if (reductionText) {
             const reductionEl = document.createElement("div")
             reductionEl.className = "stats"
-            reductionEl.textContent = `軽減:${reductionText}`
+            reductionEl.textContent = tr`軽減:${reductionText}`
             el.appendChild(reductionEl)
         }
 
@@ -234,7 +235,7 @@ export function handCardEl(
             bp.className = "stats"
             bp.innerHTML = m.levels
                 .filter((l) => l.bp > 0)
-                .map((l) => `Lv${l.level}(${l.cores}):${l.bp}`)
+                .map((l) => tr`Lv${l.level}(${l.cores}):${l.bp}`)
                 .join("<br>")
             el.appendChild(bp)
         }
@@ -244,7 +245,7 @@ export function handCardEl(
             vanilla.className = "stats"
             vanilla.style.fontStyle = "italic"
             vanilla.style.color = "var(--text-muted)"
-            vanilla.textContent = "（効果なし）"
+            vanilla.textContent = tr`（効果なし）`
             el.appendChild(vanilla)
         }
 
@@ -259,13 +260,13 @@ export function handCardEl(
         // 通常のカード種別ごとの使い方（召喚・配置・使用）とは別枠の操作なので、
         // カード本体のクリックとは独立したバッジボタンとして重ねる
         if (isHand && m.effects.some((e) => e.kind === "burst")) {
-            const denial = view.pendingChoice ? "選択待ち中です" : setBurstDenial(view, view.you, index)
+            const denial = view.pendingChoice ? tr`選択待ち中です` : setBurstDenial(view, view.you, index)
             const canSetBurst = denial === null
             const badge = document.createElement("button")
             badge.className = "burst-set-badge" + (canSetBurst ? "" : " disabled")
             badge.dataset.burstSet = String(index)
-            badge.textContent = "バーストセット"
-            badge.title = denial ?? "バーストエリアに伏せてセットする"
+            badge.textContent = tr`バーストセット`
+            badge.title = denial !== null ? trMessage(denial) : tr`バーストエリアに伏せてセットする`
             badge.disabled = !canSetBurst
             el.appendChild(badge)
         }
