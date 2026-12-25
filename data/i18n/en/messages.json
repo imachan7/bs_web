@@ -3160,5 +3160,8 @@
   "{0}：{1}から{2}召喚しますか？": "{0}: Summon from {1} {2}?",
   "{0}：どちらを{1}召喚しますか？": "{0}: Which one do you summon {1}?",
   "{0}：相手のブレイヴを破壊して{1}から{2}召喚しますか？": "{0}: Destroy an opposing Brave to summon from {1} {2}?",
-  "コスト{0}として": "as cost {0}"
+  "コスト{0}として": "as cost {0}",
+  "アタックステップを終了できない効果により、アタックステップは終了しない。": "The Attack Step does not end, because an effect prevents it from being ended.",
+  "{0}の手札戻し：手札枚数上限を超えるため戻せる対象がいなかった。": "{0}: Nothing could be returned to the Hand, because the Hand limit would be exceeded.",
+  "{0}：このドローステップのドロー枚数を+{1}枚する。": "{0}: Draw {1} more card(s) this Draw Step."
 }
