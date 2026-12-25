@@ -1,0 +1,1239 @@
+[
+  {
+    "cardId": "BS44-049",
+    "name": "不思議王国モクバエ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-051",
+    "name": "天使ルルエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のトラッシュのコア1個を自分のライフに置くことで、このターンの間、このスピリットはLv2の相手のスピリットからブロックされない。\nLv2『このスピリットのアタック時』\nカード名に「熾天使」を含む自分のスピリットがいるとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS44-051-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "trash",
+            "to": "life",
+            "count": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "turn",
+            "content": [
+              {
+                "type": "unblockable",
+                "from": {
+                  "level": [
+                    2
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS44-051-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "ownSpiritMatches": {
+            "nameContains": "熾天使"
+          }
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-071",
+    "name": "天戦車メルカバー",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "翼船",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-7000する。\nこの効果でBP0になったスピリットを破壊する。\nこの効果でスピリットを破壊したとき、このスピリットはブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS44-071-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 7000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "battle",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-081",
+    "name": "統一首都ルミナ・エテルナ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のライフが増えたとき、相手のスピリット1体を手札に戻す。\nLv2『自分のアタックステップ』\n系統：「天霊」を持つ自分のスピリットすべては、Lv1の相手のスピリットからブロックされない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS44-081-e1",
+        "kind": "fieldEvent",
+        "event": "lifeCorePlaced",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "selfMode": "source",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS44-081-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "filter": {
+          "family": "天霊"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "level": [
+              1
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-093",
+    "name": "ヒーリングエイド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n系統：「天霊」を持つ自分のスピリット1体を回復させる。\nさらに、自分のライフが3以下のとき、系統：「天霊」を持つ自分のスピリット1体を回復させる。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS44-093-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "oncePerTurnByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "family": "天霊"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "天霊"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-094",
+    "name": "エレメンタルマジック",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、相手のスピリット1体をBP-10000する。\nこの効果でBP0になったスピリットを破壊する。\nさらに、カード名の異なる、カード名に「熾天使」を含む自分のスピリットが4体いるとき、このターンの間、相手のスピリット/アルティメットすべてはアタック/ブロックできない。",
+    "effects": [
+      {
+        "id": "BS44-094-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownDistinctNameSpirits": {
+                    "nameContains": "熾天使"
+                  }
+                },
+                "atLeast": 4
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "all": true,
+                "side": "opponent",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "content": [
+                  {
+                    "type": "cantAttack"
+                  },
+                  {
+                    "type": "cantBlock"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-RV005",
+    "name": "天使長トロン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：天霊＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットのアタック時』\nこのスピリットは《煌臨》を持たない相手のスピリットからブロックされない。\nLv2【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS44-RV005-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": [
+            "天霊"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS44-RV005-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "keywordExclude": "kourin"
+          }
+        }
+      },
+      {
+        "id": "BS44-RV005-e3a",
+        "kind": "keyword",
+        "keyword": "seimei",
+        "levels": [
+          2
+        ]
+      },
+      {
+        "id": "BS44-RV005-e3b",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-X05",
+    "name": "水の熾天使ミレディエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：天霊＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nボイドからコア3個を自分のライフに置く。\nこの効果はゲーム中に1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\n自分のライフのコア1個をこのスピリットに置ける。\nそうしたとき、このスピリットは回復し、相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS44-X05-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": [
+            "天霊"
+          ],
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS44-X05-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 3
+        }
+      },
+      {
+        "id": "BS44-X05-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 3
+        }
+      },
+      {
+        "id": "BS44-X05-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "life",
+              "to": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastPlacedCores",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "refresh",
+                    "target": "self"
+                  },
+                  {
+                    "type": "return",
+                    "to": "deckBottom",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-061",
+    "name": "砂海の戦士モウサ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\nターンに1回、自分のネクサス1つを疲労させることで、このスピリットは同じ状態でフィールドに残る。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは、「ブロックされない」効果を持つ相手のスピリットすべてをブロックできる。",
+    "effects": [
+      {
+        "id": "BS44-061-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "keepState": true
+        },
+        "cost": {
+          "exhaustOwnNexusOne": true
+        },
+        "oncePerTurn": true
+      },
+      {
+        "id": "BS44-061-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockUnblockable"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-066",
+    "name": "オベリスク・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：青＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨/アタック時』\n相手の手札が6枚以上のとき、相手の手札すべてを破棄できる。\nそうしたとき、相手はデッキから2枚ドローできる。\nLv2『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト7以下の相手のスピリット1体を破壊する。\n自分のネクサス1つにつき、破壊する体数を+1体する。",
+    "effects": [
+      {
+        "id": "BS44-066-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "blue",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS44-066-e2a",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "opponentHandAtLeast": 6
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "opponent",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "count": "lastMoved",
+                    "atLeast": 1
+                  },
+                  {
+                    "count": "opponentHand",
+                    "atMost": 0
+                  }
+                ]
+              },
+              "then": {
+                "type": "draw",
+                "side": "opponent",
+                "count": 2,
+                "optional": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-066-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "opponentHandAtLeast": 6
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "opponent",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "count": "lastMoved",
+                    "atLeast": 1
+                  },
+                  {
+                    "count": "opponentHand",
+                    "atMost": 0
+                  }
+                ]
+              },
+              "then": {
+                "type": "draw",
+                "side": "opponent",
+                "count": 2,
+                "optional": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-066-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": {
+            "plus": [
+              "ownNexuses",
+              1
+            ]
+          },
+          "filter": {
+            "costIgnoringBraves": {
+              "max": 7
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-072",
+    "name": "ジャッカル・アームズ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "造兵",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体中】『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nこの効果で青のカードを破棄したとき、ブレイヴのコストを無視して、コスト5以下の相手のスピリット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS44-072-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "color": "blue"
+                }
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "costIgnoringBraves": {
+                    "max": 5
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-084",
+    "name": "砂海の人工オアシス",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットが、相手のスピリットを破壊したか、相手のデッキを破棄したとき、ターンに1回、ボイドからコア1個を自分の青のスピリットに置く。\nLv2\n系統：「獣頭」を持つ自分のスピリットすべては、相手のバースト効果を受けない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS44-084-e1a",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "killerFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS44-084-e1",
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "one",
+            "count": 1,
+            "filter": {
+              "color": "blue"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS44-084-e1b",
+        "kind": "fieldEvent",
+        "event": "opponentDeckMilled",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "byOwnEffectOnly": true,
+        "millSourceFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS44-084-e1",
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "one",
+            "count": 1,
+            "filter": {
+              "color": "blue"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS44-084-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "獣頭"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": "burst"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS44-RV006",
+    "name": "轟剣士レーヴェン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "獣頭",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト1/3/5/7/9の相手のスピリット1体ずつを破壊する。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「獣頭」を持つ自分のスピリットすべてをBP+5000する。\nLv2･Lv3【強襲：2】『このスピリットのアタック時』\nこのスピリットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復する。",
+    "effects": [
+      {
+        "id": "BS44-RV006-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "eachFilter": [
+            {
+              "costIgnoringBraves": 1
+            },
+            {
+              "costIgnoringBraves": 3
+            },
+            {
+              "costIgnoringBraves": 5
+            },
+            {
+              "costIgnoringBraves": 7
+            },
+            {
+              "costIgnoringBraves": 9
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS44-RV006-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 5000,
+          "filter": {
+            "family": "獣頭"
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS44-RV006-e3a",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 2,
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS44-RV006-e3b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  }
+]
