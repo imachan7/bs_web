@@ -41,7 +41,7 @@ import {
     instHasColor,
     instHasCost, matchesFamilyFilter,
     spiritHasFamily,
-    spiritHasKeyword, type DirectAttackFilter, isEndStepLocked
+    spiritHasKeyword, type DirectAttackFilter, attackStepUnavailable
 } from "../../shared/rules"
 import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui/tooltip"
 import { extractEffectExcerptByHeading } from "../../shared/rules/effectSectionMatch"
@@ -902,7 +902,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // 「お互い、アタックステップは行えず」（ルナティックシール）。サーバーも同じ判定で弾く
     // 先攻1ターン目と第2メインステップにはアタックステップが無い
-    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && nextStep(view) === "attack")
+    show("btn-attack-phase", myMainFree && !pendingChoiceActive && !attackStepUnavailable(view, view.you) && nextStep(view) === "attack")
     // ターン終了ボタンは「必ずアタック」で拒否される間も disabled で出したままにし、
     // サーバーからの理由（validateEndTurn の戻り値そのまま）を近くに一言出す（#926）。
     // title 属性だけにしない（スマホには hover が無い）。

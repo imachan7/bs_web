@@ -25,6 +25,7 @@ export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
     zone?: "hand" | "trash" | "tegamoto"
+    trashCardId?: string // 手札（cardId）とトラッシュ（これ）のどちらから召喚するかを選ぶ待ち（BSC31-X03-1）
     cost?: number
     then?: EffectAction
     thenTargetInstanceId?: string
@@ -262,6 +263,19 @@ export interface PendingChoice {
         chosenIds?: string[]
         context?: DestroyContext
     }
+    reviveLifeDistribute?: {
+        // reviveOnDestroy.cost.ownLifeAnyToLeaving（FC2-5b・CB02-X06-2）のライフコア配分選択待ち（action は解決しない）
+        pid: PlayerId
+        sourceInstanceId: string
+        sourceCardId: string
+        effectId: string
+        mode: "destroy" | "bounce"
+        placedIds: string[]
+        placedTotal: number
+        declined?: string[]
+        order?: string[]
+        context?: DestroyContext
+    }
     activateCostPick?: {
         // 起動能力（kind:"activated"）の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択待ち。
         // **action は解決しない**。答えを持って doActivateAbility をやり直す（コストも「ターンに1回」の消費も
@@ -461,6 +475,20 @@ export interface PendingChoice {
         directed: boolean
         coBlockerInstanceId?: string
         soulAnswers: boolean[]
+    }
+    attackDiscardPick?: {
+        // F31-9：アタック／アタックするかわりの起動能力の宣言に要る手札破棄（attackRequiresHandDiscard）で破棄する手札を選ぶ待ち。
+        // **action は解決しない**。選んだ手札を pickedHandIndices に足して、attack なら doAttack、
+        // activate なら doActivateAbility をやり直す（どちらも破棄済みの枚数分だけ要求が減る形で渡す）
+        attackerPid: PlayerId
+        instanceId: string
+        mode: "attack" | "activate"
+        effectId?: string
+        targetSpiritInstanceId?: string
+        paySources?: PaySource[]
+        paySoulCoreFromReserve?: boolean
+        allowRested?: boolean
+        pickedHandIndices: number[]
     }
     blockDiscardPick?: {
         // ブロックの追加コスト（blockCost discardHand／discardMagic。BS13-047・BS26-015ほか）で破棄する手札を選ぶ待ち。

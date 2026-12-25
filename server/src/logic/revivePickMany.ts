@@ -27,7 +27,7 @@ function handIndices(state: GameState, pid: PlayerId, effect: ReviveEffect): num
     return state.players[pid].hand.flatMap((id, i) => {
         const c = getCard(id)
         if (cardType !== undefined && !cardIsType(state, pid, c, cardType)) return []
-        if (cardColor !== undefined && !cardHasColor(c, cardColor)) return []
+        if (cardColor !== undefined && !cardHasColor(c, cardColor, "hand")) return []
         return [i]
     })
 }

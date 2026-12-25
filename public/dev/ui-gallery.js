@@ -6153,6 +6153,93 @@ const SCENES = [
       c.notes.push(`【進化】手札選択 OK（候補${targetables}枚）`)
     },
   },
+  // CB02 u04（FC2-5b）：CB02-X06 エンジェウーモン（ライフのコアを離れる天霊へ配分して残す選択画面）
+  {
+    id: "cb02AngeLifeDistribute",
+    name: "51a 【天霊残し】CB02-X06 エンジェウーモン（ライフからコアを置く選択画面）",
+    turn: "opp",
+    phase: "main",
+    board: () => ({
+      me: base({
+        life: 5,
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "CB02-X06", cores: 1 },
+            { cardId: "CB02-041", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 8,
+        hand: ["CB02-X06", GRIP],
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="CB02-X06"]')
+      await press(c.B, "召喚")
+      await pressOpt(c.B, "召喚")
+      await waitSel(c.A, "#my-spirits .card.targetable", 4000)
+      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
+      if (targetables !== 2) throw new Error(`天霊2体が対象になるはず（実際: ${targetables}体）`)
+      await find(c.A, "置かない", "button", 3000)
+      c.notes.push(`【天霊残し】ライフ配分選択 OK（候補${targetables}体）`)
+    },
+  },
+  // CB02・CB03 u04（FC2-1c）：CB03-CP01 ズバモン（合体スピリットの【超進化】に追従合体する確認画面）
+  {
+    id: "cb03ZubamonFollow",
+    name: "51b 【超進化追従合体】CB03-CP01 ズバモン（合体確認画面）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: ["CB02-057", GRIP],
+        field: {
+          spirits: [{ cardId: "CB02-056", cores: 2, braves: ["CB03-CP01"] }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 2000)
+      ;(await find(c.A, "発動する", "#choice-options button", 3000)).click()
+      await press(c.A, "召喚")
+      await find(c.A, "合体させる", "#choice-options button", 3000)
+      await find(c.A, "合体させない", "#choice-options button", 3000)
+      c.notes.push("【超進化追従合体】合体確認画面 OK（合体させる / 合体させない）")
+    },
+  },
+  // BSC31 u05（F31-9）：コスト3以下アタックの手札破棄選択（attackDiscardPick）
+  {
+    id: "bsc31AttackDiscard",
+    name: "52a BSC31-052 美しきダイビングスポット（アタック時手札破棄選択）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        hand: [GRIP, "SD06-001", "BS17-010"],
+        field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [{ cardId: "BSC31-052", cores: 0 }] },
+      }),
+    }),
+    run: async (c) => {
+      c.A.defaultView.confirm = () => true
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-002"]', 1200)
+      await waitSel(c.A, "#hand .card.targetable", 3000)
+      const targetables = c.A.querySelectorAll("#hand .card.targetable").length
+      if (targetables !== 3) throw new Error(`破棄候補3枚が押せるはず（実際: ${targetables}枚）`)
+      c.notes.push(`アタック時手札破棄選択 OK（候補${targetables}枚）`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

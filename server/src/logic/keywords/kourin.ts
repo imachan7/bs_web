@@ -803,6 +803,8 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 ...(braveChoice !== undefined ? { braveChoice } : {}),
                 ...(params.placeCores !== undefined ? { placeCores: params.placeCores } : {}),
                 ...(params.placeSoulCore !== undefined ? { placeSoulCore: params.placeSoulCore } : {}),
+                ...(action.dest.to === "summonFree" && action.dest.exhausted ? { exhausted: true } : {}),
+                ...(action.dest.to === "summonFree" && action.dest.skipOnSummon ? { skipOnSummon: true as const } : {}),
             },
             (progress) => ({
                 type: "moveKourinOriginInternal" as const,

@@ -507,6 +507,33 @@ export type EffectDefTrigger =
           uniqueByName?: never
       }
     | {
+          // F31-13：「〔重複不可〕手札/トラッシュにあるこのカードは、自分のフィールドに【歌】を持つ
+          // マジックカードが置かれたとき、コストを支払わずに召喚できる」（BSC31-X03-1）。
+          // 置かれたマジックのタイプ（typeTag）と誘発するゾーンは必須。uniqueByName:true 必須
+          // （同名が手札とトラッシュの両方にあっても1回の配置で聞くのは1枚だけ。手札を優先する）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownFieldMagicPlaced"
+          typeTag: string
+          zones: ("hand" | "trash")[]
+          uniqueByName: true
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+      }
+    | {
           id: string
           kind: "battleWon"
           role: "attacker" | "blocker" | "any" // ネクサスのバトル結果誘発。any＝どちらの役割でも
@@ -622,7 +649,7 @@ export type EffectDefTrigger =
           eventSourceAsTarget?: true // coresGainedFromVoid・opponentDeckMilled 限定。アクションの対象を「その効果を発揮した発生源の個体」（eventInfo.sourceInstanceId）にする。場にいなければ対象なしで不発（BS18-001・BS31-X06-2）
           byOpponentSpiritEffectOnly?: true // ownSpiritDestroyed 限定。DestroyContext.sourceType=="spirit" かつ sourcePid が持ち主と異なるとき
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
-          keywordActivatedFilter?: Keyword // ownKeywordActivated／ownKeywordResolved 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku／hogeki）と突合する（#1567。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
+          keywordActivatedFilter?: Keyword | Keyword[] // ownKeywordActivated／ownKeywordResolved／beforeKeywordPay 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku／hogeki／shinka／choshinka）と突合する（#1567。配列はOR。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
           summonedOnly?: true // ownKeywordResolved 限定。その解決でスピリットが召喚されたときだけ（BS36-X05「【増食】でスピリットを召喚したとき」。#1567）
           lifeNotReduced?: true // ownKeywordResolved 限定。その解決で相手のライフが減らなかったときだけ（BS37-X01「自分の【砲撃】で相手のライフが減らなかったとき」）
           rensaColor?: Color // ownKeywordActivated + keywordActivatedFilter:"rensa" 限定。【連鎖】の[色]の節が発揮したときだけ
@@ -798,6 +825,22 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "onMilledFromDeck" // 破棄される前にトラッシュへ置かず手札へ加え、このターンの残りのデッキ破棄も止める（FC2-9・CB02-069-1 グレイソード。Q26256・Q26257）
+          levels: null
+          by: "opponentEffect"
+          sourceName?: string
+          interceptBeforeTrash: true
+          preventFurtherMillThisTurn: true
+          toHand: true
+          then?: never
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
+          alsoByOpponentUTrigger?: true
+          thenProtectDeckThisTurn?: true
+      }
+    | {
+          id: string
           kind: "magicBeforeOpponentMill" // 手札にあるこのマジックは、相手の「デッキ破棄効果」が発揮するとき、その効果発揮前にコストを支払ってフラッシュ効果を使用できる（BS41-092 アフターイメージ）
           levels: null
       }
@@ -916,6 +959,7 @@ export type EffectDefTrigger =
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 発動できるステップ条件
           revived: { rested: boolean } | { keepState: true } | { toHand: true; braveStay?: "rested" | "refreshed" } | { handOrDeckTop: true; braveStay?: "rested" | "refreshed" } | { toBurst: true } | { toTegamoto: true } // keepState＝破壊時の疲労・回復の状態のまま場に残す（BSC05-011 Lv3「同じ状態で」。待機を解くのは stayOnFieldRevived）。handOrDeckTop＝toHand と同じく場に残らず（コアはリザーブへ）、行き先を持ち主が手札かデッキの上から選ぶ（非対話は手札。選択は handleAction の末尾で出す＝pendingReviveDestinations。braveStay も toHand と同じ）。toBurst の Q3469（解決中は発動不可）は未実装（簡略化）。toTegamoto＝トラッシュではなくオープンして手元に置く（BS42-087-1。Q22819・Q22820）
           then?: EffectAction // 復活が成立した後に解決するアクション（BS19-X05「フィールドに残り、1枚ドローする」）
+          thenOnlyIfSourceOnField?: true // F31-8（BSC31-045-1・Q12200）：then の解決直前に発生源が場に残っているときだけ then を解決する（発生源自身が手札へ戻ったときはドローしない）
           // false＝回復／true＝疲労。toHand＝場に残らず手札へ（コアはリザーブへ）。braveStay 指定時は合体していたブレイヴを確認なしで指定状態のまま残す。省略時は detachBravesOnLeave へ
           cost?: {
               returnSelfToHand?: true // 発生源自身を手札に戻すことがコスト。発生源が破壊待機中（同時破壊）でも払える（Q2814）。同時に破壊された2体目以降は1回しか払えない（groupOnce）
@@ -957,6 +1001,7 @@ export type EffectDefTrigger =
               exhaustOwnNexusOne?: true // コア最少の個体を選ぶ簡略化。候補が無い・相手のconstraintで疲労させられないなら不発
               voidOneToSelf?: true // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置くことがコスト。ボイドからコアを増やせない制限（coreGainCap）で置けなければ支払い不可＝不発
               ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
+              ownLifeAnyToLeaving?: true // FC2-5b（CB02-X06-2）：自分のライフから任意の個数を、今回フィールドを離れる対象スピリット群へ自由に配分し、1個以上置いた個体すべてを revived 状態で残す
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
@@ -1002,10 +1047,12 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚されたとき、条件（nameIncludes／family／cost）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
+          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚されたとき、条件（nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
           levels: null
           nameIncludes?: string
           family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
+          team?: string // あれば召喚されたカードのチームで見る（F31-3・BSC31-017-1）
+          paidCostOnly?: true // 「コストを支払って召喚されたとき」（F31-3・BSC31-017-1）
           kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
           cost?: ResolvedTargetFilter["cost"] // あれば召喚された個体のコストで見る（BSC21-011-1）
           optional?: true // 「手札に戻ることができる」（BS39-050 時魔神。Q20609）
@@ -1019,6 +1066,8 @@ export type EffectDefTrigger =
           levels: null
           nameIncludes?: string
           family?: FamilyFilter
+          team?: string
+          paidCostOnly?: true
           kinds?: ("spirit" | "ultimate")[]
           cost?: ResolvedTargetFilter["cost"]
           optional?: true
@@ -1114,20 +1163,20 @@ export type ReviveOnDestroyScope = "self" | "ownAll" | "opponentAll" | "ownNexus
 export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly string[]> = {
     // 自身の経路：keywordFilter/minFamilies/perDestroyed/pickMany/reviveGroupAll/lentOnly は読まれない
     self: [
-        "whileCombined", "whileKourin", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then",
+        "whileCombined", "whileKourin", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then", "thenOnlyIfSourceOnField",
         "oncePerTurn", "onceScope", "condition", "alsoVoidCoreToReserve", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent", "thenOnlyOnVanishByOpponent",
     ],
     // 他の発生源の経路：requireOwnFieldHasName/returnOnly は読まれない
     // （alsoOnReturn は bounceStayChoice が scope:"ownAll" も見る）
     ownAll: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
-        "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "oncePerTurn", "condition",
         "alsoVoidCoreToReserve", "alsoOnReturn", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // ownAll と同じ経路だが対象は選んだ1体だけ
     chosenInstance: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
-        "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "oncePerTurn", "condition",
         "alsoVoidCoreToReserve", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // 相手側の発生源の経路。確認・コスト支払い・then・alsoVoidCoreToReserve は
@@ -1160,7 +1209,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
-    "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "revealHandCard", "summonBraveFromHand",
+    "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "ownLifeAnyToLeaving", "revealHandCard", "summonBraveFromHand",
     "kourinStack", "drawOwn",
 ] as const
 

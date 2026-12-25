@@ -13322,7 +13322,9 @@
               "position": "choose"
             },
             "dest": {
-              "to": "summonFree"
+              "to": "summonFree",
+              "exhausted": false,
+              "skipOnSummon": false
             }
           },
           "then": {

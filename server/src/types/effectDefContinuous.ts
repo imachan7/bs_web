@@ -648,6 +648,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "friendCostOverride" // 発生源自身の【フレンド】のコスト条件（moveCards pick.costIn）を、有効な間だけ costIn に差し替える（F31-4・BSC31-019-2。元のフレンドのエントリは1つのまま。判定は logic/keywords/openedBy.ts の friendCostOverridePick 1か所）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          costIn: number[]
+      }
+    | {
+          id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
       }
@@ -770,6 +777,11 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
+      }
+    | {
+          id: string
+          kind: "handSelfColorless" // 手札にある間、このカード自身の色を無色（[]）として扱う（CB02-053・056・057。Q12978・Q12990・Q12994）
+          levels: null
       }
     | {
           id: string
@@ -1575,4 +1587,13 @@ export type EffectDefContinuous =
           side: "opponent"
           filter: ResolvedTargetFilter
           max: number
+      }
+    | {
+          id: string
+          kind: "followBraveOnKeywordSummon" // 【合体時】合体スピリットが指定キーワード（【超進化】等）で召喚するとき、このブレイヴを回復状態にし、召喚されたスピリットに合体できる（CB03-CP01-2 ズバモン。FC2-1c。Q20986〜Q20988）
+          levels: null
+          whileCombined: WhileCombined
+          keyword: Keyword
+          refreshOnFollow?: true
+          optional: true
       }

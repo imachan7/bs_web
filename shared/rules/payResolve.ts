@@ -455,7 +455,7 @@ export function moveCardCandidatesShared(
     const fchangeAsCostMatches = (id: string): boolean => {
         if (!(action.dest === "summon" || action.dest === "summonOrPlace") || action.summonedBy !== "fchange") return false
         const asCost = fchangeCostAs(board, zonePid, id)
-        return asCost !== undefined && matchesPick(id, pickRest, asCost, selfCardId)
+        return asCost !== undefined && matchesPick(id, pickRest, asCost, selfCardId, undefined, undefined, from === "hand" ? "hand" : undefined)
     }
     const countedForCondition = ctx?.counted
         ? (counter: Parameters<NonNullable<PayJudgeContext["counted"]>>[0]) => ctx.counted!(counter, null, 1)
@@ -464,7 +464,7 @@ export function moveCardCandidatesShared(
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id }) =>
-                (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid) ||
+                (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid, from === "hand" ? "hand" : undefined) ||
                     fchangeAsCostMatches(id)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnFieldShared(board, owner, id)) &&

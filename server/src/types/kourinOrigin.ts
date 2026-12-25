@@ -49,7 +49,7 @@ export type KourinOriginDest =
     | { to: "hand" } // 持ち主の手札に戻す
     | { to: "deckBottom"; order: "choose" } // 持ち主のデッキの下に戻す（順番は効果を発揮した側が決める。PX17-05）
     | { to: "tegamoto" } // オープンして手元に置く（SJ17-10）
-    | { to: "summonFree" } // コストを支払わずに召喚（下から抜けてから場へ出る）
+    | { to: "summonFree"; exhausted: boolean; skipOnSummon: boolean } // コストを支払わずに召喚（下から抜けてから場へ出る）。exhausted＝疲労状態で召喚、skipOnSummon＝『召喚時』効果を発揮させない（どちらも省略で既定にしない。F31-11・BSC31-CP04-2）
     | { to: "kourinOrigin"; host: KourinAddHost } // ほかのカードの下に煌臨元カードとして足す（BS41〜43）
 
 export type MoveKourinOriginFromOriginAction = {

@@ -63,3 +63,24 @@ export function handIgnoresBan(board: Board, pid: PlayerId, fromHand: boolean, b
     if (handImmuneFor(board, pid, sourceType)) return true
     return cardId !== undefined && handCardSelfImmune(board, pid, cardId)
 }
+
+// F31-12：pid の相手の globalConstraint "opponentCantUseHandCards" が有効か。
+// 区間（phase／turn）と条件（condition）は発生源の持ち主基準で読み、手札耐性は
+// battleLockWhileBattling lock:"handCards" と同じ handIgnoresBan で見る（別の範囲を作らない）
+export function opponentCantUseHandCardsActive(board: Board, pid: PlayerId, cardId: string): boolean {
+    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+    for (const source of effectSources(board, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentCantUseHandCards") continue
+            if (!entryActive(board, opp, source, effect, level)) continue
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === opp)) continue
+            if (handIgnoresBan(board, pid, true, opp, card(source.cardId).type, cardId)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+

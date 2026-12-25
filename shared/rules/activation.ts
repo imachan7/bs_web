@@ -671,7 +671,7 @@ function activatableAbilityOf(
             if (!canDiscardHand(board, pid)) continue
             // 器BS16：手札に指定色のカードが無ければ発動できない（BS16-005）
             const color = e.cost.discardHandColor
-            const hasCard = (board.players[pid].hand ?? []).some((cardId) => cardHasColor(card(cardId), color))
+            const hasCard = (board.players[pid].hand ?? []).some((cardId) => cardHasColor(card(cardId), color, "hand"))
             if (!hasCard) continue
             return { effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" }
         }
