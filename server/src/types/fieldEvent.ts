@@ -137,6 +137,7 @@ export type BurstEvent = (typeof BURST_EVENTS)[number]
 // alsoOnVanishByOpponent は byOpponentEffectOnly との併用も要る（validate 側で見る）
 export const BURST_EVENT_AXES: Record<string, readonly BurstEvent[]> = {
     summonSourceTypes: ["opponentSummonEffectResolved"],
+    alsoOnKourin: ["opponentSummonEffectResolved"],
     subjectSide: ["ownSpiritDestroyed", "anySpiritAttacked", "anyGrandwalkerSkill"],
     subjectKinds: ["ownSpiritDestroyed", "anySpiritAttacked"],
     byOpponentEffectOnly: ["ownSpiritDestroyed", "opponentHandAdded", "opponentEffectSummoned"],

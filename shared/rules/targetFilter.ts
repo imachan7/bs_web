@@ -7,7 +7,9 @@ import type {
     CardInstance,
     PlayerId,
     ResolvedTargetFilter,
-    SelfRelativeBpFilter, EffectDef } from "../../server/src/type"
+    SelfRelativeBpFilter,
+    TriggerEvent,
+    EffectDef } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -300,11 +302,14 @@ export function matchesTarget(
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、
     // その効果は『アタック時』効果として数える（SD36-004。Q19758）
     const summonToAttack = (filter.hasTrigger !== undefined || filter.notHasTrigger !== undefined) && headingRewritesOn(board, ownerPid, inst).summonToAttack
-    const hasTrigger = (trigger: NonNullable<typeof filter.hasTrigger>): boolean =>
+    const hasTrigger = (trigger: TriggerEvent): boolean =>
         trigger === "onSummon" && summonToAttack
             ? false
             : instHasTriggerEffect(inst, trigger) || (trigger === "onAttack" && summonToAttack && instHasTriggerEffect(inst, "onSummon"))
-    if (filter.hasTrigger !== undefined && !hasTrigger(filter.hasTrigger)) return false
+    if (filter.hasTrigger !== undefined) {
+        const list = Array.isArray(filter.hasTrigger) ? filter.hasTrigger : [filter.hasTrigger]
+        if (!list.some(hasTrigger)) return false
+    }
     if (filter.notHasTrigger !== undefined && hasTrigger(filter.notHasTrigger)) return false
     // self の実効BPより低い（同じBPは含まない）。self が場に無ければ対象なし（BS26-008）
     if (filter.lowerBpThanSelf) {

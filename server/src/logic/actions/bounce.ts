@@ -955,7 +955,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeBurst && !ordered.includes(burstId)) {
             const burstCardId = state.players[targetPid].burst
             if (burstCardId !== null) {
-                if (burstCardIgnoresEffects(burstCardId)) {
+                if (burstCardIgnoresEffects(state, targetPid, burstCardId, owner)) {
                     if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバースト「${getCard(burstCardId).name}」は効果を受けないためデッキの下に戻らなかった。`)
                 } else {
                     remainingIds.push(burstId)
@@ -1048,7 +1048,7 @@ function returnOpponentBurstToDeckBottom(ctx: ActionCtx): void {
         log(state, `${sourceName}：相手のバーストがセットされていなかった。`)
         return
     }
-    if (burstCardIgnoresEffects(burstCardId)) {
+    if (burstCardIgnoresEffects(state, opp, burstCardId, owner)) {
         log(state, `${sourceName}：${state.players[opp].name}のバーストは相手の効果を受けないためデッキの下に戻らなかった。`)
         return
     }

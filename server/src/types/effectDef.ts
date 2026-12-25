@@ -80,7 +80,9 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "burstSetImmunity" // セットしているこのカードは一切の効果を受けない（BS43-071。Q7010・Q7012・Q7013・Q7015・Q7016）。判定は shared/rules/level.ts の isBurstSetImmune
+          kind: "burstSetImmunity" // セットしているこのカードが効果を受けない（BS43-071 Q7010〜Q7016・BS44-012 Q7167〜Q7172。S2）。判定は shared/rules/level.ts の isBurstSetImmune
+          from: "any" | "opponent" // 必須。"any"＝一切の効果（BS43-071）、"opponent"＝相手の効果（BS44-012 等）
+          condition?: CardPick // 省略時は無条件。指定時は自分のトラッシュに条件に合うカードがある間だけ有効（Q7171：参照のみのため trashFrozen 中も有効）
       }
     | {
           id: string

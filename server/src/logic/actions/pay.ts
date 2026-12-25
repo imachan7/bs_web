@@ -516,8 +516,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null
             // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）：バーストが無ければ払えない
             if (action.to === "deckBottom" && action.target === "opponentBurst") {
-                const burstCardId = state.players[opponentOf(owner)].burst
-                return burstCardId !== null && !burstCardIgnoresEffects(burstCardId)
+                const opp = opponentOf(owner)
+                const burstCardId = state.players[opp].burst
+                return burstCardId !== null && !burstCardIgnoresEffects(state, opp, burstCardId, owner)
             }
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
             return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (typeof action.count === "number" ? action.count : 1)

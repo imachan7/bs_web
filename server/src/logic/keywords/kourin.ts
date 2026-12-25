@@ -23,7 +23,8 @@ import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, 
 import { opponentBattlerSummonedOrKourinedHandExtraItems, ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { battlers, bravesOf, currentLevel } from "../../../../shared/rules/level"
+import { battlers, bravesOf, currentLevel, instColors } from "../../../../shared/rules/level"
+import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
 import { isMoveKourinOriginAdd, runMoveKourinOriginAdd } from "./kourinAdd"
@@ -1066,7 +1067,20 @@ const handlers = {
         const player = ctx.state.players[ctx.owner]
         const target = findBattler(player, action.instanceId) ?? findNexus(player, action.instanceId)
         if (target && !action.beforeOpened && runBeforeOnKourinOpen(ctx.state, ctx.owner, target, action.stackedOnto)) return
-        if (target) fireTrigger(ctx.state, ctx.owner, target, "onKourin", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.stackedOnto)
+        if (target) {
+            // 『煌臨時』効果の発揮後バースト（BS44 S3：alsoOnKourin:true）へ通知するため、召喚時と同じ列に積む
+            ;(ctx.state.summonEffectSources ??= []).push({
+                pid: ctx.owner,
+                instanceId: target.instanceId,
+                cardId: target.cardId,
+                level: currentLevel(target).level,
+                cost: getCard(target.cardId).cost,
+                colors: instColors(target),
+                triggerKind: "onKourin",
+            })
+            fireTrigger(ctx.state, ctx.owner, target, "onKourin", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.stackedOnto)
+            if (!ctx.state.pendingChoice) finishSummonEffect(ctx.state)
+        }
     },
     kourinAfterSeparateInternal: (ctx, action) => {
         finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto, action.originFreeSummonEffectId)
