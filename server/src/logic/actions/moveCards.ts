@@ -19,7 +19,7 @@ import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
-import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
+import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
@@ -559,10 +559,18 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     function deliver(j: number, hostId?: string, hostAsked?: true): void {
         const cardId = zone[j]!
+        const fromZone = effectiveFrom(action)
         // 召喚の余分の支払い待ちで止まったときは、払ったあとの再開で召喚される（待ちが立っていれば失敗ではない）
-        if (!sendOne(ctx, action, pid, j, hostId, hostAsked) && !state.pendingChoice) {
+        const sent = sendOne(ctx, action, pid, j, hostId, hostAsked)
+        if (!sent && !state.pendingChoice) {
             end()
             return
+        }
+        // 手札から破棄されたカード自身の無償召喚（BS36-056・BS09-025 等。#2076）。
+        // discard 経路と同じく1枚ごとに確認し、確認待ちが立てば残りの破棄は下の継続へ回る（Q5928）。
+        // 手元（alsoFrom:"tegamoto"）から破棄した分は「手札にあるこのカード」ではないので対象外
+        if (sent && action.dest === "trash" && fromZone === "hand") {
+            tryFreeSummonOnHandDiscard(state, pid, cardId, ctx.srcType, owner)
         }
         // 進捗の欄（asked・picked・combineIndex）を落として残りを選び直す。picked はそれ以外の枝、
         // combineIndex は召喚の枝だけの欄なので、枝ごとに落とす（#1466）
