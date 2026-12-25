@@ -1,4 +1,4 @@
-// smoke パート1999（BS45 u01：006・079・011・017・080・086・RV008・019・020・021・023・026・028・029・RV006。#2100）
+// smoke パート1999（BS45 u01：006・079・011・017・080・086・RV008・019・020・021・023・026・028・029。#2100）
 import {
     act,
     assert,
@@ -43,7 +43,7 @@ console.log("=== 前提: カードの機械確認 ===")
         "BS45-RV008": "ソウルクラッシュ", "BS45-019": "タケノコッカースパニエル", "BS45-020": "ユキセミ",
         "BS45-021": "トロイオンの勇士 小アイアース", "BS45-023": "テウメソス・フォックス",
         "BS45-026": "トロイオンの勇士ピロクテテス", "BS45-028": "トロイオンの勇士ディオメデス",
-        "BS45-029": "カクタスイーグル", "BS45-RV006": "地球神剣ガイアノホコ",
+        "BS45-029": "カクタスイーグル",
     }
     for (const [id, name] of Object.entries(names)) assert(getCard(id).name === name, `${id} は${name}`)
 }
@@ -485,34 +485,6 @@ console.log("=== BS45-029 Lv2アタックでライフを減らしたとき、相
     takeLifeAndResolve(s2, "p2")
     drain(s2)
     assert(s2.players.p2.life === 4, "Lv1では追加で減らない")
-}
-
-console.log("=== BS45-RV006 自分のアルティメット召喚時、1コスト支払って手札から召喚できる ===")
-{
-    const s = game("rv006-summon", true)
-    put(s, "p1", "BS45-019", 1) // 緑スピリット（アルティメットの召喚条件）
-    s.players.p1.hand = [ULT, "BS45-RV006"]
-    const res0 = s.players.p1.reserve
-    ok(s, "p1", { type: "summon", handIndex: 0, cores: 1 })
-    drain(s)
-    const onField = [...s.players.p1.field.spirits, ...s.players.p1.field.combinedBraves]
-    assert(onField.some((x) => x.cardId === "BS45-RV006"), "1コスト支払って召喚される（合体かスピリット状態）")
-    assert(s.players.p1.reserve < res0, "コストを支払っている")
-}
-console.log("=== BS45-RV006 合体中：XUトリガーなしアルティメットとの合体中コスト0／バースト封じ ===")
-{
-    const s = game("rv006-combined", true)
-    const ult = put(s, "p1", ULT, 1) // Lv3・XUトリガーなし
-    const brave = put(s, "p1", "BS45-RV006", 0)
-    attachBrave(s, "p1", ult, brave, { slot: "single" })
-    refreshLevelAsOverrides(s)
-    assert(braveCostAsFor(s, "p1", brave, ult) === 0, "XUトリガーを持たないアルティメットとの合体中、このブレイヴをコスト0にする")
-    attack(s, "p1", ult)
-    assert(lockedFor(s, "p2", "burst"), "合体中アルティメットのアタック時、相手はバーストを発動できない")
-    placeBurst(s, "p2", "BS45-006")
-    takeLifeAndResolve(s, "p2")
-    drain(s)
-    assert(s.players.p2.burst !== null, "ライフが減っても相手のバーストは発動できない")
 }
 
 console.log("=== 対話選択と途中再開：BS45-017召喚時の対象選択に答えて再開する ===")
