@@ -14,9 +14,31 @@ export function savedLang(): Lang {
     }
 }
 
+// 言葉を切り替えるリンク（トップページとデッキビルダーの上）。対戦中は出ない場所に置いてあるので、読み直すだけでよい
+function wireSwitch(current: Lang): void {
+    const other: Lang = current === "en" ? "ja" : "en"
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a.lang-switch")) {
+        link.textContent = other === "en" ? "English" : "日本語"
+        link.lang = other
+        link.href = `?lang=${other}`
+        link.onclick = (e) => {
+            try {
+                localStorage.setItem(KEY, other)
+            } catch {
+                return // 覚えられない環境では、リンクの ?lang= で開く
+            }
+            e.preventDefault()
+            const url = new URL(location.href)
+            url.searchParams.delete("lang")
+            location.replace(url)
+        }
+    }
+}
+
 // 画面を描き始める前に待つ。取れなければ日本語で続ける
 export async function loadLang(): Promise<void> {
     const want = savedLang()
+    wireSwitch(want)
     if (want === "ja") return
     try {
         const res = await fetch(assetUrl("/api/i18n/en"))

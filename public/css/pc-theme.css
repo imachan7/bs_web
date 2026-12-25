@@ -294,13 +294,13 @@
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-links {
-        gap: 8px;
+        gap: 6px;
         font-size: 12px;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-links a {
         color: var(--t-muted);
-        padding: 4px 10px;
+        padding: 4px 6px;
         border: 1px solid var(--t-border);
         border-radius: 2px;
         background: var(--t-panel);
