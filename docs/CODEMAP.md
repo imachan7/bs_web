@@ -465,6 +465,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sideOf`（fn）
 - `headingRewritesOn`（fn）
 
+## shared/rules/effectPay.ts
+
+- `EffectPayResult`（型）
+- `EffectPayOpts`（型）
+- `isValidEffectPay`（fn）
+- `isEffectPayPaid`（fn）：「コストを支払った」扱いか（"free" と省略だけ無償。{ fixed: N } も有償：Q198・Q13239）
+- `isEffectPayReducible`（fn）：軽減シンボルやコスト軽減効果が効くか（{ fixed: N } は効かない：Q1822）
+- `resolveEffectPay`（fn）
+
 ## shared/rules/effectSectionMatch.ts
 
 - `EffectSection`（型）
@@ -3504,6 +3513,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `REVIVE_ON_DESTROY_COST_AXES`（const）：cost の本軸。applyCost は if 連鎖で先頭の1つだけ払うため、本軸は最大1つ
 - `REVIVE_ON_DESTROY_COST_MODIFIERS`（const）：cost の修飾軸→併用必須の本軸（単独で書くと読まれない）
 - `REVIVE_ON_DESTROY_REVIVED_AXES`（const）：revived の軸（braveStay は toHand/handOrDeckTop の修飾）
+
+## server/src/types/effectPay.ts
+
+- `EffectPay`（型）：効果による召喚・配置の支払い方法（docs/design/SHINKOURIN_PARTS.md §2）。
 
 ## server/src/types/fieldEvent.ts
 

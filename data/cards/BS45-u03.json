@@ -1,0 +1,233 @@
+[
+  {
+    "cardId": "BS45-012",
+    "name": "魔界従騎士アフザナック",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットが相手の効果でフィールドを離れるとき、自分の手札/トラッシュにある、カード名に「魔界七将」を含むスピリットカード1枚を、3コスト支払って召喚できる。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS45-012-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfOnly": true,
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 3
+          },
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "魔界七将"
+          }
+        }
+      },
+      {
+        "id": "BS45-012-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS45-012-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-RV002",
+    "name": "魔界七将ベリオット",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "魔神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から6枚オープンできる。\nその中のカード名：「魔界七将ベリオット」以外のカード名に「魔界七将」を含むスピリットカードを、1コストずつ支払って好きなだけ召喚する。\n残ったカード1枚を手札に加え、それ以外は好きな順番でデッキの下に戻す。\nLv3『このスピリットのアタック時』\nバトル終了時、カード名の異なる、カード名に「魔界七将」を含む自分のスピリットが7体いるとき、相手のライフのコア7個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS45-RV002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 6
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": "all",
+              "upTo": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "魔界七将",
+                "nameExcludes": "魔界七将ベリオット"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-RV002-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "condition": "selfWasAttacker",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownDistinctNameSpirits": {
+                "nameContains": "魔界七将"
+              }
+            },
+            "atLeast": 7
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 7,
+            "dest": "void"
+          }
+        }
+      }
+    ]
+  }
+]
