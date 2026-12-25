@@ -16,11 +16,11 @@
 
 | 分け | 行数 | どうしたか | 理由 |
 | :-- | --: | :-- | :-- |
-| 対象にする | 130 | 足さない | 「ネクサス」を対象にした効果は受けない（Q599・Q601・Q602） |
+| 対象にする | 128 | 足さない | 「ネクサス」を対象にした効果は受けない（Q599・Q601・Q602） |
 | 数える・いる | 36 | `referencedNexuses` | 数える・いる・あるの参照ではネクサス（Q618・Q635） |
 | 発生源・個体を探す | 162 | `nexusInstances` | 創界神ネクサスの効果も働き、個体としても見つかる必要がある（Q603） |
 | コア | 78 | 足さない | 上のコアは支払い・移動・「フィールドのコアの数」に入らない（Q605・Q607・Q608） |
-| 配置・離脱 | 27 | `nexusZone.ts` の共通関数 | 置き場とコアの行き先を種類の決まりで決める（Q629） |
+| 配置・離脱 | 29 | `nexusZone.ts` の共通関数 | 置き場とコアの行き先を種類の決まりで決める（Q629） |
 | 画面の表示・操作 | 16 | 第3段で足す | 画面は第3段（GRANDWALKER.md §7） |
 | 対象外（型・文字・同じ名前の変数） | 35 | — | 場のネクサスを読んでいない |
 | 合計 | 484 | | |
@@ -92,7 +92,7 @@
 | `server/src/logic/keywords/kourinAdd.ts` | 7 |
 | `server/src/logic/keywords/shorai.ts` | 1 |
 | `server/src/logic/magic/cast.ts` | 1 |
-| `server/src/logic/magic/negate.ts` | 3 |
+| `server/src/logic/magic/negate.ts` | 1 |
 | `server/src/logic/magic/redirect.ts` | 1 |
 | `server/src/logic/magic/targetRequirement.ts` | 2 |
 | `server/src/logic/nexusVanish.ts` | 1 |
@@ -712,8 +712,7 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `magicNegateNexusPayer` | `return state.players[ownerPid].field.nexuses.find((n) => !n.isRested) ?? null` | 対象にする | 足さない |
-| `payMagicNegate` | `const index = player.field.nexuses.findIndex((n) => n.instanceId === inst.instanceId)` | 対象にする | 足さない（SD02-014 だけが使う「無効にした後、このネクサスをデッキの下へ」。既存の形のまま） |
-| `payMagicNegate` | `const zone = index >= 0 ? player.field.nexuses : player.field.spirits` | 対象にする | 足さない（同上） |
+| `payMagicNegate` | `const index = …`・`const zone = …`（2行） | 配置・離脱 | `takeNexusOffField` に寄せた（SD02-014。[ソウルコア]が残る不具合の直し） |
 
 ### server/src/logic/magic/redirect.ts
 
