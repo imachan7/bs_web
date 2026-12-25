@@ -8,6 +8,7 @@ import {
     getCard,
     handleAction,
     refreshLevelAsOverrides,
+    resolveAction,
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
@@ -210,6 +211,23 @@ console.log("=== 1. S2: burstSetImmunity（from・condition・Q7171・Q7170・Q7
 // ---------------------------------------------------------------------------
 // 2. S3: 召喚/煌臨時発揮後バースト（alsoOnKourin）と hasTrigger 配列
 // ---------------------------------------------------------------------------
+{
+    // S2 を持つ5枚：相手の破棄で残る（トラッシュに条件の系統のスピリットカードがあるとき）／破棄される（無いとき）
+    const SET_IMMUNE: [string, string][] = [["BS44-012", "BS44-012"], ["BS44-019", "BS44-019"], ["BS44-034", "BS44-034"], ["BS44-057", "BS44-057"], ["BS44-064", "BS44-064"]]
+    for (const [cardId, trash] of SET_IMMUNE) {
+        const keep = game(`set-immune-${cardId}`)
+        keep.players.p2.burst = cardId
+        keep.players.p2.trashCards = [trash] // 自分自身と同じ系統を条件に見るので、同じカードを置く
+        resolveAction(keep, "p1", null, { type: "discard", from: "burst", side: "opponent" }, "テスト", ["white"], "spirit")
+        assert(keep.players.p2.burst === cardId, `${cardId}: トラッシュに条件のカードがあれば、相手の効果で破棄されない`)
+        const lose = game(`set-lose-${cardId}`)
+        lose.players.p2.burst = cardId
+        lose.players.p2.trashCards = [VANILLA_RED]
+        resolveAction(lose, "p1", null, { type: "discard", from: "burst", side: "opponent" }, "テスト", ["white"], "spirit")
+        assert(lose.players.p2.burst === null, `${cardId}: 条件のカードが無ければ破棄される`)
+    }
+}
+
 console.log("=== 2. S3: 召喚/煌臨時発揮後バースト（alsoOnKourin）と BS44-034 / BS44-X06 ===")
 {
     // 2a. 相手の《煌臨》で『煌臨時』効果が発揮されたとき、alsoOnKourin:true（BS44-034）は反応する
