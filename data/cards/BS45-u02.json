@@ -437,24 +437,14 @@
         ],
         "activateWhenDiscardedByOpponent": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "summon",
-              "from": "burst"
-            },
-            {
-              "type": "moveSoulCore",
-              "from": "trash",
-              "to": "instance",
-              "target": "one",
-              "destKind": "spirit",
-              "filter": {
-                "nameIs": "エジットの天使アナエル",
-                "summonedThisTurn": true
-              }
-            }
-          ]
+          "type": "summon",
+          "from": "burst",
+          "then": {
+            "type": "moveSoulCore",
+            "from": "trash",
+            "to": "instance",
+            "target": "self"
+          }
         }
       },
       {
@@ -642,17 +632,25 @@
           "type": "if",
           "oncePerTurn": "BS45-075-e3",
           "then": {
-            "type": "pay",
-            "cost": {
-              "type": "placeCores",
-              "from": "void",
-              "to": "life",
-              "count": 1
-            },
-            "then": {
-              "type": "refresh",
-              "target": "self"
-            }
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "last": {}
+                },
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
           }
         }
       },
@@ -669,17 +667,25 @@
           "type": "if",
           "oncePerTurn": "BS45-075-e3",
           "then": {
-            "type": "pay",
-            "cost": {
-              "type": "placeCores",
-              "from": "void",
-              "to": "life",
-              "count": 1
-            },
-            "then": {
-              "type": "refresh",
-              "target": "self"
-            }
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "last": {}
+                },
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
           }
         }
       }
