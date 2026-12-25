@@ -41,6 +41,8 @@ interface Oracle {
 アルティメットも同じ理由で別の置き場にしてある（`field.ultimates`）。
 数える所の書き忘れは、`field.nexuses.length`・`.some`・`.filter` で数えている所を全部表にし、「数える（足す）」「対象にする（足さない）」を1行ずつ決めて残す。新しく増えたら検査で落とす。
 
+どの効果が当たる・当たらない・反応するかの切り分けは [GRANDWALKER_TARGETS.md](./GRANDWALKER_TARGETS.md)。
+
 ## 3. 種類の決まり（全部 `shared/rules/grandwalker.ts` の表から）
 
 | 決まり | 公式 |
