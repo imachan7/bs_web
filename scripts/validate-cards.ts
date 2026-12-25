@@ -1001,7 +1001,7 @@ function checkTargetFilters(
         if (typeof a.type !== "string") continue
         const entry = a as Record<string, unknown>
 
-        if (a.type === "timedEffect" && entry["all"] !== true && entry["target"] !== "lastTargets" && Array.isArray(entry["content"])) {
+        if (a.type === "timedEffect" && entry["all"] !== true && entry["whileEntry"] === undefined && entry["target"] !== "lastTargets" && Array.isArray(entry["content"])) {
             const kinds = (entry["content"] as { type?: string }[]).map((c) => c.type)
             const oneOnly = ["symbolAdd", "symbolSet", "cost", "symbolLoss"]
             if (!kinds.includes("bp") && kinds.some((k) => oneOnly.includes(k!)) && kinds.some((k) => !oneOnly.includes(k!))) {
