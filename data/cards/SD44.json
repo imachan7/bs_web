@@ -144,13 +144,33 @@
         ],
         "optional": false,
         "action": {
-          "type": "if",
-          "oncePerTurn": "SD44-004-e1",
-          "then": {
-            "type": "refresh",
-            "target": "self"
-          }
-        }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "oncePerTurn": "SD44-004-e1",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        },
+        "keyword": "rensa"
       },
       {
         "id": "SD44-004-e2",
@@ -163,64 +183,33 @@
         "optional": false,
         "eventTarget": "ignore",
         "action": {
-          "type": "if",
-          "oncePerTurn": "SD44-004-e1",
-          "then": {
-            "type": "refresh",
-            "target": "self"
-          }
-        }
-      },
-      {
-        "id": "SD44-004-e3",
-        "kind": "triggered",
-        "keyword": "rensa",
-        "trigger": "onAttack",
-        "levels": [
-          2,
-          3
-        ],
-        "optional": false,
-        "action": {
-          "type": "if",
-          "rensa": true,
-          "cond": {
-            "count": {
-              "ownColorSymbols": "red"
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "oncePerTurn": "SD44-004-e1",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
             },
-            "atLeast": 1
-          },
-          "then": {
-            "type": "draw",
-            "count": 1
-          }
-        }
-      },
-      {
-        "id": "SD44-004-e4",
-        "kind": "triggered",
-        "keyword": "rensa",
-        "trigger": "onBlock",
-        "levels": [
-          2,
-          3
-        ],
-        "optional": false,
-        "eventTarget": "ignore",
-        "action": {
-          "type": "if",
-          "rensa": true,
-          "cond": {
-            "count": {
-              "ownColorSymbols": "red"
-            },
-            "atLeast": 1
-          },
-          "then": {
-            "type": "draw",
-            "count": 1
-          }
-        }
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        },
+        "keyword": "rensa"
       }
     ]
   }

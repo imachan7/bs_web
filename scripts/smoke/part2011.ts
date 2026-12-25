@@ -38,7 +38,7 @@ console.log("=== 前提: カードの機械確認 ===")
         ["SD43-008", "双牙皇オルト・ロード", 1], ["SD43-009", "ブレイドロー", 2],
         ["SD43-RV002", "炎星神龍マルス・ドラグーン", 3], ["SD43-RV003", "天王神獣スレイ・ウラノス", 2],
         ["SD43-RV004", "砲竜バル・ガンナー", 1], ["SD44-002", "太陽の守護者オーレオール・ドラゴン", 3],
-        ["SD44-004", "飛刃の剣使いエッジマスター", 4],
+        ["SD44-004", "飛刃の剣使いエッジマスター", 2],
     ]
     for (const [id, name, n] of names) {
         assert(getCard(id).name === name, `${id} は ${name}`)
@@ -255,7 +255,7 @@ console.log("=== 4. SD43-004：色とシンボルは赤としても／重装甲�
     passFlash(s)
     const err = handleAction(s, "p1", { type: "block", instanceId: me.instanceId })
     answerAll(s)
-    assert(err === null, `004-e3: Lv2は疲労状態でブロックできる（err=${err}）`)
+    assert(err === null, `004-e1 の連鎖: Lv2は疲労状態でブロックできる（err=${err}）`)
 }
 {
     const s = game("004c")
@@ -269,7 +269,7 @@ console.log("=== 4. SD43-004：色とシンボルは赤としても／重装甲�
     answerAll(s)
     passFlash(s)
     const err = handleAction(s, "p1", { type: "block", instanceId: me.instanceId })
-    assert(err !== null, "004-e3: Lv1は疲労状態でブロックできない")
+    assert(err !== null, "004-e1 の連鎖: Lv1は疲労状態でブロックできない")
 }
 
 console.log("=== 5. SD43-006：召喚時 疲労状態を破壊／合体中アタック時 コアをリザーブへ・消滅でドロー ===")
@@ -563,18 +563,18 @@ console.log("=== 13. SD44-004：Lv2アタック/ブロック時 ターンに1回
     put(s, "p1", VANILLA, 1) // 赤シンボル
     attack(s, "p1", me)
     assert(me.isRested !== true, "004-e1: アタック時に回復する")
-    assert(s.players.p1.hand.length === 1, "004-e3: 連鎖《赤シンボル》で1枚ドロー")
+    assert(s.players.p1.hand.length === 1, "004-e1 の連鎖: 連鎖《赤シンボル》で1枚ドロー")
     me.isRested = true
     fireTrigger(s, "p1", me, "onAttack")
     assert(me.isRested === true, "004-e1: ターンに1回なので2回目は回復しない")
-    assert(s.players.p1.hand.length === 2, "004-e3: 連鎖のドローはターンに1回に掛からない")
+    assert(s.players.p1.hand.length === 2, "004-e1 の連鎖: 連鎖のドローはターンに1回に掛からない")
 }
 {
     const s = game("sd44004b")
     const me = put(s, "p1", "SD44-004", 3) // Lv2・白シンボルのみ
     attack(s, "p1", me)
     assert(me.isRested !== true, "004-e1: 赤シンボルが無くても回復する")
-    assert(s.players.p1.hand.length === 0, "004-e3: 赤シンボルが無ければドローしない")
+    assert(s.players.p1.hand.length === 0, "004-e1 の連鎖: 赤シンボルが無ければドローしない")
 }
 {
     const s = game("sd44004c")
@@ -590,10 +590,12 @@ console.log("=== 13. SD44-004：Lv2アタック/ブロック時 ターンに1回
     handleAction(s, "p1", { type: "block", instanceId: me.instanceId })
     answerAll(s)
     assert(me.isRested !== true, "004-e2: ブロック時に回復する")
-    assert(s.players.p1.hand.length === 1, "004-e4: ブロック時も連鎖で1枚ドロー")
+    assert(s.players.p1.hand.length === 1, "004-e2 の連鎖: ブロック時も連鎖で1枚ドロー")
     me.isRested = true
     fireTrigger(s, "p1", me, "onBlock", "blocker")
     assert(me.isRested === true, "004-e2: アタック/ブロック共有でターンに1回")
+    answerAll(s)
+    assert(s.players.p1.hand.length === 2, "004-e2 の連鎖: 2回目は回復しないが、ドローはする（Q16962）")
 }
 {
     const s = game("sd44004d")
