@@ -6710,6 +6710,15 @@ const SCENES = [
       await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X07"]', 500)
       const said = (c.A.querySelector("#card-dock")?.textContent || "") + (c.A.querySelector("#toast")?.textContent || "")
       if (!said.includes("コア")) throw new Error("コアを動かせない理由が出ていない")
+      // リザーブにコアがあっても、創界神だけは「コアを置く・戻す」が出ない。普通のネクサスには出る
+      const coreButtons = (id) => {
+        const card = c.A.querySelector(`#my-nexuses .card[data-card-id="${id}"]`)
+        return [...c.A.querySelectorAll(`[data-core][data-instance-id="${card.dataset.instanceId}"]`)].map((b) => b.dataset.core)
+      }
+      if (coreButtons("BS44-X07").length > 0) throw new Error(`創界神にコアを動かすボタンが出ている: ${coreButtons("BS44-X07").join("｜")}`)
+      if (isMobile(c)) await clickSel(c.A, `#my-nexuses .card[data-card-id="${NEXUS}"]`, 500)
+      if (coreButtons(NEXUS).length === 0) throw new Error("普通のネクサスに、コアを動かすボタンが出ていない（この確認が効いていない）")
+      if (isMobile(c)) await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X07"]', 500)
     },
   },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
