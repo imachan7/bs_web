@@ -173,7 +173,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const subjectPid: PlayerId =
                 // subjectBlockingSelf（SD29-X01-3）は主体が今のバトルのブロッカー＝相手の駒
                 entry["subjectBlockingSelf"] === true ||
-                (event.startsWith("any") && (entry["turn"] === "opponent" || entry["subjectSide"] === "opponent"))
+                // opponentEffectSummoned は「相手の効果で召喚」までしか表さず、主体の陣営は subjectSide で決まる（CB04-031-1）
+                ((event.startsWith("any") || event === "opponentEffectSummoned") && (entry["turn"] === "opponent" || entry["subjectSide"] === "opponent"))
                     ? "p2"
                     : "p1"
             const subjectMaxBp = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["maxBp"] as number | undefined
@@ -256,6 +257,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 return Object.values(o).some(hasHandSummon)
             }
             if (hasHandSummon(entry["action"])) s.players.p1.hand.push(foe.cardId)
+            // 手札のカードを名前で絞る効果（CB04-069-2）は、その名前のスピリットを手札に置く
+            const handName = entryActJson.match(/"from":"hand"[^}]*"nameIncludes":"([^"]+)"/)?.[1]
+            const named = handName === undefined ? undefined : CARDS.find((c) => c.type === "spirit" && c.name.includes(handName))
+            if (named) s.players.p1.hand.push(named.cardId)
             // moveCards from:"hand" pick.team（BSC23-032-2）は、そのチームでコスト条件に合うカードを手札に置く
             const teamPick = JSON.stringify(entry["action"] ?? {}).match(/"from":"hand"[^}]*"team":"([^"]+)"/)
             if (teamPick) {

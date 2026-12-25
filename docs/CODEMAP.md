@@ -2078,6 +2078,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveHandKourinHandler`（const）
 - `ownAccelResolvedHandKourinItems`（fn）：自分の【アクセル】の効果発揮後、手札の「自分のスピリットに《煌臨》で重ねられる」すべて（BS43-019-2）。
 - `ownSpiritAttackedHandKourinItems`（fn）：絞り込みに合う自分のスピリットがアタックしたとき、手札の「そのスピリットに《煌臨》で重ねられる」すべて（BS43-033-2）。
+- `fireOwnSpiritReducedLife`（fn）：自分のスピリットが相手のライフを減らしたとき。アタック・効果のどの経路もここを通す（場の誘発と手札の《煌臨》を同じ列に並べる）
 - `opponentEndStepHandKourinItems`（fn）：『相手のエンドステップ』に手札から《煌臨》で重ねられるすべて（BSC30-X03-2）。
 - `ownSpiritAttackedHandFreeSummonItems`（fn）：指定名の自分のスピリットがアタックしたとき、手札/手元の「コストを支払わずに召喚できる」すべて（BS43-RVX05-1）。
 - `opponentEffectSpiritSummonedHandMagicItems`（fn）：相手の効果でスピリットが召喚されたとき、手札の「コストを支払わずに使用できる」マジックすべて（BS43-090-1）。
@@ -2217,12 +2218,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/change.ts
 
-- `ChangeUseFrom`（型）
-- `ChangeUseAs`（型）
-- `ChangeUsePay`（型）
 - `ChangeUseMode`（型）
 - `ChangeUseInput`（型）
 - `runChangeUse`（fn）
+- `changeFreeCandidates`（fn）：コストを支払わずに使用できる【チェンジ】の位置（手札またはオープンしたカードの中）
 
 ## server/src/logic/keywords/chimei.ts
 
@@ -3340,6 +3339,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectActionBorrowed.ts
 
 - `BorrowedEffectAction`（型）
+
+## server/src/types/effectActionChange.ts
+
+- `ChangeSwapMode`（型）：効果発揮後の入れ替えの扱い。"summonInsteadOfSwap"＝入れ替えられるスピリットがいるときだけ、
+- `UseChangeFreeAction`（型）：【チェンジ】1枚をコストを支払わずに使用する（CB04-050・069・X03）。optional＝使用しないことを選べる
 
 ## server/src/types/effectActionDeckSide.ts
 

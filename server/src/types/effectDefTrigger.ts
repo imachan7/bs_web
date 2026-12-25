@@ -755,6 +755,14 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "kourinFromHandOnEvent" // 絞り込みに合う自分のスピリットが相手のライフを減らしたとき（アタック・効果の両方）、そのスピリットだけに《煌臨》で重ねられる。煌臨条件と[ソウルコア]は要る（Q13036）
+          levels: null
+          event: "ownSpiritReducedLife"
+          subjectFilter: ResolvedTargetFilter
+          mode: KourinMode
+      }
+    | {
+          id: string
           kind: "kourinFromHandOnEvent" // 相手がマジックカードを使用したとき、効果発揮前に自分のスピリットに《煌臨》で重ね、そうしたらそのマジックを無効にする（BS43-RVX06-2。無効の手順は magicNegate と同じ割り込み口）
           levels: null
           event: "opponentMagicUsed"

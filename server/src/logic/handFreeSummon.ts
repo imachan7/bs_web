@@ -18,7 +18,7 @@ import { returnSpiritToHand } from "./bounce"
 import { destroyCombinedBrave } from "./brave"
 import { destroySpirit } from "./removal"
 import { withCoresGainedCount } from "./eventCards"
-import { queueHandReduced, type FieldEventExtraItem, type LifeLossCause } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, queueHandReduced, type FieldEventExtraItem, type LifeLossCause } from "./fieldEventTriggers"
 import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
 import { doKourinByMode } from "./keywords/kourin"
@@ -910,6 +910,44 @@ export function ownSpiritAttackedHandKourinItems(state: GameState, pid: PlayerId
         })
     }
     return items
+}
+
+// 絞り込みに合う自分のスピリットが相手のライフを減らしたとき、手札の「そのスピリットに《煌臨》で重ねられる」すべて（CB04-009-2）
+function ownSpiritReducedLifeHandKourinItems(state: GameState, pid: PlayerId, spirit: CardInstance): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find(
+            (e) => e.kind === "kourinFromHandOnEvent" && e.event === "ownSpiritReducedLife",
+        )
+        if (!effect || effect.kind !== "kourinFromHandOnEvent" || effect.event !== "ownSpiritReducedLife") continue
+        if (!matchesTarget(state, pid, spirit, effect.subjectFilter)) continue
+        if (typeof kourinCheckCard(state, pid, cardId, effect.mode, spirit.instanceId) === "string") continue
+        items.push({
+            key: `handKourinOnReducedLife:${pid}:${cardId}:${items.length}`,
+            label: `${getCard(cardId).name}（手札からの《煌臨》）`,
+            action: { type: "resolveHandKourin", pid, cardId, effectId: effect.id, targetInstanceId: spirit.instanceId, mode: effect.mode },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
+    }
+    return items
+}
+
+// 自分のスピリットが相手のライフを減らしたとき。アタック・効果のどの経路もここを通す（場の誘発と手札の《煌臨》を同じ列に並べる）
+export function fireOwnSpiritReducedLife(state: GameState, pid: PlayerId, spirit: CardInstance, attack?: { colors: Color[] }): void {
+    fireFieldEventTriggers(
+        state,
+        pid,
+        "ownSpiritReducedLife",
+        { pid, inst: spirit },
+        attack?.colors,
+        undefined,
+        undefined,
+        attack !== undefined ? { byAttack: true } : undefined,
+        undefined,
+        ownSpiritReducedLifeHandKourinItems(state, pid, spirit),
+    )
 }
 
 // 『相手のエンドステップ』に手札から《煌臨》で重ねられるすべて（BSC30-X03-2）。

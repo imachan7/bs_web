@@ -580,7 +580,7 @@ export function coresToOpponentReserveGoToTrash(
     board: Board,
     targetPid: PlayerId,
     sourceType: CardType | undefined,
-    source?: { pid?: PlayerId; inst?: CardInstance | null; cardId?: string },
+    source?: { pid?: PlayerId; inst?: CardInstance | null; cardId?: string; instanceId?: string },
 ): boolean {
     if (sourceType !== "spirit" && sourceType !== "brave" && sourceType !== "magic") return false
     for (const owner of ["p1", "p2"] as PlayerId[]) {
@@ -591,7 +591,12 @@ export function coresToOpponentReserveGoToTrash(
                 if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
                 if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 const src = effect.constraint.source
-                if (src !== undefined) {
+                if (src === "self") {
+                    // 合体しているブレイヴの効果も「このスピリットの効果」（合体スピリットは1体）
+                    const ids = [inst, ...bravesOf(board.players[owner], inst)].map((x) => x.instanceId)
+                    const sourceId = source?.instanceId ?? source?.inst?.instanceId
+                    if (sourceId === undefined || !ids.includes(sourceId)) continue
+                } else if (src !== undefined) {
                     if (src.side === "own" && source?.pid !== owner) continue
                     if (sourceType !== src.type) continue
                     if (source?.inst !== undefined && source.inst !== null) {

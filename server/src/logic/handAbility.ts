@@ -56,8 +56,8 @@ export function doUseHandAbility(
             runChangeUse(
                 state,
                 pid,
-                { from: "hand", as: "use", pay: "printed" },
-                { cardId, effect, handIndex, paySources, paySoulCoreFromReserve, passFlash },
+                { from: "hand", pay: "printed", swapMode: "normal" },
+                { cardId, effect, index: handIndex, paySources, paySoulCoreFromReserve, passFlash },
             )
             return null
         }

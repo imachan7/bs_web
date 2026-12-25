@@ -9,6 +9,7 @@ import { queueWhenSummoned, whenSummonedApplies } from "../whenSummoned"
 import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { fireOwnSpiritReducedLife } from "../handFreeSummon"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
@@ -418,7 +419,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } }, undefined, undefined, undefined, true)
             fireLifeLostTriggers(state, opp, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } }, "opponentFirst")
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
-            if ((srcType === "spirit" || srcType === "ultimate") && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
+            if ((srcType === "spirit" || srcType === "ultimate") && self) fireOwnSpiritReducedLife(state, owner, self)
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
             // F23（BS40-005。Q6363）：【砲撃】等でオープンされたカードの「オープンされたとき」の効果をライフ減少と同時に解決する
             if (!state.winner) resolveOpenedWithLifeCrush(ctx)

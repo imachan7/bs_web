@@ -82,7 +82,7 @@ export type GlobalConstraintDef =
       // millCapPerTurnRemaining が perTurn とあわせて両陣営の effectSources を走査する
     | ({ type: "coresProtected"; side?: "own" | "opponent" | "both"; filter?: ResolvedTargetFilter; battle?: "participants" } & CoresProtectedRule) // side＝発生源から見てどちらのスピリットのコアか（既定 both）。battle:"participants"＝バトル中の両者だけ。判定は coreGate の coreProtectedBy
     | { type: "battlingEffectImmune" } // 現在バトルをしている両陣営のスピリットは、お互いのスピリット/マジックの効果を受けない（ネクサスの効果は通る。EffectModules.isEffectBlocked が参照）
-    | { type: "coresToOpponentReserveGoToTrash"; source?: { side: "own"; type: "spirit"; family: string } } // 発生源の持ち主から見た相手のリザーブへ、スピリット/ブレイヴ/マジックの効果で置かれるコアはその相手のトラッシュへ振り替えられる（source 省略時は両陣営の発生源が効く＝主語なし。source 指定時はその陣営・種別・系統の効果のみ＝BS42-018-1）。ネクサスの効果・ルール処理は対象外。removeCores〈removal.ts〉の共通フックで判定
+    | { type: "coresToOpponentReserveGoToTrash"; source?: "self" | { side: "own"; type: "spirit"; family: string } } // 発生源の持ち主から見た相手のリザーブへ、スピリット/ブレイヴ/マジックの効果で置かれるコアはその相手のトラッシュへ振り替えられる（source 省略時は両陣営の発生源が効く＝主語なし。source 指定時はその陣営・種別・系統の効果のみ＝BS42-018-1）。ネクサスの効果・ルール処理は対象外。removeCores〈removal.ts〉の共通フックで判定
       // （removeCores/removeCoresToTrash/removeCoresToVoid の共通フックで判定。coreSqueezeAll/One・coreDrainAllOthers・coreToVoidOwn など
       // 直接コアを操作する一部アクションはこの経路を通らないため対象外＝簡略化）
     | { type: "trashFrozen"; opponentOnly?: true; cardTypes?: CardType[] } // トラッシュのカードは、効果を受けず自身の効果も使えない（PX19・BS35-027。発生源が場にいる間だけ。opponentOnly＝相手トラッシュのみ、cardTypes＝指定種別のみ。判定は shared/rules/constraints.ts の trashFrozen。数を数えるだけの参照は止めない）

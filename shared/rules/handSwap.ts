@@ -7,7 +7,7 @@ import { noteCoverage, noteGrantedFrom } from "../coverage"
 import { checkHandFlashTimingError } from "../magicTiming"
 import { bounceDenial } from "./bounceGate"
 import { matchesPick } from "./cardPick"
-import { braveCostAsFor, handCardBanned, timedAllFlashLocked, zoneSpiritEffectsDisabled } from "./constraints"
+import { activeConstraints, braveCostAsFor, handCardBanned, timedAllFlashLocked, zoneSpiritEffectsDisabled } from "./constraints"
 import { entryActive } from "./effectStop"
 import { bravesOf, currentLevel, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
@@ -55,9 +55,15 @@ function instMatchesChangeCostFilter(
     return hit
 }
 
+function allowsChangeSwapAsBrave(board: Board, pid: PlayerId, target: CardInstance, changeCardId: string): boolean {
+    if (card(target.cardId).type !== "brave") return false
+    return activeConstraints(board, pid, target).some((c) => c.type === "allowChangeSwapAsBrave" && c.cardName === card(changeCardId).name)
+}
+
 // 場のスピリット1体が入れ替え対象になれるかの共通判定（BS35-XX02・【チェンジ】共通）。
 // Q1139：効果で手札に戻らない／耐性で効果を受けないスピリットは入れ替えられない。
-// Q1143：分身スピリット・スピリット状態のブレイヴ・スピリットとして扱っているネクサスは手札に戻せないため不可
+// Q1143：分身スピリット・スピリット状態のブレイヴ・スピリットとして扱っているネクサスは手札に戻せないため不可。
+// ただしブレイヴ側に、このカードの【チェンジ】への許可があれば可（Q20992）
 export function canSwapWithFieldSpirit(
     board: Board,
     pid: PlayerId,
@@ -68,7 +74,8 @@ export function canSwapWithFieldSpirit(
     if (isWaiting(target)) return false
     if (target.bunshinOf !== undefined) return false
     if (target.asSpiritThisTurn !== undefined) return false
-    if (card(target.cardId).type !== "spirit") return false
+    const allowedAsBrave = opts.isChange && allowsChangeSwapAsBrave(board, pid, target, opts.sourceCardId)
+    if (card(target.cardId).type !== "spirit" && !allowedAsBrave) return false
     if (bounceDenial(board, pid, target, "hand", true) !== null) return false
     if (
         boardResistanceAgainst(board, pid, target, {
@@ -82,6 +89,7 @@ export function canSwapWithFieldSpirit(
     ) {
         return false
     }
+    if (allowedAsBrave) return true
     if (opts.isChange && filter.cost !== undefined) {
         const { cost: costFilter, ...restFilter } = filter
         if (!matchesTarget(board, pid, target, restFilter)) return false

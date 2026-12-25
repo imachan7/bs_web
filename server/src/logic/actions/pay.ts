@@ -65,6 +65,7 @@ import { magicFreeUseCandidates } from "./tegamoto"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
 import { useAccelViable } from "../keywords/accelUse"
+import { changeFreeCandidates } from "../keywords/change"
 import {
     canPayResolveShared,
     effectCostDiscountNexusShared,
@@ -130,7 +131,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "fireLastMovedTrigger", "excludeDeckAndTrash",
+    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -732,6 +733,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // useAccel：効果で発揮・使用できる【アクセル】が1つ以上ある（BS42-X05-2）
     useAccel: (state, owner, self, action) =>
         action.type === "useAccel" && useAccelViable(state, owner, self, action),
+    // useChangeFree：コストを支払わずに使用できる【チェンジ】が1枚以上ある（CB04-069-2）
+    useChangeFree: (state, owner, self, action) =>
+        action.type === "useChangeFree" && changeFreeCandidates(state, owner, self, action).length > 0,
 }
 
 // cost が「好きなだけ」のとき払える最大数（それ以外は undefined）
@@ -837,6 +841,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
     kourinByEffect: "《煌臨》できるカード・対象がいない",
     useAccel: "発揮できる【アクセル】がない",
+    useChangeFree: "使用できる【チェンジ】がない",
 }
 
 // 成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null

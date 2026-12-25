@@ -38,6 +38,7 @@ export type { KourinByEffectAction, KourinByEffectCardSource, KourinByEffectTarg
 import type { PresentedHandCard } from "./choice"
 import type { IfCond } from "./ifCond"
 import type { AccelAction } from "./effectActionAccel"
+import type { UseChangeFreeAction } from "./effectActionChange"
 import type { BorrowedEffectAction } from "./effectActionBorrowed"
 import type { DeckSideCoreAction } from "./effectActionDeckSide"
 import type { ScheduledAction } from "./effectActionScheduled"
@@ -392,6 +393,7 @@ export type EffectAction =
  | { type: "change"; then: EffectAction; swap: { filter: ResolvedTargetFilter; state: "refreshed" } } // 【チェンジ】：then を派生効果まで解決し終えた後、このカードを破棄するか、swap.filter に合う自分のスピリットと swap.state 状態で入れ替える（SD42。Q1137〜Q1144）
  | { type: "excludeDeckAndTrash"; deckRemaining: number } // 【EXドライブ】のコスト：自分のデッキを下から deckRemaining 枚残して上から除外し、自分のトラッシュのカードすべてもゲームから除外する（P17-EXG01〜06。Q18056〜Q18096）
  | AccelAction
+ | UseChangeFreeAction
  | BorrowedEffectAction
  | DeckSideCoreAction
 
