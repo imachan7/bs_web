@@ -224,7 +224,7 @@ console.log("=== 10. 何の効果か：海賊レッシャーの『アタック�
 
 {
     // 個体の無い効果（マジック・アクセル）で2枚選ぶとき、2枚目の待ちにも発生源・種類・使い方が残る（BS37-060）
-    const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
+    const s = createGame("cp1990", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
     s.interactiveTargets = true
     s.players.p1.hand = ["BS01-001", "BS01-002", "BS01-003"]
     resolveAction(s, "p1", null, { type: "discard", from: "hand", side: "own", count: 2 }, undefined, ["blue"], "spirit", undefined, undefined, "BS37-060", undefined, undefined, undefined, "accel")
