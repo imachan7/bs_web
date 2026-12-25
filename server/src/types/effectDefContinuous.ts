@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
@@ -1290,8 +1290,18 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "beforeOwnLifeDamagedFromHand" // 相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することでその1回のライフ減少量を maxDamage 以下に抑える（BS38-073。Q25489）
+          mode?: never
           maxDamage: number // 0＝減らない、1＝1しか減らない
           thenPay: "flash" | "main" | "none" // 破棄後、コストを支払って自身のマジック効果を発揮するか
+      }
+    | {
+          id: string
+          kind: "beforeOwnLifeDamagedFromHand" // 相手によって自分のライフが1度に minLoss 以上減るとき、手札にあるこのカードを pay で召喚することでその1回のライフ減少を防ぐ（BS44-048。Q7227〜Q7229）
+          mode: "summon"
+          cause: "any" // アタック・効果の両方（破棄側の既存エントリは相手の効果のみ）
+          minLoss: number
+          pay: Exclude<EffectPay, "free"> // 例: { fixed: 1 }
+          ownTrashMonoColor?: Color // 自分のトラッシュが指定色1色のカードのみ（空不可・多色不可。Q7228）
       }
     | {
           id: string

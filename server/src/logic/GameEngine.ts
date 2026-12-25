@@ -174,7 +174,7 @@ import { applyDirectAttackTargetBonus, resolveBattle, resolveDirectedBlock, reso
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceNameUsed } from "./oncePerTurn"
-import { attackStepEndBlockedByEffect } from "./actions/battleFlow"
+import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { doActivateAbility } from "./activateAbility"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"

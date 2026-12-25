@@ -17,6 +17,9 @@ import {
     takeLifeAndResolve,
 } from "./helpers"
 import { summonDenial } from "../../server/src/logic/summonGate"
+import { triggeredConditionMet } from "../../server/src/logic/triggeredCondition"
+import { checkAuraCondition } from "../../shared/rules/bp"
+import { settleRuleProcessing } from "../../server/src/logic/ruleProcessing"
 import type { GameState, PlayerId } from "./helpers"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・BP1000・バニラ）
@@ -27,12 +30,18 @@ const EFUEL = "BS44-052" // 水の天使エフエル（黄・コスト3）
 const ALICE = "BS44-053" // 闇輝石の巫女アリス（黄・コスト3・界渡）
 const FREEZIEL = "BS44-055" // 水の天使フリージエル（黄・コスト4）
 const HIGH_BP = "BS44-048" // 百碗巨神機ブリアレオース（白・コスト9・BP10000）
+const BRIAREOS = HIGH_BP
 const COST5 = "BS44-044" // コスト5スピリット
 const MINK = "BS44-030" // ミンクユッカー（緑・コスト3・剣獣）
+const HYENUM = "BS44-060" // 砂海の処刑人ハイエナム（青・コスト3）
 const PYRAMID = "BS44-083" // サファイアの海上ピラミッド（青・コスト3・ネクサス）
 const AWAKENING = "BS44-090" // アウェイキングビースト（緑・コスト4・マジック）
 const HOLY_ANKH = "BS44-095" // ホーリーアンク（青・コスト3・マジック）
+const APOLLO_SWORD = "BS44-10thX03" // アポロソード＆ストライクブレード（赤/白・異魔神ブレイヴ）
+const APOLLO_WURM = "BS44-X01" // 太陽神星龍アポロヴルム（赤・化神）
 const PHARAOM = "BS44-X06" // 闇輝石六将 砂海賊神ファラオム（青・【闇奥義・天獄】）
+const ZEKKO = "SD06-016" // 絶甲氷盾（白・フラッシュでアタックステップ終了）
+const HAND_IMMUNE = "BS12-067" // 氷盾の守護者（Lv1無条件で自分の手札は相手の効果を受けない）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -326,6 +335,35 @@ console.log("=== 7. BS44-053 闇輝石の巫女アリス（e1 召喚時オープ
     alLv3.cores = 2
     refreshLevelAsOverrides(s4)
     assert(effectiveCost(s4, "p2", getCard(HOLY_ANKH), true) === 2, "053-e3 働かない：Lv2では条件無視せず軽減が効く")
+
+    // e3 働かない（非【闇奥義】）：ownCardsOnlyColor を使う他キーワード・通常効果には効かない
+    alLv3.cores = 3
+    refreshLevelAsOverrides(s4)
+    const ownBlueCond = { ownCardsOnlyColor: { zones: ["field" as const], color: "blue" as const, atLeast: 5 } }
+    assert(
+        checkAuraCondition(s4, "p1", ownBlueCond, ph, "spirit", { keyword: "yamiOugiTengoku" }),
+        "053-e3 働く：checkAuraCondition は【闇奥義】キーワードなら条件無視",
+    )
+    assert(
+        !checkAuraCondition(s4, "p1", ownBlueCond, ph, "spirit", { keyword: "rengeki" }),
+        "053-e3 働かない：checkAuraCondition は他キーワードでは条件無視しない",
+    )
+    assert(
+        !checkAuraCondition(s4, "p1", ownBlueCond, ph, "spirit"),
+        "053-e3 働かない：checkAuraCondition は通常効果（keyword なし）では条件無視しない",
+    )
+    assert(
+        triggeredConditionMet(s4, "p1", ph, ph, 2, ownBlueCond, { keyword: "yamiOugiJigoku" }),
+        "053-e3 働く：triggeredConditionMet は【闇奥義】キーワードなら条件無視",
+    )
+    assert(
+        !triggeredConditionMet(s4, "p1", ph, ph, 2, ownBlueCond, { keyword: "rengeki" }),
+        "053-e3 働かない：triggeredConditionMet は他キーワードでは条件無視しない",
+    )
+    assert(
+        !triggeredConditionMet(s4, "p1", ph, ph, 2, ownBlueCond, {}),
+        "053-e3 働かない：triggeredConditionMet は通常効果では条件無視しない",
+    )
 }
 
 console.log("=== 8. BS44-090 アウェイキングビースト（e1 メイン 剣獣1コスト召喚＋アタックライフ減少時追加トラッシュ / e2 フラッシュ BP+3000） ===")
@@ -363,4 +401,307 @@ console.log("=== 8. BS44-090 アウェイキングビースト（e1 メイン �
     assert(effectiveBp(s2, "p1", sp) === 4000, `090-e2 働く：フラッシュでBP+3000（bp=${effectiveBp(s2, "p1", sp)}）`)
 }
 
-console.log("すべてのチェックに合格しました 🎉（part2010 バッチ2まで）")
+console.log("=== 9. BS44-10thX03 アポロソード＆ストライクブレード（e1 コストなし召喚不可 / e2 指定アタック＋バトル終了時回復 / e3 化神左右合体でアタックステップ終了不可） ===")
+{
+    assert(getCard(APOLLO_SWORD).name === "アポロソード＆ストライクブレード", "APOLLO_SWORD")
+    assert(getCard(APOLLO_WURM).family.includes("化神"), "APOLLO_WURM")
+    assert(getCard(ZEKKO).name === "絶甲氷盾", "ZEKKO")
+
+    // e1 働く：コストを支払わない召喚は拒否される
+    const s1 = game("bs44-10thx03-e1")
+    assert(
+        summonDenial(s1, { pid: "p1", cardId: APOLLO_SWORD, from: "hand", cause: "effect" }) !== null,
+        "10thX03-e1 働く：コストなし召喚は拒否される",
+    )
+    assert(
+        summonDenial(s1, { pid: "p1", cardId: APOLLO_SWORD, from: "hand", cause: "normal" }) === null,
+        "10thX03-e1 働かない：通常召喚は許可される",
+    )
+
+    // e2 働く：合体アタック時、回復状態の相手スピリットを指定アタックでき、バトル終了時に合体スピリット1体を回復
+    const s2 = game("bs44-10thx03-e2")
+    const host = put(s2, "p1", COST5, 2) // コスト5以上の素のスピリット（アタック時破壊を持たない）
+    const sword = createInstance(APOLLO_SWORD, s2.turn, 0)
+    sword.braveCombined = true
+    s2.players.p1.field.combinedBraves.push(sword)
+    host.braveRefs = [{ instanceId: sword.instanceId, slot: "left" }]
+    refreshLevelAsOverrides(s2)
+    const oppSp = put(s2, "p2", VANILLA, 1) // 回復状態・BP1000
+    s2.turnPlayer = "p1"
+    s2.phase = "attack"
+    handleAction(s2, "p1", { type: "attack", instanceId: host.instanceId })
+    assert(s2.battle?.directed === true && s2.battle?.directedTargetInstanceId === oppSp.instanceId, `10thX03-e2 働く：回復状態の相手スピリットを指定アタックした（directed=${s2.battle?.directed}, target=${s2.battle?.directedTargetInstanceId}）`)
+    // フラッシュを双方パスしてバトル解決→バトル終了時に合体スピリットが回復する
+    handleAction(s2, "p2", { type: "passFlash" })
+    handleAction(s2, "p1", { type: "passFlash" })
+    assert(!host.exhausted, "10thX03-e2 働く：バトル終了時に合体スピリットが回復した")
+
+    // e3 働く：左右に系統「化神」と合体中、相手の絶甲氷盾でアタックステップを終了できない（Q7506 予約済みも不可）
+    const s3 = game("bs44-10thx03-e3-ok")
+    const leftHost = put(s3, "p1", APOLLO_WURM, 3)
+    const rightHost = put(s3, "p1", APOLLO_WURM, 3)
+    const sword3 = createInstance(APOLLO_SWORD, s3.turn, 0)
+    sword3.braveCombined = true
+    s3.players.p1.field.combinedBraves.push(sword3)
+    leftHost.braveRefs = [{ instanceId: sword3.instanceId, slot: "left" }]
+    rightHost.braveRefs = [{ instanceId: sword3.instanceId, slot: "right" }]
+    refreshLevelAsOverrides(s3)
+    s3.turnPlayer = "p1"
+    s3.phase = "attack"
+    s3.players.p2.hand = [ZEKKO]
+    s3.players.p2.reserve = 10
+    handleAction(s3, "p1", { type: "attack", instanceId: leftHost.instanceId })
+    handleAction(s3, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })
+    // 絶甲氷盾のフラッシュはバトル終了時にアタックステップを終了させる予約を立てるが、終了は防がれる
+    handleAction(s3, "p1", { type: "passFlash" })
+    handleAction(s3, "p2", { type: "passFlash" })
+    takeLifeAndResolve(s3, "p2")
+    assert(s3.phase === "attack" && s3.turnPlayer === "p1", `10thX03-e3 働く：化神2体合体中は絶甲氷盾でアタックステップ終了しない（phase=${s3.phase}, turnPlayer=${s3.turnPlayer}）`)
+
+    // e3 働かない：片側だけ合体しているときは絶甲氷盾でアタックステップが終了する
+    const s4 = game("bs44-10thx03-e3-ng")
+    const onlyLeft = put(s4, "p1", APOLLO_WURM, 3)
+    const sword4 = createInstance(APOLLO_SWORD, s4.turn, 0)
+    sword4.braveCombined = true
+    s4.players.p1.field.combinedBraves.push(sword4)
+    onlyLeft.braveRefs = [{ instanceId: sword4.instanceId, slot: "left" }]
+    refreshLevelAsOverrides(s4)
+    s4.turnPlayer = "p1"
+    s4.phase = "attack"
+    s4.players.p2.hand = [ZEKKO]
+    s4.players.p2.reserve = 10
+    handleAction(s4, "p1", { type: "attack", instanceId: onlyLeft.instanceId })
+    handleAction(s4, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })
+    handleAction(s4, "p1", { type: "passFlash" })
+    handleAction(s4, "p2", { type: "passFlash" })
+    takeLifeAndResolve(s4, "p2")
+    assert(s4.phase !== "attack", `10thX03-e3 働かない：片側合体だけでは絶甲氷盾でアタックステップ終了する（phase=${s4.phase}）`)
+}
+
+console.log("=== 10. BS44-060 砂海の処刑人ハイエナム（e1 バースト以外の相手無償召喚で即座に相手手札1枚ランダム破棄 / e2 Lv2相手バースト耐性） ===")
+{
+    assert(getCard(HYENUM).name === "砂海の処刑人ハイエナム", "HYENUM")
+    assert(getCard(HAND_IMMUNE).type === "nexus", "HAND_IMMUNE")
+
+    // e1 働く（Q7244）：相手がバースト効果以外で無償召喚すると、召喚時効果より前に相手手札1枚をランダム破棄
+    const s1 = game("bs44-060-e1-ok")
+    put(s1, "p1", HYENUM, 1)
+    s1.players.p2.hand = [VANILLA, KIJUU, EFUEL]
+    // p2が効果でコストを支払わず召喚
+    resolveAction(
+        s1,
+        "p2",
+        null,
+        { type: "summon", from: "hand", filter: { cardId: VANILLA }, pay: "free" },
+        "テスト無償召喚",
+    )
+    // 手札3枚 → 1枚召喚で2枚 → ハイエナムで1枚破棄されて残り1枚
+    assert(s1.players.p2.hand.length === 1, `060-e1 働く：無償召喚で即座に手札1枚破棄（hand=${s1.players.p2.hand.length}）`)
+    assert(s1.players.p2.trashCards.length === 1, "060-e1 働く：破棄された1枚がトラッシュへ")
+
+    // e1 働かない（手札耐性）：相手に手札耐性（BS12-067）があれば破棄は防がれる
+    const s2 = game("bs44-060-e1-immune")
+    put(s2, "p1", HYENUM, 1)
+    s2.players.p2.field.nexuses.push(createInstance(HAND_IMMUNE, s2.turn, 0))
+    refreshLevelAsOverrides(s2)
+    s2.players.p2.hand = [VANILLA, KIJUU]
+    resolveAction(
+        s2,
+        "p2",
+        null,
+        { type: "summon", from: "hand", filter: { cardId: VANILLA }, pay: "free" },
+        "テスト無償召喚",
+    )
+    assert(s2.players.p2.hand.length === 1, `060-e1 働かない（手札耐性）：共通破棄処理経由のため手札耐性で防がれる（hand=${s2.players.p2.hand.length}）`)
+    assert(s2.players.p2.trashCards.length === 0, "060-e1 働かない（手札耐性）：トラッシュは0枚")
+
+    // e1 働かない：通常召喚（コスト支払いあり）では破棄しない
+    const s3 = game("bs44-060-e1-paid")
+    put(s3, "p1", HYENUM, 1)
+    s3.turnPlayer = "p2"
+    s3.phase = "main"
+    s3.players.p2.hand = [VANILLA, KIJUU]
+    s3.players.p2.reserve = 10
+    handleAction(s3, "p2", { type: "summon", handIndex: 0, level: 1 })
+    assert(s3.players.p2.hand.length === 1, "060-e1 働かない：通常召喚では破棄しない")
+    assert(s3.players.p2.trashCards.length === 0, "060-e1 働かない：通常召喚ではトラッシュ0枚")
+
+    // e1 働かない：バースト効果での無償召喚は対象外
+    const s4 = game("bs44-060-e1-burst")
+    put(s4, "p1", HYENUM, 1)
+    placeBurst(s4, "p2", MOTHER)
+    s4.players.p2.hand = [VANILLA]
+    // p1のアタックでp2のライフが減り、マザー・パイアをバースト発動→無償召喚
+    const atk = put(s4, "p1", VANILLA, 1)
+    s4.turnPlayer = "p1"
+    s4.phase = "attack"
+    handleAction(s4, "p1", { type: "attack", instanceId: atk.instanceId })
+    handleAction(s4, "p2", { type: "passFlash" })
+    handleAction(s4, "p1", { type: "passFlash" })
+    takeLifeAndResolve(s4, "p2")
+    assert(s4.players.p2.field.spirits.some((sp) => sp.cardId === MOTHER), "060-e1 前提：バースト召喚が成功")
+    assert(s4.players.p2.hand.length === 1, "060-e1 働かない：バースト召喚では破棄しない")
+
+    // e2 働く／働かない：Lv2（4コア）は相手バースト効果を受けない、Lv1（1コア）は受ける
+    const s5 = game("bs44-060-e2")
+    const hyLv2 = put(s5, "p1", HYENUM, 4)
+    const hyLv1 = put(s5, "p1", HYENUM, 1)
+    resolveAction(
+        s5,
+        "p2",
+        null,
+        { type: "destroy", side: "opponent", count: 2 },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        true,
+    )
+    assert(s5.players.p1.field.spirits.some((sp) => sp.instanceId === hyLv2.instanceId), "060-e2 働く：Lv2ハイエナムは相手バースト破壊を受けない")
+    assert(!s5.players.p1.field.spirits.some((sp) => sp.instanceId === hyLv1.instanceId), "060-e2 働かない：Lv1ハイエナムは相手バースト破壊を受ける")
+}
+
+console.log("=== 11. BS44-048 百碗巨神機ブリアレオース（e1 ライフ2以上減少前に白のみトラッシュで手札から1コスト召喚 / e2 コスト支払い召喚時に相手スピリット/アルティメットを同数までバウンス） ===")
+{
+    assert(getCard(BRIAREOS).name === "百碗巨神機ブリアレオース", "BRIAREOS")
+
+    // e1 働く（効果による2点減少・Q7227）＆ e2 働く（Q7229 相手耐性スピリットも総数に含む）
+    // interactiveTargets: true で召喚宣言の選択経路も通す
+    const s1 = game("bs44-048-e1-e2-ok", true)
+    s1.players.p1.hand = [BRIAREOS]
+    s1.players.p1.trashCards = [KIJUU] // 白単色のみ・1枚以上
+    s1.players.p1.reserve = 5
+    // 自分のスピリット/アルティメットは0体（召喚後に1体になる）
+    // 相手はスピリット3体
+    put(s1, "p2", VANILLA, 1)
+    put(s1, "p2", VANILLA, 1)
+    put(s1, "p2", VANILLA, 1)
+    resolveAction(s1, "p2", null, { type: "lifeCrush", count: 2, dest: "reserve" })
+    // 手札から1コスト召喚の宣言待ちが出ているはず
+    assert(s1.pendingChoice?.kind === "option", `048-e1 働く：2点減少前に手札召喚宣言待ちが出る（pending=${s1.pendingChoice?.kind}）`)
+    const opt = s1.pendingChoice!.kind === "option" ? s1.pendingChoice!.options?.[0] : undefined
+    assert(opt !== undefined && opt.includes("百碗巨神機ブリアレオース"), `048-e1 働く：候補にブリアレオースが出る（opt=${opt}）`)
+    handleAction(s1, "p1", { type: "resolveChoice", option: opt! })
+    // 1コスト支払い・召喚・e2のバウンス対象選択などがあれば解決
+    let guard = 0
+    while (s1.pendingChoice && guard++ < 15) {
+        const pc = s1.pendingChoice
+        if (pc.kind === "target") {
+            handleAction(s1, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
+        } else if (pc.kind === "option") {
+            handleAction(s1, pc.pid, { type: "resolveChoice", option: pc.options![0]! })
+        } else if (pc.kind === "order") {
+            handleAction(s1, pc.pid, { type: "resolveChoice", order: pc.orderCards!.map((c) => c.id) })
+        } else {
+            break
+        }
+    }
+    assert(s1.players.p1.field.spirits.some((sp) => sp.cardId === BRIAREOS), "048-e1 働く：ブリアレオースがフィールドに召喚された")
+    assert(s1.players.p1.life === 5, `048-e1 働く：召喚したためライフは減らない（life=${s1.players.p1.life}）`)
+    assert(s1.players.p2.field.spirits.length === 1, `048-e2 働く：相手スピリットが自分のスピリット数(1体)と同数になるまで戻された（残り=${s1.players.p2.field.spirits.length}, pending=${s1.pendingChoice?.kind}）`)
+
+    // e1 働かない：ライフ減少が1点のみでは宣言できない
+    const s2 = game("bs44-048-e1-1loss", true)
+    s2.players.p1.hand = [BRIAREOS]
+    s2.players.p1.trashCards = [KIJUU]
+    resolveAction(s2, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" })
+    assert(s2.pendingChoice === null, "048-e1 働かない：1点減少では手札召喚宣言が出ない")
+
+    // e1 働かない（Q7228）：トラッシュが0枚では宣言できない
+    const s3 = game("bs44-048-e1-empty-trash", true)
+    s3.players.p1.hand = [BRIAREOS]
+    s3.players.p1.trashCards = []
+    resolveAction(s3, "p2", null, { type: "lifeCrush", count: 2, dest: "reserve" })
+    assert(s3.pendingChoice === null, "048-e1 働かない（Q7228）：トラッシュが空なら宣言できない")
+
+    // e1 働かない（Q7228）：トラッシュに白を含む多色カード（赤/白のBS44-10thX03）があると「白のみ」不成立
+    const s4 = game("bs44-048-e1-multicolor-trash", true)
+    s4.players.p1.hand = [BRIAREOS]
+    s4.players.p1.trashCards = [KIJUU, APOLLO_SWORD]
+    resolveAction(s4, "p2", null, { type: "lifeCrush", count: 2, dest: "reserve" })
+    assert(s4.pendingChoice === null, "048-e1 働かない（Q7228）：白を含む多色カードがトラッシュにあると宣言できない")
+
+    // e2 働かない：コストを支払わずに召喚したときは召喚時バウンスが発揮しない
+    const s5 = game("bs44-048-e2-free")
+    s5.players.p1.hand = [BRIAREOS]
+    put(s5, "p2", VANILLA, 1)
+    put(s5, "p2", VANILLA, 1)
+    put(s5, "p2", VANILLA, 1)
+    resolveAction(s5, "p1", null, { type: "summon", from: "hand", filter: { cardId: BRIAREOS }, pay: "free" }, "テスト無償召喚")
+    assert(s5.players.p2.field.spirits.length === 3, `048-e2 働かない：無償召喚ではバウンス発揮しない（残り=${s5.players.p2.field.spirits.length}）`)
+}
+
+console.log("=== 12. BS44-030 ミンクユッカー（e1 召喚時コアブ / e2 相手効果でコア2個以下にならない / e3 Lv2相手手札上限5枚） ===")
+{
+    // e1 働く：召喚時にボイドからコア1個をこのスピリットに置く
+    const s1 = game("bs44-030-e1")
+    const mk = put(s1, "p1", MINK, 1)
+    fireSummonTrigger(s1, "p1", mk)
+    assert(mk.cores === 2, `030-e1 働く：召喚時コア+1で2個（cores=${mk.cores}）`)
+
+    // e2 働く：相手効果のコアシュートで2個以下にならない（4個→3個で止まる）
+    const s2 = game("bs44-030-e2")
+    const mk2 = put(s2, "p1", MINK, 4)
+    resolveAction(s2, "p2", null, { type: "removeCores", from: "spirit", side: "opponent", count: 3, to: "trash" })
+    assert(mk2.cores === 3, `030-e2 働く：相手効果ではコア3個で止まる（cores=${mk2.cores}）`)
+
+    // e3 働く（Q7192・Q7193）：Lv2ミンクユッカーがいると相手手札5枚のときドローステップでも増えず、手札耐性でも増えない
+    const s3 = game("bs44-030-e3-draw")
+    put(s3, "p1", MINK, 2) // Lv2
+    s3.players.p2.field.nexuses.push(createInstance(HAND_IMMUNE, s3.turn, 0)) // 手札耐性があってもドローは増えない（Q7193）
+    refreshLevelAsOverrides(s3)
+    s3.players.p2.hand = [VANILLA, VANILLA, VANILLA, VANILLA, VANILLA]
+    s3.turnPlayer = "p2"
+    runTurnStart(s3)
+    assert(s3.players.p2.hand.length === 5, `030-e3 働く（Q7192/Q7193）：手札5枚のときドローステップでも増えない（hand=${s3.players.p2.hand.length}）`)
+
+    // e3 働く（Q7195）：相手手札5枚のとき、手札に戻すバウンスは手札が増えるため対象にできず場に残る
+    const s4 = game("bs44-030-e3-bounce5")
+    put(s4, "p1", MINK, 2)
+    s4.players.p2.hand = [VANILLA, VANILLA, VANILLA, VANILLA, VANILLA]
+    const oppSp = put(s4, "p2", VANILLA, 1)
+    resolveAction(s4, "p1", null, { type: "return", to: "hand", count: 1 })
+    assert(s4.players.p2.field.spirits.some((sp) => sp.instanceId === oppSp.instanceId), "030-e3 働く（Q7195）：手札5枚時は手札バウンスできない")
+
+    // e3 働く（Q7196）：相手手札4枚のとき、合体スピリット（2枚戻る）は対象外だが単体スピリット（1枚戻る）は戻せる
+    const s5 = game("bs44-030-e3-bounce4")
+    put(s5, "p1", MINK, 2)
+    s5.players.p2.hand = [VANILLA, VANILLA, VANILLA, VANILLA]
+    const oppCombined = put(s5, "p2", APOLLO_WURM, 2)
+    const oppBrave = createInstance(APOLLO_SWORD, s5.turn, 0)
+    oppBrave.braveCombined = true
+    s5.players.p2.field.combinedBraves.push(oppBrave)
+    oppCombined.braveRefs = [{ instanceId: oppBrave.instanceId, slot: "left" }]
+    refreshLevelAsOverrides(s5)
+    resolveAction(s5, "p1", null, { type: "return", to: "hand", count: 1 })
+    assert(s5.players.p2.field.spirits.some((sp) => sp.instanceId === oppCombined.instanceId), "030-e3 働く（Q7196）：手札4枚時は2枚戻る合体スピリットはバウンス不可")
+
+    // e3 働く（Q7194）：相手手札がすでに7枚のとき、Lv2ミンクユッカーがいれば5枚になるように相手が破棄する
+    const s6 = game("bs44-030-e3-enforce")
+    put(s6, "p1", MINK, 2)
+    s6.players.p2.hand = [VANILLA, VANILLA, VANILLA, VANILLA, VANILLA, VANILLA, VANILLA]
+    settleRuleProcessing(s6)
+    assert(s6.players.p2.hand.length === 5, `030-e3 働く（Q7194）：7枚→5枚に破棄された（hand=${s6.players.p2.hand.length}）`)
+    assert(s6.players.p2.trashCards.length === 2, "030-e3 働く（Q7194）：2枚がトラッシュに破棄された")
+
+    // e3 働かない（Q7194 手札耐性）：相手に手札耐性（BS12-067）があれば6枚以上でも破棄されない
+    const s7 = game("bs44-030-e3-immune")
+    put(s7, "p1", MINK, 2)
+    s7.players.p2.field.nexuses.push(createInstance(HAND_IMMUNE, s7.turn, 0))
+    refreshLevelAsOverrides(s7)
+    s7.players.p2.hand = [VANILLA, VANILLA, VANILLA, VANILLA, VANILLA, VANILLA, VANILLA]
+    settleRuleProcessing(s7)
+    assert(s7.players.p2.hand.length === 7, `030-e3 働かない（Q7194）：手札耐性があれば6枚以上でも破棄されない（hand=${s7.players.p2.hand.length}）`)
+
+    // e3 働かない：Lv1（1コア）では手札上限は働かない
+    const s8 = game("bs44-030-e3-lv1")
+    put(s8, "p1", MINK, 1)
+    s8.players.p2.hand = [VANILLA, VANILLA, VANILLA, VANILLA, VANILLA, VANILLA]
+    settleRuleProcessing(s8)
+    assert(s8.players.p2.hand.length === 6, "030-e3 働かない：Lv1では相手手札上限は働かない")
+}
+
+console.log("すべてのチェックに合格しました 🎉（part2010 全12枚完了）")

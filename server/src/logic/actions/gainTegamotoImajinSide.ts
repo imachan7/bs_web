@@ -131,6 +131,7 @@ const gainTegamotoImajinSideHandler: ActionHandler<"gainTegamotoImajinSide"> = (
                     byOpponent: undefined,
                     blockedByDirectedTarget: undefined,
                     paidOriginalCost: undefined,
+                    keyword: bound.keyword,
                 })
             ) continue
             entries.push({ effect: bound, src: v, onceId })
