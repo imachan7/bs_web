@@ -1104,10 +1104,18 @@ export function adjustedLevels(
         return floor !== undefined ? Math.max(floor, raw) : raw
     }
     const minLv = levels.find((lv) => lv.cores === minCores)
-    const lv1Cost = lv1Lock ?? (minLv !== undefined ? calcCores(minLv) : minCores + bonus)
+    const lv1Cost =
+        lv1Lock ??
+        (set !== undefined && minLv !== undefined && set.level === minLv.level
+            ? set.value
+            : minLv !== undefined
+              ? calcCores(minLv)
+              : minCores + bonus)
     return levels.map((lv) => {
         if (lv1Lock !== undefined && lv.cores === minCores) return { ...lv, cores: lv1Lock }
-        if (set !== undefined && lv.level === set.level) return { ...lv, cores: Math.max(set.value, lv1Cost) }
+        if (set !== undefined && lv.level === set.level) {
+            return { ...lv, cores: minLv !== undefined && lv.level === minLv.level ? set.value : Math.max(set.value, lv1Cost) }
+        }
         const c = calcCores(lv)
         return { ...lv, cores: lv.cores === minCores ? c : Math.max(c, lv1Cost) }
     })

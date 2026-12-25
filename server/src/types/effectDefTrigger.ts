@@ -755,9 +755,26 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnOnOwnSpiritDestroyed" // トラッシュにあるこのカード自身の効果：familyFilter の系統を持つ自分のスピリットが破壊された時、手札に戻せる（任意。トラッシュに複数枚あれば1枚ずつ戻せる。removal.ts が持ち主のトラッシュを走査する）
+          kind: "trashReturnOnOwnSpiritDestroyed" // トラッシュにあるこのカード自身の効果：familyFilter の系統を持つ自分のスピリットが破壊（includeVanish:true なら消滅も）された時、手札に戻せる（任意。removal.ts が持ち主のトラッシュを走査する）
           levels: null
           familyFilter: string
+          byOpponentOnly: boolean // true＝「相手によって」（バトル・相手の効果のみ。BS44-089）／false＝原因を問わない（BS41-RV004）
+          includeVanish: boolean // true＝「消滅/破壊されたとき」（F44-14・BS44-089）／false＝破壊のみ（BS41-RV004）
+          oncePerTurn: boolean // true＝同名ターン1回（Q25560・BS44-089）／false＝複数枚あれば1枚ずつ戻せる（BS41-RV004）
+      }
+    | {
+          id: string
+          kind: "onHandDiscardedByOpponentEffect" // F44-12（BS44-032）：手札にあるこのカードが相手の効果で破棄されたとき、任意のアクションを実行する
+          levels: null
+          optional: boolean
+          action: EffectAction
+      }
+    | {
+          id: string
+          kind: "stackFromHandOnOwnKourin" // F44-4（BS44-011）：自分のスピリット/アルティメットが《煌臨》したとき、手札にあるこのカードをその煌臨元カードとして追加できる
+          levels: null
+          subjectFilter: ResolvedTargetFilter
+          optional: boolean
       }
     | {
           id: string

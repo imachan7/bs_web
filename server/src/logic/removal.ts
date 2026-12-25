@@ -290,28 +290,55 @@ function enterDestroyWaiting(
     }
 
     const originalContext = context
+    const isBattleDestroy = context?.battle !== undefined || context?.bpCompare === true
+    const destroyerPid = isBattleDestroy ? (context?.battleOpponent?.pid ?? context?.sourcePid) : context?.sourcePid
+    const destroyerInstId = isBattleDestroy ? context?.battleOpponent?.instanceId : context?.sourceInstanceId
     if (
         cause === "destroy" &&
-        context?.sourceType !== undefined &&
-        context.battle === undefined &&
-        context.bpCompare !== true &&
-        context.sourcePid !== undefined &&
-        context.sourcePid !== ownerPid &&
-        hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid) => {
+        (isBattleDestroy || context?.sourceType !== undefined) &&
+        destroyerPid !== undefined &&
+        destroyerPid !== ownerPid &&
+        hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid, sourceInst) => {
             if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
-            if (sourcePid !== context!.sourcePid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
-            const sf = effect.constraint.sourceFilter
-            if (!sf) return true
-            if (sf.kinds !== undefined) {
-                const types = [context!.sourceType, ...(context!.extraSourceTypes ?? [])]
-                if (!sf.kinds.some((k) => types.includes(k))) return false
-            }
-            if (sf.family !== undefined) {
-                const wanted = Array.isArray(sf.family) ? sf.family : [sf.family]
-                const srcInst = context!.sourceInstanceId !== undefined ? findInstanceAnywhere(state, context!.sourceInstanceId) : null
-                if (srcInst) {
+            if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
+            const targetKind: "spirit" | "ultimate" = master.type === "ultimate" ? "ultimate" : "spirit"
+            if (!effect.constraint.targetKinds.includes(targetKind)) return false
+            if (isBattleDestroy && effect.constraint.by === "effect") return false
+            const src = effect.constraint.source
+            if (src === "any") return true
+            if (src === "self") return destroyerInstId !== undefined && destroyerInstId === sourceInst.instanceId
+            const srcInst = destroyerInstId !== undefined ? findInstanceAnywhere(state, destroyerInstId) : null
+            if (isBattleDestroy) {
+                if (!srcInst) return false
+                const srcKind = getCard(srcInst.cardId).type
+                if (srcKind !== "spirit" && srcKind !== "ultimate") return false
+                if (!src.kinds.includes(srcKind)) return false
+                if (src.family !== undefined) {
+                    const wanted = Array.isArray(src.family) ? src.family : [src.family]
                     if (!wanted.some((f) => spiritHasFamily(state, sourcePid, srcInst, f))) return false
-                } else if (context!.sourceFamilies !== undefined) {
+                }
+                return true
+            }
+            // 効果破壊：場にいる個体なら実インスタンスの種別・系統で判定する。
+            // 手札の【アクセル】使用（sourceType:"magic", extraSourceTypes:["spirit"], sourceInstanceId なし）は
+            // フィールドのスピリットではないため除外する（Q7441）
+            if (srcInst) {
+                const srcKind = getCard(srcInst.cardId).type
+                if (srcKind !== "spirit" && srcKind !== "ultimate") return false
+                if (!src.kinds.includes(srcKind)) return false
+                if (src.family !== undefined) {
+                    const wanted = Array.isArray(src.family) ? src.family : [src.family]
+                    if (!wanted.some((f) => spiritHasFamily(state, sourcePid, srcInst, f))) return false
+                }
+                return true
+            }
+            if (context!.sourceType === "magic") return false
+            const srcType = context!.sourceType
+            if (srcType !== "spirit" && srcType !== "ultimate") return false
+            if (!src.kinds.includes(srcType)) return false
+            if (src.family !== undefined) {
+                const wanted = Array.isArray(src.family) ? src.family : [src.family]
+                if (context!.sourceFamilies !== undefined) {
                     if (!wanted.some((f) => context!.sourceFamilies!.includes(f))) return false
                 } else {
                     const cardId = context!.sourceCardId ?? state.currentEffectSource?.cardId
@@ -673,14 +700,21 @@ function suspendDestroyCommit(
 
 // kind:"trashReturnOnOwnSpiritDestroyed"。トラッシュに複数枚あれば1枚ずつ戻せる（任意）。
 // 「手札に戻せる」は任意なので持ち主に確認する（2026-10-11 ユーザー確認）。ほかの誘発の選択待ちより後に聞く
-function returnTrashOnOwnSpiritDestroyed(state: GameState, pid: PlayerId, families: string[]): void {
+function returnTrashOnOwnSpiritDestroyed(
+    state: GameState,
+    pid: PlayerId,
+    families: string[],
+    opts: { isVanish: boolean; byOpponent: boolean },
+): void {
     const player = state.players[pid]
     for (const cardId of [...player.trashCards]) {
         if (trashCardEffectsDisabled(state, cardId, pid)) continue
         const e = getCard(cardId).effects.find((x) => x.kind === "trashReturnOnOwnSpiritDestroyed")
         if (!e || e.kind !== "trashReturnOnOwnSpiritDestroyed" || !families.includes(e.familyFilter)) continue
+        if (opts.isVanish && !e.includeVanish) continue
+        if (e.byOpponentOnly && !opts.byOpponent) continue
         noteCoverage(e, "trashReturnOnOwnSpiritDestroyed")
-        requestTrashReturn(state, pid, cardId)
+        requestTrashReturn(state, pid, cardId, e.oncePerTurn ? e.id : undefined)
     }
 }
 
@@ -911,7 +945,12 @@ function fireOwnSpiritDestroyed(
         if (state.pendingChoice) pushResumeFrames(state, [eventBurstsFrame(state, [oppBurst])])
         else fireEventBursts(state, [oppBurst])
     }
-    if (!isVanishWaiting(inst)) returnTrashOnOwnSpiritDestroyed(state, ownerPid, getCard(inst.cardId).family)
+    const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
+    const isVanish = vanishW !== undefined
+    const byOpponentForTrash = isVanish
+        ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid)
+        : byOpponentEffect || byBattle
+    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash })
     if (!isVanishWaiting(inst)) returnTrashOnOwnKeywordSpiritDestroyed(state, ownerPid, inst, byOpponentEffect || byBattle)
 }
 
@@ -1483,7 +1522,14 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
     // バーストの判定材料には、条件の時点（＝破壊された今）にセットされていたカードを控える。列の途中でセットされたバーストは発動できない（BURST.md §1.4）
     const finish: DestroyBatchFrame = { ...frame, phase: "finish", ...(oppBursts.length > 0 ? { oppBursts: eventBurstsFrame(state, oppBursts).checks } : {}) }
     resolveDestroyQueue(state, items)
-    for (const e of entries) returnTrashOnOwnSpiritDestroyed(state, e.pid, getCard(e.inst.cardId).family)
+    for (const e of entries) {
+        const vanishW = e.inst.waiting?.kind === "vanish" ? e.inst.waiting : undefined
+        const isVanish = vanishW !== undefined
+        const byOpponentForTrash = isVanish
+            ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== e.pid)
+            : e.byOpponentEffect || e.byBattle
+        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash })
+    }
     for (const e of entries) returnTrashOnOwnKeywordSpiritDestroyed(state, e.pid, e.inst, e.byOpponentEffect || e.byBattle)
     if (state.pendingChoice && !state.winner) {
         // 列（とその項目の続き）の後ろに積む。列の項目は消化のたびに先頭へ積み直されるので、追い越されない（RESUME_STACK.md §3）

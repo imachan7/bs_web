@@ -7007,7 +7007,13 @@
           2
         ],
         "constraint": {
-          "type": "destroyedByOwnEffectSuppressed"
+          "type": "destroyedByOwnEffectSuppressed",
+          "by": "effect",
+          "source": "any",
+          "targetKinds": [
+            "spirit",
+            "ultimate"
+          ]
         }
       },
       {
@@ -10115,7 +10121,10 @@
         "id": "BS41-RV004-e2",
         "kind": "trashReturnOnOwnSpiritDestroyed",
         "levels": null,
-        "familyFilter": "妖蛇"
+        "familyFilter": "妖蛇",
+        "byOpponentOnly": false,
+        "includeVanish": false,
+        "oncePerTurn": false
       },
       {
         "id": "BS41-RV004-e3",

@@ -8,14 +8,20 @@ export type UsedMagicDestAction =
           type: "redirectUsedMagic"
           to: "tegamoto"
           includeFieldPlaced?: true
-          after?: {
-              kind: "summonInstead"
-              require: { ownFieldHas: TargetFilter } | { discardHand: 1 }
-          }
+          after?:
+              | {
+                    kind: "summonInstead"
+                    require: { ownFieldHas: TargetFilter } | { discardHand: 1 }
+                }
+              | {
+                    kind: "stackAsKourinOrigin" // F44-3（BS44-008）：手元に置くかわりに、targetFilter に合う自分のスピリット等の下に煌臨元カードとして追加できる
+                    targetFilter: TargetFilter
+                }
           magicUseId?: Runtime<string>
           summonInsteadOfTegamoto?: Runtime<true>
           discardConfirmed?: Runtime<true>
           summonNow?: Runtime<true>
+          stackOriginConfirmed?: Runtime<true>
       }
     | {
           type: "redirectUsedMagic"

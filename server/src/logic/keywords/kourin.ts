@@ -21,6 +21,7 @@ import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBattlerSummonedOrKourinedHandExtraItems, ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
+import { ownKourinStackedHandStackItems } from "./kourinHandStack"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { battlers, bravesOf, currentLevel, instColors } from "../../../../shared/rules/level"
@@ -179,6 +180,7 @@ function finishKourinTriggers(
               }]
             : []),
         ...ownKourinStackedHandItems(state, pid, t),
+        ...ownKourinStackedHandStackItems(state, pid, t),
         ...(getCard(t.cardId).type === "spirit" || getCard(t.cardId).type === "ultimate"
             ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), getCard(t.cardId).type === "ultimate" ? "ultimate" : "spirit")
             : []),

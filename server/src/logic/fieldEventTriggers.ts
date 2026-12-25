@@ -7,6 +7,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
@@ -1378,10 +1379,22 @@ export function notifyHandGained(
 // discardedPick／bySelfEffectOnly が読む。発生源が分からない経路は undefined で、bySelfEffectOnly は不発に倒す）
 export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, discardedCardIds: string[], sourceInstanceId?: string): void {
     if (discardedCardIds.length < 1 || state.winner) return
-    fireFieldEventTriggers(state, pid, "ownHandDiscardedByEffect", undefined, undefined, undefined, discardedCardIds.length, {
-        discardedCardIds,
-        ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
-    })
+    const extraItems = handDiscardedOpponentEffectItems(state, pid, discardedCardIds)
+    fireFieldEventTriggers(
+        state,
+        pid,
+        "ownHandDiscardedByEffect",
+        undefined,
+        undefined,
+        undefined,
+        discardedCardIds.length,
+        {
+            discardedCardIds,
+            ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
+        },
+        undefined,
+        extraItems.length > 0 ? extraItems : undefined,
+    )
 }
 
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。

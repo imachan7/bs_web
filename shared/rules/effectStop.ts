@@ -289,6 +289,8 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "freeSummonFromHandOnDiscarded",
     "freeSummonFromHandOnOwnDeckMill",
     "freeSummonFromHandOnOwnSummoned",
+    "onHandDiscardedByOpponentEffect",
+    "stackFromHandOnOwnKourin",
     "extraStepAfterAttackStep",
     "activated",
     "handActivated",

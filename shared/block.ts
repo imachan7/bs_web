@@ -511,6 +511,7 @@ export function matchesDirectedAttackFilter(
             scope: "targeted",
             sourceType: card(attacker.inst.cardId).type,
             sourceColors: colorlessWhenAttacking(board, attacker.pid, attacker.inst) ? [] : instColors(attacker.inst),
+            ...(filter.ignoresArmor ? { ignoreAllArmor: true as const } : {}),
         })
         if (resisted) return "このスピリットは効果を受けないため指定できません"
     }
