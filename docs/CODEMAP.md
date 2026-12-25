@@ -2787,7 +2787,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withMovedProbe`（fn）
 - `lastMovedCount`（fn）
 - `recordCores`（fn）
-- `recordPlacedCores`（fn）：placeCores のうち複数取り元（ownSpirits・life・to:"self" 等）を扱う経路（placeCoresGather）が実際に置いたコアの数。
+- `recordPlacedCores`（fn）：placeCores が実際に置いたコアの数（BS25-X03-2「コアが1個以上置かれたら」・BS45-075「ライフに置ける。そうしたとき」）
 - `lastPlacedCoresOf`（fn）
 - `recordGrandwalkerCores`（fn）
 - `lastGrandwalkerCoresOf`（fn）
