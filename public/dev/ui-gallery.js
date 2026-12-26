@@ -8359,10 +8359,12 @@ SCENES.push({
     await pressOpt(c.B, "この支払いで確定")
     await sleep(400)
     ;(await find(c.B, "リーヴォルフ", ".targetable")).click(); await sleep(700)
-    await press(c.A, "剣獣女王メーディアを1コスト支払って召喚する")
-    for (let i = 0; i < 4; i++) { if (!(await acceptChoice(c.A))) break }
+    await pickCard(c.A, "剣獣女王メーディア")
+    // 召喚で置くコアを1個、リザーブから払う
+    if (isMobile(c)) for (let i = 0; i < 4; i++) { if (!(await acceptChoice(c.A))) break }
+    else { await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋"); await press(c.A, "召喚", 900) }
     ;(await find(c.A, "ロクケラトプス", ".targetable")).click(); await sleep(900)
-    if (![...c.A.querySelectorAll("#field-self .card")].some((e) => (e.textContent || "").includes("剣獣女王メーディア"))) throw new Error("メーディアが場に出ていない")
+    if (![...c.A.querySelectorAll("#my-spirits .card")].some((e) => (e.textContent || "").includes("剣獣女王メーディア"))) throw new Error("メーディアが場に出ていない")
   },
 })
 
