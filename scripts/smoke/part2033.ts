@@ -230,7 +230,11 @@ console.log("=== 2. BS45-005 サンダー・Z・タイガー ===")
     const oppArmor = putSpirit(s, "p2", ARMOR_RED, 1) // 機獣に【重装甲：赤/紫】
     startAttack(s, "p1", me.instanceId, oppArmor.instanceId)
     assert(s.battle?.directed === true, "BS45-005-e1/e2: 【重装甲：赤】を無視して指定アタックできる")
-    assert(effectiveBp(s, "p1", me) === baseLv2 + 15000, `BS45-005-e3: Lv2+創界神でBP+15000 (bp=${effectiveBp(s, "p1", me)})`)
+    assert(effectiveBp(s, "p1", me) === baseLv2 + 15000, `BS45-005-e3/e4: Lv2+創界神でBP+15000 (bp=${effectiveBp(s, "p1", me)})`)
+    // 「創界神ネクサスがある間」：バトル中に離れたら +10000 も消える
+    s.players.p1.field.grandwalkers = []
+    refreshLevelAsOverrides(s)
+    assert(effectiveBp(s, "p1", me) === baseLv2 + 5000, "BS45-005-e4: 創界神が離れたら+10000は消える")
 
     // 創界神なし: Lv2アタック時BP+5000のみ
     const sNoGw = game("bs45-005-nogw")

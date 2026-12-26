@@ -154,50 +154,35 @@
       },
       {
         "id": "BS45-005-e3",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           2,
           3
         ],
-        "optional": false,
-        "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "timedEffect",
-              "duration": "battle",
-              "target": "self",
-              "content": [
-                {
-                  "type": "bp",
-                  "amount": 5000
-                }
-              ]
-            },
-            {
-              "type": "if",
-              "cond": {
-                "count": {
-                  "grandwalkers": {
-                    "side": "own"
-                  }
-                },
-                "atLeast": 1
-              },
-              "then": {
-                "type": "timedEffect",
-                "duration": "battle",
-                "target": "self",
-                "content": [
-                  {
-                    "type": "bp",
-                    "amount": 10000
-                  }
-                ]
-              }
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "heading": "attack"
+        }
+      },
+      {
+        "id": "BS45-005-e4",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 10000,
+          "heading": "attack",
+          "condition": {
+            "grandwalkers": {
+              "side": "own"
             }
-          ]
+          }
         }
       }
     ]
