@@ -83,14 +83,13 @@ export function lifeNonSoulCoreBlockedByEffect(state: GameState, actorPid: Playe
 }
 
 // コアを置くの問い合わせ（EFFECT_GATE.md §4 の 5j）：止める禁止の理由（無ければ null）。原因を問わない
-export function coreGainBlocked(state: GameState, from: string, to: string, srcColors?: Color[], actorPid?: PlayerId): string | null {
+// actorPid＝その効果の持ち主（コアが置かれる側とは限らない）。省略できる形にすると、渡し忘れで制限が働かない
+export function coreGainBlocked(state: GameState, from: string, to: string, srcColors: Color[] | undefined, actorPid: PlayerId): string | null {
     if (to === "life") {
         if ((from === "void" || from === "reserve") && isEndStepLocked(state, "lifeChargeFromVoidOrReserve")) return "ボイド/リザーブからライフにコアを置けない"
         if (from === "void" && hasGlobalConstraint(state, "noVoidToLife")) return "ボイドからライフにコアを置けない"
-        if (actorPid !== undefined) {
-            const lifeBlocked = lifeNonSoulCoreBlockedByEffect(state, actorPid)
-            if (lifeBlocked !== null) return lifeBlocked
-        }
+        const lifeBlocked = lifeNonSoulCoreBlockedByEffect(state, actorPid)
+        if (lifeBlocked !== null) return lifeBlocked
     }
     if (from === "void" && (to === "field" || to === "reserve") && state.phase !== "core" && hasGlobalConstraint(state, "voidCoreBlockedOutsideCoreStep")) {
         return "コアステップ以外はボイドからコアを置けない"

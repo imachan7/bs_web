@@ -346,7 +346,7 @@ console.log("=== 8. BS46-075 天空勇士アイビージャ（F46-12: オープ�
     if (s2.pendingChoice !== null) {
         assert(handleAction(s2, "p1", { type: "resolveChoice", instanceId: tsume.instanceId }) === null, "075-e2: 回復させる爪鳥を選択")
     }
-    assert(tsume.cores === 2 && tsume.isRested === false, "075-e2: スピリットにコアを置いて爪鳥を回復")
+    assert(tsume.cores === 2 && Boolean(tsume.isRested) === false, "075-e2: スピリットにコアを置いて爪鳥を回復")
 
     const s3 = game("075-e2-ultonly")
     const ult3 = putUltimate(s3, "p1", BS46_075, 1)
@@ -399,7 +399,7 @@ console.log("=== 10. BS46-093 リーフハイドパス（F46-13: 重疲労させ
     assert(handleAction(s, "p2", { type: "pass" }) === null, "093: 相手フラッシュパス")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "093: リーフハイドパス使用")
     assert(opp1.heavyRested === true, "093-e1: 相手スピリットが重疲労")
-    assert(tsume.isRested === false, "093-e1: 重疲労させたので爪鳥が回復")
+    assert(Boolean(tsume.isRested) === false, "093-e1: 重疲労させたので爪鳥が回復")
 
     // 動く（対話選択）: interactiveTargets=true で3体を順に選んでも lastTargets が引き継がれ回復する
     const si = game("093-interactive", true)
@@ -419,8 +419,8 @@ console.log("=== 10. BS46-093 リーフハイドパス（F46-13: 重疲労させ
         assert(si.pendingChoice !== null, "093i: 対象選択待ちが出る")
         assert(handleAction(si, "p1", { type: "resolveChoice", instanceId: target.instanceId }) === null, "093i: 対象を選択")
     }
-    assert(oppA.heavyRested && oppB.heavyRested && oppC.heavyRested && !oppD.heavyRested, "093i: 選んだ3体だけ重疲労")
-    assert(tsumeI.isRested === false, "093i: 対話選択後も爪鳥が回復")
+    assert([oppA, oppB, oppC].every((o) => o.heavyRested === true) && oppD.heavyRested !== true, "093i: 選んだ3体だけ重疲労")
+    assert(Boolean(tsumeI.isRested) === false, "093i: 対話選択後も爪鳥が回復")
 
     // 動かない: 相手フィールドに重疲労できる対象がいない → 爪鳥は回復しない
     const s2 = game("093-none")
@@ -476,7 +476,7 @@ console.log("=== 12. BS46-X07 天空神鳥ハロエリス（F46-12 + 召喚/ア�
     const opp1 = putSpirit(s2, "p2", BS46_018, 1)
     const opp2 = putSpirit(s2, "p2", VANILLA, 1)
     fireSummonTrigger(s2, "p1", halo)
-    assert(opp1.heavyRested || opp2.heavyRested, "x07-e2: 召喚時に相手1体を重疲労")
+    assert(opp1.heavyRested === true || opp2.heavyRested === true, "x07-e2: 召喚時に相手1体を重疲労")
     refreshLevelAsOverrides(s2)
     const heavyOpp = opp1.heavyRested ? opp1 : opp2
     assert(refreshBlocked(s2, "p2", heavyOpp, "magic") === true, "x07-e5: 重疲労中の相手スピリットは回復不可")
@@ -484,7 +484,7 @@ console.log("=== 12. BS46-X07 天空神鳥ハロエリス（F46-12 + 召喚/ア�
 
     assert(handleAction(s2, "p1", { type: "nextPhase" }) === null, "x07: アタックステップへ")
     assert(handleAction(s2, "p1", { type: "attack", instanceId: halo.instanceId }) === null, "x07: アタック宣言")
-    assert(opp1.heavyRested && opp2.heavyRested, "x07-e3: アタック時にもう1体も重疲労")
+    assert(opp1.heavyRested === true && opp2.heavyRested === true, "x07-e3: アタック時にもう1体も重疲労")
     assert(handleAction(s2, "p2", { type: "pass" }) === null, "x07: フラッシュパス1")
     assert(handleAction(s2, "p1", { type: "pass" }) === null, "x07: フラッシュパス2")
     assert(handleAction(s2, "p2", { type: "takeLife" }) === null, "x07: ライフで受ける")

@@ -72,17 +72,8 @@ export type UTriggerProgress = {
     forceCritical?: true // 段4 の開始時に【クリティカルヒット】の強制（BS29-063-3）が効いている印。hitBonus の pick 合致数と uTriggerHitCost 条件の解決に使う
 }
 
-// placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
-// 複数取り元用の placeCoresGather が取り元に持たないので、to:"self"・count:"any"・取り元の配列と
-// 組み合わせると無言で何も置かれない（甲蛾忍ルニヘル #1424）。その組み合わせは型で書けなくする。
-// 自身へ置くときは to:"spirit", target:"self" で書く。
-export type PlaceCoresTo = "reserve" | "trash" | "life" | "spirit" | "nexus" | "deckSide" | "deckSideToReserve" | "self"
-export type PlaceCoresGatherFrom = "reserve" | "trash" | "self" | "field" | "ownSpirits" | "life"
-
-export type PlaceCoresCommon = { type: "placeCores"; soulChoiceTarget?: Runtime<string>; ifSoulCorePlaced?: EffectAction; andThen?: Runtime<EffectAction>; eventTargetId?: Runtime<string>; target?: "self" | "one" | "all"; anyField?: true; anySide?: true; targets?: number; targetsCounter?: Runtime<EffectCounter>; filter?: TargetFilter; fromInstanceId?: Runtime<string>; countCounter?: EffectCounter; countMax?: number; upTo?: true; fillTo?: number; downTo?: number; upToLevel?: number; orReserve?: true; excludeIds?: Runtime<string[]>; upToTargetId?: Runtime<string>; spread?: true; spreadRemaining?: Runtime<number>; spreadChosen?: Runtime<string[]>; gathered?: Runtime<number>; gatherNeed?: Runtime<number>; lifeTaken?: Runtime<true>; lifeTakenCount?: Runtime<number>; gatherPick?: Runtime<string>; gatherLifeCount?: Runtime<number>; noOwnBurst?: true; replacedFromVoid?: Runtime<true>; redirectLifePid?: Runtime<PlayerId>; seimeiChecked?: Runtime<true>; excludeUltimate?: true; maxLife?: number }
-// placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
-// excludeSoulCore＝トラッシュ/リザーブ等から置くときに[ソウルコア]を除く（F26。BS40-009。void/destroyed には書けないようこの枝だけに置く）
-export type PlaceCoresGatherAction = PlaceCoresCommon & { from: PlaceCoresGatherFrom | PlaceCoresGatherFrom[]; to: PlaceCoresTo; count: number | "all" | "any"; excludeSoulCore?: true }
+export type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresGatherFrom, PlaceCoresTo } from "./placeCoresAction"
+import type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresTo } from "./placeCoresAction"
 
 declare global { interface ActionMode {} }
 // エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）

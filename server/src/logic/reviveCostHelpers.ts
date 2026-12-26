@@ -25,7 +25,7 @@ export function canPayVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: 
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
     if (hasVoidCoreFromLife(state)) return availableReplacedLifeCores(state, ownerPid, src, srcType, 1) < 1 ? "ライフからコアを置けない" : null
-    return coreGainBlocked(state, "void", "field", instColors(src)) || coreGainAllowance(state, ownerPid, srcType, "void", "field") < 1 ? "ボイドからコアを置けない" : null
+    return coreGainBlocked(state, "void", "field", instColors(src), ownerPid) || coreGainAllowance(state, ownerPid, srcType, "void", "field") < 1 ? "ボイドからコアを置けない" : null
 }
 
 export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance, soulFromLife?: boolean): boolean {
@@ -40,7 +40,7 @@ export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: Car
         finishReplacedLifeLoss(state, ownerPid, 1)
         return true
     }
-    if (coreGainBlocked(state, "void", "field", instColors(src))) return false
+    if (coreGainBlocked(state, "void", "field", instColors(src), ownerPid)) return false
     if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "field", 1) < 1) return false
     inst.cores += 1
     log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を置いた。`)
