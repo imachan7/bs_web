@@ -714,6 +714,123 @@
     ]
   },
   {
+    "cardId": "BS45-063",
+    "name": "砂海の弓兵ガゼリク",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードを召喚するとき、自分のトラッシュにあるネクサスカードのシンボルでも召喚コストを軽減できる。\nLv1･Lv2･Lv3『自分のアタックステップ開始時』\nコスト4以下の相手のスピリット1体を破壊する。\nまたは、自分の青の創界神ネクサスのコア1個をボイドに置くことで、コスト6以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS45-063-e1",
+        "kind": "trashSymbolReduction",
+        "levels": null,
+        "scope": "self",
+        "trashCardTypes": [
+          "nexus"
+        ]
+      },
+      {
+        "id": "BS45-063-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "コスト4以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "cost": {
+                      "max": 4
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分の青の創界神ネクサスのコア1個をボイドに置き、コスト6以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "color": "blue"
+                    },
+                    "count": 1,
+                    "to": "void",
+                    "share": "one"
+                  },
+                  "then": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "cost": {
+                        "max": 6
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS45-069",
     "name": "バイナリースタードラゴン",
     "type": "ultimate",

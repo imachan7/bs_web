@@ -76,6 +76,21 @@ export function grandwalkerSkillCost(
             cost = e.to
         }
     }
+    for (const src of effectSources(board, pid)) {
+        const srcLv = currentLevel(src).level
+        for (const e of card(src.cardId).effects) {
+            if (e.kind !== "grandwalkerSkillCostMod") continue
+            if (!entryActive(board, pid, src, e, srcLv)) continue
+            if (!cardNameIs(self, e.name)) continue
+            if (e.phaseTurn !== undefined) {
+                if (board.phase !== e.phaseTurn.phase) continue
+                if (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
+                if (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+            }
+            noteCoverage(e, "grandwalkerSkillCostMod")
+            cost = Math.max(0, cost + e.delta)
+        }
+    }
     return cost
 }
 

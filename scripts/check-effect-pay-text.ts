@@ -96,6 +96,8 @@ function collectFromEffects(effects: unknown): {
             }
             if (rec.pay !== undefined && typeof rec.pay === "object" && rec.pay !== null && "fixed" in rec.pay) {
                 entryFixed.push({ kind, pay: rec.pay })
+            } else if (kind === "flashSummonFromHand" && typeof rec.fixedCost === "number") {
+                entryFixed.push({ kind, pay: { fixed: rec.fixedCost } })
             } else if (
                 kind === "reviveOnDestroy" &&
                 typeof rec.cost === "object" &&

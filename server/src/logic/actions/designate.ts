@@ -51,7 +51,18 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
         if (picked !== null) settleAndFinish(picked, [])
         return
     }
-    const count = action.count ?? 1
+    const baseCount = action.count ?? 1
+    const domainBonus = self
+        ? state.timedEffects.reduce(
+              (max, r) =>
+                  r.target.kind === "instance" && r.target.instanceId === self.instanceId
+                      ? Math.max(max, ...r.content.filter((c) => c.type === "grandwalkerDomainTargetCount").map((c) => c.count))
+                      : max,
+              0,
+          )
+        : 0
+    const count = Math.max(baseCount, domainBonus)
+    const upTo = action.upTo === true || (domainBonus > baseCount && chosen.length >= baseCount)
     if (action.picked?.settled === true) {
         settleAndFinish(action.picked.ids, candidates.map((s) => s.instanceId))
         return
@@ -70,14 +81,14 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
         return
     }
     // 候補2体以上なら聞く。「まで」は1体でも聞く（選ばずに終えられる）
-    if (state.interactiveTargets && (candidates.length >= 2 || action.upTo)) {
+    if (state.interactiveTargets && (candidates.length >= 2 || upTo)) {
         suspend(state, {
             pid: owner,
             kind: "target",
-            prompt: `${sourceName}：指定するスピリットを選んでください（${chosen.length + 1}/${count}体目${action.upTo ? "。選ばずに終えることもできる" : ""}）`,
+            prompt: `${sourceName}：指定するスピリットを選んでください（${chosen.length + 1}/${count}体目${upTo ? "。選ばずに終えることもできる" : ""}）`,
             candidates: candidates.map((s) => s.instanceId),
-            optional: action.upTo === true,
-            ...(action.upTo ? { resolveOnSkip: true } : {}),
+            optional: upTo,
+            ...(upTo ? { resolveOnSkip: true } : {}),
             action: { ...action, chosen, awaiting: true },
             selfInstanceId: self ? self.instanceId : null,
         })
