@@ -205,6 +205,7 @@ console.log("=== 2. Sバースト条件（1度に2枚以上 / 6枚以上 / ど�
     })
     assert(s.players.p1.field.spirits.some((i) => i.cardId === X04), "Q7058: フェンリグ召喚")
     assert(s.players.p2.hand.length === 5 && s.players.p2.field.spirits.length === 1, "Q7058: 1枚ずつ増えただけでは戻す効果は発揮しない")
+    assert(s.log.some((l) => JSON.stringify(l).includes("手札は1度に1枚増え、いま5枚")), "戻すかどうかの理由（増えた枚数と手札の枚数）がログに出る")
 }
 
 console.log("=== 3. 合体スピリットの4パターン（Q7047） ===")
