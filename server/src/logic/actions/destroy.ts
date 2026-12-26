@@ -63,7 +63,7 @@ import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
 import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
-import { currentRecordScope, lastDestroyedLevelOf, lastMovedOf, recordDestroyedCount, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
+import { currentRecordScope, lastDestroyedLevelOf, lastMovedOf, recordDestroyedCount, recordDestroyedFamilies, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
 
 // このファイルの候補集めはすべて「破壊する対象」。破壊待機状態のスピリットはそこからさらに破壊されない（TIMING_CHART §1.5）ので外す
 const pickEnemyCandidates: typeof pickEnemyCandidatesIncludingPending = (state, targetPid, maxBp, extraPredicate = () => true, ...rest) =>
@@ -165,8 +165,9 @@ export function enemyDestroyCandidatesForPay(
     // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
     if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
-    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "other", filter, ignoreSuperArmor)
-    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter, ignoreSuperArmor)
+    const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "other", filter, armorIgnore)
+    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter, armorIgnore)
 }
 
 export function destroyCandidateCountForPay(
@@ -185,9 +186,10 @@ export function destroyCandidateCountForPay(
         for (const rawF of action.eachFilter) {
             const { filter: rf, ignoreSuperArmor } = applyDestroyFilterBonuses(state, owner, srcType, srcCardId, srcInst, rawF)
             const ok = (s: CardInstance): boolean => !isTrashWaiting(s) && matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? opp, s, rf, selfInstanceId)
+            const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
             const list = action.anySide
-                ? pickAnySideCandidates(state, owner, ok, srcColors, srcType, "other", rf, ignoreSuperArmor)
-                : pickEnemyCandidates(state, opp, Infinity, ok, srcColors, srcType, "other", rf, ignoreSuperArmor)
+                ? pickAnySideCandidates(state, owner, ok, srcColors, srcType, "other", rf, armorIgnore)
+                : pickEnemyCandidates(state, opp, Infinity, ok, srcColors, srcType, "other", rf, armorIgnore)
             for (const s of list) ids.add(s.instanceId)
         }
         return ids.size
@@ -299,7 +301,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         if (action.eachFilter) {
             const resolvedFilters = action.eachFilter.map((f) => applyDestroyFilterBonuses(state, owner, srcType, self?.cardId, self ?? undefined, f))
             const anyIgnoreSuperArmor = resolvedFilters.some((r) => r.ignoreSuperArmor)
-            const eachExtraAttempt = anyIgnoreSuperArmor ? { ignoreSuperArmor: true as const } : undefined
+            const eachExtraAttempt = action.ignoresArmor ? { ignoreAllArmor: true as const } : anyIgnoreSuperArmor ? { ignoreSuperArmor: true as const } : undefined
             let ids = action.picked?.ids
             if (!ids) {
                 const chosen = [...(action.eachChosen ?? [])]
@@ -310,15 +312,16 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                         !chosen.includes(s.instanceId) &&
                         !isTrashWaiting(s) &&
                         matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? opp, s, rf, self?.instanceId)
+                    const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
                     const pool = action.anySide
-                        ? pickAnySideCandidates(state, owner, ok, srcColors, srcType, "other", rf, ignoreSuperArmor)
-                        : pickEnemyCandidates(state, opp, Infinity, ok, srcColors, srcType, "other", rf, ignoreSuperArmor)
+                        ? pickAnySideCandidates(state, owner, ok, srcColors, srcType, "other", rf, armorIgnore)
+                        : pickEnemyCandidates(state, opp, Infinity, ok, srcColors, srcType, "other", rf, armorIgnore)
                     let id: string
                     if (pool.length <= 1) id = pool[0]?.instanceId ?? ""
                     else if (!state.interactiveTargets)
                         id = action.anySide
-                            ? (pickAnySideByBp(state, owner, Infinity, ok, srcColors, srcType, "other", true, ignoreSuperArmor, rf)?.inst.instanceId ?? "")
-                            : (pickEnemyByBp(state, opp, Infinity, ok, srcColors, srcType, "other", rf, ignoreSuperArmor)?.instanceId ?? "")
+                            ? (pickAnySideByBp(state, owner, Infinity, ok, srcColors, srcType, "other", true, armorIgnore, rf)?.inst.instanceId ?? "")
+                            : (pickEnemyByBp(state, opp, Infinity, ok, srcColors, srcType, "other", rf, armorIgnore)?.instanceId ?? "")
                     else if (fromChoice !== undefined && pool.some((s) => s.instanceId === fromChoice)) id = fromChoice
                     else {
                         suspend(state, {
@@ -341,9 +344,10 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 ...new Set(
                     resolvedFilters.flatMap(({ filter: rf, ignoreSuperArmor }) => {
                         const ok = (s: CardInstance): boolean => !isTrashWaiting(s) && matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? opp, s, rf, self?.instanceId)
+                        const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
                         const list = action.anySide
-                            ? pickAnySideCandidates(state, owner, ok, srcColors, srcType, "other", rf, ignoreSuperArmor)
-                            : pickEnemyCandidates(state, opp, Infinity, ok, srcColors, srcType, "other", rf, ignoreSuperArmor)
+                            ? pickAnySideCandidates(state, owner, ok, srcColors, srcType, "other", rf, armorIgnore)
+                            : pickEnemyCandidates(state, opp, Infinity, ok, srcColors, srcType, "other", rf, armorIgnore)
                         return list.map((s) => s.instanceId)
                     }),
                 ),
@@ -379,7 +383,8 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // 効果による破壊のときだけ、「BP◯以下を破壊する」の閾値に加算する（ブレイヴ・ネクサスの効果には効かない）
         const numericMaxBp = typeof action.filter?.maxBp === "number"
         const ignoreSuperArmor = filter !== SELF_REQUIRED && filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId)
-        const extraAttempt = ignoreSuperArmor ? { ignoreSuperArmor: true as const } : undefined
+        const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+        const extraAttempt = action.ignoresArmor ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : undefined
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined) {
             const bonus = destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, self?.cardId, self)
             if (bonus > 0) filter.maxBp += bonus
@@ -444,7 +449,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 return
             }
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const moved = settleOne(ctx, action, found0.inst, pickEnemyCandidates(state, opp, Infinity, matchesFilter, srcColors, srcType, "destroy", filter, ignoreSuperArmor).map((s) => s.instanceId), attemptOf(ctx, "destroy", "targeted", extraAttempt))
+            const moved = settleOne(ctx, action, found0.inst, pickEnemyCandidates(state, opp, Infinity, matchesFilter, srcColors, srcType, "destroy", filter, armorIgnore).map((s) => s.instanceId), attemptOf(ctx, "destroy", "targeted", extraAttempt))
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
             // クライアントが先に選んだ対象（castMagic の targetInstanceId）も通るので、陣営もここで見る
@@ -516,9 +521,9 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         const pool: CardInstance[] = own
             ? ownSideDestroyCandidates(state, owner, self?.instanceId, filter)
             : action.anySide
-              ? pickAnySideCandidates(state, owner, matchesFilter, srcColors, srcType, "other", filter, ignoreSuperArmor)
+              ? pickAnySideCandidates(state, owner, matchesFilter, srcColors, srcType, "other", filter, armorIgnore)
               : (() => {
-                    const c = pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "other", filter, ignoreSuperArmor)
+                    const c = pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "other", filter, armorIgnore)
                     // lowestCost：最低コストの同点だけが候補（同点なら使用者が選ぶ。BS19_PLAN §2.2）
                     if (c.length === 0) return c
                     // highestCores（BS38-RV006）：置かれているコアが最も多い同点だけが候補（同数は自分が1体選ぶ。Q6169）
@@ -556,14 +561,14 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 const target = own
                     ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, owner, sp) > effectiveBp(state, owner, b) ? sp : b), null)
                     : action.anySide
-                      ? pickAnySideByBp(state, owner, limitBp, fresh, srcColors, srcType, "other", true, ignoreSuperArmor)?.inst ?? null
+                      ? pickAnySideByBp(state, owner, limitBp, fresh, srcColors, srcType, "other", true, armorIgnore)?.inst ?? null
                       : action.highestCost || action.highestCores
                         ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, opp, sp) > effectiveBp(state, opp, b) ? sp : b), null)
                       : action.lowestCost
                         ? pickEnemyLowestCost(state, opp, fresh, srcColors, srcType)
                         : action.chooserIsTarget
-                          ? pickEnemyCandidates(state, opp, limitBp, fresh, srcColors, srcType, "other", filter, ignoreSuperArmor).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, opp, sp) < effectiveBp(state, opp, b) ? sp : b), null)
-                          : pickEnemyByBp(state, opp, limitBp, fresh, srcColors, srcType, "other", filter, ignoreSuperArmor)
+                          ? pickEnemyCandidates(state, opp, limitBp, fresh, srcColors, srcType, "other", filter, armorIgnore).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, opp, sp) < effectiveBp(state, opp, b) ? sp : b), null)
+                          : pickEnemyByBp(state, opp, limitBp, fresh, srcColors, srcType, "other", filter, armorIgnore)
                 if (!target) break
                 picked.add(target.instanceId)
                 ids.push(target.instanceId)
@@ -602,7 +607,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         )
 }
 
-type AllTargetsSpec = { filter?: TargetFilter; anySide?: boolean; side?: "own" | "both" }
+type AllTargetsSpec = { filter?: TargetFilter; anySide?: boolean; side?: "own" | "both"; ignoresArmor?: true }
 
 // destroy{all} の対象（破壊はしない）。simultaneous が複数の destroy{all} の対象をまとめるときにも使う。
 // 範囲破壊。untargetable（ワルキューレ）は範囲に無力なので当たるが、
@@ -625,7 +630,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
             const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
             if (costBonus > 0) areaFilter.cost = { ...areaFilter.cost, max: areaFilter.cost.max + costBonus }
         }
-        const extraAttempt = numericMaxBp && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId) ? { ignoreSuperArmor: true as const } : undefined
+        const extraAttempt = action.ignoresArmor ? { ignoreAllArmor: true as const } : numericMaxBp && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId) ? { ignoreSuperArmor: true as const } : undefined
         const oppTargets = action.side === "own" ? [] : fieldCandidates(state.players[opp], areaFilter)
             .filter(
                 (s) =>
@@ -663,10 +668,11 @@ function destroyAllTargets(
             log(state, `${sourceName}：BP参照元がいなかった。`)
             return
         }
-        const extraAttempt =
-            typeof action.filter?.maxBp === "number" && destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, true, ctx.self?.cardId)
-                ? { ignoreSuperArmor: true as const }
-                : undefined
+        const extraAttempt = action.ignoresArmor
+            ? { ignoreAllArmor: true as const }
+            : typeof action.filter?.maxBp === "number" && destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, true, ctx.self?.cardId)
+              ? { ignoreSuperArmor: true as const }
+              : undefined
         const settled = settleList(ctx, action, list, attemptOf(ctx, "destroy", "area", extraAttempt))
         if (settled === null) return
         destroyTargetList(ctx, settled, action)
@@ -716,10 +722,11 @@ function destroyKeepOneTargets(
     }
     const candidateIds = new Set(candidates.map((c) => c.instanceId))
     const doomed = list.filter((t) => t.instanceId !== keptId && candidateIds.has(t.instanceId))
-    const extraAttempt =
-        typeof action.filter?.maxBp === "number" && destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, true, ctx.self?.cardId)
-            ? { ignoreSuperArmor: true as const }
-            : undefined
+    const extraAttempt = action.ignoresArmor
+        ? { ignoreAllArmor: true as const }
+        : typeof action.filter?.maxBp === "number" && destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, true, ctx.self?.cardId)
+          ? { ignoreSuperArmor: true as const }
+          : undefined
     const settled = settleList(ctx, action, doomed, attemptOf(ctx, "destroy", "area", extraAttempt))
     if (settled === null) return
     destroyTargetList(ctx, settled, action)
@@ -1184,6 +1191,7 @@ function budgetToggleDestroy(
             srcType,
             "other",
             action.filter,
+            action.ignoresArmor ? "allArmor" : undefined,
         )
         if (candidates.length > 0) {
             suspend(state, {
@@ -1265,7 +1273,8 @@ export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: 
     const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
     const ignoreSuperArmor = byBp && b.counter === undefined && b.amount !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId)
     const weightOf = (sp: CardInstance): number => budgetWeightOf(state, opp, sp, b.by)
-    return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType, "other", action.filter, ignoreSuperArmor).length >= 1
+    const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType, "other", action.filter, armorIgnore).length >= 1
 }
 
 // 「BP／コスト合計○○まで、相手のスピリットを好きなだけ破壊する」（destroy の budget 軸。ACTION_UNIFY_PLAN §4 PR 8）。
@@ -1284,7 +1293,8 @@ export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void
     const chosenIds: string[] = []
     const names: string[] = []
     while (remaining > 0) {
-        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= remaining && !chosenIds.includes(s.instanceId), srcColors, srcType, "other", action.filter, ignoreSuperArmor)
+        const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= remaining && !chosenIds.includes(s.instanceId), srcColors, srcType, "other", action.filter, armorIgnore)
         if (candidates.length === 0) break
         const target = candidates.reduce((best, s) => {
             if (weightOf(s) !== weightOf(best)) return weightOf(s) > weightOf(best) ? s : best
@@ -1328,7 +1338,7 @@ function destroyAtLeastCost(ctx: ActionCtx, action: DestroyAction): void {
     }
     // 「これで破壊する」（届いた後のスキップ）で戻ってきた
     if (reEntry && targetInstanceId === undefined) return finish()
-    const pool = pickEnemyCandidates(state, opp, Infinity, (sp) => !chosen.includes(sp.instanceId) && (open || getCard(sp.cardId).cost === 0), srcColors, srcType)
+    const pool = pickEnemyCandidates(state, opp, Infinity, (sp) => !chosen.includes(sp.instanceId) && (open || getCard(sp.cardId).cost === 0), srcColors, srcType, "other", undefined, action.ignoresArmor ? "allArmor" : undefined)
     if (pool.length === 0) return finish()
     if (!state.interactiveTargets && !reEntry) {
         // 非対話は安いものから、届くまで（最低1体）
@@ -1772,7 +1782,12 @@ const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFr
 // 「この効果で破壊したスピリット1体につき」が全数を見られる（nexusProgress の gone と同じ枠の渡し方）
 const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
     const scope = currentRecordScope(ctx.state)
-    if (!action.recordAppend) recordLeftCombined(ctx.state, false, scope)
+    if (!action.recordAppend) {
+        recordLeftCombined(ctx.state, false, scope)
+        // 直前の破壊の系統を残さない。実際に破壊できた分だけ確定時（commitPendingDestruction／batch 終了）に書き直す。
+        // ただし直前の破壊の系統を読む destroy（sameFamilyAsLastDestroyed）は消す前に読むので消さない
+        if (!action.filter?.sameFamilyAsLastDestroyed) recordDestroyedFamilies(ctx.state, [], scope)
+    }
     const dCtx = action.summonBottomKourinOriginOnLeave ? { ...ctx.destroyContext, summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : ctx.destroyContext
     const dActionCtx = dCtx === ctx.destroyContext ? ctx : { ...ctx, destroyContext: dCtx }
     const ids = recordDestroysOf(dCtx, () =>
@@ -1783,6 +1798,8 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
               : destroyHandler(dActionCtx, { ...action, count: action.count ?? 1 }),
     )
     recordMoved(ctx.state, action.recordAppend ? [...lastMovedOf(ctx.state, scope), ...ids] : ids, scope)
+    // 1体も破壊待機に入らず選択待ちでもなければ、直前の破壊の系統記録は空にする（古い記録で続きが誤発火しない）
+    if (ids.length === 0 && !ctx.state.pendingChoice) recordDestroyedFamilies(ctx.state, [], scope)
 }
 
 // ネクサス・自分自身は lastMoved を書く経路が旧ハンドラごとに違うので、記録の包みの外で振り分ける

@@ -2844,6 +2844,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastDestroyedSymbolsOf`（fn）
 - `recordDestroyedLevel`（fn）
 - `lastDestroyedLevelOf`（fn）
+- `recordDestroyedFamilies`（fn）
+- `lastDestroyedFamiliesOf`（fn）
 - `lastDrawnCount`（fn）
 - `lastCoresCount`（fn）
 - `recordTargets`（fn）：直前に疲労させた個体（カードは動かないので lastMoved とは別に instanceId で持つ）

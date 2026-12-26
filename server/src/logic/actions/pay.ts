@@ -272,14 +272,17 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     activateBurstIgnoringCondition: (state, owner, _self, action) => {
         if (action.type !== "activateBurstIgnoringCondition") return false
         const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
-        if (action.from === "hand") {
-            return state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand"))
-        }
-        if (action.from !== "set") return false
+        const handOk = state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand"))
+        if (action.from === "hand") return handOk
+        if (action.from !== "set" && action.from !== "handOrSet") return false
         const burstId = state.players[owner].burst
-        if (burstId === null || !getCard(burstId).effects.some((e) => e.kind === "burst")) return false
-        // 「バーストを発動できない」・発動費用が払えないときは、コストだけ払ってしまわないよう成立判定で止める（BS32 N1④）
-        return matchesPick(burstId, rest) && !burstActivationBlockedFor(state, owner, burstId)
+        const setOk =
+            burstId !== null &&
+            getCard(burstId).effects.some((e) => e.kind === "burst") &&
+            // 「バーストを発動できない」・発動費用が払えないときは、コストだけ払ってしまわないよう成立判定で止める（BS32 N1④）
+            matchesPick(burstId, rest) &&
+            !burstActivationBlockedFor(state, owner, burstId)
+        return action.from === "handOrSet" ? handOk || setOk : setOk
     },
     // 【マイユニット】：発生源がフィールドにいて、並べられる自分のスピリットが count 体いること
     lineUp: (state, owner, self, action) => action.type === "lineUp" && canLineUp(state, owner, self, action),

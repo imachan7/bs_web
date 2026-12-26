@@ -270,6 +270,7 @@ export interface GameState {
     lastDestroyedCount?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた体数（logic/record.ts）
     lastDestroyedSymbols?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた個体のシンボル数合計（logic/record.ts）
     lastDestroyedLevel?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた個体の破壊直前のLv合計（logic/record.ts）
+    lastDestroyedFamilies?: Record<string, string[]> // 枠ごとの直前の破壊で実際に破壊できた個体の系統（付与込み。filter.sameFamilyAsLastDestroyed が読む。logic/record.ts）
     lastDrawn?: Record<string, number> // 枠ごとの直前のドローで引いた枚数（logic/record.ts）
     lastTargets?: Record<string, string[]>
     lastSummoned?: Record<string, string[]> // 枠ごとの直前に効果で召喚した個体の instanceId（logic/record.ts。kourinByEffect target:"lastSummoned" が読む。BS41-CP08）

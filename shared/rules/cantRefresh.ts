@@ -7,7 +7,8 @@ import { card } from "../cardDb"
 import { hasGlobalConstraint, timedPlayerRules, timedRecordsOn } from "./constraints"
 import { matchesTarget } from "./targetFilter"
 import { battlers, hostsOf } from "./level"
-import { boardResistanceAgainst } from "./resistance"
+import { boardResistanceAgainst, continuousEffectReaches } from "./resistance"
+import { instColors } from "./level"
 import { isTrashWaiting } from "./waiting"
 
 export type RefreshPath = { by: "step" } | { by: "effect"; sourceType: CardType }
@@ -22,7 +23,7 @@ function pathAndInstMatch(def: CantRefreshDef, board: Board, ownerPid: PlayerId,
 }
 
 export function refreshBlockedByRule(board: Board, ownerPid: PlayerId, inst: CardInstance, path: RefreshPath): boolean {
-    const fromField = hasGlobalConstraint(board, "cantRefresh", (effect: Extract<EffectDef, { kind: "globalConstraint" }>, sourcePid) => {
+    const fromField = hasGlobalConstraint(board, "cantRefresh", (effect: Extract<EffectDef, { kind: "globalConstraint" }>, sourcePid, source) => {
         const c = effect.constraint
         if (c.type !== "cantRefresh") return false
         if (c.side === "opponent" && ownerPid === sourcePid) return false
@@ -31,6 +32,8 @@ export function refreshBlockedByRule(board: Board, ownerPid: PlayerId, inst: Car
         if (effect.phase !== undefined && effect.phase !== board.phase) return false
         if (effect.turn === "own" && board.turnPlayer !== sourcePid) return false
         if (effect.turn === "opponent" && board.turnPlayer === sourcePid) return false
+        // 継続制約も相手の効果なので、装甲・耐性で受けない個体は回復できる（F47-32。Q12255・Q12256）
+        if (source !== undefined && !continuousEffectReaches(board, ownerPid, inst, { pid: sourcePid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) return false
         return pathAndInstMatch(c, board, ownerPid, inst, path)
     })
     // このターンの間・ゲーム中・次の相手リフレッシュステップ終了まで・次の相手アタックステップまで、個体に付いた「回復できない」。

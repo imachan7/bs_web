@@ -1,0 +1,815 @@
+[
+  {
+    "cardId": "SD46-X01",
+    "name": "蒼き雷神皇ブリッツ・ティーガ・Z",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "神皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP8000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットと同じ系統を持つ相手のスピリット/アルティメット1体を破壊する。\nこれらの効果は効果名に「装甲」を含む効果では防げない。\nLv1･Lv2【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\nLv2『このスピリットのアタック時』\n自分のトラッシュにある、カード名に「Z」を含むスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "SD46-X01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "ignoresArmor": true,
+              "filter": {
+                "maxBp": 8000,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "ignoresArmor": true,
+              "filter": {
+                "sameFamilyAsLastDestroyed": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD46-X01-e2",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SD46-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "Z"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-005",
+    "name": "ペディラ・マイ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "詩姫",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n系統：「造兵」を持つ自分のスピリット1体につき、相手のデッキを上から1枚破棄する(最大5枚)。\nLv2･Lv3『お互いのアタックステップ』\n相手のスピリットがアタック/ブロックしたとき、相手のデッキを上から3枚破棄する。\nLv3『お互いのアタックステップ』\n系統：「詩姫」を持つ自分のスピリットが5体以上いる間、コスト3/4/5/7/9の相手のスピリットはアタック/ブロックできない。",
+    "effects": [
+      {
+        "id": "BSC32-005-e1a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 1,
+          "countCounter": {
+            "ownFamily": "造兵"
+          },
+          "countMax": 5
+        }
+      },
+      {
+        "id": "BSC32-005-e1b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 1,
+          "countCounter": {
+            "ownFamily": "造兵"
+          },
+          "countMax": 5
+        }
+      },
+      {
+        "id": "BSC32-005-e2a",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 3
+        }
+      },
+      {
+        "id": "BSC32-005-e2b",
+        "kind": "fieldEvent",
+        "event": "anySpiritDeclaredBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 3
+        }
+      },
+      {
+        "id": "BSC32-005-e3a",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "condition": {
+          "ownFamilyCountAtLeast": {
+            "family": "詩姫",
+            "count": 5
+          }
+        },
+        "constraint": {
+          "type": "opponentCantAttackByCost",
+          "costs": [
+            3,
+            4,
+            5,
+            7,
+            9
+          ]
+        }
+      },
+      {
+        "id": "BSC32-005-e3b",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "condition": {
+          "ownFamilyCountAtLeast": {
+            "family": "詩姫",
+            "count": 5
+          }
+        },
+        "constraint": {
+          "type": "opponentCantBlockByCost",
+          "costs": [
+            3,
+            4,
+            5,
+            7,
+            9
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-008",
+    "name": "晴天のカリスマ アグレッシブちゅるぱ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "界渡",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【Sバースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、このスピリットは相手によって破壊されない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分はデッキから1枚ドローするか、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC32-008-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BSC32-008-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent",
+        "alsoBattle": true,
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BSC32-008-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキから1枚ドローする",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "ボイドからコア1個をこのスピリットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC32-008-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキから1枚ドローする",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "ボイドからコア1個をこのスピリットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-009",
+    "name": "［冬の装い］ゼクシア・テンマ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3\nカード名に「冬の装い」を含む自分のスピリットすべては、相手のスピリット/ネクサスの効果を受けない。\n【詩姫連鎖：条件《4チーム以上》】\nチーム名の異なる自分のスピリットが4体以上いる間、相手のスピリットとアルティメットすべては回復できない。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-009-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "冬の装い"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BSC33-009-e3",
+        "kind": "globalConstraint",
+        "keyword": "shikiRensa",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownDistinctTeamSpiritsAtLeast": 4
+        },
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "target": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC33-009-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-017",
+    "name": "［冬の装い］ジャンヌ・ドラニエス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3\nカード名に「冬の装い」を含む自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3『お互いのアタックステップ』\n自分のフィールドに【歌】を持つマジックカードが置かれたとき、カード名に「冬の装い」を含む自分のスピリット1体を回復させる。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-017-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "冬の装い"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BSC33-017-e3",
+        "kind": "fieldEvent",
+        "event": "ownFieldMagicPlaced",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "placedMagicPick": {
+          "typeTag": "歌"
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameContains": "冬の装い"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-019",
+    "name": "［学園制服］ベルゼリア・ビート",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3\nこのスピリットが相手によってフィールドを離れるとき、自分の手札にあるかセットしている「ベルゼリア・ビート」のバースト1つを、バースト条件を無視して発動できる。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-019-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfOnly": true,
+        "selfMode": "source",
+        "byOpponentOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "optional": true,
+        "action": {
+          "type": "activateBurstIgnoringCondition",
+          "from": "handOrSet",
+          "optional": true,
+          "filter": {
+            "nameIncludes": "ベルゼリア・ビート",
+            "hasBurst": true
+          }
+        }
+      },
+      {
+        "id": "BSC33-019-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-054",
+    "name": "詩姫学園雪祭り",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「冬の装い」を含む自分のスピリットすべてをBP+2000する。\nLv2『自分のアタックステップ』\nカード名に「冬の装い」を含む自分のスピリットが4体以上いる間、相手は効果でアタックステップを終了できない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BSC33-054-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "nameContains": "冬の装い"
+          },
+          "amount": 2000
+        }
+      },
+      {
+        "id": "BSC33-054-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownFieldNameAtLeast": {
+            "nameContains": "冬の装い",
+            "count": 4
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  }
+]

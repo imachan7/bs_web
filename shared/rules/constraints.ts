@@ -732,6 +732,7 @@ export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId
                 (effect.turn === "own") !== (board.turnPlayer === opp)
             )
                 continue
+            if (!continuousEffectReaches(board, attackerPid, inst, { pid: opp, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue // 継続制約も装甲・耐性で受けない個体には効かない（F47-32）
             if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost, constraint.kinds !== undefined && constraint.kinds.includes("ultimate"))) {
                 noteCoverage(effect, "globalConstraint")
                 return true
@@ -769,6 +770,8 @@ export function instCantAttackByCost(board: Board, inst: CardInstance): boolean 
                 const instType = card(inst.cardId).type
                 if (instType !== "spirit" && instType !== "ultimate") continue
                 if (!constraint.kinds.includes(instType)) continue
+                const instPid = battlerOwnerOf(board, inst)
+                if (instPid !== undefined && !continuousEffectReaches(board, instPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue // F47-32
                 if (costBlocksAttack(inst, constraint.costs, constraint.minCost, instType === "ultimate")) {
                     noteCoverage(effect, "globalConstraint")
                     return true
@@ -796,6 +799,8 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
                     if (effect.phase !== undefined && board.phase !== effect.phase) continue
                     if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
                 }
+                const instPid = battlerOwnerOf(board, inst)
+                if (instPid !== undefined && !continuousEffectReaches(board, instPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue // F47-32
                 if (costsOfBlocker.some((cost) => constraint.costs.includes(cost))) {
                     noteCoverage(effect, "globalConstraint")
                     return true
@@ -1295,15 +1300,10 @@ export function cantBounceActive(
     return false
 }
 
-export function hasDestroyImmunity(
-    board: Board,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-    sourceType: CardType | undefined,
-    // 破壊する効果の持ち主。by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ（F17）
-    actorPid: PlayerId,
-): boolean {
-    return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType, undefined, actorPid)
+// actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
+// opts.battleOnly＝バトルのBP比較の問い合わせで、alsoBattle の免疫だけが防ぐ（F47-34）
+export function hasDestroyImmunity(board: Board, ownerPid: PlayerId, inst: CardInstance, sourceType: CardType | undefined, actorPid: PlayerId, opts?: { battleOnly?: true }): boolean {
+    return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType, undefined, actorPid, opts?.battleOnly)
 }
 
 // 期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
@@ -1315,15 +1315,7 @@ export function hasTimedEffectDestroyImmunity(board: Board, ownerPid: PlayerId, 
 }
 
 // hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
-function hasImmunityAgainst(
-    board: Board,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-    against: "magic" | "bounce" | "destroy",
-    sourceType?: CardType,
-    to?: "hand" | "deck",
-    actorPid?: PlayerId,
-): boolean {
+function hasImmunityAgainst(board: Board, ownerPid: PlayerId, inst: CardInstance, against: "magic" | "bounce" | "destroy", sourceType?: CardType, to?: "hand" | "deck", actorPid?: PlayerId, battleOnly?: true): boolean {
     const player = board.players[ownerPid]
     // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
     // combinedBraveEntryOk が落とすため、既存の免疫付与が合体後に効き始めることはない）
@@ -1334,6 +1326,7 @@ function hasImmunityAgainst(
             if (effect.kind !== "immunityGrant") continue
             if (effect.against !== against) continue
             if (effect.against === "destroy" && effect.by === "opponent" && actorPid === ownerPid) continue
+            if (battleOnly === true && !(effect.against === "destroy" && effect.alsoBattle === true)) continue
             if (to === "deck" && effect.toDeck !== true) continue
             if (effect.sourceTypes !== undefined && sourceType !== undefined && !effect.sourceTypes.includes(sourceType)) continue
             if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue
