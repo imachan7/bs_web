@@ -91,4 +91,6 @@ export interface PlayerState {
     soulCore: SoulCoreLocation | null
     // 相手の通常ネクサスから借り受けているシンボル（G45-18・BS45-085）。recomputeContinuous が毎回再計算する
     borrowedSymbolsContinuous?: SymbolMark[][]
+    // cantUseTegamotoCardsForPid（G45-32・BS45-X03・Q7426）により手元の効果が発揮されないカードID一覧
+    tegamotoSymbolBannedIdsContinuous?: string[]
 }

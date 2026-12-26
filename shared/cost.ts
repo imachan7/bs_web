@@ -1533,6 +1533,15 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             }
         }
     }
+    // kind:"symbolWhenSummoningSelf"（BS45-X02 魔界七将デストロードRV）：このカード自身が召喚されるとき（領域不問）、
+    // 条件に合う自分のスピリットすべてに指定色のシンボルを追加する
+    for (const effect of cardData.effects) {
+        if (effect.kind !== "symbolWhenSummoningSelf") continue
+        const targets = board.players[pid].field.spirits.filter((s) => cardNameContains(s, effect.target.nameContains)).length
+        if (targets === 0) continue
+        noteCoverage(effect, "symbolWhenSummoningSelf")
+        bonuses.push({ color: effect.color, n: effect.count * targets })
+    }
     return { bonuses, extraUnits, excludeIds }
 }
 

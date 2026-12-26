@@ -88,6 +88,13 @@ export function ownSideDestroyCandidates(
 
 // ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す
 // BP・コスト破壊上限の加算と超装甲無視を通常経路と揃えて適用する（eachFilter・destroyCandidateCountForPay 共用）
+function armorExtraAttempt(armorIgnore: boolean | "allArmor" | "pierceAll"): { pierce: "all" } | { ignoreAllArmor: true } | { ignoreSuperArmor: true } | undefined {
+    if (armorIgnore === "pierceAll") return { pierce: "all" as const }
+    if (armorIgnore === "allArmor") return { ignoreAllArmor: true as const }
+    if (armorIgnore === true) return { ignoreSuperArmor: true as const }
+    return undefined
+}
+
 function applyDestroyFilterBonuses(
     state: GameState,
     owner: PlayerId,
@@ -95,10 +102,10 @@ function applyDestroyFilterBonuses(
     srcCardId: string | undefined,
     srcInst: CardInstance | undefined,
     raw: ResolvedTargetFilter,
-): { filter: ResolvedTargetFilter; ignoreSuperArmor: boolean } {
+): { filter: ResolvedTargetFilter; ignoreSuperArmor: boolean | "allArmor" } {
     const filter: ResolvedTargetFilter = { ...raw }
     const numericMaxBp = typeof raw.maxBp === "number"
-    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
+    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
     if (filter.maxBp !== undefined && numericMaxBp) {
         filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
         if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
@@ -158,14 +165,14 @@ export function enemyDestroyCandidatesForPay(
         const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
         if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
     }
-    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
+    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
     if (filter.maxBp !== undefined && (srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
         filter.maxBp += uTriggerDestroyBpBonusOn(state, selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined)
     }
     // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
     if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
-    const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
     if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "other", filter, armorIgnore)
     return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter, armorIgnore)
 }
@@ -300,8 +307,8 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // eachChosen は選択の再入で持ち回る途中経過（候補のいない条件は ""）
         if (action.eachFilter) {
             const resolvedFilters = action.eachFilter.map((f) => applyDestroyFilterBonuses(state, owner, srcType, self?.cardId, self ?? undefined, f))
-            const anyIgnoreSuperArmor = resolvedFilters.some((r) => r.ignoreSuperArmor)
-            const eachExtraAttempt = action.ignoresArmor ? { ignoreAllArmor: true as const } : anyIgnoreSuperArmor ? { ignoreSuperArmor: true as const } : undefined
+            const bestEachArmor = resolvedFilters.some((r) => r.ignoreSuperArmor === "allArmor") ? ("allArmor" as const) : resolvedFilters.some((r) => r.ignoreSuperArmor)
+            const eachExtraAttempt = armorExtraAttempt(action.pierce === "all" ? "pierceAll" : action.ignoresArmor ? "allArmor" : bestEachArmor)
             let ids = action.picked?.ids
             if (!ids) {
                 const chosen = [...(action.eachChosen ?? [])]
@@ -382,9 +389,9 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // 器BS16：destroyBpThresholdBonus（BS16-061暗雲射す鬼ヶ島）。自分のスピリット/マジックの
         // 効果による破壊のときだけ、「BP◯以下を破壊する」の閾値に加算する（ブレイヴ・ネクサスの効果には効かない）
         const numericMaxBp = typeof action.filter?.maxBp === "number"
-        const ignoreSuperArmor = filter !== SELF_REQUIRED && filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId)
-        const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
-        const extraAttempt = action.ignoresArmor ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : undefined
+        const ignoreSuperArmor = filter !== SELF_REQUIRED && filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId, self)
+        const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+        const extraAttempt = armorExtraAttempt(armorIgnore)
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined) {
             const bonus = destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, self?.cardId, self, action.activationLevel)
             if (bonus > 0) filter.maxBp += bonus
@@ -592,11 +599,12 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             return
         }
         const redirectedTo = action.picked?.redirectedTo
+        const ctxWithPierce = action.pierce === "all" ? { ...destroyContext, pierce: "all" as const } : destroyContext
         destroyTargetsBatch(
             state,
             owner,
-            passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })),
-            destroyContext,
+            passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...ctxWithPierce, byKagemushaEffect: true } } : {}) })),
+            ctxWithPierce,
             {
                 ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                 ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
@@ -607,7 +615,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         )
 }
 
-type AllTargetsSpec = { filter?: TargetFilter; anySide?: boolean; side?: "own" | "both"; ignoresArmor?: true }
+type AllTargetsSpec = { filter?: TargetFilter; anySide?: boolean; side?: "own" | "both"; ignoresArmor?: true; pierce?: "all" }
 
 // destroy{all} の対象（破壊はしない）。simultaneous が複数の destroy{all} の対象をまとめるときにも使う。
 // 範囲破壊。untargetable（ワルキューレ）は範囲に無力なので当たるが、
@@ -630,7 +638,8 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
             const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
             if (costBonus > 0) areaFilter.cost = { ...areaFilter.cost, max: areaFilter.cost.max + costBonus }
         }
-        const extraAttempt = action.ignoresArmor ? { ignoreAllArmor: true as const } : numericMaxBp && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId) ? { ignoreSuperArmor: true as const } : undefined
+        const allArmorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : areaFilter.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId, self) : false
+        const extraAttempt = armorExtraAttempt(allArmorIgnore)
         const oppTargets = action.side === "own" ? [] : fieldCandidates(state.players[opp], areaFilter)
             .filter(
                 (s) =>
@@ -668,11 +677,8 @@ function destroyAllTargets(
             log(state, `${sourceName}：BP参照元がいなかった。`)
             return
         }
-        const extraAttempt = action.ignoresArmor
-            ? { ignoreAllArmor: true as const }
-            : typeof action.filter?.maxBp === "number" && destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, true, ctx.self?.cardId)
-              ? { ignoreSuperArmor: true as const }
-              : undefined
+        const allArmorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self) : false
+        const extraAttempt = armorExtraAttempt(allArmorIgnore)
         const settled = settleList(ctx, action, list, attemptOf(ctx, "destroy", "area", extraAttempt))
         if (settled === null) return
         destroyTargetList(ctx, settled, action)
@@ -722,11 +728,8 @@ function destroyKeepOneTargets(
     }
     const candidateIds = new Set(candidates.map((c) => c.instanceId))
     const doomed = list.filter((t) => t.instanceId !== keptId && candidateIds.has(t.instanceId))
-    const extraAttempt = action.ignoresArmor
-        ? { ignoreAllArmor: true as const }
-        : typeof action.filter?.maxBp === "number" && destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, true, ctx.self?.cardId)
-          ? { ignoreSuperArmor: true as const }
-          : undefined
+    const keepArmorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self) : false
+    const extraAttempt = armorExtraAttempt(keepArmorIgnore)
     const settled = settleList(ctx, action, doomed, attemptOf(ctx, "destroy", "area", extraAttempt))
     if (settled === null) return
     destroyTargetList(ctx, settled, action)
@@ -743,7 +746,7 @@ function millPerDestroyedAfter(ctx: ActionCtx, count: number | undefined): Pick<
 export function destroyTargetList(
     ctx: ActionCtx,
     batchTargets: { pid: PlayerId; instanceId: string }[],
-    action: { drawPerDestroyed?: number; memberDrawPerDestroyed?: { ids: string[]; count: number }[]; millPerDestroyed?: number; voidCoreToSelfPerDestroyed?: true; picked?: { redirectedTo?: string } } = {},
+    action: { drawPerDestroyed?: number; memberDrawPerDestroyed?: { ids: string[]; count: number }[]; millPerDestroyed?: number; voidCoreToSelfPerDestroyed?: true; picked?: { redirectedTo?: string }; pierce?: "all" } = {},
 ): void {
     const { state, owner, self, sourceName, destroyContext } = ctx
         if (batchTargets.length === 0) {
@@ -767,11 +770,12 @@ export function destroyTargetList(
             ...(self ? { selfInstanceId: self.instanceId } : {}),
         }
         const redirectedTo = action.picked?.redirectedTo
+        const ctxWithPierce = action.pierce === "all" ? { ...destroyContext, pierce: "all" as const } : destroyContext
         const targets = redirectedTo === undefined
             ? batchTargets
-            : batchTargets.map((t) => (t.instanceId === redirectedTo ? { ...t, context: { ...destroyContext, byKagemushaEffect: true as const } } : t))
+            : batchTargets.map((t) => (t.instanceId === redirectedTo ? { ...t, context: { ...ctxWithPierce, byKagemushaEffect: true as const } } : t))
         // 同時破壊のグループ（全員が待機のまま誘発を解決してからまとめて確定・Q22359 の1回扱い）を通す
-        destroyTargetsBatch(state, owner, targets, destroyContext, after)
+        destroyTargetsBatch(state, owner, targets, ctxWithPierce, after)
 }
 
 // マインドフレア：相手のフィールドに同じカード名のスピリットが2体以上いるとき、
@@ -1278,9 +1282,9 @@ export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: 
     const budget = budgetOf(state, owner, self, action, srcType)
     const b = action.budget!
     const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
-    const ignoreSuperArmor = byBp && b.counter === undefined && b.amount !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId)
+    const ignoreSuperArmor = byBp ? destroyBpIgnoresSuperArmor(state, owner, srcType, b.counter === undefined && b.amount !== undefined, self?.cardId, self) : false
     const weightOf = (sp: CardInstance): number => budgetWeightOf(state, opp, sp, b.by)
-    const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
     return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType, "other", action.filter, armorIgnore).length >= 1
 }
 
@@ -1292,7 +1296,7 @@ export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void
     const b = action.budget!
     const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
     const budget = budgetOf(state, owner, self, action, srcType)
-    const ignoreSuperArmor = byBp && b.counter === undefined && b.amount !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId)
+    const ignoreSuperArmor = byBp ? destroyBpIgnoresSuperArmor(state, owner, srcType, b.counter === undefined && b.amount !== undefined, self?.cardId, self) : false
     const weightOf = (sp: CardInstance): number => budgetWeightOf(state, opp, sp, b.by)
     const unit = byBp ? "BP" : "コスト"
     if (budgetToggleDestroy(ctx, action, budget, unit, weightOf)) return
@@ -1300,7 +1304,7 @@ export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void
     const chosenIds: string[] = []
     const names: string[] = []
     while (remaining > 0) {
-        const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+        const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
         const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= remaining && !chosenIds.includes(s.instanceId), srcColors, srcType, "other", action.filter, armorIgnore)
         if (candidates.length === 0) break
         const target = candidates.reduce((best, s) => {

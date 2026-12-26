@@ -14,7 +14,7 @@ import { cantSummonByCostDenial, effectiveCost, zoneCardCostAs } from "../cost"
 import { braveCombinableWithHost, braveCombineCandidates } from "../summon"
 import { countSpiritsWeighted } from "./bp"
 import { isSpiritCard, matchesPick } from "./cardPick"
-import { canExhaustNexus, costExhaustLocked, timedPlayerRules, trashFrozen } from "./constraints"
+import { canExhaustNexus, costExhaustLocked, tegamotoCardsBanned, timedPlayerRules, trashFrozen } from "./constraints"
 import { isWaiting } from "./waiting"
 import { costSpendableField } from "./coreGate"
 import { entryActive } from "./effectStop"
@@ -369,6 +369,12 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             noteCoverage(effect, "globalConstraint")
             return "効果により、このカードは召喚できません"
         }
+    }
+
+    // 手元のカードの使用禁止（G45-32・BS45-X03・Q7426）：通常・効果召喚とも止める
+    if (a.from === "tegamoto") {
+        const tegamotoBan = tegamotoCardsBanned(board, a.pid, a.cardId)
+        if (tegamotoBan) return tegamotoBan
     }
 
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）

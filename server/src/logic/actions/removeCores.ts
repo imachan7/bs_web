@@ -54,10 +54,12 @@ import { grantedTargetKinds } from "../targetKindsGrant"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 import { resolveDeclaredSpread } from "./removeCoresDeclaredSpread"
+import { takeCoresFromGrandwalker } from "../grandwalker/cores"
+import { grandwalkerTakeableCores } from "../../../../shared/rules/grandwalker"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type SoulCoreHandling = NonNullable<RemoveCoresAction["soulCore"]>
-type Zone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
+type Zone = "spirit" | "nexus" | "grandwalker" | "field" | "reserve" | "trash" | "life"
 
 // "field" はスピリット・アルティメット・ネクサスのコア。"spirit" はスピリットだけ（B1）
 const takesSpirits = (from: Zone[]): boolean => from.includes("spirit") || from.includes("field")
@@ -475,6 +477,13 @@ export function removeCoresTargetCandidateCount(
                 candidates += 1
             }
         }
+        if (from.includes("grandwalker")) {
+            const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
+            for (const gw of player.field.grandwalkers) {
+                if (grandwalkerTakeableCores(player, gw, gwTo) <= leaveAtLeast) continue
+                candidates += 1
+            }
+        }
     }
     return candidates
 }
@@ -747,6 +756,14 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                     list.push({ pid, inst: n })
                 }
             }
+            if (from.includes("grandwalker")) {
+                const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
+                for (const gw of state.players[pid].field.grandwalkers) {
+                    if (excludeIds.includes(gw.instanceId)) continue
+                    if (grandwalkerTakeableCores(state.players[pid], gw, gwTo) <= (action.leaveAtLeast ?? 0)) continue
+                    list.push({ pid, inst: gw })
+                }
+            }
         }
         return list
     }
@@ -756,6 +773,20 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         // 対象が選ばれた後に数える（対象の陣営で Q765 の判定が変わる。選択前に数えた count は使わない）
         const countFor = resolvedCount(ctx, action, pid)
         let inst = inst0
+        // 創界神ネクサスは通常のネクサス効果・耐性を通さず takeCoresFromGrandwalker に委譲する（BS45-X02）
+        if (getCard(inst.cardId).nexusKind === "grandwalker") {
+            const amount = amountFor(inst, countFor, action.leaveAtLeast)
+            if (amount <= 0) {
+                log(state, `${sourceName}のコア除去：${getCard(inst.cardId).name}のコアは取り除けなかった。`)
+                return false
+            }
+            const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
+            recordMoved(state, [inst.cardId])
+            recordLeftCost(state, inst.cardId, instBaseCost(inst))
+            const taken = takeCoresFromGrandwalker(state, pid, inst, amount, gwTo, owner, null, sourceName)
+            recordCores(state, taken)
+            return false
+        }
         if (pid !== owner) {
             const attempt = attemptOf(ctx, "coreRemove", "targeted")
             // 付け替えの確認で中断しても残りの体数・除外が失われないよう、再開用の resume を渡す
@@ -1408,7 +1439,9 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         } else {
             depositTo(state, owner, dest, taken, "ライフ")
         }
-        if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: undefined } }, "ownFirst")
+        if (settleLifeZero(state, owner) !== "lost" && taken > 0) {
+            fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: ctx.srcType, ...(self !== null ? { sourceInst: self } : {}) } }, "ownFirst")
+        }
         return
     }
     const dest = action.to ?? "trash"

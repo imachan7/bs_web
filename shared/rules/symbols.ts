@@ -23,6 +23,7 @@ import { spiritHasFamily } from "./keywordState"
 export function tegamotoFieldSymbolUnits(player: BoardPlayer): SymbolMark[][] {
     const units: SymbolMark[][] = []
     for (const cardId of player.tegamoto) {
+        if (player.tegamotoSymbolBannedIdsContinuous?.includes(cardId)) continue
         const data = card(cardId)
         const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
         if (!effect) continue

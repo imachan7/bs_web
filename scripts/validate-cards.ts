@@ -1004,7 +1004,7 @@ function checkFilterAxes(
                         add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
                     }
                 }
-            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
+            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per") && !(obj["kind"] === "symbolWhenSummoningSelf" && key === "target")) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -2349,7 +2349,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
             if (e.kind === "cardSelfImmunity") {
                 const raw = e as { zones?: unknown; from?: unknown }
-                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash"
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin"
                 if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
                     add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
                 }
