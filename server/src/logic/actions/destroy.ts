@@ -767,7 +767,7 @@ const destroyDuplicateNamesHandler: ActionHandler<"destroyDuplicateNames"> = (ct
     // カード名ごとにまとめる（2体以上いる名前だけが対象）
     const groups = new Map<string, CardInstance[]>()
     for (const s of state.players[opp].field.spirits) {
-        const name = getCard(s.cardId).name
+        const name = s.nameReplacedContinuous ?? getCard(s.cardId).name
         groups.set(name, [...(groups.get(name) ?? []), s])
     }
     const dupGroups = [...groups.values()].filter((list) => list.length >= 2)
@@ -1760,11 +1760,11 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 
 // 同じ列の手札の「〜のとき召喚できる」1枚分。置き場からカードIDで引き直す
 const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
-    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId)
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost)
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {
-    resolveAttackEndedZoneFreeSummonInternal(ctx.state, action)
+    resolveAttackEndedZoneFreeSummonInternal(ctx.state, action, ctx.targetInstanceId)
 }
 
 // 破壊したカードを lastMoved に残す（if の cond.last・カウンタ lastCost が読む。IF_UNIFY.md §5）。

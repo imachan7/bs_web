@@ -2318,7 +2318,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 e.kind === "freeSummonFromHandOnDiscarded" ||
                 e.kind === "freeSummonFromHandOnOwnSummoned" ||
                 e.kind === "freeSummonFromHandOnOwnDeckMill" ||
-                e.kind === "trashSummonOnNameSummoned"
+                e.kind === "trashSummonOnNameSummoned" ||
+                e.kind === "kourinOriginFreeSummon"
             ) {
                 if (!isValidEffectPay((e as { pay?: unknown }).pay)) {
                     add(id, `${e.kind} の pay（EffectPay）が未指定または不正: ${String(e.id)}`)
@@ -2328,8 +2329,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 }
             }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
-            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit") {
-                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit"）が未指定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponent" && e.cause !== "opponentSpirit") {
+                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponent" | "opponentSpirit"）が未指定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed") {
                 const cObj = e.cause as { destroyed?: unknown; vanished?: unknown } | undefined

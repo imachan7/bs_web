@@ -81,6 +81,9 @@ export function activatedConditionDenial(
     if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(board, pid, source, cond.braveBothSlots) ? null : "異魔神ブレイヴの左右の合体元が条件を満たしていません"
     }
+    if ("ownLifeAtMost" in cond) {
+        return board.players[pid].life <= cond.ownLifeAtMost ? null : `自分のライフが${cond.ownLifeAtMost}以下のときしか発動できません`
+    }
     const _exhaustive: never = cond
     return unknownConditionReason("activated", _exhaustive)
 }

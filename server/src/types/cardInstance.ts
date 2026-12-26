@@ -61,6 +61,8 @@ export interface CardInstance {
     summonedFrom?: SummonedFrom
     // 効果で召喚されたとき、その効果を使ったプレイヤー（fireSummonSequence が最初の1回だけ書く。通常の手札からの召喚は未設定）。IfCond selfSummonedByEffect が読む
     summonedByEffectActor?: PlayerId
+    // 効果で召喚されたとき、その効果の発生源の個体ID（fieldEvent ownSpiritSummoned の bySelfEffectOnly が読む。BS45-008-3）
+    summonedByEffectSourceId?: string
     // 召喚時効果を発揮しない召喚で出た。『〜で【転召】したとき』（ownTensho）は効果文で召喚時の一部なので、これも起こさない（2026-10-15）
     noOnSummon?: true
     tempBpBuff: number // ターン終了時まで有効なBP増減
@@ -138,6 +140,7 @@ export interface CardInstance {
     coresOverride?: number // coresLinkedTo設定時、EffectModules.refreshLevelAsOverridesがリンク元スピリットの
     // 現在コア数から毎回同期する。currentLevelはこの値をcoresの代わりに使う（ターン終了でリセット）
     namesAsContinuous?: string[] // 継続的な「カード名に〜が入っているものとして扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（BS02アルカナプリンス・オベロ／BS03アルカナプリンセス・アン）
+    nameReplacedContinuous?: string // 継続的な「このスピリットのカード名は〜として扱う」置換（F45-7・BS45-014 Lv2）。元の印刷名ではなくこの名前として扱う
     ultimateSymbolAsContinuous?: Color[] // 究極シンボルを色のシンボルとしても数える（ultimateSymbolAs）。colorsAsContinuous と違い極のシンボルにだけ効く
     colorsAsContinuous?: Color[] // 継続的な「〜の色としても扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（百面相のフラットフェイス／妖精ティングリー）
     colorOnlyAsContinuous?: Color[] // 継続的な「色のみ得る」上書き（シンボル色は変えない。colorFromTegamotoBraves・BS39-X04 Q6294）

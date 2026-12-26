@@ -8,6 +8,8 @@ export function stripBurstSelfMove(action: EffectAction): EffectAction {
             return action.from === "burst" ? { type: "noop" } : action
         case "deployNexus":
             return action.from === "burst" ? { type: "noop" } : action
+        case "resetSelfBurst":
+            return { type: "noop" }
         case "sequence":
             return { ...action, actions: action.actions.map(stripBurstSelfMove) }
         case "simultaneous":

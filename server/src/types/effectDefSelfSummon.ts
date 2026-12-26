@@ -99,13 +99,13 @@ export type EffectDefSelfSummon =
       }
     | {
           // 「自分のライフが減ったとき、召喚できる」（手札のカード自身。ownLifeLost の列に並ぶ。2026-12-23 ユーザー確認）。
-          // 原因は省略すると意味が変わるので必須：any＝原因を問わない／opponentSpirit＝相手のスピリット（アタックでも効果でも。アルティメットは含まない）によるものだけ
+          // 原因は省略すると意味が変わるので必須：any＝原因を問わない／opponent＝相手による減少（アタック・相手の効果。自分の効果・コストは除く。BS45-033-1）／opponentSpirit＝相手のスピリット（アタックでも効果でも。アルティメットは含まない）によるものだけ
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "ownLifeLost"
           pay: EffectPay
-          cause: "any" | "opponentSpirit"
+          cause: "any" | "opponent" | "opponentSpirit"
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
           condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ
           keywordActivatedFilter?: never
@@ -331,4 +331,32 @@ export type EffectDefSelfSummon =
           then?: never
           reviveDestroyedIfName?: never
           reviveAllDestroyedOwn?: never
+      }
+    | {
+          // F45-14：「手札にあるこのカードは、相手の『このスピリットの煌臨時』効果が発揮したとき、
+          // 相手のスピリット1体を手札に戻すことで、Nコスト支払って召喚できる」（BS45-040-1・Q7356）。
+          // 提示時点は S3（finishSummonEffect → opponentSummonEffectResolved の fromKourin:true）と同じ。
+          // 召喚前コストは省略すると意味が変わるので必須
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentKourinEffectResolved"
+          pay: EffectPay
+          cost: { kind: "returnOpponentSpiritToHand" }
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          uniqueByName?: never
       }

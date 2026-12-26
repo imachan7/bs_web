@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
+    CardPick, Color, EffectAction, EffectPay, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -27,6 +27,7 @@ export type ActivatedCondition =
     | { selfRefreshableByEffect: true } // 疲労状態で、効果で回復できるときだけ（BS43-033【煌飛翔】Q6926。判定は shared/rules/cantRefresh.ts の refreshByEffectDenial）
     | { summonedBy: string }
     | { braveBothSlots: TargetFilter }
+    | { ownLifeAtMost: number }
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
@@ -272,9 +273,12 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "kourinOriginFreeSummon" // 重ねた直後・『煌臨時』の前に、煌臨元カードになったこのカードをコストを支払わずに召喚できる（BS42-X01-2。Q6793・KOURIN.md §7.3）。レベルと whileSelfAttacking は重ねる直前の状態で判定する
+          kind: "kourinOriginFreeSummon" // 重ねた直後・『煌臨時』の前に、煌臨元カードになったこのカードを pay の方法で召喚できる（BS42-X01-2・BS45-030-3。Q6793・Q7341・KOURIN.md §7.3）。レベル・whileSelfAttacking・phaseTurn・stackedPick は重ねる直前の状態で判定する
           levels: number[]
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           whileSelfAttacking?: true // アタックしている間に重ねられたときだけ発揮（BS42-X01-2）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『自分のアタックステップ』等の限定（BS45-030-3）
+          stackedPick?: CardPick // 重ねた《煌臨》カードの絞り込み（BS45-030-3：コスト8の緑のスピリット）
       }
     | {
           id: string

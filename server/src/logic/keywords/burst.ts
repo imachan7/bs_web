@@ -135,7 +135,7 @@ export function finishBurstActivation(
         // 召喚が成功していれば場にあり、効果で手札・トラッシュへ移っていればそこにあるので、どこかにあれば何もしない。
         // どこにも無ければ（不発の召喚など）既定どおりトラッシュへ。toHand・conditionFailed なら手札へ戻す
         const onField = [...player.field.spirits, ...player.field.ultimates, ...nexusInstances(player), ...player.field.combinedBraves].some((s) => s.cardId === cardId)
-        if (onField || player.hand.includes(cardId) || player.trashCards.includes(cardId)) return
+        if (onField || player.hand.includes(cardId) || player.trashCards.includes(cardId) || player.burst === cardId) return
         if ((opts.toHand || opts.conditionFailed) && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
             player.hand.push(cardId)
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`)

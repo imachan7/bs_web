@@ -1,12 +1,17 @@
 // reviveOnDestroy のコスト支払い・可否判定のうち、revive.ts と bounceStayChoice.ts で共用するもの・
 // 今回追加した複数枚手札破棄（handDiscardMany）の本体
-import { canDiscardHand, instColors, isOnFieldAnyZone } from "../../../shared/rules"
+import { canDiscardHand, cardHasFamily, instColors, isOnFieldAnyZone } from "../../../shared/rules"
+import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
+import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
-import { getCard, log, opponentOf } from "./GameState"
-import { resolveAction } from "./EffectModules"
+import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
+import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
+import { summonPayPlan } from "./summonCores"
+import { summonDenial } from "./summonGate"
+import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { trashUnderCards } from "./zones/underCards"
 
@@ -129,4 +134,85 @@ export function runReviveThen(
     if (!effect?.then) return
     if (effect.thenOnlyIfSourceOnField && (!sourceInstanceId || !isOnFieldAnyZone(state.players[ownerPid], sourceInstanceId))) return
     resolveAction(state, ownerPid, inst, effect.then)
+}
+
+// F45-17（BS45-X04）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
+// alsoVoidCoreToSelf があるときは、ボイドから置ける分を加味して維持コア割れしないか判定する（Q7429・Q7431）
+export function summonSpiritFromHandCandidates(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source: CardInstance | undefined,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+): number[] {
+    const spec = effect.cost?.summonSpiritFromHand
+    if (!spec) return []
+    const player = state.players[ownerPid]
+    const voidBonus =
+        effect.alsoVoidCoreToSelf !== undefined &&
+        effect.alsoVoidCoreToSelf > 0 &&
+        canPayVoidOneToSelf(state, ownerPid, inst, source) === null
+            ? effect.alsoVoidCoreToSelf
+            : 0
+    const minSelf = instMinLevelCores(inst)
+    // ボイドからコアを置けない制限下では、消滅（コア0）など維持コア未満の個体は残れない（Q7431）
+    if (inst.cores + voidBonus < minSelf) return []
+    const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: minSelf }
+    const isPaid = isEffectPayPaid(spec.pay)
+    if (voidBonus > 0) inst.cores += voidBonus
+    try {
+        return player.hand.flatMap((id, i) => {
+            const card = getCard(id)
+            if (card.type !== "spirit") return []
+            if (!cardHasFamily(state, ownerPid, card, spec.family)) return []
+            if (summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect", ...(isPaid ? { paid: true as const } : {}) }) !== null) return []
+            const maintain = summonMinCores(state, ownerPid, card)
+            if (!isPaid) {
+                return canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, keep) ? [i] : []
+            }
+            const cost = resolveEffectPay(state, ownerPid, card, spec.pay, { fromHand: true, effectSummon: true }).cost
+            return summonPayPlan(state, ownerPid, cost + maintain, false, false, keep) !== null ? [i] : []
+        })
+    } finally {
+        if (voidBonus > 0) inst.cores -= voidBonus
+    }
+}
+
+// F45-17（BS45-X04）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInternal で残す
+export function startReviveSummonSpiritFromHand(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source: CardInstance | undefined,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    mode: "destroy" | "bounce",
+    handIndex: number,
+): void {
+    const spec = effect.cost?.summonSpiritFromHand
+    if (!spec) return
+    if (effect.alsoVoidCoreToSelf !== undefined && effect.alsoVoidCoreToSelf > 0) {
+        for (let k = 0; k < effect.alsoVoidCoreToSelf; k += 1) {
+            if (canPayVoidOneToSelf(state, ownerPid, inst, source) !== null) break
+            payVoidOneToSelf(state, ownerPid, inst, source)
+        }
+    }
+    const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
+    const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
+    const srcInst = source ?? inst
+    const sourceName = getCard(srcInst.cardId).name
+    const isPaid = spec.pay !== "free"
+    summonFreeFromHandIndex(state, ownerPid, sourceName, handIndex, undefined, {
+        ...(spec.pay !== "free" ? { payCost: true as const, effectPay: spec.pay } : {}),
+        summonedBy: isPaid ? "effect" : "freeEffect",
+        sourceKeep: keep,
+        then: {
+            type: "reviveFinishInternal",
+            targetInstanceId: inst.instanceId,
+            sourceInstanceId: srcInst.instanceId,
+            effectId: effect.id,
+            rested,
+            sourceName,
+            mode,
+        },
+    })
 }

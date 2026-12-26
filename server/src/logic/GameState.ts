@@ -11,7 +11,8 @@ import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summon
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
 import { computeHandUseDenials } from "./handUseDenials"
-import { noteInstance } from "../../../shared/coverage"
+import { noteCoverage, noteInstance } from "../../../shared/coverage"
+import { globalConstraintsOf } from "../../../shared/rules/summonGate"
 import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import { cardPickViewFor } from "./cardPickView"
@@ -902,7 +903,7 @@ export function clearBattle(state: GameState): void {
 }
 
 // ドローそのものを止める制約の理由（止まらなければ null）。draw の入口と「ドローすることで」のコストの判定が同じものを通す
-export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined): string | null {
+export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined, srcType?: CardType): string | null {
     // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
     if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) return "効果によりドローできない"
     // F31-5（BSC31-024-1）：効果ドローだけ禁止。通常ドロー（fromDrawStep）は通す
@@ -914,6 +915,18 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
     // handGainOnlyInDrawStep（BS19-103）：ドローも「手札を増やす」ので、ドローステップ以外では引けない
     if (hasGlobalConstraint(state, "handGainOnlyInDrawStep")) return "ドローステップ以外で手札を増やせない"
     if (handGainDenial(state, { pid, from: "deck", cause: "effect", srcColors })) return "効果によって手札が増やせない"
+    // F45-9（BS45-024）：発生源の色・種別で絞るドロー禁止（手元で働く継続効果・バースト・創界神ネクサス含む。Q7332〜Q7334）
+    const effType = srcType ?? state.currentEffectSource?.type
+    if (effType !== undefined && srcColors !== undefined && srcColors.length > 0) {
+        for (const p of ["p1", "p2"] as const) {
+            for (const { effect: gc } of globalConstraintsOf(state, p, "noDrawByEffectSource", true)) {
+                if (gc.constraint.sourceTypes.includes(effType) && srcColors.some((c) => gc.constraint.colors.includes(c))) {
+                    noteCoverage(gc, "globalConstraint")
+                    return "効果によりドローできない"
+                }
+            }
+        }
+    }
     // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
     // バースト効果そのもの（currentEffectSource.burst）だけが対象。色は「色として扱う」を含む
     // （#877 の回答⑤）。thenPay のメイン/フラッシュ効果はバースト効果そのものではないので止めない。
@@ -931,7 +944,7 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
 // fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
 export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
-    const denied = drawDenial(state, pid, fromDrawStep === true, state.currentEffectSource?.colors)
+    const denied = drawDenial(state, pid, fromDrawStep === true, state.currentEffectSource?.colors, sourceType ?? state.currentEffectSource?.type)
     if (denied !== null) {
         log(state, `${state.players[pid].name}は、${denied}ため、ドローしなかった。`)
         return

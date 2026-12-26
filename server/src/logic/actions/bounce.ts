@@ -1547,7 +1547,7 @@ const handlers = {
         action.to === "hand"
             ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action))
             : action.to === "deckTop"
-              ? returnToDeckTopHandler(ctx, action)
+              ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
               : action.to === "tegamoto"
                 ? returnSelfToTegamoto(ctx)
                 : returnToDeckBottomHandler(ctx, action),

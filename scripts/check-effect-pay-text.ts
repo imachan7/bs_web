@@ -88,6 +88,17 @@ function collectFromEffects(effects: unknown): {
             }
             if (rec.pay !== undefined && typeof rec.pay === "object" && rec.pay !== null && "fixed" in rec.pay) {
                 entryFixed.push({ kind, pay: rec.pay })
+            } else if (
+                kind === "reviveOnDestroy" &&
+                typeof rec.cost === "object" &&
+                rec.cost !== null &&
+                typeof (rec.cost as Record<string, unknown>).summonSpiritFromHand === "object" &&
+                (rec.cost as Record<string, unknown>).summonSpiritFromHand !== null &&
+                typeof ((rec.cost as Record<string, unknown>).summonSpiritFromHand as Record<string, unknown>).pay === "object" &&
+                ((rec.cost as Record<string, unknown>).summonSpiritFromHand as Record<string, unknown>).pay !== null &&
+                "fixed" in (((rec.cost as Record<string, unknown>).summonSpiritFromHand as Record<string, unknown>).pay as object)
+            ) {
+                entryFixed.push({ kind, pay: ((rec.cost as Record<string, unknown>).summonSpiritFromHand as Record<string, unknown>).pay })
             } else if (UNSUPPORTED_FIXED_KINDS.has(kind)) {
                 unsupportedKinds.push(kind)
             }

@@ -601,7 +601,7 @@ function resolveChoiceInner(
 
     // 戻し待機中の任意の「フィールドに残る」（alsoOnReturn＋optional）の確認。action は解決しない
     if (pending.bounceStayChoice) {
-        const err = applyBounceStayChoice(state, pending, option, flushBounces)
+        const err = applyBounceStayChoice(state, pending, option, flushBounces, cardIndex)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

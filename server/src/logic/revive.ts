@@ -57,7 +57,7 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToLife, payVoidOneToSelf, runReviveThen } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToLife, payVoidOneToSelf, runReviveThen, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -426,16 +426,17 @@ export function stayOnFieldRevived(state: GameState, ownerPid: PlayerId, inst: C
     }
 }
 
-// reviveOnDestroy.cost.summonBraveFromHand でブレイヴの召喚が完了した直後に、
-// 破壊待機中の対象をフィールドに残す（F6・BS39-RV002・Q6316・Q6317）
+// reviveOnDestroy.cost.summonBraveFromHand / summonSpiritFromHand で召喚が完了した直後に、
+// 破壊待機・戻し待機中の対象をフィールドに残す（F6・BS39-RV002／F45-17・BS45-X04）
 export function finishReviveAfterSummon(
     state: GameState,
     ownerPid: PlayerId,
-    action: { targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string },
+    action: { targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string; mode?: "destroy" | "bounce" },
 ): void {
     const player = state.players[ownerPid]
     const inst = findBattler(player, action.targetInstanceId)
-    if (!inst || !isTrashWaiting(inst)) return
+    const isBounce = action.mode === "bounce"
+    if (!inst || (isBounce ? inst.waiting?.kind !== "return" : !isTrashWaiting(inst))) return
     const source = findInstanceAnywhere(state, action.sourceInstanceId)
     const effect = source
         ? getCard(source.cardId).effects.find((e): e is Extract<EffectDef, { kind: "reviveOnDestroy" }> => e.kind === "reviveOnDestroy" && e.id === action.effectId)
@@ -445,11 +446,18 @@ export function finishReviveAfterSummon(
         else source.reviveOnDestroyUsedTurn = state.turn
     }
     if (effect) noteCoverage(effect, "reviveOnDestroy")
-    stayOnFieldRevived(state, ownerPid, inst, action.rested)
-    log(
-        state,
-        `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で破壊される代わりに${action.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った。`,
-    )
+    if (isBounce) {
+        delete inst.waiting
+        if (effect && "rested" in effect.revived) inst.isRested = action.rested
+        const stayed = effect && "rested" in effect.revived ? `${action.rested ? "疲労" : "回復"}状態でフィールドに残った` : "フィールドに残った"
+        log(state, `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で手札/デッキに戻る代わりに${stayed}。`)
+    } else {
+        stayOnFieldRevived(state, ownerPid, inst, action.rested)
+        log(
+            state,
+            `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で破壊される代わりに${action.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った。`,
+        )
+    }
     runReviveThen(state, ownerPid, inst, effect, action.sourceInstanceId)
 }
 
@@ -1333,6 +1341,22 @@ function tryReviveOnDestroy(
             })
             return "pending"
         }
+        if (effect.cost?.summonSpiritFromHand) {
+            const indices = summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect)
+            if (indices.length === 0) return false
+            const pickedIndex = chosen?.cardIndex !== undefined && indices.includes(chosen.cardIndex) ? chosen.cardIndex : undefined
+            if (pickedIndex === undefined && chosen?.cardIndex !== undefined) return false
+            const index = pickedIndex ?? (indices.length === 1 || !state.interactiveTargets ? indices[0]! : -1)
+            if (index === -1) {
+                return suspendReviveCostPick(
+                    state, ownerPid, inst, effect, source, context,
+                    undefined, indices,
+                    `${getCard((source ?? inst).cardId).name}：召喚する手札のスピリット1枚を選んでください`,
+                )
+            }
+            startReviveSummonSpiritFromHand(state, ownerPid, inst, source, effect, "destroy", index)
+            return "pending"
+        }
         if (effect.cost?.kourinStack) {
             // N5：このスピリットに《煌臨》でカードを重ねることがコスト（BS40-052）。
             // 重ねるカードは持ち主が選ぶ（候補1枚なら選ばせない。非対話は先頭）。
@@ -1481,6 +1505,9 @@ function tryReviveOnDestroy(
         }
         if (cost.summonBraveFromHand) {
             return summonBraveCandidates(cost.summonBraveFromHand.family).length > 0 ? null : "召喚できる手札のブレイヴがない"
+        }
+        if (cost.summonSpiritFromHand) {
+            return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0 ? null : "召喚できる手札のスピリットがない"
         }
         if (cost.kourinStack) {
             return kourinStackCandidates(effect).length > 0 ? null : "《煌臨》で重ねられるカードがない"

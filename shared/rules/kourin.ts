@@ -15,12 +15,13 @@ import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
 import { handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { handIgnoresBan } from "./handImmunity"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
 import { battlers, cardHasColor, currentLevel, effectSources, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
-import { printedSummonConditionMet } from "./summonGate"
+import { globalConstraintsOf, printedSummonConditionMet } from "./summonGate"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
@@ -318,6 +319,21 @@ export function kourinCheckCard(
     if (mode.from === "hand") {
         const banned = handCardBanned(board, pid, cardId)
         if (banned) return banned
+    }
+    // F45-2（BS45-007）：CardPick で絞る召喚/《煌臨》禁止（alsoBanKourin:true）。
+    // 提示時点の印刷コスト等（matchesPick）で判定し、手札保護（handIgnoresBan）を尊重する（Q7317・Q7318）
+    for (const p of ["p1", "p2"] as const) {
+        for (const { effect: gc, inst } of globalConstraintsOf(board, p, "cantSummonPick", true)) {
+            if (gc.constraint.alsoBanKourin !== true) continue
+            if (gc.phase !== undefined && board.phase !== gc.phase) continue
+            if (gc.turn !== undefined && gc.turn !== "both" && (gc.turn === "own") !== (board.turnPlayer === p)) continue
+            if (gc.constraint.side === "opponent" && p === pid) continue
+            if (gc.constraint.fromHandOnly === true && mode.from !== "hand") continue
+            if (!matchesPick(cardId, gc.constraint.pick, undefined, undefined, board, pid)) continue
+            if (handIgnoresBan(board, pid, mode.from === "hand", p, card(inst.cardId).type, cardId)) continue
+            noteCoverage(gc, "globalConstraint")
+            return "効果により、このカードは煌臨できません"
+        }
     }
     const cardData = card(cardId)
     const effect = zoneSpiritEffectsDisabled(board, cardId)

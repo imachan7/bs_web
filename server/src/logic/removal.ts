@@ -1181,7 +1181,7 @@ export function commitPendingDestruction(
         pid: ownerPid,
         groupKey: inst.waiting?.event ?? state.destroyGroup?.id ?? inst.instanceId,
         cardId: inst.cardId,
-        name: getCard(inst.cardId).name,
+        name: inst.nameReplacedContinuous ?? getCard(inst.cardId).name,
         ...(inst.namesAsContinuous && inst.namesAsContinuous.length > 0 ? { namesAs: [...inst.namesAsContinuous] } : {}),
         colors: instColors(inst),
         families: getAllFamilies().filter((f) => spiritHasFamily(state, ownerPid, inst, f)),

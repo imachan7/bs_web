@@ -102,6 +102,7 @@ function apply(
     if (action.duration === "nextRefresh") return `${getCard(inst.cardId).name}は、次のリフレッシュステップで${contentLabel(action)}。`
     if (action.duration === "nextOpponentRefreshEnd") return `${getCard(inst.cardId).name}は、次の『相手のリフレッシュステップ』が終了するまで${contentLabel(action)}。`
     if (action.duration === "nextOpponentAttackStep") return `${getCard(inst.cardId).name}は、次の相手のアタックステップ開始時まで${contentLabel(action)}。`
+    if (action.duration === "nextOpponentEndStep") return `${getCard(inst.cardId).name}は、次の『相手のエンドステップ』まで${contentLabel(action)}。`
     if (action.duration === "firstAttack") return `${getCard(inst.cardId).name}は、このステップの最初に${contentLabel(action)}。`
     const period = action.duration === "turn" ? "このターン" : "このバトル"
     return `${getCard(inst.cardId).name}は、${period}の間${contentLabel(action)}。`
@@ -973,10 +974,11 @@ function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 // 自分のスピリット1体に置く（疲労状態でもブロックできる・誘発効果を与える）。対話なら選ばせ、非対話は実効BP最大
 function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if ((action.duration === "turn" || action.duration === "battle") && action.target === "self") {
+    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOpponentEndStep") && action.target === "self") {
         if (!self) return
         pushInstanceRecord(state, owner, self, action.content.filter(isRecorded), action.duration)
-        log(state, `${sourceName}：${action.duration === "battle" ? "このバトル" : "このターン"}の間、${getCard(self.cardId).name}に効果を付与した。`)
+        const period = action.duration === "battle" ? "このバトルの間" : action.duration === "nextOpponentEndStep" ? "次の『相手のエンドステップ』まで" : "このターンの間"
+        log(state, `${sourceName}：${period}、${getCard(self.cardId).name}に効果を付与した。`)
         return
     }
     // 相手のスピリット1体を「このバトル中、疲労状態でもブロックできる」にする（26RBS01-109/X01）。相手側は耐性を通す

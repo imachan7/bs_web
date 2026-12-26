@@ -31,6 +31,8 @@ export type HandFreeSummonInfo = {
     then?: EffectAction
     thenTargetInstanceId?: string
     destroyBraveInstanceId?: string
+    returnOpponentSpiritAsCost?: true
+    returnOpponentSpiritId?: string
     attackerInstanceId?: string
     returnAttackerAsCost?: true
     returnCostPaid?: true

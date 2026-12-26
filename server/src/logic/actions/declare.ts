@@ -28,7 +28,7 @@ const CARD_TYPE_LABELS: Record<CardType, string> = {
 function valuesOf(what: DeclareAction["what"], inst: CardInstance): Value[] {
     if (what === "color") return instColors(inst)
     if (what === "family") return getCard(inst.cardId).family
-    if (what === "name") return [...new Set([getCard(inst.cardId).name, ...(inst.namesAsContinuous ?? [])])]
+    if (what === "name") return [...new Set([inst.nameReplacedContinuous ?? getCard(inst.cardId).name, ...(inst.namesAsContinuous ?? [])])]
     return [instBaseCost(inst)]
 }
 

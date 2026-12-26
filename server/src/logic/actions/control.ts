@@ -25,7 +25,7 @@ import { keywordActivatedHandItems } from "../handFreeSummon"
 import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
-import { attachBrave, countEffectCounter, destroyCombinedBraves, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
+import { attachBrave, costPayPlan, countEffectCounter, destroyCombinedBraves, payAutoPlan, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
 import { moveCardCandidates } from "./moveCards"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
@@ -45,7 +45,7 @@ import { endTurn, toAttackPhase } from "../PhaseManager"
 import { nextStep } from "../../../../shared/rules/stepOrder"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
-import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
+import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores } from "../summonCores"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
@@ -1832,6 +1832,35 @@ const handlers = {
     forceEndMainStep: forceEndMainStepHandler,
     markUnblockableByIceWallColorThisTurn: markUnblockableByIceWallColorThisTurnHandler,
     setBurstFromHand: setBurstFromHandHandler,
+    resetSelfBurst: (ctx, action) => {
+        const { state, owner, sourceName } = ctx
+        const player = state.players[owner]
+        const cardId = ctx.sourceCardId ?? player.burst
+        if (cardId === null) {
+            log(state, `${sourceName}：発動中のバーストが見つからなかった。`)
+            return
+        }
+        const cost = typeof action.pay === "object" && "fixed" in action.pay ? action.pay.fixed : 0
+        if (cost > 0 && action.costPaid !== true) {
+            const plan = costPayPlan(state, owner, cost)
+            if (plan === null) {
+                log(state, `${sourceName}：コストを支払えないためセットできなかった。`)
+                return
+            }
+            if (askCostPay(state, owner, cost, 0, `${getCard(cardId).name}：コスト${String(cost)}を支払ってバーストをセットしますか？`, cardId, { ...action, costPaid: true }, { declineLabel: "セットしない" })) {
+                state.pendingChoice!.sourceCardId = cardId
+                return
+            }
+            payAutoPlan(state, owner, cost, 0, plan)
+            log(state, `${player.name}は${getCard(cardId).name}のコスト${String(cost)}を支払った。`)
+        }
+        if (player.burst === cardId) {
+            player.burst = null
+            player.burstSet = false
+            delete player.burstRevealedCardId
+        }
+        placeBurst(state, owner, cardId)
+    },
     payNegateDecide: payNegateDecideHandler,
     exhaustNegateDecide: exhaustNegateDecideHandler,
     burstMagicFreeOrThenPay: burstMagicFreeOrThenPayHandler,

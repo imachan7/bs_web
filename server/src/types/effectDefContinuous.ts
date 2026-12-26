@@ -1079,6 +1079,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           target: "ownAll" | "self" | "anyAll" // anyAll＝両陣営のスピリットすべて
           nameIncludes: string
+          replace?: true // F45-7（BS45-014 Lv2）：追加ではなく元のカード名を nameIncludes へ置換する（「カード名は『〜』として扱う」。Q7322）
           costFilter?: number
           colorFilter?: Color
           familyFilter?: FamilyFilter // 対象をこの系統を持つものだけに絞る（フィールド側。BS29-068 翡翠の老木 Lv2「系統：殻人」）
