@@ -580,49 +580,41 @@
           "ownLifeAtMost": 3
         },
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "destroy",
-              "target": "self",
-              "count": 1
-            },
-            {
-              "type": "if",
-              "cond": {
-                "last": {}
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 4
               },
-              "then": {
-                "type": "sequence",
-                "actions": [
-                  {
-                    "type": "revealOpen",
-                    "count": 4
-                  },
-                  {
-                    "type": "moveCards",
-                    "from": "revealed",
-                    "dest": "summon",
-                    "count": "all",
-                    "upTo": true,
-                    "pay": {
-                      "fixed": 1
-                    },
-                    "pick": {
-                      "cardType": "spirit",
-                      "nameIncludes": "英雄獣"
-                    }
-                  },
-                  {
-                    "type": "moveCards",
-                    "from": "revealed",
-                    "dest": "deckTop",
-                    "count": "all"
-                  }
-                ]
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "count": "all",
+                "upTo": true,
+                "pay": {
+                  "fixed": 1
+                },
+                "pick": {
+                  "cardType": "spirit",
+                  "nameIncludes": "英雄獣"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckTop",
+                "count": "all"
               }
-            }
-          ]
+            ]
+          }
         }
       }
     ]

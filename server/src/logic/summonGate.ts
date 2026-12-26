@@ -401,6 +401,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
             if (effect.constraint.side === "opponent" && p === a.pid) continue
+            if (effect.constraint.fromHandOnly === true && a.from !== "hand") continue
             if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, state, a.pid)) continue
             // 手札保護（Q6686）・手元自身耐性（S7・BS46-040 Q7469）：相手の効果による召喚禁止を受けない
             if (handIgnoresBan(state, a.pid, a.from === "hand", p, getCard(inst.cardId).type, a.cardId)) continue
