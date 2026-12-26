@@ -32,6 +32,7 @@ export type IfCond =
     | { ownImajinHasTwoSpirits: true }
     | { lastTargetsShareBrave: true }
     | { lastMovedSoulCoreToTrash: true }
+    | { revealedAddedToHand: true } // 直前の revealOpen でオープンしたカードが手札に加わった（openedBy 経由の回収も含む。BS47【星読】Q7548）
     | { braveBothSlots: TargetFilter }
     | { burstDestroyed: BurstDestroyedCond }
     | { allOf: IfCond[] }

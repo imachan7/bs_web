@@ -61,7 +61,7 @@ export type InternalAction =
  | { type: "soulDriveActivated"; source: CardInstance } // 内部専用。pay のコスト moveSoulCore to:"removed"（ソウルドライブ）の then と派生効果を解決し終えた直後に pay が積み、fieldEvent "ownKeywordActivated"（keyword:"soulDrive"）を発火する（keywords/soulDrive.ts。BS33-021-2）。source は発揮した個体の写し（除外で消滅しても主体として渡すため。Q983）
  | { type: "fuuinActivated"; source: CardInstance } // 内部専用。【封印】（moveSoulCore to:"life"）の移動と元の個体の消滅を終えた直後にハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"fuuin"）を発火する（keywords/fuuin.ts。#1503）。source は封印した個体の写し（自身を消滅させながら封印しても主体として渡すため。Q993）
  | { type: "applyAttackLifeDamageInternal"; attackerPid: PlayerId; attackerInstanceId: string; damage: number; dest: "reserve" | "trash" | "redirectedVoid"; victimPid?: PlayerId } // 内部専用。アタックによるライフ減少で[ソウルコア]を含めるかの選択待ちから再開する（battleResolve.ts。Q990・Q22728）
- | { type: "applyAttackLifeDamageGuardInternal"; attackerPid: PlayerId; attackerInstanceId: string; askAgain?: true } // 内部専用。アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちから再開する（battleResolve.ts）
+ | { type: "applyAttackLifeDamageGuardInternal"; attackerPid: PlayerId; attackerInstanceId: string; askAgain?: true; usedExcludeRecordIds?: number[] } // 内部専用。アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちから再開する（battleResolve.ts）。usedExcludeRecordIds は同じ減少で除外判定に失敗した記録の番号（同じ記録をやり直さない。Q26214）
  | { type: "accelActivated"; cardId: string } // 内部専用。アクセルのカードが手元に置かれた直後に redirectUsedMagic ハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"accel"、keywordCardId:cardId）を発火する（keywords/accel.ts。#1514・BS42_PARTS.md §1）
  | { type: "returnFieldAccelToTegamoto"; instanceId: string; cardId: string; fireActivated?: true } // 内部専用。フィールドの【アクセル】を発揮した後にそのスピリット/ブレイヴを手元へ置く（BS42-X05-2・Q6819）
  | { type: "accelRepeatAfter"; cardId: string; effectId: string; sourceInstanceId: string; confirmed?: true } // 内部専用。【アクセル】の効果発揮後に手元でもう1度だけ同じ効果を発揮するかの確認と解決（F31。BS40-RV010-2。Q6439・Q6440）
@@ -161,6 +161,7 @@ export type InternalAction =
  | { type: "tosshinNextTarget"; blockerInstanceId: string; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets> } // 内部専用。【突進】でブロックしたスピリットが破壊されたとき破壊待機の列で解決し、次にブロックさせる最低コストの相手スピリット1体を指定する（keywords/tosshin.ts。Q5954・Q5964）
  | { type: "godatsuResume"; stage: "pick" | "cast"; allowAccel?: true; cardId?: string } // 内部専用。【強奪】（keywords/godatsu.ts）の選択待ちからの再開。stage:"pick"＝公開した相手手札から破棄する1枚を選ぶ／stage:"cast"＝破棄したカードの効果を発揮するか（メイン/フラッシュの選択を含む）を選ぶ。allowAccel は発動時の godatsuAllowAccel 有無を引数で運ぶ（Q22783）
  | { type: "handLifeGuardThenPay"; pid: PlayerId; cardId: string; timing: "flash" | "main" } // 内部専用。beforeOwnLifeDamagedFromHand（BS38-073）で手札から破棄した直後にコストを支払ってフラッシュ/メイン効果を発揮する
+ | { type: "lifeGuardPlaceSelfOnField"; pid: PlayerId; cardId: string; ask?: true } // 内部専用。lifeLossDeckExcludeGuard（BSC33-056）の除外判定の後、「このカードをフィールドに置ける」を聞く（ask＝まだ聞いていない）
  | { type: "millInterruptUse"; cardIds: string[] } // 内部専用。magicBeforeOpponentMill（BS41-092）で相手のデッキ破棄効果発揮前に手札から使用する選択の実行
  | { type: "resumeFunsaiAfterInterrupt"; spiritInstanceId: string } // 内部専用。magicBeforeOpponentMill の割り込み後に【粉砕】を再開する（再確認しない）
  | {

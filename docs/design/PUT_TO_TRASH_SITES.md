@@ -35,7 +35,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/bounce.ts` | 5 | 0 | フィールド個体・煌臨元・分身の元カード |
 | `server/src/logic/brave.ts` | 3 | 0 | フィールドのブレイヴ離脱 |
 | `server/src/logic/braveConditionGate.ts` | 1 | 0 | フィールドのスピリット状態ブレイヴ |
-| `server/src/logic/burstNegate.ts` | 2 | 0 | バーストエリア／【Uハンド】で手札から発動して無効化された分（要確認） |
+| `server/src/logic/burstNegate.ts` | 2 | 0 | バーストエリア／【Uハンド】で手札から発動して無効化された分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/choice.ts` | 2 | 1 | トラッシュから使用したマジックの支払い辞退でトラッシュへ戻す分 |
 | `server/src/logic/grandwalker/cores.ts` | 1 | 0 | フィールドの創界神 |
 | `server/src/logic/handAbility.ts` | 1 | 1 | — |
@@ -44,12 +44,12 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/keywords/accelUse.ts` | 1 | 0 | オープン【アクセル】発揮と同時に破棄（Q6757、使用後） |
 | `server/src/logic/keywords/beforeOnKourinOpen.ts` | 2 | 2 | — |
 | `server/src/logic/keywords/bunshin.ts` | 1 | 0 | フィールドの分身を表にした非スピリット |
-| `server/src/logic/keywords/burst.ts` | 4 | 0 | 上書き・宣言バースト解決後・バーストエリア解決後／バースト効果を持たないカードの防御コード（要確認） |
+| `server/src/logic/keywords/burst.ts` | 4 | 0 | 上書き・宣言バースト解決後・バーストエリア解決後／バースト効果を持たないカードの防御コード（通らない） |
 | `server/src/logic/keywords/godatsu.ts` | 2 | 2 | — |
 | `server/src/logic/keywords/kourin.ts` | 3 | 1 | 煌臨元が本体の行き先に追随・煌臨元破棄（いずれも場の下） |
 | `server/src/logic/keywords/kourinAdd.ts` | 1 | 0 | フィールド個体の下の裏向きカード |
 | `server/src/logic/keywords/kourinOriginMagic.ts` | 1 | 0 | 煌臨元マジックを破棄してフラッシュ発揮（場の下） |
-| `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（要確認） |
+| `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 |
 | `server/src/logic/millInterrupt.ts` | 1 | 1 | — |
 | `server/src/logic/nexusVanish.ts` | 1 | 0 | フィールドのネクサス消滅 |
@@ -57,7 +57,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/revive.ts` | 9 | 7 | バースト破棄コスト・押し出された旧バースト（いずれもバーストエリア） |
 | `server/src/logic/reviveCostHelpers.ts` | 1 | 1 | — |
 | `server/src/logic/revivePickMany.ts` | 1 | 1 | — |
-| `server/src/logic/stepEnd.ts` | 1 | 0 | ステップ終了で宣言済みオープン【アクセル】を破棄する分（要確認） |
+| `server/src/logic/stepEnd.ts` | 1 | 0 | ステップ終了で宣言済みオープン【アクセル】を破棄する分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/summonPrelude.ts` | 1 | 1 | —（召喚前段の効果で手札破棄） |
 | `server/src/logic/targetNegate.ts` | 1 | 1 | — |
 | `server/src/logic/tegamotoLifeGuard.ts` | 2 | 2 | — |

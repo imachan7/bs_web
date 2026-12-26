@@ -15,7 +15,7 @@ import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandS
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
-import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
+import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
@@ -208,6 +208,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     swapSelfWithZone: swapSelfWithZoneHandler,
     swapSelfWithZoneInternal: swapSelfWithZoneInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
+    lifeGuardPlaceSelfOnField: lifeGuardPlaceSelfOnFieldHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,

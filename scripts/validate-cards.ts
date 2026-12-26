@@ -383,6 +383,24 @@ function recordChildGroups(node: RecordNode): { tag: string; actions: RecordNode
 const isRecordBoundary = (node: RecordNode): boolean =>
     (node.type === "sequence" && node.keepScope !== true) || node.type === "pay"
 
+// オープンした中から枚数指定で動かす → 残りを戻す（count:"all"）→ if が直前に動かしたカードを読む、の並びを止める。
+// 残りを戻した記録で上書きされ、動かさなかったカードを「動かした」と読む（BS47-X03。2026-12-27）
+function checkRevealedRestBeforeIf(c: CardData, add: (cardId: string, message: string) => void): void {
+    const visit = (id: string, n: unknown): void => {
+        if (Array.isArray(n)) {
+            const revealed = n.filter(isRecordNode)
+            for (let i = 0; i + 2 < revealed.length; i++) {
+                const [move, rest, cond] = [revealed[i]!, revealed[i + 1]!, revealed[i + 2]!]
+                const fromRevealed = (x: RecordNode): boolean => x.type === "moveCards" && x.from === "revealed"
+                if (fromRevealed(move) && move.count !== "all" && fromRevealed(rest) && rest.count === "all" && cond.type === "if" && /"last"|"lastAll"|"lastMoved"|"lastCost"/.test(JSON.stringify(cond.cond)))
+                    add(c.cardId, `${id}：オープンした残りを戻したあとの if は、動かしたカードを見られない。if を先に置き、残りを戻すのは then と else の両方に入れる`)
+            }
+            for (const x of n) visit(id, x)
+        } else if (n !== null && typeof n === "object") for (const v of Object.values(n)) visit(id, v)
+    }
+    for (const e of c.effects) visit(String((e as { id?: unknown }).id), e)
+}
+
 function checkRecordScopeConsumers(
     c: CardData,
     add: (cardId: string, message: string) => void,
@@ -2417,6 +2435,20 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "keyword" && !e.keyword) {
                 add(id, "kind:\"keyword\" なのに keyword が無い")
             }
+            // beforeOwnLifeDamagedFromHand の cause/from は召喚枝の必須軸（既定なし）。破棄枝に付けると無言で無視される
+            if (e.kind === "beforeOwnLifeDamagedFromHand") {
+                const g = e as { mode?: unknown; cause?: unknown; from?: unknown }
+                if (g.mode === "summon") {
+                    if (g.cause !== "opponentEffect" && g.cause !== "opponentAny") {
+                        add(id, `beforeOwnLifeDamagedFromHand summon 枝は cause: "opponentEffect" | "opponentAny" が必須: ${String(e.id)}`)
+                    }
+                    if (g.from !== "hand" && g.from !== "handOrTegamoto") {
+                        add(id, `beforeOwnLifeDamagedFromHand summon 枝は from: "hand" | "handOrTegamoto" が必須: ${String(e.id)}`)
+                    }
+                } else if (g.cause !== undefined || g.from !== undefined) {
+                    add(id, `beforeOwnLifeDamagedFromHand 破棄枝に cause/from は書けない（召喚枝専用）: ${String(e.id)}`)
+                }
+            }
             // trigger 名の検証（TriggerEvent と突き合わせ。未登録なら一度も発火しない）
             if (e.kind === "triggered" && (!e.trigger || !VALID_TRIGGERS.has(e.trigger))) {
                 add(id, `未知の trigger: ${String(e.trigger)}`)
@@ -2487,6 +2519,13 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     if (x.type === "effectIndestructible" && x.by !== "opponent" && x.by !== "any") {
                         add(id, `timedEffect の effectIndestructible は by: "opponent" | "any" が必須（既定値なし）`)
                     }
+                    if (x.type === "lifeLossDeckExcludeGuard") {
+                        const g = x as { count?: unknown; color?: unknown; sourceCardId?: unknown; recordId?: unknown }
+                        if (typeof g.count !== "number" || g.count < 1) add(id, `timedEffect の lifeLossDeckExcludeGuard は count（1以上）が必須`)
+                        if (typeof g.color !== "string" || !VALID_COLORS.has(g.color)) add(id, `timedEffect の lifeLossDeckExcludeGuard は color が必須`)
+                        if (g.sourceCardId !== id) add(id, `timedEffect の lifeLossDeckExcludeGuard の sourceCardId はこのカード自身（${id}）が必須`)
+                        if (g.recordId !== undefined) add(id, `timedEffect の lifeLossDeckExcludeGuard の recordId は置く時点で採番するのでカードデータに書かない`)
+                    }
                     if (x.type === "level" && x.nexus === true && (x.up !== undefined || x.upCounter !== undefined)) {
                         add(id, `timedEffect の level（nexus:true）では up／upCounter は使えない`)
                     }
@@ -2504,6 +2543,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         // --- costMod mode:"set"（コスト置換）の検査 ---
         checkPlaceCoresAxes(c, add)
         checkRecordScopeConsumers(c, add)
+        checkRevealedRestBeforeIf(c, add)
         checkRecordScopeWriters(c, add)
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)

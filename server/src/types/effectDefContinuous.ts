@@ -1336,13 +1336,17 @@ export type EffectDefContinuous =
           id: string
           kind: "beforeOwnLifeDamagedFromHand" // 相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することでその1回のライフ減少量を maxDamage 以下に抑える（BS38-073。Q25489）
           mode?: never
+          cause?: never // 召喚枝専用の軸。破棄枝は相手の効果限定で固定
+          from?: never // 召喚枝専用の軸。破棄枝は手札固定
           maxDamage: number // 0＝減らない、1＝1しか減らない
           thenPay: "flash" | "main" | "none" // 破棄後、コストを支払って自身のマジック効果を発揮するか
       }
     | {
           id: string
-          kind: "beforeOwnLifeDamagedFromHand" // 相手によって自分のライフが1度に minLoss 以上減るとき、手札にあるこのカードを pay で召喚することで（アタック・効果のどちらでも）その1回のライフ減少を防ぐ（BS44-048。Q7227〜Q7229）
+          kind: "beforeOwnLifeDamagedFromHand" // 相手によって自分のライフが1度に minLoss 以上減るとき、このカードを pay で召喚することでその1回のライフ減少を防ぐ（BS44-048・SD46-X03。Q7227〜Q7229・Q17028）
           mode: "summon"
+          cause: "opponentEffect" | "opponentAny" // opponentEffect＝相手の効果限定（アタック不可）、opponentAny＝アタック・効果のどちらでも
+          from: "hand" | "handOrTegamoto" // このカードの置き場
           minLoss: number
           pay: Exclude<EffectPay, "free"> // 例: { fixed: 1 }
           ownTrashMonoColor?: Color // 自分のトラッシュが指定色1色のカードのみ（空不可・多色不可。Q7228）
