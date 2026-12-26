@@ -199,6 +199,10 @@ export function timedEffectComboError(action: {
         return ["turn", "battle", "effect"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋ブレイヴ値の content`)
     }
     if (has("triggerSwap")) return action.duration === "turn" ? null : bad(`duration:"${action.duration}"＋content:triggerSwap（期間はターン固定）`)
+    if (has("lifeLossDeckExcludeGuard")) {
+        const ok = action.duration === "turn" && action.side === "own" && !action.all && action.target === undefined && every("lifeLossDeckExcludeGuard")
+        return ok ? null : bad(`content:lifeLossDeckExcludeGuard は duration:"turn"・side:"own" の単独だけ`)
+    }
     if (action.target !== "lastTargets" && !has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss")) {
         if (action.all && has("symbolLoss")) return ["step", "turn"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolLoss`)
         if (action.all && has("symbolSet")) return ["battle", "step", "turn"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolSet`)
@@ -1527,6 +1531,22 @@ function placeTrashCoreReturnCap(ctx: Parameters<ActionHandler<"timedEffect">>[0
     }
 }
 
+// 「このターンの間、相手によって自分のライフが減るとき、デッキ上を除外して判定できる」記録（BSC33-056）。
+// 持ち主（side:"own"）のプレイヤー記録として置き、候補列挙と判定は tegamotoLifeGuard.ts の1か所。
+// sourceCardId は「その後、このカードをフィールドに置ける」の対象特定用に、置く時点の発生源へ束縛する
+function placeLifeLossDeckExcludeGuard(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
+    const { state, owner, sourceName, sourceCardId } = ctx
+    const content = action.content.find((c): c is Extract<Content, { type: "lifeLossDeckExcludeGuard" }> => c.type === "lifeLossDeckExcludeGuard")
+    if (!content) return
+    if (action.duration !== "turn" || action.side !== "own") {
+        log(state, `${sourceName}：この期間・陣営の指定は未対応のため発揮しなかった。`)
+        return
+    }
+    const bound = { ...content, sourceCardId: sourceCardId ?? content.sourceCardId }
+    recordFrom(ctx, { content: [bound], target: { kind: "player", pid: owner }, until: "turn", ownerPid: owner })
+    log(state, `${sourceName}：このターンの間、相手によって${state.players[owner].name}のライフが減るとき、デッキ上${content.count}枚をゲームから除外して判定できる。`)
+}
+
 // 合体スピリットのブレイヴ値を指定値として扱う記録。side の既定は相手（braveBpBonusZero）／両陣営（braveCostAs は side:"both"）
 function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, self, sourceName } = ctx
@@ -1644,6 +1664,10 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     }
     if (action.content.some((c) => c.type === "trashCoreReturnCap")) {
         placeTrashCoreReturnCap(ctx, action)
+        return
+    }
+    if (action.content.some((c) => c.type === "lifeLossDeckExcludeGuard")) {
+        placeLifeLossDeckExcludeGuard(ctx, action)
         return
     }
     if (action.content.some((c) => c.type === "triggerSwap")) {

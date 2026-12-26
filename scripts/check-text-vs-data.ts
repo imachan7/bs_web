@@ -144,6 +144,10 @@ function entryHasOptionalAction(e: CardEffect): boolean {
                 n.upTo === true ||
                 n.ask === true ||
                 n.type === "pay" ||
+                // lifeLossDeckExcludeGuard（BSC33-056）は守り方の選択で任意確認を出し、「その後フィールドに置ける」も聞く
+                (n.type === "timedEffect" &&
+                    Array.isArray(n.content) &&
+                    n.content.some((c) => (c as Record<string, unknown>).type === "lifeLossDeckExcludeGuard")) ||
                 (n.type === "chooseActionMode" &&
                     Array.isArray(n.modes) &&
                     n.modes.some((m) => Array.isArray((m as Record<string, unknown>).actions) && ((m as Record<string, unknown>).actions as unknown[]).length === 0))

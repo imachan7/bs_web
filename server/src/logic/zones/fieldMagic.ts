@@ -95,6 +95,37 @@ export function moveFromFieldMagic(ctx: ActionCtx, action: MoveCards): void {
     send(best)
 }
 
+// このカード（マジック）を自分のフィールドに置く。使用中・バーストエリア・トラッシュのどこにあるかで抜き方が違う。
+// 置けたら true、どこにも無ければ false（ログは出さない。出すかどうかは呼び出し側）
+// placeSelfOnField と、ライフ減少ガードの「その後、このカードをフィールドに置ける」（tegamotoLifeGuard.ts）が共用する
+export function placeMagicCardOnField(state: GameState, owner: PlayerId, sourceCardId: string): boolean {
+    const player = state.players[owner]
+    const cardName = getCard(sourceCardId).name
+    const placed = createInstance(sourceCardId, state.turn, 0)
+    if (redirectMagicInUse(state, owner, sourceCardId, "field", placed.instanceId)) {
+        player.field.magics.push(placed)
+        log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
+        notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
+        return true
+    }
+    // バーストの thenPay から発揮されたマジックはバーストエリアに残っている（finishBurstActivation で二重にトラッシュへ送らないようここで抜く）
+    if (player.burst === sourceCardId) {
+        player.burst = null
+        player.burstSet = false
+        player.field.magics.push(placed)
+        log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
+        notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
+        return true
+    }
+    const index = player.trashCards.lastIndexOf(sourceCardId)
+    if (index === -1) return false
+    takeFromTrash(state, owner, index, "rule")
+    player.field.magics.push(createInstance(sourceCardId, state.turn, 0))
+    log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
+    notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
+    return true
+}
+
 const handlers = {
     // 解決中（使用中）のこのマジックをフィールドへ置く（解決し終えてもトラッシュへ行かない。magic/inUse.ts）
     placeSelfOnField: (ctx, action) => {
@@ -123,31 +154,9 @@ const handlers = {
             })
             return
         }
-        const placed = createInstance(sourceCardId, state.turn, 0)
-        if (redirectMagicInUse(state, owner, sourceCardId, "field", placed.instanceId)) {
-            player.field.magics.push(placed)
-            log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
-            notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
-            return
-        }
-        // バーストの thenPay から発揮されたマジックはバーストエリアに残っている（finishBurstActivation で二重にトラッシュへ送らないようここで抜く）
-        if (player.burst === sourceCardId) {
-            player.burst = null
-            player.burstSet = false
-            player.field.magics.push(placed)
-            log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
-            notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
-            return
-        }
-        const index = player.trashCards.lastIndexOf(sourceCardId)
-        if (index === -1) {
+        if (!placeMagicCardOnField(state, owner, sourceCardId)) {
             log(state, `${cardName}：トラッシュにこのカードが見つからなかった。`)
-            return
         }
-        takeFromTrash(state, owner, index, "rule")
-        player.field.magics.push(createInstance(sourceCardId, state.turn, 0))
-        log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
-        notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
     },
     trashSelfFromField: (ctx, _action) => {
         const { state, owner, self } = ctx

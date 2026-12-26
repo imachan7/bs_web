@@ -79,3 +79,4 @@ export type TimedContent =
     | { type: "refreshWhenBlockedBy"; color: Color }
     | { type: "blockRequiresCount"; spiritCount: number; ultimateCount: number } // この個体のアタックに対し、スピリット spiritCount 体かアルティメット ultimateCount 体でないとブロックできない（混ぜては不可。constraintGrant の同名の期間つき版。BS24-066/067 は 3/1、SJ16-15 は 2/2。Q18721）
     | { type: "grandwalkerDomainTargetCount"; count: number } // このターンの間、この創界神ネクサスの【神域】の対象体数を count 体までにする（BS45-088 アルテミスの泉）
+    | { type: "lifeLossDeckExcludeGuard"; count: number; color: Color; sourceCardId: string } // このターンの間、相手によって自分のライフが減るとき、デッキ上 count 枚をゲームから除外でき、すべて color 1色ならその1回の減少は無効。その後 sourceCardId をフィールドに置ける（BSC33-056。Q26214・Q26215。sourceCardId は置く時点に発生源へ束縛する。判定は tegamotoLifeGuard.ts）
