@@ -1652,6 +1652,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markGrandwalkerCoresTreatedAsPaid`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
 
+## server/src/logic/actions/payConfirm.ts
+
+- `payConfirmText`（fn）：払う確認の文とボタンの文字は組で作る（別々に条件を並べるとずれる。#2185）。
+
 ## server/src/logic/actions/peekHand.ts
 
 - `bindRevealedColors`（fn）：オープンしたカードの色を then の絞り込みへ入れてから解決する形にする
