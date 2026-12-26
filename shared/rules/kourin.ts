@@ -285,6 +285,13 @@ export function canKourinOnto(
     // 条件。ignore は条件だけを外す。replace はもとの条件を残さず書き換える（Q22826）。
     // 重ねられる側の許可に付いた条件無視（BS43-085）も条件だけを外す
     if (mode.condition === "ignore") return true
+    // F47-1（BS47-012）：重ねるカード自身が持つ対象限定の条件無視（種類・[ソウルコア]・タイミング・制限は上で判定済み）
+    if (
+        effect.ignoreConditionOnto !== undefined &&
+        matchesTarget(board, pid, target, effect.ignoreConditionOnto as unknown as ResolvedTargetFilter)
+    ) {
+        return true
+    }
     const conditionIgnoreGrants = grants.filter(
         (g) =>
             g.grant.onto === "self" &&

@@ -1358,10 +1358,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 2
-            },
-            {
               "type": "if",
               "cond": {
                 "count": {
@@ -1382,6 +1378,10 @@
                   "maxBp": 10000
                 }
               }
+            },
+            {
+              "type": "draw",
+              "count": 2
             }
           ]
         }

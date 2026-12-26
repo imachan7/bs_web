@@ -833,6 +833,18 @@ export function ownAllHaveFamily(board: Board, pid: PlayerId, family: string): b
     return insts.every((inst) => instFamilies(inst).includes(family))
 }
 
+export function ownAllBattlersHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
+    const insts = battlers(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
+    if (insts.length === 0) return false
+    return insts.every((inst) => instFamilies(inst).includes(family))
+}
+
+export function ownAllBattlersNameIncludes(board: Board, pid: PlayerId, nameContains: string): boolean {
+    const insts = battlers(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
+    if (insts.length === 0) return false
+    return insts.every((inst) => cardNameContains(inst, nameContains))
+}
+
 export function ownAllSpiritsHaveFamily(board: Board, pid: PlayerId, family: string | string[], costIn?: number[]): boolean {
     const insts = board.players[pid].field.spirits.filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
