@@ -33,8 +33,10 @@ export type GrandwalkerAction =
           share: GrandwalkerCoreShare
           orSelf?: true // 発生源自身（スピリット）も置き先の候補に含める（「このスピリットか自分の紫の創界神ネクサスに置く」。BS44-X02）
           optional?: true // 「〜置ける」の任意実行（SD44-X02）
+          upTo?: true // 最大 count 個まで（1〜上限から選ぶ。G47-15・BS47-083）
           // 再入用（内部専用）
           confirmed?: Runtime<true>
+          chosenAmount?: Runtime<number>
           spreadRemaining?: Runtime<number>
           movedSoFar?: Runtime<number>
       }

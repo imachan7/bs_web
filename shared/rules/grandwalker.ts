@@ -47,22 +47,29 @@ export function nexusInstances<T = CardInstance>(player: NexusZones<T>): T[] {
     return referencedNexuses(player)
 }
 
-// 【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08）はここで足す
-export function grandwalkerSkillCost(
+// grandwalkerSkillCostSet の一致一覧（G47-24：phaseTurn・oncePerTurn・selfOnly をここで一括判定する）
+function matchingGrandwalkerSkillCostSets(
     board: Board,
     pid: PlayerId,
     self: CardInstance,
     printed: number,
     skillLevels?: number[] | null,
-): number {
-    let cost = printed
+): { src: CardInstance; effect: Extract<ReturnType<typeof card>["effects"][number], { kind: "grandwalkerSkillCostSet" }> }[] {
+    const out: { src: CardInstance; effect: Extract<ReturnType<typeof card>["effects"][number], { kind: "grandwalkerSkillCostSet" }> }[] = []
     for (const src of effectSources(board, pid)) {
         const srcLv = currentLevel(src).level
         for (const e of card(src.cardId).effects) {
             if (e.kind !== "grandwalkerSkillCostSet") continue
             if (!entryActive(board, pid, src, e, srcLv)) continue
+            if (e.selfOnly === true && src.instanceId !== self.instanceId) continue
             if (!cardNameIs(self, e.name)) continue
             if (e.from !== printed) continue
+            if (e.phaseTurn !== undefined) {
+                if (board.phase !== e.phaseTurn.phase) continue
+                if (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
+                if (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+            }
+            if (e.oncePerTurn === true && src.triggeredUsedTurn?.[e.id] === board.turn) continue
             if (skillLevels !== undefined) {
                 if (skillLevels !== null && !skillLevels.includes(e.level)) continue
             } else {
@@ -72,9 +79,37 @@ export function grandwalkerSkillCost(
                 )
                 if (matchingSkill !== undefined && matchingSkill.levels !== null && !matchingSkill.levels.includes(e.level)) continue
             }
-            noteCoverage(e, "grandwalkerSkillCostSet")
-            cost = e.to
+            out.push({ src, effect: e })
         }
+    }
+    return out
+}
+
+// 【神技】の支払い時に消費すべき oncePerTurn つき grandwalkerSkillCostSet 一覧（G47-24・Q22946）
+export function grandwalkerSkillCostSetOnceMatches(
+    board: Board,
+    pid: PlayerId,
+    self: CardInstance,
+    printed: number,
+    skillLevels?: number[] | null,
+): { src: CardInstance; effectId: string }[] {
+    return matchingGrandwalkerSkillCostSets(board, pid, self, printed, skillLevels)
+        .filter((m) => m.effect.oncePerTurn === true)
+        .map((m) => ({ src: m.src, effectId: m.effect.id }))
+}
+
+// 【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08・BS47-X07）はここで足す
+export function grandwalkerSkillCost(
+    board: Board,
+    pid: PlayerId,
+    self: CardInstance,
+    printed: number,
+    skillLevels?: number[] | null,
+): number {
+    let cost = printed
+    for (const { effect: e } of matchingGrandwalkerSkillCostSets(board, pid, self, printed, skillLevels)) {
+        noteCoverage(e, "grandwalkerSkillCostSet")
+        cost = e.to
     }
     for (const src of effectSources(board, pid)) {
         const srcLv = currentLevel(src).level

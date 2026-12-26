@@ -322,6 +322,9 @@ export type EffectDefCost =
           level: number // 対象の【神技】のLv（必須）
           from: number // 変更前の印刷された必要数（必須）
           to: number // 変更後の必要数（必須）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし。G47-24・BS47-X07）
+          oncePerTurn?: true // ターンに1回（そのターン最初の【神技】発揮時に必ず消費。G47-24・BS47-X07・Q22946）
+          selfOnly?: true // 発生源の創界神ネクサス自身だけ（「このネクサスの【神技：4】」。G47-24・BS47-X07）
       }
     | {
           id: string

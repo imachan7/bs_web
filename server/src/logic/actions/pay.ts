@@ -56,7 +56,7 @@ import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestCh
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireEffectHasCandidate } from "./fireEffect"
-import { currentRecordScope, lastTargetsOf, newRecordScope, recordTargets, withMovedProbe } from "../record"
+import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, newRecordScope, recordDestroyedCount, recordTargets, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { needsPaidSpirit, paidValuesOf, bindPaidValues, paidSpiritCandidates, needsPaidSource, bindPaidSourceCost, paidSourceInstance, needsPaidDestination, bindPaidDestination, paidDestinationCandidates } from "./payPaidValues"
 import { zoneCardCostAs } from "../../../../shared/cost"
@@ -1804,7 +1804,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）
     if (action.oncePerTurn === true && self && payOnceKey !== undefined) markOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")
     const outerTargets = lastTargetsOf(state)
+    const outerDestroyedCount = lastDestroyedCountOf(state)
     const scope = newRecordScope()
+    if (outerDestroyedCount > 0) recordDestroyedCount(state, outerDestroyedCount, scope)
     const resolvedCost: EffectAction =
         cost.type === "combineOwnBrave" && cost.braveFromLastTarget === true && cost.braveFromLastTargetIds === undefined
             ? { ...cost, braveFromLastTargetIds: outerTargets }

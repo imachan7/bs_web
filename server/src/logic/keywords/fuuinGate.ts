@@ -7,6 +7,7 @@
 // [ソウルコア]はそのまま（Q6462）。
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../../type"
 import { timedPlayerRules } from "../../../../shared/rules/constraints"
+import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { findBattler, log } from "../GameState"
 import { checkNexusDeplete, destroySpirit } from "../removal"
 import { wouldDeplete } from "../soulCore"
@@ -18,6 +19,23 @@ import { checkExhaustOnCoreChange } from "../state/exhaust"
 export function fuuinDenial(state: GameState, pid: PlayerId): string | null {
     if (timedPlayerRules(state, pid).some((r) => r.type === "noFuuinForPid")) {
         return "《封印》できないため、[ソウルコア]をライフに置かなかった"
+    }
+    const player = state.players[pid]
+    if (player.soulCore?.zone === "instance") {
+        const fromInst = findBattler(player, player.soulCore.instanceId)
+        if (
+            fromInst !== undefined &&
+            coreRemovalAllowed(state, {
+                ownerPid: pid,
+                target: fromInst,
+                amount: 1,
+                cause: "effect",
+                actorPid: pid,
+                soulMode: "soulOnly",
+            }) < 1
+        ) {
+            return "コアを取り除けないため、[ソウルコア]をライフに置かなかった"
+        }
     }
     return null
 }

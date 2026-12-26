@@ -1,0 +1,761 @@
+[
+    {
+        "cardId": "BS47-052",
+        "name": "フーリンX",
+        "type": "spirit",
+        "colors": [
+            "yellow"
+        ],
+        "cost": 2,
+        "reduction": [
+            "yellow"
+        ],
+        "family": [
+            "妖戒"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 2000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 3000
+            },
+            {
+                "level": 3,
+                "cores": 3,
+                "bp": 4000
+            }
+        ],
+        "symbol": [
+            "yellow"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nこのスピリットが自分の《神託》の対象に含まれないとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nこの効果はターンに1回しか使えない。",
+        "effects": [
+            {
+                "id": "BS47-052-e1",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "oncePerTurn": true,
+                "onceScope": "name",
+                "condition": {
+                    "selfNotOwnOracleTarget": true
+                },
+                "action": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-083",
+        "name": "エジットの天使長マアトエル",
+        "type": "ultimate",
+        "colors": [
+            "yellow"
+        ],
+        "cost": 7,
+        "reduction": [
+            "yellow",
+            "yellow",
+            "yellow",
+            "ultimate"
+        ],
+        "family": [
+            "界渡",
+            "天霊"
+        ],
+        "levels": [
+            {
+                "level": 3,
+                "cores": 1,
+                "bp": 10000
+            },
+            {
+                "level": 4,
+                "cores": 2,
+                "bp": 13000
+            },
+            {
+                "level": 5,
+                "cores": 3,
+                "bp": 17000
+            }
+        ],
+        "symbol": [
+            "ultimate"
+        ],
+        "flash": false,
+        "rarity": "M",
+        "limited": false,
+        "effect": "【召喚条件：自分のライフ6以下】\n【バースト：相手のスピリットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、このアルティメット以外の系統：「天霊」を持つ自分のアルティメットの[ソウルコア]以外のコア2個までを自分のライフに置く。\nLv5『このアルティメットのアタック時』\n自分のライフのコア3個までを、このアルティメット/自分の黄1色の創界神ネクサスに置くことで、置いたコア1個につき、相手のスピリット1体を好きな順番でデッキの下に戻す。",
+        "summonConditionText": "自分のライフ6以下",
+        "summonCondition": {
+            "count": "ownLife",
+            "atMost": 6
+        },
+        "effects": [
+            {
+                "id": "BS47-083-e1",
+                "kind": "burst",
+                "event": "anySpiritAttacked",
+                "subjectSide": "opponent",
+                "subjectKinds": [
+                    "spirit"
+                ],
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "summon",
+                            "from": "burst"
+                        },
+                        {
+                            "type": "removeCores",
+                            "side": "own",
+                            "from": [
+                                "spirit"
+                            ],
+                            "filter": {
+                                "kinds": [
+                                    "ultimate"
+                                ],
+                                "family": [
+                                    "天霊"
+                                ],
+                                "excludeSelf": true
+                            },
+                            "to": "life",
+                            "count": "any",
+                            "anyMax": 2,
+                            "soulCore": {
+                                "exclude": true
+                            },
+                            "target": "spread"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-083-e2",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    5
+                ],
+                "optional": true,
+                "action": {
+                    "type": "pay",
+                    "cost": {
+                        "type": "placeGrandwalkerCores",
+                        "pick": {
+                            "side": "own",
+                            "onlyColor": [
+                                "yellow"
+                            ]
+                        },
+                        "from": "ownLife",
+                        "count": 3,
+                        "share": "spread",
+                        "orSelf": true,
+                        "upTo": true
+                    },
+                    "then": {
+                        "type": "return",
+                        "to": "deckBottom",
+                        "countCounter": "lastGrandwalkerCores",
+                        "filter": {
+                            "kinds": [
+                                "spirit"
+                            ]
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-CP05",
+        "name": "光の覇王ルナアーク・カグヤ",
+        "type": "spirit",
+        "colors": [
+            "yellow"
+        ],
+        "cost": 8,
+        "reduction": [
+            "yellow",
+            "yellow",
+            "yellow",
+            "yellow",
+            "yellow"
+        ],
+        "family": [
+            "覇皇",
+            "化神",
+            "想獣"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 6000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 9000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 13000
+            }
+        ],
+        "symbol": [
+            "yellow"
+        ],
+        "flash": false,
+        "rarity": "CP",
+        "limited": false,
+        "effect": "【バースト：相手による自分のスピリット/アルティメット破壊後】\n【バースト：相手の【神技】発揮後】\nこのカードをコストを支払わずに召喚する。\nその後、自分のトラッシュに黄1色のカードがあるとき、ボイドからコア1個ずつを自分のライフと創界神ネクサス1つに置く。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nターンに1回、自分のデッキを上から3枚ゲームから除外することで、このターンの間、相手のスピリット/アルティメット1体をBP1000にする。",
+        "effects": [
+            {
+                "id": "BS47-CP05-e1",
+                "kind": "burst",
+                "event": "ownSpiritDestroyed",
+                "byOpponentEffectOnly": true,
+                "subjectKinds": [
+                    "spirit",
+                    "ultimate"
+                ],
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "summon",
+                            "from": "burst"
+                        },
+                        {
+                            "type": "if",
+                            "cond": {
+                                "count": {
+                                    "ownTrashCards": {
+                                        "onlyColor": [
+                                            "yellow"
+                                        ]
+                                    }
+                                },
+                                "atLeast": 1
+                            },
+                            "then": {
+                                "type": "sequence",
+                                "actions": [
+                                    {
+                                        "type": "placeCores",
+                                        "from": "void",
+                                        "to": "life",
+                                        "count": 1
+                                    },
+                                    {
+                                        "type": "placeGrandwalkerCores",
+                                        "pick": {
+                                            "side": "own"
+                                        },
+                                        "from": "void",
+                                        "count": 1,
+                                        "share": "one"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-CP05-e2",
+                "kind": "burst",
+                "event": "anyGrandwalkerSkill",
+                "subjectSide": "opponent",
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "summon",
+                            "from": "burst"
+                        },
+                        {
+                            "type": "if",
+                            "cond": {
+                                "count": {
+                                    "ownTrashCards": {
+                                        "onlyColor": [
+                                            "yellow"
+                                        ]
+                                    }
+                                },
+                                "atLeast": 1
+                            },
+                            "then": {
+                                "type": "sequence",
+                                "actions": [
+                                    {
+                                        "type": "placeCores",
+                                        "from": "void",
+                                        "to": "life",
+                                        "count": 1
+                                    },
+                                    {
+                                        "type": "placeGrandwalkerCores",
+                                        "pick": {
+                                            "side": "own"
+                                        },
+                                        "from": "void",
+                                        "count": 1,
+                                        "share": "one"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-CP05-e3",
+                "kind": "activated",
+                "timing": "flash",
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "both"
+                },
+                "levels": [
+                    2,
+                    3
+                ],
+                "oncePerTurn": true,
+                "action": {
+                    "type": "pay",
+                    "cost": {
+                        "type": "moveCards",
+                        "from": "deck",
+                        "dest": "excluded",
+                        "count": 3
+                    },
+                    "then": {
+                        "type": "timedEffect",
+                        "duration": "turn",
+                        "side": "opponent",
+                        "count": 1,
+                        "filter": {
+                            "kinds": [
+                                "spirit",
+                                "ultimate"
+                            ]
+                        },
+                        "content": [
+                            {
+                                "type": "bpSet",
+                                "amount": 1000
+                            }
+                        ]
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-CP07",
+        "name": "激突王ダン",
+        "type": "nexus",
+        "colors": [
+            "red"
+        ],
+        "cost": 2,
+        "reduction": [
+            "god"
+        ],
+        "family": [
+            "創界神",
+            "ウル"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 0,
+                "bp": 0
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 0
+            }
+        ],
+        "symbol": [
+            "god"
+        ],
+        "flash": false,
+        "rarity": "CP",
+        "limited": false,
+        "effect": "《神託》〔爬獣/地竜/翼竜/古竜/星竜〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神技：2】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、系統：「爬獣」/「地竜」/「翼竜」/「古竜」/「星竜」を持つ自分のスピリット1体に“『このスピリットのアタック時』ターンに1回、ブロックされたとき、このスピリットは回復する”を与える。\n【神域】\nLv2『自分のアタックステップ』\n自分の赤のスピリットすべてをBP+5000する。\nさらに、相手のスピリット/アルティメットは、可能ならブロックする。",
+        "nexusKind": "grandwalker",
+        "oracle": {
+            "targets": [
+                {
+                    "cardType": "spirit",
+                    "family": [
+                        "爬獣",
+                        "地竜",
+                        "翼竜",
+                        "古竜",
+                        "星竜"
+                    ]
+                }
+            ],
+            "limit": {
+                "per": "turn",
+                "on": [
+                    "summonOrKourin"
+                ]
+            }
+        },
+        "coreLimit": null,
+        "effects": [
+            {
+                "id": "BS47-CP07-e1",
+                "kind": "activated",
+                "ability": "skill",
+                "timing": "flash",
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "own"
+                },
+                "levels": [
+                    1,
+                    2
+                ],
+                "action": {
+                    "type": "pay",
+                    "cost": {
+                        "type": "grandwalkerCores",
+                        "count": 2
+                    },
+                    "then": {
+                        "type": "timedEffect",
+                        "duration": "turn",
+                        "side": "own",
+                        "count": 1,
+                        "filter": {
+                            "kinds": [
+                                "spirit"
+                            ],
+                            "family": [
+                                "爬獣",
+                                "地竜",
+                                "翼竜",
+                                "古竜",
+                                "星竜"
+                            ]
+                        },
+                        "content": [
+                            {
+                                "type": "grantTrigger",
+                                "trigger": "onBlocked",
+                                "battleRole": "attacker",
+                                "oncePerTurn": true,
+                                "action": {
+                                    "type": "refresh",
+                                    "target": "self"
+                                }
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS47-CP07-e2",
+                "kind": "aura",
+                "ability": "domain",
+                "levels": [
+                    2
+                ],
+                "aura": {
+                    "type": "bp",
+                    "target": "ownAll",
+                    "phaseTurn": {
+                        "phase": "attack",
+                        "turn": "own"
+                    },
+                    "filter": {
+                        "kinds": [
+                            "spirit"
+                        ],
+                        "color": [
+                            "red"
+                        ]
+                    },
+                    "amount": 5000
+                }
+            },
+            {
+                "id": "BS47-CP07-e3",
+                "kind": "mustBlockGrant",
+                "ability": "domain",
+                "levels": [
+                    2
+                ],
+                "phase": "attack",
+                "turn": "own",
+                "kinds": [
+                    "spirit",
+                    "ultimate"
+                ],
+                "includeUltimate": true
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-055",
+        "name": "ペンタン皇帝 ～またすべてを失った～",
+        "type": "spirit",
+        "colors": [
+            "yellow"
+        ],
+        "cost": 3,
+        "reduction": [
+            "yellow"
+        ],
+        "family": [
+            "界渡",
+            "歌鳥",
+            "漂精"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 1000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 2000
+            }
+        ],
+        "symbol": [
+            "yellow"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "このカードは疲労状態で召喚する。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローできる。\nそうしたとき、相手はデッキから1枚ドローできる。\nLv1･Lv2『お互いのメインステップ』\nこのスピリットが回復状態の間、お互い、創界神ネクサスにコアを置けない。",
+        "effects": [
+            {
+                "id": "BS47-055-e1",
+                "kind": "globalConstraint",
+                "levels": [
+                    1,
+                    2
+                ],
+                "constraint": {
+                    "type": "summonExhausted",
+                    "self": true
+                }
+            },
+            {
+                "id": "BS47-055-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": true,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "draw",
+                            "count": 1
+                        },
+                        {
+                            "type": "if",
+                            "cond": {
+                                "count": "lastDrawn",
+                                "atLeast": 1
+                            },
+                            "then": {
+                                "type": "draw",
+                                "side": "opponent",
+                                "count": 1,
+                                "optional": true
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-055-e3",
+                "kind": "globalConstraint",
+                "levels": [
+                    1,
+                    2
+                ],
+                "phase": "main",
+                "turn": "both",
+                "condition": {
+                    "selfRested": false
+                },
+                "constraint": {
+                    "type": "noCoresToGrandwalker"
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-058",
+        "name": "中フィンクス",
+        "type": "spirit",
+        "colors": [
+            "yellow"
+        ],
+        "cost": 4,
+        "reduction": [
+            "yellow",
+            "yellow",
+            "yellow",
+            "yellow"
+        ],
+        "family": [
+            "界渡",
+            "想獣"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 3000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 4000
+            },
+            {
+                "level": 3,
+                "cores": 3,
+                "bp": 5000
+            }
+        ],
+        "symbol": [
+            "yellow"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある、系統：「想獣」を持つスピリットカード1枚を召喚できる。\nそうしたとき、自分のフィールドに黄/神シンボルしかなければ、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3『自分のターン』\n自分は、このスピリットのコアを0個にできない。\nLv1･Lv2･Lv3\n相手のスピリット/アルティメットすべてをBP-3000する。",
+        "effects": [
+            {
+                "id": "BS47-058-e1",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "moveCards",
+                            "from": "hand",
+                            "dest": "summon",
+                            "pay": "cost",
+                            "count": 1,
+                            "upTo": true,
+                            "optional": true,
+                            "pick": {
+                                "cardType": "spirit",
+                                "family": "想獣"
+                            }
+                        },
+                        {
+                            "type": "if",
+                            "cond": {
+                                "allOf": [
+                                    {
+                                        "last": {}
+                                    },
+                                    {
+                                        "ownFieldSymbolsOnly": [
+                                            "yellow",
+                                            "god"
+                                        ]
+                                    }
+                                ]
+                            },
+                            "then": {
+                                "type": "draw",
+                                "count": 1
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-058-e2",
+                "kind": "globalConstraint",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "turn": "own",
+                "constraint": {
+                    "type": "coreFloorByCost",
+                    "selfOnly": true,
+                    "floor": 1,
+                    "byOwnerOnly": true
+                }
+            },
+            {
+                "id": "BS47-058-e3",
+                "kind": "aura",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "aura": {
+                    "type": "bp",
+                    "target": "opponentAll",
+                    "amount": -3000,
+                    "filter": {
+                        "kinds": [
+                            "spirit",
+                            "ultimate"
+                        ]
+                    }
+                }
+            }
+        ]
+    }
+]
