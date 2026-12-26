@@ -1,7 +1,7 @@
 // プレイヤー1人の状態 PlayerState（ライフ・リザーブ・手札・デッキ・フィールド）
 import { CardInstance } from "./cardInstance"
 import { Keyword } from "./keyword"
-import { PlayerId, SoulCoreLocation } from "../type"
+import { PlayerId, SoulCoreLocation, SymbolMark } from "../type"
 
 // 《神託》の設定
 export type OracleMode = "auto" | "ask"
@@ -89,4 +89,6 @@ export interface PlayerState {
     burstSetThisTurn: boolean // このターンにセット済みか（ターン終了でリセット。setBurstFromHandはこの制限を受けない）
     // ソウルコア（26系）。公開情報（盤上で区別できる形で置かれるため両者に見える）。初期値はリザーブ
     soulCore: SoulCoreLocation | null
+    // 相手の通常ネクサスから借り受けているシンボル（G45-18・BS45-085）。recomputeContinuous が毎回再計算する
+    borrowedSymbolsContinuous?: SymbolMark[][]
 }

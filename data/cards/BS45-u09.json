@@ -821,7 +821,11 @@
                 {
                   "type": "grantTrigger",
                   "trigger": "onBattleWin",
-                  "targetFilter": { "kinds": ["spirit"] },
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
                   "action": {
                     "type": "refresh",
                     "target": "self"
@@ -969,6 +973,75 @@
                         "ultimate"
                       ]
                     }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-RV010",
+    "name": "ホワイトポーション",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のスピリット1体を回復させる。\nさらに、自分の白1色の創界神ネクサスのコア1個をボイドに置くことで、このバトルの間、この効果で回復したスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "BS45-RV010-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "recordOnlyRefreshed": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "onlyColor": [
+                    "white"
+                  ]
+                },
+                "count": 1,
+                "to": "void",
+                "share": "one"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "lastTargets",
+                "content": [
+                  {
+                    "type": "unblockable"
                   }
                 ]
               }

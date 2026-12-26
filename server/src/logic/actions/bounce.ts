@@ -14,7 +14,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, hasBounceImmunity, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
@@ -578,7 +578,10 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
             // ownNexusIndestructible の alsoBounce（手札）／alsoDeckReturn（デッキ。BS42-065-1）：
             // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める
             const bounceDest = toDeck ? "deck" : "hand"
-            if (hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest)) {
+            if (
+                hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest) ||
+                (pid !== owner && hasBounceImmunity(state, pid, nexus, srcType, bounceDest))
+            ) {
                 log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で${toDeck ? "デッキ" : "手札"}に戻らなかった。`)
                 return
             }
@@ -779,8 +782,11 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
     for (const id of passed) {
         const n = nexusOf(id)
         if (!n) continue
-        // ownNexusIndestructible の alsoBounce（BS28-068）：相手の効果では手札に戻らない（戻す時点で止める）
-        if (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) })) {
+        // ownNexusIndestructible の alsoBounce（BS28-068）・immunityGrant against:"bounce"（G45-5・BS45-087）：相手の効果では手札に戻らない（戻す時点で止める）
+        if (
+            hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }) ||
+            hasBounceImmunity(state, opp, n, srcType, "hand")
+        ) {
             log(state, `${getCard(n.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
             continue
         }

@@ -26,7 +26,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { zoneCardCostAs } from "../cost"
 import { isEndStepLocked } from "./endStepLock"
-import { isEffectPayPaid } from "./effectPay"
+import { isEffectPayPaid, grandwalkerPaySources } from "./effectPay"
 import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
@@ -538,6 +538,8 @@ export function moveCardsPayableShared(
         return action.count === "all"
     }
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
+    const gwPay = grandwalkerPaySources(board, owner, action.pay)
+    if (gwPay !== null && gwPay.length === 0) return false
     if (
         (action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") &&
         action.dest === "hand" &&
@@ -1328,10 +1330,12 @@ export function canPayResolveShared(
             if (action.count === "any") return true
             if (action.nexusOnly) {
                 const filter = action.filter as unknown as ResolvedTargetFilter | undefined
+                const player = board.players[owner]
+                const pool = action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
                 return (
                     !hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) &&
                     canExhaustNexus(board, owner) &&
-                    board.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined || matchesTarget(board, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
+                    pool.filter((n) => !n.isRested && (filter === undefined || matchesTarget(board, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
                 )
             }
             if (action.side === "own") {

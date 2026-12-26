@@ -5,7 +5,7 @@
 // 召喚条件のカウンタは Board で数えられる ownSpirits／ownLife／ownNexuses だけを共有で数え、
 // それ以外はサーバーが counted フックで従来の countEffectCounter を渡す。起動 pay の候補に
 // そういう召喚条件のカードが来る形は現行データに無く、validate の全カード走査でも落とす。
-import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import type { CardData, CardInstance, Color, EffectAction, EffectCounter, EffectDef, IfCond, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card as cardDataOf } from "../cardDb"
@@ -33,7 +33,11 @@ import { triggerCounterFree } from "./triggerCounterFree"
 const card = cardDataOf
 
 export function summonConditionCounterSupported(counter: EffectCounter): boolean {
-    return counter === "ownLife" || counter === "ownNexuses" || (typeof counter === "object" && "ownSpirits" in counter)
+    return (
+        counter === "ownLife" ||
+        counter === "ownNexuses" ||
+        (typeof counter === "object" && ("ownSpirits" in counter || "grandwalkers" in counter))
+    )
 }
 
 function countSummonConditionCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
@@ -42,6 +46,9 @@ function countSummonConditionCounter(board: Board, pid: PlayerId, counter: Effec
     if (typeof counter === "object" && "ownSpirits" in counter) {
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(board, pid, pid, (s) => matchesTarget(board, pid, s, filter), undefined, filter)
+    }
+    if (typeof counter === "object" && "grandwalkers" in counter) {
+        return matchingGrandwalkers(board, pid, counter.grandwalkers).length
     }
     // supported でないカウンタは共有では数えない。サーバーは counted フックで従来判定へ戻す。
     return 0
