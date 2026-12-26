@@ -52,7 +52,8 @@ console.log("=== 同じ文のカードは全部「1体だけから」で書い�
     assert(cards.length >= 15, `同じ文のカードを見つけている（${cards.length}枚）`)
     for (const c of cards) {
         // リザーブからまとめて取る効果（BSC20-X02 の後半）は別の文
-        const bad = c.effects.filter((e) => /"type":"removeCores"(?:(?!"type":"removeCores"|"from":\["reserve"\]).)*"target":"spread"/.test(JSON.stringify(e)))
+        // 数えない固定の除去（「相手のスピリットのコア1個を〜」。BS46-RV002 の2つ目の効果）も別の文
+        const bad = c.effects.filter((e) => !("action" in e && e.action?.type === "removeCores" && e.action.countCounter === undefined) && /"type":"removeCores"(?:(?!"type":"removeCores"|"from":\["reserve"\]).)*"target":"spread"/.test(JSON.stringify(e)))
         assert(bad.length === 0, `${c.cardId} ${c.name}：複数体に分けない`)
     }
 }
