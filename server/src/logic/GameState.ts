@@ -937,6 +937,12 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
     return null
 }
 
+// 引く側が全員「ドローできない」か。ドローだけの召喚時効果がこれで止まるときは、発揮したことにならない（Q7334。BS45-024）
+export function drawActionDenied(state: GameState, owner: PlayerId, side: "own" | "opponent" | "both" | undefined, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
+    const pids = side === "both" ? [owner, opponentOf(owner)] : [side === "opponent" ? opponentOf(owner) : owner]
+    return pids.every((pid) => drawDenial(state, pid, false, srcColors, srcType) !== null)
+}
+
 // デッキからドローする。引けない場合は相手の勝利（デッキアウト）
 // fromDrawStep: PhaseManagerのドローステップからの呼び出しだけtrueを渡す。
 // globalConstraint "noDrawOutsideDrawStep"（BS08豚人チョウハッカイ）は、この引数がfalseの

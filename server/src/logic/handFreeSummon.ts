@@ -25,6 +25,7 @@ import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
 import { doKourinByMode } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
+import { targetableSpirits } from "./targeting"
 
 function effectPayPhrase(pay: EffectPay): string {
     if (pay === "free") return "コストを支払わずに"
@@ -392,9 +393,7 @@ function bounceableOppSpiritsForHandCard(state: GameState, pid: PlayerId, cardId
     const oppPid = opponentOf(pid)
     const card = getCard(cardId)
     const src = { pid, type: card.type, colors: card.colors, cardId }
-    return state.players[oppPid].field.spirits.filter(
-        (sp) => !isTrashWaiting(sp) && sharedBounceDenial(state, oppPid, sp, "hand", true, src) === null,
-    )
+    return targetableSpirits(state, oppPid).filter((sp) => sharedBounceDenial(state, oppPid, sp, "hand", true, src) === null)
 }
 
 // 相手の『このスピリットの煌臨時』効果が発揮したとき（finishSummonEffect の S3 通知と同じ時点。BS45-040-1・Q7356）。

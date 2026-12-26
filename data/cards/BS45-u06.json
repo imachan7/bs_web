@@ -42,7 +42,7 @@
     "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP6000以下の相手のスピリットすべてを破壊する。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3\n相手の手札にあるコスト3/6/9のスピリットカードは召喚/《煌臨》できない。",
     "effects": [
       {
-        "id": "BS45-007-1",
+        "id": "BS45-007-e1",
         "kind": "triggered",
         "levels": [
           1,
@@ -60,7 +60,7 @@
         }
       },
       {
-        "id": "BS45-007-2",
+        "id": "BS45-007-e2",
         "kind": "immunityGrant",
         "levels": [
           1,
@@ -72,7 +72,7 @@
         "toDeck": true
       },
       {
-        "id": "BS45-007-3",
+        "id": "BS45-007-e3",
         "kind": "globalConstraint",
         "levels": [
           2,
@@ -254,7 +254,7 @@
     "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット2体のコア2個ずつを相手のリザーブに置く。\nこの効果で消滅したスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv2\nこのスピリットはカード名：「魔界七将デスペルト」として扱う。",
     "effects": [
       {
-        "id": "BS45-014-1",
+        "id": "BS45-014-e1",
         "kind": "triggered",
         "levels": [
           1,
@@ -293,7 +293,7 @@
         }
       },
       {
-        "id": "BS45-014-2",
+        "id": "BS45-014-e2",
         "kind": "nameAsGrant",
         "levels": [
           2
@@ -444,8 +444,11 @@
     "effects": [
       {
         "id": "BS45-030-e1",
-        "kind": "handSelfImmune",
-        "levels": null
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
       },
       {
         "id": "BS45-030-e2",
@@ -457,36 +460,35 @@
         ],
         "optional": false,
         "action": {
-          "type": "placeCores",
-          "from": "void",
-          "to": "spirit",
-          "target": "self",
-          "count": 2
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "ownAttackStepNow": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2,
+                "filter": {
+                  "nameContains": "英雄獣"
+                }
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 2
+            }
+          ]
         }
       },
       {
         "id": "BS45-030-e3",
-        "kind": "fieldEvent",
-        "event": "ownSpiritSummoned",
-        "eventTargetIsSelf": true,
-        "levels": [
-          1,
-          2
-        ],
-        "phase": "attack",
-        "turn": "own",
-        "action": {
-          "type": "placeCores",
-          "from": "void",
-          "to": "spirit",
-          "count": 2,
-          "filter": {
-            "nameContains": "英雄獣"
-          }
-        }
-      },
-      {
-        "id": "BS45-030-e4",
         "kind": "kourinOriginFreeSummon",
         "levels": [
           2
@@ -868,7 +870,7 @@
     "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\n相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nまたは、2コスト支払うことで、このカードをセットする。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリット以外の系統：「機獣」を持つ自分のスピリットが疲労したとき、このスピリットは回復する。",
     "effects": [
       {
-        "id": "BS45-042-1",
+        "id": "BS45-042-e1",
         "kind": "burst",
         "event": "opponentSummonEffectResolved",
         "alsoOnKourin": true,
@@ -920,7 +922,7 @@
         }
       },
       {
-        "id": "BS45-042-2",
+        "id": "BS45-042-e2",
         "kind": "fieldEvent",
         "levels": [
           2,
@@ -975,7 +977,7 @@
     "effect": "Lv1･Lv2『このスピリットの召喚時』\n次の『相手のエンドステップ』まで、このスピリットは、相手の効果を受けない。",
     "effects": [
       {
-        "id": "BS45-045-1",
+        "id": "BS45-045-e1",
         "kind": "triggered",
         "levels": [
           1,
@@ -1039,7 +1041,7 @@
     "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分が相手のスピリット/アルティメット1体を対象とした「BP-効果」を発揮するとき、その対象をすべてにする。\nLv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-6000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。",
     "effects": [
       {
-        "id": "BS45-RV004-1",
+        "id": "BS45-RV004-e1",
         "kind": "globalConstraint",
         "levels": [
           1,
@@ -1052,7 +1054,7 @@
         }
       },
       {
-        "id": "BS45-RV004-2",
+        "id": "BS45-RV004-e2",
         "kind": "triggered",
         "levels": [
           3
@@ -1133,7 +1135,7 @@
     "effect": "フラッシュ《煌臨：機獣＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nこのスピリットは、相手によってフィールドを離れるとき、自分の手札にある系統：「機獣」を持つスピリットカード1枚を2コスト支払って召喚することで、ボイドからコア1個をこのスピリットに置き、同じ状態でフィールドに残る。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nターンに1回、このスピリットは回復できる。",
     "effects": [
       {
-        "id": "BS45-X04-1",
+        "id": "BS45-X04-e1",
         "kind": "kourin",
         "levels": null,
         "soul": "trash",
@@ -1151,7 +1153,7 @@
         }
       },
       {
-        "id": "BS45-X04-2",
+        "id": "BS45-X04-e2",
         "kind": "reviveOnDestroy",
         "levels": [
           1,
@@ -1179,7 +1181,7 @@
         }
       },
       {
-        "id": "BS45-X04-3",
+        "id": "BS45-X04-e3",
         "kind": "activated",
         "timing": "flash",
         "levels": [
