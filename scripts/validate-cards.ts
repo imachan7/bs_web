@@ -524,24 +524,33 @@ function checkRecordScopeWriters(
     }
 
     // 実行順の列に展開する。scope＝記録の枠の同一性、
+    // inheritedScopes＝pay.then が外側の lastTargets をフォールバック参照できる枠（pay.ts）、
     // path＝分岐（if の then/else 等）の選択の列。書き手の後で消費が
     // 実行されうるのは、列で後ろにあり分岐の選択が矛盾しないとき
-    type Flat = { node: RecordNode; scope: number; path: string[] }
+    type Flat = { node: RecordNode; scope: number; inheritedScopes: number[]; path: string[] }
     const flatten = (root: RecordNode): Flat[] => {
         const out: Flat[] = []
         let scopeSeq = 0
-        const walk = (node: RecordNode, scope: number, path: string[]): void => {
+        const walk = (node: RecordNode, scope: number, inheritedScopes: number[], path: string[]): void => {
             const index = out.length
-            out.push({ node, scope, path })
+            out.push({ node, scope, inheritedScopes, path })
             const childScope = isRecordBoundary(node) ? ++scopeSeq : scope
             const groups = recordChildGroups(node)
             const branching = new Set(groups.map((g) => g.tag)).size > 1
             for (const { tag, actions } of groups) {
                 const p = branching ? [...path, `${index}:${tag}`] : path
-                for (const kid of actions) walk(kid, childScope, p)
+                for (const kid of actions) {
+                    const nextInherited =
+                        node.type === "pay" && kid === node.then
+                            ? [...inheritedScopes, scope]
+                            : isRecordBoundary(node)
+                              ? []
+                              : inheritedScopes
+                    walk(kid, childScope, nextInherited, p)
+                }
             }
         }
-        walk(root, 0, [])
+        walk(root, 0, [], [])
         return out
     }
     const compatible = (writerPath: string[], consumerPath: string[]): boolean => {
@@ -567,7 +576,7 @@ function checkRecordScopeWriters(
                     if (axes.length === 0) return
                     const used = flat
                         .slice(i + 1)
-                        .some((f) => f.scope === item.scope && compatible(item.path, f.path) && readsLastTargets(f.node))
+                        .some((f) => (f.scope === item.scope || f.inheritedScopes.includes(item.scope)) && compatible(item.path, f.path) && readsLastTargets(f.node))
                     if (!used) {
                         add(
                             c.cardId,
@@ -1221,9 +1230,9 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
     if (obj["kind"] === "symbolFix" && "symbols" in obj) {
         // 多色配列固定（BS35 F12）：空配列・単色系や写し系との併用をデータ段階で閉じる
         const syms = obj["symbols"]
-        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue"])
+        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue", "ultimate"])
         if (!Array.isArray(syms) || syms.length === 0 || !syms.every((c) => typeof c === "string" && validColors.has(c))) {
-            add(cardId, "symbolFix の symbols は6色の非空配列で書く")
+            add(cardId, "symbolFix の symbols は6色またはultimateの非空配列で書く")
         }
         for (const k of ["color", "count", "copyFromSource", "designatedColorOnSummon"]) {
             if (k in obj) add(cardId, `symbolFix の symbols と ${k} は併用できない`)
@@ -2273,6 +2282,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             trigger?: string
             granted?: { trigger?: string }
             oncePerTurn?: boolean
+            oncePerTurnPerSubject?: boolean
             onceScope?: string
             maxPerTurn?: number
             eventTarget?: string
@@ -2306,8 +2316,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // maxPerTurn（「ターンにN回まで」）も名前スコープで数えるので onceScope との併用を許す（BS20-X01）
             // uTriggerHitReplace（BS29-X07-3）の onceScope:"name" は、kind 自身の実装（logic/uTrigger.ts）が
             // oncePerTurn.ts で数えるので、汎用の oncePerTurn/maxPerTurn 併用は要らない
-            if (e.kind !== "uTriggerHitReplace" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.maxPerTurn === undefined))) {
-                add(id, `onceScope は oncePerTurn: true か maxPerTurn と併用する "name" のみ（${String(e.id)}）`)
+            if (e.kind !== "uTriggerHitReplace" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.oncePerTurnPerSubject !== true && e.maxPerTurn === undefined))) {
+                add(id, `onceScope は oncePerTurn: true・oncePerTurnPerSubject: true・maxPerTurn と併用する "name" のみ（${String(e.id)}）`)
             }
             if (typeof e.id === "string") {
                 if (seenEffectIds.has(e.id)) add(id, `effects の id が重複: ${e.id}`)

@@ -58,7 +58,8 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, runReviveThen, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { unpayableReason } from "./actions/pay"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -447,7 +448,23 @@ export function finishReviveAfterSummon(
         else source.reviveOnDestroyUsedTurn = state.turn
     }
     if (effect) noteCoverage(effect, "reviveOnDestroy")
-    if (isBounce) {
+    if (effect && "toHand" in effect.revived) {
+        delete inst.waiting
+        const redirect = bounceRedirectToDeckBottom(state, ownerPid, inst)
+        removeFromField(state, ownerPid, inst)
+        trashUnderCards(state, ownerPid, inst)
+        const kourinOrigins = takeKourinOrigins(inst)
+        soulCoreLeavesField(player, inst)
+        player.reserve += inst.cores
+        if (redirect) {
+            returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [inst.cardId, ...kourinOrigins], false)
+        } else {
+            player.hand.push(inst.cardId, ...kourinOrigins)
+            notifyHandGained(state, ownerPid, 1)
+        }
+        detachBravesOnLeave(state, ownerPid, inst, false, "hand")
+        log(state, `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${redirect ? "デッキの一番下に戻った" : "手札に戻った"}。`)
+    } else if (isBounce) {
         delete inst.waiting
         if (effect && "rested" in effect.revived) inst.isRested = action.rested
         const stayed = effect && "rested" in effect.revived ? `${action.rested ? "疲労" : "回復"}状態でフィールドに残った` : "フィールドに残った"
@@ -1363,6 +1380,10 @@ function tryReviveOnDestroy(
             startReviveSummonSpiritFromHand(state, ownerPid, inst, source, effect, "destroy", index)
             return "pending"
         }
+        if (effect.cost?.action) {
+            startRevivePayAction(state, ownerPid, inst, source, effect, "destroy")
+            return "pending"
+        }
         if (effect.cost?.kourinStack) {
             // N5：このスピリットに《煌臨》でカードを重ねることがコスト（BS40-052）。
             // 重ねるカードは持ち主が選ぶ（候補1枚なら選ばせない。非対話は先頭）。
@@ -1515,6 +1536,10 @@ function tryReviveOnDestroy(
         }
         if (cost.summonSpiritFromHand) {
             return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0 ? null : "召喚できる手札のスピリットがない"
+        }
+        if (cost.action) {
+            const src = source ?? inst
+            return unpayableReason(state, ownerPid, src, cost.action, instColors(src), getCard(src.cardId).type)
         }
         if (cost.kourinStack) {
             return kourinStackCandidates(effect).length > 0 ? null : "《煌臨》で重ねられるカードがない"
@@ -1831,7 +1856,8 @@ function tryReviveOnDestroy(
             // chosenInstance（BS21-077）：targetChoiceLendThisTurn で選んだ1体だけ
             if (effect.scope === "chosenInstance" && source.lentChoiceInstanceId !== inst.instanceId) continue
             if (!entryActive(state, sourcePid, source, effect, sourceLevel)) continue
-            if (!matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
+            const isIncludedSelf = effect.scope === "ownAll" && effect.includeSelf === true && source.instanceId === inst.instanceId
+            if (!isIncludedSelf && !matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
             // pickMany / reviveGroupAll：グループの先頭で戻す体が決まっていれば、選ばれた体だけが確認・コストなしで戻る
             const pickedBodies = effect.pickMany || effect.reviveGroupAll ? state.destroyGroup?.pickMany?.[`${source.instanceId}:${effect.id}`] : undefined
             if (pickedBodies !== undefined && !pickedBodies.includes(inst.instanceId)) continue

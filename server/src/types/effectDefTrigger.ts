@@ -6,7 +6,7 @@ import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectA
 import type { SummonedFrom } from "./cardInstance"
 import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
-import type { GrandwalkerPick } from "./grandwalkerAction"
+import type { GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick } from "./grandwalkerAction"
 import type { DeckEffectSourceFilter } from "./deckSourceFilter"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { DateRange } from "../../../shared/rules/dateRange"
@@ -38,7 +38,7 @@ export type EffectDefTrigger =
     | {
           id: string
           kind: "trashReturnAtStep" // トラッシュにある間、持ち主の指定ステップ開始時に自動で手札へ戻る
-          step: "end" | "attack" // 戻るステップ（"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
+          step: "start" | "end" | "attack" // 戻るステップ（"start"＝自分のスタートステップ、"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
           maxCount?: number // cardIdごとの1ターンの上限枚数
           oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）
@@ -702,6 +702,7 @@ export type EffectDefTrigger =
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn でこのターンだけ貸した効果）からのみ有効
           optional?: true // 承認でコスト支払い＋復活確定、断ればその場で破壊（非対話は即時確定）。省略時は必ず戻る
           filter?: ResolvedTargetFilter // 復活させる（破壊される）スピリットの絞り込み。scope:"self" でも自身に掛かる
+          includeSelf?: true // scope:"ownAll" 用。filter に関わらず発生源自身も対象に含める（G45-9・BS45-046）
           keywordFilter?: Keyword | Keyword[] // scope:"ownAll" 用。filter.keyword に寄せなかった残り（【激突】。matchesTarget は付与込みで見ないため。BS08-056）
           minFamilies?: number // scope:"ownAll" 用。カード静的な family 配列の要素数。TargetFilter に対応する軸が無い
           requireOwnFieldHasName?: string // 持ち主のフィールドにこのカード名の個体が1体以上いるときのみ
@@ -772,7 +773,8 @@ export type EffectDefTrigger =
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
-              summonSpiritFromHand?: { family: FamilyFilter; pay: EffectPay } // F45-17（BS45-X04）：自分の手札にある指定系統のスピリットカード1枚を pay（2コスト等）支払って召喚することがコスト（対象が消滅するコア移動は不可。Q7429・Q7430・Q7431）
+              summonSpiritFromHand?: { family: FamilyFilter; cost?: number; pay: EffectPay } // F45-17（BS45-X04）・G45-8（BS45-035）：自分の手札にある指定系統（・指定コスト）のスピリットカード1枚を pay（1〜2コスト等）支払って召喚することがコスト
+              action?: EffectAction // G45-3（BS45-009）・G45-9（BS45-046）：pay 経由で支払うコストのアクション（takeGrandwalkerCores・removeCores 等）。確認承諾後に pay(confirmed:true, cost:action, then:reviveFinishInternal) で解決し、プレイヤーが支払い元を選べる
               kourinStack?: KourinMode & { pick?: CardPick } // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052、BS42-025-2）。その回の重ね方を全部書く（KOURIN.md §4.5）。pick は重ねるカードへの絞り込み（省略時は制限なし）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
               drawOwn?: number // 自分のデッキからN枚ドローすることがコスト（BS41-073-2）。デッキがN枚未満またはドローできない効果を受けているときは払えない
           }
@@ -965,7 +967,7 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // 他の発生源の経路：requireOwnFieldHasName/returnOnly は読まれない
     // （alsoOnReturn は bounceStayChoice が scope:"ownAll" も見る）
     ownAll: [
-        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
+        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter", "includeSelf",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "condition",
         "alsoVoidCoreToReserve", "alsoOnReturn", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
@@ -1006,7 +1008,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
     "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "ownLifeAnyToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
-    "kourinStack", "drawOwn",
+    "action", "kourinStack", "drawOwn",
 ] as const
 
 // cost の修飾軸→併用必須の本軸（単独で書くと読まれない）

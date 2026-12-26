@@ -91,7 +91,8 @@ function findBounceStayOffer(
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.alsoOnReturn !== true || effect.optional !== true) continue
                 if (!entryActive(state, ownerPid, source, effect, sourceLevel)) continue
-                if (!matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
+                const isIncludedSelf = effect.includeSelf === true && source.instanceId === inst.instanceId
+                if (!isIncludedSelf && !matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
                 const key = offerKey(inst.instanceId, source.instanceId, effect.id)
                 if (declined.includes(key)) continue
                 if (!canPayBounceStayCost(state, ownerPid, inst, source, effect)) continue
@@ -166,12 +167,13 @@ export function suspendBounceStayChoiceIfNeeded(
             return true
         }
         const toTegamoto = "toTegamoto" in offer.effect.revived
+        const toHand = "toHand" in offer.effect.revived
         suspend(state, {
             pid: offer.ownerPid,
             kind: "option",
-            prompt: `${getCard(offer.source.cardId).name}：${getCard(offer.inst.cardId).name}を${toTegamoto ? "手元に置き" : "フィールドに残し"}ますか？`,
+            prompt: `${getCard(offer.source.cardId).name}：${getCard(offer.inst.cardId).name}を${toHand ? "手札に戻し" : toTegamoto ? "手元に置き" : "フィールドに残し"}ますか？`,
             candidates: [],
-            options: toTegamoto ? ["手元に置く", "置かない"] : ["フィールドに残る", "残らない"],
+            options: toHand ? ["手札に戻す", "戻さない"] : toTegamoto ? ["手元に置く", "置かない"] : ["フィールドに残る", "残らない"],
             optional: false,
             bounceStayChoice: {
                 pid: offer.ownerPid,
@@ -218,7 +220,7 @@ export function applyBounceStayChoice(
     if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
     state.pendingChoice = null
     const key = offerKey(info.instanceId, info.sourceInstanceId, info.effectId)
-    if (option === "残らない" || option === "置かない") {
+    if (option === "残らない" || option === "置かない" || option === "戻さない") {
         const nextDeclined = info.declined.includes(key) ? info.declined : [...info.declined, key]
         flush(state, info.order, nextDeclined)
         return null

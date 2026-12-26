@@ -6,6 +6,7 @@ export interface GrandwalkerPick {
     side: "own" | "opponent" | "any" // 必須
     color?: Color // 「赤の」。赤を含めばよい
     onlyColor?: Color[] // 「赤1色の」「赤1色/緑1色の」。どれか1色だけのもの
+    minColors?: number // 「6色の」など、今の色の種類数がこれ以上（G45-24・BS45-10thX03）
     family?: string // 「系統：「オリン」を持つ」
     name?: string // 「カード名：「創界神ゼウス」」完全一致
     nameIncludes?: string // 「カード名に「プロデューサー」を含む」

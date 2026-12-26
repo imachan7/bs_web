@@ -1711,7 +1711,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeBattleLock(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "unblockable")) {
+    if (action.target !== "lastTargets" && action.content.some((c) => c.type === "unblockable")) {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         placeUnblockable(ctx, action, filter)

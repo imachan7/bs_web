@@ -251,7 +251,7 @@ export function hasBurstReturnToHandOnSelfDiscard(cardId: string): boolean {
     return true
 }
 
-export function isTrashReturnAtStep(cardId: string, step: "end" | "attack" = "end"): boolean {
+export function isTrashReturnAtStep(cardId: string, step: "start" | "end" | "attack" = "end"): boolean {
     return card(cardId).effects.some((e) => e.kind === "trashReturnAtStep" && e.step === step)
 }
 

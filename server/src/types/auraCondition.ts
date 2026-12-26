@@ -72,3 +72,5 @@ export type AuraCondition =
     | { combinedWithSymbollessBrave: true } // 発生源自身がシンボルを持たないブレイヴと合体している間（BS36 F1）
     | { selfMatches: ResolvedTargetFilter } // 発生源自身（合体しているブレイヴの効果なら合体先のスピリット）がフィルタを満たす間（F-W14。SD39-010-2・SD39-011-3）
     | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } // 指定陣営のフィールドに指定キーワードを持つスピリットがいる間（「《煌臨》を持つスピリットがいる間」＝both、「自分の〜」＝own）
+    | { opponentHasArmorNamed: true } // 相手のフィールドに効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】）を持つスピリット/アルティメットがいる間（G45-4・BS45-027）
+    | { selfAttacking: true } // 発生源自身がアタックしている間（G45-5・BS45-072）

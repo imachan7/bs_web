@@ -1,5 +1,6 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
+import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
@@ -526,6 +527,13 @@ export function checkAuraCondition(
         return player.field.spirits.some((s) =>
             matchesFamilyFilter(board, sourcePid, s, condition.hasOwnFamily),
         )
+    }
+    if ("opponentHasArmorNamed" in condition) {
+        const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return battlers(board.players[oppPid]).some((s) => hasArmorNamedEffect(board, s))
+    }
+    if ("selfAttacking" in condition) {
+        return sourceInst !== undefined && board.battle?.attackerInstanceId === sourceInst.instanceId
     }
     const _exhaustive: never = condition
     return unknownCondition("aura", _exhaustive)
