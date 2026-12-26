@@ -56,7 +56,7 @@ import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestCh
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireEffectHasCandidate } from "./fireEffect"
-import { lastTargetsOf, newRecordScope, recordTargets, withMovedProbe } from "../record"
+import { currentRecordScope, lastTargetsOf, newRecordScope, recordTargets, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
@@ -478,6 +478,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "timedEffect") return false
         if (action.target === "self" || action.target === "braveHost") return self !== null
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
+        // 直前に選んだ個体：記録がまだ無ければコストの側で決まる形なので成立、0体なら対象がいない（BS45-RV010。相手のスピリットを探していた）
+        if (action.target === "lastTargets") {
+            const ids = state.lastTargets?.[currentRecordScope(state)]
+            return ids === undefined || ids.some((id) => findSpiritAny(state, id) !== null)
+        }
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap")) return true
@@ -1429,19 +1434,29 @@ export function markPays(
     fields: { confirmed?: true; grandwalkerCoresTreatedAsPaid?: true; onceRevert?: { instanceId: string; effectId: string } },
     skipRevealOpenConfirmed = false,
 ): EffectAction {
-    const walk = (v: unknown): unknown => {
-        if (Array.isArray(v)) return v.map(walk)
+    // lead：使うと決めた時点で払うことも決まる、先頭の pay か。sequence の2つ目以降と pay の then の中は別の選択なので、確認済みにせず解決のときに聞く
+    // （「さらに、〜することで」が聞かれずに払われていた。BS45-RV010。2026-12-27）
+    const walk = (v: unknown, lead: boolean): unknown => {
+        if (Array.isArray(v)) return v.map((x) => walk(x, lead))
         if (v !== null && typeof v === "object") {
             const out: Record<string, unknown> = {}
-            for (const [k, x] of Object.entries(v)) out[k] = walk(x)
-            if (out.type === "pay" && ((out.tax === undefined && out.confirmAtResolve !== true) || out.confirmed === true)) {
-                if (!(skipRevealOpenConfirmed && (out.cost as { type?: string } | undefined)?.type === "revealOpen")) Object.assign(out, fields)
+            const isPay = (v as { type?: unknown }).type === "pay"
+            for (const [k, x] of Object.entries(v)) {
+                // modes は選んだこと自体が払う決定なので、中の先頭は確認済みにする（BSC30-X04）
+                out[k] = k === "actions" && Array.isArray(x) ? x.map((a, i) => walk(a, lead && i === 0)) : walk(x, k === "modes" || (lead && !(isPay && k === "then")))
+            }
+            if (isPay && ((out.tax === undefined && out.confirmAtResolve !== true) || out.confirmed === true)) {
+                const cost = out.cost as { type?: string; count?: unknown } | undefined
+                const { confirmed, ...rest } = fields
+                // 「好きなだけ」は0個を選べば払わずに済むので、重ねて聞かない
+                const decided = lead || cost?.count === "any" || out.confirmed === true
+                if (!(skipRevealOpenConfirmed && cost?.type === "revealOpen")) Object.assign(out, rest, decided && confirmed ? { confirmed } : {})
             }
             return out
         }
         return v
     }
-    return walk(action) as EffectAction
+    return walk(action, true) as EffectAction
 }
 
 export function markPayConfirmed(action: EffectAction): EffectAction {
