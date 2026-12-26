@@ -14,6 +14,8 @@ import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
+import { isYamiOugiKeyword, yamiOugiConditionIgnored } from "../../../shared/rules/bp"
+import { ownCardsOnlyColor } from "../../../shared/rules/symbols"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { instSummonedFrom } from "./triggeredCondition"
 
@@ -40,6 +42,9 @@ export function ifCondMet(
         ? lastMovedOf(state).some((id) => matchesPick(id, cond.last, lastLeftCostOf(state, id)))
         : "lastAll" in cond
           ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, cond.lastAll, lastLeftCostOf(state, id))) // 0枚は不成立
+          : "ownCardsOnlyColor" in cond
+          ? (self !== null && getCard(self.cardId).type === "spirit" && isYamiOugiKeyword(cond.keyword) && yamiOugiConditionIgnored(state, owner)) ||
+            ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
           : "ownAllHaveTeam" in cond
           ? ownAllHaveTeam(state, owner, cond.ownAllHaveTeam)
           : "ownAllHaveFamily" in cond
