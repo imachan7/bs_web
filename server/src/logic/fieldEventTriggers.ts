@@ -8,6 +8,7 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
@@ -1399,6 +1400,8 @@ export function notifyHandGained(
 // discardedPick／bySelfEffectOnly が読む。発生源が分からない経路は undefined で、bySelfEffectOnly は不発に倒す）
 export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, discardedCardIds: string[], sourceInstanceId?: string): void {
     if (discardedCardIds.length < 1 || state.winner) return
+    // F47-28：破棄されたカード自身の「効果によって手札からトラッシュに置かれたとき」も同じ入口で拾う
+    notifyCardsPutToTrashByEffect(state, pid, discardedCardIds.map((cardId) => ({ cardId, from: "hand" as const })))
     const extraItems = handDiscardedOpponentEffectItems(state, pid, discardedCardIds)
     fireFieldEventTriggers(
         state,
