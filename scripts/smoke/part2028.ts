@@ -80,15 +80,15 @@ function answerChoices(s: GameState, prefer: string[], max = 16): void {
         if (opt !== undefined) {
             handleAction(s, pc.pid, { type: "resolveChoice", option: opt })
         } else if (pc.cardIndices && pc.cardIndices.length > 0) {
-            handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices[0] })
+            handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices[0]! })
         } else if (pc.candidates.length > 0 && !seenPrompts.has(pc.prompt)) {
             // BP合計などの複数選択は同じ候補を押し直すと外れるので、2回目は確定（skip）する
             seenPrompts.add(pc.prompt)
-            handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0] })
+            handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
         } else if (pc.options && pc.options.length > 0) {
-            handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options[0] })
+            handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options[0]! })
         } else {
-            handleAction(s, pc.pid, { type: "resolveChoice", skip: true })
+            handleAction(s, pc.pid, { type: "resolveChoice" })
         }
     }
 }
@@ -384,11 +384,11 @@ console.log("=== 7. BSC33-007 ［学園制服］ポロン・サジータ ===")
     host3.isRested = true
     fireTrigger(s3, "p1", host3, "onAttack")
     answerChoices(s3, ["発動", "回復"])
-    assert(host3.isRested === false, "BSC33-007-e3：合体中アタック時に回復した")
+    assert(Boolean(host3.isRested) === false, "BSC33-007-e3：合体中アタック時に回復した")
     host3.isRested = true
     fireTrigger(s3, "p1", host3, "onAttack")
     answerChoices(s3, ["発動", "回復"])
-    assert(host3.isRested === true, "BSC33-007-e3：同じターン2回目は回復しない")
+    assert(Boolean(host3.isRested) === true, "BSC33-007-e3：同じターン2回目は回復しない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2028）")
