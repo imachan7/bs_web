@@ -261,7 +261,7 @@ console.log("=== 3. BS41-057 幻の果物人ポポ ===")
 
 console.log("=== 4. BS41-CP04 雷皇龍ジークヴルム ===")
 {
-    // 4a: selfCostAs（手札・場・合体・トラッシュ・デッキ・手元）
+    // 4a: selfCostAs（手札・トラッシュ・デッキ・手元）。場では本来の6のまま（2026-12-26 ユーザー確認）
     const s = game("bs41-cp04-a")
     s.players.p1.life = 5
     const card = getCard(CCP04)
@@ -272,22 +272,22 @@ console.log("=== 4. BS41-CP04 雷皇龍ジークヴルム ===")
     assert(zoneCardCostAs(s, "p1", card, "tegamoto") === 5, "手元コスト＝ライフ5")
 
     const sieg = putSpirit(s, "p1", CCP04, 3) // Lv2
-    assert(instBaseCost(sieg) === 5, "場コスト＝ライフ5")
+    assert(instBaseCost(sieg) === 6, "場ではライフ5でもコスト6")
     s.players.p1.life = 2
     refreshLevelAsOverrides(s)
-    assert(instBaseCost(sieg) === 2, "ライフ2になると場コストも2")
+    assert(instBaseCost(sieg) === 6, "ライフ2になっても場ではコスト6")
     assert(zoneCardCostAs(s, "p1", card, "hand") === 2, "ライフ2になると手札コストも2")
     assert(effectiveCost(s, "p1", card, false, [], false, true) === 1, "ライフ2・場赤1軽減で召喚コストは1")
 
     // 合体ブレイヴのコストは通常どおり加算される
     const brave = createInstance(BRAVE_5, s.turn, 0)
     attachBrave(s, "p1", sieg, brave)
-    assert(instBaseCost(sieg) === 2 + 5, "合体時はライフ2 + ブレイヴ5 = 7")
+    assert(instBaseCost(sieg) === 6 + 5, "合体時は本来の6 + ブレイヴ5 = 11")
 }
 {
     // 4b: 【煌激突】（ブロック強制＋ブロック時に手札から自身へ煌臨）＋Lv2 ownKourinStacking 星竜でライフ1削り
     const s = game("bs41-cp04-b")
-    s.players.p1.life = 5 // コスト5なので BS41-011（星竜＆コスト5以上）の煌臨条件を満たす
+    s.players.p1.life = 5 // 場ではコスト6なので BS41-011（星竜＆コスト5以上）の煌臨条件を満たす
     const sieg = putSpirit(s, "p1", CCP04, 3) // Lv2
     const blocker = putSpirit(s, "p2", VANILLA, 1)
     s.players.p1.hand = [SEIRYU_KOURIN]
@@ -304,7 +304,7 @@ console.log("=== 4. BS41-CP04 雷皇龍ジークヴルム ===")
     assert(s.players.p2.life === oppLifeBefore - 1, "e4: Lv2 自分のアタックステップで星竜が煌臨するとき相手ライフ-1")
 }
 {
-    // 4c: 陰性（ライフ3だと CP04 のコストは3になり、コスト5以上条件の BS41-011 は煌臨できない）
+    // 4c: ライフ3でも場の CP04 はコスト6なので、コスト5以上条件の BS41-011 が煌臨できる
     const s = game("bs41-cp04-c")
     s.players.p1.life = 3
     const sieg = putSpirit(s, "p1", CCP04, 3)
@@ -316,7 +316,7 @@ console.log("=== 4. BS41-CP04 雷皇龍ジークヴルム ===")
     assert(handleAction(s, "p2", { type: "pass" }) === null, "p2 パス")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "p1 パス")
     assert(handleAction(s, "p2", { type: "block", instanceId: blocker.instanceId }) === null, "p2 ブロック")
-    assert(sieg.cardId === CCP04, "e1+e3 陰性: ライフ3(コスト3)ではコスト5以上条件を満たせず煌臨できない")
+    assert(sieg.cardId === SEIRYU_KOURIN, "e1+e3: ライフ3でも場ではコスト6なので煌臨できる")
 }
 
 console.log("=== 5. BS41-CP08 天使長ソフィア ===")
