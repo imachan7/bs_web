@@ -482,7 +482,10 @@
         "phase": "attack",
         "turn": "own",
         "subjectFilter": {
-          "team": "アブソリューツ"
+          "team": [
+            "アブソリューツ",
+            "CoZ12"
+          ]
         },
         "action": {
           "type": "lifeCrush",
@@ -492,27 +495,6 @@
       },
       {
         "id": "BSC33-014-e2",
-        "kind": "fieldEvent",
-        "event": "ownSpiritBlocked",
-        "levels": [
-          1,
-          2,
-          3
-        ],
-        "phase": "attack",
-        "turn": "own",
-        "subjectFilter": {
-          "team": "CoZ12",
-          "teamExclude": "アブソリューツ"
-        },
-        "action": {
-          "type": "lifeCrush",
-          "dest": "reserve",
-          "count": 1
-        }
-      },
-      {
-        "id": "BSC33-014-e3",
         "kind": "triggered",
         "trigger": "onLifeDealt",
         "heading": "attack",
@@ -528,19 +510,12 @@
           "countCounter": {
             "div": [
               {
-                "plus": [
-                  {
-                    "ownSpirits": {
-                      "team": "アブソリューツ"
-                    }
-                  },
-                  {
-                    "ownSpirits": {
-                      "team": "CoZ12",
-                      "teamExclude": "アブソリューツ"
-                    }
-                  }
-                ]
+                "ownSpirits": {
+                  "team": [
+                    "アブソリューツ",
+                    "CoZ12"
+                  ]
+                }
               },
               2
             ]

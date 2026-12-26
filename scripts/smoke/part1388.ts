@@ -23,7 +23,8 @@ assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA
 const RECIPE_PENDING: string[] = [
     "SD43", // 切り札（X01・X02）と創界神ネクサス（CP01・CP02）が未実装。神煌臨編で入れる
     "SD44", // 同上
-    "SD47", // 創界神ネクサス等が未実装（u03 で SD47-004・005・X02 のみ）。神煌臨編で入れる
+    "SD46", // 切り札（X01〜X03）と創界神ネクサス（CP01）が未実装
+    "SD47", // 同上
 ]
 const recipeKeys = Object.keys(DECK_RECIPES)
 const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))

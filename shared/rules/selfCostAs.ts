@@ -19,8 +19,10 @@ export function anyBraveOnField(board: Board): boolean {
 // 条件を満たしていれば置き換え後のコスト、満たさなければ undefined を返す
 export function resolveSelfCostAs(board: Board, pid: PlayerId, effect: SelfCostAsEffect): number | undefined {
     if (effect.condition !== undefined) {
-        if (effect.condition.anyBraveOnField === true) {
+        if ("anyBraveOnField" in effect.condition) {
             if (!anyBraveOnField(board)) return undefined
+        } else if ("ownLifeAtMost" in effect.condition) {
+            if (board.players[pid].life > effect.condition.ownLifeAtMost) return undefined
         } else {
             throw new Error(`想定外の selfCostAs.condition: ${JSON.stringify(effect.condition)}`)
         }
