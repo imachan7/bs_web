@@ -209,3 +209,13 @@ type 数と使用枚数は最後まで数えていない（G5 の「相手の盤
    - **案A（タイミング優先）**：①指定の段の関数を1つ作り、まず G1（`gatePickedTargets`）に入れて魔王城を新しい部品へ移す（#634 の本件が直る）→②サンク系を `magicRedirectTo` から移す（Bの gate 経由の地点）→③G4・G3 を順次→④魔導書を最後に移す。**利点**：PR ごとに旧仕組みを1つずつ消せる。**欠点**：途中で3方式が並ぶ。
    - **案B（集合を返す形が先）**：先に G4（すべて）と G3（timedEffect）を「集めて返す関数＋適用」に分ける純リファクタ（挙動不変）を出し、その上に付け替えを足す。**利点**：指定の段が全 action で同じ形になる。**欠点**：#634 の修正が遅れ、書き換えが大きい（約25か所）。
    - **案C（resolveAction 手前）**：まず resolveAction に「付け替え済みの集合」を渡す欄を作り、1体ずつ呼ぶ `gateTargetedApply` が読む（候補1の拡張）。**利点**：変更が小さい。**欠点**：集合を見て確認を出せず（影武者・魔王城には不足）、`magicRedirectTo` の再発明になる（設計の3原則の3に反する恐れ）。
+
+## 4. 「コア除去効果」に当たるもの（BS47-033 剣獣女王メーディア。2026-12-27 確定）
+
+定義は「スピリットのコアをリザーブ・ボイドなどへ置く効果」（BS24_PLAN_purple.md 019-2・064-2）。
+
+| 判定 | action / 形態 |
+| :-- | :-- |
+| 当たる（対象を指定し直せる） | `removeCores` target:"one"／"spread"（配分全体を指定し直す。Q7577）／"all" side opponent・省略（陣営を指定し直せる。Q7581）、chooser:"owner"・downTo・side:"any"、`pay` の cost 内 `removeCores`（Q7578） |
+| 当たるが変更できない（召喚だけできる。Q7582） | `removeCores` target:"all" side:"both"（召喚した個体も対象に入る）、`coreDrainAllOthers`（召喚した個体も対象に入る）、`removeCores` target:"event"（召喚した個体は対象に入らない） |
+| 当たらない | `moveCoresFromSpirit`・`moveCoresLeavingOne`・`swapOpponentCores`・`redistributeCores`（コアを別のスピリットへ移す・入れ替える・置き換える効果）、`coreCap`（ルールの変更）、`blockSpiritAllCoresToTrash`（ブロックするための条件）、`removeCores` self/own・nexus/reserve/trash のみ・life 系、`placeCores` の取り元・`takeGrandwalkerCores`・`moveSoulCore`／【ソウルドライブ】／【封印】・【煌封印】、破壊・バウンス等（結果としてコアがリザーブへ行くもの）・【呪撃】・破壊後コア行き先変更（Q2916） |

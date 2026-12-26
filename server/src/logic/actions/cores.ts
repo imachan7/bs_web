@@ -38,6 +38,7 @@ import {
 } from "../EffectModules"
 import { canDiscardHand, coreIntakeRefused, effectiveBp, matchesFamilyFilter, matchesTarget } from "../../../../shared/rules"
 import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { askCoreRemoveRedirect } from "../coreRemoveRedirect"
 import { isVanishWaiting } from "../../../../shared/rules/waiting"
 import { countedAmount } from "../counted"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -115,6 +116,12 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
         if (targets.length === 0) {
             log(state, `${sourceName}：このスピリット以外に対象がいなかった。`)
             return
+        }
+        // BS47-033（F47-4）：「このスピリット以外のスピリットすべてのコア1個ずつ」はコア除去効果に当たるが
+        // 対象は変更できず、召喚だけできる（Q7582 と同じ形）。召喚した個体も対象に入る
+        if (action.coreRedirect === undefined) {
+            const designatedIds = targets.filter((t) => t.pid === opp).map((t) => t.instanceId)
+            if (askCoreRemoveRedirect(ctx, action, "summonOnly", designatedIds, targets.map((t) => t.instanceId))) return
         }
         // ソウルコアを含めるかの持ち主確認は、適用ループの前に全員ぶん揃えてから一括適用する
         const soulDecisions = new Map<string, boolean>()
