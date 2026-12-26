@@ -461,7 +461,9 @@ console.log("=== 10. BS47-CP04 魁の覇王ミブロック・ブレイヴァー 
     // 10b: 相手【神技】発揮後バースト（e2）
     const s2 = game("bs47-cp04-10b")
     placeBurst(s2, "p2", MIBLOCK)
-    putSpirit(s2, "p2", VANILLA, 1)
+    // 破壊される役はアルティメット（スピリットだと「自分のスピリットの破壊後」の側（e1）で発動してしまう）
+    const ult = createInstance("BS24-058", s2.turn, 1) // アルティメット・ドラグサウルス
+    s2.players.p2.field.ultimates.push(ult)
     const dan = putGW(s2, "p1", DAN, 4)
     const atk2 = putSpirit(s2, "p1", VANILLA, 1)
     handleAction(s2, "p1", { type: "nextPhase" })
@@ -469,6 +471,7 @@ console.log("=== 10. BS47-CP04 魁の覇王ミブロック・ブレイヴァー 
     handleAction(s2, "p2", { type: "pass" })
     handleAction(s2, "p1", { type: "activateAbility", instanceId: dan.instanceId, effectId: "BS47-10thX02-e2" })
     assert(s2.players.p2.field.spirits.some((x) => x.cardId === MIBLOCK), "10b: 相手神技発揮後バーストで召喚")
+    assert(s2.players.p2.field.ultimates.length === 0, "10b: 【神技】で破壊されたのはアルティメットだけ")
 
     // 10c: 相手アタックステップ終了時（e3）：相手未アタックならライフ1をリザーブへ
     const s3 = game("bs47-cp04-10c")

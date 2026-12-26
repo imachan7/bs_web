@@ -16,6 +16,7 @@ import { offerOpponentAttackStartMagic } from "./magic/cast"
 import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
@@ -166,6 +167,7 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
                 log(state, `${getCard(ret.cardId).name}を手札に加えた。`)
             } else {
                 player.trashCards.push(ret.cardId)
+                notifyCardsPutToTrashByEffect(state, ret.srcPid ?? pid, [{ cardId: ret.cardId, from: "revealed" }])
             }
         } else if (ret.to === "hand") {
             player.hand.push(ret.cardId)

@@ -144,6 +144,10 @@ function entryHasOptionalAction(e: CardEffect): boolean {
                 n.upTo === true ||
                 n.ask === true ||
                 n.type === "pay" ||
+                // lifeLossDeckExcludeGuard（BSC33-056）は守り方の選択で任意確認を出し、「その後フィールドに置ける」も聞く
+                (n.type === "timedEffect" &&
+                    Array.isArray(n.content) &&
+                    n.content.some((c) => (c as Record<string, unknown>).type === "lifeLossDeckExcludeGuard")) ||
                 (n.type === "chooseActionMode" &&
                     Array.isArray(n.modes) &&
                     n.modes.some((m) => Array.isArray((m as Record<string, unknown>).actions) && ((m as Record<string, unknown>).actions as unknown[]).length === 0))
@@ -607,7 +611,7 @@ const RULES: RuleDef[] = [
         matchHeader: true,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
-                if (e.kind === "burst" && e.alsoOnKourin !== true) {
+                if (e.kind === "burst" && e.event === "opponentSummonEffectResolved" && e.alsoOnKourin !== true) {
                     return { entryId: e.id, detail: `「召喚/煌臨時』発揮後」のバーストなのに alsoOnKourin:true が無い` }
                 }
             }

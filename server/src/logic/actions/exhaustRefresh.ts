@@ -509,8 +509,10 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
         log(state, `${sourceName}：疲労させる自分のネクサスの参照元がいなかった。`)
         return
     }
-    const baseCandidates = targetableNexuses(state, owner, (n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId)))
-    const gwCandidates = action.includeGrandwalker
+    const baseCandidates = action.grandwalkerOnly
+        ? []
+        : targetableNexuses(state, owner, (n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId)))
+    const gwCandidates = action.includeGrandwalker || action.grandwalkerOnly
         ? state.players[owner].field.grandwalkers.filter((n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId)))
         : []
     const candidates = gwCandidates.length === 0 ? baseCandidates : [...baseCandidates, ...gwCandidates]
@@ -523,7 +525,7 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
     if (count === 1 && candidates.length > 1 && targetInstanceId !== undefined && candidates.some((n) => n.instanceId === targetInstanceId)) {
         ids = [targetInstanceId]
     } else if (state.interactiveTargets && candidates.length > count) {
-        const label = action.includeGrandwalker ? "ネクサス/創界神ネクサス" : "ネクサス"
+        const label = action.grandwalkerOnly ? "創界神ネクサス" : action.includeGrandwalker ? "ネクサス/創界神ネクサス" : "ネクサス"
         ids = pickTargets(ctx, action, { candidates: candidates.map((n) => n.instanceId), count, upTo: action.upTo === true, prompt: `${sourceName}：疲労させる自分の${label}を選んでください`, verb: "疲労させる" })
         if (ids === null) return
     } else {

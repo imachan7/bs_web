@@ -2,6 +2,7 @@
 import { isMagicCard, timedContentsOn } from "../../../shared/rules"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, opponentOf, suspend } from "./GameState"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 
 type BlockDiscardKind = "discardHand" | "discardMagic"
 
@@ -99,12 +100,15 @@ export function applyBlockDiscardTolls(
         indices.push(candidates[0]!)
     }
     const valid = indices.filter((idx) => blockerPlayer.hand[idx] !== undefined)
+    const discardedIds: string[] = []
     for (const idx of valid) {
         const cardId = blockerPlayer.hand[idx]!
         blockerPlayer.trashCards.push(cardId)
+        discardedIds.push(cardId)
         log(state, `${blockerPlayer.name}はブロックのため手札の${getCard(cardId).name}を破棄した。`)
     }
     for (const idx of [...valid].sort((a, b) => b - a)) {
         blockerPlayer.hand.splice(idx, 1)
     }
+    notifyCardsPutToTrashByEffect(state, pid, discardedIds.map((cardId) => ({ cardId, from: "hand" as const })))
 }

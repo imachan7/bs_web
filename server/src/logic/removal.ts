@@ -9,7 +9,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlerKind, battlers, cardNameIs, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
+import { battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
@@ -305,9 +305,15 @@ function enterDestroyWaiting(
             const targetKind: "spirit" | "ultimate" = master.type === "ultimate" ? "ultimate" : "spirit"
             if (!effect.constraint.targetKinds.includes(targetKind)) return false
             if (isBattleDestroy && effect.constraint.by === "effect") return false
+            if (!isBattleDestroy && effect.constraint.by === "battle") return false
+            if (effect.constraint.onlyOpponentDestroyed && context?.battleWinner === undefined) return false
             const src = effect.constraint.source
             if (src === "any") return true
-            if (src === "self") return destroyerInstId !== undefined && destroyerInstId === sourceInst.instanceId
+            if (src === "self") {
+                if (destroyerInstId === undefined) return false
+                if (destroyerInstId === sourceInst.instanceId) return true
+                return sourceInst.braveCombined === true && hostsOf(state.players[sourcePid], sourceInst).some((h) => h.instanceId === destroyerInstId)
+            }
             const srcInst = destroyerInstId !== undefined ? findInstanceAnywhere(state, destroyerInstId) : null
             if (isBattleDestroy) {
                 if (!srcInst) return false
@@ -1177,6 +1183,7 @@ export function commitPendingDestruction(
             : undefined
     const toHand = handRedirectSource !== undefined
     const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
+    const leaveLevel = vanishW?.levelAtVanish ?? currentLevel(inst).level
     const isVanish = vanishW !== undefined
     const vanishedByOpponent =
         vanishW !== undefined &&
@@ -1322,6 +1329,16 @@ export function commitPendingDestruction(
             pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPids: [ownerPid], effectId: commitContext?.effectId ?? "" } }])
         } else {
             resolveSoulCoreTrashedHandItems(state, [ownerPid])
+        }
+    }
+    if (!state.winner && getCard(inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onLeaveField")) {
+        const asCard = { cardId: inst.cardId, level: leaveLevel }
+        if (state.pendingChoice) {
+            const leaveItems: CollectedTrigger[] = []
+            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, leaveItems, asCard)
+            if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
+        } else {
+            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, undefined, asCard)
         }
     }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。

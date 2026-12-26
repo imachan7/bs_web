@@ -162,10 +162,11 @@ export type GlobalConstraintDef =
     | { type: "effectUltimateSummonToll"; maxCost: number } // N7：お互い、効果でアルティメットカードを召喚するとき、コスト maxCost 以下の持ち主のアルティメット1体をデッキの下に戻さなければ召喚できない（BS39-045 持国天将シュトラ）
     | {
           type: "destroyedByOwnEffectSuppressed"
-          by: "effect" | "effectOrBattle"
+          by: "effect" | "effectOrBattle" | "battle"
           source: "any" | "self" | { kinds: ("spirit" | "ultimate")[]; family?: FamilyFilter }
           targetKinds: ("spirit" | "ultimate")[]
-      } // S6：発生源の持ち主の効果（by:"effectOrBattle" ならバトルも含む）で破壊した相手の targetKinds の効果は発揮されない（BS41-072・CB02-X08・BS46-008・BS46-011。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）
+          onlyOpponentDestroyed?: true // バトルで相手の対象だけを破壊したとき（相打ちは除く。G46-11・BS46-081）
+      } // S6：発生源の持ち主の効果（by:"effectOrBattle" ならバトルも含む、by:"battle" ならバトルのみ）で破壊した相手の targetKinds の効果は発揮されない（BS41-072・CB02-X08・BS46-008・BS46-011・BS46-081。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）
     | { type: "ownFlashFirst" } // 発生源の持ち主のアタックステップ中、フラッシュタイミングは発生源の持ち主（アタック側）から先に行う（BS41-X05-2。Q6635。phase:"attack"・turn:"own" で区間を絞る）
     | { type: "imajinSymbolsZero" } // お互い、異魔神ブレイヴのシンボルは0になる（BS41-081-1。isImajinBrave で判定。スピリット状態・合体中とも。合体中の異魔神は合体先スピリットが1体でもこの効果を受けないなら0にならない：Q22809・Q22810・Q22811）
     | { type: "cantSummonPick"; side: "both" | "opponent"; pick: CardPick; fromHandOnly?: true; alsoBanKourin?: true } // side:"both"＝お互い、side:"opponent"＝相手は pick に合うカードを召喚できない（効果による召喚も含む。BS41-081-1。fromHandOnly:true＝手札からのみ、alsoBanKourin:true＝《煌臨》も禁止 BS45-007。判定は shared/rules/summonGate.ts の summonDenial と shared/rules/kourin.ts の kourinCheckCard）

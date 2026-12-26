@@ -16,6 +16,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { applyBlockDiscardTolls, askBlockDiscardIfNeeded } from "./blockDiscardToll"
 import { takeFromTrash } from "./zones/trash"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
@@ -40,6 +41,7 @@ import {
     coresForLevel,
     createInstance,
     currentLevel,
+    findInstanceAnywhere,
     findNexus,
     findSpirit,
     getCard,
@@ -107,7 +109,7 @@ import {
     blockersMustBeRestedActive,
     isMagicCard,
     directAttackFilter,
-    noExhaustOnAttack,
+    noExhaustOnAttackSource,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -866,6 +868,8 @@ export function doSummon(
             player.trashCards.push(id)
         }
         log(state, `${player.name}は召喚の追加コストとして手札の${extraIds.map((id) => getCard(id).name).join("、")}を破棄した。`)
+        // 効果文に書かれた「召喚するとき、手札を破棄する」は効果による破棄（「〜を破棄することで」と同じ。#2196）
+        notifyCardsPutToTrashByEffect(state, pid, extraIds.map((cardId) => ({ cardId, from: "hand" as const })))
     }
     if (discardPaid > 0) {
         for (const id of discardIds) {
@@ -875,6 +879,8 @@ export function doSummon(
         }
         const names = discardIds.map((id) => getCard(id).name).join("、")
         log(state, `${player.name}は召喚コストのうち${discardPaid}を、手札${discardPaid}枚（${names}）の破棄で支払った。`)
+        // 破棄でコストを支払えるのは効果によるものなので、追加コストと同じく通知する（#2196）
+        notifyCardsPutToTrashByEffect(state, pid, discardIds.map((cardId) => ({ cardId, from: "hand" as const })))
         // 「スピリットカード**1枚**の召喚に」＝実際に使った時点で貸与を使い切る
         consumeSummonHandDiscardPay(state, pid)
     }
@@ -1401,7 +1407,15 @@ export function doAttack(
     const card = getCard(inst.cardId)
 
     const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true
-    if (!directNoExhaust && !noExhaustOnAttack(state, pid, inst)) inst.isRested = true
+    if (!directNoExhaust) {
+        const noEx = noExhaustOnAttackSource(state, pid, inst)
+        if (noEx === null) {
+            inst.isRested = true
+        } else if (noEx !== "always") {
+            const src = findInstanceAnywhere(state, noEx.sourceInstanceId)
+            if (src) (src.triggeredUsedTurn ??= {})[noEx.effectId] = state.turn
+        }
+    }
     // 「このステップの最初に」の義務は、最初のアタック宣言で（誰が宣言しても）消える（2026-10-08 ユーザー確認）
     state.timedEffects = state.timedEffects.filter((r) => r.until !== "firstAttack")
     // 『自分の合体スピリットの次にアタックしたとき』用に、直前のアタック宣言を1つだけ覚える。
