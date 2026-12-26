@@ -925,7 +925,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         // count:"all" の1枚ずつ送る経路（done あり）は、送った分を積んで同じ手順へ戻る
         const done = doneBase ?? action.done
         const afterOf = (rest: MoveCards): MoveCards | undefined =>
-            action.count === "all" && done !== undefined ? { ...rest, done: [...done, id] } : left > 0 ? { ...rest, count: left, upTo: true as const } : undefined
+            action.count === "all" && done !== undefined ? { ...rest, done: [...done, id] } : left > 0 ? { ...rest, count: left, upTo: true as const, done: [...(done ?? []), id] } : undefined
         if (isSummonMove(action)) {
             const { combineIndex: _c, asked: _asked, ...rest } = action
             const { hosts, excludedAll } = hostId === undefined && action.combineIndex === undefined && getCard(id).type === "brave" && state.interactiveTargets ? directCombineHosts(state, owner, id, action) : { hosts: [], excludedAll: false }
@@ -945,10 +945,12 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             }
             // combineIndex 付きの再開、または noDirectCombineToBatch で合体先候補が0になったときは選択済み（スピリット状態）として送る
             if (excludedAll) noteBraveHostChoice(owner, id)
+            if (action.count !== "all") recordMoved(state, [...(done ?? []), id])
             sendAll([id], afterOf(rest), hostId, action.combineIndex !== undefined || excludedAll ? true : undefined)
             return
         }
         const { asked: _asked, ...rest } = action
+        if (action.count !== "all") recordMoved(state, [...(done ?? []), id])
         sendAll([id], afterOf(rest), hostId)
     }
     if (isSummonMove(action) && action.combineIndex !== undefined) {
@@ -1066,7 +1068,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     }
     // オープン中から動かした枚数も記録する（「その中の〜1枚につき」が revealOpen の記録＝オープンした全枚数を拾わないように）
     if (cands.length === 0 || (typeof action.count === "number" && action.count <= 0)) {
-        recordMoved(state, [])
+        recordMoved(state, action.done ?? [])
         return
     }
     if (action.count === "all") {
@@ -1179,6 +1181,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         // 2枚以上は「Nまで」（選ばずに終えられる。続きの選択も upTo を引き継ぐ）。1枚は「できる」なら候補1枚でも聞く
         const optional = n >= 2 || action.upTo === true || action.optional === true
         if (cands.length >= 2 || optional) {
+            // 選ばずに終えたとき、後段の cond.last が revealOpen の記録（オープンした全枚数）を「動かしたカード」と読まないように、動かした分だけにする
+            recordMoved(state, action.done ?? [])
             suspend(state, {
                 pid: owner,
                 kind: "card",
@@ -1201,6 +1205,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         }
         const take = cands.slice(0, n)
         const ids = take.map((i) => zone.cardIds[i]!)
+        recordMoved(state, ids)
         sendAll(ids)
         return
     }
