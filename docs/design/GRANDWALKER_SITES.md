@@ -81,7 +81,7 @@
 | `server/src/logic/actions/pay.ts` | 4 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
-| `server/src/logic/actions/removeCores.ts` | 10 |
+| `server/src/logic/actions/removeCores.ts` | 11 |
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
 | `server/src/logic/actions/soulCoreEffects.ts` | 1 |
@@ -949,6 +949,7 @@
 | `spreadCandidatesFor` | `for (const n of player.field.nexuses) {` | コア | 足さない |
 | `takeOneFromSource` | `const nx = player.field.nexuses.find((n) => n.instanceId === s.inst!.instanceId)` | コア | 足さない |
 | `totalCoresAcross` | `if (takesNexuses(from)) total += player.field.nexuses.reduce((sum, n) => sum + n.cores, 0)` | コア | 足さない |
+| `resolveOneTarget`（findAny、BS47-033） | `state.players[pid].field.nexuses.find((n) => n.instanceId === id)` | 個体を探す | 足す（grandwalkers も別に探す） |
 
 ### server/src/logic/actions/removeCoresDeclaredSpread.ts
 

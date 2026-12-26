@@ -258,6 +258,26 @@ function assert(cond: boolean, label: string): void {
     }
 }
 
+// 非同期の part は asyncPart(main()) と書く。ランナーは終わるまで待ってから次へ進む
+// （待たないと、確認が集計の後に走り、落ちても緑のままになる。2026-12-27 に6本見つかった）
+let runningPart: Promise<void> = Promise.resolve()
+export function asyncPart(run: Promise<void>): void {
+    runningPart = run
+}
+export function waitAsyncPart(): Promise<void> {
+    return runningPart
+}
+
+// part が確認を1件もしていなければ失敗にする（「単独で起動したときだけ動く」書き方で全テストを素通りした。2026-12-27 part2069）
+let countedBefore = 0
+export function reportEmptyPart(label: string): void {
+    if (passed + failed === countedBefore) {
+        failed++
+        console.error(`  ❌ ${label} は確認を1件もしていない（関数の中に書いただけで呼んでいない、など）`)
+    }
+    countedBefore = passed + failed
+}
+
 // ── 保存則の検査 ────────────────────────────────────────────────────────────
 // 数え方は countCards.ts（fuzz と共用）
 

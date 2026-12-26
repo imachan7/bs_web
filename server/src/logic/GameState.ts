@@ -1363,6 +1363,7 @@ function isHiddenOriginChoice(pc: PendingChoice): boolean {
         pc.burstActivate !== undefined ||
         pc.burstSetSummon !== undefined ||
         pc.kagemusha !== undefined ||
+        pc.coreRemoveRedirect !== undefined ||
         (pc.zeroCounter !== undefined && pc.zeroCounter.stage !== "order") ||
         pc.magicEntryChoice !== undefined ||
         pc.provocationUse !== undefined ||

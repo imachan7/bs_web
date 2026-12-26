@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { assert as countPass } from "./helpers"
 import { DECK_RECIPES } from "../../data/constants"
 import { readFileSync } from "node:fs"
 import { loadAllCards, loadReleasedCards } from "../../data/loadCards"
@@ -43,4 +44,5 @@ assert.deepEqual([...shown].sort(), [...released].sort(), "本番で読むカー
 assert.equal(loadReleasedCards().length, loadAllCards().length, "開発中は全部のカードを読む")
 console.log("✅ 本番では公開する弾だけを読む（隠している弾: " + [...prefixes].filter((s) => !shown.has(s)).join("、") + "）")
 
+countPass(true, "part1388 の確認を全部通った") // node:assert は落ちると例外になる。ここまで来た印をランナーに数えさせる
 console.log("すべてのチェックに合格しました 🎉（part1388）")

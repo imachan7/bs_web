@@ -8345,6 +8345,29 @@ function startMotionWatch(frame) {
   }
 }
 
+
+// BS47-033 剣獣女王メーディア（F47-4）：相手のコア除去で剣獣が対象→手札から1コスト召喚→対象を指定し直す
+SCENES.push({
+  id: "medeiaCoreRedirect", name: "43 メーディア：コア除去の対象を指定し直す", turn: "opp",
+  board: () => ({
+    me: base({ reserve: 5, hand: ["BS47-033"], field: { spirits: [{ cardId: "BS01-053", cores: 2 }, { cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ reserve: 5, hand: ["BS04-095"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, '#hand .card[data-card-id="BS04-095"]')
+    await press(c.B, "メイン効果を使う")
+    await pressOpt(c.B, "この支払いで確定")
+    await sleep(400)
+    ;(await find(c.B, "リーヴォルフ", ".targetable")).click(); await sleep(700)
+    await pickCard(c.A, "剣獣女王メーディア")
+    // 召喚で置くコアを1個、リザーブから払う
+    if (isMobile(c)) for (let i = 0; i < 4; i++) { if (!(await acceptChoice(c.A))) break }
+    else { await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋"); await press(c.A, "召喚", 900) }
+    ;(await find(c.A, "ロクケラトプス", ".targetable")).click(); await sleep(900)
+    if (![...c.A.querySelectorAll("#my-spirits .card")].some((e) => (e.textContent || "").includes("剣獣女王メーディア"))) throw new Error("メーディアが場に出ていない")
+  },
+})
+
 // 1枚ごとの上限。部屋に入れないまま止まると、後ろの場面が全部作られなかった
 const CELL_LIMIT_MS = 90000
 async function build(scene, size, cell, head) {
