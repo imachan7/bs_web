@@ -18,6 +18,7 @@ import { effectiveCost, hasMagicFreeGrant } from "../../shared/cost"
 import { effectiveBp, instBaseCost, instanceSymbolCount, matchesTarget } from "../../shared/rules"
 import { canCombineBraveCount } from "../../shared/summon"
 
+import { handUsageOptions } from "../../shared/rules/handUsage"
 const KABUTO = "SD42-008" // 仮面ライダーカブト ライダーフォーム
 const WALRUS = "BS43-X06" // 海賊艦隊キャプテン・ウォルラス
 const TSUBAME = "BS43-RV010" // ムシャツバメ
@@ -650,6 +651,18 @@ console.log("=== 12. BS43-RV004: ライフ1トラッシュでコスト-3＋自�
     assert(sSkip.players.p1.life === 5, "ライフは減らない")
     assert(sSkip.players.p1.field.spirits.some((sp) => sp.cardId === DARKWURM), "通常どおり召喚できた")
     assert(sSkip.players.p1.reserve === r0 - 7, "通常コスト6＋召喚コア1＝7コア消費")
+
+    // 本来のコストを払えなくても、ライフで減らせば払えるなら、手札から選べる（#2140）。リザーブ3では払えない
+    for (const reserve of [4, 3]) {
+        const sShort = game(`1939-rv004-short-${reserve}`, true)
+        sShort.players.p1.hand = [DARKWURM]
+        sShort.players.p1.life = 5
+        sShort.players.p1.reserve = reserve
+        const summonOpt = handUsageOptions(sShort, "p1", 0).find((o) => o.kind === "summon")
+        assert(summonOpt?.usable === (reserve === 4), `リザーブ${reserve}：召喚を${reserve === 4 ? "選べる" : "選べない"} (${summonOpt?.usable} 必要${summonOpt?.minNeed})`)
+        const err = act(sShort, "p1", { type: "summon", handIndex: 0, preludeTargets: [{ effectId: "BS43-RV004-e1", instanceIds: ["life:1"] }] })
+        assert((err === null) === (reserve === 4), `リザーブ${reserve}：画面とサーバーの判定が同じ (err=${err})`)
+    }
 
     // ライフ1個をトラッシュに置いてコスト-3、かつ自分のバーストは発動しない（ライフ減少は記録される）
     const sPay = game("1939-rv004-pay", true)
