@@ -37,6 +37,7 @@ const BSC33_009 = "BSC33-009"
 const BSC33_017 = "BSC33-017"
 const BSC33_019 = "BSC33-019"
 const BSC33_054 = "BSC33-054"
+const BSC33_RV001 = "BSC33-RV001"
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -47,6 +48,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(BSC33_017).name === "［冬の装い］ジャンヌ・ドラニエス", "BSC33-017")
     assert(getCard(BSC33_019).name === "［学園制服］ベルゼリア・ビート", "BSC33-019")
     assert(getCard(BSC33_054).name === "詩姫学園雪祭り" && getCard(BSC33_054).type === "nexus", "BSC33-054")
+    assert(getCard(BSC33_RV001).name === "スイートハート" && getCard(BSC33_RV001).type === "magic" && (getCard(BSC33_RV001).typeTags ?? []).includes("歌"), "BSC33-RV001")
     assert(getCard(ARMOR_RED).family.includes("空魚") && getCard(ARMOR_RED).effect.includes("【装甲：赤】"), "ARMOR_RED")
     assert(getCard(KUGYO_BIG).family.includes("空魚"), "KUGYO_BIG")
     assert(getCard(SUPER_YELLOW).cost === 3 && getCard(SUPER_YELLOW).effect.includes("【重装甲：赤/黄】"), "SUPER_YELLOW")
@@ -451,6 +453,54 @@ console.log("=== 13. BSC33-054 e1/e2（冬の装いBP+2000・4体以上でアタ
     assert(handleAction(s3, "p1", { type: "attack", instanceId: attacker3.instanceId }) === null, "054-e2three: アタック宣言")
     assert(handleAction(s3, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "054-e2three: 相手サイレントウォール使用")
     assert(Boolean(s3.endAttackStepAfterBattle) === true, "054-e2: 冬の装い3体では終了フラグが立つ")
+}
+
+console.log("=== 14. BSC33-RV001（F46-16 戻り・入れ替え不可／フラッシュでアタックステップ終了＋場に置く） ===")
+{
+    // トラッシュ・手元からお互いの効果で手札に戻らない
+    const s = game("rv001-e1")
+    s.players.p1.trashCards = [BSC33_RV001, VANILLA]
+    resolveAction(s, "p1", null, { type: "moveCards", from: "trash", dest: "hand", count: 2 }, undefined, ["yellow"], "magic")
+    assert(s.players.p1.trashCards.includes(BSC33_RV001) && !s.players.p1.hand.includes(BSC33_RV001), "RV001-e1: トラッシュから手札に戻らない")
+    assert(s.players.p1.hand.includes(VANILLA), "RV001-e1対照: 通常カードはトラッシュから手札に戻る")
+    s.players.p1.tegamoto = [BSC33_RV001]
+    resolveAction(s, "p2", null, { type: "moveCards", from: "tegamoto", dest: "hand", count: 1, side: "opponent" }, undefined, ["yellow"], "magic")
+    assert(s.players.p1.tegamoto.includes(BSC33_RV001), "RV001-e1: 手元からも手札に戻らない")
+
+    // 動く：詩姫がいるバトルでフラッシュ使用→バトル終了時にアタックステップ終了
+    const s2 = game("rv001-e3")
+    const attacker = put(s2, "p1", SHIKI, 1)
+    s2.players.p1.hand = [BSC33_RV001]
+    assert(handleAction(s2, "p1", { type: "nextPhase" }) === null, "RV001-e3: アタックステップへ")
+    assert(handleAction(s2, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "RV001-e3: アタック宣言")
+    assert(handleAction(s2, "p2", { type: "pass" }) === null, "RV001-e3: 相手フラッシュパス")
+    assert(handleAction(s2, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "RV001-e3: フラッシュ使用")
+    assert(Boolean(s2.endAttackStepAfterBattle) === true, "RV001-e3: バトル終了時のアタックステップ終了が予約される")
+    assert(handleAction(s2, "p2", { type: "pass" }) === null, "RV001-e3: フラッシュパス2")
+    assert(handleAction(s2, "p1", { type: "pass" }) === null, "RV001-e3: フラッシュパス3")
+    assert(handleAction(s2, "p2", { type: "takeLife" }) === null, "RV001-e3: ライフで受ける")
+    if (s2.pendingChoice !== null) {
+        const pc = s2.pendingChoice
+        if (pc.kind === "option" && pc.options !== undefined) handleAction(s2, pc.pid, { type: "resolveChoice", option: pc.options[0]! })
+    }
+    assert(s2.phase !== "attack", "RV001-e3: 詩姫がいるのでバトル終了でアタックステップが終了する")
+
+    // 動かない：詩姫が場にもトラッシュにもいなければ終了しない
+    const s3 = game("rv001-e3-none")
+    const attacker3 = put(s3, "p1", VANILLA, 1)
+    s3.players.p1.hand = [BSC33_RV001]
+    assert(handleAction(s3, "p1", { type: "nextPhase" }) === null, "RV001-e3none: アタックステップへ")
+    assert(handleAction(s3, "p1", { type: "attack", instanceId: attacker3.instanceId }) === null, "RV001-e3none: アタック宣言")
+    assert(handleAction(s3, "p2", { type: "pass" }) === null, "RV001-e3none: 相手フラッシュパス")
+    assert(handleAction(s3, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "RV001-e3none: フラッシュ使用")
+    assert(handleAction(s3, "p2", { type: "pass" }) === null, "RV001-e3none: フラッシュパス2")
+    assert(handleAction(s3, "p1", { type: "pass" }) === null, "RV001-e3none: フラッシュパス3")
+    assert(handleAction(s3, "p2", { type: "takeLife" }) === null, "RV001-e3none: ライフで受ける")
+    if (s3.pendingChoice !== null) {
+        const pc = s3.pendingChoice
+        if (pc.kind === "option" && pc.options !== undefined) handleAction(s3, pc.pid, { type: "resolveChoice", option: pc.options[0]! })
+    }
+    assert(s3.phase === "attack", "RV001-e3: 詩姫がいなければバトル終了後もアタックステップは続く")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2029）")
