@@ -141,7 +141,7 @@ export function playSoulCoreShatterVfx(origin: { x: number; y: number }): void {
     }
 
     layers.overlay.appendChild(stage)
-    window.setTimeout(() => stage.remove(), 820)
+    window.setTimeout(() => stage.remove(), 1260)
 }
 
 export function playBounceToHandVfx(origin: { x: number; y: number }, cardName: string, ownerIsMine: boolean): void {

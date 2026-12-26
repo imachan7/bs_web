@@ -54,7 +54,7 @@
 <style>
     .era-mark { flex: none; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; }
     .era-mark.banned, .era-mark.out { background: #b03a30; }
-    .era-mark:is(.limit1, .limit20) { background: #a87a14; }
+    .era-mark:is(.limit1, .limit2, .limit20) { background: #a87a14; }
     .row {
         display: flex;
         align-items: center;
