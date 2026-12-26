@@ -9,7 +9,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, EffectPay, GameState, Keyword, KourinMode, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
-import { findBattler, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "./GameState"
+import { findBattler, findInstanceAnywhere, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "./GameState"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -320,6 +320,14 @@ export function tryFreeSummonOnHandDiscard(
         if (by === "opponent") return sourcePid !== targetPid
         if (by === "ownEffect") return sourcePid === targetPid
         if (by === "any") return true
+        if (typeof by === "object" && "ownGrandwalkerSkillName" in by) {
+            if (sourcePid !== targetPid) return false
+            const src = state.currentEffectSource
+            if (src?.usedVia !== "grandwalkerSkill" || src.cardId === undefined) return false
+            const inst = src.instanceId !== undefined ? findInstanceAnywhere(state, src.instanceId) : undefined
+            if (inst !== undefined) return cardNameIs(inst, by.ownGrandwalkerSkillName)
+            return getCard(src.cardId).name === by.ownGrandwalkerSkillName
+        }
         const _exhaustive: never = by
         throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)
     }

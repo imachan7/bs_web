@@ -37,7 +37,7 @@ import type { GlobalConstraintDef } from "./types/globalConstraint"
 export type { TargetFilter } from "./types/targetFilter"
 export type { KourinMode, KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./types/kourin"
 export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
-export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick } from "./types/grandwalkerAction"
+export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, GrandwalkerSkillDiscount } from "./types/grandwalkerAction"
 export type { EffectPay } from "./types/effectPay"
 
 // プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
@@ -257,6 +257,7 @@ export interface DestroyContext {
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
     destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } | { kind: "coresToTrash" } // この破壊に結び付いた確定時の行き先変更（F60：coresToVoidByLevel＝破壊された個体のLv分だけ通常コアをボイドへ、toDeckBottom＝最終行き先をデッキ下へ変更し破壊後バースト記録なし、coresToTrash＝コアすべてをリザーブではなくトラッシュへ）
     summonBottomKourinOriginOnLeave?: { cardType: CardType; skipOnSummon: boolean } // この効果で破壊された【煌臨中】スピリットが場を離れるとき、一番下の煌臨元カードが cardType なら無償召喚する（BS40-093。KOURIN.md §5）
+    byBpZero?: true // BP0を条件に破壊する効果による破壊（G46-23・BS46-X05 Lv3・Q7536）
     remainRestedIfFilter?: ResolvedTargetFilter // 破壊解決時（確定前）に条件一致の破壊待機個体を疲労状態でフィールドに残す（BS39-068-1）
     sourceColors?: Color[] // 破壊を引き起こした効果の発生源の色（「相手の**赤の**スピリット/マジックの効果では破壊されない」の判定用。SD01-032 機械神の加護）
     sourceCardId?: string // 破壊を引き起こした効果の発生源のカードID（マジックは self が無いので cardId で系統を引く。26RBS01-105）
@@ -478,6 +479,7 @@ export type TimedRecord = {
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
     sourceType?: CardType // amountCounter を数え直すとき、数える効果の発生源の種別（スリーカードの sourceTypes 判定に要る）
+    fromAccel?: true // 【アクセル】の効果で置かれた期間つき記録の印（BS46-030 の効果発揮中の【アクセル】/マジック無効化が読む）
     whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number; copyKey?: string } // copyKey＝別のカードから得た効果のとき、どのカードの写しか（写しごとに重なる。gainedTriggers.ts）。 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
     whileCondition?: AuraCondition // 記録を置いた側（ownerPid）基準でこの条件が成り立つ間だけ効く記録（timedContentsFor／timedRecordsOn が読むたびに判定。BSC18-032-3「【歌】が自分のフィールドにある間」。timedEffect の同名の欄から写す）
@@ -530,6 +532,7 @@ export type PlayerRuleDef =
     | { type: "spiritEffectLifeLossBonusForPid"; amount: number } // このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +amount 個する（F-R8。BS42-CP01-3）
     | { type: "noFreeSummonForPid"; kinds: ("spirit" | "brave")[]; burst: "banned" | "allowed" } // このターンの間、コストを支払わずに kinds のカードを召喚できない（F30-2。BSC30-002-1。軽減で0になった通常の召喚は止めない：Q12112・Q12113）
     | { type: "deckMillBonus"; amount: number; sourceFilter: { fieldSpiritOnly: true; family: string }; uniqueByCardId: string } // S8（BS46-096）：このターンの間、フィールドにいる指定系統の自分のスピリットすべての「相手へのデッキ破棄効果」の枚数を +amount する（バースト・【アクセル】は対象外：Q25601。uniqueByCardId が同じ記録は重複しない）
+    | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

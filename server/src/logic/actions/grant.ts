@@ -397,6 +397,7 @@ function pushVirtualSource(
     const inst = createInstance(sourceCardId, state.turn, 0)
     inst.instanceId = `virtual-${inst.instanceId}`
     if (paidWithSoulCore === true) inst.lentPaidWithSoulCore = true
+    if (state.currentEffectSource?.usedVia === "accel") inst.lentFromAccel = true
     const player = state.players[owner]
     if (scope === "battle") player.battleVirtualInstances.push(inst)
     else if (scope === "game") player.gameVirtualInstances.push(inst)

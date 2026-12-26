@@ -831,6 +831,7 @@ function collectDestroyTriggers(
         ...(burstSourceType !== undefined ? { destroySourceType: burstSourceType } : {}),
         ...(burstExtraSourceTypes !== undefined ? { destroyExtraSourceTypes: burstExtraSourceTypes } : {}),
         ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
+        eventTargetIds: [inst.instanceId],
         // 同時破壊グループの全員（target:"destroyedGroup" の return へ bindEventAction が結ぶ。BS29-070）
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
@@ -1280,13 +1281,20 @@ export function commitPendingDestruction(
     if (soulCoreOnInstance(player, inst.instanceId)) {
         soulTrashed = moveSoulCore(player, redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
     }
-    // 破壊によって発揮する部分的ボイド送り（BSC22-101 古龍の縄張り）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
+    // 破壊によって発揮する部分的ボイド送り（BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
     // ソウルコアは上で退避済みなので、ここで動かすのは通常コアのみ。残りは他の効果の行き先、無ければリザーブへ
     if (inst.waiting?.kind === "destroy" && inst.cores > 0) {
-        const partialVoid = destroyedCoresPartialVoidCount(state, ownerPid, inst)
+        const { perSpirit, perBatch } = destroyedCoresPartialVoidCount(state, ownerPid, inst, commitContext?.byBpZero === true)
+        const batchUsed = state.destroyGroup?.partialVoidBatchUsed ?? 0
+        const batchAvail = Math.max(0, perBatch - batchUsed)
+        const partialVoid = perSpirit + batchAvail
         if (partialVoid > 0) {
             const voided = Math.min(partialVoid, inst.cores)
             inst.cores -= voided
+            const usedFromBatch = Math.min(batchAvail, Math.max(0, voided - perSpirit))
+            if (state.destroyGroup && usedFromBatch > 0) {
+                state.destroyGroup.partialVoidBatchUsed = batchUsed + usedFromBatch
+            }
             log(state, `破壊された${getCard(inst.cardId).name}のコア${voided}個はボイドに置かれた。`)
         }
     }

@@ -15,7 +15,9 @@ import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
-import { handCardBanned, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { handCardBanned, tegamotoCardsBanned, timedPlayerRules, zoneSpiritEffectsDisabled } from "./constraints"
+import { coreIntakeRefused } from "./coreIntake"
+import { grandwalkerTakeableCores } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
@@ -429,9 +431,16 @@ export function kourinCheckCard(
 
     // [ソウルコア]の扱い（§4.1 の表。judgeKourinSoul が単一の判定）。
     // soulWhen に一致する重ね先があるときは、通常どおりトラッシュへ置けなくても soulWhen.soul（keep）で重ねられる（SD41-007-2）
+    // G46-31（BS46-XX01）：[ソウルコア]を使って《煌臨》できない間は trash/exclude/keep を禁止し、treatAsPlaced（「置いたものとして」）と創界神コアによる《神煌臨》のみ通す（Q19523・Q19524）
+    const soulCoreKourinBanned = timedPlayerRules(board, pid).some((r) => r.type === "forbidSoulCoreKourin")
     const place = kourinSoulPlace(board.players[pid].soulCore)
-    const baseSoul = judgeKourinSoul(place, kourinSoulTreatment(effect.soul, mode))
+    const baseTreatment = kourinSoulTreatment(effect.soul, mode)
+    const baseSoul =
+        soulCoreKourinBanned && baseTreatment !== "treatAsPlaced"
+            ? { ok: false as const, moveTo: null }
+            : judgeKourinSoul(place, baseTreatment)
     const canKeepOn = (s: CardInstance): boolean =>
+        !soulCoreKourinBanned &&
         mode.soul === "asPrinted" &&
         effect.soulWhen !== undefined &&
         matchesTarget(board, pid, s, effect.soulWhen.onto) &&
@@ -446,13 +455,22 @@ export function kourinCheckCard(
         if (!e || handAvailable < e.discardCount) return false
         return judgeKourinSoul(place, "treatAsPlaced").ok
     }
+    // G46-20：《神煌臨》の創界神コア支払い。
+    // 効果で「[ソウルコア]を置かずに／置いたものとして」《煌臨》するときは創界神コアは動かせない（Q1082）。
+    // 「[ソウルコア]を使って《煌臨》できない」（BS46-XX01）の間も創界神コアでの《神煌臨》はできる（Q19523）
+    const canGodCore =
+        effect.kourinKind !== "normal" &&
+        mode.soul === "asPrinted" &&
+        canGodKourinPay(board, pid, cardId, effect.kourinKind.coreTo)
 
     const candidates = kourinCandidatePool(board, pid).filter((s) =>
         canKourinOnto(board, pid, cardId, effect, mode, s, opts) &&
-        (baseSoul.ok || canKeepOn(s) || canDiscardOn(s)),
+        (baseSoul.ok || canKeepOn(s) || canDiscardOn(s) || canGodCore),
     )
-    if (!baseSoul.ok && candidates.length === 0) {
-        return "[ソウルコア]の扱いの条件を満たさないため煌臨できません"
+    if (!baseSoul.ok && !canGodCore && candidates.length === 0) {
+        return effect.kourinKind !== "normal"
+            ? "[ソウルコア]または創界神ネクサスのコアの条件を満たさないため神煌臨できません"
+            : "[ソウルコア]の扱いの条件を満たさないため煌臨できません"
     }
     if (targetInstanceId !== undefined) {
         if (!candidates.some((s) => s.instanceId === targetInstanceId)) {
@@ -483,6 +501,58 @@ export function kourinCheck(
         condition: "asPrinted",
         timing: "asPrinted",
     }, targetInstanceId)
+}
+
+// 《神煌臨》（G46-20）：コア1個を取れる自分の創界神ネクサス一覧
+export function godKourinSourceGrandwalkers(board: Board, pid: PlayerId): CardInstance[] {
+    const player = board.players[pid]
+    return (player.field.grandwalkers ?? []).filter((g) => !isWaiting(g) && grandwalkerTakeableCores(player, g, "ownSpirit") >= 1)
+}
+
+// 《神煌臨》（G46-20）：創界神ネクサスのコア1個を置けるスピリット一覧。
+// coreTo:"ownSpirit"（BS46-X05）は自分のスピリットのみ、coreTo:"anySpirit"（BS46-X01）は自他不問。
+// 相手スピリットには効果耐性とコア増加拒否を確認する
+export function godKourinDestSpirits(
+    board: Board,
+    pid: PlayerId,
+    kourinCardId: string,
+    coreTo: "ownSpirit" | "anySpirit",
+): { pid: PlayerId; inst: CardInstance }[] {
+    const out: { pid: PlayerId; inst: CardInstance }[] = []
+    for (const s of board.players[pid].field.spirits) {
+        if (isWaiting(s) || coreIntakeRefused(s)) continue
+        out.push({ pid, inst: s })
+    }
+    if (coreTo === "anySpirit") {
+        const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+        const c = card(kourinCardId)
+        for (const s of board.players[opp].field.spirits) {
+            if (isWaiting(s) || coreIntakeRefused(s)) continue
+            if (
+                boardResistanceAgainst(board, opp, s, {
+                    op: "other",
+                    scope: "targeted",
+                    actorPid: pid,
+                    sourceColors: c.colors,
+                    sourceType: c.type,
+                    sourceCardId: kourinCardId,
+                }) !== null
+            ) {
+                continue
+            }
+            out.push({ pid: opp, inst: s })
+        }
+    }
+    return out
+}
+
+export function canGodKourinPay(
+    board: Board,
+    pid: PlayerId,
+    kourinCardId: string,
+    coreTo: "ownSpirit" | "anySpirit",
+): boolean {
+    return godKourinSourceGrandwalkers(board, pid).length > 0 && godKourinDestSpirits(board, pid, kourinCardId, coreTo).length > 0
 }
 
 // 【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）

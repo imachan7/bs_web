@@ -49,6 +49,8 @@ export interface ActionCtx {
     paidWithSoulCore: boolean | undefined
     // 破壊／消滅の時点で発生源に[ソウルコア]が置かれていた（BS31-021-1。IfCond の selfHasSoulCore の枝だけが読む。paidWithSoulCore と同じ運び方）
     soulCoreAtLeave: boolean | undefined
+    // 指定カード名の創界神ネクサスの【神技】で発揮された効果（BS46-X10/030。IfCond の fromGrandwalkerSkill が読む）
+    fromGrandwalkerSkill?: string | undefined
     suppressOpponentBurst?: boolean | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
@@ -82,6 +84,7 @@ export interface ResolveOpts {
     suppressOpponentBurst?: boolean | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
+    fromGrandwalkerSkill?: string | undefined
     notifySoulCoreTrashed?: ((pid: PlayerId) => void) | undefined
 }
 

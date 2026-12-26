@@ -149,7 +149,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "discardAndFireSummonAsSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -304,6 +304,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     endAttackStepAfterBattle: () => true,
     // 「このターン終了後、『自分のターン』をもう1回行う」は予約するだけなので、いつでも成立する（BS41-X01【連覇】）
     extraTurnAfterThis: () => true,
+    // 創界神ヘラ【神技：4】：破棄は任意のため常に成立する（Q22915）
+    discardAndFireSummonAsSkill: () => true,
     // 「次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う」（BS42-X05-3）
     swapOpponentSteps: () => true,
     // バトルをただちに終了させる：バトル中のときだけ成立する（BSC22-094-1）

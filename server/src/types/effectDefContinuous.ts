@@ -919,7 +919,8 @@ export type EffectDefContinuous =
           levels: number[] | null
           colors: Color[]
           alsoUltimateSymbol?: true // シンボルを究極シンボルとしても扱う（カードの色には加えない。G45-35・BS45-X09）
-          target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" // 省略時は"self"
+          target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" | "ownGrandwalkers" // 省略時は"self"
+          familyFilter?: FamilyFilter // target:"ownGrandwalkers" 等で系統を絞る（G46-25・BS46-X09/X12）
           replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
@@ -1174,6 +1175,10 @@ export type EffectDefContinuous =
           levels: number[] | null
           side: "opponent"
           turn?: "own" | "opponent"
+          phase?: Phase // 指定ステップ中のみ有効（G46-23・BS46-X05 Lv3『自分のアタックステップ』）
+          onlyByBpZeroDestroy?: true // BP0を条件に破壊する効果で破壊されたときのみ（Q7536）
+          includeUltimates?: true // アルティメットも対象に含める（BS46-X05 Lv3）
+          perBatch?: true // 同時破壊された個体全体から合計 count 個（Q7534・2体あれば合算 Q7535）
           count: number
       }
     | {
@@ -1395,6 +1400,12 @@ export type EffectDefContinuous =
           id: string
           kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
           alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
+      }
+    | {
+          id: string
+          kind: "summonTegamotoSymbolAsField" // G46-21（BS46-X04）：このカードを召喚するとき、自分の手元にある指定系統のカードのシンボルをフィールドにあるものとして扱う（Q27216：自身の手元召喚でも軽減可／Q27217：手元のカードを使えない効果中は軽減不可）
+          levels: null
+          family: string | string[]
       }
     | {
           id: string

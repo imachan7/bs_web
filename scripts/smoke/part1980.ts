@@ -91,6 +91,7 @@ const DUMMY_CARDS: CardData[] = [
             {
                 id: "ZTEST1980-ULT-RED-e1",
                 kind: "kourin",
+                kourinKind: "normal",
                 levels: null,
                 soul: "trash",
                 onto: "spirit",

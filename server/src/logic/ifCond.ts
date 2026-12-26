@@ -115,6 +115,8 @@ export function ifCondMet(
           ? state.phase === "attack" && state.turnPlayer !== owner
           : "magicUsedVia" in cond
           ? (ctx.usedVia ?? state.magicUsedVia) === cond.magicUsedVia
+          : "fromGrandwalkerSkill" in cond
+          ? ctx.fromGrandwalkerSkill === cond.fromGrandwalkerSkill
           : "firstBlockOfTurn" in cond
           ? state.blocksThisTurn === 1
           : "firstBattleOfTurn" in cond

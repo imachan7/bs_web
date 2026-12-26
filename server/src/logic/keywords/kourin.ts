@@ -7,7 +7,8 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
+import { timedPlayerRules } from "../../../../shared/rules/constraints"
+import { godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { matchesPick } from "../actions/revealAction"
@@ -17,6 +18,7 @@ import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
 import { takeCostItems } from "../derivedSettle"
+import { takeCoresFromGrandwalker } from "../grandwalker/cores"
 import { oracleArrivalItems } from "../grandwalker/oracle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
@@ -440,8 +442,14 @@ function stackKourin(
     passFlash: (state: GameState, pid: PlayerId) => void,
     // 【煌封印】の置き先を聞き終えた再開では聞き直さない。
     // BS43-002 は discardPending（破棄するカードをこれから選ぶ）／
-    // discardCardIds（選び終えた破棄カード）の2段で運ぶ
-    soulChoice?: true | { discardPending: true } | { discardCardIds: string[] },
+    // discardCardIds（選び終えた破棄カード）の2段で運ぶ。
+    // 《神煌臨》（G46-20）は godUseCore（創界神コア払い・創界神/置き先選択）／godUseSoul（ソウルコア払い選択済み）で運ぶ
+    soulChoice?:
+        | true
+        | { discardPending: true }
+        | { discardCardIds: string[] }
+        | { godUseCore: true; grandwalkerId?: string; destSpiritId?: string }
+        | { godUseSoul: true },
 ): "done" | "failed" | "pending" {
     const player = state.players[pid]
     const checked = kourinCardInZone(state, pid, kourinCardId, mode)
@@ -507,11 +515,104 @@ function stackKourin(
         return "pending"
     }
 
+    // G46-20：《神煌臨》の支払い選択（重ねる先 → 支払い方 → 創界神ネクサス → コアを置くスピリット。1つしか無い段は飛ばす）。
+    // 「《神煌臨》するとき」（ownKourinStacking）は doKourinByMode でこの関数に入る前に解決済み（Q12283）
+    let paidByGodCore = false
+    if (checked.effect.kourinKind !== "normal" && mode.soul === "asPrinted") {
+        const coreTo = checked.effect.kourinKind.coreTo
+        if (typeof soulChoice === "object" && "godUseCore" in soulChoice) {
+            const godSources = godKourinSourceGrandwalkers(state, pid)
+            if (godSources.length === 0) {
+                log(state, `${player.name}の${getCard(kourinCardId).name}は創界神ネクサスのコアを置けなくなったため、重ねなかった。`)
+                passFlash(state, pid)
+                return "failed"
+            }
+            const gw =
+                soulChoice.grandwalkerId !== undefined
+                    ? godSources.find((g) => g.instanceId === soulChoice.grandwalkerId)
+                    : godSources.length === 1 || !state.interactiveTargets
+                      ? godSources[0]
+                      : undefined
+            if (gw === undefined) {
+                suspend(state, {
+                    pid,
+                    kind: "target",
+                    prompt: `${getCard(kourinCardId).name}：コア1個を使う創界神ネクサスを選んでください`,
+                    candidates: godSources.map((g) => g.instanceId),
+                    optional: false,
+                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "pickGrandwalker" },
+                    selfInstanceId: target.instanceId,
+                })
+                return "pending"
+            }
+            const godDests = godKourinDestSpirits(state, pid, kourinCardId, coreTo)
+            if (godDests.length === 0) {
+                log(state, `${player.name}の${getCard(kourinCardId).name}はコアを置くスピリットがいなくなったため、重ねなかった。`)
+                passFlash(state, pid)
+                return "failed"
+            }
+            const dest =
+                soulChoice.destSpiritId !== undefined
+                    ? godDests.find((d) => d.inst.instanceId === soulChoice.destSpiritId)
+                    : godDests.length === 1
+                      ? godDests[0]
+                      : !state.interactiveTargets
+                        ? (godDests.find((d) => d.inst.instanceId === target.instanceId) ?? godDests[0])
+                        : undefined
+            if (dest === undefined) {
+                suspend(state, {
+                    pid,
+                    kind: "target",
+                    prompt: `${getCard(kourinCardId).name}：コア1個を置くスピリットを選んでください`,
+                    candidates: godDests.map((d) => d.inst.instanceId),
+                    optional: false,
+                    action: {
+                        type: "kourinSoulChoiceInternal",
+                        cardId: kourinCardId,
+                        targetInstanceId,
+                        mode,
+                        godStage: "pickDestSpirit",
+                        godGrandwalkerId: gw.instanceId,
+                    },
+                    selfInstanceId: target.instanceId,
+                })
+                return "pending"
+            }
+            takeCoresFromGrandwalker(state, pid, gw, 1, "ownSpirit", pid, dest.inst, getCard(kourinCardId).name, {
+                srcType: getCard(kourinCardId).type,
+                destOwner: dest.pid,
+            })
+            paidByGodCore = true
+        } else if (soulChoice === undefined) {
+            const soulCoreKourinBanned = timedPlayerRules(state, pid).some((r) => r.type === "forbidSoulCoreKourin")
+            const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
+            const canSoulBase = !soulCoreKourinBanned && place !== undefined && judgeKourinSoul(place, checked.effect.soul).ok
+            const canGod = godKourinSourceGrandwalkers(state, pid).length > 0 && godKourinDestSpirits(state, pid, kourinCardId, coreTo).length > 0
+            if (canGod && !canSoulBase) {
+                return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { godUseCore: true })
+            }
+            if (canGod && canSoulBase && state.interactiveTargets) {
+                suspend(state, {
+                    pid,
+                    kind: "option",
+                    prompt: `${getCard(kourinCardId).name}：《神煌臨》の支払い方を選んでください`,
+                    candidates: [],
+                    optional: false,
+                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "payMethod" },
+                    selfInstanceId: target.instanceId,
+                    options: ["ソウルコアをトラッシュに置く", "創界神ネクサスのコア1個をスピリットに置く"],
+                })
+                return "pending"
+            }
+        }
+    }
+
     // soulWhen（SD41-007-2）と【煌封印】（F5。KOURIN.md §6）：
     // 印刷が「トラッシュに置くことで」のとき、soulWhen に合う重ね先なら[ソウルコア]を置かずに重ねるか選べる。
     // 非対話時は置かずに重ねる。トラッシュに置けない状態（すでにトラッシュにある等）なら聞かずに置かない扱い。
     // 【煌封印】はライフに置ける場所に[ソウルコア]があり《封印》が禁止されていないときだけ置き先を聞く
     if (
+        !paidByGodCore &&
         soulChoice !== true &&
         mode.soul === "asPrinted" &&
         checked.effect.soul === "trash"
@@ -605,14 +706,15 @@ function stackKourin(
     }
 
     // 1. [ソウルコア]を置く（Q1067：条件確認のあと、重ねる前）。
-    // 置き先は §4.1 の表の判定（checked.soulMoveTo）。置かずに／置いたものとしてでは動かさない
+    // 置き先は §4.1 の表の判定（checked.soulMoveTo）。置かずに／置いたものとして／創界神コア払い（《神煌臨》）では動かさない
+    const effectiveSoulMoveTo = paidByGodCore ? null : checked.soulMoveTo
     const soulBefore = player.soulCore
-    const fromLife = checked.soulMoveTo !== null && soulBefore?.zone === "life"
+    const fromLife = effectiveSoulMoveTo !== null && soulBefore?.zone === "life"
     const fromInst =
-        checked.soulMoveTo !== null && soulBefore?.zone === "instance"
+        effectiveSoulMoveTo !== null && soulBefore?.zone === "instance"
             ? (findBattler(player, soulBefore.instanceId) ?? player.field.nexuses.find((n) => n.instanceId === soulBefore.instanceId))
             : undefined
-    if (checked.soulMoveTo === "life") {
+    if (effectiveSoulMoveTo === "life") {
         // 【煌封印】でライフに置いたら《封印》として扱う（Q992。§6 の共通関数）。
         // 主体は重ねる先。消滅判定は重ねた後のカードで見る（keepInstanceId）
         applyFuuin(
@@ -624,8 +726,8 @@ function stackKourin(
             undefined,
             target.instanceId,
         )
-    } else if (checked.soulMoveTo !== null) {
-        moveSoulCoreWithTrigger(state, pid, { zone: checked.soulMoveTo }, { by: "effect", effectPid: pid })
+    } else if (effectiveSoulMoveTo !== null) {
+        moveSoulCoreWithTrigger(state, pid, { zone: effectiveSoulMoveTo }, { by: "effect", effectPid: pid })
     }
     if (fromLife) {
         recordLifeLoss(state, pid, 1, null, "cost")
@@ -1061,6 +1163,30 @@ const handlers = {
     },
     kourinSoulChoiceInternal: (ctx, action) => {
         const passFlash = action.mode.timing === "byEffect" || action.mode.timing === "stepStart" ? () => {} : passFlashAfterKourin
+        // G46-20：《神煌臨》の支払い方／創界神ネクサス／置き先スピリットの答え
+        if (action.godStage === "payMethod") {
+            if (ctx.chosenOption === "創界神ネクサスのコア1個をスピリットに置く") {
+                stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { godUseCore: true })
+            } else {
+                stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { godUseSoul: true })
+            }
+            return
+        }
+        if (action.godStage === "pickGrandwalker") {
+            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, {
+                godUseCore: true,
+                ...(ctx.targetInstanceId !== undefined ? { grandwalkerId: ctx.targetInstanceId } : {}),
+            })
+            return
+        }
+        if (action.godStage === "pickDestSpirit") {
+            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, {
+                godUseCore: true,
+                ...(action.godGrandwalkerId !== undefined ? { grandwalkerId: action.godGrandwalkerId } : {}),
+                ...(ctx.targetInstanceId !== undefined ? { destSpiritId: ctx.targetInstanceId } : {}),
+            })
+            return
+        }
         // BS43-002：破棄する手札の答え
         if (action.discardCandidates !== undefined) {
             const chosen = action.discardCandidates[parseInt(ctx.chosenOption ?? "", 10) - 1]

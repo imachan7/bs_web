@@ -152,6 +152,7 @@ regSpirit(D_SP_KOJU_KOURIN, "テスト皇獣煌臨", "red", 6, 8000, ["皇獣"],
     {
         id: `${D_SP_KOJU_KOURIN}-e1`,
         kind: "kourin",
+        kourinKind: "normal",
         levels: null,
         soul: "trash",
         onto: "spirit",

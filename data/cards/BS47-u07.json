@@ -875,6 +875,7 @@
       {
         "id": "BS47-071-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1172,6 +1173,7 @@
       {
         "id": "BS47-084-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "ultimate",

@@ -44,6 +44,7 @@
       {
         "id": "BSC30-001-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -322,6 +323,7 @@
       {
         "id": "BSC30-004-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -536,6 +538,7 @@
       {
         "id": "BSC30-006-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -641,6 +644,7 @@
       {
         "id": "BSC30-007-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1276,6 +1280,7 @@
       {
         "id": "BSC30-013-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1416,6 +1421,7 @@
       {
         "id": "BSC30-014-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1534,6 +1540,7 @@
       {
         "id": "BSC30-015-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1753,6 +1760,7 @@
       {
         "id": "BSC30-017-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -2537,6 +2545,7 @@
       {
         "id": "BSC30-X01-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -2756,6 +2765,7 @@
       {
         "id": "BSC30-X02-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -2872,6 +2882,7 @@
       {
         "id": "BSC30-X03-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

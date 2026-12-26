@@ -65,7 +65,15 @@ import {
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
 export function recordTimed(state: GameState, record: TimedRecord): void {
-    state.timedEffects.push(record)
+    const src = state.currentEffectSource
+    const stamped: TimedRecord = {
+        ...(src?.cardId !== undefined && record.sourceCardId === undefined ? { sourceCardId: src.cardId } : {}),
+        ...(src?.type !== undefined && record.sourceType === undefined ? { sourceType: src.type } : {}),
+        ...(src?.colors !== undefined && record.sourceColors === undefined ? { sourceColors: src.colors } : {}),
+        ...(src?.usedVia === "accel" && record.fromAccel === undefined ? { fromAccel: true as const } : {}),
+        ...record,
+    }
+    state.timedEffects.push(stamped)
     refreshLevelAsOverrides(state)
 }
 
@@ -916,17 +924,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         continue
                     }
-                    if (effect.target === "ownGrandwalkers") {
-                        // BS44-073：自分の創界神ネクサスすべての指定Lvコストを増減（Q636：カード名指定で対象になる）
-                        for (const gw of state.players[pid].field.grandwalkers) {
+                    if (effect.target === "ownGrandwalkers" || effect.target === "opponentGrandwalkers") {
+                        // BS44-073：自分の創界神ネクサスすべての指定Lvコストを増減（Q636）
+                        // BS46-X08：相手の創界神ネクサスすべてのLv2コストを+3（Q19529）
+                        const gwOwner = effect.target === "opponentGrandwalkers" ? opponentOf(pid) : pid
+                        const isOpp = effect.target === "opponentGrandwalkers"
+                        for (const gw of state.players[gwOwner].field.grandwalkers) {
                             if (effect.name !== undefined && !cardNameIs(gw, effect.name)) continue
                             if (effect.nameContains !== undefined && !cardNameContains(gw, effect.nameContains)) continue
                             if (effect.color !== undefined && !instHasColor(gw, effect.color)) continue
-                            if (effect.familyFilter && !matchesFamilyFilter(state, pid, gw, effect.familyFilter)) continue
+                            if (effect.familyFilter && !matchesFamilyFilter(state, gwOwner, gw, effect.familyFilter)) continue
                             if (!levelCostModCostIn(effect.costIn, instAllCosts(gw))) continue
                             if (continuousNegatedFor(state, gw, source.instanceId, effect.id)) continue
                             noteCoverage(effect, "levelCostMod")
-                            applyAmount(gw, false)
+                            applyAmount(gw, isOpp)
                         }
                         continue
                     }
@@ -1099,12 +1110,15 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             ? player.field.spirits
                             : effect.target === "ownNexusesAll"
                               ? player.field.nexuses
-                              : [source]
+                              : effect.target === "ownGrandwalkers"
+                                ? player.field.grandwalkers
+                                : [source]
                     if (effect.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.turn === "opponent" && pid === state.turnPlayer) continue
                     for (const target of targets) {
                         if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
+                        if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
                         if (!target.colorsAsContinuous) target.colorsAsContinuous = []
                         for (const c of effect.colors) {
                             if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)

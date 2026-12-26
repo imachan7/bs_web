@@ -36,13 +36,16 @@ export function summonConditionCounterSupported(counter: EffectCounter): boolean
     return (
         counter === "ownLife" ||
         counter === "ownNexuses" ||
-        (typeof counter === "object" && ("ownSpirits" in counter || "grandwalkers" in counter))
+        (typeof counter === "object" && ("ownSpirits" in counter || "grandwalkers" in counter || "ownNexusNameIncludes" in counter))
     )
 }
 
 function countSummonConditionCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
     if (counter === "ownLife") return board.players[pid].life
     if (counter === "ownNexuses") return referencedNexuses(board.players[pid]).length
+    if (typeof counter === "object" && "ownNexusNameIncludes" in counter) {
+        return referencedNexuses(board.players[pid]).filter((n) => card(n.cardId).name.includes(counter.ownNexusNameIncludes)).length
+    }
     if (typeof counter === "object" && "ownSpirits" in counter) {
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(board, pid, pid, (s) => matchesTarget(board, pid, s, filter), undefined, filter)
@@ -393,8 +396,9 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
     }
 
-    // 手元のカードの使用禁止（G45-32・BS45-X03・Q7426）：通常・効果召喚とも止める
-    if (a.from === "tegamoto") {
+    // 手元のカードの使用禁止（G45-32・BS45-X03・Q7426）：通常召喚は止める。
+    // フィールドの効果で手元のカードを対象にして召喚するのは手元のカードの効果を使っていないため通る（Q22922：創界神アテナ【神域】）
+    if (a.from === "tegamoto" && a.cause === "normal") {
         const tegamotoBan = tegamotoCardsBanned(board, a.pid, a.cardId)
         if (tegamotoBan) return tegamotoBan
     }

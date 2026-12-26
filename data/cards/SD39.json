@@ -528,6 +528,7 @@
       {
         "id": "SD39-007-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -624,6 +625,7 @@
       {
         "id": "SD39-008-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1274,6 +1276,7 @@
       {
         "id": "SD39-X01-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

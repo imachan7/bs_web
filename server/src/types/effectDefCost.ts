@@ -282,7 +282,7 @@ export type EffectDefCost =
           kind: "levelCostMod" // 発生源が場にありレベル有効の間、対象スピリット／ネクサスすべての「Lvコスト」（各レベルに必要なコア数）を変更する。
           // Lv1のコストも上がるので、コアが足りなくなった個体は維持コア割れで消滅する（2026-08-14確認。BS09-017蛇凰神バァラル）
           levels: number[] | null
-          target: "opponentAll" | "ownAll" | "opponentNexusesAll" | "ownGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
+          target: "opponentAll" | "ownAll" | "opponentNexusesAll" | "ownGrandwalkers" | "opponentGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。opponentGrandwalkers=相手の創界神ネクサスすべて（BS46-X08・Q19529）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
           kinds?: ("spirit" | "ultimate")[] // 対象の種類（省くと ["spirit"]。target が opponentNexusesAll のときは無視。BS41-RV004-4 は ["spirit", "ultimate"]）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
           color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
@@ -325,10 +325,11 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "grandwalkerSkillCostMod" // 自分の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2。Q22876）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
+          kind: "grandwalkerSkillCostMod" // 自分または相手の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2 Q22876・BS46-X08 Lv4 Q19516〜19528）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
           levels: number[] | null
-          name: string // 対象の創界神ネクサスのカード名（完全一致。必須）
-          delta: number // 増減値（例: -1。必須）
+          side?: "own" | "opponent" // 省略時は "own"。"opponent" は相手の創界神ネクサスすべて（G45-22・BS46-X08）
+          name?: string // 対象の創界神ネクサスのカード名（完全一致。省略時はすべて）
+          delta: number // 増減値（例: -1, +3。必須）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし）
       }
     | {

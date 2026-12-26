@@ -1,5 +1,7 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { COLOR_LABELS } from "../../../../data/constants"
+import { refreshLevelAsOverrides } from "../state/continuous"
 import { placeNexusOnField } from "../nexusZone"
 import { canTakeBattleRole, setBattler } from "../battler"
 import { hasOwnNexusBounceProtection } from "../destroyGate"

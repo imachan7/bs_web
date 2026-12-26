@@ -42,14 +42,15 @@ export function takeCoresFromGrandwalker(
     actorPid: PlayerId,
     destInst: CardInstance | null,
     sourceName: string,
-    placeOpts?: { srcType?: CardType | undefined; srcExtraTypes?: CardType[] | undefined },
+    placeOpts?: { srcType?: CardType | undefined; srcExtraTypes?: CardType[] | undefined; destOwner?: PlayerId | undefined },
 ): number {
     const gwPlayer = state.players[gwOwner]
-    const takeable = grandwalkerTakeableCores(gwPlayer, gw, to)
+    const destOwner = placeOpts?.destOwner ?? actorPid
+    const normals = normalCoresOn(gwPlayer, gw)
+    const takeable = destOwner !== gwOwner && (to === "self" || to === "ownSpirit") ? normals : grandwalkerTakeableCores(gwPlayer, gw, to)
     const actual = Math.min(count, takeable)
     if (actual <= 0) return 0
-    const normals = normalCoresOn(gwPlayer, gw)
-    const movesSoul = to !== "void" && gwPlayer.soulCore?.zone === "instance" && gwPlayer.soulCore.instanceId === gw.instanceId && actual > normals
+    const movesSoul = to !== "void" && destOwner === gwOwner && gwPlayer.soulCore?.zone === "instance" && gwPlayer.soulCore.instanceId === gw.instanceId && actual > normals
     gw.cores -= actual
     switch (to) {
         case "void":
@@ -66,7 +67,7 @@ export function takeCoresFromGrandwalker(
         case "ownSpirit":
             if (destInst === null) throw new Error(`takeCoresFromGrandwalker: to="${to}" なのに置き先が無い`)
             if (movesSoul && gwOwner === actorPid) gwPlayer.soulCore = { zone: "instance", instanceId: destInst.instanceId }
-            placeCoresOnSpirit(state, destInst, actual, actorPid, {
+            placeCoresOnSpirit(state, destInst, actual, destOwner, {
                 from: "field",
                 srcType: placeOpts?.srcType,
                 srcExtraTypes: placeOpts?.srcExtraTypes,

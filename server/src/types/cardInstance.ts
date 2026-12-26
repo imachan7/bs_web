@@ -161,6 +161,7 @@ export interface CardInstance {
     lentChoiceFamily?: string // 貸与（lendSelfThisTurn 相当）の際にプレイヤーが選んだ系統。仮想発生源にのみ載り、kind:"familyGrant" の familyFromChoice が読む（音鳥クルーク）
     lentChoiceInstanceId?: string // 貸与（targetChoiceLendThisTurn）の際にプレイヤーが選んだ対象インスタンスID（陣営を問わない）。仮想発生源にのみ載り、kind:"vanillaAsGrant"/"spiritEffectsDisabledGrant" のtarget:"chosenInstance"が読む（BS12-081メロディアスハープ）
     lentPaidWithSoulCore?: true // 貸与したマジック等のコスト支払いに[ソウルコア]を使った印。仮想発生源にのみ載り、fieldEvent の誘発が paidWithSoulCore の引数として運ぶ（BS31-105-1）
+    lentFromAccel?: true // 【アクセル】の効果で置かれた仮想発生源の印（BS46-030 の効果発揮中の【アクセル】/マジック無効化が読む）
     levelAsEffectsOnly?: true // levelAsContinuous による置き換えが**効果の発揮判定にだけ効く**目印（kind:"levelAs" の effectsOnly）。
     // 立っていると shared/rules.ts の displayLevel（表示・他カードから見えるレベル）はこの置き換えを無視する。
     // BS03ウッド・ゴレム「相手のネクサスすべてのLv2効果は発揮されない」＝Lv1にするわけではない

@@ -100,6 +100,7 @@ registerCard(
         {
             id: "ZTEST1981-ETEMON-KOURIN-e1",
             kind: "kourin",
+            kourinKind: "normal",
             levels: null,
             soul: "trash",
             onto: "spirit",

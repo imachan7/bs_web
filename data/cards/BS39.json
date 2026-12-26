@@ -12168,6 +12168,7 @@
       {
         "id": "BS39-XX01-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -12302,6 +12303,7 @@
       {
         "id": "BS39-XX02-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

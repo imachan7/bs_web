@@ -323,25 +323,36 @@ export function destroyedCoresGoToTrash(state: GameState): boolean {
     return false
 }
 
-// 破壊されたスピリットの通常コアのうちボイドへ送る個数（kind: "destroyedCoresPartialToVoid"、BSC22-101 古龍の縄張り）。
-// アルティメットは対象外。発生源が複数あればそれぞれの count を合算する
-export function destroyedCoresPartialVoidCount(state: GameState, destroyedOwnerPid: PlayerId, inst: CardInstance): number {
-    if (getCard(inst.cardId).type !== "spirit") return 0
+// 破壊されたスピリット／アルティメットの通常コアのうちボイドへ送る個数（kind: "destroyedCoresPartialToVoid"、BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。
+// perSpirit＝個体ごとにボイドへ送る個数（BSC22-101）、perBatch＝同時破壊バッチ全体での上限（BS46-X05・Q7534・2体あれば合算 Q7535）
+export function destroyedCoresPartialVoidCount(
+    state: GameState,
+    destroyedOwnerPid: PlayerId,
+    inst: CardInstance,
+    byBpZero: boolean,
+): { perSpirit: number; perBatch: number } {
+    const cardType = getCard(inst.cardId).type
+    if (cardType !== "spirit" && cardType !== "ultimate") return { perSpirit: 0, perBatch: 0 }
     const pid = opponentOf(destroyedOwnerPid)
-    let total = 0
+    let perSpirit = 0
+    let perBatch = 0
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyedCoresPartialToVoid") continue
             if (effect.side !== "opponent") continue
+            if (cardType === "ultimate" && effect.includeUltimates !== true) continue
             if (!entryActive(state, pid, source, effect, level)) continue
             if (effect.turn === "own" && pid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && pid === state.turnPlayer) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.onlyByBpZeroDestroy === true && !byBpZero) continue
             noteCoverage(effect, "destroyedCoresPartialToVoid")
-            total += effect.count
+            if (effect.perBatch === true) perBatch += effect.count
+            else perSpirit += effect.count
         }
     }
-    return total
+    return { perSpirit, perBatch }
 }
 
 // summonCostHandDiscardPay：「スピリットカード**1枚**の召喚に」なので、手札破棄で支払った時点で貸与を使い切る（仮想発生源を1つ取り除く）。
@@ -1206,6 +1217,8 @@ export function resolveAction(
     millInterruptChecked?: true,
     // voidCoreEffectRepeat（BS42-XX02-2）の2回目の解決で true（さらに包まない）
     skipVoidCoreRepeat?: true,
+    // 指定カード名の創界神ネクサスの【神技】で発揮された効果（BS46-X10/030。引数・再開フレームで運ぶ）
+    fromGrandwalkerSkill?: string,
 ): void {
     // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
@@ -1360,6 +1373,7 @@ export function resolveAction(
         usedVia: activeUsedVia,
         paidWithSoulCore,
         soulCoreAtLeave,
+        ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         suppressOpponentBurst,
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
@@ -1390,6 +1404,10 @@ export function resolveAction(
                 opts?.notifySoulCoreTrashed ?? notifySoulCoreTrashed,
                 opts?.burstTrackId ?? (sameSource ? activeBurstTrackId : undefined),
                 opts?.chosenOrder,
+                undefined,
+                undefined,
+                undefined,
+                opts?.fromGrandwalkerSkill ?? (sameSource ? fromGrandwalkerSkill : undefined),
             )
         },
     }
@@ -1411,6 +1429,7 @@ export function resolveAction(
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
         ...(magicSlot !== undefined ? { magicSlot } : {}),
+        ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。

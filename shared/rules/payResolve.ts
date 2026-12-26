@@ -135,6 +135,7 @@ export const ACTIVATED_PAY_TYPES = [
     "grandwalkerCores",
     "placeGrandwalkerCores",
     "takeGrandwalkerCores",
+    "discardAndFireSummonAsSkill",
     "chooseActionMode",
     "returnLastUsedMagicToHand",
     "revealOpen",
@@ -186,6 +187,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && "lastTargetMatches" in a.cond) return true
                 return payActionSupportedForShared(a, hasCounted)
             })
         }
@@ -1117,7 +1119,7 @@ export function canPayResolveShared(
 ): boolean {
     switch (action.type) {
         case "grandwalkerCores":
-            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count)
+            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount)
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
             if (action.to === "ownSpirit" && !board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId))) return false
@@ -1288,6 +1290,7 @@ export function canPayResolveShared(
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && "lastTargetMatches" in a.cond) return true
                 return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
             })
         }
@@ -1533,6 +1536,8 @@ export function canPayResolveShared(
         case "endBattle":
             return board.battle !== null
         case "extraTurnAfterThis":
+            return true
+        case "discardAndFireSummonAsSkill":
             return true
         case "swapOpponentSteps":
             return true

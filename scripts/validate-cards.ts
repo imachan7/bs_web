@@ -2111,7 +2111,7 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     })
     const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
     if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
-    const printed = new Set([...effect.matchAll(/【神技:(\d+)】/g)].map((m) => Number(m[1])))
+    const printed = new Set([...effect.matchAll(/【神技:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
     for (const e of c.effects as GrandwalkerEffectDef[]) {
         const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
         if (e.ability === undefined) add(id, `${e.id} に ability が無い`)

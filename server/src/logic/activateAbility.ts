@@ -1,7 +1,7 @@
 // 起動能力（kind:"activated"）の発動：コスト支払い（選択式コストは持ち主に選ばせる。#1269）と効果解決の枠組み
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardData, CardInstance, GameState, PlayerId } from "../type"
+import type { CardData, CardInstance, GameState, GrandwalkerEffectDef, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
 import { cardHasColor, cardHasFamily, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
 import { effectiveBp, exhaustSpirit, notifyHandDiscardedByEffect, resolveAction } from "./EffectModules"
@@ -322,7 +322,8 @@ export function executeActivatedEffect(
         if (!tryOnstageSubstitute(state, pid, host, effect, markedAction, after)) {
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
             const action = after.length > 0 ? { type: "sequence" as const, actions: [markedAction, ...after] } : markedAction
-            resolveAction(state, pid, host, action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId)
+            const skillUsedVia = (effect as GrandwalkerEffectDef).ability === "skill" ? "grandwalkerSkill" : undefined
+            resolveAction(state, pid, host, action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, skillUsedVia)
         }
     } finally {
         if (prevFlash) state.flashEffect = true

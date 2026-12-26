@@ -1,17 +1,33 @@
 // 【神技】の支払い（創界神ネクサスのコアをボイドに置く）と、発揮し終えたことの通知、および他カードからの【神技】発揮（useGrandwalkerSkill）
+import { COLOR_LABELS } from "../../../../data/constants"
 import { canPayGrandwalkerSkill, grandwalkerSkillCost, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
-import type { CardData, CardInstance, Color, CardType, EffectAction, GameState, GrandwalkerEffectDef, PlayerId } from "../../type"
+import type { CardData, CardInstance, Color, CardType, EffectAction, EffectDef, GameState, GrandwalkerEffectDef, PlayerId } from "../../type"
 import { executeActivatedEffect } from "../activateAbility"
 import { canPayResolve } from "../actions/pay"
-import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
+import { matchesPick } from "../actions/revealAction"
+import { resolveAction } from "../EffectModules"
+import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { isOncePerBattleUsed } from "../oncePerTurn"
-import { requestChoice } from "../targeting"
+import { refreshLevelAsOverrides } from "../state/continuous"
+import { requestCardChoice, requestChoice } from "../targeting"
+import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 
 type ActivatedSkill = Extract<CardData["effects"][number], { kind: "activated" }>
+
+// exactPrintedCount=true の支払いを含む【神技】（BS46-X09【神技：3/5】）は、実際にコアを置かないと
+// どちらの数値かが決まらないため、BS44-CP01 の「置いたものとして発揮する」では発揮できない（Q22913）
+function hasExactPrintedGrandwalkerCores(action: EffectAction): boolean {
+    if (action.type === "grandwalkerCores") return action.exactPrintedCount === true
+    if (action.type === "pay") return hasExactPrintedGrandwalkerCores(action.cost) || hasExactPrintedGrandwalkerCores(action.then)
+    if (action.type === "sequence") return action.actions.some(hasExactPrintedGrandwalkerCores)
+    if (action.type === "chooseActionMode") return action.modes.some((m) => m.actions.some(hasExactPrintedGrandwalkerCores))
+    return false
+}
 
 // 【神技】の action から grandwalkerCores の支払いだけを外し、後半（then）の成立判定に渡せる形にする
 function skillBodyWithoutCoreCost(action: EffectAction): EffectAction {
@@ -54,6 +70,7 @@ export function usableGrandwalkerSkills(
         }
         if (e.oncePerBattle && isOncePerBattleUsed(state, gw, e.id)) continue
         if (e.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) continue
+        if (hasExactPrintedGrandwalkerCores(e.action)) continue
         if (!canResolve(state, pid, afterGw, skillBodyWithoutCoreCost(e.action), gwColors, "nexus")) continue
         out.push(e)
     }
@@ -62,12 +79,12 @@ export function usableGrandwalkerSkills(
 
 const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action) => {
     const { state, owner, self, sourceName } = ctx
-    if (self === null || !canPayGrandwalkerSkill(state, owner, self, action.count)) {
+    if (self === null || !canPayGrandwalkerSkill(state, owner, self, action.count, action.discount, action.exactPrintedCount)) {
         log(state, `${sourceName}：ボイドに置くコアが足りなかった。`)
         state.effectFizzled = true
         return
     }
-    const cost = grandwalkerSkillCost(state, owner, self, action.count)
+    const cost = grandwalkerSkillCost(state, owner, self, action.count, undefined, action.discount)
     self.cores -= cost
     log(state, `${state.players[owner].name}は${getCard(self.cardId).name}の【神技】で、コア${cost}個をボイドに置いた。`)
 }
@@ -153,10 +170,275 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
     executeActivatedEffect(state, owner, gw, gw, chosen, { grandwalkerCoresTreatedAsPaid: true })
 }
 
+// BS46-X10 創界神ヘラ【神技：4】：手札から対象カードを任意で破棄し（Q22915）、そのカードの
+// 『このスピリットの召喚時』効果1つをこのネクサスの無色の【神技】として強制発揮する（Q22916〜Q22921・Q27879）。
+// 破棄誘発（BS46-026 等の自己召喚）はこの召喚時効果の解決後に走る（Q22920）
+const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsSkill"> = (ctx, action) => {
+    const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx
+    const player = state.players[owner]
+    let discardedCardId = action.discardedCardId
+
+    if (discardedCardId === undefined) {
+        const indices = player.hand
+            .map((id, idx) => (matchesPick(id, action.pick, undefined, self?.cardId, state, owner, undefined, "hand") ? idx : -1))
+            .filter((idx) => idx >= 0)
+        if (indices.length === 0) {
+            log(state, `${sourceName}：手札に破棄できるカードがなかった。`)
+            return
+        }
+        let pickIdx: number
+        if (chosenCardIndex !== undefined && indices.includes(chosenCardIndex)) {
+            pickIdx = chosenCardIndex
+        } else if (state.interactiveTargets) {
+            requestCardChoice(
+                state,
+                owner,
+                `${sourceName}：破棄する手札のカードを選んでください`,
+                "hand",
+                indices,
+                true,
+                action,
+                self,
+                true,
+            )
+            return
+        } else {
+            pickIdx = indices[0]!
+        }
+        discardedCardId = player.hand.splice(pickIdx, 1)[0]!
+        player.trashCards.push(discardedCardId)
+        log(state, `${player.name}は${sourceName}の効果で手札の${getCard(discardedCardId).name}を破棄した。`)
+    }
+
+    const discardedCard = getCard(discardedCardId)
+    const summonEffects = discardedCard.effects.filter(
+        (e): e is Extract<EffectDef, { kind: "triggered" }> => e.kind === "triggered" && e.trigger === "onSummon",
+    )
+    const notifyAfterDiscard = (): void => {
+        tryFreeSummonOnHandDiscard(state, owner, discardedCardId!, "nexus", owner)
+        notifyCardsPutToTrashByEffect(state, owner, [{ cardId: discardedCardId!, from: "hand" }])
+    }
+
+    if (summonEffects.length === 0) {
+        log(state, `${sourceName}：${discardedCard.name}に『このスピリットの召喚時』効果はなかった。`)
+        notifyAfterDiscard()
+        return
+    }
+
+    const labelOf = (e: Extract<EffectDef, { kind: "triggered" }>, i: number): string => {
+        const lvText = e.levels === null ? "" : `Lv${e.levels.join("・")}`
+        return `${discardedCard.name} ${lvText}『召喚時』#${i + 1}`
+    }
+
+    let chosen: Extract<EffectDef, { kind: "triggered" }> | undefined
+    if (summonEffects.length === 1) {
+        chosen = summonEffects[0]
+    } else if (chosenOption !== undefined) {
+        chosen = summonEffects.find((e, i) => labelOf(e, i) === chosenOption || e.id === chosenOption)
+    } else if (state.interactiveTargets) {
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：${discardedCard.name}のどの『このスピリットの召喚時』効果を発揮しますか？`,
+            [],
+            false,
+            { ...action, discardedCardId },
+            self,
+            "option",
+            summonEffects.map(labelOf),
+        )
+        return
+    } else {
+        chosen = summonEffects[0]
+    }
+
+    if (chosen === undefined) {
+        notifyAfterDiscard()
+        return
+    }
+
+    const gwName = self !== null ? getCard(self.cardId).name : sourceName
+    log(state, `${player.name}は${gwName}の無色の【神技】として${discardedCard.name}の『このスピリットの召喚時』効果を発揮した。`)
+    // self=null で解決するため「このスピリット」対象の部分は対象なし（Q22918）、続く「さらに」等は対象があれば解決。
+    // sourceColors=[]（無色）・sourceType="nexus"・usedVia="grandwalkerSkill"・fromGrandwalkerSkill=gwName。
+    // fireSummonTrigger を通さないため、召喚時効果封じを貫通し（Q22916）、相手の召喚時バーストも開かない（Q22917）。
+    resolveAction(
+        state,
+        owner,
+        null,
+        chosen.action,
+        undefined,
+        [],
+        "nexus",
+        undefined,
+        undefined,
+        self?.cardId,
+        undefined,
+        undefined,
+        self?.instanceId,
+        "grandwalkerSkill",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        gwName,
+    )
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [
+            {
+                kind: "action",
+                selfInstanceId: self?.instanceId ?? null,
+                actorPid: owner,
+                sourceType: "nexus",
+                ...(self !== null ? { sourceCardId: self.cardId, sourceInstanceId: self.instanceId } : {}),
+                usedVia: "grandwalkerSkill",
+                action: { type: "finishHandDiscardNotifyInternal", cardId: discardedCardId, sourceType: "nexus" },
+            },
+        ])
+    } else if (!state.winner) {
+        notifyAfterDiscard()
+    }
+}
+
+const finishHandDiscardNotifyInternalHandler: ActionHandler<"finishHandDiscardNotifyInternal"> = (ctx, action) => {
+    const { state, owner } = ctx
+    tryFreeSummonOnHandDiscard(state, owner, action.cardId, action.sourceType ?? "nexus", owner)
+    notifyCardsPutToTrashByEffect(state, owner, [{ cardId: action.cardId, from: "hand" }])
+}
+
+// BS46-030 呪巨兵デスアルゴス：効果発揮中の指定色（白）の【アクセル】/マジックの効果1つを無効にする。
+// 期間つき記録（timedEffects）・仮想発生源（turn/battle/gameVirtualInstances）・endStepLocks の3系統を束ねて1件選び解除する
+const negateActiveMagicOrAccelHandler: ActionHandler<"negateActiveMagicOrAccel"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, chosenOption } = ctx
+    type ActiveEntry = {
+        key: string
+        pid: "p1" | "p2"
+        baseLabel: string
+        remove: () => void
+    }
+    const entries: ActiveEntry[] = []
+
+    // 1. timedEffects（sourceType==="magic" または fromAccel===true で指定色を含む記録を発生源単位で束ねる）
+    const timedGroups = new Map<string, { pid: "p1" | "p2"; cardId: string | undefined; isAccel: boolean; indices: number[] }>()
+    state.timedEffects.forEach((r, idx) => {
+        if (r.sourceType !== "magic" && r.fromAccel !== true) return
+        const colors = r.sourceColors ?? (r.sourceCardId !== undefined ? getCard(r.sourceCardId).colors : [])
+        if (!colors.includes(action.color)) return
+        const key = `timed:${r.ownerPid}:${r.sourceCardId ?? "?"}:${r.fromAccel === true ? "accel" : "magic"}:${r.until}`
+        const g = timedGroups.get(key)
+        if (g) g.indices.push(idx)
+        else timedGroups.set(key, { pid: r.ownerPid, cardId: r.sourceCardId, isAccel: r.fromAccel === true, indices: [idx] })
+    })
+    for (const [key, g] of timedGroups) {
+        const name = g.cardId !== undefined ? getCard(g.cardId).name : g.isAccel ? "【アクセル】" : "マジック"
+        const kindLabel = g.isAccel ? "【アクセル】" : "マジック"
+        entries.push({
+            key,
+            pid: g.pid,
+            baseLabel: `${state.players[g.pid].name}の${name}（${kindLabel}）`,
+            remove: () => {
+                const drop = new Set(g.indices)
+                state.timedEffects = state.timedEffects.filter((_, i) => !drop.has(i))
+            },
+        })
+    }
+
+    // 2. 仮想発生源（lendSelfThisTurn / Battle / Game）
+    for (const pid of ["p1", "p2"] as const) {
+        const p = state.players[pid]
+        const lists: { scope: "turn" | "battle" | "game"; arr: CardInstance[] }[] = [
+            { scope: "turn", arr: p.turnVirtualInstances },
+            { scope: "battle", arr: p.battleVirtualInstances },
+            { scope: "game", arr: p.gameVirtualInstances },
+        ]
+        for (const { scope, arr } of lists) {
+            for (const v of arr) {
+                const c = getCard(v.cardId)
+                if (c.type !== "magic" && v.lentFromAccel !== true) continue
+                if (!c.colors.includes(action.color)) continue
+                const kindLabel = v.lentFromAccel === true ? "【アクセル】" : "マジック"
+                entries.push({
+                    key: `virtual:${pid}:${scope}:${v.instanceId}`,
+                    pid,
+                    baseLabel: `${p.name}の${c.name}（${kindLabel}）`,
+                    remove: () => {
+                        if (scope === "turn") p.turnVirtualInstances = p.turnVirtualInstances.filter((x) => x.instanceId !== v.instanceId)
+                        else if (scope === "battle") p.battleVirtualInstances = p.battleVirtualInstances.filter((x) => x.instanceId !== v.instanceId)
+                        else p.gameVirtualInstances = p.gameVirtualInstances.filter((x) => x.instanceId !== v.instanceId)
+                    },
+                })
+            }
+        }
+    }
+
+    // 3. endStepLocks（ルナティックシール等の白マジック封印）
+    state.endStepLocks.forEach((l, idx) => {
+        const c = getCard(l.cardId)
+        if (c.type !== "magic") return
+        if (!c.colors.includes(action.color)) return
+        entries.push({
+            key: `lock:${l.pid}:${l.cardId}:${idx}`,
+            pid: l.pid,
+            baseLabel: `${state.players[l.pid].name}の${c.name}（マジック）`,
+            remove: () => {
+                state.endStepLocks = state.endStepLocks.filter((_, i) => i !== idx)
+            },
+        })
+    })
+
+    if (entries.length === 0) {
+        log(state, `${sourceName}：無効にできる効果発揮中の${COLOR_LABELS[action.color]}の【アクセル】/マジックの効果がなかった。`)
+        return
+    }
+
+    const counts = new Map<string, number>()
+    const labeled = entries.map((e) => {
+        const n = (counts.get(e.baseLabel) ?? 0) + 1
+        counts.set(e.baseLabel, n)
+        return { ...e, label: n === 1 ? e.baseLabel : `${e.baseLabel} #${n}` }
+    })
+
+    let chosen: (typeof labeled)[number] | undefined
+    if (labeled.length === 1) {
+        chosen = labeled[0]
+    } else if (chosenOption !== undefined) {
+        chosen = labeled.find((e) => e.label === chosenOption)
+    } else if (state.interactiveTargets) {
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：無効にする効果発揮中の${COLOR_LABELS[action.color]}の【アクセル】/マジックの効果を選んでください`,
+            [],
+            false,
+            action,
+            self,
+            "option",
+            labeled.map((e) => e.label),
+        )
+        return
+    } else {
+        chosen = labeled.find((e) => e.pid === opp) ?? labeled[0]
+    }
+
+    if (chosen === undefined) return
+    chosen.remove()
+    refreshLevelAsOverrides(state)
+    log(state, `${sourceName}：${state.players[owner].name}は効果発揮中の${chosen.label}の効果を無効にした。`)
+}
+
 const handlers = {
     grandwalkerCores: grandwalkerCoresHandler,
     grandwalkerSkillActivated: grandwalkerSkillActivatedHandler,
     useGrandwalkerSkill: useGrandwalkerSkillHandler,
+    discardAndFireSummonAsSkill: discardAndFireSummonAsSkillHandler,
+    finishHandDiscardNotifyInternal: finishHandDiscardNotifyInternalHandler,
+    negateActiveMagicOrAccel: negateActiveMagicOrAccelHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

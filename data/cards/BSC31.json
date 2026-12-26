@@ -4646,6 +4646,7 @@
     "effects": [
       {
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -6005,6 +6006,7 @@
       {
         "id": "BSC31-CP04-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

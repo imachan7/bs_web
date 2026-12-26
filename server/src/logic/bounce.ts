@@ -14,6 +14,7 @@ import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from ".
 import { currentLevel, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
+import { mergeCollectedByKey } from "./derivedSettle"
 import { fireTrigger } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { recordLeftCost } from "./record"
@@ -217,7 +218,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     // バーストは判定しない（skipBurst）。「手札に戻った後」のバーストは今のプールに無い。足すときは、移した後（moveReturned）で判定する
     const items: CollectedTrigger[] = []
     const handItemKeys = new Set<string>()
-    const returnLeaveKeys = new Set<string>()
+    const returnLeaveItems = new Map<string, CollectedTrigger>()
     for (const m of fresh) {
         const w = m.inst.waiting
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
@@ -227,21 +228,25 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
             ? returnByOpponentHandItems(state, m.pid, m.inst, event).filter((i) => !handItemKeys.has(i.groupOnce ?? i.key) && (handItemKeys.add(i.groupOnce ?? i.key), true))
             : undefined
         if (w.to !== "burst" && w.to !== "tegamoto") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, handItems, undefined, true, items)
-        // 「相手によって／相手の効果でフィールドを離れるとき」（fieldEvent.alsoOnReturnByOpponent。BS41-074-1・BS41-RV003-3）を戻りの誘発と同じ列に並べる
-        if (w.byOpponent === true && w.to !== "burst" && w.to !== "tegamoto" && getCard(m.inst.cardId).type === "spirit") {
+        // 「相手によって／相手の効果でフィールドを離れるとき」（fieldEvent.alsoOnReturnByOpponent。BS41-074-1・BS41-RV003-3・BS46-X08 Q19515）を戻りの誘発と同じ列に並べる
+        const cardType = getCard(m.inst.cardId).type
+        if (w.byOpponent === true && w.to !== "burst" && (cardType === "spirit" || cardType === "ultimate")) {
             const leaveItems: CollectedTrigger[] = []
             fireFieldEventTriggers(state, m.pid, "ownSpiritDestroyed", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, {
                 byOpponentEffect: true,
                 returnedByOpponent: true,
                 returnEvent: event,
+                eventTargetIds: [m.inst.instanceId],
                 families: grantedFamilies(state, m.pid, m.inst),
                 costs: instAllCosts(m.inst),
             }, [m.inst], undefined, undefined, true, leaveItems)
             for (const item of leaveItems) {
-                const gk = item.frame.kind === "action" ? item.frame.groupOnce : undefined
-                if (gk !== undefined) {
-                    if (returnLeaveKeys.has(gk)) continue
-                    returnLeaveKeys.add(gk)
+                if (item.mergeKey === undefined) {
+                    const gk = item.frame.kind === "action" ? item.frame.groupOnce : undefined
+                    if (gk !== undefined) {
+                        if (returnLeaveItems.has(gk)) continue
+                        returnLeaveItems.set(gk, item)
+                    }
                 }
                 items.push(item)
             }
@@ -263,6 +268,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     for (const pid of magicReturnSides) {
         fireFieldEventTriggers(state, pid, "opponentSpiritReturnedByOwnMagic", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, items)
     }
+    mergeCollectedByKey(state, items)
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,
         resolve: (i) => i.run(),
