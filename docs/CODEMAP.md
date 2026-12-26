@@ -622,6 +622,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tegamotoUsageOptions`（fn）：手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
 - `trashAccelOptions`（fn）：トラッシュから直接使える【アクセル】（alsoFromTrash:true。BS42-XX01-1）の選択肢一覧。
 - `hasUsableTrashAccel`（fn）
+- `trashKourinOptions`（fn）：トラッシュから直接《煌臨》できるカード（from に "trash" を持つ。SD45-CP01）の選択肢一覧
+- `hasUsableTrashKourin`（fn）
 
 ## shared/rules/imajin.ts
 
@@ -701,7 +703,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kourinSoulByHandDiscardEffect`（fn）：BS43-002：この個体へ重ねるとき、手札を破棄して[ソウルコア]をトラッシュに置いたものと
 - `kourinCheckCard`（fn）：その回の重ね方で、このカードを重ねられるか。cardId は重ねるカード、
 - `canMoveKourinSoulFromField`（fn）：場のスピリット／アルティメット上の[ソウルコア]を《煌臨》の支払い（trash/life）で取り除けるか。
-- `kourinCheck`（fn）：手札（from:"tegamoto" 時は手元）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
+- `kourinCheck`（fn）：手札（from:"tegamoto" 時は手元、from:"trash" 時はトラッシュ）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
 - `godKourinSourceGrandwalkers`（fn）：《神煌臨》（G46-20）：コア1個を取れる自分の創界神ネクサス一覧
 - `godKourinDestSpirits`（fn）：《神煌臨》（G46-20）：創界神ネクサスのコア1個を置けるスピリット一覧。
 - `canGodKourinPay`（fn）
@@ -3172,6 +3174,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonZoneCards`（fn）
 - `SUMMON_ZONE_LABEL`（const）
 - `resolveTrashSummonNameTrigger`（fn）
+- `hasTrashKourinReturnTrigger`（fn）：《煌臨》したときに戻るトラッシュのカード（kind:"trashReturnOnNameSummoned"、on に "kourin" を含む）があるか
+- `returnTrashOnNameSummoned`（fn）：トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。既定はすべて強制で戻り、optional:true は1枚ずつ確認する（Q20…
 - `startSummonBatch`（fn）：効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 - `deployWithSummonBatch`（fn）：まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
 - `fireOracleOnSummon`（fn）：召喚の誘発を起こさない召喚（noSummonEffects・tensho:"asIfDone"）でも、《神託》は召喚時効果ではないので発揮する
@@ -4472,6 +4476,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onTrashAccelClick`（fn）：トラッシュから直接使う【アクセル】（BS42-XX01-1）。手札の onHandAbilityClick と同じ支払いUIへ入る
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
 - `chooseBraveSummon`（fn）：ブレイヴの召喚方法を選んだ。"single"＝スピリット状態で単体召喚（通常の召喚フロー）、それ以外は合体先の instanceId＝ダイレクトブレイヴ
+- `onTrashKourinClick`（fn）：トラッシュから直接《煌臨》する（SD45-CP01）。手札／手元と同じ対象選択へ入る
 - `executeHandUsageOption`（fn）：共有の handUsageOptions / tegamotoUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
 - `proceedHandSummon`（fn）：召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）
 - `onHandClick`（fn）

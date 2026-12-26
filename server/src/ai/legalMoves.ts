@@ -820,12 +820,17 @@ function awakenMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
-// 《煌臨》の候補を列挙する（手札＋手元）。維持コアが足りなくなって自滅する相手は選ばない
+// 《煌臨》の候補を列挙する（手札＋手元＋トラッシュ）。維持コアが足りなくなって自滅する相手は選ばない
 function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    for (const from of ["hand", "tegamoto"] as const) {
+    for (const from of ["hand", "tegamoto", "trash"] as const) {
         const seen = new Set<string>()
-        const zone = from === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
+        const zone =
+            from === "tegamoto"
+                ? state.players[pid].tegamoto
+                : from === "trash"
+                  ? state.players[pid].trashCards
+                  : state.players[pid].hand
         for (let handIndex = 0; handIndex < zone.length; handIndex++) {
             const cardId = zone[handIndex]!
             if (seen.has(cardId)) continue
@@ -836,7 +841,12 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
             for (const cand of checked.candidates) {
                 if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
                 moves.push({
-                    action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId, ...(from === "tegamoto" ? { fromTegamoto: true as const } : {}) },
+                    action:
+                        from === "trash"
+                            ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTrash: true }
+                            : from === "tegamoto"
+                              ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTegamoto: true }
+                              : { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
                     reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
                 })
             }

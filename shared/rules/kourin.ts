@@ -15,7 +15,7 @@ import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
-import { handCardBanned, tegamotoCardsBanned, timedPlayerRules, zoneSpiritEffectsDisabled } from "./constraints"
+import { handCardBanned, tegamotoCardsBanned, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
 import { coreIntakeRefused } from "./coreIntake"
 import { grandwalkerTakeableCores } from "./grandwalker"
 import { coreRemovalAllowed } from "./coreGate"
@@ -388,7 +388,9 @@ export function kourinCheckCard(
         }
     }
     const cardData = card(cardId)
-    const effect = zoneSpiritEffectsDisabled(board, cardId)
+    const effectsDisabled =
+        mode.from === "trash" ? trashCardEffectsDisabled(board, cardId, pid) : zoneSpiritEffectsDisabled(board, cardId)
+    const effect = effectsDisabled
         ? undefined
         : cardData.effects.find((e): e is KourinEffect => e.kind === "kourin")
     if (!effect) return "このカードは《煌臨》を持ちません"
@@ -396,8 +398,14 @@ export function kourinCheckCard(
     // いつ。効果で《煌臨》するときは、カードに書かれたステップとフラッシュの
     // タイミングを見ない（条件と[ソウルコア]は見る。Q6566・Q6902・Q12121）
     if (mode.timing === "asPrinted" || mode.timing === "stepStart") {
-        if (mode.from === "tegamoto" && effect.alsoFromTegamoto !== true) {
+        if (mode.from === "hand" && !effect.from.includes("hand")) {
+            return "このカードは手札から煌臨できません"
+        }
+        if (mode.from === "tegamoto" && !effect.from.includes("tegamoto")) {
             return "このカードは手元から煌臨できません"
+        }
+        if (mode.from === "trash" && !effect.from.includes("trash")) {
+            return "このカードはトラッシュから煌臨できません"
         }
         // ステップ開始時（BS43-010）はフラッシュ・メインでは重ねられず、通常の《煌臨》は
         // ステップ開始時の誘発では重ねられない。入口が違えば候補にしない（#2007 u08）
@@ -414,7 +422,7 @@ export function kourinCheckCard(
         ) {
             return "このターンでは煌臨できません"
         }
-        if (mode.timing === "asPrinted" && (mode.from === "hand" || mode.from === "tegamoto")) {
+        if (mode.timing === "asPrinted" && (mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash")) {
             if (effect.window.timing === "main") {
                 const mainErr = checkMainTimingError(board, pid)
                 if (mainErr) return mainErr
@@ -423,7 +431,7 @@ export function kourinCheckCard(
                 // バトル中でなければフラッシュタイミングの優先権は要らない（handActivated の flash と同じ扱い）
                 const ownMain = effect.window.phase === "any" && !board.battle && board.phase === "main" && board.turnPlayer === pid
                 if (!ownMain) {
-                    const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true, cardId)
+                    const flashErr = checkHandFlashTimingError(board, pid, cardData.type, mode.from === "hand", cardId)
                     if (flashErr) return flashErr
                 }
             }
@@ -507,17 +515,24 @@ export function canMoveKourinSoulFromField(board: Board, pid: PlayerId, moveTo: 
     )
 }
 
-// 手札（from:"tegamoto" 時は手元）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
-// 画面・AI・サーバーの手札／手元入口が使う
+// 手札（from:"tegamoto" 時は手元、from:"trash" 時はトラッシュ）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
+// 画面・AI・サーバーの手札／手元／トラッシュ入口が使う
 export function kourinCheck(
     board: Board,
     pid: PlayerId,
     handIndex: number,
     targetInstanceId?: string,
-    from: "hand" | "tegamoto" = "hand",
+    from: "hand" | "tegamoto" | "trash" = "hand",
 ): KourinCheckOk | string {
-    const cardId = from === "tegamoto" ? board.players[pid].tegamoto[handIndex] : board.players[pid].hand?.[handIndex]
-    if (cardId === undefined) return from === "tegamoto" ? "手元にカードがありません" : "手札にカードがありません"
+    const cardId =
+        from === "tegamoto"
+            ? board.players[pid].tegamoto[handIndex]
+            : from === "trash"
+              ? board.players[pid].trashCards[handIndex]
+              : board.players[pid].hand?.[handIndex]
+    if (cardId === undefined) {
+        return from === "tegamoto" ? "手元にカードがありません" : from === "trash" ? "トラッシュにカードがありません" : "手札にカードがありません"
+    }
     return kourinCheckCard(board, pid, cardId, {
         from,
         soul: "asPrinted",

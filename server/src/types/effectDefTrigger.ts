@@ -888,8 +888,9 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚されたとき、条件（nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
+          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚された／《煌臨》したとき、条件（nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
           levels: null
+          on: ("summoned" | "kourin")[] // どの出来事で戻るか（必須。召喚のみ ["summoned"]、召喚と《煌臨》の両方 ["summoned", "kourin"]）
           nameIncludes?: string
           family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
           team?: string // あれば召喚されたカードのチームで見る（F31-3・BSC31-017-1）
@@ -905,6 +906,7 @@ export type EffectDefTrigger =
           id: string
           kind: "trashReturnOnNameSummoned"
           levels: null
+          on: ("summoned" | "kourin")[]
           nameIncludes?: string
           family?: FamilyFilter
           team?: string

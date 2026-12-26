@@ -254,7 +254,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             if (action.from === "deck" || action.from === "revealed") return false
             if (action.side === "opponent") return false
             if (action.fromEvent || action.lastMovedOnly || action.onlyEventCard || action.onlyCardIds !== undefined || action.hitCardOnly) return false
-            if ("picks" in action && action.picks !== undefined) return false
+            if ("picks" in action && action.picks !== undefined) return action.picksOptional === true && action.dest === "summon" && !action.picks.some(pickUnsupported)
             return !pickUnsupported(action.pick)
         }
         case "moveSoulCore":
@@ -588,6 +588,10 @@ export function moveCardsPayableShared(
         return need >= 1 && deckCountOf(board.players[zonePid]) >= need
     }
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, zonePid))
+    if ("picks" in action && action.picks !== undefined && action.picksOptional === true && action.dest === "summon") {
+        const { picks, picksOptional: _po, ...rest } = action
+        return picks.some((p) => moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).length >= 1 || (action.alsoFrom !== undefined && moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom }, undefined, self?.cardId, ctx).length >= 1))
+    }
     const primaryCands =
         action.from === "fieldMagic"
             ? []

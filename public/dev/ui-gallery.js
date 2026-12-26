@@ -7384,6 +7384,41 @@ const SCENES = [
       c.notes.push("見えない段：粒=0個 / 縁の光(vfx-coreflow-rim)=ON OK")
     },
   },
+  // トラッシュからの《煌臨》（SD45-CP01 ホウオウモン）。トラッシュを開いて「煌臨」を押し、場のスピリットを選んで完了する
+  {
+    id: "trashKourin",
+    name: "54a SD45-CP01 トラッシュから《煌臨》して重ねる",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        soulCore: "reserve",
+        hand: [GRIP, FILL[0]],
+        trashCards: ["SD45-CP01", "BS01-002"],
+        field: {
+          spirits: [
+            { cardId: "SD45-005", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content [data-trash-kourin]")
+      await clickSel(c.A, "#trash-content [data-trash-kourin]", 350)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD45-005"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD45-005"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD45-CP01"] [data-kourin-origins]')
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

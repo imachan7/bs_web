@@ -40,6 +40,7 @@
       {
         "id": "BS46-074-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -166,6 +167,7 @@
       {
         "id": "BS46-078-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -1253,6 +1255,7 @@
       {
         "id": "BS46-X03-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",

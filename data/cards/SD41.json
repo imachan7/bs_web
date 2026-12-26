@@ -491,6 +491,7 @@
       {
         "id": "SD41-007-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -847,6 +848,7 @@
       {
         "id": "SD41-X01-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",

@@ -38,5 +38,13 @@ export function checkKourinText(c: CardData, add: (cardId: string, message: stri
             add(c.cardId, `${e.id}：効果文は通常の《煌臨》だが kourinKind が "normal" ではない`)
         }
         if (Object.keys(e.filter).length === 0) add(c.cardId, `${e.id}：《煌臨》の条件（${condition}）が filter に書かれていない`)
+        const wantFrom: ("hand" | "tegamoto" | "trash")[] = ["hand"]
+        if (/手元からでも《神?煌臨》/.test(c.effect)) wantFrom.push("tegamoto")
+        if (/トラッシュからでも《神?煌臨》/.test(c.effect)) wantFrom.push("trash")
+        const haveFrom = [...e.from].sort().join(",")
+        const wantFromSorted = [...wantFrom].sort().join(",")
+        if (haveFrom !== wantFromSorted) {
+            add(c.cardId, `${e.id}：《煌臨》の from が効果文と違う（効果文 [${wantFrom.join(", ")}]・データ [${e.from.join(", ")}]）`)
+        }
     })
 }
