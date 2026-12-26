@@ -1,5 +1,5 @@
 // 【神技】の支払い（創界神ネクサスのコアをボイドに置く）と、発揮し終えたことの通知、および他カードからの【神技】発揮（useGrandwalkerSkill）
-import { canPayGrandwalkerSkill, grandwalkerSkillCost, printedSkillCount } from "../../../../shared/rules/grandwalker"
+import { canPayGrandwalkerSkill, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
@@ -8,7 +8,7 @@ import { executeActivatedEffect } from "../activateAbility"
 import { canPayResolve } from "../actions/pay"
 import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { isOncePerBattleUsed } from "../oncePerTurn"
+import { claimOnce, isOncePerBattleUsed } from "../oncePerTurn"
 import { requestChoice } from "../targeting"
 
 type ActivatedSkill = Extract<CardData["effects"][number], { kind: "activated" }>
@@ -68,7 +68,11 @@ const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action)
         return
     }
     const cost = grandwalkerSkillCost(state, owner, self, action.count)
+    const onceSets = grandwalkerSkillCostSetOnceMatches(state, owner, self, action.count)
     self.cores -= cost
+    for (const m of onceSets) {
+        claimOnce(state, owner, m.src, { id: m.effectId }, "triggeredUsedTurn")
+    }
     log(state, `${state.players[owner].name}は${getCard(self.cardId).name}の【神技】で、コア${cost}個をボイドに置いた。`)
 }
 

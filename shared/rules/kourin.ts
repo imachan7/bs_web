@@ -16,6 +16,7 @@ import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
 import { handCardBanned, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { coreRemovalAllowed } from "./coreGate"
 import { handIgnoresBan } from "./handImmunity"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
@@ -430,7 +431,11 @@ export function kourinCheckCard(
     // [ソウルコア]の扱い（§4.1 の表。judgeKourinSoul が単一の判定）。
     // soulWhen に一致する重ね先があるときは、通常どおりトラッシュへ置けなくても soulWhen.soul（keep）で重ねられる（SD41-007-2）
     const place = kourinSoulPlace(board.players[pid].soulCore)
-    const baseSoul = judgeKourinSoul(place, kourinSoulTreatment(effect.soul, mode))
+    const baseSoulRaw = judgeKourinSoul(place, kourinSoulTreatment(effect.soul, mode))
+    const baseSoul =
+        baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseSoulRaw.moveTo)
+            ? { ok: false as const, moveTo: null }
+            : baseSoulRaw
     const canKeepOn = (s: CardInstance): boolean =>
         mode.soul === "asPrinted" &&
         effect.soulWhen !== undefined &&
@@ -464,6 +469,26 @@ export function kourinCheckCard(
     const targetInst = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : undefined
     const soulMoveTo = baseSoul.ok ? baseSoul.moveTo : (targetInst && canKeepOn(targetInst) ? null : baseSoul.moveTo)
     return { effect, candidates, soulMoveTo }
+}
+
+// 場のスピリット／アルティメット上の[ソウルコア]を《煌臨》の支払い（trash/life）で取り除けるか。
+// リザーブからの移動や、keep/treatAsPlaced（動かさない）は対象外
+export function canMoveKourinSoulFromField(board: Board, pid: PlayerId, moveTo: "trash" | "life" | "removed" | null): boolean {
+    if (moveTo === null) return true
+    const soul = board.players[pid].soulCore
+    if (soul?.zone !== "instance") return true
+    const fromInst = battlers(board.players[pid]).find((s) => s.instanceId === soul.instanceId)
+    if (fromInst === undefined) return true
+    return (
+        coreRemovalAllowed(board, {
+            ownerPid: pid,
+            target: fromInst,
+            amount: 1,
+            cause: "cost",
+            actorPid: pid,
+            soulMode: "soulOnly",
+        }) >= 1
+    )
 }
 
 // 手札（from:"tegamoto" 時は手元）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。

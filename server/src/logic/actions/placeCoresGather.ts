@@ -10,6 +10,7 @@ import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget } from "../../../../shared/rules"
+import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
@@ -44,8 +45,19 @@ function sourcesOf(ctx: ActionCtx, action: WidePlaceCores): Src[] {
     const addInst = (inst: CardInstance, label: string): void => {
         if (inst === destSelf || out.some((s) => s.key === inst.instanceId)) return
         if (srcFilter !== undefined && srcFilter !== SELF_REQUIRED && !matchesTarget(state, owner, inst, srcFilter, self?.instanceId)) return
-        const cap = normalCoresOn(player, inst)
-        if (cap > 0) out.push({ key: inst.instanceId, label, cap, inst, spare: battlers(player).includes(inst) ? Math.max(0, inst.cores - minLevelCores(getCard(inst.cardId))) : cap })
+        const isBattler = battlers(player).includes(inst)
+        const cap = isBattler
+            ? coreRemovalAllowed(state, {
+                  ownerPid: owner,
+                  target: inst,
+                  amount: inst.cores,
+                  cause: "effect",
+                  actorPid: owner,
+                  sourceType: ctx.srcType,
+                  soulMode: "normalOnly",
+              })
+            : normalCoresOn(player, inst)
+        if (cap > 0) out.push({ key: inst.instanceId, label, cap, inst, spare: isBattler ? Math.max(0, inst.cores - minLevelCores(getCard(inst.cardId))) : cap })
     }
     for (const f of fromsOf(action)) {
         if (f === "reserve" && normalReserveOf(player) > 0) out.push({ key: "reserve", label: "リザーブ", cap: normalReserveOf(player), spare: Infinity })
