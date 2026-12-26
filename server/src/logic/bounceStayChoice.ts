@@ -7,7 +7,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToLife, payVoidOneToSelf } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf } from "./reviveCostHelpers"
 import { canPayOwnLifeAnyToLeaving, startOwnLifeAnyToLeaving } from "./reviveLifeDistribute"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -36,6 +36,7 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.discardUnderOne === true) return canPayDiscardUnderOne(inst) === null
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
     if (cost.voidOneToLife === true) return canPayVoidOneToLife(state, ownerPid, inst, source) === null
+    if (cost.trashNonSoulOneToLife === true) return canPayTrashNonSoulOneToLife(state, ownerPid) === null
     if (cost.ownLifeAnyToLeaving === true) return canPayOwnLifeAnyToLeaving(state, ownerPid, source)
     return false
 }
@@ -46,6 +47,7 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     if (cost.discardUnderOne === true) return payDiscardUnderOne(state, ownerPid, inst)
     if (cost.voidOneToSelf === true) return payVoidOneToSelf(state, ownerPid, inst, source)
     if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
+    if (cost.trashNonSoulOneToLife === true) return payTrashNonSoulOneToLife(state, ownerPid, inst)
     return false
 }
 

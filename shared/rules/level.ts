@@ -266,6 +266,16 @@ export function instIsVanilla(inst: CardInstance, excludeCombinedBrave = false):
     return isVanillaCard(card(inst.cardId))
 }
 
+// F46-18（BS46-060）：【アクセル】以外の効果を持たないスピリットか（Q7500：効果の記述を持たないスピリットも対象。
+// 効果の記述を持つブレイヴと合体していたら対象外。別効果によるキーワード付与は影響しない）
+export function instHasNoEffectsExceptAccel(inst: CardInstance): boolean {
+    if (instIsVanilla(inst)) return true
+    if (inst.hasCombinedBraveEffects === true) return false
+    const c = card(inst.cardId)
+    if (c.effects.length === 0) return true
+    return c.effects.every((e) => e.kind === "handActivated" && "pay" in e.cost && e.action.type !== "change")
+}
+
 // この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:
 // ① 継続付与の kind:"spiritEffectsDisabledGrant"（BS07ルナースラッシュ）
 // ② このターンだけスピリットとして扱われているネクサス＝「ネクサスとしての効果を失い」（BS03ゴーレムクラフト）

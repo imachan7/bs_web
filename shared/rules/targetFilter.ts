@@ -20,7 +20,7 @@ import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCar
 import { isImajinBrave } from "./imajin"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
-import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
 
@@ -246,6 +246,7 @@ export function matchesTarget(
         if (filter.hasBurst !== has) return false
     }
     if (filter.hasAccel === true && !cardHasAccel(card(inst.cardId))) return false
+    if (filter.noEffectsExceptAccel === true && !instHasNoEffectsExceptAccel(inst)) return false
     if (filter.minSymbols !== undefined && instanceSymbolCount(inst) < filter.minSymbols) return false
     if (filter.symbolCount !== undefined && instanceSymbolCount(inst) !== filter.symbolCount) return false
     if (filter.excludeSelf && selfInstanceId !== undefined) {

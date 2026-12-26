@@ -72,17 +72,8 @@ export type UTriggerProgress = {
     forceCritical?: true // 段4 の開始時に【クリティカルヒット】の強制（BS29-063-3）が効いている印。hitBonus の pick 合致数と uTriggerHitCost 条件の解決に使う
 }
 
-// placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
-// 複数取り元用の placeCoresGather が取り元に持たないので、to:"self"・count:"any"・取り元の配列と
-// 組み合わせると無言で何も置かれない（甲蛾忍ルニヘル #1424）。その組み合わせは型で書けなくする。
-// 自身へ置くときは to:"spirit", target:"self" で書く。
-export type PlaceCoresTo = "reserve" | "trash" | "life" | "spirit" | "nexus" | "deckSide" | "deckSideToReserve" | "self"
-export type PlaceCoresGatherFrom = "reserve" | "trash" | "self" | "field" | "ownSpirits" | "life"
-
-export type PlaceCoresCommon = { type: "placeCores"; soulChoiceTarget?: Runtime<string>; ifSoulCorePlaced?: EffectAction; andThen?: Runtime<EffectAction>; eventTargetId?: Runtime<string>; target?: "self" | "one" | "all"; anyField?: true; anySide?: true; targets?: number; targetsCounter?: Runtime<EffectCounter>; filter?: TargetFilter; fromInstanceId?: Runtime<string>; countCounter?: EffectCounter; countMax?: number; upTo?: true; fillTo?: number; downTo?: number; upToLevel?: number; orReserve?: true; excludeIds?: Runtime<string[]>; upToTargetId?: Runtime<string>; spread?: true; spreadRemaining?: Runtime<number>; spreadChosen?: Runtime<string[]>; gathered?: Runtime<number>; gatherNeed?: Runtime<number>; lifeTaken?: Runtime<true>; lifeTakenCount?: Runtime<number>; gatherPick?: Runtime<string>; gatherLifeCount?: Runtime<number>; noOwnBurst?: true; replacedFromVoid?: Runtime<true>; redirectLifePid?: Runtime<PlayerId>; seimeiChecked?: Runtime<true>; excludeUltimate?: true; maxLife?: number }
-// placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
-// excludeSoulCore＝トラッシュ/リザーブ等から置くときに[ソウルコア]を除く（F26。BS40-009。void/destroyed には書けないようこの枝だけに置く）
-export type PlaceCoresGatherAction = PlaceCoresCommon & { from: PlaceCoresGatherFrom | PlaceCoresGatherFrom[]; to: PlaceCoresTo; count: number | "all" | "any"; excludeSoulCore?: true }
+export type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresGatherFrom, PlaceCoresTo } from "./placeCoresAction"
+import type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresTo } from "./placeCoresAction"
 
 declare global { interface ActionMode {} }
 // エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
@@ -361,6 +352,7 @@ export type EffectAction =
  | { type: "grantKeywordToHandCard"; keyword: Keyword; familyFilter?: FamilyFilter; cardType?: "spirit" | "nexus" | "magic"; all?: true } // 自分の手札の条件一致カード1枚に、このターンの間キーワードを付与（PlayerState.tempHandKeywordGrants。自動選択は手札末尾。付与はcardId単位＝同名重複カードにも効く簡略化）。all＝選択を挟まず条件一致する手札カードすべて
  | { type: "markNoRefreshTarget"; picked?: Runtime<PickedTargets>} // 相手の疲労状態のスピリット1体を「回復できない」と指定する。発生源＝selfに noRefreshTargetInstanceId として記録し、**selfが疲労状態で持ち主のフィールドにいる間**だけ効く（PhaseManagerのリフレッシュステップがisRefreshBlockedByMarkで参照）。対象は実効BP最大の1体を自動選択する決定的簡略化（アタック宣言中に発火しうるため pendingChoice を立てない）
  | { type: "toTegamoto"; count: number | "any"; upTo?: number; pick?: CardPick; open?: true; placed?: Runtime<string[]>; awaitingSkip?: Runtime<true>; anyMax?: Runtime<number>} // count:"any"＝好きなだけ（0枚も可）。open＝オープンして相手に提示（Q22703）。手元のカードは置いた効果を問わず手札と同様に使える（2026-11-29 ユーザー）。lastMoved に書く。placed／awaitingSkip／anyMax は内部用（anyMax は pay が後半を解決しきれる数として渡す上限）
+ | { type: "toTegamoto"; side: "opponent"; count: number; random: true } // F46-11（BS46-033）：相手の手札を内容を見ないでランダムに相手の手元に置き、置いたカードを recordMoved へ残す（手札耐性を通す）
  // **置くのを全部済ませてからまとめてドローする**。1枚ごとにドローすると、引いたマジックカードをそのまま次に置けてデッキが尽きるまで回せてしまう（drawPerHandDiscard と同じ不具合。2026-08-10 修正）。
  // interactiveTargets時はcard choice（cardZone:"hand"、optional=スキップ可）を1枚ずつ繰り返し、スキップ・max到達・手札のマジックが尽きた時点でドロー。自動時は該当カードをmax枚まで（未指定なら全部）一括移動して同数ドロー（決定的簡略化）
  // placedSoFar / awaitingSkip は解決の途中経過を持ち回る内部フィールドで、cards.json には書かない

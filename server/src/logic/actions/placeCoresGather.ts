@@ -15,6 +15,7 @@ import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../li
 import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
 import { minLevelCores, battlers } from "../../../../shared/rules"
 import { lastTargetsOf, recordPlacedCores } from "../record"
+import { lifeNonSoulCoreBlockedByEffect } from "../coreGainCap"
 
 type WidePlaceCores = PlaceCoresGatherAction
 type Single = Exclude<WidePlaceCores["from"], unknown[]>
@@ -129,6 +130,7 @@ export function gatherPayable(ctx: ActionCtx, action: WidePlaceCores): boolean {
         const p = state.players[owner]
         if (!self || ![...battlers(p), ...nexusInstances(p)].includes(self)) return false
     } else if (action.to !== "life" && action.to !== "reserve" && action.to !== "trash") return false
+    if (action.to === "life" && lifeNonSoulCoreBlockedByEffect(state, owner) !== null) return false
     if (typeof action.count !== "number") return true
     return sourcesOf(ctx, action).reduce((sum, s) => sum + s.cap, 0) >= action.count
 }

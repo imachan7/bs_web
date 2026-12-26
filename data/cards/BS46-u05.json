@@ -1,0 +1,1165 @@
+[
+  {
+    "cardId": "BS46-018",
+    "name": "デスピュートン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手の効果で自分のライフが減ったとき、相手のライフのコア1個を相手のトラッシュに置く。\nこの効果は重複しない。\nLv2\nこのスピリットが相手の効果で破壊されたとき、自分のライフが4以下なら、自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置くことで、このスピリットは疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS46-018-e1",
+        "kind": "fieldEvent",
+        "event": "ownLifeLost",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "byOpponentEffectOnly": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "lifeCrush",
+          "dest": "trash",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS46-018-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "optional": true,
+        "condition": {
+          "ownLifeAtMost": 4
+        },
+        "cost": {
+          "trashNonSoulOneToLife": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-033",
+    "name": "英雄獣ペイリトゥース",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "勇傑",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手の効果を受けない。\nLv1･Lv2『このスピリットの召喚時』\n自分は、相手の手札1枚を内容を見ないで手元に置き、スピリットカード/アルティメットカードを置いたとき、ボイドからコア2個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS46-033-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "BS46-033-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "toTegamoto",
+              "side": "opponent",
+              "count": 1,
+              "random": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-043",
+    "name": "神調査員 鋼鉄乙女010イオネ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "調査員",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「調査員」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残る。\nLv2\nこのスピリット以外の系統：「調査員」/「機人」を持つ自分のスピリットがいる間、相手は、効果でライフに[ソウルコア]以外のコアを置けない。",
+    "effects": [
+      {
+        "id": "BS46-043-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": "調査員"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS46-043-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownSpiritMatches": {
+            "family": [
+              "調査員",
+              "機人"
+            ],
+            "excludeSelf": true
+          }
+        },
+        "constraint": {
+          "type": "noNonSoulCoreToLifeByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-060",
+    "name": "ポーン・フォーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト3(1)】\n(この効果は手札から使用できる)\nこのバトルの間、【アクセル】以外の効果を持たない自分のスピリット1体はブロックされない。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS46-060-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "noEffectsExceptAccel": true
+              },
+              "content": [
+                {
+                  "type": "unblockable"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-066",
+    "name": "太陽の守護獣カルナック・フィンクス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：想獣＆コスト2/4》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分の手札にある、系統：「想獣」を持つコスト2/4のスピリットカード3枚までを召喚できる。\nこの効果で召喚したスピリット1体につき、自分はデッキから1枚ドローする。\n【煌臨中】\nLv3『自分のアタックステップ』\n系統：「想獣」を持つ自分のスピリットがアタックしている間、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BS46-066-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "想獣",
+          "cost": {
+            "in": [
+              2,
+              4
+            ]
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS46-066-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "cost",
+              "count": 3,
+              "upTo": true,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "想獣",
+                "costIn": [
+                  2,
+                  4
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-066-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "whileKourin": true,
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "family": "想獣"
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-068",
+    "name": "ワイルド・マーリン・バッファロー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n『このブレイヴの召喚時』効果と『このスピリットの煌臨時』効果は発揮されない。\nLv2『相手によるこのスピリットの破壊時』\n相手のデッキを上から6枚破棄する。\nこの効果で1枚も破棄できなければ、このスピリットは同じ状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS46-068-e1",
+        "kind": "triggerSuppression",
+        "levels": [
+          1,
+          2
+        ],
+        "trigger": "onSummon",
+        "affectedSide": "both",
+        "kinds": [
+          "brave"
+        ]
+      },
+      {
+        "id": "BS46-068-e2",
+        "kind": "triggerSuppression",
+        "levels": [
+          1,
+          2
+        ],
+        "trigger": "onKourin",
+        "affectedSide": "both",
+        "kinds": [
+          "spirit"
+        ]
+      },
+      {
+        "id": "BS46-068-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 6
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastMilled": {}
+                },
+                "atMost": 0
+              },
+              "then": {
+                "type": "remainOnFieldSelf",
+                "rested": "keep"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-069",
+    "name": "神調査員エイルマー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "調査員",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手は白のマジックカードを使用できない。\nLv2『自分のアタックステップ』\nカード名に「アンターク」を含む自分のアルティメット/ネクサスがある間、系統：「調査員」を持つ自分のスピリットがアタックしたとき、相手は、相手のリザーブのコア1個を相手のトラッシュに置かなければブロックできない。",
+    "effects": [
+      {
+        "id": "BS46-069-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "magic",
+          "role": "attacker",
+          "colors": [
+            "white"
+          ]
+        }
+      },
+      {
+        "id": "BS46-069-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "調査員"
+        },
+        "condition": {
+          "ownFieldNameIncludes": {
+            "nameContains": "アンターク",
+            "kinds": [
+              "ultimate",
+              "nexus"
+            ]
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "reserveCoreToTrash",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-075",
+    "name": "天空勇士アイビージャ",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の緑スピリット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4『このアルティメットの召喚時』\nボイドからコア1個を自分のスピリット/アルティメットに置く。\nこの効果でスピリットにコアを置いたとき、系統：「爪鳥」を持つ自分のスピリット/アルティメット1体を回復させる。\nLv4『このアルティメットのアタック時』\nターンに1回、疲労状態の相手のスピリット1体を手札に戻すことで、このアルティメットは回復する。",
+    "summonConditionText": "自分の緑スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "green"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS46-075-e1",
+        "kind": "summonConditionIgnoreSelf",
+        "levels": null,
+        "from": "revealed"
+      },
+      {
+        "id": "BS46-075-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "one",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastTargetMatches": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "爪鳥",
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-075-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-077",
+    "name": "エジットの天使リナエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\nLv3･Lv4･Lv5\n系統：「天霊」を持つ自分のスピリット/アルティメットすべては、相手の効果で破壊されたとき手札に戻る。\nこの効果でこのアルティメットが手札に戻るとき、ボイドからコア1個を自分のライフに置ける。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS46-077-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "scope": "ownAll",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "filter": {
+          "family": "天霊",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "revived": {
+          "toHand": true
+        },
+        "thenOnlyIfSourceSelf": true,
+        "then": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1,
+          "upTo": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-093",
+    "name": "リーフハイドパス",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット3体を重疲労させる。\nこの効果で重疲労させたとき、系統：「爪鳥」を持つ自分のスピリット/アルティメット1体を回復させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)",
+    "effects": [
+      {
+        "id": "BS46-093-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "heavyExhaust",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastTargetMatches": {}
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "爪鳥",
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-RV001",
+    "name": "調査員オッザニア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "調査員",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「調査員」を持つ自分のスピリットすべてに“『このスピリットのアタック時』このスピリットをBP+3000する。\nさらに、自分の手札が4枚以下のとき、自分はデッキから1枚ドローする”を与える。\nLv2･Lv3『このスピリットのアタック時』\nカード名に「アンターク」を含む自分のアルティメット/ネクサスがある間、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BS46-RV001-e1",
+        "kind": "effectGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "調査員",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "granted": {
+          "trigger": "onAttack",
+          "action": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "battle",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ]
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "ownHand",
+                  "atMost": 4
+                },
+                "then": {
+                  "type": "draw",
+                  "count": 1
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-RV001-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "whileSelfAttacking": true,
+        "condition": {
+          "ownFieldNameIncludes": {
+            "nameContains": "アンターク",
+            "kinds": [
+              "ultimate",
+              "nexus"
+            ]
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-X07",
+    "name": "天空神鳥ハロエリス",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の緑スピリット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4『このアルティメットの召喚/アタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\nバトル終了時、ターンに1回、このアルティメットは回復する。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv4\n重疲労している相手のスピリット/アルティメットすべては、回復できず、効果すべては発揮されない。",
+    "summonConditionText": "自分の緑スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "green"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS46-X07-e1",
+        "kind": "summonConditionIgnoreSelf",
+        "levels": null,
+        "from": "revealed"
+      },
+      {
+        "id": "BS46-X07-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-X07-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-X07-e4",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "levels": [
+          3,
+          4
+        ],
+        "heading": "attack",
+        "oncePerTurn": true,
+        "eventTarget": "ignore",
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS46-X07-e5",
+        "kind": "globalConstraint",
+        "levels": [
+          4
+        ],
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "target": {
+            "heavyRested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-X07-e6",
+        "kind": "spiritEffectsDisabledGrant",
+        "levels": [
+          4
+        ],
+        "target": "opponentAll",
+        "filter": {
+          "heavyRested": true,
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  }
+]

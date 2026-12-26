@@ -132,6 +132,7 @@ export interface TargetFilter {
     // BS10-083 魔星輝く古戦場Lv2／BS10-086 巨星望む大樹／BS10-X06 天蠍神騎スコル・スピア
     hasBurst?: boolean // カードの effects に kind:"burst" を持つものだけ（docs/design/BURST.md）。false指定時は**持たない**ものだけ（BS15-034ミブロック・ジーナス：「バースト効果を持たない相手のスピリット」）
     hasAccel?: true // アクセルを持つものだけ（effects に kind:"handActivated" で cost に pay を持つ節がある。判定は shared/rules/targetFilter.ts の cardHasAccel。false形は無い。#1514）
+    noEffectsExceptAccel?: true // F46-18（BS46-060）：【アクセル】以外の効果を持たないスピリット（効果の記述を持たないスピリットも含む。判定は shared/rules/level.ts の instHasNoEffectsExceptAccel）
     bofuExhausted?: "any" | "self" // このバトル中に【暴風】で疲労した相手のスピリット（GameState.bofuExhaustedThisBattle）。"self"は発生源（self）の【暴風】で疲労したものに限る
     damagedOwnLife?: true // このバトル中に発生源の持ち主のライフを減らした相手のスピリット（このバトル中の全員と、バースト発動時の1体の和集合）
     lastBpBuffTarget?: true // 直前のBP増加対象1体
