@@ -3578,6 +3578,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `DeckSideCoreAction`（型）
 
+## server/src/types/effectActionReturn.ts
+
+- `ReturnAction`（型）
+
 ## server/src/types/effectActionScheduled.ts
 
 - `ScheduledAction`（型）
