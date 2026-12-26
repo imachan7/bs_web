@@ -122,6 +122,11 @@ const UTRIG_ULT = reg("TEST-2034-UTULT", {
     effects: [{ id: "TEST-2034-UTULT-e1", kind: "triggered", trigger: "onAttack", levels: [3], optional: false, action: { type: "uTrigger", count: 1, hit: [{ type: "draw", count: 2 }] } }],
 }, EXE_TIGA)
 
+const ULT_WEAK = reg("T-ULT-WEAK", {
+    name: "弱いアルティメット", type: "ultimate", colors: ["red"], cost: 4, symbol: ["ultimate"], effect: "", effects: [],
+    levels: [{ level: 3, cores: 1, bp: 1000 }],
+})
+
 function game(seed: string, interactive = false): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
     s.interactiveTargets = false
@@ -474,6 +479,21 @@ try {
         assert(s.battle === null, "BS45-RV009-e1: バトル終了")
         assert(kenju.isRested === false, "BS45-RV009-e1: 剣獣がBP勝ちで回復")
 
+        // 「相手のスピリットだけを破壊したとき」：アルティメットに勝っても回復しない
+        const sUlt = game("rv009-ultimate")
+        const kenjuU = put(sUlt, "p1", SP_KENJU, 1)
+        const oppUlt = put(sUlt, "p2", ULT_WEAK, 1)
+        sUlt.players.p1.hand = [FOREST_CHARGE]
+        sUlt.phase = "attack"
+        ok(sUlt, "p1", { type: "attack", instanceId: kenjuU.instanceId })
+        ok(sUlt, "p2", { type: "pass" })
+        ok(sUlt, "p1", { type: "castMagic", handIndex: 0 })
+        closeFlash(sUlt)
+        ok(sUlt, "p2", { type: "block", instanceId: oppUlt.instanceId })
+        closeFlash(sUlt)
+        assert(sUlt.battle === null && sUlt.players.p2.field.ultimates.length === 0, "BS45-RV009-e1: 相手のアルティメットをバトルで破壊した（前提）")
+        assert(kenjuU.isRested === true, "BS45-RV009-e1: アルティメットに勝っても回復しない")
+
         // Q25587（発揮時に緑創界神0→後から緑創界神を置いても終了阻止は付かない）
         const sNg = game("rv009-q25587")
         const kenju2 = put(sNg, "p1", SP_KENJU, 1)
@@ -634,6 +654,22 @@ try {
         closeFlash(sNoCore)
         ok(sNoCore, "p2", { type: "takeLife" })
         assert(sNoCore.battle === null && ap0.cores === 0 && musaNc.isRested === true, "BS45-RV001-e5(コア0): 赤創界神コア0なら回復しない")
+        // 払えなかったときは「ターンに1回」を使っていない：同じターンにコアが置かれてもう一度アタックすれば回復できる
+        musaNc.isRested = false
+        ap0.cores = 1
+        ok(sNoCore, "p1", { type: "attack", instanceId: musaNc.instanceId })
+        closeFlash(sNoCore)
+        ok(sNoCore, "p2", { type: "takeLife" })
+        assert(sNoCore.battle === null && ap0.cores === 0 && musaNc.isRested === false, "BS45-RV001-e5: 払えなかったあとでも、コアがあれば同じターンに回復できる")
+
+        // 相手のアルティメットのアタック後でも発動できる
+        const sU = game("rv001-ultimate-burst")
+        sU.turnPlayer = "p2"
+        placeBurst(sU, "p1", MUSASHIED)
+        const atkU = put(sU, "p2", UTRIG_ULT, 3)
+        sU.phase = "attack"
+        ok(sU, "p2", { type: "attack", instanceId: atkU.instanceId })
+        assert(sU.players.p1.field.spirits.some((x) => x.cardId === MUSASHIED), "BS45-RV001-e1: 相手のアルティメットのアタック後にも発動できる")
     }
 
     // =========================================================================

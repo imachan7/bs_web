@@ -126,6 +126,7 @@
         "kind": "burst",
         "event": "anySpiritAttacked",
         "subjectSide": "opponent",
+        "subjectKinds": ["spirit", "ultimate"],
         "action": {
           "type": "summon",
           "from": "burst",
