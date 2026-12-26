@@ -1,0 +1,67 @@
+# `trashCards.push` の表（「効果によってトラッシュに置かれたとき」を通知するか）
+
+BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口は
+`server/src/logic/zones/putToTrash.ts` の `notifyCardsPutToTrashByEffect` 1か所で、
+置く側の経路が「効果による移動」のときだけ呼ぶ（直接・`notifyHandDiscardedByEffect` 経由・`noteMilled` 経由）。
+
+**発揮しないのは、バーストエリアから・フィールドから・マジックや【アクセル】を使い終わったときだけ**
+（2026-12-27 レビュー）。《神託》・「デッキの上からN枚をトラッシュに置く」効果・【Uトリガー】は
+デッキ破棄でなくても「効果によってデッキからトラッシュに置かれた」ことになる（Q22870・Q12216）ので、
+`placeDeckTopToTrash` の中で1回呼ぶ。カードの効果文に書かれた召喚時の手札破棄（追加コスト・破棄払い・
+召喚前段・フラッシュ召喚の破棄コスト）も「〜を破棄することで」と同じく効果による破棄なので呼ぶ。
+
+新しく `trashCards.push` を書くときは、出所（デッキ/オープン/手札/手元か、バーストエリア/フィールドか）と
+効果による移動かで分け、呼ぶかどうかを決めてこの表の数を直す。`scripts/smoke/part2051.ts` が
+ファイルごとの数をこの表と照らし、数が変わったら落ちる。
+
+## ファイルごとの数
+
+「呼ぶ」は通知する push の数（共通入口経由を含む）。呼ばない分は理由の欄に書く。
+
+| ファイル | 数 | 呼ぶ | 呼ばない理由 |
+| :-- | --: | --: | :-- |
+| `server/src/logic/EffectModules.ts` | 2 | 1 | フィールドのネクサス（ownLifeFloor のコスト） |
+| `server/src/logic/GameEngine.ts` | 2 | 2 | —（召喚の追加コスト・破棄払い） |
+| `server/src/logic/actions/control.ts` | 1 | 1 | — |
+| `server/src/logic/actions/drawDiscard.ts` | 19 | 18 | バーストエリアの破棄 |
+| `server/src/logic/actions/grant.ts` | 3 | 1 | 使用中マジックをトラッシュ経由で召喚する分（使用後相当） |
+| `server/src/logic/actions/mill.ts` | 2 | 2 | — |
+| `server/src/logic/actions/moveCards.ts` | 3 | 3 | —（手札分は `end()`、手元分は出所を分けて通知） |
+| `server/src/logic/actions/revealAction.ts` | 10 | 10 | — |
+| `server/src/logic/actions/summonFromBurst.ts` | 1 | 0 | バーストエリア（召喚不発） |
+| `server/src/logic/activateAbility.ts` | 4 | 4 | — |
+| `server/src/logic/attackDiscardToll.ts` | 1 | 1 | — |
+| `server/src/logic/blockDiscardToll.ts` | 1 | 1 | — |
+| `server/src/logic/bounce.ts` | 5 | 0 | フィールド個体・煌臨元・分身の元カード |
+| `server/src/logic/brave.ts` | 3 | 0 | フィールドのブレイヴ離脱 |
+| `server/src/logic/braveConditionGate.ts` | 1 | 0 | フィールドのスピリット状態ブレイヴ |
+| `server/src/logic/burstNegate.ts` | 2 | 0 | バーストエリア／【Uハンド】で手札から発動して無効化された分（要確認） |
+| `server/src/logic/choice.ts` | 2 | 1 | トラッシュから使用したマジックの支払い辞退でトラッシュへ戻す分 |
+| `server/src/logic/grandwalker/cores.ts` | 1 | 0 | フィールドの創界神 |
+| `server/src/logic/handAbility.ts` | 1 | 1 | — |
+| `server/src/logic/handBurstEffect.ts` | 1 | 0 | 手札/手元からバースト効果を使ったカード自身（使用後） |
+| `server/src/logic/handSwap.ts` | 1 | 0 | フィールド個体の元のカード |
+| `server/src/logic/keywords/accelUse.ts` | 1 | 0 | オープン【アクセル】発揮と同時に破棄（Q6757、使用後） |
+| `server/src/logic/keywords/beforeOnKourinOpen.ts` | 2 | 2 | — |
+| `server/src/logic/keywords/bunshin.ts` | 1 | 0 | フィールドの分身を表にした非スピリット |
+| `server/src/logic/keywords/burst.ts` | 4 | 0 | 上書き・宣言バースト解決後・バーストエリア解決後／バースト効果を持たないカードの防御コード（要確認） |
+| `server/src/logic/keywords/godatsu.ts` | 2 | 2 | — |
+| `server/src/logic/keywords/kourin.ts` | 3 | 1 | 煌臨元が本体の行き先に追随・煌臨元破棄（いずれも場の下） |
+| `server/src/logic/keywords/kourinAdd.ts` | 1 | 0 | フィールド個体の下の裏向きカード |
+| `server/src/logic/keywords/kourinOriginMagic.ts` | 1 | 0 | 煌臨元マジックを破棄してフラッシュ発揮（場の下） |
+| `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（要確認） |
+| `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 |
+| `server/src/logic/millInterrupt.ts` | 1 | 1 | — |
+| `server/src/logic/nexusVanish.ts` | 1 | 0 | フィールドのネクサス消滅 |
+| `server/src/logic/removal.ts` | 3 | 0 | フィールド個体の破壊・消滅（分身/煌臨元含む） |
+| `server/src/logic/revive.ts` | 9 | 7 | バースト破棄コスト・押し出された旧バースト（いずれもバーストエリア） |
+| `server/src/logic/reviveCostHelpers.ts` | 1 | 1 | — |
+| `server/src/logic/revivePickMany.ts` | 1 | 1 | — |
+| `server/src/logic/stepEnd.ts` | 1 | 0 | ステップ終了で宣言済みオープン【アクセル】を破棄する分（要確認） |
+| `server/src/logic/summonPrelude.ts` | 1 | 1 | —（召喚前段の効果で手札破棄） |
+| `server/src/logic/targetNegate.ts` | 1 | 1 | — |
+| `server/src/logic/tegamotoLifeGuard.ts` | 2 | 2 | — |
+| `server/src/logic/trashSummon.ts` | 1 | 1 | —（フラッシュ召喚の手札破棄コスト） |
+| `server/src/logic/zones/fieldMagic.ts` | 1 | 0 | フィールドに置かれたマジックの破棄 |
+| `server/src/logic/zones/mill.ts` | 3 | 2 | 破棄時発揮でトラッシュから抜いたマジックの戻し（元のミルは `noteMilled` 済み） |
+| `server/src/logic/zones/underCards.ts` | 1 | 0 | フィールド個体の下のカード破棄（場離れ・コスト共用） |

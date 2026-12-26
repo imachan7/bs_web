@@ -2,6 +2,8 @@
 // 002-1 手札/手元から通常コストで召喚（Q12215）／002-2 効果によってデッキ/オープン/手札/手元から
 // トラッシュに置かれたとき同名以外コスト3以下紫スピリットを2コスト固定で召喚（Q12216、
 // コスト破棄も発揮・効果でない移動は不発。#2156）／002-3【アクセル】。設計は #2125「設計：F47-28」）
+import * as fs from "node:fs"
+import * as path from "node:path"
 import { assert, createGame, createInstance, getCard, handleAction, refreshLevelAsOverrides, resolveAction } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
@@ -270,4 +272,95 @@ console.log("=== 16. 002-2 バースト破棄：セット中のバーストが�
     resolveAction(s, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 })
     assert(s.players.p1.trashCards.includes(DENHAM), "前提：破棄されたバーストはトラッシュにある")
     assert(!onField(s, "p1", PURPLE1), "バーストエリアからの破棄では発揮しない")
+}
+
+console.log("=== 17. 002-2《神託》：配置時の3枚で置かれても発揮する（Q22870、コア配置の後に解決） ===")
+{
+    const s = game("p2051-oracle")
+    const gw = createInstance("BS44-XX02", 1, 0) // 創界神ロロ（神託：コスト3以上のスピリット）
+    s.players.p1.field.grandwalkers.push(gw)
+    refreshLevelAsOverrides(s)
+    s.players.p1.deck = [DENHAM, RED1, RED1, ...s.players.p1.deck]
+    s.players.p1.trashCards = [PURPLE1]
+    resolveAction(s, "p1", gw, { type: "oracleDeploy" })
+    assert(s.players.p1.trashCards.includes(DENHAM), "前提：《神託》でデンハムはトラッシュに置かれた")
+    assert(gw.cores === 1, `前提：《神託》でコアが置かれた（実際 ${gw.cores}）`)
+    assert(onField(s, "p1", PURPLE1), "《神託》で置かれても召喚した")
+    const coreLog = s.log.findIndex((l) => l.includes("創界神ロロにコア1個を置いた"))
+    const summonLog = s.log.findIndex((l) => l.includes("スカルデビル") && l.includes("召喚"))
+    assert(coreLog >= 0 && summonLog > coreLog, "コアを置く処理が終わってから解決した")
+}
+
+console.log("=== 18. 002-2 デッキ上トラッシュ置き：「デッキの上からN枚をトラッシュに置く」効果でも発揮する ===")
+{
+    const s = game("p2051-place-deck-top")
+    s.players.p1.deck = [DENHAM, ...s.players.p1.deck]
+    s.players.p1.trashCards = [PURPLE1]
+    resolveAction(s, "p2", null, { type: "placeDeckTopToTrash", side: "opponent", count: 1 })
+    assert(s.players.p1.trashCards.includes(DENHAM), "前提：デッキ上からトラッシュに置かれた")
+    assert(onField(s, "p1", PURPLE1), "デッキ破棄でない置き方でも召喚した")
+    assert(s.players.p1.trashCores === 2, `2コスト支払った（実際 ${s.players.p1.trashCores}）`)
+}
+
+console.log("=== 19. 002-2【Uトリガー】：相手が置かせたときも発揮する（Q12216） ===")
+{
+    const s = game("p2051-u-trigger")
+    const ult = createInstance("BS25-052", 1, 2) // アルティメット・ジークヴルム Lv4（Uトリガー1枚）
+    s.players.p2.field.ultimates.push(ult)
+    refreshLevelAsOverrides(s)
+    s.turnPlayer = "p2"
+    s.phase = "attack"
+    s.players.p1.deck = [DENHAM, ...s.players.p1.deck]
+    s.players.p1.trashCards = [PURPLE1]
+    assert(handleAction(s, "p2", { type: "attack", instanceId: ult.instanceId }) === null, "前提：アルティメットがアタックした")
+    drain(s)
+    assert(s.players.p1.trashCards.includes(DENHAM), "前提：Uトリガーでデンハムはトラッシュに置かれた")
+    assert(onField(s, "p1", PURPLE1), "Uトリガーで置かれても召喚した")
+}
+
+console.log("=== 20. 002-2 召喚の追加コスト：効果文の「手札を破棄しなければ召喚できない」でも発揮する ===")
+{
+    const s = game("p2051-extra-discard")
+    s.players.p1.hand = ["X13-12", DENHAM] // 裁きの神剣リ・ジェネシス（手札のスピリット1枚破棄が追加コスト）
+    s.players.p1.trashCards = [PURPLE1]
+    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, extraDiscardHandIndices: [1] })
+    assert(err === null, `前提：追加コストでデンハムを破棄して召喚できる（${err}）`)
+    drain(s)
+    assert(s.players.p1.trashCards.includes(DENHAM), "前提：デンハムは追加コストでトラッシュに置かれた")
+    assert(onField(s, "p1", "X13-12"), "前提：リ・ジェネシスは召喚された")
+    assert(onField(s, "p1", PURPLE1), "追加コストの破棄でも召喚した")
+}
+
+console.log("=== 21. 002-2 alsoFrom：手札/手元併用で手元から破棄した分は手元として通知する ===")
+{
+    const s = game("p2051-alsofrom-tegamoto")
+    const nexus = createInstance("BS38-065", 1, 0) // No.36 バーチャスアイランド（手札破棄でコアが置かれる）
+    s.players.p1.field.nexuses.push(nexus)
+    refreshLevelAsOverrides(s)
+    s.players.p1.hand = []
+    s.players.p1.tegamoto = [DENHAM]
+    s.players.p1.trashCards = [PURPLE1]
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", alsoFrom: "tegamoto", dest: "trash", count: 1 })
+    assert(s.players.p1.trashCards.includes(DENHAM), "前提：手元からトラッシュに置かれた")
+    assert(onField(s, "p1", PURPLE1), "手元として通知されて召喚した")
+    assert(nexus.cores === 0, "手札破棄の出来事としては数えない（ネクサスにコアが置かれない）")
+}
+
+console.log("=== 22. 呼び忘れ防止：trashCards.push のファイルごとの数が docs/design/PUT_TO_TRASH_SITES.md の表と合う ===")
+{
+    const root = path.resolve(__dirname, "../..")
+    const now = new Map<string, number>()
+    for (const dir of ["shared", "server", "public/src"]) {
+        for (const f of fs.readdirSync(path.join(root, dir), { recursive: true, encoding: "utf-8" })) {
+            if (!f.endsWith(".ts")) continue
+            const file = `${dir}/${f}`
+            const code = fs.readFileSync(path.join(root, file), "utf-8").split("\n").map((l) => l.replace(/(^|\s)\/\/.*$/, "")).join("\n")
+            const n = code.match(/trashCards\.push/g)?.length ?? 0
+            if (n > 0) now.set(file, n)
+        }
+    }
+    const section = fs.readFileSync(path.join(root, "docs/design/PUT_TO_TRASH_SITES.md"), "utf-8").split("## ファイルごとの数")[1]!
+    const table = new Map([...section.matchAll(/^\| `([^`]+)` \| (\d+) \|/gm)].map((m) => [m[1]!, Number(m[2])]))
+    const diff = [...new Set([...now.keys(), ...table.keys()])].filter((f) => now.get(f) !== table.get(f)).map((f) => `${f}: 表${table.get(f) ?? 0}→今${now.get(f) ?? 0}`)
+    assert(table.size > 0 && diff.length === 0, `通知するかを決めずに trashCards.push が増減していない（決めたら表の数を直す）${diff.join("・")}`)
 }
