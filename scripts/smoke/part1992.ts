@@ -72,7 +72,7 @@ function collectActions(node: unknown, out: EffectAction[]): void {
     if (node === null || typeof node !== "object") return
     const o = node as Record<string, unknown>
     const json = JSON.stringify(o)
-    if (typeof o["type"] === "string" && /nexus|"both"|"any"|"all"/i.test(json) && !/GrandwalkerCores/.test(json)) out.push(o as unknown as EffectAction)
+    if (typeof o["type"] === "string" && /nexus|"both"|"any"|"all"/i.test(json) && !/GrandwalkerCores|"includeGrandwalker":true/.test(json)) out.push(o as unknown as EffectAction)
     Object.values(o).forEach((v) => collectActions(v, out))
 }
 {
