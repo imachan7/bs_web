@@ -482,9 +482,13 @@
         "phase": "attack",
         "turn": "own",
         "subjectFilter": {
-          "team": [
-            "アブソリューツ",
-            "CoZ12"
+          "anyOf": [
+            {
+              "team": "アブソリューツ"
+            },
+            {
+              "team": "CoZ12"
+            }
           ]
         },
         "action": {
@@ -511,9 +515,13 @@
             "div": [
               {
                 "ownSpirits": {
-                  "team": [
-                    "アブソリューツ",
-                    "CoZ12"
+                  "anyOf": [
+                    {
+                      "team": "アブソリューツ"
+                    },
+                    {
+                      "team": "CoZ12"
+                    }
                   ]
                 }
               },

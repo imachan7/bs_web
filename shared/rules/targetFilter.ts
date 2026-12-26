@@ -147,10 +147,7 @@ export function matchesTarget(
     if (filter.familyAll !== undefined && !filter.familyAll.every((f) => spiritHasFamily(board, ownerPid, inst, f))) return false
     // チーム所属（26系【チーム：X】）。カード静的な team 配列と grantTeams で付与されたチームの両方を見る（instTeams。ゾーンを問わない）
     if (filter.exSymbol !== undefined && !(card(inst.cardId).symbolEx === true && card(inst.cardId).symbol.includes(filter.exSymbol))) return false
-    if (filter.team !== undefined) {
-        const teams = instTeams(board, ownerPid, inst)
-        if (!([] as string[]).concat(filter.team).some((t) => teams.includes(t))) return false
-    }
+    if (filter.team !== undefined && !instTeams(board, ownerPid, inst).includes(filter.team)) return false
     if (filter.teamExclude !== undefined && instTeams(board, ownerPid, inst).includes(filter.teamExclude)) return false
     if (filter.sameTeamAsSelf) {
         const selfRef = resolveSelfOnBoard(board, selfInstanceId)

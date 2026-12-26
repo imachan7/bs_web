@@ -44,7 +44,7 @@ console.log("=== 前提: カードの機械確認 ===")
         ["BSC33-002", "［冬の装い］ラビィ・ダーリン", 1], ["BSC33-004", "［冬の装い］バンリ・ソラ", 3],
         ["BSC33-010", "［学園制服］オージェリア・ディーン", 2],
         ["BSC33-012", "［学園制服］ヴァレリー・ヴァース", 2],
-        ["BSC33-014", "［金牛歌姫］ドラゴモニカ・タウラス", 3],
+        ["BSC33-014", "［金牛歌姫］ドラゴモニカ・タウラス", 2],
     ]
     for (const [id, name, n] of names) {
         assert(getCard(id).name === name, `${id} は ${name}`)
@@ -825,7 +825,7 @@ console.log("=== 12. BSC33-014：アブソリューツ/CoZ12がブロックさ�
     passFlash(s)
     declareBlock(s, "p2", blocker.instanceId)
     answerAll(s)
-    assert(s.players.p2.life === 4, "014-e2: 【CoZ12】だけのスピリットがブロックされたときも1個だけ置く")
+    assert(s.players.p2.life === 4, "014-e1: 【CoZ12】だけのスピリットがブロックされたときも1個だけ置く")
     passFlash(s)
 }
 {
@@ -836,7 +836,7 @@ console.log("=== 12. BSC33-014：アブソリューツ/CoZ12がブロックさ�
     passFlash(s)
     declareBlock(s, "p2", blocker.instanceId)
     answerAll(s)
-    assert(s.players.p2.life === 4, "014-e1/e2: 両チーム持ちがブロックされても二重に置かない")
+    assert(s.players.p2.life === 4, "014-e1: 両チーム持ちがブロックされても二重に置かない")
     passFlash(s)
 }
 {
@@ -848,7 +848,7 @@ console.log("=== 12. BSC33-014：アブソリューツ/CoZ12がブロックさ�
     passFlash(s)
     declareBlock(s, "p2", blocker.instanceId)
     answerAll(s)
-    assert(s.players.p2.life === 5, "014-e1/e2: チームを持たないスピリットでは発揮しない")
+    assert(s.players.p2.life === 5, "014-e1: チームを持たないスピリットでは発揮しない")
     passFlash(s)
 }
 {
@@ -862,7 +862,7 @@ console.log("=== 12. BSC33-014：アブソリューツ/CoZ12がブロックさ�
     handleAction(s, "p2", { type: "takeLife" })
     answerAll(s)
     assert(s.players.p2.life === 5 - 1 - 2 && s.players.p2.reserve === 20 + 1 + 2,
-        `014-e3: アタックでライフを減らしたときチーム4体で2個リザーブへ（life=${s.players.p2.life}）`)
+        `014-e2: アタックでライフを減らしたときチーム4体で2個リザーブへ（life=${s.players.p2.life}）`)
 }
 {
     const s = game("b014f")
@@ -872,7 +872,7 @@ console.log("=== 12. BSC33-014：アブソリューツ/CoZ12がブロックさ�
     passFlash(s)
     handleAction(s, "p2", { type: "takeLife" })
     answerAll(s)
-    assert(s.players.p2.life === 5 - 1 - 1, "014-e3: チーム2体で1個リザーブへ")
+    assert(s.players.p2.life === 5 - 1 - 1, "014-e2: チーム2体で1個リザーブへ")
 }
 {
     const s = game("b014g")
@@ -882,7 +882,7 @@ console.log("=== 12. BSC33-014：アブソリューツ/CoZ12がブロックさ�
     passFlash(s)
     handleAction(s, "p2", { type: "takeLife" })
     answerAll(s)
-    assert(s.players.p2.life === 4, "014-e3: Lv1では発揮しない")
+    assert(s.players.p2.life === 4, "014-e2: Lv1では発揮しない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2013）")
