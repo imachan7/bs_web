@@ -903,7 +903,7 @@
           "type": "removeCores",
           "side": "opponent",
           "from": [
-            "spirit",
+            "field",
             "grandwalker"
           ],
           "to": "void",
