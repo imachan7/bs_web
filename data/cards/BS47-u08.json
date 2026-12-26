@@ -1,0 +1,1246 @@
+[
+  {
+    "cardId": "BS47-091",
+    "name": "聖刻鳥鎧イビスバード",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\n相手のスピリット/アルティメット1体をデッキの下に戻し、ボイドからコア2個を自分のカード名：「創界神トト」に置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\n合体条件：コスト4以上のスピリット/アルティメット\n【合体中】\nこのブレイヴをコスト0として扱う。",
+    "braveKind": "normal",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveCondition": {
+      "minCost": 4,
+      "kind": [
+        "spirit",
+        "ultimate"
+      ]
+    },
+    "braveConditionText": "コスト4以上のスピリット/アルティメット",
+    "effects": [
+      {
+        "id": "BS47-091-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit"
+        ],
+        "alsoOnKourin": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "name": "創界神トト"
+              },
+              "from": "void",
+              "count": 2,
+              "share": "one"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-091-e2",
+        "kind": "costDelta",
+        "levels": null,
+        "target": "self",
+        "setTo": 0,
+        "whileCombined": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-093",
+    "name": "神海鎧ガン・ポセイド",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nボイドからコア2個を自分のカード名：「創界神ポセイドン」に置く。\n合体条件：異合\n【合体中】『このスピリットのアタック時』\nコスト4以下の相手のスピリット/アルティメット1体を破壊できる。\nこの効果で破壊したとき、相手のデッキを上から2枚破棄する。",
+    "braveKind": "normal",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveCondition": {
+      "family": "異合"
+    },
+    "braveConditionText": "異合",
+    "effects": [
+      {
+        "id": "BS47-093-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "name": "創界神ポセイドン"
+          },
+          "from": "void",
+          "count": 2,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS47-093-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-097",
+    "name": "サジタリアスドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nメイン：\n自分はデッキから2枚ドローする。\nその後、自分のデッキを上から4枚オープンする。\nその中のカード名：「創界神ダン」1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nフラッシュ：\nBP10000以下の相手のスピリット/アルティメット1体を破壊する。\n自分のカード名：「創界神ダン」があるとき、この「BP破壊効果」の上限を+10000する。",
+    "effects": [
+      {
+        "id": "BS47-097-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "BS47-097-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "name": "創界神ダン"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-097-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "grandwalkers": {
+                "side": "own",
+                "name": "創界神ダン"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "maxBp": 20000
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "maxBp": 10000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-098",
+    "name": "カプリコンホール",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\n相手のスピリット/アルティメットのコア2個を相手のリザーブに置く。\nさらに、自分のカード名：「創界神ダン」があるとき、相手のスピリット/アルティメットのコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS47-098-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "BS47-098-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "to": "reserve",
+              "count": 2,
+              "target": "spread"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "name": "創界神ダン"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "to": "reserve",
+                "count": 2,
+                "target": "spread"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-101",
+    "name": "クローズドジェミニ",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nトラッシュにあるこのカードは、一切の効果を受けない。\nフラッシュ：\nただちにバトルを終了する。\nさらに、自分のカード名：「創界神ダン」があるとき、このターンの間、自分のライフは1しか減らない。",
+    "effects": [
+      {
+        "id": "BS47-101-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "BS47-101-e2",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "BS47-101-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "endBattle"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "name": "創界神ダン"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "lifeGuard",
+                      "max": 1,
+                      "total": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-10thX02",
+    "name": "創界神ダン",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "光導",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "10thX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔神星/光導＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスの《神託》でトラッシュに置かれた系統：「光導」を持つカードすべてを手札に加える。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕BP10000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、このターンの間、相手は効果でアタックステップを終了できない。\n【神域】\nLv2\n自分の手札が6枚以下の間、自分の手札は相手の効果を受けない。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "神星",
+            "光導"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS47-10thX02-e1",
+        "kind": "fieldEvent",
+        "ability": null,
+        "event": "ownOraclePlaced",
+        "levels": [
+          1,
+          2
+        ],
+        "selfOnly": true,
+        "placedPick": {
+          "family": "光導"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "onlyEventCard": true,
+          "dest": "hand",
+          "count": "all"
+        }
+      },
+      {
+        "id": "BS47-10thX02-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 10000
+                }
+              },
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "attackStepEndPrevented",
+                      "byEffectOf": "opponent"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS47-10thX02-e3",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownHandAtMost": 6
+        },
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-CP01",
+    "name": "龍の覇王ジーク・ヤマト・フリード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "覇皇",
+      "化神",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 18000
+      },
+      {
+        "level": 4,
+        "cores": 8,
+        "bp": 28000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X,CP",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n【バースト：相手の【神技】発揮後】\nBP30000以下の相手のスピリット/アルティメット1体を破壊し、破壊したスピリット/アルティメットの効果を発揮させない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3･Lv4『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、自分のバーストをセットしているとき、相手のスピリット/アルティメット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "BS47-CP01-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 30000
+              },
+              "suppressOnDestroy": true,
+              "suppressOwnEffects": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-CP01-e2",
+        "kind": "burst",
+        "event": "anyGrandwalkerSkill",
+        "subjectSide": "opponent",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 30000
+              },
+              "suppressOnDestroy": true,
+              "suppressOwnEffects": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-CP01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": "selfBp"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "ownBurstSet": true
+              },
+              "then": {
+                "type": "directAttack",
+                "optional": true,
+                "constraint": {
+                  "type": "canDirectAttack",
+                  "targetFilter": "any",
+                  "includeUltimate": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-CP02",
+    "name": "騎士の覇王ソーディアス・アーサー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 12,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "覇皇",
+      "化神",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X,CP",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n【バースト：相手の【神技】発揮後】\n相手のスピリット/アルティメットのコア3個をトラッシュに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を破壊でき、破壊したとき、自分のライフが3以下なら、相手のライフ/スピリット/アルティメットのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS47-CP02-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "to": "trash",
+              "count": 3,
+              "target": "spread"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-CP02-e2",
+        "kind": "burst",
+        "event": "anyGrandwalkerSkill",
+        "subjectSide": "opponent",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "to": "trash",
+              "count": 3,
+              "target": "spread"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-CP02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "rested": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "count": "lastDestroyedCount",
+                    "atLeast": 1
+                  },
+                  {
+                    "count": "ownLife",
+                    "atMost": 3
+                  }
+                ]
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "life",
+                  "field"
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "to": "void",
+                "count": 1,
+                "target": "one"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-CP04",
+    "name": "魁の覇王ミブロック・ブレイヴァー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 10,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "覇皇",
+      "化神",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X,CP",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\n【バースト：相手の【神技】発揮後】\n相手のバースト1つを破棄する。\nさらに、相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『相手のアタックステップ終了時』\nこのターン、相手がアタックしていなかったとき、相手のライフのコア1個をリザーブに置く。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS47-CP04-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-CP04-e2",
+        "kind": "burst",
+        "event": "anyGrandwalkerSkill",
+        "subjectSide": "opponent",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-CP04-e3",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "timing": "end",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "condition": {
+          "noAttacksThisTurn": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-CP06",
+    "name": "鉄の覇王サイゴード・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "覇皇",
+      "化神",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 8,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\n【バースト：相手の【神技】発揮後】\n相手のデッキを上から5枚破棄する。\nこの効果でコスト4/7のカードが破棄されたとき、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3【大粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLv1につき5枚破棄し、バースト効果を持つカードが破棄されたとき、相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS47-CP06-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 5
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastMilled": {
+                    "costIn": [
+                      4,
+                      7
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "summon",
+                "from": "burst"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-CP06-e2",
+        "kind": "burst",
+        "event": "anyGrandwalkerSkill",
+        "subjectSide": "opponent",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 5
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastMilled": {
+                    "costIn": [
+                      4,
+                      7
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "summon",
+                "from": "burst"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-CP06-e3",
+        "kind": "keyword",
+        "keyword": "daifunsai",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS47-CP06-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 5,
+              "countCounter": "selfLevel"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastMilled": {
+                    "hasBurst": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

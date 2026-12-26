@@ -19,6 +19,7 @@ import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
+import { recordRevealedAddedToHand } from "../record"
 
 export type OpenedByEntry = Extract<EffectDef, { kind: "openedBy" }>
 export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
@@ -389,6 +390,7 @@ export function stepAnyDeckOpenToHand(
         }
         const zonePlayer = state.players[item.pid]
         zonePlayer.hand.push(item.cardId)
+        if (isFromRevealed) recordRevealedAddedToHand(state, true)
         notifyHandGained(state, item.pid, 1, owner)
         log(state, `${zonePlayer.name}はオープンされた${getCard(item.cardId).name}を手札に加えた。`)
         added.push({ pid: item.pid, cardId: item.cardId })

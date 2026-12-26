@@ -1333,7 +1333,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 if (!zone) return []
                 return zone.cardIds
                     .map((id, i) => ({ id, i }))
-                    .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self))
+                    .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self, "revealed"))
                     .map((x) => x.i)
             }
             return moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)

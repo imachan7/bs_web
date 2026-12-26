@@ -82,6 +82,107 @@
     ]
   },
   {
+    "cardId": "BS47-002",
+    "name": "サンダー・Z・ウルヴァリン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n相手のブレイヴ1つを破壊することで、ボイドからコア1個を自分の赤1色の創界神ネクサスに置く。",
+    "effects": [
+      {
+        "id": "BS47-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeOneOfAnyType",
+            "mode": "destroy",
+            "types": [
+              "brave"
+            ]
+          },
+          "then": {
+            "type": "placeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "onlyColor": [
+                "red"
+              ]
+            },
+            "from": "void",
+            "count": 1,
+            "share": "one"
+          }
+        }
+      },
+      {
+        "id": "BS47-002-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeOneOfAnyType",
+            "mode": "destroy",
+            "types": [
+              "brave"
+            ]
+          },
+          "then": {
+            "type": "placeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "onlyColor": [
+                "red"
+              ]
+            },
+            "from": "void",
+            "count": 1,
+            "share": "one"
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS47-003",
     "name": "月桂竜ダプネドラゴン",
     "type": "spirit",

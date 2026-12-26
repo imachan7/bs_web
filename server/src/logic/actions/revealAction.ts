@@ -1,7 +1,7 @@
 // オープン統合の器 reveal（docs/design/REVEAL_UNIFY.md §4）。
 // reveal.ts（旧17 type の置き場）は増やさず、こちらに新設する。
 import { placeNexusOnField } from "../nexusZone"
-import { recordTargets } from "../record"
+import { recordRevealedAddedToHand, recordTargets } from "../record"
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
@@ -204,6 +204,7 @@ function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, f
     }
     if (orHand && !handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
         player.hand.push(cardId)
+        recordRevealedAddedToHand(state, true)
         notifyHandGained(state, owner, 1)
         log(state, `${sourceName}：${getCard(cardId).name}を手札に加えた。`)
     } else {
@@ -266,6 +267,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 return
             }
             player.hand.push(cardId)
+            recordRevealedAddedToHand(state, true)
             notifyHandGained(state, owner, 1)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を手札に加えた。`)
             return
@@ -633,6 +635,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                 log(state, `${sourceName}：効果によって手札が増やせないため、残り${ids.length}枚はトラッシュに置かれた。`)
             } else {
                 destPlayer.hand.push(...ids)
+                if (ids.length > 0) recordRevealedAddedToHand(state, true)
                 notifyHandGained(state, action.destPid, ids.length)
                 log(state, `${destPlayer.name}は残り${ids.length}枚を手札に加えた。`)
             }
@@ -754,6 +757,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     // 【フレンド】【増食】の包みの記録（§4.2 F）。開いた札はその時点で書く
     action.keywordResolvedRecord?.openedCardIds.push(...revealed)
     if (from !== "burst" && revealed.length > 0) onDeckRemoveTop(srcPlayer, revealed.length)
+    recordRevealedAddedToHand(state, false)
     recordMoved(state, [...revealed])
     if (revealed.length === 0) {
         log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : action.upTo && openCount === 0 ? `${sourceName}：オープンしなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
