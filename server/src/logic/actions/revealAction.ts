@@ -18,6 +18,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
+import { makeOpenBothAccelDeclareAction, makeRevealedAccelDeclareAction, stepDeclareRevealedAccel } from "../keywords/revealedAccel"
 import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
@@ -794,6 +795,10 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     if (from !== "burst" && !state.pendingChoice) {
         const items = anyDeckOpenItems(state, revealed.map((cardId) => ({ pid: srcPid, cardId })), deckOpenSourceFromCtx(ctx))
         if (items.length > 0) postOpen.push({ action: { type: "addOpenedToHand", items, cursor: 0 } })
+        // デッキからオープンされたカード自身の【アクセル】使用宣言（F47-27。SD47-006。Q19783）。
+        // 召喚する対象の指定（後続の moveCards）より前に宣言を取り、発揮は派生の束へ積む
+        const declare = makeRevealedAccelDeclareAction(ctx, revealed.map((cardId, index) => ({ pid: srcPid, cardId, index })))
+        if (declare !== null) postOpen.push({ action: declare })
     }
     if (postOpen.length > 0) {
         resolveInOrder(state, postOpen, {
@@ -889,6 +894,27 @@ const openBothCompareCostHandler: ActionHandler<"openBothCompareCost"> = (ctx, a
         after,
     )
     if (suspended) return
+    finishOpenBothCompareCostAfterAccel(ctx, after, added)
+}
+
+// 手札回収の後、開いた札の【アクセル】使用宣言（F47-27）を挟んでから比較の続きへ進む
+function finishOpenBothCompareCostAfterAccel(
+    ctx: ActionCtx,
+    after: { type: "openBothCompareCost"; ownCardId: string; oppCardId: string; ownCost: number; oppCost: number; then: EffectAction },
+    added: { pid: PlayerId; cardId: string }[],
+): void {
+    const declare = makeOpenBothAccelDeclareAction(
+        ctx,
+        [{ pid: ctx.owner, cardId: after.ownCardId }, { pid: ctx.opp, cardId: after.oppCardId }],
+        after,
+        added,
+    )
+    if (declare !== null) {
+        const { suspended, declared } = stepDeclareRevealedAccel(ctx, declare)
+        if (suspended) return
+        finishOpenBothCompareCost(ctx, after, [...added, ...declared])
+        return
+    }
     finishOpenBothCompareCost(ctx, after, added)
 }
 
@@ -960,9 +986,42 @@ const addOpenedToHandHandler: ActionHandler<"addOpenedToHand"> = (ctx, action) =
     const { suspended, added } = stepAnyDeckOpenToHand(ctx, action)
     if (suspended || action.after === undefined) return
     if (action.after.type === "openBothCompareCost") {
-        finishOpenBothCompareCost(ctx, action.after, added)
+        finishOpenBothCompareCostAfterAccel(ctx, action.after, added)
     } else if (action.after.type === "openBothSummon") {
-        startOpenBothSummonAfter(ctx, action.after, added)
+        startOpenBothSummonAfterAccel(ctx, action.after, added)
+    }
+}
+
+// 手札回収の後、開いた札の【アクセル】使用宣言（F47-27）を挟んでから召喚の続きへ進む
+function startOpenBothSummonAfterAccel(
+    ctx: ActionCtx,
+    after: { type: "openBothSummon"; oppCardId: string; ownCardId: string; pick?: CardPick },
+    added: { pid: PlayerId; cardId: string }[],
+): void {
+    const declare = makeOpenBothAccelDeclareAction(
+        ctx,
+        [{ pid: ctx.opp, cardId: after.oppCardId }, { pid: ctx.owner, cardId: after.ownCardId }],
+        after,
+        added,
+    )
+    if (declare !== null) {
+        const { suspended, declared } = stepDeclareRevealedAccel(ctx, declare)
+        if (suspended) return
+        startOpenBothSummonAfter(ctx, after, [...added, ...declared])
+        return
+    }
+    startOpenBothSummonAfter(ctx, after, added)
+}
+
+// オープン【アクセル】の使用宣言（F47-27）。宣言が終わったら openBoth の続きへ進む
+// （宣言した札は召喚候補・デッキ下戻しから除くため added に合流させる）
+const declareRevealedAccelHandler: ActionHandler<"declareRevealedAccel"> = (ctx, action) => {
+    const { suspended, declared } = stepDeclareRevealedAccel(ctx, action)
+    if (suspended || action.source !== "openBoth") return
+    if (action.after.type === "openBothCompareCost") {
+        finishOpenBothCompareCost(ctx, action.after, [...action.added, ...declared])
+    } else {
+        startOpenBothSummonAfter(ctx, action.after, [...action.added, ...declared])
     }
 }
 
@@ -972,6 +1031,7 @@ const handlers = {
     revealRest: revealRestHandler,
     revealFinishSummon: revealFinishSummonHandler,
     declareOpenedSummon: declareOpenedSummonHandler,
+    declareRevealedAccel: declareRevealedAccelHandler,
     addOpenedToHand: addOpenedToHandHandler,
     openBothCompareCost: openBothCompareCostHandler,
     returnOpenedToDeckBottom: returnOpenedToDeckBottomHandler,

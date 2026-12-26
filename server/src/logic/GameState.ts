@@ -660,8 +660,8 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
         if (src) return withOwner({ cardId: src.cardId, effectId: first.levelRecheck.effectId })
     }
     // 破壊の列の項目（「フィールドに残る」・【不死】など）は、フレームの持ち主が破壊されたスピリットなので、アクションが持つ効果・カードを先に見る
-    const a = first.action as { effectId?: unknown; cardId?: unknown }
-    const effectId = typeof a.effectId === "string" ? a.effectId : first.effectId
+    const a = first.action as { effectId?: unknown; entryId?: unknown; cardId?: unknown }
+    const effectId = typeof a.effectId === "string" ? a.effectId : typeof a.entryId === "string" ? a.entryId : first.effectId
     if (effectId !== undefined) {
         const m = /^(.+)-e\d+$/.exec(effectId)
         if (m && CARD_DB.has(m[1]!)) return withOwner({ cardId: m[1]!, effectId })
@@ -761,6 +761,8 @@ export function resumeTriggerBatch(
             const hiddenFlags = groups.map((g, i) => {
                 const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
                 if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                // オープン【アクセル】は宣言時点で公開されている（F47-27）。抜き済みでどのゾーンにも無いが隠さない
+                if (first?.action.type === "resolveRevealedAccel") return false
                 if (first?.action.type === "zeroCounterWindow") return true
                 const src = rawCards[i]
                 return src !== null && src !== undefined && !isCardVisibleTo(state, frame.askPid, src.cardId)

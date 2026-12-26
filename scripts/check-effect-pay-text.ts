@@ -26,7 +26,6 @@ const EFFECT_PAY_ENTRY_KINDS = new Set([
 
 const UNSUPPORTED_FIXED_ACTION_TYPES = new Set([
     "deployNexus",
-    "redirectUsedMagic",
 ])
 
 function toHalfWidthNumber(raw: string): number {
@@ -79,6 +78,15 @@ function collectFromEffects(effects: unknown): {
                 if (!isValidEffectPay(dest.pay)) {
                     invalidPays.push(dest.pay)
                 }
+            }
+        } else if (rec.type === "redirectUsedMagic") {
+            // F47-27：after.pay に固定額を書けるようになった。pay が無い形は従来どおり書けない部品
+            const after = rec.after as Record<string, unknown> | undefined
+            if (after !== undefined && after.kind === "summonInstead" && after.pay !== undefined) {
+                moveCards.push({ dest: "summon", pay: after.pay, costOverride: undefined })
+                if (!isValidEffectPay(after.pay)) invalidPays.push(after.pay)
+            } else {
+                unsupportedActions.push(rec.type)
             }
         } else if (typeof rec.type === "string" && UNSUPPORTED_FIXED_ACTION_TYPES.has(rec.type)) {
             unsupportedActions.push(rec.type)

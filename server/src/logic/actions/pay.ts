@@ -360,6 +360,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     accelRepeatAfter: () => true,
     // addOpenedToHand：オープンされたカードの任意手札回収の内部専用（revealAction.ts）
     addOpenedToHand: () => true,
+    // declareRevealedAccel／resolveRevealedAccel：オープン【アクセル】の宣言と発揮の内部専用（F47-27。keywords/revealedAccel.ts）
+    declareRevealedAccel: () => true,
+    resolveRevealedAccel: () => true,
     // offerTrashToHand：トラッシュに置かれたカードの任意手札回収の内部専用（zones/mill.ts）
     offerTrashToHand: () => true,
     // offerDeckBottomToTegamoto：デッキ下戻し時の任意手元置きの内部専用（zones/deckBottomToTegamoto.ts）

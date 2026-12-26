@@ -2291,7 +2291,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AccelUseMode`（型）
 - `HandActivatedDef`（型）
 - `AccelUseInput`（型）
-- `findOpenAccelEntry`（fn）：タイミング不問で発揮・使用できる【アクセル】節を探す（BS38-XX02 Q6162・BS42-061 Q6762）。
+- `openAccelEntries`（fn）：タイミング不問で発揮・使用できる【アクセル】節を探す（BS38-XX02 Q6162・BS42-061 Q6762）。
+- `findOpenAccelEntry`（fn）
 - `stripTegamotoForAccel`（fn）：カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）
@@ -2547,6 +2548,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyRensaSymbolSnapshot`（fn）：Q6267：2段以上の【連鎖】の開始時点の自分の各色・究極シンボル数を控え、配下の if（rensa:true）へ引数で運ぶ。
 - `markRensa`（fn）：【連鎖】の節の中のアクションすべてに rensa を付ける。選択待ちで中断しても、再開用の action（{...action}）が印を運ぶ。
 - `fireRensaActivated`（fn）：節を解決し終えた直後（選択待ちから再開した後でも sequence の続きとして）呼ばれる
+
+## server/src/logic/keywords/revealedAccel.ts
+
+- `DeclareRevealedAccelAction`（型）
+- `revealedAccelCandidates`（fn）：オープンしたカードのうち、この節と使用できる【アクセル】の両方を持つものだけ
+- `offerRevealedAccel`（fn）：宣言の入口。候補が無ければ何もしない（項目を並べない）。宣言の完了（発揮を束へ積む）と
+- `stepDeclareRevealedAccel`（fn）
+- `revealedAccelOuterEffectId`（fn）：いま解決している効果の id を宣言の束の鍵として取る。取れない経路（効果の外）では
+- `makeRevealedAccelDeclareAction`（fn）：公開ゾーン（revealOpen）経由の宣言アクション。候補が無ければ null（項目を並べない）
+- `makeOpenBothAccelDeclareAction`（fn）：お互いのデッキを1枚ずつ開く経路（openBothSummon／openBothCompareCost）用の宣言アクション。
 
 ## server/src/logic/keywords/seimei.ts
 

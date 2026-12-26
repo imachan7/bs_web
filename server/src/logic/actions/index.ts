@@ -77,6 +77,7 @@ import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
 import accelUse from "../keywords/accelUse"
+import revealedAccel from "../keywords/revealedAccel"
 import change from "../keywords/change"
 import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
@@ -175,6 +176,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...keywordResolved,
     ...accel,
     ...accelUse,
+    ...revealedAccel,
     ...change,
     ...keywordRepeat,
     ...onstage,

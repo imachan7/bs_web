@@ -630,6 +630,11 @@ export type EffectDefTrigger =
           countAs: number // 何枚分として扱うか（BS40-XX01 は 2）
           optional: boolean // 「できる」＝true（持ち主が選ぶ）
       }
+    | {
+          id: string
+          kind: "accelUseWhenRevealed" // F47-27（SD47-006）：デッキからオープンされたとき、このカードの【アクセル】（同じカードの handActivated）を使用できる。宣言はオープン直後（召喚対象の指定と同時。Q19783）、発揮はオープンした効果の派生の束（「この効果発揮後」の区切りがあればその前、無ければ効果の出口）で召喚時効果などと並びターンプレイヤーが順を決める。欄は無い（指す先は同じカードの handActivated 1つ。判定は logic/keywords/revealedAccel.ts）
+          levels: null // オープン中のカードにレベルは無い
+      }
     | ({
           id: string
           kind: "openedBy" // 【フレンド】/【増食】・特定カード名の効果でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563・BS38-002/006）。

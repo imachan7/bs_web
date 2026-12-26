@@ -2634,6 +2634,45 @@ for (const card of targets) {
                     fired++
                 }
             }
+            // (6d) accelUseWhenRevealed：デッキからオープンされたときの【アクセル】宣言でしか読まれない（F47-27）。
+            // デッキ上に置いてオープンし、残り破棄の効果で宣言→発揮まで進める（対話ありで宣言に答える）
+            if (effects.some((e) => e.kind === "accelUseWhenRevealed")) {
+                for (const e of effects) {
+                    if (e.kind !== "accelUseWhenRevealed") continue
+                    const rb = buildBoard(card)
+                    hooks.setup?.(rb.s, card)
+                    if (rb.selfInst) {
+                        for (const zone of [rb.s.players.p1.field.spirits, rb.s.players.p1.field.ultimates, rb.s.players.p1.field.nexuses, rb.s.players.p1.field.grandwalkers]) {
+                            const i = zone.findIndex((x) => x.instanceId === rb.selfInst!.instanceId)
+                            if (i >= 0) zone.splice(i, 1)
+                        }
+                    }
+                    for (const inst of [...rb.s.players.p2.field.spirits, ...rb.s.players.p2.field.ultimates]) inst.isRested = true
+                    rb.s.players.p1.reserve = Math.max(rb.s.players.p1.reserve, 20)
+                    rb.s.players.p1.deck.unshift(card.cardId)
+                    rb.s.turnPlayer = "p1"
+                    rb.s.phase = "main"
+                    rb.s.interactiveTargets = true
+                    const rbBefore = totalCards(rb.s)
+                    shoot(
+                        `${card.cardId} accelUseWhenRevealed:${e.id}`,
+                        () =>
+                            resolveAction(rb.s, "p1", null, {
+                                type: "sequence",
+                                keepScope: true,
+                                actions: [
+                                    { type: "revealOpen", count: 1 },
+                                    { type: "moveCards", from: "revealed", count: "all", dest: "trash" },
+                                ],
+                            }),
+                        rb.s,
+                    )
+                    if (totalCards(rb.s) !== rbBefore) {
+                        throw new Error(`カードの総数が変わった（オープンアクセル盤面 ${rbBefore} → ${totalCards(rb.s)}）`)
+                    }
+                    fired++
+                }
+            }
             // (6c) openedBy／keywordRevealCostAs：デッキ上からキーワードでオープンされる場面でしか読まれない。
             // 開く側は同じキーワードの revealOpen＋moveCards{summonedBy} を持つ誘発から欄だけで選ぶ。
             // 非対話だと開く側の条件召喚が option より優先されて計測されない形があるので対話ありで撃つ
