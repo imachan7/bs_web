@@ -226,7 +226,7 @@ export function timedEffectComboError(action: {
         (c.type === "blockCost" && action.side === "own"))
     if (!action.all && action.target !== "lastTargets" && ownOne) {
         if (action.target === "self") {
-            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep", "nextOwnEndStep", "nextRefresh"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
+            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep", "nextOwnEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
         }
         if (action.target === "event" && every("immune") && ["turn", "battle", "nextRefresh"].includes(action.duration)) return null
         const enemy = action.side === undefined && every("canBlockWhileRested", "mustBlock")
