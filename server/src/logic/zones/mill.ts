@@ -747,7 +747,7 @@ function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: stri
     if (!state.players[pid].trashCards.includes(cardId)) return false
     if (summonDenial(state, { pid, cardId, from: "trash", cause: "effect", paid: true }) !== null) return false
     const card = getCard(cardId)
-    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: true })
+    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors })
     const maintain = summonMinCores(state, pid, card)
     const toll = summonVoidToll(state, card, pid)
     return summonPayPlan(state, pid, cost + maintain + toll, false, false) !== null
@@ -813,7 +813,7 @@ export function stepOfferTrashToHand(
         const entry = card.effects.find((e) => e.kind === "onMilledFromDeck" && e.id === item.effectId)
         if (item.summonPayFixed !== undefined) {
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
-            summonFreeFromTrashIndex(state, item.pid, card.name, idx, { effectPay: { fixed: item.summonPayFixed } })
+            summonFreeFromTrashIndex(state, item.pid, card.name, idx, { effectPay: { fixed: item.summonPayFixed }, effectSourceColors: card.colors })
             return
         }
         if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return

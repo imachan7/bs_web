@@ -58,6 +58,15 @@ export type GrandwalkerAction =
           paidBy: "treatedAsPaid" // コアをボイドに置いたものとして発揮する（BS44-CP01・LM18）
           targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
       }
+    | {
+          type: "destroyGrandwalker"
+          side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
+          keepPerName: number // 同名の創界神ネクサスごとに残す個数（残す個体は効果を使った側が選ぶ。BS46-023: 1）
+          optional: boolean // 「破壊できる」の任意実行（BS46-023: true）
+          // 再入用（内部専用）
+          confirmed?: Runtime<true>
+          keptIds?: Runtime<string[]>
+      }
 
 // 《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）
 export type OracleArrivalKind = NonNullable<Oracle["limit"]>["on"][number]

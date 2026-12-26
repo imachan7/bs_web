@@ -115,8 +115,9 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
     }
 
     const picks = action.picks ?? []
+    const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     const slotCands = picks.map((p) =>
-        candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true)),
+        candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, undefined, srcColors)),
     )
     const slotOptional = action.picksOptional === true
     let picked = action.slotPicked ?? []

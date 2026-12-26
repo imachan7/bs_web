@@ -1180,11 +1180,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     const costDeltaField = effect.target === "opponentAll" ? state.players[opponentOf(pid)].field : player.field
                     const costDeltaTargets = effect.target === "self"
                         ? [source]
-                        : [
-                            ...(kindList.includes("spirit") ? costDeltaField.spirits : []),
-                            ...(kindList.includes("ultimate") ? costDeltaField.ultimates : []),
-                            ...(kindList.includes("nexus") ? costDeltaField.nexuses : []),
-                        ]
+                        : effect.target === "braveHost"
+                          ? (player.field.combinedBraves.includes(source) ? hostsOf(player, source) : [])
+                          : [
+                              ...(kindList.includes("spirit") ? costDeltaField.spirits : []),
+                              ...(kindList.includes("ultimate") ? costDeltaField.ultimates : []),
+                              ...(kindList.includes("nexus") ? costDeltaField.nexuses : []),
+                          ]
                     // amountCounter（BS30-032-1・BS30-049-3）：量は amount × 数。数は発生源の持ち主基準で
                     // 1回だけ数える（対象ごとに変わる軸はこの欄では使わない）
                     const counterValue = effect.amountCounter !== undefined
@@ -1200,7 +1202,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) {
                             spirit.costAsContinuous = effect.setTo
-                            if (effect.combinedOnly === true) spirit.costAsIncludesBravesContinuous = true
+                            if (effect.combinedOnly === true || effect.target === "braveHost") spirit.costAsIncludesBravesContinuous = true
                         }
                         else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : (effect.amount ?? 0) * counterValue)
                     }
@@ -1718,6 +1720,43 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 }
             }
             if (zeroed) inst.symbolsZeroContinuous = true
+        }
+    }
+    // G46-1（BS46-005 Lv3・BS46-056 Lv2-3）：相手のネクサス／創界神ネクサスのシンボルを0にする。
+    // refreshLevelAsOverridesOnce 冒頭で symbolsZeroContinuous を全消去してから再計算するため、発生源が場を離れたら即座に戻る
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+        const field = state.players[pid].field
+        const normalNexuses = [...field.nexuses, ...field.spirits.filter((s) => getCard(s.cardId).type === "nexus")]
+        for (const source of effectSources(state, oppPid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentNexusSymbolsZero") continue
+                if (!entryActive(state, oppPid, source, effect, level)) continue
+                if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.turn === "own" && oppPid !== state.turnPlayer) continue
+                if (effect.turn === "opponent" && oppPid === state.turnPlayer) continue
+                const src = {
+                    pid: oppPid,
+                    type: getCard(source.cardId).type,
+                    colors: instColors(source),
+                    instanceId: source.instanceId,
+                    cardId: source.cardId,
+                }
+                if (effect.constraint.target.includes("grandwalker")) {
+                    for (const gw of field.grandwalkers) {
+                        gw.symbolsZeroContinuous = true
+                    }
+                    if (field.grandwalkers.length > 0) noteCoverage(effect, "globalConstraint")
+                }
+                if (effect.constraint.target.includes("nexus")) {
+                    for (const nx of normalNexuses) {
+                        if (!continuousEffectReaches(state, pid, nx, src)) continue
+                        nx.symbolsZeroContinuous = true
+                        noteCoverage(effect, "globalConstraint")
+                    }
+                }
+            }
         }
     }
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）

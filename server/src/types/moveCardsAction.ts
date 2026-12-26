@@ -61,6 +61,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     reserveOnly?: true
     sourceKeepLevel?: number // 発生源自身のコアは、この Lv を維持できる数を下回って支払い・置くコアに使えない（「召喚し、このスピリットを戻す」同時解決。BSC18-028）
     skipOnSummon?: true
+    skipOracle?: true // この効果で召喚した個体では《神託》でコアを置けない（G46-4・BS46-021/024/025/076）
     skipTensho?: true
     summonedBy?: string
     exhausted?: true // 疲労状態で召喚する（【フレンド】#1557）。summonedBy と同じ経路で召喚の入口（createSummoned）まで引数で運ぶ。召喚後の exhaust アクションではない（「疲労させられない」と別物）
