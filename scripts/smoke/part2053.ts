@@ -6,7 +6,7 @@
 // 二度と動かなかった（人間側画面は「相手がカードを選択中…」のまま固まる）。
 // 例外が起きたら印を外し、onGiveUp で知らせて AI を降参させること、
 // 配信や知らせ先の中で例外が起きてももう一度落ちないことを確かめる。
-import { assert, createGame, getCard, runTurnStart } from "./helpers"
+import { assert, asyncPart, createGame, getCard, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import { pumpAi } from "../../server/src/ai/runner"
 
@@ -132,6 +132,6 @@ async function main(): Promise<void> {
     }
 }
 
-void main().then(() => {
+asyncPart(main().then(() => {
     console.log("すべてのチェックに合格しました 🎉（part2053）")
-})
+}))

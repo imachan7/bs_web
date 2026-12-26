@@ -10,7 +10,7 @@
 // 通常モードでは従来どおり即座に投げ直す（挙動を変えない）。
 import { readdirSync } from "node:fs"
 import { join } from "node:path"
-import { noteHarnessError, reportEmptyPart, reportMutationAfterSuspend, summary } from "./smoke/helpers"
+import { noteHarnessError, reportEmptyPart, reportMutationAfterSuspend, summary, waitAsyncPart } from "./smoke/helpers"
 
 const INTERACTIVE =
     process.argv.includes("--interactive") || process.env.SMOKE_INTERACTIVE === "1"
@@ -50,15 +50,23 @@ if (shard) {
     console.log(`[SMOKE_SHARD=${shard.index}/${shard.total}] ${selectedParts.length}/${parts.length} パートを実行（part190 はカード単位で分割）`)
 }
 
-for (const part of selectedParts) {
-    try {
-        require(part.file)
-    } catch (e) {
-        if (!INTERACTIVE) throw e
-        noteHarnessError(`part${part.n}`, e as Error)
+async function main(): Promise<void> {
+    for (const part of selectedParts) {
+        try {
+            require(part.file)
+            await waitAsyncPart()
+        } catch (e) {
+            if (!INTERACTIVE) throw e
+            noteHarnessError(`part${part.n}`, e as Error)
+        }
+        reportMutationAfterSuspend(`part${part.n}`)
+        if (!INTERACTIVE) reportEmptyPart(`part${part.n}`)
     }
-    reportMutationAfterSuspend(`part${part.n}`)
-    if (!INTERACTIVE) reportEmptyPart(`part${part.n}`)
+
+    summary()
 }
 
-summary()
+main().catch((e) => {
+    console.error(e)
+    process.exit(1)
+})
