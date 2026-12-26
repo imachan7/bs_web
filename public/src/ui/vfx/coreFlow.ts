@@ -82,17 +82,20 @@ function spawnArrivalGlow(
     delayMs: number,
     freezeMs: number | null,
 ): void {
-    const pos = centerInBoard(cardEl)
-    if (!pos) return
-    const glow = document.createElement("div")
-    glow.className = "pc-vfx-coreflow-glow"
-    glow.style.left = `${pos.x}px`
-    glow.style.top = `${pos.y}px`
-    glow.style.width = `${pos.rect.width}px`
-    glow.style.height = `${pos.rect.height}px`
-    glow.style.setProperty("--vfx-flow-color", colorHex)
-    overlay.appendChild(glow)
-    applyFreezeOrScheduleRemove(glow, delayMs, 260, freezeMs)
+    // 置き場所は届く時に測る（【界放】で回復したスピリットは、飛んでいる間に横から縦へ戻る）
+    window.setTimeout(() => {
+        const pos = centerInBoard(cardEl)
+        if (!pos) return
+        const glow = document.createElement("div")
+        glow.className = "pc-vfx-coreflow-glow"
+        glow.style.left = `${pos.x}px`
+        glow.style.top = `${pos.y}px`
+        glow.style.width = `${pos.rect.width}px`
+        glow.style.height = `${pos.rect.height}px`
+        glow.style.setProperty("--vfx-flow-color", colorHex)
+        overlay.appendChild(glow)
+        applyFreezeOrScheduleRemove(glow, freezeMs === null ? 0 : delayMs, 260, freezeMs)
+    }, delayMs)
 }
 
 function spawnArcOrb(
