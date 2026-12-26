@@ -105,19 +105,19 @@ console.log("=== 1. BS41-024 アルファードン（e1: デッキ破棄保護�
     // 1a: 相手のデッキ破棄効果で破棄されるとき、残りの破棄が止まり自身を無償召喚
     const s = game("c024-e1-summon")
     s.players.p1.deck = [VANILLA, C024, VANILLA, VANILLA, VANILLA]
-    resolveAction(s, "p2", null, { type: "discard", from: "deck", side: "opponent", count: 5 }, "テスト破棄", undefined, "spirit")
+    resolveAction(s, "p2", null, { type: "discard", from: "deck", side: "opponent", count: 5 }, undefined, undefined, "spirit")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === C024), "024-e1: 破棄のかわりに無償召喚される")
     assert(s.players.p1.deck.length === 3, `024-e1: 2枚目の024で破棄が止まり残り3枚（実際: ${s.players.p1.deck.length}）`)
 
     // 1b: 対話モードで召喚を断っても、そのターンの間デッキは破棄されない（Q6523）
     const s2 = game("c024-e1-decline", true)
     s2.players.p1.deck = [C024, VANILLA, VANILLA, VANILLA]
-    resolveAction(s2, "p2", null, { type: "discard", from: "deck", side: "opponent", count: 4 }, "テスト破棄", undefined, "spirit")
+    resolveAction(s2, "p2", null, { type: "discard", from: "deck", side: "opponent", count: 4 }, undefined, undefined, "spirit")
     assert(s2.pendingChoice !== null, "024-e1: 召喚するか確認が出る")
     handleAction(s2, "p1", { type: "resolveChoice" })
     assert(!s2.players.p1.field.spirits.some((sp) => sp.cardId === C024), "024-e1: 断ると召喚されない")
     assert(s2.players.p1.deck.length === 3, `024-e1: 断っても残りの破棄が止まり3枚残る（実際: ${s2.players.p1.deck.length}）`)
-    resolveAction(s2, "p2", null, { type: "discard", from: "deck", side: "opponent", count: 2 }, "追撃破棄", undefined, "spirit")
+    resolveAction(s2, "p2", null, { type: "discard", from: "deck", side: "opponent", count: 2 }, undefined, undefined, "spirit")
     assert(s2.players.p1.deck.length === 3, "024-e1: 同じターンの追撃破棄も止まる")
 
     // 1c: e2 Lv2で緑かつ青として扱う（Q6525）。Lv1では緑のみ
@@ -355,14 +355,14 @@ console.log("=== 8. BS41-077 緑に飲まれた寺院（e1: 相手アタック�
     putNexus(s, "p2", C077, 0)
     const handBefore = s.players.p2.hand.length
     handleAction(s, "p1", { type: "nextPhase" }) // p1のアタックステップ＝p2から見て相手のアタックステップ
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 2, dest: "reserve" }, "テスト2点")
+    resolveAction(s, "p1", null, { type: "lifeCrush", count: 2, dest: "reserve" }, undefined)
     assert(s.players.p2.hand.length === handBefore + 2, `077-e1: ライフ2個減少で2枚ドロー（期待${handBefore + 2}, 実際${s.players.p2.hand.length}）`)
 
     // 8b: メインステップのライフ減少ではドローしない
     const s2 = game("c077-e1-main")
     putNexus(s2, "p2", C077, 0)
     const handBefore2 = s2.players.p2.hand.length
-    resolveAction(s2, "p1", null, { type: "lifeCrush", count: 1, dest: "reserve" }, "メイン1点")
+    resolveAction(s2, "p1", null, { type: "lifeCrush", count: 1, dest: "reserve" }, undefined)
     assert(s2.players.p2.hand.length === handBefore2, "077-e1: メインステップではドローしない")
 
     // 8c: e2 Lv2で相手のトラッシュのスピリット/ブレイヴが凍結、マジックは対象外、Lv1は凍結しない

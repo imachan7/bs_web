@@ -35,8 +35,8 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { normalReserveOf, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
-import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex, tryFreeSummonOnHandDiscard } from "../EffectModules"
-import { notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
+import { gateTargetedApply, notifyHandGained, placeBurst, placeCoresOnSpirit, summonFreeFromTrashIndex, tryFreeSummonOnHandDiscard } from "../EffectModules"
+import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { recordTargets } from "../record"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { summonDenial } from "../../../../shared/rules/summonGate"
@@ -645,6 +645,33 @@ const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal
 // すでに手札や別の領域へ移ったカードは追わない（2026-12-13 決定）。場に置かれるマジックも includeFieldPlaced で拾う（Q5430）
 const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcType, targetInstanceId, chosenOption, chosenCardIndex } = ctx
+    // F47-39（BSC32-036）：使用中のこのマジック自身をバーストとしてセットする。
+    // placeBurst はターン1回制限を触らないので、同じターンの2回目のセットもできる（Q26201）
+    if (action.to === "burstSet") {
+        const player = state.players[owner]
+        if (action.magicUseId !== undefined) {
+            const found = findMagicInUseById(state, owner, action.magicUseId)
+            if (!found) {
+                log(state, `${sourceName}：使用したマジックカードはすでに別の領域へ移動していた。`)
+                return
+            }
+            found.entry.dest = "burstSet"
+            placeBurst(state, owner, found.entry.cardId)
+            return
+        }
+        // バーストの thenPay／無償発揮経由：カードはバーストエリアに残っているので、そのままセットし直す。
+        // burstRevealedCardId を消すと finishBurstActivation はトラッシュへ送らない（BS44-045 の再セットと同じ印）
+        if (ctx.sourceCardId !== undefined && player.burst === ctx.sourceCardId) {
+            player.burstSet = true
+            delete player.burstRevealedCardId
+            log(state, `${player.name}はバーストをセットした。`)
+            fireFieldEventTriggers(state, owner, "ownBurstSet")
+            fireFieldEventTriggers(state, ctx.opp, "opponentBurstSet")
+            return
+        }
+        log(state, `${sourceName}：セットするマジックカードが見つからなかった。`)
+        return
+    }
     if (action.magicUseId === undefined) {
         log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
         return

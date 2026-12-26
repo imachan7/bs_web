@@ -99,6 +99,8 @@ export function resolveAction(
     action: EffectAction | LegacyMoveAction,
     ...rest: Parameters<typeof engineResolveAction> extends [unknown, unknown, unknown, unknown, ...infer R] ? R : never
 ): void {
+    // 5番目は対象の個体の id。説明の文を渡すと「存在しない対象」になり、何も試さずに合格する（BS45-007-e2。2026-12-26）
+    if (rest[0] !== undefined && /[ぁ-んァ-ヶ一-龠]/.test(rest[0])) throw new Error(`resolveAction の対象の個体に説明の文が渡されている: ${rest[0]}`)
     engineResolveAction(state, owner, self, migrateMoves(action) as EffectAction, ...rest)
     applyDeclaredBursts(state)
 }

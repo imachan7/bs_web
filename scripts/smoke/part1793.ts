@@ -99,7 +99,7 @@ console.log("=== 1. N1: BS38-073 リアクティブバリア（成立・対話�
     s.players.p1.reserve = 10
     handleAction(s, "p2", { type: "attack", instanceId: atk.instanceId })
     const lifeBefore = s.players.p1.life
-    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, "テスト2点バーン")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, undefined)
     assert(s.players.p1.life === lifeBefore - 1, `N1自動: 2点バーンが1点に抑えられる (${lifeBefore} -> ${s.players.p1.life})`)
     assert(s.players.p1.trashCards.includes(C_073), "N1自動: リアクティブバリアが破棄されている")
     assert(s.players.p1.hand.length === 0, "N1自動: 手札から離れている")
@@ -108,7 +108,7 @@ console.log("=== 1. N1: BS38-073 リアクティブバリア（成立・対話�
 
     // Q25489: 同ターン中の別効果による2点バーンはそのまま2点減る
     const lifeBefore2 = s.players.p1.life
-    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, "テスト2回目の2点バーン")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, undefined)
     assert(s.players.p1.life === lifeBefore2 - 2, `N1 Q25489: 別の効果は通常通り2点減る (${lifeBefore2} -> ${s.players.p1.life})`)
 
     // 1b. 対話モード：使う→フラッシュ効果も使う
@@ -120,7 +120,7 @@ console.log("=== 1. N1: BS38-073 リアクティブバリア（成立・対話�
     s2.players.p1.life = 5
     s2.players.p1.reserve = 10
     handleAction(s2, "p2", { type: "attack", instanceId: atk2.instanceId })
-    resolveAction(s2, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, "テスト2点バーン")
+    resolveAction(s2, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, undefined)
     assert(s2.pendingChoice?.kind === "option" && s2.pendingChoice.pid === "p1", "N1対話: 手札破棄の選択が出る")
     const opt = s2.pendingChoice?.options?.[0] ?? ""
     handleAction(s2, "p1", { type: "resolveChoice", option: opt })
@@ -134,7 +134,7 @@ console.log("=== 1. N1: BS38-073 リアクティブバリア（成立・対話�
     const s3 = game("n1_interactive_no", true)
     s3.players.p1.hand.push(C_073)
     s3.players.p1.life = 5
-    resolveAction(s3, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, "テスト2点バーン")
+    resolveAction(s3, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, undefined)
     assert(s3.pendingChoice?.kind === "option", "N1断る: 選択が出る")
     const declineOpt = s3.pendingChoice?.options?.find((o) => o.includes("破棄しない")) ?? ""
     handleAction(s3, "p1", { type: "resolveChoice", option: declineOpt })
@@ -390,7 +390,7 @@ console.log("=== 8. BS38-RV037 カシオペアシール（trashImmunity・5エ�
     assert(oppUlt.noRefreshUntilOwnEndSteps === 4, `RV037-e1: 回復不可カウンタも1減る (${oppUlt.noRefreshUntilOwnEndSteps})`)
     // trashImmunity確認：相手効果でトラッシュから除外しようとしても残る
     assert(s.players.p1.trashCards.includes(C_RV037), "RV037-e0: トラッシュにある")
-    resolveAction(s, "p2", null, { type: "moveCards", from: "trash", side: "opponent", count: 1, dest: "excluded" }, "相手トラッシュ除外")
+    resolveAction(s, "p2", null, { type: "moveCards", from: "trash", side: "opponent", count: 1, dest: "excluded" }, undefined)
     assert(s.players.p1.trashCards.includes(C_RV037), "RV037-e0: trashImmunityにより相手効果を受けない")
 }
 
