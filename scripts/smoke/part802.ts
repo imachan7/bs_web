@@ -123,7 +123,7 @@ console.log("=== A. 036 連鎖[青]：アタックの間にネクサス1つを�
 {
     // 青シンボルと自分のネクサスがある → 回復を使う
     const s = game("zamber-chain-blue")
-    const zamber = put(s, "p1", ZAMBER, 1) // Lv1（連鎖にLv条件は無い）
+    const zamber = put(s, "p1", ZAMBER, 2) // Lv2（【連鎖】は見出しの Lv2･Lv3 と一体。Q776）
     put(s, "p1", DOLPHIN, 1) // 青シンボル
     const arena = putNexus(s, "p1", ARENA, 0)
     assert(act(s, "p1", { type: "attack", instanceId: zamber.instanceId }) === null, "ザンバー・コングでアタック")
@@ -136,7 +136,7 @@ console.log("=== A. 036 連鎖[青]：アタックの間にネクサス1つを�
 {
     // 任意なので断れる → 回復しない
     const s = game("zamber-chain-decline")
-    const zamber = put(s, "p1", ZAMBER, 1)
+    const zamber = put(s, "p1", ZAMBER, 2)
     put(s, "p1", DOLPHIN, 1)
     const arena = putNexus(s, "p1", ARENA, 0)
     assert(act(s, "p1", { type: "attack", instanceId: zamber.instanceId }) === null, "ザンバー・コングでアタック")
@@ -149,7 +149,7 @@ console.log("=== A. 036 連鎖[青]：アタックの間にネクサス1つを�
 {
     // ターンに1回：同じターンの2回目のアタックでは使えない
     const s = game("zamber-chain-once")
-    const zamber = put(s, "p1", ZAMBER, 1)
+    const zamber = put(s, "p1", ZAMBER, 2)
     put(s, "p1", DOLPHIN, 1)
     const arena1 = putNexus(s, "p1", ARENA, 0)
     const arena2 = putNexus(s, "p1", ARENA, 0)
@@ -166,7 +166,7 @@ console.log("=== A. 036 連鎖[青]：アタックの間にネクサス1つを�
 {
     // 青シンボルが無ければ使えない
     const s = game("zamber-chain-noblue")
-    const zamber = put(s, "p1", ZAMBER, 1)
+    const zamber = put(s, "p1", ZAMBER, 2)
     const arena = putNexus(s, "p1", RED_NEXUS, 0)
     assert(act(s, "p1", { type: "attack", instanceId: zamber.instanceId }) === null, "ザンバー・コングでアタック")
     settle(s, [arena.instanceId])
@@ -176,12 +176,23 @@ console.log("=== A. 036 連鎖[青]：アタックの間にネクサス1つを�
 {
     // 自分のネクサスが無ければ使えない
     const s = game("zamber-chain-nonexus")
-    const zamber = put(s, "p1", ZAMBER, 1)
+    const zamber = put(s, "p1", ZAMBER, 2)
     put(s, "p1", DOLPHIN, 1)
     assert(act(s, "p1", { type: "attack", instanceId: zamber.instanceId }) === null, "ザンバー・コングでアタック")
     settle(s)
     assert(zamber.isRested, "ネクサスが無いので回復できない")
     takeLifeAndResolve(s, "p2")
+}
+
+{
+    // Lv1 では連鎖元が発揮されないので、【連鎖】も発揮しない（Q776）
+    const s = game("zamber-chain-lv1")
+    const zamber = put(s, "p1", ZAMBER, 1)
+    put(s, "p1", DOLPHIN, 1)
+    const arena = putNexus(s, "p1", ARENA, 0)
+    assert(act(s, "p1", { type: "attack", instanceId: zamber.instanceId }) === null, "Lv1 のザンバー・コングでアタック")
+    settle(s, [arena.instanceId])
+    assert(zamber.isRested && !arena.isRested, "Lv1 では【連鎖】の回復は無い")
 }
 
 console.log("=== B. 036 Lv2『アタック時』＋連鎖[緑]：相手のネクサス1つを手札に戻し、緑シンボルがあれば相手1体を疲労 ===")

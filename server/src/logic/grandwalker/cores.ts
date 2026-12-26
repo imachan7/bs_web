@@ -461,6 +461,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             self,
             undefined,
             { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType, sourceColors: ctx.srcColors },
+            "置く",
         )
         return
     }

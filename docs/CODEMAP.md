@@ -1664,6 +1664,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markGrandwalkerCoresTreatedAsPaid`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
 
+## server/src/logic/actions/payConfirm.ts
+
+- `payConfirmText`（fn）：払う確認の文とボタンの文字は組で作る（別々に条件を並べるとずれる。#2185）。
+
 ## server/src/logic/actions/payPaidValues.ts
 
 - `needsPaidSpirit`（fn）：then が払ったスピリットの値（合計コスト・実効BP・色）を要るか（BS11-076 の budget.atLeast・BS36-008 の budget.fromPaidBp・…
@@ -2701,7 +2705,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/lifeDamageReplace.ts
 
-- `startLifeDamageReplace`（fn）：置換が成立しうるなら引き取る。複数当たるときは減るコアが最も多い1つだけを提示する
+- `startLifeDamageReplace`（fn）
 
 ## server/src/logic/lifeGate.ts
 

@@ -104,7 +104,7 @@ greenSpiritConditionScenes(U009, N9, 5)
 const MOSQ = "クイック・モスキー"
 const bornMosq = [`自分.手札: ${MOSQ} → なし`, `自分.${MOSQ}.場所: なし → フィールド`, `自分.${MOSQ}.疲労: なし → false`, `自分.${MOSQ}.コア: なし → 1`, `自分.${MOSQ}.Lv: なし → 1`, `自分.${MOSQ}.BP: なし → 1000`]
 const lv3 = (me: Record<string, unknown>, deck: string[]) => ({ phase: "attack" as const, interactive: true, me: { ultimates: [{ card: U009, cores: 1 }], ...me }, opp: { deck, spirits: [{ card: VAN, label: "控え" }] } })
-const go9 = (t: ScenarioCtx, answer = yes): void => {
+const go9 = (t: ScenarioCtx, answer: typeof yes = { type: "resolveChoice", option: "召喚する" }): void => {
     atk(t, N9)
     tryAns(t, answer)
     tryAns(t, answer) // 候補が2枚以上で選ぶ待ちが出たときのため（出なければ何もしない）
