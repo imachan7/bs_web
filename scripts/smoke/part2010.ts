@@ -511,6 +511,21 @@ console.log("=== 10. BS44-060 砂海の処刑人ハイエナム（e1 バース�
     assert(s1.players.p2.hand.length === 1, `060-e1 働く：無償召喚で即座に手札1枚破棄（hand=${s1.players.p2.hand.length}）`)
     assert(s1.players.p2.trashCards.length === 1, "060-e1 働く：破棄された1枚がトラッシュへ")
 
+    // e1 効果の途中には割り込まない（Q1156）：「召喚し、1枚ドローする」効果なら、ドローのあとに破棄する。
+    // 手札は召喚する1枚だけなので、途中で割り込むと破棄するものが無く、引いた1枚が残る
+    const s1b = game("bs44-060-e1-after-effect")
+    put(s1b, "p1", HYENUM, 1)
+    s1b.players.p2.hand = [VANILLA]
+    s1b.players.p2.deck = [KIJUU, VANILLA]
+    resolveAction(s1b, "p2", null, {
+        type: "sequence",
+        actions: [
+            { type: "summon", from: "hand", nameIncludes: getCard(VANILLA).name },
+            { type: "draw", count: 1 },
+        ],
+    })
+    assert(s1b.players.p2.hand.length === 0 && s1b.players.p2.trashCards.includes(KIJUU), "060-e1：召喚した効果が終わってから、引いた1枚を破棄する")
+
     // e1 働かない（手札耐性）：相手に手札耐性（BS12-067）があれば破棄は防がれる
     const s2 = game("bs44-060-e1-immune")
     put(s2, "p1", HYENUM, 1)

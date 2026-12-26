@@ -126,7 +126,7 @@ console.log("=== 2. takeGrandwalkerCores 基本・例外・各行き先 ===")
         type: "pay",
         cost: { type: "takeGrandwalkerCores", pick: { side: "own" }, to: "void", count: 3, share: "spread" },
         then: { type: "draw", count: 1 },
-    }, "テスト")
+    }, undefined)
     assert(g1.cores === 0 && g2.cores === 0 && s.players.p1.hand.length === 1, "spread で2つから計3個取ってドロー")
 }
 {
@@ -140,7 +140,7 @@ console.log("=== 2. takeGrandwalkerCores 基本・例外・各行き先 ===")
         type: "pay",
         cost: { type: "takeGrandwalkerCores", pick: { side: "own" }, to: "void", count: 3, share: "spread" },
         then: { type: "draw", count: 1 },
-    }, "テスト")
+    }, undefined)
     assert(g1.cores === 1 && g2.cores === 1 && s.players.p1.hand.length === 0, "不足時はコアも減らずドローもしない")
 }
 {
@@ -155,14 +155,14 @@ console.log("=== 2. takeGrandwalkerCores 基本・例外・各行き先 ===")
         type: "pay",
         cost: { type: "takeGrandwalkerCores", pick: { side: "own" }, to: "void", count: 1, share: "one" },
         then: { type: "draw", count: 1 },
-    }, "テスト")
+    }, undefined)
     assert(g1.cores === 1 && s.players.p1.hand.length === 0, "ソウルコアのみではボイドへ払えず不発")
 
     // 通常コア1＋ソウルコア1なら1個だけボイドへ置け、ソウルコアは残る
     g1.cores = 2
     resolveAction(s, "p1", sp, {
         type: "takeGrandwalkerCores", pick: { side: "own" }, to: "void", count: 1, share: "one",
-    }, "テスト")
+    }, undefined)
     assert(g1.cores === 1 && s.players.p1.soulCore?.zone === "instance" && s.players.p1.soulCore.instanceId === g1.instanceId, "通常コア1個だけボイドに置きソウルコアが残る")
 }
 {
@@ -174,24 +174,24 @@ console.log("=== 2. takeGrandwalkerCores 基本・例外・各行き先 ===")
     const oppResBefore = s.players.p2.reserve
     resolveAction(s, "p1", sp, {
         type: "takeGrandwalkerCores", pick: { side: "opponent" }, to: "ownerReserve", count: 1, share: "each",
-    }, "テスト")
+    }, undefined)
     assert(oppG1.cores === 1 && oppG2.cores === 2 && s.players.p2.reserve === oppResBefore + 2, "each で相手の創界神それぞれから1個ずつ相手リザーブへ")
 
     resolveAction(s, "p1", sp, {
         type: "takeGrandwalkerCores", pick: { side: "opponent" }, to: "ownTrash", count: "all", share: "each",
-    }, "テスト")
+    }, undefined)
     assert(oppG1.cores === 0 && oppG2.cores === 0 && s.players.p1.trashCores === 3, "count:all + each で全コア移動")
 
     const ownG = put(s, "p1", APOLLON, 4)
     const ally = put(s, "p1", DINO, 1)
     resolveAction(s, "p1", sp, {
         type: "takeGrandwalkerCores", pick: { side: "own" }, to: "self", count: 2, share: "one",
-    }, "テスト")
+    }, undefined)
     assert(ownG.cores === 2 && sp.cores === 3, "to:self で発生源スピリットに置かれる")
 
     resolveAction(s, "p1", sp, {
         type: "takeGrandwalkerCores", pick: { side: "own" }, to: "ownSpirit", count: 2, share: "one",
-    }, "テスト")
+    }, undefined)
     assert(ownG.cores === 0 && sp.cores + ally.cores === 6, "to:ownSpirit で自分のスピリットに置かれる")
 }
 {
@@ -205,7 +205,7 @@ console.log("=== 2. takeGrandwalkerCores 基本・例外・各行き先 ===")
             { type: "takeGrandwalkerCores", pick: { side: "own" }, to: "void", count: 5, share: "one", upTo: true },
             { type: "draw", count: 1, countCounter: "lastGrandwalkerCores" },
         ],
-    }, "テスト")
+    }, undefined)
     assert(g1.cores === 0 && s.players.p1.hand.length === 3, "upTo で最大3個取り lastGrandwalkerCores=3 で3枚ドロー")
 }
 
@@ -225,7 +225,7 @@ console.log("=== 3. placeGrandwalkerCores 各取り元・coreLimit・誘発 ==="
         // coreLimit 3 に対して2個置こうとしても1個しか増えない（上限3）
         resolveAction(s, "p1", sp, {
             type: "placeGrandwalkerCores", pick: { side: "own" }, from: "void", count: 2, share: "one",
-        }, "テスト")
+        }, undefined)
         assert(ch.cores === 3, "coreLimit:3 の創界神は上限3で止まる")
 
         // 上限いっぱいの創界神しか無いときは pay 不成立
@@ -234,7 +234,7 @@ console.log("=== 3. placeGrandwalkerCores 各取り元・coreLimit・誘発 ==="
             type: "pay",
             cost: { type: "placeGrandwalkerCores", pick: { side: "own" }, from: "void", count: 1, share: "one" },
             then: { type: "draw", count: 1 },
-        }, "テスト")
+        }, undefined)
         assert(s.players.p1.hand.length === 0, "上限いっぱいの pay は不発")
 
         // ownTrash / ownLife / self からの移動
@@ -242,18 +242,18 @@ console.log("=== 3. placeGrandwalkerCores 各取り元・coreLimit・誘発 ==="
         s.players.p1.trashCores = 2
         resolveAction(s, "p1", sp, {
             type: "placeGrandwalkerCores", pick: { side: "own", name: "創界神アポローン" }, from: "ownTrash", count: 2, share: "one",
-        }, "テスト")
+        }, undefined)
         assert(ap.cores === 2 && s.players.p1.trashCores === 0, "from:ownTrash")
 
         const lifeBefore = s.players.p1.life
         resolveAction(s, "p1", sp, {
             type: "placeGrandwalkerCores", pick: { side: "own", name: "創界神アポローン" }, from: "ownLife", count: 1, share: "one",
-        }, "テスト")
+        }, undefined)
         assert(ap.cores === 3 && s.players.p1.life === lifeBefore - 1, "from:ownLife")
 
         resolveAction(s, "p1", sp, {
             type: "placeGrandwalkerCores", pick: { side: "own", name: "創界神アポローン" }, from: "self", count: 2, share: "one",
-        }, "テスト")
+        }, undefined)
         assert(ap.cores === 5 && sp.cores === 1, "from:self")
 
         // payResolve の必要数判定：トラッシュ1個では count:2 を払えない、each 2体×2個は4個必要、上限残り1個なら1個で払える
@@ -281,7 +281,7 @@ console.log("=== 3. placeGrandwalkerCores 各取り元・coreLimit・誘発 ==="
         type: "pay",
         cost: { type: "takeGrandwalkerCores", pick: { side: "own", color: "red" }, to: "self", count: 1, share: "spread" },
         then: { type: "draw", count: 1 },
-    }, "テスト")
+    }, undefined)
     assert(ap.cores === 3 && refused.cores === 1 && s.players.p1.hand.length === 0, "コアを置けない個体の【界放】は発揮せずコアも減らない")
 }
 
@@ -296,7 +296,7 @@ console.log("=== 4. 対話選択・中断再開・辞退 ===")
     const sp = put(s, "p1", MON, 1)
     resolveAction(s, "p1", sp, {
         type: "takeGrandwalkerCores", pick: { side: "own", color: "red" }, to: "self", count: 3, share: "spread",
-    }, "テスト")
+    }, undefined)
     assert(s.pendingChoice !== null && s.pendingChoice.coreSpread !== undefined, "2つの創界神からspreadで coreSpread 選択待ち")
     ok(s, "p1", { type: "resolveChoice", instanceId: g1.instanceId })
     ok(s, "p1", { type: "resolveChoice", instanceId: g1.instanceId })
@@ -315,7 +315,7 @@ console.log("=== 4. 対話選択・中断再開・辞退 ===")
             { type: "takeGrandwalkerCores", pick: { side: "own" }, to: "self", count: 3, share: "one", upTo: true },
             { type: "draw", count: 1, countCounter: "lastGrandwalkerCores" },
         ],
-    }, "テスト")
+    }, undefined)
     assert(s.pendingChoice !== null && s.pendingChoice.options?.includes("2") === true, "個数ステッパー選択待ち")
     ok(s, "p1", { type: "resolveChoice", option: "2" })
     assert(s.pendingChoice !== null && s.pendingChoice.candidates.includes(g1.instanceId) && s.pendingChoice.candidates.includes(g2.instanceId), "取り元の創界神選択待ち")
@@ -330,7 +330,7 @@ console.log("=== 4. 対話選択・中断再開・辞退 ===")
     const sp = put(s, "p1", MON, 1)
     resolveAction(s, "p1", sp, {
         type: "placeGrandwalkerCores", pick: { side: "own", family: "エジット" }, from: "void", count: 1, share: "one",
-    }, "テスト")
+    }, undefined)
     assert(s.pendingChoice !== null && s.pendingChoice.candidates.length === 2, "置き先の創界神2つが候補")
     ok(s, "p1", { type: "resolveChoice", instanceId: g2.instanceId })
     assert(s.pendingChoice === null && g1.cores === 1 && g2.cores === 2, "選んだ2枚目に+1")
@@ -347,7 +347,7 @@ console.log("=== 4. 対話選択・中断再開・辞退 ===")
     const sp = put(s, "p1", MON, 1)
     resolveAction(s, "p1", sp, {
         type: "placeGrandwalkerCores", pick: { side: "own", family: "エジット" }, from: "ownLife", count: 2, share: "spread",
-    }, "テスト")
+    }, undefined)
     ok(s, "p1", { type: "resolveChoice", instanceId: g1.instanceId })
     ok(s, "p1", { type: "resolveChoice", instanceId: g2.instanceId })
     assert(s.players.p1.life === 3 && g1.cores === 2 && g2.cores === 2, "ライフ2つを1個ずつ置く")
@@ -618,7 +618,7 @@ console.log("=== 6. AI 創界神コア選択 ===")
     const sp = put(s, "p1", MON, 1)
     resolveAction(s, "p1", sp, {
         type: "takeGrandwalkerCores", pick: { side: "own", color: "red" }, to: "self", count: 3, share: "spread",
-    }, "テスト")
+    }, undefined)
     assert(s.pendingChoice !== null, "AIテスト: 選択待ち発生")
     let guard = 0
     while (s.pendingChoice !== null && guard++ < 10) {

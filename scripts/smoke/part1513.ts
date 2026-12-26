@@ -223,7 +223,7 @@ console.log("=== 4. F25（eachFilter の BP上限加算）：赤【強化】が 
             count: 1,
             eachFilter: [{ maxBp: 5000, kinds: ["ultimate"] }],
         },
-        "BP上限加算テスト",
+        undefined,
         ["red"],
         "magic",
     )
