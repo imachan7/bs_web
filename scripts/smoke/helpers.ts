@@ -258,6 +258,16 @@ function assert(cond: boolean, label: string): void {
     }
 }
 
+// part が確認を1件もしていなければ失敗にする（「単独で起動したときだけ動く」書き方で全テストを素通りした。2026-12-27 part2069）
+let countedBefore = 0
+export function reportEmptyPart(label: string): void {
+    if (passed + failed === countedBefore) {
+        failed++
+        console.error(`  ❌ ${label} は確認を1件もしていない（関数の中に書いただけで呼んでいない、など）`)
+    }
+    countedBefore = passed + failed
+}
+
 // ── 保存則の検査 ────────────────────────────────────────────────────────────
 // 数え方は countCards.ts（fuzz と共用）
 
