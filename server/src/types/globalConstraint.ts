@@ -1,5 +1,6 @@
 // 場全体に掛かる制約 GlobalConstraintDef（kind:"globalConstraint" の constraint の種類）
 import type { EffectAction } from "./effectAction";
+import type { EffectPay } from "./effectPay";
 import type { CardPick } from "./cardPick";
 import type { CantRefreshDef } from "./cantRefresh";
 import type { LifeGuardDef } from "./lifeGuard";
@@ -137,6 +138,7 @@ export type GlobalConstraintDef =
     | { type: "burstFaceUp"; side: "opponent" } // side のバーストは表向きで公開し続ける（side は発生源の持ち主から見た陣営。判定は GameState.burstRevealedOf。BSC30-012・Q12131〜Q12134）
     | { type: "noBurstActivationByEvent"; events: BurstEvent[]; whileOwnAttackerFamily?: FamilyFilter; destroyedMaxBp?: number; bothSides?: true } // 発生源の持ち主の**相手**は、バースト条件が events のいずれかのバーストを**発動できない**（セットされたまま残る。noBurstEffectForPid は発動が成立して解決だけ飛ぶ別物）。whileOwnAttackerFamily＝発生源の持ち主のその系統のスピリットがアタックしている間だけ。ownSpiritDestroyed は byOpponentEffectOnly の有無を区別しない（現行データのバーストは全部「相手による」。2026-10-23）。destroyedMaxBp＝破壊されたスピリットの破壊時のBPがこの値以下の出来事だけに効く（Q4623。BPが運ばれていない出来事には効かない）。bothSides＝「お互いは発動できない」の読みで、発生源の持ち主自身のバーストも同じ条件で止める（BS24-003。2026-11-23 表）
     | { type: "coreIntakeSelfOnly" } // 発生源自身には、発生源自身の効果以外ではコアを置けない（配置時を含む。coreIntake.ts の coreIntakeRefused。BS23-072）
+    | { type: "keywordSummonPayRewrite"; keywords: Keyword[]; pay: Exclude<EffectPay, "free"> } // 発生源の持ち主の、keywords のキーワード召喚に書かれた「コストを支払わずに」を pay の支払いに変更できる（BSC33-052-1。召喚するカードを選ぶ前に持ち主が決め、変更すれば有償召喚として「コストを支払わずに召喚できない」制約を受けない。払えないときは変更の選択肢を出さない。判定は shared/rules/keywordSummonPayRewrite.ts、聞くのは server/src/logic/keywords/keywordSummonPayRewrite.ts）
     | { type: "onstageReturnSubstitute"; restTarget?: "self" | "subject" } // 発生源の持ち主のスピリットが【オンステージ】を発揮したとき、疲労させることで、デッキの下に戻す処理を「戻したものとして扱う」に代える（実際には戻さず残す。restTarget 省略／"self"＝発生源自身を疲労、BSC18-039-1。"subject"＝オンステージしたスピリット自身を疲労し発生源の疲労状態は問わない、BSC23-X02-2。判定は shared/rules/onstage.ts、処理は server/src/logic/keywords/onstage.ts）
     | { type: "burstActivationCost" } // 発生源の持ち主の**相手**は、バーストを発動するとき、そのカードのコスト（軽減込み）を発動宣言時に支払わなければ発動できない（払えなければセットしたまま。プレイヤーに掛かるのでセット中のカードの耐性は関係しない。burstActivationFee.ts。Q4617〜Q4621）
     | { type: "noBurstActivationByColor"; colors: Color[]; whileOwnAttackerKeyword?: Keyword } // 発生源の持ち主の**相手**は、colors のいずれかの色のバーストカードを発動できない（バースト条件のイベント軸は問わない。BS19-064・096）。whileOwnAttackerKeyword＝発生源の持ち主のそのキーワードを持つスピリットがアタックしている間だけ（§3.23。whileOwnAttackerFamily のキーワード版）

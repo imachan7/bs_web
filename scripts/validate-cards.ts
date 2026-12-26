@@ -1930,7 +1930,20 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             checkType(effectId, `${kind}.constraint`, (obj["constraint"] as Record<string, unknown>)["type"], VALID_CONSTRAINT_TYPES)
         }
         if (kind === "globalConstraint" && obj["constraint"] && typeof obj["constraint"] === "object") {
-            checkType(effectId, "globalConstraint.constraint", (obj["constraint"] as Record<string, unknown>)["type"], VALID_GLOBAL_CONSTRAINT_TYPES)
+            const constraint = obj["constraint"] as Record<string, unknown>
+            checkType(effectId, "globalConstraint.constraint", constraint["type"], VALID_GLOBAL_CONSTRAINT_TYPES)
+            // keywordSummonPayRewrite（BSC33-052-1）：keywords は無償召喚の経路を持つ
+            // onstage／friend だけ（それ以外は読み手が無く無言で不発になる）、
+            // pay は有償の EffectPay（"free" への書き換えは意味が無い）
+            if (constraint["type"] === "keywordSummonPayRewrite") {
+                const keywords = constraint["keywords"]
+                if (!Array.isArray(keywords) || keywords.length === 0 || keywords.some((k) => k !== "onstage" && k !== "friend") || new Set(keywords).size !== keywords.length) {
+                    add(c.cardId, `${effectId} の keywordSummonPayRewrite.keywords は "onstage"／"friend" の重複なし1件以上でなければならない（${JSON.stringify(keywords)}）`)
+                }
+                if (!isValidEffectPay(constraint["pay"]) || constraint["pay"] === "free") {
+                    add(c.cardId, `${effectId} の keywordSummonPayRewrite.pay は有償の EffectPay でなければならない（${JSON.stringify(constraint["pay"])}）`)
+                }
+            }
         }
         if (kind === "constraintSuppression") {
             checkType(effectId, "constraintSuppression.constraintType", obj["constraintType"], VALID_CONSTRAINT_TYPES)

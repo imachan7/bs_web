@@ -7008,6 +7008,46 @@ const SCENES = [
       if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
     },
   },
+  // BSC33-052-1（F47-43）：【オンステージ】で召喚するカードを選ぶ前に
+  // 「コストを支払わずに」を「1コスト支払って」に変更するか聞かれ、変更して召喚まで進む
+  {
+    id: "keywordPayRewriteOnstage", name: "64a 支払い書き換え：オンステージの変更確認→1コストで召喚 BSC33-052", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        hand: ["BSC33-010"],
+        field: { spirits: [{ cardId: "BSC33-010", cores: 1 }], nexuses: [{ cardId: "BSC33-052", cores: 0 }] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-010"]', 600)
+        ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
+      } else await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-010"] .activate-badge', 800)
+      // 召喚するカードの選択より先に、変更の確認が出る
+      await find(c.A, "変更して支払って召喚する", "#choice-options button", 4000)
+      await find(c.A, "変更せずコストを支払わずに召喚する", "#choice-options button")
+      if ([...c.A.querySelectorAll("#choice-options .card-pick-card")].some(vis)) throw new Error("変更の確認より先に召喚するカードの選択が出ている")
+      await press(c.A, "変更して支払って召喚する", 800)
+      // 候補が1枚だけだと自動で選ばれて支払い画面に進む。候補選択が出たら手札を押す
+      if ([...c.A.querySelectorAll('#hand .card.targetable[data-card-id="BSC33-010"]')].some(vis)) {
+        await clickSel(c.A, '#hand .card.targetable[data-card-id="BSC33-010"]', 800)
+      }
+      for (let i = 0; i < 14; i++) {
+        const summoned = c.A.querySelector('#my-spirits .card[data-card-id="BSC33-010"]')
+        const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
+        if (summoned && !choices) break
+        if (await pressOpt(c.A, "召喚", 800)) continue
+        if (await paySpreadFromReserve(c.A)) continue
+        if (await acceptChoice(c.A)) continue
+        await sleep(400)
+      }
+      if (!c.A.querySelector('#my-spirits .card[data-card-id="BSC33-010"]')) throw new Error("変更して召喚したオージェリア・ディーンが場にいない")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+      c.notes.push("選ぶ前に変更確認→変更して1コストで召喚まで完走 OK")
+    },
+  },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
   {
     id: "negatarosSwap", name: "56a 合体時アタック時に手札/トラッシュから入れ替えを選ぶ CB04-057 ネガタロス", phase: "attack",
