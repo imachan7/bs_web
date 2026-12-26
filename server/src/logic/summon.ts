@@ -35,6 +35,7 @@ import { opponentBattlerSummonedOrKourinedHandItems, opponentBraveSummonedHandIt
 import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../shared/cost"
 import { askSummonMillCount } from "./summonMillCost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
+import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "../../../shared/rules/keywordSummonPayRewrite"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, instMatchesCostFilter, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
@@ -1729,7 +1730,20 @@ export function summonFromHandFreeCandidateMatches(
     const selfFamily = action.sameFamilyAsSelf && self ? getCard(self.cardId).family : null
     const candidate = getCard(candidateId)
     if (action.onlyEventCard && !(action.onlyCardIds ?? []).includes(candidateId)) return false
-    if (summonDenial(state, { pid: owner, cardId: candidateId, from: zone, cause: "effect", mayCombine: true, ...(action.payCost ? { paid: true as const } : {}) })) return false
+    // BSC33-052-1：共有版（shared/rules/summonGate.ts）と同じ判定。変更を決める前は
+    // 無償・有償のどちらかで召喚できるカードを候補にし、決めた後は選んだ側だけで判定する
+    const rewriteKeyword = action.payCost ? null : keywordSummonPayRewriteKeyword(action.summonedBy)
+    const rewrite = rewriteKeyword !== null && action.keywordPayRewrite === undefined
+        ? keywordSummonPayRewrite(state, owner, rewriteKeyword)
+        : null
+    const rewrittenPay = typeof action.keywordPayRewrite === "object" ? action.keywordPayRewrite.pay : null
+    const denialFor = (paid: boolean): string | null =>
+        summonDenial(state, { pid: owner, cardId: candidateId, from: zone, cause: "effect", mayCombine: true, ...(paid ? { paid: true as const } : {}) })
+    if (action.payCost || rewrittenPay !== null) {
+        if (denialFor(true)) return false
+    } else if (rewrite !== null) {
+        if (denialFor(false) && (denialFor(true) || !keywordRewritePayable(state, owner, candidate, rewrite.pay, self, zone))) return false
+    } else if (denialFor(false)) return false
     // bravesOnly指定時はスピリットカードでなく**ブレイヴカードだけ**が対象
     // （recoverSpiritFromTrash.bravesOnlyと同義。BS10-096最後の優勝旗）
     // 手札のアルティメットカードをスピリットカードとして扱う（BS29-051/054 の handAsSpiritCard）。
@@ -1778,7 +1792,29 @@ export function summonFromHandFreeCandidateMatches(
     // 2026-08-23 まではリザーブだけで判定しており、盤面のコアでなら払えるカードが
     // 候補にすら出なかった（利用者報告。BS08空帝竜騎プラチナム等の帝竜騎サイクル6枚）
     if (action.payCost && !isTriggerCounterFree(state, owner, action.summonedBy) && !handSummonCostPayable(state, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : countEffectCounter(state, owner, self, action.costPaidAsIfCounter), costSpendableField(state, owner), action.fullReduction === true)) return false
+    // 変更して有償で召喚する側は、支払い＋維持コアをリザーブとフィールドのコアで払える候補だけ
+    if (rewrittenPay !== null && !keywordRewritePayable(state, owner, candidate, rewrittenPay, self, zone)) return false
     return true
+}
+
+// 書き換えた支払い（固定額1等）＋維持コア＋通行料を、リザーブとフィールドのコアで払えるか（共有版と同じ）
+function keywordRewritePayable(
+    state: GameState,
+    owner: PlayerId,
+    candidate: CardData,
+    pay: Exclude<EffectPay, "free">,
+    self: CardInstance | null,
+    zone: SummonZone,
+): boolean {
+    const { cost } = resolveEffectPay(state, owner, candidate, pay, {
+        fromHand: zone === "hand",
+        effectSummon: true,
+        effectSourceColors: self ? getCard(self.cardId).colors : [],
+    })
+    const maintain = candidate.type === "brave" && braveCombineCandidates(state, owner, candidate.cardId).length > 0
+        ? 0
+        : summonMinCores(state, owner, candidate)
+    return state.players[owner].reserve + costSpendableField(state, owner) >= cost + maintain + summonVoidToll(state, candidate, owner)
 }
 
 

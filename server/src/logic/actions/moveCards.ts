@@ -46,6 +46,8 @@ import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keyw
 import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, isValidEffectPay, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
+import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
+import { askKeywordSummonPayRewrite } from "../keywords/keywordSummonPayRewrite"
 
 type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
@@ -903,23 +905,23 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         })
     }
     // コストを支払う召喚・配置は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）。公開中の札はデッキ出どころ（F2）
-    const payable = (id: string): boolean => {
+    const payable = (id: string, pay: MoveCards["pay"] = action.pay): boolean => {
         if (dest !== "summon" && dest !== "summonOrPlace" && dest !== "placeNexus") return true
-        if (!isEffectPayPaid(action.pay)) return true
+        if (!isEffectPayPaid(pay)) return true
         const card = getCard(id)
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
-        const { cost } = resolveEffectPay(state, owner, card, action.pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors } : { fromHand: false, origin: "deck", effectSummon: false })
+        const { cost } = resolveEffectPay(state, owner, card, pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors } : { fromHand: false, origin: "deck", effectSummon: false })
         return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     // F46-4（Q22903・Q25602・Q25604）：ブレイヴカードとしても扱うネクサス/マジックは、本来の種別で召喚・配置可否を判定する
-    const summonable = (id: string): boolean => {
+    const summonable = (id: string, pay: MoveCards["pay"] = action.pay): boolean => {
         if (action.dest !== "summon" && action.dest !== "summonOrPlace") return true
         const t = getCard(id).type
         if (action.dest === "summon" && t !== "spirit" && t !== "brave" && t !== "ultimate") return false
         if (action.dest === "summonOrPlace" && t === "magic") return false
         if (t !== "spirit" && t !== "brave" && t !== "ultimate") return true
-        return summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
+        return summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(isEffectPayPaid(pay) ? { paid: true as const } : {}), ...(isSummonMove(action) && action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
     }
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, isPaidMove(action)) === null
@@ -931,7 +933,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return Array.isArray(base) ? base.map((n) => Math.max(0, n + delta)) : Math.max(0, (base ?? getCard(id).cost) + delta)
     }
     const friendPick = keyword === "friend" ? friendCostOverridePick(state, owner, self, action.pick) : action.pick
-    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => !cardSelfImmuneInZone(state, zone.pid, x.id, "revealed", owner) && matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self, "revealed") && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const candidates = (pay: MoveCards["pay"] = action.pay): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => !cardSelfImmuneInZone(state, zone.pid, x.id, "revealed", owner) && matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self, "revealed") && payable(x.id, pay) && summonable(x.id, pay) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string, doneBase?: string[]): void => {
@@ -976,6 +978,19 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     if (chosenCardIndex !== undefined) {
         sendPicked(chosenCardIndex)
         return
+    }
+    // BSC33-052-1：【フレンド】の「コストを支払わずに」を有償に変更できる間は、
+    // オープンしたカードを選ぶ前に変更するか聞く（#2156 回答）。変更側で召喚できる候補が
+    // 無い（払えない・候補が無い）ときは聞かず無償のまま。非対話（AI）は変更しない。
+    // 他の効果の無償召喚（summonedBy が friend でないもの）では聞かない
+    if (state.interactiveTargets && keyword === "friend" && isSummonMove(action) && action.pay === "free" && action.keywordPayRewriteDecided === undefined) {
+        const rewrite = keywordSummonPayRewrite(state, owner, "friend")
+        if (rewrite !== null && candidates(rewrite.pay).length > 0) {
+            // count/countCounter/costBudget の判別共用体は spread で枝が保てないので MoveCards として渡す（他の再開箇所と同じ）
+            const rewritten = { ...action, pay: rewrite.pay, keywordPayRewriteDecided: true as const } as MoveCards
+            const original = { ...action, keywordPayRewriteDecided: true as const } as MoveCards
+            if (askKeywordSummonPayRewrite(state, owner, self, "friend", rewritten, original)) return
+        }
     }
     const cands = candidates()
     // 【フレンド】/【増食】でオープンされたカード自身の option 節（#1563）：キーワードの条件を
