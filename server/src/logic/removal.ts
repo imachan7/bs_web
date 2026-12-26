@@ -704,13 +704,14 @@ function returnTrashOnOwnSpiritDestroyed(
     state: GameState,
     pid: PlayerId,
     families: string[],
-    opts: { isVanish: boolean; byOpponent: boolean },
+    opts: { isVanish: boolean; byOpponent: boolean; subjectIsSpirit: boolean },
 ): void {
     const player = state.players[pid]
     for (const cardId of [...player.trashCards]) {
         if (trashCardEffectsDisabled(state, cardId, pid)) continue
         const e = getCard(cardId).effects.find((x) => x.kind === "trashReturnOnOwnSpiritDestroyed")
-        if (!e || e.kind !== "trashReturnOnOwnSpiritDestroyed" || !families.includes(e.familyFilter)) continue
+        if (!e || e.kind !== "trashReturnOnOwnSpiritDestroyed") continue
+        if (e.subject === "anySpirit" ? !opts.subjectIsSpirit : !families.includes(e.familyFilter)) continue
         if (opts.isVanish && !e.includeVanish) continue
         if (e.byOpponentOnly && !opts.byOpponent) continue
         noteCoverage(e, "trashReturnOnOwnSpiritDestroyed")
@@ -950,7 +951,7 @@ function fireOwnSpiritDestroyed(
     const byOpponentForTrash = isVanish
         ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid)
         : byOpponentEffect || byBattle
-    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash })
+    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: getCard(inst.cardId).type !== "ultimate" })
     if (!isVanishWaiting(inst)) returnTrashOnOwnKeywordSpiritDestroyed(state, ownerPid, inst, byOpponentEffect || byBattle)
 }
 
@@ -1536,7 +1537,7 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
         const byOpponentForTrash = isVanish
             ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== e.pid)
             : e.byOpponentEffect || e.byBattle
-        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash })
+        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: getCard(e.inst.cardId).type !== "ultimate" })
     }
     for (const e of entries) returnTrashOnOwnKeywordSpiritDestroyed(state, e.pid, e.inst, e.byOpponentEffect || e.byBattle)
     if (state.pendingChoice && !state.winner) {
@@ -1657,8 +1658,10 @@ export function applyDestroyBatchAfter(
     if (after.millPerDestroyed) {
         // 破棄されるのは効果の持ち主から見た相手のデッキ。体数ぶんの破棄も「相手へのデッキ破棄効果」なので
         // 【強化】（青）および deckMillBonus の加算を最終枚数に足す（BS19_PLAN §2.1）
-        const bonus = opponentDeckMillBonus(state, ownerPid)
-        millDeck(state, opponentOf(ownerPid), destroyed * after.millPerDestroyed + bonus, ownerPid)
+        const { count, sourceCardId, sourceInstanceId } = after.millPerDestroyed
+        const inst = sourceInstanceId !== undefined ? findInstanceAnywhere(state, sourceInstanceId) : undefined
+        const bonus = opponentDeckMillBonus(state, ownerPid, undefined, { ...(sourceCardId !== undefined ? { cardId: sourceCardId } : {}), ...(inst ? { inst } : {}) })
+        millDeck(state, opponentOf(ownerPid), destroyed * count + bonus, ownerPid)
     }
     if (after.addToSelf) {
         // SJ15-09-1・BS39-014-2：破壊した個体のシンボルすべて（bp があれば BP も）を、このバトルの間 self へ追加する。

@@ -103,7 +103,7 @@ export function resolveFunsai(
     // funsai:true は **ここだけ**が立てる（BS08鳳翼の聖剣Lv2「【粉砕】以外の」の判定用。
     // discard{from:"deck"} は効果文で「デッキを破棄する」と書かれた通常の効果なので立てない）
     // 【粉砕】も【強化】（青）および deckMillBonus の「相手へのデッキ破棄効果」の枚数に含まれる（Q757）
-    const actual = millDeck(state, opponentPid, level + bonus + opponentDeckMillBonus(state, ownerPid), ownerPid, { sourceType: "spirit", funsai: true, sourceInstanceId: spirit.instanceId })
+    const actual = millDeck(state, opponentPid, level + bonus + opponentDeckMillBonus(state, ownerPid, "spirit", { cardId: spirit.cardId, inst: spirit }), ownerPid, { sourceType: "spirit", funsai: true, sourceInstanceId: spirit.instanceId })
     // 山札が破棄されない間も【粉砕】は0枚の破棄として成立する（2026-10-23 ユーザー確認）。後続は0枚として動く
     if (actual === 0 && deckMillBlockedByRule(state, opponentPid, true)) {
         state.lastFunsai = { total: 0, spirits: 0, nexuses: 0, magics: 0, costAtLeast4: 0, bursts: 0 }

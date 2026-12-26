@@ -170,11 +170,11 @@ console.log("=== 3. F13: costMod colorExclude＋effectSummonOnly（BS33-019 紫�
     put(s, "p2", SHISHIEN, 2) // 相手のLv2紫煙獅子（お互い対象）
     s.players.p1.hand = [VANILLA]
     s.players.p1.reserve = 5
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, "テスト効果")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, undefined)
     assert(s.players.p1.field.spirits.length === 0, "維持1＋余分5＝6必要なのでリザーブ5では召喚できない")
 
     s.players.p1.reserve = 6
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, "テスト効果")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === VANILLA), "リザーブ6なら5コスト余分＋維持1を払って召喚できる")
     assert(s.players.p1.reserve === 0, `余分5＋維持1＝6消費 (actual=${s.players.p1.reserve})`)
 }
@@ -184,7 +184,7 @@ console.log("=== 3. F13: costMod colorExclude＋effectSummonOnly（BS33-019 紫�
     put(s, "p1", SHISHIEN, 2)
     s.players.p1.hand = [VANILLA, VANILLA]
     s.players.p1.reserve = 7 // 維持1×2 + 余分5 = 7
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 2 }, "テスト同時召喚")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 2 }, undefined)
     assert(s.players.p1.field.spirits.filter((sp) => sp.cardId === VANILLA).length === 2, "同時2体召喚は余分合計5コスト＋維持2＝7コアで両方召喚できる")
     assert(s.players.p1.reserve === 0, `リザーブ7→0 (actual=${s.players.p1.reserve})`)
 }
@@ -194,7 +194,7 @@ console.log("=== 3. F13: costMod colorExclude＋effectSummonOnly（BS33-019 紫�
     put(s, "p2", SHISHIEN, 2)
     s.players.p1.hand = [RED_BRAVE]
     s.players.p1.reserve = 6 // 維持1 + 余分5 = 6
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, "テストブレイヴ召喚")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === RED_BRAVE), "赤ブレイヴの効果召喚でも5コスト余分を払って召喚できる")
     assert(s.players.p1.reserve === 0, `リザーブ6→0 (actual=${s.players.p1.reserve})`)
 }
@@ -214,7 +214,7 @@ console.log("=== 3. F13: costMod colorExclude＋effectSummonOnly（BS33-019 紫�
     put(s, "p2", SHISHIEN, 2)
     s.players.p1.hand = [KOBUSHI, PURPLE_RED]
     s.players.p1.reserve = 2 // 維持1×2 のみ
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 2 }, "テスト紫召喚")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 2 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === KOBUSHI), "紫単色の効果召喚には余分は掛からない")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === PURPLE_RED), "紫を含む多色カードの効果召喚には余分は掛からない")
     assert(s.players.p1.reserve === 0, "維持コア2個のみ消費")
@@ -225,7 +225,7 @@ console.log("=== 3. F13: costMod colorExclude＋effectSummonOnly（BS33-019 紫�
     put(s, "p2", SHISHIEN, 1) // Lv1
     s.players.p1.hand = [VANILLA]
     s.players.p1.reserve = 1 // 維持1のみ
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, "テスト効果")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === VANILLA), "Lv1の紫煙獅子では余分は掛からない")
     assert(s.players.p1.reserve === 0, "維持コア1個のみ消費")
 }
@@ -279,7 +279,7 @@ console.log("=== 5. F12 効果召喚コスト支払い時の選択待ち（Pendi
     s.players.p1.hand = [SHISHIEN]
     s.players.p1.deck = [VANILLA, VANILLA, VANILLA, VANILLA]
     s.players.p1.reserve = 7 // 0〜3枚すべて召喚可
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: "cost" }, "テスト効果召喚")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: "cost" }, undefined)
     if (s.pendingChoice?.kind === "card") {
         assert(handleAction(s, "p1", { type: "resolveChoice", cardIndex: 0 }) === null, "召喚するカード（紫煙獅子）を選べる")
     }
@@ -302,7 +302,7 @@ console.log("=== 5. F12 効果召喚コスト支払い時の選択待ち（Pendi
     s.players.p1.hand = [SHISHIEN]
     s.players.p1.deck = [VANILLA, VANILLA, VANILLA, VANILLA]
     s.players.p1.reserve = 5 // 0枚(7)と1枚(6)は不可、2枚(5)と3枚(4)のみ可
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: "cost" }, "テスト効果召喚Q5530")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: "cost" }, undefined)
     if (s.pendingChoice?.kind === "card") {
         assert(handleAction(s, "p1", { type: "resolveChoice", cardIndex: 0 }) === null, "破棄すれば払える紫煙獅子が候補に出る")
     }
@@ -321,7 +321,7 @@ console.log("=== 5. F12 効果召喚コスト支払い時の選択待ち（Pendi
     s.players.p1.hand = [SHISHIEN]
     s.players.p1.deck = [VANILLA, VANILLA, VANILLA, VANILLA]
     s.players.p1.reserve = 1 // Lv1維持のみ
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, "テスト無償効果召喚")
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1 }, undefined)
     assert(s.pendingChoice === null, "無償召喚では破棄枚数の選択待ちは出ない")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === SHISHIEN), "そのまま無償召喚される")
     assert(s.players.p1.deck.length === 4, "デッキは破棄されない")

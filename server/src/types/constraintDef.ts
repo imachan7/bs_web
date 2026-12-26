@@ -51,4 +51,5 @@ export type ConstraintDef =
     | { type: "noExhaustOnAttack"; firstAttackOfTurnOnly?: true } // アタック宣言時に疲労せずにアタックできる（BS39-032 癸の獣戦艦キングオックス5世）。firstAttackOfTurnOnly＝そのターンの最初のアタックのときだけ（Q6249・Q6324）
     | { type: "allowChangeSwapAsBrave"; cardName: string } // スピリット状態のこのブレイヴは、カード名が cardName（完全一致）のカードの【チェンジ】で入れ替えられる。入れ替えの系統・コストの条件は見ない（Q20992・Q20994〜Q20997）。判定は shared/rules/handSwap.ts の canSwapWithFieldSpirit
     | { type: "allowImajinAttack"; oncePerTurn?: true } // スピリット状態の異魔神ブレイヴがアタックできる（shared/rules/attack.ts の instCantAttack が読む。oncePerTurn＝その個体がこのターン1回まで。BS38-RVX06）
+    | { type: "treatedAsHavingSoulCore" } // F46-27（BS46-10thX02）：[ソウルコア]が置かれているものとして扱う（コアの数・Lv・支払いには数えない。Q7542・Q7543。判定は shared/rules/soulCore.ts の instanceHasSoulCore のみ）
 

@@ -24,6 +24,8 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
 {
     // 2文字以下の名前は、カードと関係のない選択肢の文にも当たる
     const names = [...new Set(CARDS.map((c) => c.name).filter((n) => n.length >= 3))]
+    // 系統を選ぶ選択肢（「天魔神皇」など）は、カード名の一部と重なっていてもカード名ではない
+    const families = new Set(CARDS.flatMap((c) => c.family))
     const baseline = JSON.parse(readFileSync(join(__dirname, "../../data/choice-source-baseline.json"), "utf8")) as Record<"noSource" | "nameOnly", Record<string, string>>
     const found = { noSource: new Map<string, string>(), nameOnly: new Map<string, string>() }
     let seen = 0
@@ -40,7 +42,7 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
             if (viewFor(s, { kind: "player", pid: pc.pid }).pendingChoice?.sourceCardId === undefined) found.noSource.set(key, `${label}「${pc.prompt}」`)
             // 発生源のカード自身の名前は、もう「何の効果か」で出ている（「手元の◯◯を破棄してライフを守る」の1択など）
             const own = found.noSource.has(key) ? undefined : CARDS.find((c) => c.cardId === pc.sourceCardId)?.name
-            const bare = pc.options?.find((o, i) => !pc.optionCards?.[i] && names.some((n) => n !== own && (own === undefined ? o : o.replaceAll(own, "")).includes(n)))
+            const bare = pc.options?.find((o, i) => !pc.optionCards?.[i] && !families.has(o) && names.some((n) => n !== own && (own === undefined ? o : o.replaceAll(own, "")).includes(n)))
             if (bare !== undefined) found.nameOnly.set(key, `${label}「${bare}」`)
         },
     }, parseShard(process.env.SMOKE_SHARD))

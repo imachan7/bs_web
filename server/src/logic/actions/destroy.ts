@@ -4,7 +4,7 @@ import { placeNexusOnField } from "../nexusZone"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
-import { resolveHandFreeMagicHandler, resolveHandKourinHandler } from "../handFreeSummon"
+import { resolveHandFreeMagicHandler, resolveHandKourinHandler, resolveMainStepStartFreeMagicHandler } from "../handFreeSummon"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -369,7 +369,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             const redirectedTo = action.picked?.redirectedTo
             destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })), destroyContext, {
                 ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
-                ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
+                ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
                 ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
                 ...(self ? { selfInstanceId: self.instanceId } : {}),
             })
@@ -484,7 +484,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                     destroyContext,
                     {
                         ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
-                        ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
+                        ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
                         ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
                         ...addToSelfAfter(ctx, action, found.pid, found.inst),
                         ...(self ? { selfInstanceId: self.instanceId } : {}),
@@ -599,7 +599,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             destroyContext,
             {
                 ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
-                ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
+                ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
                 ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
                 ...(passed.length === 1 ? addToSelfAfter(ctx, action, findSpiritAny(state, passed[0]!)!.pid, findSpiritAny(state, passed[0]!)!.inst) : {}),
                 ...(self ? { selfInstanceId: self.instanceId } : {}),
@@ -732,6 +732,13 @@ function destroyKeepOneTargets(
     destroyTargetList(ctx, settled, action)
 }
 
+// 「破壊した体数につきデッキをN枚破棄」に、効果の発生源を添えて運ぶ（破壊の後始末は発生源の ctx を持たない）
+function millPerDestroyedAfter(ctx: ActionCtx, count: number | undefined): Pick<NonNullable<Parameters<typeof destroyTargetsBatch>[4]>, "millPerDestroyed"> {
+    if (!count) return {}
+    const cardId = ctx.sourceCardId ?? ctx.self?.cardId
+    return { millPerDestroyed: { count, ...(cardId !== undefined ? { sourceCardId: cardId } : {}), ...(ctx.self ? { sourceInstanceId: ctx.self.instanceId } : {}) } }
+}
+
 // まとめた破壊。1体ごとに「復活しますか」で中断できる（中断したら destroyBatch フレームを積んで抜ける）
 export function destroyTargetList(
     ctx: ActionCtx,
@@ -755,7 +762,7 @@ export function destroyTargetList(
         const after = {
             ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
             ...(action.memberDrawPerDestroyed && action.memberDrawPerDestroyed.length > 0 ? { memberDrawPerDestroyed: action.memberDrawPerDestroyed } : {}),
-            ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
+            ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
             ...(action.voidCoreToSelfPerDestroyed ? { voidCoreToSelfPerDestroyed: true as const } : {}),
             ...(self ? { selfInstanceId: self.instanceId } : {}),
         }
@@ -1898,6 +1905,7 @@ const handlers = {
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveHandKourin: resolveHandKourinHandler,
     resolveHandFreeMagic: resolveHandFreeMagicHandler,
+    resolveMainStepStartFreeMagic: resolveMainStepStartFreeMagicHandler,
     attackEndedZoneFreeSummonInternal: attackEndedZoneFreeSummonInternalHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,

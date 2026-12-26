@@ -5535,6 +5535,7 @@
           2
         ],
         "amountPer": 1,
+        "sourceFilter": "any",
         "counter": {
           "ownTegamotoCards": {
             "cardType": "spirit",

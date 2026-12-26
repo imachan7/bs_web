@@ -7,6 +7,7 @@ import { noteCoverage, noteGrantedFrom } from "../coverage"
 import { checkHandFlashTimingError } from "../magicTiming"
 import { unknownCondition } from "../unknownCondition"
 import { bounceDenial } from "./bounceGate"
+import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { matchesPick } from "./cardPick"
 import { activeConstraints, braveCostAsFor, handCardBanned, timedAllFlashLocked, zoneSpiritEffectsDisabled } from "./constraints"
 import { entryActive } from "./effectStop"
@@ -77,6 +78,7 @@ export function canSwapWithFieldSpirit(
     if (target.asSpiritThisTurn !== undefined) return false
     const allowedAsBrave = opts.isChange && allowsChangeSwapAsBrave(board, pid, target, opts.sourceCardId)
     if (card(target.cardId).type !== "spirit" && !allowedAsBrave) return false
+    if (cardSelfCantReturnOrSwap(target.cardId, "field", "swap")) return false
     if (opts.oldDest === "hand") {
         if (bounceDenial(board, pid, target, "hand", true) !== null) return false
     } else if (opts.oldDest !== "trash") {

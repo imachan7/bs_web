@@ -102,9 +102,19 @@ export function derivedHoldId(state: GameState, event: string): string | undefin
 }
 
 export function holdDerived(state: GameState, effectId: string, items: CollectedTrigger[]): void {
+    holdInLane(state, effectId, items, "derived")
+}
+
+// 効果の解決中に起きたが、効果が終わったとき派生する効果より先に解決するもの（BS41-069「ただちに召喚できる」。Q1156・#2147）。
+// 効果の途中では割り込まず、出口（settleDerived）で派生の列より先に解決する
+export function holdBeforeDerived(state: GameState, effectId: string, items: CollectedTrigger[]): void {
+    holdInLane(state, effectId, items, "beforeDerived")
+}
+
+function holdInLane(state: GameState, effectId: string, items: CollectedTrigger[], lane: "beforeDerived" | "derived"): void {
     const frames = items.map((i) => {
         if (i.frame.kind !== "action") throw new Error(`派生の項目が action フレームでない: ${i.frame.kind}`)
-        return { key: i.key, label: i.label, frame: i.frame, ...(i.mergeKey !== undefined ? { mergeKey: i.mergeKey } : {}), ...(i.subjectIds !== undefined ? { subjectIds: i.subjectIds } : {}) }
+        return { lane, key: i.key, label: i.label, frame: i.frame, ...(i.mergeKey !== undefined ? { mergeKey: i.mergeKey } : {}), ...(i.subjectIds !== undefined ? { subjectIds: i.subjectIds } : {}) }
     })
     if (frames.length === 0) return
     const list = (state.derivedItems ??= [])
@@ -146,13 +156,18 @@ export function takeCostItems(state: GameState): CollectedTrigger[] {
     return takeDerived(state, COST_PAYMENT).items
 }
 
-function takeDerived(state: GameState, effectId: string): { items: CollectedTrigger[] } {
+// 指定した列の項目だけを取り出す。もう一方の列は預けたまま残す（beforeDerived の解決で選択待ちになったら、
+// 派生の列は答えの後の settleDerived で取り出す）
+function takeLane(state: GameState, effectId: string, lane: "beforeDerived" | "derived"): { items: CollectedTrigger[] } {
     const list = state.derivedItems
     const i = list?.findIndex((d) => d.effectId === effectId) ?? -1
     if (!list || i < 0) return { items: [] }
-    const [d] = list.splice(i, 1)
+    const slot = list[i]!
+    const taken = slot.items.filter((x) => x.lane === lane)
+    slot.items = slot.items.filter((x) => x.lane !== lane)
+    if (slot.items.length === 0) list.splice(i, 1)
     if (list.length === 0) delete state.derivedItems
-    const items: CollectedTrigger[] = d!.items.map((x) => ({
+    const items: CollectedTrigger[] = taken.map((x) => ({
         key: x.key,
         label: x.label,
         frame: x.frame,
@@ -162,6 +177,10 @@ function takeDerived(state: GameState, effectId: string): { items: CollectedTrig
         },
     }))
     return { items }
+}
+
+function takeDerived(state: GameState, effectId: string): { items: CollectedTrigger[] } {
+    return takeLane(state, effectId, "derived")
 }
 
 // 破壊の列が無い効果の派生：派生だけで1本の列にして、列の後にイベントバースト
@@ -221,6 +240,32 @@ export function pushSettleDerivedAfterSeparation(state: GameState, effectId: str
 }
 
 function settleAll(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
+    // 「派生より先」の列（BS41-069。Q1156・#2147）を、派生の列より先に解決する。
+    // 選択待ちになったら、残りの派生は答えの後にこの続き（settleDerived のフレーム）で解決する。
+    // フレームは resolveInOrder が積んだ残りの項目の後ろに入る（pushResumeFrames の挿入位置が進んでいるため）
+    for (;;) {
+        const before = takeLane(state, effectId, "beforeDerived")
+        if (before.items.length === 0 || state.winner) break
+        resolveInOrder(state, before.items, {
+            resolve: (i) => i.run(),
+            frame: (i) => i.frame,
+            askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+        })
+        if (state.pendingChoice && !state.winner) {
+            pushResumeFrames(state, [
+                {
+                    kind: "action",
+                    selfInstanceId: null,
+                    actorPid: state.turnPlayer,
+                    action: { type: "settleDerived", ...(separateAfterCommit ? { separateAfterCommit: true } : {}) },
+                    effectId,
+                    ...(recordTo !== undefined ? { recordScope: recordTo } : {}),
+                },
+            ])
+            return 0
+        }
+        if (state.pendingChoice) break
+    }
     const derived = takeDerived(state, effectId)
     if (separateAfterCommit) consumeEffectDrawTwoTriggers(state, effectId, derived.items)
     if (state.winner) derived.items.length = 0

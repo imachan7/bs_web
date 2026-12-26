@@ -190,6 +190,32 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
     return hasColor
 }
 
+// 自分のフィールドにあるシンボルすべてが allowed（色・極・神）だけか（BS46-058-2：「黄/神シンボルしかなければ」）。
+// シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false
+export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readonly SymbolMark[]): boolean {
+    const p = board.players[pid]
+    let hasAny = false
+    for (const inst of [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)]) {
+        if (inst.colorless) continue
+        const { units } = symbolUnitsOf(inst)
+        if (units.length === 0) continue
+        for (const u of units) {
+            for (const sym of u) {
+                if (!allowed.includes(sym)) return false
+                hasAny = true
+            }
+        }
+        for (const g of grantedColorsOf(inst)) {
+            if (!allowed.includes(g)) return false
+        }
+    }
+    for (const sym of tegamotoFieldSymbols(p)) {
+        if (!allowed.includes(sym)) return false
+        hasAny = true
+    }
+    return hasAny
+}
+
 // 自分のトラッシュにあるカードに印刷されたシンボルが指定色だけか（Q6662：他色シンボル・究極シンボルが
 // 1つでもあれば false。シンボルの無いカードは妨げにならない。指定色シンボルが1つも無ければ false）
 export function ownTrashOnlySymbolColor(board: Board, pid: PlayerId, color: Color): boolean {

@@ -632,6 +632,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
                   )
                 : action.count,
             srcType,
+            self ? { cardId: self.cardId, inst: self } : {},
         )
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         // asMany（「可能な限り」）：1枚以上破棄できれば成立する（Q5327。BS31-070-2）

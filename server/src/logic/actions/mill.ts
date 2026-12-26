@@ -12,16 +12,16 @@ import { countedAmount } from "../counted"
 import { currentRecordScope, recordMoved, takeDeferredMilled } from "../record"
 import { chimeiBonus } from "../keywords/chimei"
 import { daikyoshuMillBonusTotal } from "../keywords/kyoshu"
-import { opponentDeckMillBonus } from "../deckMillBonus"
+import { opponentDeckMillBonus, type DeckMillSource } from "../deckMillBonus"
 import { hasDeckMillTax, withDeckMillTax } from "../effectTax"
 
 export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" }>
 
 // 【強化】（青）＋ deckMillBonus：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 // 上限（countMax）のある破棄は上限を超えない（Q764）。ハンドラと pay 判定の両方から使う
-export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number, srcType?: CardType): number {
+export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number, srcType: CardType | undefined, millSource: DeckMillSource): number {
     if (action.side !== "opponent" || count < 1) return count
-    const bonus = opponentDeckMillBonus(state, owner, srcType)
+    const bonus = opponentDeckMillBonus(state, owner, srcType, millSource)
     if (bonus === 0) return count
     return action.countMax !== undefined ? Math.min(count + bonus, action.countMax + millCapBonusFor(state, owner)) : count + bonus
 }
@@ -57,7 +57,11 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         const until = action.until
         // 【大強襲】の破棄（BS43-RV031-3）：このスピリットの daikyoshuMillBonus 分を足す
         const daikyoshuBonus = action.daikyoshuMill === true && self ? daikyoshuMillBonusTotal(state, owner, self) : 0
-        const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count + daikyoshuBonus, srcType)
+        const millSource: DeckMillSource = {
+            ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : self ? { cardId: self.cardId } : {}),
+            ...(self ? { inst: self } : {}),
+        }
+        const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count + daikyoshuBonus, srcType, millSource)
         const actual = millDeck(state, targetPid, millCount, owner, { ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}), ...(self ? { sourceInstanceId: self.instanceId } : {}), ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : self ? { sourceCardId: self.cardId } : {}), ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}), ...(action.fromUTriggerHit === true ? { uTriggerHit: true } : {}), ...(action.fromOnAttack === true ? { onAttackEffect: true as const } : {}) }, { ...(until ? { until: (id: string) => matchesPick(id, until) } : {}), ...(action.deferMilledTriggers === true ? { deferMilledTriggers: true as const } : {}) })
         recordMoved(state, state.players[targetPid].trashCards.slice(beforeLen, beforeLen + actual), scope)
         if (chimei && actual > 0 && self) fireFieldEventTriggers(state, owner, "ownChimeiMilled", { pid: owner, inst: self }, undefined, undefined, actual)

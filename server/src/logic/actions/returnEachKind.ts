@@ -14,7 +14,7 @@ import { targetableNexuses } from "../targeting"
 import { attemptOf } from "./filter"
 import type { ActionCtx } from "./types"
 
-export type EachKindReturnAction = Extract<EffectAction, { type: "return"; to: "deckTop" }> & {
+export type EachKindReturnAction = Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom" }> & {
     eachKinds: ("spirit" | "ultimate" | "nexus")[]
 }
 
@@ -24,7 +24,7 @@ const KIND_LABEL: Record<"spirit" | "ultimate" | "nexus", string> = {
     nexus: "ネクサス",
 }
 
-function candidatesForKind(ctx: ActionCtx, kind: "spirit" | "ultimate" | "nexus"): CardInstance[] {
+function candidatesForKind(ctx: ActionCtx, kind: "spirit" | "ultimate" | "nexus", to: "deckTop" | "deckBottom"): CardInstance[] {
     const { state, owner, opp, srcColors, srcType } = ctx
     if (kind === "spirit" || kind === "ultimate") {
         return pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "bounce", { kinds: [kind] })
@@ -41,12 +41,13 @@ function candidatesForKind(ctx: ActionCtx, kind: "spirit" | "ultimate" | "nexus"
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
                 ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
                 ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
-            }) === null && bounceDenial(state, opp, n, "deckTop") === null,
+            }) === null && bounceDenial(state, opp, n, to) === null,
     )
 }
 
-export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAction): void {
+export function returnEachKindToDeck(ctx: ActionCtx, action: EachKindReturnAction): void {
     const { state, owner, opp, self, sourceName } = ctx
+    const posLabel = action.to === "deckTop" ? "上" : "下"
     const picked = [...(action.eachPicked ?? [])]
     let step = action.eachStep ?? 0
     // action.eachStep がある（自分が出した選択からの再入）ときだけ targetInstanceId を答えとして読む
@@ -56,7 +57,7 @@ export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAc
     }
     while (step < action.eachKinds.length) {
         const kind = action.eachKinds[step]!
-        const candidates = candidatesForKind(ctx, kind)
+        const candidates = candidatesForKind(ctx, kind, action.to)
         if (candidates.length === 0) {
             step += 1
             continue
@@ -70,7 +71,7 @@ export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAc
         requestChoice(
             state,
             owner,
-            `${sourceName}：デッキの上に戻す相手の${KIND_LABEL[kind]}を1つ選んでください`,
+            `${sourceName}：デッキの${posLabel}に戻す相手の${KIND_LABEL[kind]}を1つ選んでください`,
             candidates.map((c) => c.instanceId),
             false,
             { ...action, eachPicked: picked, eachStep: step },
@@ -81,11 +82,11 @@ export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAc
     const baseIds = action.picked?.ids ?? picked
     if (baseIds.length === 0) {
         recordMoved(state, [])
-        log(state, `${sourceName}：デッキの上に戻せる対象がいなかった。`)
+        log(state, `${sourceName}：デッキの${posLabel}に戻せる対象がいなかった。`)
         return
     }
     // 同時に指定された対象が出そろった時点で付け替え割り込みを1回通す（TARGET_REDIRECT.md §1・Q962）
-    const allCandidates = [...new Set([...baseIds, ...action.eachKinds.flatMap((k) => candidatesForKind(ctx, k).map((c) => c.instanceId))])]
+    const allCandidates = [...new Set([...baseIds, ...action.eachKinds.flatMap((k) => candidatesForKind(ctx, k, action.to).map((c) => c.instanceId))])]
     const settled = settleTargets(
         ctx,
         { ...action, eachPicked: baseIds, eachStep: action.eachKinds.length },
@@ -96,7 +97,7 @@ export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAc
     if (settled === null) return
     if (settled.length === 0) {
         recordMoved(state, [])
-        log(state, `${sourceName}：デッキの上に戻せる対象がいなかった。`)
+        log(state, `${sourceName}：デッキの${posLabel}に戻せる対象がいなかった。`)
         return
     }
     const ordered = action.orderedIds ?? []
@@ -107,7 +108,7 @@ export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAc
         suspend(state, {
             pid: owner,
             kind: "target",
-            prompt: `${sourceName}：デッキの上に戻す順番を選んでください（${remaining.length}枚。先に選んだカードが上）`,
+            prompt: `${sourceName}：デッキの${posLabel}に戻す順番を選んでください（${remaining.length}枚。先に選んだカードが${posLabel}）`,
             candidates: remaining,
             orderPick: { keys: [...remaining], cardIds: remaining.map(cardIdOf) },
             optional: false,
@@ -131,11 +132,11 @@ export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAc
     let returned = 0
     for (let i = 0; i < finalOrder.length; i++) {
         const id = finalOrder[i]!
-        // moveReturned は rank の昇順で unshift するため、先頭（i=0）が一番上（deck[0]）になるよう逆順の rank を付ける
-        const rank = finalOrder.length - 1 - i
+        // deckTop は rank の昇順で unshift するため先頭（i=0）が一番上になるよう逆順、deckBottom は push するため昇順
+        const rank = action.to === "deckTop" ? finalOrder.length - 1 - i : i
         const found = findSpiritAny(state, id)
         if (found) {
-            if (markBounce(state, found.pid, found.inst, "deckTop", sourceName)) {
+            if (markBounce(state, found.pid, found.inst, action.to, sourceName)) {
                 if (found.inst.waiting?.kind === "return") found.inst.waiting.rank = rank
                 movedCardIds.push(found.inst.cardId)
                 returned += 1
@@ -143,7 +144,7 @@ export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAc
             continue
         }
         const nexus = findNexus(state.players[opp], id)
-        if (nexus && markNexusBounce(state, opp, nexus, "deckTop")) {
+        if (nexus && markNexusBounce(state, opp, nexus, action.to)) {
             if (nexus.waiting?.kind === "return") nexus.waiting.rank = rank
             movedCardIds.push(nexus.cardId)
             returned += 1
@@ -151,5 +152,6 @@ export function returnEachKindToDeckTop(ctx: ActionCtx, action: EachKindReturnAc
     }
     recordMoved(state, movedCardIds)
     if (returned > 0) flushBounces(state)
-    else log(state, `${sourceName}：デッキの上に戻せる対象がいなかった。`)
+    else log(state, `${sourceName}：デッキの${posLabel}に戻せる対象がいなかった。`)
 }
+

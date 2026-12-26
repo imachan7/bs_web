@@ -369,6 +369,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "revealedAs" // F46-4（BS46-087・090・RV009〜RV012）：自分の指定色の効果でデッキからオープンされたこのカードは、指定種別・指定系統のカードとしても扱う（召喚・配置可否は本来の種別で判定：Q22903・Q25602・Q25604）
+          byOwnColor: Color
+          cardType: CardType
+          addFamily: string
+      }
+    | {
+          id: string
           kind: "magicAsGrant" // N3 付与形（BS32-X05-1 妖戒大将カシャネコ・イクサ）：指定系統を持つ自分のスピリットカードをマジックカードとしても扱い、仮想フラッシュ効果を与える（フィールド上は対象外）
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -1221,10 +1228,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル）
+          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル／S8：BS46-079）
           levels: number[] | null
           amountPer: number
           counter: EffectCounter
+          sourceFilter: "any" | { cardName: string } // S8：どの発生源のデッキ破棄効果に乗るか（必須。"any"＝すべて、{ cardName }＝カード名完全一致）
           uniqueByName?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }

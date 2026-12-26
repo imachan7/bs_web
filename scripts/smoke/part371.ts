@@ -44,6 +44,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     spiritEffectLifeLossBonusForPid: "p1",
     noFreeSummonForPid: "p2",
     noSummonByEffectForPid: "p2",
+    deckMillBonus: "p1",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {

@@ -1,6 +1,6 @@
 // カードを選んで動かす統合の器（旧 toHand／toDeck ほか「選ぶ＋送る」の type をここへ寄せる）
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
-import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
+import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { battlers } from "../../../../shared/rules/level"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { costSpendableField } from "../coreGate"
@@ -211,6 +211,9 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner)) &&
                 (effectiveFrom(action) !== "tegamoto" || !cardSelfImmuneInZone(state, zonePid, id, "tegamoto", owner)) &&
+                ((effectiveFrom(action) !== "trash" && effectiveFrom(action) !== "tegamoto") ||
+                    (action.dest !== "hand" && action.dest !== "deckTop" && action.dest !== "deckBottom") ||
+                    !cardSelfCantReturnOrSwap(id, effectiveFrom(action) as "trash" | "tegamoto", action.dest === "hand" ? "hand" : "deck")) &&
                 (fromEventIdx === undefined || fromEventIdx.has(j)) &&
                 (lastMoved === undefined || lastMoved.includes(id)),
         )
@@ -287,7 +290,8 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     const fieldCores = costSpendableField(state, pid)
     if (action.dest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
-        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true, false, sourceKeep)
+        const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
+        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep)
         if (!isEffectPayPaid(action.pay) || action.pay === "fieldCoresOnly") return false
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
@@ -302,7 +306,7 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
             effectSummon: true,
             millDeckCount: maxMill,
         })
-        const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid)
+        const totalNeed = minCores + cost + summonVoidToll(state, card, pid)
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
         }
@@ -438,6 +442,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
+            ...(action.lv1CostZeroThisTurn ? { lv1CostZeroThisTurn: true as const } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
@@ -700,6 +705,7 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
             ctx.state,
             zonePid,
             ctx.self,
+            action.from === "revealed" ? "revealed" : action.from === "hand" ? "hand" : undefined,
         ),
     )
 }
@@ -768,7 +774,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             const found = keywordRevealRestMod(state, owner, action.keyword, self)
             if (found) {
                 const mod = found.effect
-                const matching = zone.cardIds.filter((id) => matchesPick(id, mod.pick, undefined, ctx.sourceCardId, state, zone.pid))
+                const matching = zone.cardIds.filter((id) => matchesPick(id, mod.pick, undefined, ctx.sourceCardId, state, zone.pid, self, "revealed"))
                 if (matching.length > 0) {
                     const destLabel = mod.dest === "hand" ? "手札に加える" : "デッキの上に戻す"
                     if (mod.optional && state.interactiveTargets && ctx.chosenOption === undefined) {
@@ -872,10 +878,15 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
-    const summonable = (id: string): boolean =>
-        (action.dest !== "summon" && action.dest !== "summonOrPlace") ||
-        (getCard(id).type !== "spirit" && getCard(id).type !== "brave" && getCard(id).type !== "ultimate") ||
-        summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
+    // F46-4（Q22903・Q25602・Q25604）：ブレイヴカードとしても扱うネクサス/マジックは、本来の種別で召喚・配置可否を判定する
+    const summonable = (id: string): boolean => {
+        if (action.dest !== "summon" && action.dest !== "summonOrPlace") return true
+        const t = getCard(id).type
+        if (action.dest === "summon" && t !== "spirit" && t !== "brave" && t !== "ultimate") return false
+        if (action.dest === "summonOrPlace" && t === "magic") return false
+        if (t !== "spirit" && t !== "brave" && t !== "ultimate") return true
+        return summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
+    }
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, isPaidMove(action)) === null
     const revealCardCost = (id: string, i: number): number | number[] | undefined => {
@@ -886,7 +897,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return Array.isArray(base) ? base.map((n) => Math.max(0, n + delta)) : Math.max(0, (base ?? getCard(id).cost) + delta)
     }
     const friendPick = keyword === "friend" ? friendCostOverridePick(state, owner, self, action.pick) : action.pick
-    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self, "revealed") && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string, doneBase?: string[]): void => {
