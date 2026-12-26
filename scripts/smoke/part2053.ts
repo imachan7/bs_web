@@ -37,6 +37,7 @@ async function main(): Promise<void> {
     {
         const s = game("pumpai-throw-notify")
         const giveUps: string[] = []
+        const stacks: string[] = []
         let notified = 0
         pumpAi(s, "p1", {
             isActive: () => true,
@@ -45,9 +46,13 @@ async function main(): Promise<void> {
                 notified++
                 throw new Error("配信の例外")
             },
-            onGiveUp: (message) => giveUps.push(message),
+            onGiveUp: (message, stack) => {
+                giveUps.push(message)
+                stacks.push(stack ?? "")
+            },
         })
         await wait(50)
+        assert(stacks[0]!.includes("part2053"), "どこで落ちたか（スタック）も渡す（自動のバグ報告に載る）")
         assert(giveUps.length === 1 && (giveUps[0] ?? "").includes("配信の例外"), `onGiveUp で1回だけ知らせる（${giveUps.length}回）`)
         assert(s.winner === "p2", "AI が降参して対戦が終わる")
         assert(notified >= 1, "配信は試みられている")

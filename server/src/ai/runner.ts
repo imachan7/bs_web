@@ -33,7 +33,7 @@ export interface AiPumpOptions {
     // AI が1手打つたびに呼ぶ。実装は両者への状態配信
     onStateChanged: () => void
     // AI が異常で打ち切ったときの通知（対戦ログではなくサーバーログ向け）
-    onGiveUp?: (message: string) => void
+    onGiveUp?: (message: string, stack?: string) => void
     // テストから同期実行するためのフック。既定は setTimeout（実対戦）
     delayMs?: number
 }
@@ -166,9 +166,9 @@ export function pumpAi(state: GameState, aiPid: PlayerId, opts: AiPumpOptions): 
 
     // 異常で打ち切るときの終わらせ方。知らせ・降参・配信のどれで例外が起きても、
     // 二重起動の印は必ず外す（残ると次回の pumpAi が何もせず対戦が固まる。#2186）
-    const giveUp = (message: string): void => {
+    const giveUp = (message: string, stack?: string): void => {
         try {
-            opts.onGiveUp?.(message)
+            opts.onGiveUp?.(message, stack)
         } catch {
             // 知らせ先の例外で終わらせ方自体を止めない
         }
@@ -217,7 +217,7 @@ export function pumpAi(state: GameState, aiPid: PlayerId, opts: AiPumpOptions): 
             setTimeout(step, delay)
         } catch (e) {
             // 手の決定・適用・配信の例外で印を残さない。続行はせず降参させて対戦を終わらせる（#2186）
-            giveUp(`AIの処理で例外が起きました（${e instanceof Error ? e.message : String(e)}）。対戦を終了します`)
+            giveUp(`AIの処理で例外が起きました（${e instanceof Error ? e.message : String(e)}）。対戦を終了します`, e instanceof Error ? e.stack : undefined)
         }
     }
 
