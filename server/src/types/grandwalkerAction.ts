@@ -1,5 +1,6 @@
 // 創界神ネクサスのアクション：【神技】の支払い、《神託》の誘発の種類、コアを置く／取る部品（GRANDWALKER_PARTS.md §2.1・§2.2）
 import type { Color, EffectCounter, Oracle } from "../type"
+import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
 
 export interface GrandwalkerPick {
@@ -21,9 +22,23 @@ export type GrandwalkerCoreFrom = "void" | "ownTrash" | "ownLife" | "self"
 export type GrandwalkerCoreTo = "void" | "ownTrash" | "ownerReserve" | "self" | "ownSpirit"
 export type GrandwalkerCoreShare = "one" | "spread" | "each"
 
+// 【神技】自身の割引（G46-29・BS46-X11：手元の系統「機人」1枚につき-1個、最大-3個）
+export type GrandwalkerSkillDiscount = {
+    per: "ownTegamoto"
+    pick: CardPick
+    amount: number
+    max: number
+}
+
 // 「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalker.ts）で求める
 export type GrandwalkerAction =
-    | { type: "grandwalkerCores"; count: number }
+    | { type: "grandwalkerCores"; count: number; discount?: GrandwalkerSkillDiscount; exactPrintedCount?: true }
+    | {
+          type: "discardAndFireSummonAsSkill" // 創界神ヘラ（BS46-X10）【神技：4】：手札から条件に合うスピリットカード1枚を任意で破棄し、その『このスピリットの召喚時』効果1つをこのネクサスの無色の【神技】として強制発揮する（Q22915〜Q22921・Q27879）
+          pick: CardPick
+          // 再入用（内部専用）：破棄済みカードに召喚時効果が2つ以上あり、どれを発揮するか選んだあとの再開
+          discardedCardId?: Runtime<string>
+      }
     | {
           type: "placeGrandwalkerCores"
           pick: GrandwalkerPick

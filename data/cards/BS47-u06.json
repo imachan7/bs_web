@@ -822,6 +822,7 @@
       {
         "id": "BS47-023-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

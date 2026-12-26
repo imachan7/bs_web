@@ -18,7 +18,14 @@ const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, act
         throw new Error(`extraTurnAfterThis: 想定外の sameTurn=${String(action.sameTurn)}`)
     }
     player.pendingExtraTurns = (player.pendingExtraTurns ?? 0) + 1
-    log(state, `${player.name}は、このターン終了後にもう1回自分のターンを行う。`)
+    if (!player.pendingExtraTurnSkipMain) player.pendingExtraTurnSkipMain = []
+    player.pendingExtraTurnSkipMain.push(action.skipMainStep === true)
+    log(
+        state,
+        action.skipMainStep === true
+            ? `${player.name}は、このターン終了後にもう1回自分のターンを行う（追加ターンでメインステップは行えない）。`
+            : `${player.name}は、このターン終了後にもう1回自分のターンを行う。`,
+    )
 }
 
 const handlers = {
@@ -31,9 +38,13 @@ export default handlers
 // もう1回ターンを始める）。積みが無ければ false（通常どおり相手へ渡す）
 export function consumePendingExtraTurn(state: GameState): boolean {
     const pid = state.turnPlayer
-    const pending = state.players[pid].pendingExtraTurns ?? 0
+    const player = state.players[pid]
+    const pending = player.pendingExtraTurns ?? 0
     if (pending <= 0) return false
-    state.players[pid].pendingExtraTurns = pending - 1
-    log(state, `${state.players[pid].name}は追加ターンを行う。`)
+    player.pendingExtraTurns = pending - 1
+    const skipMain = player.pendingExtraTurnSkipMain?.shift() === true
+    if (player.pendingExtraTurnSkipMain && player.pendingExtraTurnSkipMain.length === 0) delete player.pendingExtraTurnSkipMain
+    if (skipMain) state.skipMainStepNow = true
+    log(state, `${player.name}は追加ターンを行う。`)
     return true
 }

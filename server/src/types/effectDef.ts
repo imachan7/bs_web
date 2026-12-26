@@ -5,11 +5,13 @@ import type {
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
+import type { EffectDefSymbol } from "./effectDefSymbol"
 import type { EffectDefCost } from "./effectDefCost"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./kourin"
 export type { EffectDefCost } from "./effectDefCost"
 export type { EffectDefContinuous } from "./effectDefContinuous"
+export type { EffectDefSymbol } from "./effectDefSymbol"
 export type { EffectDefTrigger } from "./effectDefTrigger"
 
 export type ActivatedCondition =
@@ -45,6 +47,7 @@ export type FlashSummonCondition = {
 export type EffectDef =
     | EffectDefTrigger
     | EffectDefContinuous
+    | EffectDefSymbol
     | EffectDefCost
     | {
           id: string
@@ -230,8 +233,9 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "kourin" // 《煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。soul・onto・filter・window は全部必須で、省略時の既定は無い）
+          kind: "kourin" // 《煌臨》／《神煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。kourinKind・soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
+          kourinKind: "normal" | { type: "god"; coreTo: "ownSpirit" | "anySpirit" } // "normal"＝《煌臨》、{ type:"god", coreTo }＝《神煌臨》（自分の創界神ネクサスのコア1個をスピリットに置くことでも重ねられる。BS46-X01 は自他不問 anySpirit、BS46-X05 は自分のみ ownSpirit）
           soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）

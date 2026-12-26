@@ -75,6 +75,85 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     }
     // 絞り込み（filter.lastTarget＝designate で指定した個体）を先に解いてから控えを空にする
     const filter = normalizeFilter(ctx, action)
+    // G46-22（BS46-X05・Q7530）：カウンタ回数ぶん対象（重複可）を選んでから同時に BP- を適用し、新たに BP0 になった個体を記録する
+    if (action.simultaneousRepeatCounter !== undefined) {
+        if (filter === SELF_REQUIRED) {
+            recordTargets(state, [])
+            return
+        }
+        const totalPicks = countEffectCounter(state, owner, self, action.simultaneousRepeatCounter, srcType)
+        if (totalPicks <= 0) {
+            recordTargets(state, [])
+            log(state, `${sourceName}のBP-：発揮回数が0回だった。`)
+            return
+        }
+        const pickedSoFar = action.pendingTargets ?? []
+        let finalPicked: string[] | null = null
+        if (action.chosenByPlayer && targetInstanceId !== undefined) {
+            const nextPicked = [...pickedSoFar, targetInstanceId]
+            if (nextPicked.length < totalPicks) {
+                const { chosenByPlayer: _c, picked: _p, ...rest } = action
+                ctx.resolve({ ...rest, pendingTargets: nextPicked })
+                return
+            }
+            finalPicked = nextPicked
+        } else {
+            const list = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            if (list.length === 0) {
+                finalPicked = pickedSoFar
+            } else if (state.interactiveTargets && list.length > 1) {
+                const { chosenByPlayer: _c, picked: _p, ...rest } = action
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：BP-${amount}する相手を選んでください（${pickedSoFar.length + 1}/${totalPicks}）`,
+                    list.map((s) => s.instanceId),
+                    false,
+                    { ...rest, chosenByPlayer: true, pendingTargets: pickedSoFar },
+                    self,
+                    "target",
+                )
+                return
+            } else {
+                // 非対話（または候補1体）：残り回数ぶんを実効BPが0になるよう効率よく割り振る
+                const simBp = new Map<string, number>(list.map((s) => [s.instanceId, effectiveBp(state, opp, s)]))
+                for (const id of pickedSoFar) {
+                    if (simBp.has(id)) simBp.set(id, Math.max(0, simBp.get(id)! - amount))
+                }
+                const autoPicked = [...pickedSoFar]
+                while (autoPicked.length < totalPicks) {
+                    const alive = list.filter((s) => (simBp.get(s.instanceId) ?? 0) > 0)
+                    const pool = alive.length > 0 ? alive : list
+                    const chosen = pool.reduce((best, s) => ((simBp.get(s.instanceId) ?? 0) > (simBp.get(best.instanceId) ?? 0) ? s : best))
+                    autoPicked.push(chosen.instanceId)
+                    simBp.set(chosen.instanceId, Math.max(0, (simBp.get(chosen.instanceId) ?? 0) - amount))
+                }
+                finalPicked = autoPicked
+            }
+        }
+        const counts = new Map<string, number>()
+        for (const id of finalPicked) counts.set(id, (counts.get(id) ?? 0) + 1)
+        const newlyZeroIds: string[] = []
+        for (const [id, times] of counts) {
+            const t = targetableSpirits(state, opp, (s) => s.instanceId === id, filter)[0]
+            if (!t) continue
+            const attempt = attemptOf(ctx, "other", "targeted")
+            const resisted = resistanceAgainst(state, opp, t, attempt)
+            if (resisted) {
+                log(state, `${getCard(t.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
+                continue
+            }
+            const beforeBp = effectiveBp(state, opp, t)
+            const delta = amount * times
+            recordBp(state, opp, t, -delta, action.scope === "battle" ? "battle" : "turn")
+            log(state, `${sourceName}：${getCard(t.cardId).name}はBP-${delta}（${action.scope === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
+            if (!action.onlyRecordNewlyZero || (beforeBp > 0 && effectiveBp(state, opp, t) <= 0)) {
+                newlyZeroIds.push(t.instanceId)
+            }
+        }
+        recordTargets(state, newlyZeroIds)
+        return
+    }
     // 複数体のとき「それらがBP0なら」が読む控え。count 回の再帰の初回（repeatStage なし）で空に戻し、BP-できた個体を足していく
     if (action.excludeIds === undefined && action.repeatStage === undefined) recordTargets(state, [])
     if (filter === SELF_REQUIRED) return
