@@ -46,9 +46,9 @@ export function burstSetSummonCandidate(
     if (summonDenial(state, { pid, cardId, from: "burst", cause: "effect", mayCombine: true, ...(isEffectPayPaid(effect.pay) ? { paid: true as const } : {}) }) !== null) return null
     const minMaintain = card.type === "brave" && braveCombineCandidates(state, pid, cardId).length > 0 ? 0 : summonMinCores(state, pid, card)
     if (!isEffectPayPaid(effect.pay)) {
-        return canPayFreeSummonSurcharge(state, pid, card, minMaintain, true) ? { cardId, effect } : null
+        return canPayFreeSummonSurcharge(state, pid, card, minMaintain, true, false, undefined, card.colors) ? { cardId, effect } : null
     }
-    const { cost } = resolveEffectPay(state, pid, card, effect.pay, { fromHand: false, effectSummon: true })
+    const { cost } = resolveEffectPay(state, pid, card, effect.pay, { fromHand: false, effectSummon: true, effectSourceColors: card.colors })
     const need = cost + minMaintain + summonVoidToll(state, card, pid)
     return summonPayPlan(state, pid, need) !== null ? { cardId, effect } : null
 }

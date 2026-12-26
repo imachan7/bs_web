@@ -14,7 +14,8 @@ export type ConstraintDef =
     | { type: "blockReserveToTrash"; count: number } // このスピリットがアタックしている間、相手はブロックする時にリザーブのコアcount個をトラッシュに置かなければブロックできない（リザーブからだけ払う。26RCB01-050）
     | { type: "blockExhaustSpirit" } // このスピリットがアタックしている間、相手はブロックする時にブロックするスピリット以外の自分の回復状態のスピリット1体を疲労させなければブロックできない（疲労させる個体はブロックする側が選ぶ。いなければブロックできない。26RSD06-X01）
     | { type: "blockSpiritAllCoresToTrash"; count?: number } // このスピリットがアタックしている間、相手はブロックする時に相手のスピリット1体のコアすべて（count 指定時は count 個）を相手のトラッシュに置かなければブロックできない（置く個体はブロックする側が選ぶ。発生源の効果を受けない個体・必要数を取り除けない個体は選べず、選べる個体がいなければブロックできない。BS37-X02 Q6065・Q6066／SD34-010 Q16810・Q16811）
-    | { type: "blockRequiresCount"; count: number; ultimateCount?: number; minLevelSum?: number } // minLevelSum 指定時は体数でなく、宣言したスピリット/アルティメット（混在可）のLv合計がその数以上になるまで宣言を貯める（BSC23-014-3。count は1と書く） // このスピリットのアタックは、相手がスピリットをcount体そろえてブロック宣言しないとブロックできない（BS10-X03巨蟹武神キャンサード＝2体）。
+    | { type: "blockRequiresCount"; count: number; ultimateCount?: number; ultimateForbidden?: true; minLevelSum?: number } // minLevelSum 指定時は体数でなく、宣言したスピリット/アルティメット（混在可）のLv合計がその数以上になるまで宣言を貯める（BSC23-014-3。count は1と書く） // このスピリットのアタックは、相手がスピリットをcount体そろえてブロック宣言しないとブロックできない（BS10-X03巨蟹武神キャンサード＝2体）。
+    // ultimateForbidden:true 指定時は、アルティメットでは何体いてもブロックできない（BS46-X03・Q7524）。省略時は従来どおり ultimateCount（省略時1）体でブロックできる（Q494）。
     // ultimateCount 指定時は、アルティメットでブロックするならその体数をそろえる（count はスピリット側。スピリットとアルティメットは混ぜられない。BS26-X07）。省略時はアルティメット1体でブロックできる（Q494）。
     // count体そろえられないときはブロックそのものができない。宣言は BattleState.pendingBlockerIds に貯まり、
     // そろった時点で**アタック側**がどれとバトルするかを選ぶ（PendingChoice.blockBattlePick。「どれか1体とだけバトルする」）

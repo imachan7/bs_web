@@ -770,8 +770,9 @@ const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, actio
         const m = members[i]!
         const from = m.from as "hand" | "trash"
         const zone = zoneOf(from)
+        const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
         const valid = moveCardCandidates(state, owner, m, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId).filter(
-            (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true),
+            (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true, false, undefined, srcColors),
         )
         if (valid.length === 0) {
             memberChosen.push([])

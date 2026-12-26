@@ -21,6 +21,7 @@ export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSou
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "deckMillBonus") continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
+            if (effect.whileSelfAttacking === true && state.battle?.attackerInstanceId !== source.instanceId) continue
             if (effect.sourceFilter !== "any") {
                 const srcCardId = millSource.cardId ?? millSource.inst?.cardId
                 if (srcCardId === undefined || getCard(srcCardId).name !== effect.sourceFilter.cardName) continue
@@ -31,7 +32,9 @@ export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSou
                 counted.add(name)
             }
             noteCoverage(effect, "deckMillBonus")
-            total += effect.amountPer * countEffectCounter(state, ownerPid, source, effect.counter)
+            total += "amount" in effect && effect.amount !== undefined
+                ? effect.amount
+                : effect.amountPer * countEffectCounter(state, ownerPid, source, effect.counter)
         }
     }
     const seenTimed = new Set<string>()

@@ -1,8 +1,8 @@
 // 【影武者】・【煌空蝉】（targetRedirect to:"summoned"）の候補収集・確認・召喚再開（BS32 u07・N2／BS43 u14c）
 // docs/design/TARGET_REDIRECT.md §1・Q955〜Q968／BS43_PARTS.md §7.3・Q7035〜Q7042
 import { nexusInstances } from "../../../shared/rules/grandwalker"
-import type { CardInstance, CardType, EffectAction, GameState, KagemushaResume, PendingChoice, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../type"
-import { currentLevel, effectSourceTypeMatches, effectSources, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import type { CardInstance, CardType, Color, EffectAction, GameState, KagemushaResume, PendingChoice, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../type"
+import { currentLevel, effectSourceTypeMatches, effectSources, instColors, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { braveCombineCandidates } from "../../../shared/summon"
@@ -45,14 +45,14 @@ function kagemushaLabelOf(cardId: string): string {
     return kagemushaEffectOf(cardId)?.keyword === "shinKagemusha" ? "【真・影武者】" : "【影武者】"
 }
 
-function canSummonKourinOriginRedirect(state: GameState, holder: PlayerId, cardId: string): boolean {
+function canSummonKourinOriginRedirect(state: GameState, holder: PlayerId, cardId: string, sourceColors: readonly Color[]): boolean {
     const card = getCard(cardId)
     if (card.type !== "spirit" && card.type !== "ultimate" && card.type !== "brave") return false
     if (summonDenial(state, { pid: holder, cardId, from: "kourinOrigin", cause: "effect" }) !== null) return false
-    if (card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 && canPayFreeSummonSurcharge(state, holder, card, 0)) {
+    if (card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 && canPayFreeSummonSurcharge(state, holder, card, 0, false, false, undefined, sourceColors)) {
         return true
     }
-    return canPayFreeSummonSurcharge(state, holder, card, summonMinCores(state, holder, card))
+    return canPayFreeSummonSurcharge(state, holder, card, summonMinCores(state, holder, card), false, false, undefined, sourceColors)
 }
 
 // 場の【煌空蝉】（to:"summoned", summonFrom:"kourinOrigin"）で召喚できる煌臨元カード候補を収集する（BS43_PARTS.md §7.3）
@@ -84,7 +84,7 @@ export function kourinOriginRedirectCandidates(
             const origins: { cardId: string; originIndex: number }[] = []
             for (let i = 0; i < rawOrigins.length; i++) {
                 const cardId = rawOrigins[i]!
-                if (canSummonKourinOriginRedirect(state, holder, cardId)) origins.push({ cardId, originIndex: i })
+                if (canSummonKourinOriginRedirect(state, holder, cardId, getCard(source.cardId).colors)) origins.push({ cardId, originIndex: i })
             }
             if (origins.length > 0) out.push({ source, effect, origins })
         }
@@ -619,6 +619,8 @@ export const kourinOriginRedirectSummonInternalHandler: ActionHandler<"kourinOri
         action.braveChoice === "asked"
             ? resolveAskedBraveCombineChoice(state, owner, action.cardId, ctx.targetInstanceId)
             : action.braveChoice
+    const srcInst = findInstanceAnywhere(state, action.sourceInstanceId)
+    const effectSourceColors = srcInst ? instColors(srcInst) : getCard(action.cardId).colors
     summonFreeFromKourinOrigin(
         state,
         owner,
@@ -630,6 +632,7 @@ export const kourinOriginRedirectSummonInternalHandler: ActionHandler<"kourinOri
             ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
             ...(action.placeSoulCore ? { placeSoulCore: true as const } : {}),
             originIndex: action.originIndex,
+            effectSourceColors,
         },
         (progress) => ({
             type: "kourinOriginRedirectSummonInternal",

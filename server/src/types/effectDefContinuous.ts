@@ -866,6 +866,7 @@ export type EffectDefContinuous =
           kind: "destroyBpThresholdBonus" // ブレイヴ自身・ネクサスの効果には効かない（Q22378〜Q22382）
           levels: number[] | null
           amount: number
+          amountCounter?: EffectCounter // 指定時は amount × countEffectCounter(amountCounter) を加算する（G46-2・BS46-010）
           metric?: "cost" // 指定時はBPでなくコスト破壊効果の上限に加算する（数値指定の上限だけ。BS34-051-1。Q5707）
           forUltimate?: true // アルティメットの効果（合体中のブレイヴ側の効果も、合体アルティメット1体として）の、数値で書かれた上限だけに乗る。省略時はスピリット・マジックの効果にだけ乗る（SD26-006）
           sourceTypes?: (CardType | "grandwalker")[] // 乗る発生源の種別（BS32-007-2 は ["spirit"]、009-3 は ["spirit","brave","magic"]、SD44-CP01 は ["spirit","grandwalker","magic"]）。"grandwalker" と通常 "nexus" は区別する。書いたエントリは数値で指定された上限だけに乗る。省略時は従来どおりスピリット・マジック（forUltimate ならアルティメット）
@@ -1255,11 +1256,25 @@ export type EffectDefContinuous =
           id: string
           kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル／S8：BS46-079）
           levels: number[] | null
-          amountPer: number
-          counter: EffectCounter
           sourceFilter: "any" | { cardName: string } // S8：どの発生源のデッキ破棄効果に乗るか（必須。"any"＝すべて、{ cardName }＝カード名完全一致）
           uniqueByName?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          whileSelfAttacking?: true // 発生源自身がアタックしている間だけ有効（BS46-X06 Lv2『このスピリットのアタック時』）
+          amountPer: number
+          counter: EffectCounter
+          amount?: never
+      }
+    | {
+          id: string
+          kind: "deckMillBonus" // 固定値加算版（BS46-X06 Lv2『このスピリットのアタック時』）
+          levels: number[] | null
+          sourceFilter: "any" | { cardName: string }
+          uniqueByName?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          whileSelfAttacking?: true
+          amount: number
+          amountPer?: never
+          counter?: never
       }
     | {
           id: string

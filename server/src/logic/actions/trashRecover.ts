@@ -79,7 +79,8 @@ const takeLastHandler: ActionHandler<"takeLast"> = (ctx, action) => {
         return
     }
     if (action.to === "summon") {
-        summonFreeFromTrashIndex(state, owner, sourceName, idx, action.skipOnSummon ? { skipOnSummon: true } : undefined)
+        const srcColors = ctx.srcColors ?? (ctx.self ? getCard(ctx.self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
+        summonFreeFromTrashIndex(state, owner, sourceName, idx, { ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}), effectSourceColors: srcColors })
         return
     }
     if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect" })) {

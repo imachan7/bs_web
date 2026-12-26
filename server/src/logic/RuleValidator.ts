@@ -408,6 +408,7 @@ export function validateSummon(
         preludeTargets, paySources, exReductionSymbols, fromTegamoto, useOptionalCost, millDeckCount,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isFlashFree,
+        ...(fromTegamoto !== true ? { summoningHandIndex: handIndex } : {}),
     })
     if ("error" in preludeCheck) return preludeCheck.error
     const { destroyIds: preludeDestroyIds, returned: preludeReturned, costBeforeAssist } = preludeCheck
@@ -440,7 +441,7 @@ export function validateSummon(
     // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減でminCost未満になるコスト・無償化・余分コストは払ったことにならない（Q20363・Q20364・Q20641・Q20642・Q20647）
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
-        const surcharge = summonSurcharge(state, pid, card)
+        const surcharge = summonSurcharge(state, pid, card, false, [])
         const printedPaid =
             altSummon !== null
                 ? 0
@@ -570,7 +571,7 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     if (player.trashCores < 5) return "自分のトラッシュのコアが5個以上必要です"
     // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
     if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
-    if (!canPayFreeSummonSurcharge(state, pid, card)) return "相手の効果による召喚の追加コストを払えません"
+    if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors)) return "相手の効果による召喚の追加コストを払えません"
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
 }
 

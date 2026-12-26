@@ -63,7 +63,8 @@
 | `server/src/ai/smartFilter.ts` | 12 |
 | `server/src/ai/strategy.ts` | 1 |
 | `server/src/index.ts` | 1 |
-| `server/src/logic/EffectModules.ts` | 5 |
+| `server/src/logic/EffectModules.ts` | 4 |
+| `server/src/logic/effectCounters.ts` | 1 |
 | `server/src/logic/GameEngine.ts` | 1 |
 | `server/src/logic/GameState.ts` | 2 |
 | `server/src/logic/PhaseManager.ts` | 7 |
@@ -99,7 +100,7 @@
 | `server/src/logic/nexusVanish.ts` | 1 |
 | `server/src/logic/revive.ts` | 6 |
 | `server/src/logic/state/colorOverride.ts` | 2 |
-| `server/src/logic/state/continuous.ts` | 9 |
+| `server/src/logic/state/continuous.ts` | 10 |
 | `server/src/logic/summonCores.ts` | 1 |
 | `server/src/logic/summonGate.ts` | 1 |
 | `server/src/logic/targeting.ts` | 1 |
