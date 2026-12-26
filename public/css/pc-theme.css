@@ -5213,22 +5213,25 @@
     /* ソウルドライブ：ソウルコアがその場で割れて消える演出（画面揺れなし・pointer-events: none） */
     @keyframes pcVfxSoulHalfLeft {
         0% { transform: translate(0, 0) rotate(0deg) scale(1.12); opacity: 1; filter: brightness(1.5); }
-        22% { transform: translate(-2px, 0) rotate(-3deg) scale(1.15); opacity: 1; filter: brightness(1.7); }
+        33% { transform: translate(-2px, 0) rotate(-3deg) scale(1.15); opacity: 1; filter: brightness(1.7); animation-timing-function: cubic-bezier(0.22, 0.7, 0.4, 1); }
+        70% { opacity: 1; }
         100% { transform: translate(-24px, -10px) rotate(-24deg) scale(0.65); opacity: 0; filter: brightness(1); }
     }
     @keyframes pcVfxSoulHalfRight {
         0% { transform: translate(0, 0) rotate(0deg) scale(1.12); opacity: 1; filter: brightness(1.5); }
-        22% { transform: translate(2px, 0) rotate(3deg) scale(1.15); opacity: 1; filter: brightness(1.7); }
+        33% { transform: translate(2px, 0) rotate(3deg) scale(1.15); opacity: 1; filter: brightness(1.7); animation-timing-function: cubic-bezier(0.22, 0.7, 0.4, 1); }
+        70% { opacity: 1; }
         100% { transform: translate(24px, 10px) rotate(24deg) scale(0.65); opacity: 0; filter: brightness(1); }
     }
     @keyframes pcVfxSoulCrack {
         0% { transform: translate(-50%, -50%) scaleY(0.1); opacity: 0; }
-        18% { transform: translate(-50%, -50%) scaleY(1.1); opacity: 1; }
-        55% { transform: translate(-50%, -50%) scaleY(1.25); opacity: 0.7; }
+        55% { transform: translate(-50%, -50%) scaleY(1.1); opacity: 1; }
+        75% { transform: translate(-50%, -50%) scaleY(1.25); opacity: 0.7; }
         100% { transform: translate(-50%, -50%) scaleY(1.35); opacity: 0; }
     }
     @keyframes pcVfxSoulRing {
-        0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.95; }
+        0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0; }
+        10% { opacity: 0.95; }
         100% { transform: translate(-50%, -50%) scale(1.85); opacity: 0; }
     }
     @keyframes pcVfxSoulShard {
@@ -5254,11 +5257,11 @@
     }
     .pc-vfx-soul-half.is-left {
         clip-path: polygon(0 0, 56% 0, 44% 52%, 58% 100%, 0 100%);
-        animation: pcVfxSoulHalfLeft 0.76s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        animation: pcVfxSoulHalfLeft 1.2s linear forwards;
     }
     .pc-vfx-soul-half.is-right {
         clip-path: polygon(56% 0, 100% 0, 100% 100%, 58% 100%, 44% 52%);
-        animation: pcVfxSoulHalfRight 0.76s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        animation: pcVfxSoulHalfRight 1.2s linear forwards;
     }
     .pc-vfx-soul-crack {
         position: absolute;
@@ -5268,7 +5271,7 @@
         height: 58px;
         background: linear-gradient(180deg, transparent 0%, #FFF7D6 22%, #F5B942 52%, #FFF7D6 78%, transparent 100%);
         box-shadow: 0 0 8px rgba(245, 185, 66, 0.85);
-        animation: pcVfxSoulCrack 0.56s ease-out forwards;
+        animation: pcVfxSoulCrack 0.72s ease-out forwards;
     }
     .pc-vfx-soul-ring {
         position: absolute;
@@ -5279,7 +5282,8 @@
         border-radius: 50%;
         border: 2.5px solid #F5B942;
         box-shadow: 0 0 10px rgba(245, 185, 66, 0.55);
-        animation: pcVfxSoulRing 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        /* 割れる瞬間（0.4秒後）に広がる */
+        animation: pcVfxSoulRing 0.8s cubic-bezier(0.22, 0.7, 0.4, 1) 0.4s both;
     }
     .pc-vfx-soul-shard {
         position: absolute;
@@ -5289,7 +5293,7 @@
         height: 5px;
         background: linear-gradient(135deg, #FFF5CC 0%, #E6A635 65%, #A66516 100%);
         clip-path: polygon(50% 0, 100% 50%, 45% 100%, 0 40%);
-        animation: pcVfxSoulShard 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        animation: pcVfxSoulShard 0.8s cubic-bezier(0.22, 0.7, 0.4, 1) 0.4s both;
     }
 
     @keyframes pcVfxBounceRipple {
