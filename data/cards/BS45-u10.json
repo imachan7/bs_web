@@ -771,6 +771,7 @@
         "phase": "main",
         "turn": "own",
         "oncePerTurn": true,
+        "onceScope": "name",
         "optional": true,
         "action": {
           "type": "moveCards",

@@ -203,6 +203,7 @@
          {
           "type": "grantTrigger",
           "trigger": "onBattleWin",
+          "targetFilter": { "kinds": ["spirit"] },
           "battleRole": "attacker",
           "action": {
            "type": "placeCores",
@@ -612,6 +613,7 @@
        {
         "type": "grantTrigger",
         "trigger": "onBattleWin",
+        "targetFilter": { "kinds": ["spirit"] },
         "battleRole": "attacker",
         "action": {
          "type": "placeCores",
