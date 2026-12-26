@@ -52,6 +52,12 @@ export function summonModesFor(
     if (summonExhaustChoice(board, pid, cardId) !== null) {
         defs.push({ mode: { kind: "normal", exhausted: true }, label: "疲労状態で召喚する", payment: "normal" })
     }
+    if (
+        !zoneSpiritEffectsDisabled(board, cardId) &&
+        c.effects.some((e) => e.kind === "selfSummonCost" && e.mode === "soulCoreToTrash" && (e.from === undefined || e.from === zone))
+    ) {
+        defs.push({ mode: { kind: "soulCoreToTrash" }, label: "[ソウルコア]をトラッシュに置いて召喚する", payment: "soulCoreToTrash" })
+    }
     if (zone !== "hand" || zoneSpiritEffectsDisabled(board, cardId)) return defs
     if (ownHandKeyword(board, cardId, "soku")) {
         defs.push({ mode: { kind: "soku" }, label: "神速で召喚する（リザーブから払う）", payment: "reserveOnly" })

@@ -2,7 +2,7 @@
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
-import { coreGainAllowance, coreGainBlocked, recordCoreGain } from "../coreGainCap"
+import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInReserve, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
@@ -249,16 +249,16 @@ function finishPlaceCoresLifeLoss(state: GameState, owner: PlayerId, action: Pla
     }
 }
 
-// coreGainCap（黒き聖杯）の上限を掛けて取り元から取る。上限で置けなければ0（ログは出す）
+// coreGainCap（黒き聖杯・トトの聖刻神殿）の上限を掛けて取り元から取る。上限で置けなければ0（ログは出す）
 function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: number, includeSoul = includeTrashSoulCore(action), lifeDest?: LifeDest): number {
     const { state, owner, self, srcType, sourceName } = ctx
-    const allowed = coreGainAllowance(state, owner, srcType, action.from, to)
+    const { remaining: allowed, hasTurnCap, hasPerEffectCap } = coreGainAllowanceDetail(state, owner, srcType, action.from, to, ctx.srcColors)
     if (allowed <= 0) {
         log(state, `${sourceName}：効果により、これ以上コアを置けなかった。`)
         return 0
     }
     const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType, action.downTo, includeSoul, lifeDest, action.replacedFromVoid === true)
-    if (allowed !== Infinity) recordCoreGain(state, owner, taken)
+    if (allowed !== Infinity) recordCoreGain(state, owner, taken, { turn: hasTurnCap, perEffect: hasPerEffectCap })
     return taken
 }
 

@@ -16,7 +16,7 @@ import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../li
 import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
 import { minLevelCores, battlers } from "../../../../shared/rules"
 import { lastTargetsOf, recordPlacedCores } from "../record"
-import { lifeNonSoulCoreBlockedByEffect } from "../coreGainCap"
+import { coreGainAllowance, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
 
 type WidePlaceCores = PlaceCoresGatherAction
 type Single = Exclude<WidePlaceCores["from"], unknown[]>
@@ -62,7 +62,9 @@ function sourcesOf(ctx: ActionCtx, action: WidePlaceCores): Src[] {
     for (const f of fromsOf(action)) {
         if (f === "reserve" && normalReserveOf(player) > 0) out.push({ key: "reserve", label: "リザーブ", cap: normalReserveOf(player), spare: Infinity })
         else if (f === "trash") {
-            const cap = action.count === "all" && action.to !== "life" && action.to !== "trash" ? player.trashCores : normalTrashOf(player)
+            const rawCap = action.count === "all" && action.to !== "life" && action.to !== "trash" ? player.trashCores : normalTrashOf(player)
+            const toZone = action.to === "life" ? "life" : action.to === "reserve" ? "reserve" : action.to === "trash" ? "trash" : "field"
+            const cap = Math.min(rawCap, coreGainAllowance(state, owner, ctx.srcType, "trash", toZone, ctx.srcColors))
             if (cap > 0) out.push({ key: "trash", label: "トラッシュ", cap, spare: Infinity })
         }
         else if (f === "life" && player.life > 0 && canPayLife(state, lifeCostQuery(owner, 1, self))) out.push({ key: "life", label: "ライフ", cap: player.life, spare: 0 })
@@ -92,7 +94,8 @@ function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number, soulF
     }
     if (src.key === "trash") {
         const avail = action.count === "all" && action.to !== "life" && action.to !== "trash" ? player.trashCores : normalTrashOf(player)
-        const t = Math.min(n, avail)
+        const toZone = action.to === "life" ? "life" : action.to === "reserve" ? "reserve" : action.to === "trash" ? "trash" : "field"
+        const t = takeCoreGainAllowance(state, owner, ctx.srcType, "trash", toZone, Math.min(n, avail), ctx.srcColors)
         player.trashCores -= t
         return t
     }

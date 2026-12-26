@@ -18,6 +18,7 @@ import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { recordGrandwalkerCores } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
+import { coreGainAllowance, takeCoreGainAllowance } from "../coreGainCap"
 
 function destLabelOf(to: GrandwalkerCoreTo, destInst: CardInstance | null): string {
     switch (to) {
@@ -356,7 +357,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             case "void":
                 return Infinity
             case "ownTrash":
-                return normalTrashOf(state.players[owner])
+                return Math.min(normalTrashOf(state.players[owner]), coreGainAllowance(state, owner, ctx.srcType, "trash", "field", ctx.srcColors))
             case "ownLife": {
                 const p = state.players[owner]
                 // Q19542：ライフの[ソウルコア]は創界神ネクサスには置けないが、このアルティメット自身には置ける
@@ -386,9 +387,12 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         switch (action.from) {
             case "void":
                 break
-            case "ownTrash":
-                state.players[owner].trashCores -= actual
-                break
+            case "ownTrash": {
+                const allowed = takeCoreGainAllowance(state, owner, ctx.srcType, "trash", "field", actual, ctx.srcColors)
+                if (allowed <= 0) return 0
+                state.players[owner].trashCores -= allowed
+                return addGrandwalkerCores(state, gw, allowed, sourceName)
+            }
             case "ownLife": {
                 const { taken } = takeLifeCores(state, owner, actual, "instance", { toInstanceId: gw.instanceId })
                 return addGrandwalkerCores(state, gw, taken, sourceName)
@@ -452,13 +456,19 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         if (actual <= 0) return 0
         const placeOpts = { srcType: ctx.srcType, srcExtraTypes: state.currentEffectSource?.extraSourceTypes, actorPid: owner }
         switch (action.from) {
-            case "void":
-                placeCoresOnSpirit(state, dest.inst, actual, owner, { ...placeOpts, from: "void" })
-                return actual
-            case "ownTrash":
-                state.players[owner].trashCores -= actual
-                placeCoresOnSpirit(state, dest.inst, actual, owner, { ...placeOpts, from: "trash" })
-                return actual
+            case "void": {
+                const allowed = takeCoreGainAllowance(state, owner, ctx.srcType, "void", "field", actual, ctx.srcColors)
+                if (allowed <= 0) return 0
+                placeCoresOnSpirit(state, dest.inst, allowed, owner, { ...placeOpts, from: "void" })
+                return allowed
+            }
+            case "ownTrash": {
+                const allowed = takeCoreGainAllowance(state, owner, ctx.srcType, "trash", "field", actual, ctx.srcColors)
+                if (allowed <= 0) return 0
+                state.players[owner].trashCores -= allowed
+                placeCoresOnSpirit(state, dest.inst, allowed, owner, { ...placeOpts, from: "trash" })
+                return allowed
+            }
             case "ownLife": {
                 const { taken } = takeLifeCores(state, owner, actual, "instance", { toInstanceId: dest.inst.instanceId })
                 if (taken > 0) placeCoresOnSpirit(state, dest.inst, taken, owner, { ...placeOpts, from: "life" })

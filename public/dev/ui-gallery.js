@@ -8791,6 +8791,22 @@ for (const id of ["lampOpen", "orderOpen", "originPickTrash", "accelPickHandOrFi
   )
 }
 
+SCENES.push({
+  id: "tegamotoSoulCoreToTrash",
+  name: "31e 手元の BS47-050 を[ソウルコア]をトラッシュに置いて召喚する（F47-12）",
+  board: () => ({
+    me: base({ reserve: 2, soulCore: "reserve", tegamoto: ["BS47-050"], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+    opp: base(),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 600)
+    await clickSel(c.A, '#tegamoto-panel .card[data-card-id="BS47-050"], #tegamoto-panel [data-card-id="BS47-050"]', 600)
+    await pressOpt(c.A, "[ソウルコア]をトラッシュに置いて召喚する", 600)
+    await waitSel(c.A, "#choice-options .pay-sheet")
+    c.notes.push("手元 BS47-050：ソウルコアをトラッシュに置いて召喚する → 支払いシートが開く OK")
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")

@@ -11,7 +11,7 @@ import { unknownCondition } from "../../../../shared/unknownCondition"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, entryConditionMet, whileEntryHolds } from "../../../../shared/rules/effectStop"
-import { continuousEffectReaches } from "../../../../shared/rules/resistance"
+import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
@@ -1408,6 +1408,18 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 // 欄が無い既存データは素通りする
                 const applyLevelAs = (subject: CardInstance, subjectPid: PlayerId): boolean => {
                     if (continuousNegatedFor(state, subject, source.instanceId, effect.id)) return false // N10
+                    if (
+                        getCard(subject.cardId).type === "nexus" &&
+                        boardResistanceAgainst(state, subjectPid, subject, {
+                            op: "other",
+                            scope: "area",
+                            actorPid: pid,
+                            sourceType: getCard(source.cardId).type,
+                            sourceInstanceId: source.instanceId,
+                        }) !== null
+                    ) {
+                        return false
+                    }
                     if (effect.subjectRawLevels !== undefined && !effect.subjectRawLevels.includes(rawLevel(subject))) return false
                     if (effect.subjectFilter !== undefined && !matchesTarget(state, subjectPid, subject, effect.subjectFilter, source.instanceId)) return false
                     if (effect.subjectCondition !== undefined) {

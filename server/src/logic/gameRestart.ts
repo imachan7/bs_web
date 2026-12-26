@@ -88,6 +88,7 @@ export function restartGame(state: GameState): void {
     state.accelUsedThisTurn = { p1: 0, p2: 0 }
     state.millCountThisTurn = { p1: 0, p2: 0 }
     state.coreGainCountThisTurn = { p1: 0, p2: 0 }
+    state.coreGainCountByEffect = {}
     state.millCountThisTurnMutual = { p1: 0, p2: 0 }
     state.drawStepSkipped = false
     state.coreStepSkipped = false

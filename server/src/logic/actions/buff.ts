@@ -133,12 +133,16 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         }
         const counts = new Map<string, number>()
         for (const id of finalPicked) counts.set(id, (counts.get(id) ?? 0) + 1)
-        const newlyZeroIds: string[] = []
+        const newlyZeroIds: string[] = [...(action.newlyZeroSoFar ?? [])]
+        const doneIds = new Set<string>()
         for (const [id, times] of counts) {
             const t = targetableSpirits(state, opp, (s) => s.instanceId === id, filter)[0]
             if (!t) continue
             const attempt = attemptOf(ctx, "other", "targeted")
+            const remaining = finalPicked.filter((pid) => !doneIds.has(pid))
+            if (askPayToNegateIfNeeded(state, opp, t, attempt, { ...action, chosenByPlayer: true, pendingTargets: remaining, newlyZeroSoFar: newlyZeroIds }, self, sourceName)) return
             const resisted = resistanceAgainst(state, opp, t, attempt)
+            doneIds.add(id)
             if (resisted) {
                 log(state, `${getCard(t.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
                 continue
@@ -174,10 +178,14 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         }
     }
     if (action.all || forceAll) {
-        const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), filter), attemptOf(ctx, "other", "area"))
+        const areaAttempt = attemptOf(ctx, "other", "area")
+        const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), filter), areaAttempt)
         if (settled === null) return
+        const doneIds = [...excluded]
         for (const t of settled) {
-            const resisted = resistanceAgainst(state, opp, t, attemptOf(ctx, "other", "area"))
+            if (askPayToNegateIfNeeded(state, opp, t, areaAttempt, { ...action, excludeIds: doneIds }, self, sourceName)) return
+            const resisted = resistanceAgainst(state, opp, t, areaAttempt)
+            doneIds.push(t.instanceId)
             if (resisted) {
                 log(state, `${getCard(t.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
                 continue

@@ -1552,6 +1552,34 @@ const exhaustNegateDecideHandler: ActionHandler<"exhaustNegateDecide"> = (ctx, a
     ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
 }
 
+// kind:"targetNegateByTegamotoToHand"（F47-10。BS47-045）の確認応答。
+// 選んだ手元カードを手札に戻して payNegateDecision に paid:true を置き、スキップなら paid:false にして resume を解決し直す
+const tegamotoNegateDecideHandler: ActionHandler<"tegamotoNegateDecide"> = (ctx, action) => {
+    const { state, chosenCardIndex } = ctx
+    const found = findSpiritAny(state, action.targetInstanceId)
+    if (!found) {
+        ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
+        return
+    }
+    const defender = state.players[found.pid]
+    if (chosenCardIndex !== undefined && chosenCardIndex < defender.tegamoto.length) {
+        const [cardId] = defender.tegamoto.splice(chosenCardIndex, 1)
+        if (cardId !== undefined) {
+            defender.hand.push(cardId)
+            log(
+                state,
+                `${action.sourceName}：${defender.name}は手元「${getCard(cardId).name}」を手札に戻し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
+            )
+            state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手元を手札に戻して効果を受けなかった" }
+        } else {
+            state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
+        }
+    } else {
+        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
+    }
+    ctx.resolve(action.resume, { targetInstanceId: action.targetInstanceId })
+}
+
 // burstMagicFreeEffect（BS16-070）の選択肢の解決（keywords/burst.tsのtryBurstMagicFreeOrThenPayが積む）。
 // chosenOptionの文言で「無償でメイン／無償でフラッシュ／コストを払ってthenPay」を判定する。
 // ラベル文字列はkeywords/burst.tsのBURST_MAGIC_FREE_MAIN_LABEL／_FLASH_LABELと一致させること
@@ -1690,6 +1718,7 @@ const handlers = {
     },
     payNegateDecide: payNegateDecideHandler,
     exhaustNegateDecide: exhaustNegateDecideHandler,
+    tegamotoNegateDecide: tegamotoNegateDecideHandler,
     burstMagicFreeOrThenPay: burstMagicFreeOrThenPayHandler,
 } satisfies Partial<ActionRegistry>
 

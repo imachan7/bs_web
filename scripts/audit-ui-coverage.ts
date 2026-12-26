@@ -168,7 +168,7 @@ for (const banned of ["isSokuSummonPayment", "flashSummonThenEffectId"]) {
 if (!wordIn(handUsageSource, "summonModesFor")) {
     problems.push("召喚方式: handUsage.ts が方式一覧（summonModesFor）を回していない。画面の項目が方式に追随しない")
 }
-const SUMMON_MODE_KINDS = ["normal", "soku", "soulSoku", "flashSummon", "resshinsoku"]
+const SUMMON_MODE_KINDS = ["normal", "soku", "soulSoku", "flashSummon", "resshinsoku", "soulCoreToTrash"]
 for (const kind of SUMMON_MODE_KINDS) {
     if (!summonModesSource.includes(`kind: "${kind}"`)) {
         problems.push(`召喚方式: 方式 ${kind} が summonModes.ts の一覧に無い`)
