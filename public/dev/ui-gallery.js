@@ -7818,19 +7818,27 @@ SCENES.push(
     run: async (c) => {
       await clickSel(c.B, '#hand .card[data-card-id="BS01-131"]')
       await press(c.B, "メイン効果を使う")
-      for (let i = 0; i < 20; i++) {
-        const stayed = c.A.querySelector('#my-spirits .card[data-card-id="BS10-024"].rested')
+      for (let i = 0; i < 30; i++) {
+        const hand = [...c.A.querySelectorAll('#hand .card[data-card-id="BS01-002"]')].filter(vis)
+        const discardBtn = [...c.A.querySelectorAll("button")].find((e) => vis(e) && (e.textContent || "").includes("これで破棄する"))
         const choices = [...c.A.querySelectorAll("#choice-options button, #choice-options .card-pick-card")].some(vis)
-        if (stayed && !choices && i > 2) break
+        // 前提確認：手札が1枚減って初めて「残した」とみなす（最初から疲労状態のため）
+        if (hand.length === 1 && !choices && !discardBtn && i > 2) break
         const target = c.B.querySelector('#opp-spirits .card[data-card-id="BS10-024"].targetable')
         if (target) { target.click(); await sleep(700); continue }
+        if (discardBtn && hand.length > 0) {
+          hand[0].click(); await sleep(300)
+          const btn = [...c.A.querySelectorAll("button")].find((e) => vis(e) && (e.textContent || "").includes("これで破棄する"))
+          if (btn) { btn.click(); await sleep(700); continue }
+        }
         if (await acceptChoice(c.A)) continue
         if (await paySpreadFromReserve(c.B)) continue
         if (await acceptChoice(c.B)) continue
         await sleep(400)
       }
       if (!c.A.querySelector('#my-spirits .card[data-card-id="BS10-024"].rested')) throw new Error("カモメーヴェが疲労状態で場に残っていない")
-      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+      if ([...c.A.querySelectorAll('#hand .card[data-card-id="BS01-002"]')].filter(vis).length !== 1) throw new Error("手札1枚を破棄できていない")
+      if ([...c.A.querySelectorAll("#choice-options button, button")].some((e) => vis(e) && /これで破棄する|復活させる/.test(e.textContent || ""))) throw new Error("選択待ちが残っている")
     },
   },
 )
