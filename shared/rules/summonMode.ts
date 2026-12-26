@@ -9,8 +9,9 @@ export type SummonMode =
     | { kind: "soulSoku" } // 【ソウル神速】。フラッシュのみ、[ソウルコア]1個＋余分
     | { kind: "flashSummon"; effectId: string } // flashSummonFromHand（【神速封印】等）
     | { kind: "resshinsoku" } // 【烈神速】。トラッシュのコア5個以上を置く
+    | { kind: "soulCoreToTrash" } // フィールド／リザーブの[ソウルコア]をトラッシュに置いてコストを支払わずに召喚（F47-12。BS47-050）
 
-export type SummonModePayment = "normal" | "reserveOnly" | "soulCoreReserve" | "trashCores"
+export type SummonModePayment = "normal" | "reserveOnly" | "soulCoreReserve" | "trashCores" | "soulCoreToTrash"
 
 export interface SummonModeDef {
     mode: SummonMode

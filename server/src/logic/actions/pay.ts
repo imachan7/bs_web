@@ -25,6 +25,7 @@ import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuIncludesGrandwalker, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
+import { normalLifeOf } from "../lifeCores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
 import { cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
@@ -799,15 +800,19 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (!found || found.pid === owner) return false
         return true
     },
-    // lifeCrush：相手のライフがcount以上で、ライフを減らす制限（lifeLossAllowed）に全部は止められない
+    // lifeCrush：相手のライフがcount以上で、ライフを減らす制限（lifeLossAllowed）でも指定数ぶん減らせる（Q7666）
     lifeCrush: (state, owner, self, action, _srcColors, srcType) => {
         if (action.type !== "lifeCrush") return false
         const opp = opponentOf(owner)
+        if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
         const count =
             action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+                ? countedAmount(state, owner, self, action.count || 1, action.countCounter, srcType)
                 : action.count
-        return count > 0 && state.players[opp].life >= count && lifeLossAllowed(state, { pid: opp, amount: count, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 }) > 0
+        if (count <= 0) return false
+        const availableLife = action.dest === "void" ? normalLifeOf(state, opp) : state.players[opp].life
+        const allowed = lifeLossAllowed(state, { pid: opp, amount: count, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
+        return action.upTo ? availableLife >= 1 && allowed > 0 : availableLife >= count && allowed >= count
     },
     // negateLifeDamageFromTarget：印を置く相手（対象未指定なら pickEnemyByBp の自動選択と同じ候補）が存在する
     negateLifeDamageFromTarget: (state, owner, _self, action, srcColors, srcType) => {

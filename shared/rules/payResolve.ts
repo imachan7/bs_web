@@ -766,22 +766,15 @@ function coreGainAllowedShared(
                 if (!entryActive(board, sourcePid, source, effect, level)) continue
                 const c = effect.constraint
                 if (c.side !== "both" && sourcePid === a.pid) continue
-                if (
-                    c.sourceTypes !== undefined &&
-                    !effectSourceTypeMatches(
-                        c.sourceTypes,
-                        a.srcType,
-                        a.srcType !== undefined && ctx?.effectSource?.type === a.srcType ? ctx.effectSource.extraSourceTypes : undefined,
-                    )
-                ) {
-                    continue
-                }
+                if (c.sourceTypes !== undefined && !effectSourceTypeMatches(c.sourceTypes, a.srcType, a.srcType !== undefined && ctx?.effectSource?.type === a.srcType ? ctx.effectSource.extraSourceTypes : undefined)) continue
+                if (c.sourceColors !== undefined && !(a.srcColors ?? ctx?.effectSource?.colors)?.some((col) => c.sourceColors!.includes(col))) continue
                 if (!c.from.includes(a.from as "void" | "trash") || !c.to.includes(a.to as "life" | "field" | "reserve")) continue
                 if (effect.phase !== undefined && effect.phase !== board.phase) continue
                 if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
                 if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
                 noteCoverage(effect, "globalConstraint")
-                remaining = Math.min(remaining, c.max - (board.coreGainCountThisTurn?.[a.pid] ?? 0))
+                const used = c.perEffect ? (ctx?.effectSource?.effectId ? (board.coreGainCountByEffect?.[`${ctx.effectSource.effectId}:${a.pid}`] ?? 0) : 0) : (board.coreGainCountThisTurn?.[a.pid] ?? 0)
+                remaining = Math.min(remaining, c.max - used)
             }
         }
     }
@@ -1198,9 +1191,11 @@ export function canPayResolveShared(
                     e.kind === "triggered" && e.trigger === action.trigger && entryActive(board, owner, src, e, level)))
         }
         case "lifeCrush": {
-            const opp = opponentOf(owner)
-            return board.players[opp].life >= 1 &&
-                lifeLossAllowed(board, { pid: opp, amount: 1, cause: "effect", actorPid: owner, sourceInstance: self ?? undefined }) >= 1
+            if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
+            const opp = opponentOf(owner), p = board.players[opp], count = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count || 1, action.countCounter, ctx) : action.count
+            const avail = action.dest === "void" ? Math.max(0, p.life - (p.soulCore?.zone === "life" ? 1 : 0)) : p.life
+            const allowed = count > 0 ? lifeLossAllowed(board, { pid: opp, amount: count, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 }) : 0
+            return count > 0 && (action.upTo ? avail >= 1 && allowed >= 1 : avail >= count && allowed >= count)
         }
         case "draw": {
             const count =

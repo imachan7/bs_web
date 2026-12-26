@@ -19,6 +19,7 @@ import { checkNexusDeplete, destroySpirit } from "../removal"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { applyFuuin, applyNazoFuuin, fuuinDenial } from "../keywords/fuuinGate"
+import { takeCoreGainAllowance } from "../coreGainCap"
 
 // [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
 export function moveSoulCoreSourceInstance(
@@ -91,6 +92,13 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId) || !moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) {
         log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
         return
+    }
+    if (soul!.zone === "trash" && (action.to === "reserve" || action.to === "instance" || action.to === "life")) {
+        const toZone = action.to === "instance" ? "field" : action.to
+        if (takeCoreGainAllowance(state, owner, ctx.srcType, "trash", toZone, 1, ctx.srcColors) < 1) {
+            log(state, `${sourceName}：効果によりトラッシュの[ソウルコア]を置けなかった。`)
+            return
+        }
     }
     const fromLife = soul!.zone === "life"
     if (fromLife && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) {

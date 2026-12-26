@@ -68,16 +68,17 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const isMagicUse = paying.asMagic === true || card.type === "magic"
     const fromHand = paying.fromTrash !== true && !(isMagicUse && paying.fromTegamoto === true)
     const isSoulSoku = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
-    const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
+    const isSoulCoreToTrash = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "soulCoreToTrash"
+    const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamoto === true ? "tegamoto" : undefined
-    const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
+    const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
     const isFreeFlashTrash =
         fromTrash &&
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
     const cost = paying.altSummonNexusInstanceIds || isFreeFlashTrash
         ? 0
-        : isSoulSoku
+        : isSoulSoku || isSoulCoreToTrash
           ? 1 + summonSurcharge(view, view.you, card, false, [])
           : payOff !== undefined
             ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols)
@@ -103,7 +104,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const shinsokuDiscount = payingShinsokuAssistDiscount(view, paying)
     const baseCost = Math.max(0, cost - Math.min(alt.used, cost) - shinsokuDiscount)
     const soulForCost = paying.useSoulCore === true || (paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain")
-    const soulDiscount = !isMagicUse && !isSoulSoku ? summonSoulCoreDiscount(view, view.you, card, baseCost, soulForCost) : 0
+    const soulDiscount = !isMagicUse && !isSoulSoku && !isSoulCoreToTrash ? summonSoulCoreDiscount(view, view.you, card, baseCost, soulForCost) : 0
     return { cost: baseCost - soulDiscount, place: maintain }
 }
 

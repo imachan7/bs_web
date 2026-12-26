@@ -249,6 +249,15 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "targetNegateByTegamotoToHand" // 発生源自身が相手の効果を受けるとき、自分の手元の指定系統カードを手札に戻すことでその効果を受けない（F47-10。BS47-045。Q7598-Q7603）
+          // targeted だけでなく area（全体BP-など）も対象にする。probing では払わず、適用直前に守る側へ確認する（非対話は自動払い）
+          levels: number[] | null
+          target: "self" // 省略不可（発生源自身のみ）
+          familyFilter?: FamilyFilter // 手元から戻せるカードの系統条件
+          count: number // 戻す枚数（省略不可）
+      }
+    | {
+          id: string
           kind: "exhaustPreventByPay" // 持ち主の filter 合致スピリットが相手の bySourceTypes の効果で疲労するとき、疲労する1体ごとに cost を払って疲労を防げる（BS18-014）
           // exhaustSpirit（疲労の唯一の入口）で判定する。対話では確認を出して、疲労をその答えまで保留する（同じ効果の後続は先に進む）
           levels: number[] | null

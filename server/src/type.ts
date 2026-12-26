@@ -621,6 +621,7 @@ export interface GameView {
     magicSideDecision?: { sourceInstanceId: string; keepPid: PlayerId | null } // GameState と同じ（同上）
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // GameState と同じ（使用済みマジック効果は公開情報。同上）
     coreGainCountThisTurn?: Record<PlayerId, number> // GameState と同じ（coreGainCap の累計。同上）
+    coreGainCountByEffect?: Record<string, number> // GameState と同じ（coreGainCap perEffect の効果ごと累計。同上）
     oppSpiritRemovedByEffectThisTurn?: Partial<Record<PlayerId, string[]>> // GameState と同じ（公開情報。AuraCondition.ownEffectVanishedOpponentSpirit が読む）
     ownSpiritDestroyedByOwnEffectColors?: Partial<Record<PlayerId, Color[]>> // GameState と同じ（公開情報。手札のコスト注記の計算に使う）
     selfSummonCostUsedNames?: Partial<Record<PlayerId, string[]>> // GameState と同じ
