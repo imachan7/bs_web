@@ -737,7 +737,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                     if (taken < lifeCost) return
                     recordLifeLoss(state, owner, taken, null, "cost", owner)
                     log(state, `${player.name}は${sourceName}の効果で自分のライフのコア${taken}個をトラッシュに置いた。`)
-                    if (settleLifeZero(state, owner)) return
+                    if (player.life <= 0 && settleLifeZero(state, owner) === "lost") return
                     fireLifeReducedByEffect(state, owner, owner, taken, "magic", null)
                     if (state.winner) return
                 }

@@ -538,7 +538,6 @@
             },
             {
               "type": "chooseActionMode",
-              "viableOnly": true,
               "modes": [
                 {
                   "label": "アルティメットカード1枚を手札に加える",
@@ -1197,7 +1196,7 @@
                 "type": "timedEffect",
                 "duration": "battle",
                 "whileEntry": true,
-                "side": "opponent",
+                "side": "own",
                 "content": [
                   {
                     "type": "playerRule",
@@ -1332,6 +1331,7 @@
           "family": "天霊"
         },
         "oncePerTurnPerSubject": true,
+        "onceScope": "name",
         "uniqueByName": true,
         "action": {
           "type": "lifeCrush",
@@ -1434,6 +1434,7 @@
           "type": "pay",
           "cost": {
             "type": "sequence",
+            "keepScope": true,
             "actions": [
               {
                 "type": "grandwalkerCores",

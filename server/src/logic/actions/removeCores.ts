@@ -1439,7 +1439,9 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         } else {
             depositTo(state, owner, dest, taken, "ライフ")
         }
-        if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: undefined } }, "ownFirst")
+        if (settleLifeZero(state, owner) !== "lost" && taken > 0) {
+            fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: ctx.srcType, ...(self !== null ? { sourceInst: self } : {}) } }, "ownFirst")
+        }
         return
     }
     const dest = action.to ?? "trash"

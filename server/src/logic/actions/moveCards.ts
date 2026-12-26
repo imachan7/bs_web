@@ -179,7 +179,8 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
     }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
-    const zone = zoneOf(player, effectiveFrom(action))
+    const srcZone = effectiveFrom(action)
+    const zone = srcZone === "revealed" ? (state.revealedCards?.cardIds ?? []) : zoneOf(player, srcZone)
     // fromEvent：その回に破棄されたカード（state.lastDeckMill）だけ。同じ cardId が複数あるときは新しい方から枚数ぶん当てる
     const fromEventIdx = action.fromEvent ? millEventIndices(zone, state.lastDeckMill?.pid === zonePid ? state.lastDeckMill.cardIds : []) : undefined
     // onlyCardIds：同じ cardId が前からゾーンにあっても取り違えないよう、新しい方から枚数ぶん当てる
