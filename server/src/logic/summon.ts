@@ -47,6 +47,8 @@ import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { placeSummonedOnField } from "./summonPlacement"
 import { settleSummonExhaust } from "./summonExhaust"
 import type { SummonExhaustAnswer } from "../../../shared/rules/summonMode"
+import { zeroCounterWindowItem, type ZeroCounterSubject } from "./zeroCounter"
+import { randomId } from "../../../shared/randomId"
 
 // F9：summon{from:"hand"} の候補の置き場。既定は手札だけ。
 // alsoFrom:"tegamoto"＝手札/手元、onlyFrom:"tegamoto"＝手元だけ、
@@ -273,6 +275,124 @@ export function fireOracleOnSummon(state: GameState, pid: PlayerId, inst: CardIn
     resolveCollected(state, collectOracle(state, oracleArrivalItems(state, pid, [inst], "summonOrKourin", [])))
 }
 
+interface FreeSummonContext {
+    actorPid: PlayerId
+    paid: boolean
+    burst: boolean
+    bySoku: boolean
+    groupId?: string
+}
+
+function freeSummonSubjects(state: GameState, entries: { instanceId: string; ownerPid: PlayerId }[]): ZeroCounterSubject[] {
+    return entries.flatMap((e) => {
+        const inst = findInstanceAnywhere(state, e.instanceId)
+        if (!inst || !isOnFieldAnyZone(state.players[e.ownerPid], e.instanceId)) return []
+        const type = getCard(inst.cardId).type
+        return type === "spirit" || type === "brave" ? [{ instanceId: e.instanceId, ownerPid: e.ownerPid, cardType: type }] : []
+    })
+}
+
+// 無償召喚に割り込む効果（BS41-069・BS44-060・BS44-079・【ゼロカウンター】）を1か所で集める。
+// 見るのは召喚効果の持ち主（Q26941）で、応答するのはその相手。スピリットだけに反応するものと
+// ブレイヴにも反応する【ゼロカウンター】をここで分ける。
+function collectFreeSummonWindowItems(state: GameState, subjects: ZeroCounterSubject[], ctx: FreeSummonContext): { immediate: CollectedTrigger[]; derived: CollectedTrigger[] } {
+    if (ctx.paid || ctx.burst || ctx.bySoku || subjects.length === 0) return { immediate: [], derived: [] }
+    refreshLevelAsOverrides(state)
+    const responderPid = opponentOf(ctx.actorPid)
+    const spiritSubjects = subjects.filter((x) => x.cardType === "spirit")
+    const items: CollectedTrigger[] = []
+    const derived: CollectedTrigger[] = []
+    if (spiritSubjects.length > 0) {
+        for (const item of opponentSpiritFreeSummonedHandItems(state, responderPid)) {
+            items.push(ctx.groupId === undefined ? item : { ...item, mergeKey: `${item.key}:${ctx.groupId}`, subjectIds: spiritSubjects.map((x) => x.instanceId) })
+        }
+        for (const subject of spiritSubjects) {
+            hasGlobalConstraint(state, "opponentFreeSpiritSummonImmediateDiscard", (effect, sourcePid, source) => {
+                if (sourcePid !== responderPid || effect.constraint.type !== "opponentFreeSpiritSummonImmediateDiscard") return false
+                if (effect.phase !== undefined && state.phase !== effect.phase) return false
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === responderPid)) return false
+                const srcCard = getCard(source.cardId)
+                const discardAction: EffectAction = { type: "discard", from: "hand", side: "opponent", count: effect.constraint.count, random: true }
+                items.push({
+                    label: `${srcCard.name}（相手の手札${effect.constraint.count}枚をランダムに破棄）`,
+                    key: `${effect.id}:${source.instanceId}:${subject.instanceId}`,
+                    run: () => {
+                        noteCoverage(effect, "globalConstraint")
+                        resolveAction(state, responderPid, source, discardAction, undefined, srcCard.colors, srcCard.type, undefined, undefined, source.cardId, undefined, undefined, source.instanceId)
+                    },
+                    frame: { kind: "action", selfInstanceId: source.instanceId, actorPid: responderPid, action: discardAction, sourceColors: srcCard.colors, sourceType: srcCard.type, sourceCardId: source.cardId, sourceInstanceId: source.instanceId },
+                })
+                return false
+            })
+        }
+        hasGlobalConstraint(state, "opponentFreeSpiritSummonReturnDeckBottom", (effect, sourcePid, source) => {
+            if (sourcePid !== responderPid || effect.constraint.type !== "opponentFreeSpiritSummonReturnDeckBottom") return false
+            if (effect.phase !== undefined && state.phase !== effect.phase) return false
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === responderPid)) return false
+            const srcCard = getCard(source.cardId)
+            const ids = spiritSubjects.map((x) => x.instanceId)
+            const returnAction: EffectAction = { type: "return", to: "deckBottom", count: 1, filter: { instanceIn: ids } }
+            items.push({
+                label: `${srcCard.name}（召喚されたスピリット1体をデッキの下に戻す）`,
+                key: `${effect.id}:${source.instanceId}`,
+                run: () => {
+                    noteCoverage(effect, "globalConstraint")
+                    resolveAction(state, responderPid, source, returnAction, undefined, srcCard.colors, srcCard.type, undefined, undefined, source.cardId, undefined, undefined, source.instanceId)
+                },
+                frame: { kind: "action", selfInstanceId: source.instanceId, actorPid: responderPid, action: returnAction, sourceColors: srcCard.colors, sourceType: srcCard.type, sourceCardId: source.cardId, sourceInstanceId: source.instanceId },
+                ...(ctx.groupId !== undefined ? { mergeKey: `${effect.id}:${source.instanceId}:${ctx.groupId}`, subjectIds: ids } : {}),
+            })
+            return false
+        })
+    }
+    // 「ただちに」と書いていない同時点の誘発（SD44-008・SD44-CP02）は通常の派生として解決する
+    hasGlobalConstraint(state, "opponentFreeSummonedCores", (effect, sourcePid, source) => {
+        if (sourcePid !== responderPid || effect.constraint.type !== "opponentFreeSummonedCores") return false
+        if (effect.phase !== undefined && state.phase !== effect.phase) return false
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === responderPid)) return false
+        const constraint = effect.constraint
+        const srcCard = getCard(source.cardId)
+        for (const subject of subjects.filter((x) => constraint.cardTypes.includes(x.cardType))) {
+            const coreAction: EffectAction = constraint.to === "life"
+                ? { type: "placeCores", from: "void", to: "life", count: constraint.cores }
+                : { type: "placeCores", from: "void", to: "spirit", target: "self", count: constraint.cores }
+            derived.push({
+                label: `${srcCard.name}（ボイドからコア${constraint.cores}個を${constraint.to === "life" ? "ライフ" : "このネクサス"}に置く）`,
+                key: `${effect.id}:${source.instanceId}:${subject.instanceId}`,
+                run: () => {
+                    noteCoverage(effect, "globalConstraint")
+                    resolveAction(state, responderPid, source, coreAction, undefined, srcCard.colors, srcCard.type, undefined, undefined, source.cardId, undefined, undefined, source.instanceId)
+                },
+                frame: { kind: "action", selfInstanceId: source.instanceId, actorPid: responderPid, action: coreAction, sourceColors: srcCard.colors, sourceType: srcCard.type, sourceCardId: source.cardId, sourceInstanceId: source.instanceId },
+            })
+        }
+        return false
+    })
+    items.push(zeroCounterWindowItem(state, responderPid, ctx.actorPid, subjects))
+    return { immediate: items, derived }
+}
+
+function resolveFreeSummonWindowItems(state: GameState, items: CollectedTrigger[]): void {
+    if (items.length === 0) return
+    const savedSoku = state.summoningBySoku
+    const savedFromHand = state.summoningFromHand
+    const savedPaid = state.summoningPaid
+    delete state.summoningBySoku
+    delete state.summoningFromHand
+    delete state.summoningPaid
+    resolveInOrder(state, items, {
+        skip: (i) => i.skip?.() === true,
+        resolve: (i) => i.run(),
+        frame: (i) => i.frame,
+        askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+    })
+    if (!state.pendingChoice) {
+        if (savedSoku !== undefined) state.summoningBySoku = savedSoku
+        if (savedFromHand !== undefined) state.summoningFromHand = savedFromHand
+        if (savedPaid !== undefined) state.summoningPaid = savedPaid
+    }
+}
+
 // 全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する。
 // 2体以上なら《神託》はここで1回だけ集め、各体の手順には集めさせない（Q627）
 export function flushSummonBatch(state: GameState, pid: PlayerId): void {
@@ -289,13 +409,20 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
             .flatMap((e) => findInstanceAnywhere(state, e.instanceId) ?? [])
         return collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed))
     }
-    const fireOne = (entry: (typeof entries)[number]): void => {
+    const fireOne = (entry: (typeof entries)[number], oppFreeSummonChecked = false): void => {
         const inst = findInstanceAnywhere(state, entry.instanceId)
         if (!inst) return
-        if (entry.only === "deploy") fireNexusDeployed(state, pid, inst, deployed)
-        else fireSummonSequence(state, pid, inst, false, undefined, undefined, undefined, undefined, entry.paidOriginalCost, undefined, undefined, undefined, together)
+        const ownerPid = entry.ownerPid ?? pid
+        if (entry.only === "deploy") fireNexusDeployed(state, ownerPid, inst, deployed)
+        else fireSummonSequence(state, ownerPid, inst, false, undefined, entry.bySoku === true, undefined, undefined, entry.paidOriginalCost, undefined, oppFreeSummonChecked, undefined, together, {
+            actorPid: entry.actorPid ?? ownerPid,
+            paid: entry.paid === true || entry.paidOriginalCost === true,
+            burst: entry.burst === true,
+            bySoku: entry.bySoku === true,
+            ...(entry.groupId !== undefined ? { groupId: entry.groupId } : {}),
+        })
     }
-    const present = (entry: (typeof entries)[number]): boolean => isOnFieldAnyZone(player, entry.instanceId) || (entry.only === "deploy" && player.field.grandwalkers.some((gw) => gw.instanceId === entry.instanceId))
+    const present = (entry: (typeof entries)[number]): boolean => isOnFieldAnyZone(state.players[entry.ownerPid ?? pid], entry.instanceId) || (entry.only === "deploy" && player.field.grandwalkers.some((gw) => gw.instanceId === entry.instanceId))
     // 効果の中では順番を聞かず、各体の誘発をそのまま効果の出口の1本の列へ積む
     const holdId = heldEffectId(state)
     if (holdId !== undefined) {
@@ -312,25 +439,89 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
         pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "summonBatchFlush" } }])
         return
     }
+    const windowEntries = entries.filter((entry) => entry.only === undefined)
+    const windowCtx: FreeSummonContext | undefined = windowEntries.length === 0 ? undefined : {
+        actorPid: windowEntries[0]!.actorPid ?? windowEntries[0]!.ownerPid ?? pid,
+        paid: windowEntries.every((e) => e.paid === true || e.paidOriginalCost === true),
+        burst: windowEntries.some((e) => e.burst === true),
+        bySoku: windowEntries.some((e) => e.bySoku === true),
+        ...(windowEntries[0]!.groupId !== undefined ? { groupId: windowEntries[0]!.groupId } : {}),
+    }
+    const windowSubjects = freeSummonSubjects(state, windowEntries.map((e) => ({ instanceId: e.instanceId, ownerPid: e.ownerPid ?? pid })))
+    const windowCollected = windowCtx === undefined ? { immediate: [], derived: [] } : collectFreeSummonWindowItems(state, windowSubjects, windowCtx)
+    const windowItems = windowCollected.immediate
+    if (windowItems.length > 0) {
+        resolveFreeSummonWindowItems(state, windowItems)
+        if (state.winner) return
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "summonBatchSequences", pid, entries, together, deployed } }])
+            return
+        }
+    }
     const sequences = entries.filter((entry) => entry.only !== "oracle").map((entry): CollectedTrigger => {
         const cardId = findInstanceAnywhere(state, entry.instanceId)?.cardId
         return {
             key: cardId ?? entry.instanceId,
             label: cardId === undefined ? "" : getCard(cardId).name, // 場を離れた個体は skip で飛ばすので表示されない
             skip: () => !present(entry),
-            run: () => fireOne(entry),
+            run: () => fireOne(entry, windowItems.length > 0),
             frame: {
                 kind: "action",
                 selfInstanceId: entry.instanceId,
-                actorPid: pid,
+                actorPid: entry.ownerPid ?? pid,
                 action:
                     entry.only === "deploy"
                         ? { type: "deployNexus", from: "hand", fireInstanceId: entry.instanceId, placedTogether: deployed }
-                        : { type: "summonSequence", ...(entry.paidOriginalCost ? { paidOriginalCost: true as const } : {}), ...(together ? { oracleHandled: true as const } : {}) },
+                        : { type: "summonSequence", ...(entry.paidOriginalCost ? { paidOriginalCost: true as const } : {}), ...(windowItems.length > 0 ? { oppFreeSummonChecked: true as const } : {}), ...(entry.actorPid !== undefined ? { summonActorPid: entry.actorPid } : {}), ...(entry.paid === true ? { summonPaid: true as const } : {}), ...(entry.burst === true ? { summonBurst: true as const } : {}), ...(entry.groupId !== undefined ? { summonGroupId: entry.groupId } : {}), ...(together ? { oracleHandled: true as const } : {}) },
             },
         }
     })
-    resolveCollected(state, [...sequences, ...oracleItems()])
+    resolveCollected(state, [...sequences, ...windowCollected.derived, ...oracleItems()])
+}
+
+export function resolveSummonBatchSequences(state: GameState, pid: PlayerId, entries: NonNullable<GameState["summonBatch"]>, together: boolean, deployed: string[]): void {
+    const player = state.players[pid]
+    const oracleItems = (): CollectedTrigger[] => {
+        if (!together) return []
+        const summoned = entries.filter((e) => e.only !== "deploy" && isOnFieldAnyZone(state.players[e.ownerPid ?? pid], e.instanceId)).flatMap((e) => findInstanceAnywhere(state, e.instanceId) ?? [])
+        return collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed))
+    }
+    const sequences = entries.filter((entry) => entry.only !== "oracle").map((entry): CollectedTrigger => {
+        const inst = findInstanceAnywhere(state, entry.instanceId)
+        const ownerPid = entry.ownerPid ?? pid
+        return {
+            key: inst?.cardId ?? entry.instanceId,
+            label: inst === undefined ? "" : getCard(inst.cardId).name,
+            skip: () => inst === undefined || !isOnFieldAnyZone(state.players[ownerPid], entry.instanceId),
+            run: () => {
+                if (!inst) return
+                if (entry.only === "deploy") fireNexusDeployed(state, ownerPid, inst, deployed)
+                else fireSummonSequence(state, ownerPid, inst, false, undefined, entry.bySoku === true, undefined, undefined, entry.paidOriginalCost, undefined, true, undefined, together, {
+                    actorPid: entry.actorPid ?? ownerPid,
+                    paid: entry.paid === true || entry.paidOriginalCost === true,
+                    burst: entry.burst === true,
+                    bySoku: entry.bySoku === true,
+                    ...(entry.groupId !== undefined ? { groupId: entry.groupId } : {}),
+                })
+            },
+            frame: {
+                kind: "action",
+                selfInstanceId: entry.instanceId,
+                actorPid: ownerPid,
+                action: entry.only === "deploy"
+                    ? { type: "deployNexus", from: "hand", fireInstanceId: entry.instanceId, placedTogether: deployed }
+                    : { type: "summonSequence", oppFreeSummonChecked: true as const, ...(entry.paidOriginalCost ? { paidOriginalCost: true as const } : {}), ...(together ? { oracleHandled: true as const } : {}) },
+            },
+        }
+    })
+    const derivedSubjects = freeSummonSubjects(state, entries.filter((e) => e.only === undefined).map((e) => ({ instanceId: e.instanceId, ownerPid: e.ownerPid ?? pid })))
+    const derivedItems = derivedSubjects.length === 0 ? [] : collectFreeSummonWindowItems(state, derivedSubjects, {
+        actorPid: entries.find((e) => e.only === undefined)?.actorPid ?? pid,
+        paid: entries.filter((e) => e.only === undefined).every((e) => e.paid === true || e.paidOriginalCost === true),
+        burst: entries.some((e) => e.burst === true),
+        bySoku: entries.some((e) => e.bySoku === true),
+    }).derived
+    resolveCollected(state, [...sequences, ...derivedItems, ...oracleItems()])
 }
 
 // このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
@@ -349,12 +540,26 @@ function summonedByEffect(inst: CardInstance): boolean {
     return !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")
 }
 
-export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean, exhaust?: SummonExhaustAnswer, oppFreeSummonChecked?: boolean, takeover?: SummonEffectRef, oracleHandled?: boolean): void {
+export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean, exhaust?: SummonExhaustAnswer, oppFreeSummonChecked?: boolean, takeover?: SummonEffectRef, oracleHandled?: boolean, freeContext?: FreeSummonContext): void {
     if (state.winner) return
     if (summonedByEffect(inst) && inst.summonedByEffectActor === undefined) inst.summonedByEffectActor = state.currentEffectSource?.pid ?? pid
     if (summonedByEffect(inst) && inst.summonedByEffectSourceId === undefined && state.currentEffectSource?.instanceId !== undefined) inst.summonedByEffectSourceId = state.currentEffectSource.instanceId
+    const actorPid = freeContext?.actorPid ?? inst.summonedByEffectActor ?? state.currentEffectSource?.pid ?? pid
+    const summonPaid = freeContext?.paid ?? (state.summoningPaid === true || paidOriginalCost === true)
+    const summonBurst = freeContext?.burst ?? (state.currentEffectSource?.burst === true || summonedByBurst(state, pid))
+    const summonBySoku = freeContext?.bySoku ?? (bySokuAction === true || state.summoningBySoku === true)
     if (state.summonBatch) {
-        state.summonBatch.push({ instanceId: inst.instanceId, ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) })
+        const groupId = state.summonBatch.find((e) => e.groupId !== undefined)?.groupId ?? randomId()
+        state.summonBatch.push({
+            instanceId: inst.instanceId,
+            ownerPid: pid,
+            actorPid,
+            groupId,
+            ...(summonPaid ? { paid: true as const } : {}),
+            ...(summonBurst ? { burst: true as const } : {}),
+            ...(summonBySoku ? { bySoku: true as const } : {}),
+            ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}),
+        })
         return
     }
     // 召喚の完了時（召喚時効果を集める前）にルール処理を通す（Q29669・Q29690・2026-12-14 ユーザー確認）。
@@ -429,68 +634,31 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             }
         }
     }
-    // 相手の効果でスピリットがコストを支払わずに召喚されたとき（バースト効果は除く）。
-    // 召喚されたスピリットの『召喚時』より先に手札から召喚して解決する（Q6600・BS41-069-1）。
-    // ただし召喚した効果の解決中は割り込まない（Q1156・#2147）：効果の出口まで「派生より先」の列に預け、
-    // 効果が終わったとき（「この効果発揮後」の区切りを含む）に派生より先に解決する。
-    // 条件（コスト不払い・バーストでない・手札にある）は召喚の時点で見て項目に固定する。
-    // 解決の時点で手札に無くなっていれば resolveHandFreeSummon が空振りする
+    // 相手がバースト効果以外でコストを支払わずにスピリット／ブレイヴを召喚したときに割り込む効果。
+    // 召喚した効果の解決中は割り込まず、効果の出口で派生より先に解決する（Q1156・#2147）。
+    let derivedFreeItems: CollectedTrigger[] = []
     if (
         oppFreeSummonChecked !== true &&
         !state.winner &&
         isOnFieldAnyZone(state.players[pid], inst.instanceId) &&
-        getCard(inst.cardId).type === "spirit" &&
-        summonedByEffect(inst) &&
-        state.summoningPaid !== true &&
-        state.summoningBySoku !== true &&
-        !summonedByBurst(state, pid)
+        (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") &&
+        summonedByEffect(inst)
     ) {
-        refreshLevelAsOverrides(state)
-        const oppPid = opponentOf(pid)
-        const oppFreeItems = [...opponentSpiritFreeSummonedHandItems(state, oppPid)]
-        // F44-20（BS44-060）：相手がバースト効果以外で無償召喚したとき、召喚時効果より先に相手の手札をランダム破棄する（Q7244）
-        hasGlobalConstraint(state, "opponentFreeSpiritSummonImmediateDiscard", (effect, sourcePid, source) => {
-            if (sourcePid !== oppPid || effect.constraint.type !== "opponentFreeSpiritSummonImmediateDiscard") return false
-            if (effect.phase !== undefined && state.phase !== effect.phase) return false
-            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === oppPid)) return false
-            const srcCard = getCard(source.cardId)
-            const discardAction: EffectAction = { type: "discard", from: "hand", side: "opponent", count: effect.constraint.count, random: true }
-            oppFreeItems.push({
-                label: `${srcCard.name}（相手の手札${effect.constraint.count}枚をランダムに破棄）`,
-                key: `${effect.id}:${source.instanceId}`,
-                run: () => {
-                    noteCoverage(effect, "globalConstraint")
-                    resolveAction(state, oppPid, source, discardAction, undefined, srcCard.colors, srcCard.type, undefined, undefined, source.cardId, undefined, undefined, source.instanceId)
-                },
-                frame: {
-                    kind: "action",
-                    selfInstanceId: source.instanceId,
-                    actorPid: oppPid,
-                    action: discardAction,
-                    sourceColors: srcCard.colors,
-                    sourceType: srcCard.type,
-                    sourceCardId: source.cardId,
-                    sourceInstanceId: source.instanceId,
-                },
-            })
-            return false
+        const subjects = freeSummonSubjects(state, [{ instanceId: inst.instanceId, ownerPid: pid }])
+        const oppFreeCollected = collectFreeSummonWindowItems(state, subjects, {
+            actorPid,
+            paid: summonPaid,
+            burst: summonBurst,
+            bySoku: summonBySoku,
+            ...(freeContext?.groupId !== undefined ? { groupId: freeContext.groupId } : {}),
         })
+        const oppFreeItems = oppFreeCollected.immediate
+        derivedFreeItems = oppFreeCollected.derived
         const windowHoldId = heldEffectId(state)
         if (oppFreeItems.length > 0 && windowHoldId !== undefined) {
             holdBeforeDerived(state, windowHoldId, oppFreeItems)
         } else if (oppFreeItems.length > 0) {
-            const savedSoku = state.summoningBySoku
-            const savedFromHand = state.summoningFromHand
-            const savedPaid = state.summoningPaid
-            delete state.summoningBySoku
-            delete state.summoningFromHand
-            delete state.summoningPaid
-            resolveInOrder(state, oppFreeItems, {
-                skip: (i) => i.skip?.() === true,
-                resolve: (i) => i.run(),
-                frame: (i) => i.frame,
-                askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
-            })
+            resolveFreeSummonWindowItems(state, oppFreeItems)
             if (state.pendingChoice) {
                 pushResumeFrames(state, [
                     {
@@ -503,7 +671,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                             ...(takeover !== undefined ? { takeover } : {}),
                             exhaust: "settled" as const,
                             oppFreeSummonChecked: true as const,
-                            ...(savedFromHand === true ? { fromHand: true as const } : {}),
+                            summonActorPid: actorPid,
+                            ...(summonPaid ? { summonPaid: true as const } : {}),
+                            ...(summonBurst ? { summonBurst: true as const } : {}),
+                            ...(freeContext?.groupId !== undefined ? { summonGroupId: freeContext.groupId } : {}),
                             ...(byFushi ? { byFushi: true as const } : {}),
                             ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                             ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
@@ -514,9 +685,6 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                 ])
                 return
             }
-            if (savedSoku !== undefined) state.summoningBySoku = savedSoku
-            if (savedFromHand !== undefined) state.summoningFromHand = savedFromHand
-            if (savedPaid !== undefined) state.summoningPaid = savedPaid
             if (state.winner) return
         }
     }
@@ -531,6 +699,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         ...(takeover !== undefined ? { takeover } : {}),
     })
     if (collected === null) return
+    items.push(...derivedFreeItems)
     const { checks, summoningPaid } = collected
     const presentedOppSoulCoreHand = holdId === undefined && soulCoreTrashed === true ? presentSoulCoreTrashedHandCards(state, pid) : undefined
     if (holdId !== undefined) holdDerived(state, holdId, items)
@@ -859,6 +1028,7 @@ export function summonFreeFromHandIndex(
         millDeckCount?: number // F12：選択待ちで確定・破棄済みのデッキ破棄枚数
         asPaidOriginalCost?: true // 無償召喚を「本来のコストを支払ったものとして」扱う（BS36-X01・Q5935）
         keywordResolvedRecord?: KeywordResolvedRecord // 【進化】【超進化】等の解決完了記録（keywordResolved.ts）
+        byEffectActorPid?: PlayerId // 召喚効果の持ち主（相手の効果で自分のカードが召喚される場合。省略時は持ち主本人）
     },
 ): void {
     const player = state.players[owner]
@@ -889,6 +1059,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+        ...(opts?.byEffectActorPid !== undefined ? { byEffectActorPid: opts.byEffectActorPid } : {}),
         ...(opts?.exhausted ? { exhausted: true as const } : {}),
         ...(opts?.payCost ? { payCost: true as const } : {}),
         ...(opts?.effectPay !== undefined ? { effectPay: opts.effectPay } : {}),
@@ -972,6 +1143,7 @@ export function summonFreeFromHandIndex(
             ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) } : {}),
             ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+        ...(opts?.byEffectActorPid !== undefined ? { byEffectActorPid: opts.byEffectActorPid } : {}),
             ...(opts?.exhausted ? { exhausted: true as const } : {}),
             ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
             ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
@@ -1040,6 +1212,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+        ...(opts?.byEffectActorPid !== undefined ? { byEffectActorPid: opts.byEffectActorPid } : {}),
         ...(opts?.exhausted ? { exhausted: true as const } : {}),
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
@@ -1093,7 +1266,7 @@ export function summonFreeFromHandIndex(
     payConditionExhaust()
     payUltimateToll()
     const summonScope = currentRecordScope(state)
-    const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted, owner)
+    const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
     recordSummoned(state, [inst.instanceId], summonScope)
     if (opts?.keywordResolvedRecord !== undefined) {
         opts.keywordResolvedRecord.summonedInstanceIds.push(inst.instanceId)
@@ -1222,6 +1395,7 @@ export function summonFreeFromTrashIndex(
         ...(opts?.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+        ...(opts?.byEffectActorPid !== undefined ? { byEffectActorPid: opts.byEffectActorPid } : {}),
         ...(opts?.exhausted ? { exhausted: true as const } : {}),
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep } : {}),
@@ -1303,6 +1477,7 @@ export function summonFreeFromTrashIndex(
             ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
             ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+        ...(opts?.byEffectActorPid !== undefined ? { byEffectActorPid: opts.byEffectActorPid } : {}),
             ...(opts?.exhausted ? { exhausted: true as const } : {}),
             ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep } : {}),
@@ -1365,6 +1540,7 @@ export function summonFreeFromTrashIndex(
         ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+        ...(opts?.byEffectActorPid !== undefined ? { byEffectActorPid: opts.byEffectActorPid } : {}),
         ...(opts?.exhausted ? { exhausted: true as const } : {}),
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep } : {}),

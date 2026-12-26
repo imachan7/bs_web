@@ -274,6 +274,7 @@ export type EffectAction =
  | { type: "swapOpponentSteps" } // 【煌革命】（BS42-X05）：次の【煌革命】までの間、相手は『リフレッシュステップ』と『アタックステップ』を入れ替えて行う（GameState.swappedStepsPid = opponentOf(owner)。Q6817・Q6818）
  | { type: "extraAttackStep" } // アタックステップとエンドステップを順番にもう1回ずつ行う（GameState.extraAttackStepPending を立てる）。既に立っていれば何もしない
  | { type: "endAttackStep"; onlyOpponentTurn?: boolean; taxNegateCheckedIds?: Runtime<string[]>} // 今行っているアタックステップの終了フラグを立てる（onlyOpponentTurn=true時は自分のターンなら発動しない）。taxNegateCheckedIds は actionTaxNegate の確認済み発生源（内部用）
+ | { type: "endCurrentStep"; then: EffectAction; taxNegateCheckedIds?: Runtime<string[]> } // ただちに現在のステップを終了させる（【ゼロカウンター】#2147）。解決待ちの効果を捨て、then（この効果発揮後）を解決してから次のステップへ進む。アタックステップを終了できない効果があるときは then も発揮しない（Q29880）
  | { type: "endTurn"; onlyOpponentTurn?: true } // 今のターンを終了させる（onlyOpponentTurn=true 時は自分のターンなら発動しない。BS37-X06 維持神ヴィシューテン）。エンドステップは行わず、派生効果・宣言済みバースト・ドローステップの通常ドローを終えた地点でターンを閉じる（Q6077〜Q6079・Q6081）
  // interactiveTargets では**両プレイヤーが順に**色を選ぶ。選択の進捗は chosenOwn / chosenOpp / awaiting に持たせて再入する
  // （相手に選ばせる段は PendingChoice.actorPid で「選択者＝相手・実行者＝発生源の持ち主」にする）。

@@ -1473,7 +1473,7 @@ export type EffectDefContinuous =
           kind: "actionTaxNegate" // 相手の特定動作の解決直前に割り込み、任意コストを払うことで相手に taxCost コストを課し、払わなければその動作だけを無効にする（N4。Q5515・Q5516）
           levels: number[] | null
           sourceTypes: CardType[]
-          actionTypes: ("endAttackStep" | "endAttackStepAfterBattle")[]
+          actionTypes: ("endAttackStep" | "endAttackStepAfterBattle" | "endCurrentStep")[]
           cost: EffectAction
           taxCost: number
       }

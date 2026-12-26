@@ -676,7 +676,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
         return
     }
-    const found = findMagicInUseById(state, owner, action.magicUseId, { allowFieldPlaced: action.includeFieldPlaced === true })
+    const found = findMagicInUseById(state, owner, action.magicUseId, { allowFieldPlaced: "includeFieldPlaced" in action && action.includeFieldPlaced === true })
     if (!found) {
         log(state, `${sourceName}：使用したマジックカードはすでに別の領域へ移動していた。`)
         return
@@ -724,6 +724,15 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 return
             }
         }
+        return
+    }
+    if (action.to === "hand") {
+        if (fromField) return
+        if (handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {
+            log(state, `${sourceName}：手札に加えられない効果により、${card.name}は手札に戻らなかった。`)
+            return
+        }
+        entry.dest = "hand"
         return
     }
     if (action.to === "tegamoto") {

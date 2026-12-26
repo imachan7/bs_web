@@ -30,8 +30,11 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     if (action.type === "sequence" || action.type === "simultaneous") {
         if (action.actions.length === 0) return null
         // 「そのスピリット」（直前に BP を上げた個体）を受ける後半は、前半が対象を取れないなら後半も何も起きないので前半の結果に従う
+        const returnsToHand = (a: EffectAction): boolean => a.type === "pay" && a.then.type === "redirectUsedMagic" && a.then.to === "hand"
         const dependsOnPrev = (a: EffectAction): boolean =>
-            (a.type === "timedEffect" && a.target === "lastBuffed") || (a.type === "destroy" && a.filter?.maxCostAsLast === true) || (a.type === "pay" && a.then.type === "timedEffect" && a.then.target === "lastBuffed")
+            (a.type === "timedEffect" && a.target === "lastBuffed") || (a.type === "destroy" && a.filter?.maxCostAsLast === true) || (a.type === "pay" && a.then.type === "timedEffect" && a.then.target === "lastBuffed") || returnsToHand(a)
+            // 「この効果発揮後、Nコスト支払うことで、このカードは手札に戻る」（【ゼロカウンター】）の区切り。ほかの「この効果発揮後」は後半だけでも使える理由になるので含めない（BS22-077）
+            || (a.type === "settleDerived" && action.actions.some(returnsToHand))
             // 「この効果で破壊したスピリットのコスト1につき破棄」（BS31-113）は前半で破壊できなければ0枚で何も起きない
             || (a.type === "discard" && a.side !== "either" && a.countCounter !== undefined && (a.countCounter === "lastCost" || (typeof a.countCounter === "object" && "lastCost" in a.countCounter)))
             // 直前の対象を参照する絞り込み（BS31-103-1 の同名など）は、前半が対象を取れなければ何も起きない
@@ -264,7 +267,7 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     return !found
 }
 
-export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter", paidWithSoulCore?: boolean): boolean {
+export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter" | "zeroCounter", paidWithSoulCore?: boolean): boolean {
     const entries = magicEffectsOf(card, state, pid).filter((e) => e.timing === timing)
     if (entries.length === 0) return false
     const prev = state.currentEffectSource

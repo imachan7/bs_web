@@ -12,7 +12,7 @@ import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { effectStoppedFor } from "./effectStop"
 
-export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
+export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash" | "zeroCounter", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(board, pid, cardData.cardId)
     if (onlyBy) return onlyBy
     // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
@@ -66,7 +66,7 @@ export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardD
     }
     if (
         board.turnPlayer === pid &&
-        cardData.effects.some((e) => e.kind === "magic" && e.timing === "flash" && e.ownTurnForbidden)
+        cardData.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.ownTurnForbidden)
     ) {
         return "このマジックは自分のターンでは使用できません"
     }

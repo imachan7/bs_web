@@ -11,7 +11,7 @@ import { unpayableReason } from "./actions/pay"
 import type { ActionCtx } from "./actions/types"
 import { summonPayPlan } from "./summonCores"
 
-type TargetAction = Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" }>
+type TargetAction = Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" | "endCurrentStep" }>
 type TaxNegateEntry = Extract<EffectDef, { kind: "actionTaxNegate" }>
 type TaxNegateInfo = NonNullable<PendingChoice["actionTaxNegate"]>
 

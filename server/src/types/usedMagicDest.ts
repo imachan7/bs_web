@@ -42,6 +42,12 @@ export type UsedMagicDestAction =
           magicUseId?: Runtime<string>
       }
     | {
+          // 【ゼロカウンター】（#2147）：この効果発揮後、固定コストを払って使用したこのマジックを手札に戻す
+          type: "redirectUsedMagic"
+          to: "hand"
+          magicUseId?: Runtime<string>
+      }
+    | {
           type: "redirectUsedMagic"
           to: "summonFree"
           includeFieldPlaced?: true
