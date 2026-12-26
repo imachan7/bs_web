@@ -316,6 +316,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCardInHand`（fn）
 - `matchesPick`（fn）
 
+## shared/rules/cardPool.ts
+
+- `CardPoolRule`（型）
+- `CardPoolMark`（型）
+- `cardSetKey`（fn）：弾の絞り込み（seriesGroupOf）と同じ商品キー。BS・SD・BSC は弾そのもの、それ以外は「頭の英字@編の番号」
+- `isEmptyCardPoolRule`（fn）
+- `cardPoolMark`（fn）：カード1枚に付ける札（使えない時代・商品は "out"、禁止・制限は時代の改定と重なったら厳しいほう）
+- `cardPoolProblems`（fn）：デッキがカードプールのルールを通るか。問題をすべて配列で返す（問題がなければ空配列）
+
 ## shared/rules/combineBan.ts
 
 - `isCombineBanned`（fn）：新規合体が combineBan で禁じられているか。
@@ -3678,10 +3687,19 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/state/buildEra.svelte.ts
 
+- `SavedCardPoolRule`（型）
+- `PoolSelection`（型）
+- `customCardPoolRules`（const）
 - `buildEra`（const）
+- `setPoolSelection`（fn）
 - `setBuildEra`（fn）
+- `activeCustomRule`（fn）
+- `activeCardPoolRule`（fn）：画面の選択から判定用の CardPoolRule を組み立てる（改定データ未読込中は banlist を落としてエラーを出さない）
+- `activeRuleLabel`（fn）
+- `saveCustomRule`（fn）
+- `deleteCustomRule`（fn）
 - `eraMarkOf`（fn）
-- `buildEraProblems`（fn）：いまのデッキのうち、選んだ時代では使えないもの
+- `buildEraProblems`（fn）：いまのデッキのうち、選んだルールでは使えないもの
 
 ## public/src/deck/state/cards.svelte.ts
 
