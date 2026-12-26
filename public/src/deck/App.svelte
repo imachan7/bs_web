@@ -8,6 +8,8 @@
     import { detail } from "./state/detail.svelte"
     import { loadSaved } from "./state/savedDecks.svelte"
     import { consumeLocationHashDeckLink } from "./state/deckLink.svelte"
+    import { closeRuleModal, consumeLocationHashRuleLink, ruleModal } from "./state/buildEra.svelte"
+    import CardPoolRuleModal from "./components/CardPoolRuleModal.svelte"
     import Toast from "./components/Toast.svelte"
     import HoverTip from "./components/HoverTip.svelte"
     import FavoritePicker from "./components/FavoritePicker.svelte"
@@ -20,6 +22,7 @@
     $effect(() => {
         if (initialDeckLoaded || !cardStore.loaded) return
         initialDeckLoaded = true
+        if (consumeLocationHashRuleLink()) return
         if (consumeLocationHashDeckLink()) return
         const deckParam = new URLSearchParams(location.search).get("deck")
         if (deckParam) loadSaved(deckParam)
@@ -52,7 +55,7 @@
 
 <!-- タイルの外をタップしたら − ＋ を閉じる（タイル側は伝播を止めている） -->
 <!-- 開いたままのタブに #d= / #ds= のリンクを貼ったときも取り込む（#946 レビュー指摘。同じページ内移動では再読み込みが起きないため） -->
-<svelte:window onclick={() => (selection.key = "")} onhashchange={() => { consumeLocationHashDeckLink() }} />
+<svelte:window onclick={() => (selection.key = "")} onhashchange={() => { if (!consumeLocationHashRuleLink()) consumeLocationHashDeckLink() }} />
 
 <div class="layout" class:show-deck={showDeck}>
     <div class="pool">
@@ -69,6 +72,7 @@
 {#if favoritePicker.target}
     <FavoritePicker cardId={favoritePicker.target.cardId} cardName={favoritePicker.target.cardName} onclose={closeFavoritePicker} />
 {/if}
+<CardPoolRuleModal open={ruleModal.open} mode={ruleModal.mode} onclose={closeRuleModal} />
 
 <style>
     .layout {

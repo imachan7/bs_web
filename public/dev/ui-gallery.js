@@ -7929,7 +7929,8 @@ async function buildInner(scene, size, cell, head) {
       ? rawMotion.filter((m) => !/^演出なし: (?:自分の|相手の).*(コア|Lv|BP)/.test(m))
       : rawMotion
     const shown = W && W.parentElement === cell ? W : A
-    const found = [...(shown.contentDocument.getElementById("game").classList.contains("hidden") ? [] : audit(shown)), ...auditCardPick(shown), ...pressed, ...motion]
+    const gameEl = shown.contentDocument.getElementById("game")
+    const found = [...(!gameEl || gameEl.classList.contains("hidden") ? [] : audit(shown)), ...auditCardPick(shown), ...pressed, ...motion]
     c.notes.push(...auditControlWidth(shown))
     head.dataset.issues = JSON.stringify(found)
     head.dataset.motion = JSON.stringify(motion)
@@ -7950,6 +7951,307 @@ async function buildInner(scene, size, cell, head) {
 for (const id of ["lampOpen", "orderOpen", "originPickTrash", "accelPickHandOrField", "oppHandPick", "bs43U14cKouutsusemi", "bs43X04KeepPick", "handMultiCounterClear", "pickMany7", "pickSame3", "pickLongText", "pickNoDecline", "pickWatchOpen", "pickWatchKouutsusemi"]) {
   const sc = SCENES.find((s) => s.id === id)
   SCENES.push({ ...sc, id: `${id}Pressed`, name: `${sc.name}（1枚押した後）`, pressOne: true })
+}
+
+// カードプールルール試作の5場面（docs/design/CARD_POOL_UI.md §5 の点検用）
+{
+  const loadDeckPage = async (c, url = "/deck.html") => {
+    const frame = c.A.defaultView.frameElement
+    if (!frame) throw new Error("iframe が見つからない")
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+      frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+      frame.contentWindow.location.href = url
+    })
+    const doc = frame.contentDocument
+    const win = frame.contentWindow
+    for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+    if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+    return { doc, win }
+  }
+  const openRuleModalFromSelect = async (doc, win) => {
+    if (win.innerWidth < 900) {
+      doc.querySelector(".msearch")?.click()
+      await sleep(250)
+    }
+    const sel = doc.querySelector(".eraitem select")
+    if (!sel) throw new Error("ルール選択欄が見つからない")
+    sel.value = "__create__"
+    sel.dispatchEvent(new win.Event("change", { bubbles: true }))
+    for (let i = 0; i < 20 && !doc.querySelector('[role="dialog"]'); i++) await sleep(100)
+    const dlg = doc.querySelector('[role="dialog"]')
+    if (!dlg) throw new Error("ルールを作るダイアログが開かない")
+    await sleep(150)
+    return dlg
+  }
+  const checkDialogRules = (dlg, win, notes) => {
+    const isMob = win.innerWidth < 900
+    const dlgRect = dlg.getBoundingClientRect()
+    if (dlgRect.right > win.innerWidth + 1 || dlgRect.bottom > win.innerHeight + 1) {
+      throw new Error(`ダイアログが画面外にはみ出し: right=${Math.round(dlgRect.right)}/${win.innerWidth} bottom=${Math.round(dlgRect.bottom)}/${win.innerHeight}`)
+    }
+    const foot = dlg.querySelector(".winfoot")
+    if (!foot) throw new Error("フッター(.winfoot)が無い")
+    const footRect = foot.getBoundingClientRect()
+    if (footRect.bottom > win.innerHeight + 1 || footRect.top < 0) {
+      throw new Error(`フッターが画面外: top=${Math.round(footRect.top)} bottom=${Math.round(footRect.bottom)}/${win.innerHeight}`)
+    }
+    if (isMob && footRect.bottom < win.innerHeight - 24) {
+      throw new Error(`スマホでフッターが下に固定されていない: bottom=${Math.round(footRect.bottom)}/${win.innerHeight}`)
+    }
+    const footBtns = [...foot.querySelectorAll("button")]
+    for (const b of footBtns) {
+      const r = b.getBoundingClientRect()
+      if (isMob && r.height < 44) throw new Error(`スマホのフッターボタンが44px未満: ${b.textContent?.trim()}=${Math.round(r.height)}px`)
+      if (b.scrollWidth > b.clientWidth + 2) throw new Error(`フッターボタン文字切れ: ${b.textContent?.trim()}`)
+      const lh = parseFloat(win.getComputedStyle(b).lineHeight) || 20
+      if (r.height > Math.max(52, lh * 2.4)) throw new Error(`フッターボタンが2行に折れた: ${b.textContent?.trim()}=${Math.round(r.height)}px`)
+    }
+    for (const b of dlg.querySelectorAll(".mode-row button")) {
+      const r = b.getBoundingClientRect()
+      if (r.height > 48) throw new Error(`ボタンが2行に折れた: ${b.textContent?.trim()}=${Math.round(r.height)}px`)
+      if (b.scrollWidth > b.clientWidth + 2) throw new Error(`ボタン文字切れ: ${b.textContent?.trim()}`)
+    }
+    const body = dlg.querySelector(".winbody")
+    if (body && body.scrollWidth > body.clientWidth + 2) {
+      throw new Error(`ダイアログ本文が横にはみ出し: ${body.scrollWidth}/${body.clientWidth}`)
+    }
+    notes.push(`dialog=${Math.round(dlgRect.width)}x${Math.round(dlgRect.height)} footBottom=${Math.round(footRect.bottom)}/${win.innerHeight} footBtns=${footBtns.map((b) => `${b.textContent?.trim()}(${Math.round(b.getBoundingClientRect().height)}px)`).join(",")}`)
+  }
+  const make30Names = (cards) => {
+    const seen = new Set()
+    const out = []
+    for (const card of cards) {
+      if (!seen.has(card.name)) {
+        seen.add(card.name)
+        out.push(card.name)
+        if (out.length >= 30) break
+      }
+    }
+    return out
+  }
+  SCENES.push(
+    {
+      id: "deckPoolRuleNone", name: "29a カードプール：ルールなし（見出し以外変化なし）",
+      board: standby,
+      run: async (c) => {
+        c.A.defaultView.localStorage.removeItem("bs_build_era")
+        c.A.defaultView.localStorage.removeItem("bs_card_pool_rules")
+        const { doc, win } = await loadDeckPage(c)
+        const label = doc.querySelector(".eraitem .label")?.textContent?.trim()
+        if (label !== "ルール") throw new Error(`見出しが「ルール」でない: ${label}`)
+        if ([...doc.querySelectorAll(".eraitem button")].length > 0) throw new Error("ルールなし時に「直す」ボタンが出ている")
+        if (doc.documentElement.scrollWidth > win.innerWidth + 1) throw new Error(`横はみ出し: ${doc.documentElement.scrollWidth}/${win.innerWidth}`)
+        c.notes.push(`見出し=${label}・直すボタンなし・横はみ出しなし OK`)
+      },
+    },
+    {
+      id: "deckPoolRuleCreateEmpty", name: "29b カードプール：ルールを作る欄（空）",
+      board: standby,
+      run: async (c) => {
+        c.A.defaultView.localStorage.removeItem("bs_build_era")
+        c.A.defaultView.localStorage.removeItem("bs_card_pool_rules")
+        const { doc, win } = await loadDeckPage(c)
+        const dlg = await openRuleModalFromSelect(doc, win)
+        const headCloseBtns = dlg.querySelectorAll(".winhead button").length
+        if (headCloseBtns > 0) throw new Error(`ヘッダーに閉じるボタンがある（入口2つ）: ${headCloseBtns}`)
+        checkDialogRules(dlg, win, c.notes)
+      },
+    },
+    {
+      id: "deckPoolRuleSets", name: "29c カードプール：商品を選ぶ一覧（50以上）",
+      board: standby,
+      run: async (c) => {
+        c.A.defaultView.localStorage.removeItem("bs_build_era")
+        c.A.defaultView.localStorage.removeItem("bs_card_pool_rules")
+        const { doc, win } = await loadDeckPage(c)
+        const dlg = await openRuleModalFromSelect(doc, win)
+        const pickBtn = [...dlg.querySelectorAll(".mode-row button")].find((b) => b.textContent?.trim() === "選ぶ")
+        if (!pickBtn) throw new Error("「選ぶ」ボタンが見つからない")
+        pickBtn.click()
+        await sleep(200)
+        const setCount = dlg.querySelectorAll(".set-chip").length
+        if (setCount < 50) throw new Error(`商品チップが50未満: ${setCount}`)
+        checkDialogRules(dlg, win, c.notes)
+        c.notes.push(`商品数=${setCount}件 OK`)
+      },
+    },
+    {
+      id: "deckPoolRule30Cards", name: "29d カードプール：カード名を30件足したところ",
+      board: standby,
+      run: async (c) => {
+        const res = await fetch("/api/cards")
+        const allCards = await res.json()
+        const names30 = make30Names(allCards)
+        const ruleObj = {
+          id: "test_rule_30",
+          name: "テスト30件ルール",
+          rule: {
+            regulation: { from: 0, to: 5, banlist: true },
+            sets: null,
+            banned: names30.slice(0, 10),
+            limits: [
+              ...names30.slice(10, 20).map((name) => ({ name, max: 1 })),
+              ...names30.slice(20, 30).map((name) => ({ name, max: 2 })),
+            ],
+          },
+        }
+        c.A.defaultView.localStorage.setItem("bs_card_pool_rules", JSON.stringify([ruleObj]))
+        c.A.defaultView.localStorage.setItem("bs_build_era", "custom:test_rule_30")
+        const { doc, win } = await loadDeckPage(c)
+        const editBtn = [...doc.querySelectorAll(".eraitem button")].find((b) => b.offsetParent !== null)
+        if (!editBtn) throw new Error("「直す」ボタンが見つからない")
+        editBtn.click()
+        for (let i = 0; i < 20 && !doc.querySelector('[role="dialog"]'); i++) await sleep(100)
+        const dlg = doc.querySelector('[role="dialog"]')
+        if (!dlg) throw new Error("ルールを直すダイアログが開かない")
+        await sleep(150)
+        const rows = [...dlg.querySelectorAll(".entry-row")]
+        if (rows.length !== 30) throw new Error(`カード行が30件でない: ${rows.length}`)
+        const dlgRect = dlg.getBoundingClientRect()
+        for (const r of rows) {
+          const rr = r.getBoundingClientRect()
+          if (rr.right > dlgRect.right + 1) throw new Error(`カード行がダイアログから横はみ出し: ${Math.round(rr.right)}/${Math.round(dlgRect.right)}`)
+        }
+        rows[29].scrollIntoView({ block: "end" })
+        await sleep(150)
+        checkDialogRules(dlg, win, c.notes)
+        c.notes.push(`カード30件・はみ出し無し OK`)
+      },
+    },
+    {
+      id: "deckPoolRuleDeckNg", name: "29e カードプール：作ったルール＋使えないカード3種のデッキ",
+      board: standby,
+      run: async (c) => {
+        const ruleObj = {
+          id: "test_rule_ng3",
+          name: "BS01+BS14特別ルール",
+          rule: {
+            regulation: { from: 0, to: 5, banlist: true },
+            sets: ["BS01", "BS14"],
+            banned: ["ロクケラトプス"],
+            limits: [{ name: "グリプ・ハンズ", max: 2 }],
+          },
+        }
+        const deckName = "ルール確認デッキ"
+        const cards = {
+          "BS01-002": 1, // ロクケラトプス（独自禁止）
+          "BS01-030": 3, // グリプ・ハンズ（独自制限2超過）
+          "BS12-083": 1, // マジックランプ（使えない商品）
+          "BS01-001": 3, "BS01-003": 3, "BS01-004": 3, "BS01-005": 3,
+          "BS01-006": 3, "BS01-007": 3, "BS01-008": 3, "BS01-009": 3,
+          "BS01-010": 3, "BS01-011": 3, "BS01-012": 3, "BS01-013": 2,
+        }
+        c.A.defaultView.localStorage.setItem("bs_card_pool_rules", JSON.stringify([ruleObj]))
+        c.A.defaultView.localStorage.setItem("bs_build_era", "custom:test_rule_ng3")
+        c.A.defaultView.localStorage.setItem("bsweb:decks", JSON.stringify([
+          { name: deckName, cards, updatedAt: "2026-12-26T00:00:00.000Z" },
+        ]))
+        const { doc, win } = await loadDeckPage(c, `/deck.html?deck=${encodeURIComponent(deckName)}`)
+        if (win.innerWidth < 900) {
+          doc.querySelector(".mdeck")?.click()
+          await sleep(250)
+        }
+        for (let i = 0; i < 30 && !doc.querySelector(".era-check.ng"); i++) await sleep(150)
+        const box = doc.querySelector(".era-check.ng")
+        if (!box) throw new Error("デッキ欄のルール違反枠(.era-check.ng)が出ていない")
+        const title = box.querySelector("b")?.textContent?.trim() || ""
+        const items = [...box.querySelectorAll("li")].map((li) => li.textContent?.trim() || "")
+        if (!title.includes("BS01+BS14特別ルール") || !title.includes("3件")) {
+          throw new Error(`見出しが期待と違う: ${title}`)
+        }
+        if (items.length !== 3) throw new Error(`問題が3件でない: ${items.length}`)
+        const marks = [...doc.querySelectorAll(".deckpane .era-mark")].map((el) => el.textContent?.trim())
+        for (const m of ["禁止", "制限2", "時代外"]) {
+          if (!marks.includes(m)) throw new Error(`デッキ欄に「${m}」の札が無い: ${marks.join(",")}`)
+        }
+        if (box.scrollWidth > box.clientWidth + 1) throw new Error(`ルール欄が横はみ出し: ${box.scrollWidth}/${box.clientWidth}`)
+        c.notes.push(`${title} / 札=${[...new Set(marks)].join(",")} OK`)
+      },
+    },
+    {
+      id: "deckPoolRuleEdit4Btns", name: "29f カードプール：ルールを直す欄（下のボタン4つ）",
+      board: standby,
+      run: async (c) => {
+        const ruleObj = {
+          id: "test_rule_edit4",
+          name: "BS01+BS14特別ルール",
+          rule: {
+            regulation: { from: 0, to: 5, banlist: true },
+            sets: ["BS01", "BS14"],
+            banned: ["ロクケラトプス"],
+            limits: [{ name: "グリプ・ハンズ", max: 2 }],
+          },
+        }
+        c.A.defaultView.localStorage.setItem("bs_card_pool_rules", JSON.stringify([ruleObj]))
+        c.A.defaultView.localStorage.setItem("bs_build_era", "custom:test_rule_edit4")
+        const { doc, win } = await loadDeckPage(c)
+        if (win.innerWidth < 900) {
+          doc.querySelector(".msearch")?.click()
+          await sleep(250)
+        }
+        const editBtn = doc.querySelector(".eraitem button")
+        if (!editBtn) throw new Error("「直す」ボタンが見つからない")
+        editBtn.click()
+        for (let i = 0; i < 20 && !doc.querySelector('[role="dialog"]'); i++) await sleep(100)
+        const dlg = doc.querySelector('[role="dialog"]')
+        if (!dlg) throw new Error("ルールを直すダイアログが開かない")
+        await sleep(150)
+        const footBtns = [...dlg.querySelectorAll(".winfoot button")]
+        if (footBtns.length !== 4) throw new Error(`フッターボタンが4つでない: ${footBtns.length}`)
+        const tops = footBtns.map((b) => Math.round(b.getBoundingClientRect().top))
+        if (Math.max(...tops) - Math.min(...tops) > 4) throw new Error(`フッターの4ボタンが1行に収まっていない: tops=${tops.join(",")}`)
+        checkDialogRules(dlg, win, c.notes)
+        c.notes.push(`4ボタン1行 OK (${footBtns.map((b) => b.textContent?.trim()).join("・")})`)
+      },
+    },
+    {
+      id: "deckPoolRuleImport", name: "29g カードプール：共有リンクから開いた「ルールを追加」欄",
+      board: standby,
+      run: async (c) => {
+        c.A.defaultView.localStorage.removeItem("bs_build_era")
+        c.A.defaultView.localStorage.removeItem("bs_card_pool_rules")
+        const payloadObj = {
+          name: "共有テストルール",
+          rule: {
+            regulation: { from: 0, to: 5, banlist: true },
+            sets: ["BS01", "BS14"],
+            banned: ["ロクケラトプス"],
+            limits: [{ name: "グリプ・ハンズ", max: 2 }],
+          },
+        }
+        const bytes = new TextEncoder().encode(JSON.stringify(payloadObj))
+        const cs = new CompressionStream("deflate-raw")
+        const w = cs.writable.getWriter()
+        w.write(bytes)
+        w.close()
+        const chunks = []
+        const r = cs.readable.getReader()
+        for (;;) {
+          const { done, value } = await r.read()
+          if (done) break
+          if (value) chunks.push(value)
+        }
+        const merged = new Uint8Array(chunks.reduce((s, x) => s + x.length, 0))
+        let off = 0
+        for (const ch of chunks) { merged.set(ch, off); off += ch.length }
+        let bin = ""
+        for (let i = 0; i < merged.length; i++) bin += String.fromCharCode(merged[i])
+        const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+        const { doc, win } = await loadDeckPage(c, `/deck.html#r=1.${b64}`)
+        for (let i = 0; i < 30 && !doc.querySelector('[role="dialog"]'); i++) await sleep(150)
+        const dlg = doc.querySelector('[role="dialog"]')
+        if (!dlg) throw new Error("共有リンクから「ルールを追加」ダイアログが開かない")
+        await sleep(150)
+        const headText = dlg.querySelector(".winhead b")?.textContent?.trim()
+        if (headText !== "ルールを追加") throw new Error(`見出しが「ルールを追加」でない: ${headText}`)
+        const savedBefore = win.localStorage.getItem("bs_card_pool_rules")
+        if (savedBefore && JSON.parse(savedBefore).length > 0) throw new Error("保存を押す前に localStorage へ保存されている")
+        checkDialogRules(dlg, win, c.notes)
+        c.notes.push(`見出し=${headText}・未保存確認 OK`)
+      },
+    },
+  )
 }
 
 // ---- 画面 ----

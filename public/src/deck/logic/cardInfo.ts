@@ -7,8 +7,8 @@ import { lang, tr, trText } from "../../../../shared/i18n"
 export type NoteStatus = "unimplemented" | "partial" | "simplified"
 export const NOTE_LABELS: Record<NoteStatus, string> = { unimplemented: "未実装", partial: "一部未実装", simplified: "簡略化" }
 
-export type EraMark = "out" | "banned" | "limit1" | "limit20"
-export const ERA_MARK_LABELS: Record<EraMark, string> = { out: "時代外", banned: "禁止", limit1: "制限1", limit20: "制限20" }
+export type EraMark = "out" | "banned" | "limit1" | "limit2" | "limit20"
+export const ERA_MARK_LABELS: Record<EraMark, string> = { out: "時代外", banned: "禁止", limit1: "制限1", limit2: "制限2", limit20: "制限20" }
 
 // スピリット状態の最高レベルBP（ネクサス・マジックは null）。ブレイヴもスピリット状態のBPを表示する
 export function maxBp(card: CardData): number | null {
