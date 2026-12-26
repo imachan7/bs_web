@@ -213,7 +213,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (effectiveFrom(action) !== "tegamoto" || !cardSelfImmuneInZone(state, zonePid, id, "tegamoto", owner)) &&
                 ((effectiveFrom(action) !== "trash" && effectiveFrom(action) !== "tegamoto") ||
                     (action.dest !== "hand" && action.dest !== "deckTop" && action.dest !== "deckBottom") ||
-                    !cardSelfCantReturnOrSwap(id, effectiveFrom(action) as "trash" | "tegamoto", action.dest === "hand" ? "hand" : "deck", zonePid, owner)) &&
+                    !cardSelfCantReturnOrSwap(id, effectiveFrom(action) as "trash" | "tegamoto", action.dest === "hand" ? "hand" : "deck")) &&
                 (fromEventIdx === undefined || fromEventIdx.has(j)) &&
                 (lastMoved === undefined || lastMoved.includes(id)),
         )

@@ -13,7 +13,7 @@ export interface DeckMillSource {
     inst?: CardInstance
 }
 
-export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSource?: DeckMillSource): number {
+export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSource: DeckMillSource): number {
     const counted = new Set<string>()
     let total = 0
     for (const source of effectSources(state, ownerPid)) {
@@ -22,7 +22,7 @@ export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSou
             if (effect.kind !== "deckMillBonus") continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             if (effect.sourceFilter !== "any") {
-                const srcCardId = millSource?.cardId ?? millSource?.inst?.cardId
+                const srcCardId = millSource.cardId ?? millSource.inst?.cardId
                 if (srcCardId === undefined || getCard(srcCardId).name !== effect.sourceFilter.cardName) continue
             }
             if (effect.uniqueByName) {
@@ -39,7 +39,7 @@ export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSou
         if (rule.type !== "deckMillBonus") continue
         if (seenTimed.has(rule.uniqueByCardId)) continue
         // Q25601：フィールドにいる系統持ちの自分のスピリットの効果だけが対象（バースト・【アクセル】は対象外）
-        const inst = millSource?.inst
+        const inst = millSource.inst
         if (inst === undefined) continue
         if (!state.players[ownerPid].field.spirits.some((s) => s.instanceId === inst.instanceId)) continue
         if (!spiritHasFamily(state, ownerPid, inst, rule.sourceFilter.family)) continue
@@ -50,6 +50,6 @@ export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSou
 }
 
 // 「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ
-export function opponentDeckMillBonus(state: GameState, ownerPid: PlayerId, srcType?: CardType, millSource?: DeckMillSource): number {
+export function opponentDeckMillBonus(state: GameState, ownerPid: PlayerId, srcType: CardType | undefined, millSource: DeckMillSource): number {
     return kyokaBonus(state, ownerPid, "deckMill", srcType) + deckMillBonusTotal(state, ownerPid, millSource)
 }

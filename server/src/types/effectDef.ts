@@ -80,7 +80,6 @@ export type EffectDef =
           kind: "selfCantReturnOrSwap" // F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない（無効化不可 Q27196、煌臨元なら破棄 Q7482）
           zones: ("field" | "trash" | "tegamoto")[] // 必須（空配列不可）
           to: ("hand" | "deck")[] // 必須（空配列不可）
-          by: "any" | "opponent" // 必須
       }
     | {
           id: string

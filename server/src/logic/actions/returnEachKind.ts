@@ -155,4 +155,3 @@ export function returnEachKindToDeck(ctx: ActionCtx, action: EachKindReturnActio
     else log(state, `${sourceName}：デッキの${posLabel}に戻せる対象がいなかった。`)
 }
 
-export const returnEachKindToDeckTop = returnEachKindToDeck

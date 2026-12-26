@@ -52,8 +52,7 @@
         "to": [
           "hand",
           "deck"
-        ],
-        "by": "any"
+        ]
       },
       {
         "id": "BS46-050-e2",
@@ -516,8 +515,7 @@
                 "color": "yellow"
               }
             ]
-          },
-          "includeNexus": true
+          }
         }
       }
     ]
@@ -874,7 +872,6 @@
       {
         "id": "BS46-RV009-e1",
         "kind": "revealedAs",
-        "levels": null,
         "byOwnColor": "red",
         "cardType": "brave",
         "addFamily": "界渡"
@@ -886,7 +883,7 @@
         "step": "main",
         "turn": "own",
         "cost": {
-          "type": "moveAllTrashCoresToReserve",
+          "kind": "moveAllTrashCoresToReserve",
           "minCores": 1
         }
       },
@@ -894,7 +891,6 @@
         "id": "BS46-RV009-e3",
         "kind": "magic",
         "timing": "flash",
-        "levels": null,
         "action": {
           "type": "destroy",
           "count": 1,
@@ -905,7 +901,6 @@
               "ultimate"
             ]
           },
-          "suppressOnDestroy": true,
           "suppressOwnEffects": true
         }
       }
@@ -934,7 +929,6 @@
       {
         "id": "BS46-RV010-e1",
         "kind": "revealedAs",
-        "levels": null,
         "byOwnColor": "purple",
         "cardType": "brave",
         "addFamily": "界渡"
@@ -946,7 +940,7 @@
         "step": "main",
         "turn": "own",
         "cost": {
-          "type": "moveAllTrashCoresToReserve",
+          "kind": "moveAllTrashCoresToReserve",
           "minCores": 1
         }
       },
@@ -954,7 +948,6 @@
         "id": "BS46-RV010-e3",
         "kind": "magic",
         "timing": "flash",
-        "levels": null,
         "action": {
           "type": "pay",
           "cost": {
@@ -973,12 +966,17 @@
             "type": "removeCores",
             "side": "opponent",
             "from": [
-              "spirit",
-              "ultimate"
+              "field"
             ],
             "to": "reserve",
             "target": "spread",
-            "count": 2
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
           }
         }
       }
@@ -1008,7 +1006,6 @@
       {
         "id": "BS46-RV011-e1",
         "kind": "revealedAs",
-        "levels": null,
         "byOwnColor": "white",
         "cardType": "brave",
         "addFamily": "界渡"
@@ -1020,7 +1017,7 @@
         "step": "main",
         "turn": "own",
         "cost": {
-          "type": "moveAllTrashCoresToReserve",
+          "kind": "moveAllTrashCoresToReserve",
           "minCores": 1
         }
       },
@@ -1028,7 +1025,6 @@
         "id": "BS46-RV011-e3",
         "kind": "magic",
         "timing": "flash",
-        "levels": null,
         "action": {
           "type": "chooseActionMode",
           "modes": [
@@ -1089,7 +1085,6 @@
       {
         "id": "BS46-RV012-e1",
         "kind": "revealedAs",
-        "levels": null,
         "byOwnColor": "yellow",
         "cardType": "brave",
         "addFamily": "界渡"
@@ -1101,7 +1096,7 @@
         "step": "main",
         "turn": "own",
         "cost": {
-          "type": "moveAllTrashCoresToReserve",
+          "kind": "moveAllTrashCoresToReserve",
           "minCores": 1
         }
       },
@@ -1109,7 +1104,6 @@
         "id": "BS46-RV012-e3",
         "kind": "magic",
         "timing": "flash",
-        "levels": null,
         "action": {
           "type": "sequence",
           "actions": [

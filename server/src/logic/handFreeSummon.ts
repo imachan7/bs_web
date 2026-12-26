@@ -1145,7 +1145,7 @@ export function canUseMainStepStartFreeMagic(state: GameState, pid: PlayerId, ca
     if (magicTargetMissing(state, pid, card, "flash")) return false
     const flashEntries = magicEffectsOf(card, state, pid).filter((e) => e.timing === "flash")
     if (flashEntries.length > 0 && flashEntries.every((e) => e.action.type === "pay")) {
-        if (!flashEntries.some((e) => unpayablePayReason(state, pid, e.action, card, null) === null)) return false
+        if (!flashEntries.some((e) => e.action.type === "pay" && unpayablePayReason(state, pid, e.action, card, null) === null)) return false
     }
     return true
 }

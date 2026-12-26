@@ -490,7 +490,7 @@ export type EffectDefTrigger =
           levels: null
           step: "main"
           turn: "own"
-          cost: { type: "moveAllTrashCoresToReserve"; minCores: number }
+          cost: { kind: "moveAllTrashCoresToReserve"; minCores: number }
       }
     | {
           id: string

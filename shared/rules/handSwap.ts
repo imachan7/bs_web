@@ -78,7 +78,7 @@ export function canSwapWithFieldSpirit(
     if (target.asSpiritThisTurn !== undefined) return false
     const allowedAsBrave = opts.isChange && allowsChangeSwapAsBrave(board, pid, target, opts.sourceCardId)
     if (card(target.cardId).type !== "spirit" && !allowedAsBrave) return false
-    if (cardSelfCantReturnOrSwap(target.cardId, "field", "swap", pid, pid)) return false
+    if (cardSelfCantReturnOrSwap(target.cardId, "field", "swap")) return false
     if (opts.oldDest === "hand") {
         if (bounceDenial(board, pid, target, "hand", true) !== null) return false
     } else if (opts.oldDest !== "trash") {

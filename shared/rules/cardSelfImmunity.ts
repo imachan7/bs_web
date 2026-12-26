@@ -42,14 +42,11 @@ export function cardSelfCantReturnOrSwap(
     cardId: string,
     zone: "field" | "trash" | "tegamoto",
     to: "hand" | "deck" | "swap",
-    holderPid: PlayerId,
-    effectOwnerPid?: PlayerId,
 ): boolean {
     for (const effect of card(cardId).effects) {
         if (effect.kind !== "selfCantReturnOrSwap") continue
         if (!effect.zones.includes(zone)) continue
         if (to !== "swap" && !effect.to.includes(to)) continue
-        if (effect.by === "opponent" && (effectOwnerPid === undefined || effectOwnerPid === holderPid)) continue
         noteCoverage(effect, "selfCantReturnOrSwap")
         return true
     }

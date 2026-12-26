@@ -552,7 +552,7 @@ console.log("=== 7. BS46-087（ゼウスの神鳴神殿）＆ 8. BS46-090（ラ�
     s9Ask.players.p2.field.spirits.push(createInstance(VANILLA, s9Ask.turn, 1))
     fireStepTriggers(s9Ask, "main")
     assert(s9Ask.pendingChoice?.sourceCardId === BS46_RV009, "F46-7 対話: sourceCardId が設定された確認が出る")
-    handleAction(s9Ask, "p1", { type: "chooseOption", option: "使用しない" })
+    assert(handleAction(s9Ask, "p1", { type: "resolveChoice", option: "使用しない" }) === null, "F46-7 対話: 断る操作が通る")
     assert(s9Ask.players.p1.hand.includes(BS46_RV009) && s9Ask.players.p1.trashCores === 2, "F46-7 対話: 断れば手札もトラッシュコアもそのまま")
 
     // 9e. F46-7 動かない：相手の noFreeCastOpponent（力奪う凱旋門Lv2）があるときは使えない

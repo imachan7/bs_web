@@ -1647,8 +1647,10 @@ export function applyDestroyBatchAfter(
     if (after.millPerDestroyed) {
         // 破棄されるのは効果の持ち主から見た相手のデッキ。体数ぶんの破棄も「相手へのデッキ破棄効果」なので
         // 【強化】（青）および deckMillBonus の加算を最終枚数に足す（BS19_PLAN §2.1）
-        const bonus = opponentDeckMillBonus(state, ownerPid)
-        millDeck(state, opponentOf(ownerPid), destroyed * after.millPerDestroyed + bonus, ownerPid)
+        const { count, sourceCardId, sourceInstanceId } = after.millPerDestroyed
+        const inst = sourceInstanceId !== undefined ? findInstanceAnywhere(state, sourceInstanceId) : undefined
+        const bonus = opponentDeckMillBonus(state, ownerPid, undefined, { ...(sourceCardId !== undefined ? { cardId: sourceCardId } : {}), ...(inst ? { inst } : {}) })
+        millDeck(state, opponentOf(ownerPid), destroyed * count + bonus, ownerPid)
     }
     if (after.addToSelf) {
         // SJ15-09-1・BS39-014-2：破壊した個体のシンボルすべて（bp があれば BP も）を、このバトルの間 self へ追加する。

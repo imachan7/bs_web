@@ -34,7 +34,6 @@ export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: Car
             if (effect.constraint.type !== "handImmuneForPid") continue
             if (!entryActive(board, targetPid, source, effect, level)) continue
             // ネクサスの効果は既定では防がない＝意図的（BS12-067）。includeNexus指定時のみ防ぐ（BS14-082五角形の砦）
-            if (sourceType === "nexus" && !effect.constraint.includeNexus) continue
             noteCoverage(effect, "globalConstraint")
             return true
         }
@@ -43,7 +42,7 @@ export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: Car
 }
 
 // F46-21（BS46-090 Lv2）：場の globalConstraint:"handCardImmuneForPid" により、手札の条件に合うカードだけが相手の効果を受けないか
-export function handCardGrantedImmune(board: Board, targetPid: PlayerId, cardId: string, sourceType?: CardType): boolean {
+export function handCardGrantedImmune(board: Board, targetPid: PlayerId, cardId: string): boolean {
     if (handImmunitySuppressed(board, targetPid)) return false
     for (const source of effectSources(board, targetPid)) {
         const level = currentLevel(source).level
@@ -51,7 +50,6 @@ export function handCardGrantedImmune(board: Board, targetPid: PlayerId, cardId:
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "handCardImmuneForPid") continue
             if (!entryActive(board, targetPid, source, effect, level)) continue
-            if (sourceType === "nexus" && !effect.constraint.includeNexus) continue
             if (!matchesPick(cardId, effect.constraint.pick, undefined, source.cardId, board, targetPid, "hand")) continue
             noteCoverage(effect, "globalConstraint")
             return true
@@ -62,14 +60,14 @@ export function handCardGrantedImmune(board: Board, targetPid: PlayerId, cardId:
 
 // 手札にある特定カード1枚自身が相手の効果を受けないか（S7。旧 handSelfImmune。BS40-X04 等。Q6423・Q6448〜Q6452）。
 // F46-21 の絞り込みつき手札耐性（BS46-090 Lv2）もここで合わせて見る（手札の1枚ごとの全入口に一本化）
-export function handCardSelfImmune(board: Board, targetPid: PlayerId, cardId: string, sourceType?: CardType): boolean {
+export function handCardSelfImmune(board: Board, targetPid: PlayerId, cardId: string): boolean {
     const opp: PlayerId = targetPid === "p1" ? "p2" : "p1"
-    return cardSelfImmuneInZone(board, targetPid, cardId, "hand", opp) || handCardGrantedImmune(board, targetPid, cardId, sourceType)
+    return cardSelfImmuneInZone(board, targetPid, cardId, "hand", opp) || handCardGrantedImmune(board, targetPid, cardId)
 }
 
 // 手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性・絞り込み耐性の両方）
 export function handCardImmuneFor(board: Board, targetPid: PlayerId, cardId: string, sourceType: CardType | undefined): boolean {
-    return handImmuneFor(board, targetPid, sourceType) || handCardSelfImmune(board, targetPid, cardId, sourceType)
+    return handImmuneFor(board, targetPid, sourceType) || handCardSelfImmune(board, targetPid, cardId)
 }
 
 // bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける。
@@ -77,7 +75,7 @@ export function handCardImmuneFor(board: Board, targetPid: PlayerId, cardId: str
 export function handIgnoresBan(board: Board, pid: PlayerId, fromHand: boolean, bannerPid: PlayerId, sourceType: CardType | undefined, cardId?: string): boolean {
     if (!fromHand || bannerPid === pid) return false
     if (handImmuneFor(board, pid, sourceType)) return true
-    return cardId !== undefined && handCardSelfImmune(board, pid, cardId, sourceType)
+    return cardId !== undefined && handCardSelfImmune(board, pid, cardId)
 }
 
 // F31-12：pid の相手の globalConstraint "opponentCantUseHandCards" が有効か。

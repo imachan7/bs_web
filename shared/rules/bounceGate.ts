@@ -18,7 +18,7 @@ export type BounceTo = "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"
 export function bounceDenial(board: Board, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false, src?: EffectSourceContext): string | null {
     if (to === "burst" || to === "tegamoto") return null
     const byEffect = asEffect || src !== undefined
-    if (byEffect && cardSelfCantReturnOrSwap(target.cardId, "field", to === "hand" ? "hand" : "deck", ownerPid, src?.pid)) {
+    if (byEffect && cardSelfCantReturnOrSwap(target.cardId, "field", to === "hand" ? "hand" : "deck")) {
         return "効果で手札/デッキに戻らない"
     }
     if (cantBounceActive(board, ownerPid, target, to === "hand" ? "hand" : "deck", byEffect)) {

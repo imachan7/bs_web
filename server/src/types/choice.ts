@@ -914,7 +914,7 @@ export type ResumeFrame =
               // 全体を破壊し終えたあとの処理（破壊できた数を使うもの）
               drawPerDestroyed?: number
               memberDrawPerDestroyed?: { ids: string[]; count: number }[] // simultaneous のメンバーごとの drawPerDestroyed：各メンバーの ids のうち実際に破壊できた体数×count を引く（PX15-07）
-              millPerDestroyed?: number
+              millPerDestroyed?: { count: number; sourceCardId?: string; sourceInstanceId?: string } // 発生源は deckMillBonus の絞り込み（カード名・系統）が読む
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先
               thenDrawFixed?: number // destroy.thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」。BS14-010）

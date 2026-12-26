@@ -19,7 +19,7 @@ export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" 
 
 // 【強化】（青）＋ deckMillBonus：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 // 上限（countMax）のある破棄は上限を超えない（Q764）。ハンドラと pay 判定の両方から使う
-export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number, srcType?: CardType, millSource?: DeckMillSource): number {
+export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number, srcType: CardType | undefined, millSource: DeckMillSource): number {
     if (action.side !== "opponent" || count < 1) return count
     const bonus = opponentDeckMillBonus(state, owner, srcType, millSource)
     if (bonus === 0) return count
