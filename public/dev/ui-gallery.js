@@ -7741,7 +7741,7 @@ for (const id of ["lampOpen", "orderOpen", "originPickTrash", "accelPickHandOrFi
         const { doc, win } = await loadDeckPage(c)
         const label = doc.querySelector(".eraitem .label")?.textContent?.trim()
         if (label !== "ルール") throw new Error(`見出しが「ルール」でない: ${label}`)
-        if (doc.querySelector(".rule-edit-btn")) throw new Error("ルールなし時に「直す」ボタンが出ている")
+        if ([...doc.querySelectorAll(".eraitem button")].length > 0) throw new Error("ルールなし時に「直す」ボタンが出ている")
         if (doc.documentElement.scrollWidth > win.innerWidth + 1) throw new Error(`横はみ出し: ${doc.documentElement.scrollWidth}/${win.innerWidth}`)
         c.notes.push(`見出し=${label}・直すボタンなし・横はみ出しなし OK`)
       },
@@ -7800,7 +7800,7 @@ for (const id of ["lampOpen", "orderOpen", "originPickTrash", "accelPickHandOrFi
         c.A.defaultView.localStorage.setItem("bs_card_pool_rules", JSON.stringify([ruleObj]))
         c.A.defaultView.localStorage.setItem("bs_build_era", "custom:test_rule_30")
         const { doc, win } = await loadDeckPage(c)
-        const editBtn = [...doc.querySelectorAll(".rule-edit-btn")].find((b) => b.offsetParent !== null)
+        const editBtn = [...doc.querySelectorAll(".eraitem button")].find((b) => b.offsetParent !== null)
         if (!editBtn) throw new Error("「直す」ボタンが見つからない")
         editBtn.click()
         for (let i = 0; i < 20 && !doc.querySelector('[role="dialog"]'); i++) await sleep(100)

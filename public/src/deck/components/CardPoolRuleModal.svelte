@@ -341,7 +341,7 @@
             {/if}
             <span class="sp"></span>
             <button type="button" class="deck-btn-normal ghost foot-btn" onclick={onclose}>{tr`やめる`}</button>
-            <button type="button" class="deck-btn-primary apply foot-btn" onclick={handleSave}>{tr`保存`}</button>
+            <button type="button" class="deck-btn-primary apply foot-btn" disabled={setsMode === "pick" && pickedSets.size === 0} title={setsMode === "pick" && pickedSets.size === 0 ? tr`使える商品を1つ以上選んでください` : ""} onclick={handleSave}>{tr`保存`}</button>
         </div>
     </div>
 {/if}

@@ -243,9 +243,6 @@
 <!-- スマホ閉じ時だけ見える固定高の1行案内（一覧の上に常設し高さを変えない） -->
 <div class="mstatus">
     <span class="mstatus-text">{hasFilter ? tr`絞り込み中：${count} / ${cardStore.cards.length} 枚` : tr`全 ${cardStore.cards.length} 枚（下の「検索・絞込」から探せます）`}{favTarget ? tr`　☆追加先「${favTarget.name}」` : ""}{currentCustomRule ? tr`　ルール「${currentCustomRule.name}」` : ""}</span>
-    {#if currentCustomRule}
-        <button type="button" class="deck-btn-normal ghost rule-edit-btn" onclick={openEditRule}>{tr`直す`}</button>
-    {/if}
 </div>
 
 <div class="filters" class:unfolded={searchOpen} style:--vvt="{vvTop}px" style:--vvh={vvHeight !== null ? `${vvHeight}px` : "100dvh"}>
@@ -259,13 +256,8 @@
             bind:value={filters.search}
         />
     </div>
-    {#if hasFilter || favTarget || currentCustomRule}
-        <div class="guide">
-            <span class="guide-text">{hasFilter ? tr`絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : ""}{favTarget ? `${hasFilter ? (lang() === "en" ? "  " : "　") : ""}${tr`☆を押すと「${favTarget.name}」に入ります`}` : ""}{currentCustomRule ? `${hasFilter || favTarget ? (lang() === "en" ? "  " : "　") : ""}${currentCustomRule.name}` : ""}</span>
-            {#if currentCustomRule}
-                <button type="button" class="deck-btn-normal ghost rule-edit-btn" onclick={openEditRule}>{tr`直す`}</button>
-            {/if}
-        </div>
+    {#if hasFilter || favTarget}
+        <p class="guide">{hasFilter ? tr`絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : ""}{favTarget ? `${hasFilter ? (lang() === "en" ? "  " : "　") : ""}${tr`☆を押すと「${favTarget.name}」に入ります`}` : ""}</p>
     {/if}
     <div class="sheet-body">
         <div class="row">
@@ -277,6 +269,9 @@
                     {#each customCardPoolRules.list as rule (rule.id)}<option value="custom:{rule.id}">{rule.name}</option>{/each}
                     <option value="__create__">{tr`ルールを作る`}</option>
                 </select>
+                {#if currentCustomRule}
+                    <button type="button" class="deck-btn-normal ghost" onclick={openEditRule}>{tr`直す`}</button>
+                {/if}
             </label>
             <div class="item fold">
                 <span class="label">{tr`色`}</span>
@@ -465,9 +460,7 @@
     .search-input { flex: 1 1 0; min-width: 0; height: var(--db-btn-h); }
     /* 条件が空のときは検索欄を主導線として目立たせる（高さは変えず枠と背景だけ強調） */
     .search-input.lead { border-color: var(--t-gold, #ffd23e); background: #1c2033; box-shadow: 0 0 0 1px #ffd23e44; }
-    .guide { margin: 0; height: 18px; line-height: 18px; font-size: 12px; color: #b8bdd4; display: flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }
-    .guide-text { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .rule-edit-btn { flex: none; height: 20px; min-height: 20px; padding: 0 8px; font-size: 11px; line-height: 1; white-space: nowrap; }
+    .guide { margin: 0; height: 18px; line-height: 18px; font-size: 12px; color: #b8bdd4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex-shrink: 0; }
     .sheet-body { display: flex; flex-direction: column; gap: 8px; }
     .sheet-foot { display: none; }
     .backdrop { position: fixed; inset: 0; z-index: 20; }
@@ -479,8 +472,8 @@
     .sp { flex: 1; }
     .apply { padding: 0 18px; }
     @media (max-width: 899px) {
-        .mstatus { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: #242838; font-size: 12px; color: #b8bdd4; flex-shrink: 0; }
-        .mstatus-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .mstatus { display: flex; align-items: center; height: 28px; padding: 0 10px; background: #242838; font-size: 12px; color: #b8bdd4; flex-shrink: 0; }
+        .mstatus-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .filters:not(.unfolded) { display: none; }
         /* スマホの検索・絞り込みは一覧の上に重ね、開閉で一覧位置を揺らさない */
         .filters.unfolded { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); z-index: 15; margin: 0; border-radius: 0; padding: 10px 10px 0; background: #1f2230; }

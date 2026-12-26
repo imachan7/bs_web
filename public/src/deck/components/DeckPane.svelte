@@ -49,7 +49,7 @@
         <div class="progress"><div style:width="{Math.min(100, (total / DECK_MIN_SIZE) * 100)}%"></div></div>
     {/if}
     {#if allErrors.length === 0}
-        <p class="valid">{tr`有効なデッキです`}</p>
+        {#if ruleLabel === null || eraProblems.length === 0}<p class="valid">{tr`有効なデッキです`}</p>{/if}
     {:else if shownErrors.length > 0}
         <ul class="errors">
             {#each shownErrors as e}<li>{e}</li>{/each}
