@@ -25,7 +25,7 @@ import { keywordActivatedHandItems } from "../handFreeSummon"
 import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
-import { attachBrave, costPayPlan, countEffectCounter, destroyCombinedBraves, payAutoPlan, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
+import { attachBrave, costPayPlan, countEffectCounter, destroyCombinedBraves, payAutoPlan, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resistanceAgainst, resolveAction, resolveTensho, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
 import { moveCardCandidates } from "./moveCards"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
@@ -52,7 +52,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
-import { attackStepSkippedFor, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
+import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, newRecordScope, recordMoved, recordTargets } from "../record"
@@ -857,6 +857,18 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     // それ以外は発揮しない（findBadSimultaneous・effectAction.ts の注記と同じ形にすること）
     const supportedDestroyBrave = (a: EffectAction): boolean =>
         a.type === "destroyBrave" && a.side === undefined && a.allHosts !== true && a.allBraves !== true && a.recordHost !== true
+    const supportedDestroyAnyBrave = (a: EffectAction): boolean =>
+        a.type === "removeOneOfAnyType" &&
+        a.mode === "destroy" &&
+        a.types !== undefined &&
+        a.types.length === 1 &&
+        a.types[0] === "brave" &&
+        a.imajinOnly !== true &&
+        a.maxBpFromSelf !== true &&
+        a.sameColorAsEventSubject !== true &&
+        a.colors === undefined &&
+        (a.count === undefined || a.count === 1) &&
+        a.all !== true
     const supportedNexusDestroy = (a: EffectAction): boolean =>
         a.type === "destroy" &&
         a.nexus === "only" &&
@@ -892,8 +904,8 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.highestCores !== true &&
         a.kindSwitch === undefined
     const supported = (a: EffectAction): boolean => {
-        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
-        if (supportedDestroyBrave(a)) return true
+        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedDestroyAnyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
+        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a)) return true
         if (a.type !== "destroy") return false
         if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
         if (a.nexus === "only") return supportedNexusDestroy(a)
@@ -920,6 +932,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     }
     if (self && action.actions.some((a) => a.type === "destroy" && a.target === "self")) add(findSpiritAny(state, self.instanceId)?.pid ?? owner, self.instanceId)
     let pickIdx = 0
+    const choiceExtra = self === null && ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : undefined
     // 相手のネクサスを選ぶ分（素のメンバーと if の then の両方）。全部選び終えてからまとめて破壊待機に入れる（BS30-006-1）。
     // 選択待ちを立てたら true を返す
     const pickNexuses = (count: number): boolean => {
@@ -940,6 +953,11 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                         false,
                         { ...action, choosing: true, chosenIds: picked },
                         self,
+                        "target",
+                        undefined,
+                        undefined,
+                        undefined,
+                        choiceExtra,
                     )
                     return true
                 }
@@ -981,6 +999,11 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                         false,
                         { ...action, choosing: true, chosenIds: picked },
                         self,
+                        "target",
+                        undefined,
+                        undefined,
+                        undefined,
+                        choiceExtra,
                     )
                     return true
                 }
@@ -1052,6 +1075,68 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         if (brave) braveTargets.push({ host, brave })
         return false
     }
+    // 相手のブレイヴ1つ（スピリット状態のブレイヴ・合体中のブレイヴの両方。BS44-RV007）
+    const pickDestroyAnyBrave = (): boolean => {
+        const oppPlayer = state.players[opp]
+        const spiritBraves = targetableSpirits(
+            state,
+            opp,
+            (sp) =>
+                getCard(sp.cardId).type === "brave" &&
+                !isTrashWaiting(sp) &&
+                !targets.some((x) => x.instanceId === sp.instanceId) &&
+                resistanceAgainst(state, opp, sp, { ...attemptOf(ctx, "destroy", "targeted"), probing: true }) === null,
+        )
+        const combinedBraves = oppPlayer.field.combinedBraves.filter((b) => {
+            if (isTrashWaiting(b) || braveTargets.some((x) => x.brave.instanceId === b.instanceId)) return false
+            const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
+            if (hosts.length === 0) return false
+            return hosts.every(
+                (h) =>
+                    canBeTargeted(state, h) &&
+                    resistanceAgainst(state, opp, h, { ...attemptOf(ctx, "other", "targeted"), probing: true }) === null &&
+                    resistanceAgainst(state, opp, b, { ...attemptOf(ctx, "destroy", "targeted"), probing: true }) === null,
+            )
+        })
+        const candidates: CardInstance[] = [...spiritBraves, ...combinedBraves]
+        let id = picked[pickIdx++]
+        if (id === undefined) {
+            if (candidates.length === 0) {
+                log(state, `${sourceName}の破壊効果：破壊できる相手のブレイヴがいなかった。`)
+                return false
+            }
+            if (state.interactiveTargets && candidates.length >= 2) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}の破壊効果：破壊する相手のブレイヴを選んでください`,
+                    candidates.map((c) => c.instanceId),
+                    false,
+                    { ...action, choosing: true, chosenIds: picked },
+                    self,
+                    "target",
+                    undefined,
+                    undefined,
+                    undefined,
+                    choiceExtra,
+                )
+                return true
+            }
+            id = candidates[0]!.instanceId
+            picked.push(id)
+        }
+        const spBrave = spiritBraves.find((s) => s.instanceId === id)
+        if (spBrave) {
+            add(opp, spBrave.instanceId)
+            return false
+        }
+        const cb = combinedBraves.find((b) => b.instanceId === id)
+        if (cb) {
+            const host = battlers(oppPlayer).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === cb.instanceId))
+            if (host) braveTargets.push({ host, brave: cb })
+        }
+        return false
+    }
     for (const a of action.actions) {
         if (a.type === "if") {
             if (!ifCondMet(ctx, a.cond)) continue
@@ -1068,10 +1153,15 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                 continue
             }
             if (a.then.type === "destroyBrave" && pickDestroyBrave(a.then)) return
+            if (supportedDestroyAnyBrave(a.then) && pickDestroyAnyBrave()) return
             continue
         }
         if (a.type === "destroyBrave") {
             if (pickDestroyBrave(a)) return
+            continue
+        }
+        if (supportedDestroyAnyBrave(a)) {
+            if (pickDestroyAnyBrave()) return
             continue
         }
         if (a.type !== "destroy" || a.target === "self") continue

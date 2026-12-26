@@ -1,12 +1,12 @@
 // 起動能力（kind:"activated"）の発動：コスト支払い（選択式コストは持ち主に選ばせる。#1269）と効果解決の枠組み
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardInstance, GameState, PlayerId } from "../type"
+import type { CardData, CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
 import { cardHasColor, cardHasFamily, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
 import { effectiveBp, exhaustSpirit, notifyHandDiscardedByEffect, resolveAction } from "./EffectModules"
 import { validateActivateAbility } from "./RuleValidator"
-import { markPayConfirmed } from "./actions/pay"
+import { markGrandwalkerCoresTreatedAsPaid, markPayConfirmed } from "./actions/pay"
 import { bindEntry } from "./entryBinding"
 import { tryOnstageSubstitute } from "./keywords/onstage"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
@@ -246,6 +246,25 @@ export function doActivateAbility(
         log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
     }
 
+    executeActivatedEffect(state, pid, inst, host, effect, { reserveTollViaPay })
+    if (state.battle) passFlashPriority(state, pid)
+    return null
+}
+
+// 起動能力（kind:"activated"）の回数記録・解決・取り消しの共通入口。
+// 通常の起動（doActivateAbility）と、ほかのカードから【神技】を発揮する処理（useGrandwalkerSkill）の両方がここを通る
+export function executeActivatedEffect(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    host: CardInstance,
+    effect: Extract<CardData["effects"][number], { kind: "activated" }>,
+    opts?: { reserveTollViaPay?: boolean; grandwalkerCoresTreatedAsPaid?: true },
+): void {
+    const player = state.players[pid]
+    const effectId = effect.id
+    const instanceId = inst.instanceId
+    const reserveTollViaPay = opts?.reserveTollViaPay === true
     // 「ターンに1回」の消費は、コスト支払い後・効果解決前に記録する（解決中に中断が入ってもこのターンの再発動を防ぐ）
     if (effect.oncePerTurn) {
         markOnceUsed(state, pid, inst, effect, "activatedUsedTurn")
@@ -274,7 +293,22 @@ export function doActivateAbility(
     try {
         // whileEntry:true を持つ起動効果（【雷飛翔】Q6290 等）は発生源・エントリに束縛してから解決する
         const boundEffect = bindEntry(effect, inst)
-        const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (boundEffect.cost as { reserveToTrash: number }).reserveToTrash, ...((boundEffect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: boundEffect.action, costOnly: true } : boundEffect.action)
+        const baseAction = reserveTollViaPay
+            ? {
+                  type: "pay" as const,
+                  cost: {
+                      type: "removeCores" as const,
+                      side: "own" as const,
+                      from: ["reserve" as const],
+                      to: "trash" as const,
+                      count: (boundEffect.cost as { reserveToTrash: number }).reserveToTrash,
+                      ...((boundEffect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}),
+                  },
+                  then: boundEffect.action,
+                  costOnly: true as const,
+              }
+            : boundEffect.action
+        const markedAction = opts?.grandwalkerCoresTreatedAsPaid === true ? markGrandwalkerCoresTreatedAsPaid(baseAction) : markPayConfirmed(baseAction)
         // キーワードラベルを持つ起動効果は、解決完了後に ownKeywordActivated を1回出す。
         // 選択待ちに入っても再開スタック経由で末尾まで届くよう、sequence の末尾に内部 action を積む
         // （以前は選択待ちに入った場合・再開した解決では発火しない簡略化で、オンステージの
@@ -304,6 +338,4 @@ export function doActivateAbility(
         state.pendingChoice.revertActivated = { instanceId, effectId }
     }
     delete state.effectFizzled
-    if (state.battle) passFlashPriority(state, pid)
-    return null
 }

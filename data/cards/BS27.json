@@ -7703,7 +7703,8 @@
    {
     "id": "BS27-X07-e1",
     "kind": "summonNeedsCost",
-    "levels": null
+    "levels": null,
+    "minCost": 1
    },
    {
     "id": "BS27-X07-e2",

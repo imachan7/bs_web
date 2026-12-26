@@ -1085,7 +1085,7 @@ export function canPayResolveShared(
 ): boolean {
     switch (action.type) {
         case "grandwalkerCores":
-            return self !== null && canPayGrandwalkerSkill(board.players[owner], self, action.count)
+            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count)
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
             if (action.to === "ownSpirit" && !board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId))) return false
@@ -1102,15 +1102,18 @@ export function canPayResolveShared(
         case "placeGrandwalkerCores": {
             const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
             if (need < 1) return false
+            const selfOk = action.orSelf === true && self !== null && !coreIntakeRefused(self)
             const matches = matchingGrandwalkers(board, owner, action.pick).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
-            if (matches.length === 0) return false
+            if (matches.length === 0 && !selfOk) return false
             if (action.from === "void") return true
+            const totalRoom = matches.reduce((sum, m) => sum + grandwalkerCoreRoom(m.inst), 0) + (selfOk ? Infinity : 0)
+            const maxRoom = selfOk ? Infinity : Math.max(...matches.map((m) => grandwalkerCoreRoom(m.inst)))
             const required =
                 action.share === "each"
-                    ? matches.reduce((sum, m) => sum + Math.min(need, grandwalkerCoreRoom(m.inst)), 0)
+                    ? matches.reduce((sum, m) => sum + Math.min(need, grandwalkerCoreRoom(m.inst)), 0) + (selfOk ? need : 0)
                     : action.share === "spread"
-                      ? Math.min(need, matches.reduce((sum, m) => sum + grandwalkerCoreRoom(m.inst), 0))
-                      : Math.min(need, Math.max(...matches.map((m) => grandwalkerCoreRoom(m.inst))))
+                      ? Math.min(need, totalRoom)
+                      : Math.min(need, maxRoom)
             if (required < 1) return false
             if (action.from === "ownTrash") return normalTrashOf(board.players[owner]) >= required
             if (action.from === "self") return self !== null && normalCoresOn(board.players[owner], self) >= required
@@ -1424,6 +1427,11 @@ export function canPayResolveShared(
             return deckCountOf(board.players[owner]) >= action.deckRemaining
         case "returnLastUsedMagicToHand":
             return true
+        case "trashReturnToHandInternal": {
+            if (handGainDenial(board, { pid: owner, from: "trash", cause: "effect", srcColors }, ctx?.effectSource) !== null) return false
+            const cardName = card(action.cardId).name
+            return board.players[owner].trashCards.some((id) => (action.matchByName ? card(id).name === cardName : id === action.cardId))
+        }
         default:
             return false
     }

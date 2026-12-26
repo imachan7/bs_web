@@ -904,6 +904,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         continue
                     }
+                    if (effect.target === "ownGrandwalkers") {
+                        // BS44-073：自分の創界神ネクサスすべての指定Lvコストを増減（Q636：カード名指定で対象になる）
+                        for (const gw of state.players[pid].field.grandwalkers) {
+                            if (effect.name !== undefined && !cardNameIs(gw, effect.name)) continue
+                            if (effect.nameContains !== undefined && !cardNameContains(gw, effect.nameContains)) continue
+                            if (effect.color !== undefined && !instHasColor(gw, effect.color)) continue
+                            if (effect.familyFilter && !matchesFamilyFilter(state, pid, gw, effect.familyFilter)) continue
+                            if (!levelCostModCostIn(effect.costIn, instAllCosts(gw))) continue
+                            if (continuousNegatedFor(state, gw, source.instanceId, effect.id)) continue
+                            noteCoverage(effect, "levelCostMod")
+                            applyAmount(gw, false)
+                        }
+                        continue
+                    }
                     if (effect.target === "opponentNexusesAll") {
                         // BS15-015吸血令嬢エサルフリーダ：相手のネクサスすべての「Lvコスト」を+amount
                         for (const nexus of state.players[opponentOf(pid)].field.nexuses) {
@@ -926,6 +940,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
                         if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
                         if (effect.color !== undefined && !instHasColor(spirit, effect.color)) continue
+                        if (effect.name !== undefined && !cardNameIs(spirit, effect.name)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         // costIn（BS32-X02-2）：場の個体は「コストとしても扱う」・合体ブレイヴ分を含む instAllCosts で見る
                         if (!levelCostModCostIn(effect.costIn, instAllCosts(spirit))) continue
