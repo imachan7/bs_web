@@ -77,6 +77,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "onlyBattleLoser",
     "sameFamilyAsBattleLoser",
     "sameFamilyAsDestroyed",
+    "sameFamilyAsLastDestroyed",
     "sameFamilyAsHitCard",
     "sameBpAsBattleLoser",
     "lowerBpThanBattleLoser",

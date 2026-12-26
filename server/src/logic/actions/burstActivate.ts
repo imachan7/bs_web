@@ -161,6 +161,42 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         declareDiscardedBurst(state, owner, cardId)
         return
     }
+    if (action.from === "handOrSet") {
+        // F47-42：「自分の手札にあるかセットしている〜のバースト1つを発動できる」。
+        // 候補が片側だけならその経路へ、両方あれば持ち主が発動元を選ぶ（断ることもできる）
+        const player = state.players[owner]
+        const handOk = player.hand.some(
+            (cardId) => getCard(cardId).effects.some((e) => e.kind === "burst") && matchesPick(cardId, { ...action.filter, hasBurst: true }, zoneCardCostAs(state, owner, getCard(cardId), "hand")),
+        )
+        const setId = player.burst
+        const setOk =
+            setId !== null &&
+            !burstCardIgnoresEffects(state, owner, setId, owner) &&
+            getCard(setId).effects.some((e) => e.kind === "burst") &&
+            matchesPick(setId, action.filter)
+        if (!handOk && !setOk) {
+            log(state, `${sourceName}：発動できるバーストがなかった。`)
+            return
+        }
+        const HAND_OPTION = "手札にあるバーストを発動する"
+        const SET_OPTION = "セットしているバーストを発動する"
+        if (handOk && setOk && state.interactiveTargets && ctx.chosenOption === undefined) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：発動するバーストを選んでください`,
+                candidates: [],
+                options: [HAND_OPTION, SET_OPTION],
+                optional: true,
+                action,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+        const useSet = setOk && (!handOk || ctx.chosenOption === SET_OPTION)
+        ctx.resolve({ ...action, from: useSet ? ("set" as const) : ("hand" as const) })
+        return
+    }
     if (action.from === "hand") {
         const player = state.players[owner]
         // 手札の候補＝バースト効果を持ち、filter（色など）に合うカード

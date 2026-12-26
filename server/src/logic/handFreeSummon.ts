@@ -1575,6 +1575,13 @@ export const TRASH_SUMMON_OPTION = "トラッシュから召喚する"
 // 現在の効果の続きの後に解決する（置かれた直後の誘発列）。
 // 〔重複不可〕：同名は1枚だけ。手札とトラッシュの両方にあれば、どちらから召喚するかを持ち主が選ぶ（非対話は手札）
 export function notifyOwnFieldMagicPlaced(state: GameState, pid: PlayerId, placedCardId: string): void {
+    notifyOwnFieldMagicPlacedFreeSummon(state, pid, placedCardId)
+    // F47-41：場の発生源の「自分のフィールドに【歌】を持つマジックカードが置かれたとき」（BSC33-017）。
+    // 置かれた札は placedMagicPick で絞る。発火はここ1か所（placeSelfOnField・moveCards dest:"fieldMagic" の両方）
+    if (!state.winner) fireFieldEventTriggers(state, pid, "ownFieldMagicPlaced", undefined, undefined, undefined, undefined, { placedMagicCardId: placedCardId })
+}
+
+function notifyOwnFieldMagicPlacedFreeSummon(state: GameState, pid: PlayerId, placedCardId: string): void {
     if (state.winner) return
     const placed = getCard(placedCardId)
     const found = new Map<string, { cardId: string; zone: "hand" | "trash"; pay: EffectPay; trashCardId?: string }>()

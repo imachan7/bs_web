@@ -274,9 +274,12 @@ console.log("=== 11. BS39-RVX05：召喚時ライフ+1＆バウンス＋コス�
 
     s.turnPlayer = "p2"
     s.phase = "attack"
-    const cost3 = putSpirit(s, "p2", COLT, 1) // コスト3
-    handleAction(s, "p2", { type: "attack", instanceId: cost3.instanceId })
-    assert(s.battle === null, "相手アタックステップでコスト3の相手スピリットはアタックできない")
+    const cost3 = putSpirit(s, "p2", "BS01-008", 1) // メタルバーン（赤・コスト3・効果なし）
+    assert(handleAction(s, "p2", { type: "attack", instanceId: cost3.instanceId }) !== null && s.battle === null, "相手アタックステップでコスト3の相手スピリットはアタックできない")
+    // 回復状態の間、相手の効果を受けない星馬コルット（コスト3）には、この継続効果も効かない
+    const immune = putSpirit(s, "p2", COLT, 1)
+    assert(handleAction(s, "p2", { type: "attack", instanceId: immune.instanceId }) === null && s.battle !== null, "相手の効果を受けないコスト3のスピリットはアタックできる")
+    s.battle = null
 
     const handBefore = s.players.p1.hand.length
     destroySpirit(s, "p1", vierge.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })

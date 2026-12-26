@@ -25,6 +25,7 @@ const RECORD_AXES = [
     "sameColorAsBattleLoser",
     "sameFamilyAsBattleLoser",
     "sameFamilyAsDestroyed",
+    "sameFamilyAsLastDestroyed",
     "sameFamilyAsHitCard",
     "sameLevelAsBattleLoser",
     "sameBpAsBattleLoser",

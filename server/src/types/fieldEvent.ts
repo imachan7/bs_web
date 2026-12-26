@@ -84,6 +84,7 @@ export const FIELD_EVENTS = [
     "opponentEffectSummoned", // 相手の効果によってスピリット/ブレイヴが召喚された後（BS39-009・CB04-031。バースト判定と、フィールドの誘発〈召喚時と同じ列〉の両方へ渡す）。**self には召喚された個体が渡る**。フィールドの誘発は、スピリットとして場に出たときだけ（合体した状態で出たブレイヴでは出ない）
     "opponentSpiritSwapped", // 相手のスピリットが、手札のカードとの入れ替え（【チェンジ】など。召喚ではない）で入れ替わったとき。**self には入れ替わった後の個体が渡る**。発火は logic/handSwap.ts の swapCardWithFieldSpirit の1か所
     "ownBurstSet", // 自分がバーストをセットしたとき（効果によるセットも含む。setBurst / setBurstFromHand の両方から発火）
+    "ownFieldMagicPlaced", // 自分のフィールドにマジックカードが置かれたとき、持ち主のフィールド発生源から発火（placedMagicPick で置かれた札を絞る。発火は notifyOwnFieldMagicPlaced の1か所。F47-41・BSC33-017）
     "opponentBurstSet", // 相手がバーストをセットしたとき
     "ownBurstDiscardedByOpponent", // セットしている自分のバーストが相手によって破棄されたとき（discardBurstOf から発火。self には破棄されたカードの仮想発生源が渡り、破棄された札は eventInfo.discardedCardIds。BS28-040・BS28-043）
     "ownBurstActivated", // 自分のバーストの解決がすべて終わった後。eventInfo.burstCost に発動したカードのコストを載せる

@@ -705,6 +705,7 @@ export type EffectDefContinuous =
           | {
                 against: "destroy"
                 by: "opponent" | "any"
+                alsoBattle?: true // F47-34：相手の効果だけでなく、バトルのBP比較による破壊も防ぐ（by:"opponent" 専用。「相手によって破壊されない」）
             }
           | {
                 against: "magic" | "bounce"
