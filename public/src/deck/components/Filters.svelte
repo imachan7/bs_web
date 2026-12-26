@@ -14,8 +14,7 @@
     import { createFavoriteList, deleteFavoriteList, favoriteCardCount, favoriteLists, renameFavoriteList } from "../state/favorites.svelte"
     import { ERAS } from "../../../../shared/deckEra"
     import { lang, tr, trText } from "../../../../shared/i18n"
-    import { activeCustomRule, buildEra, customCardPoolRules, setPoolSelection, type SavedCardPoolRule } from "../state/buildEra.svelte"
-    import CardPoolRuleModal from "./CardPoolRuleModal.svelte"
+    import { activeCustomRule, buildEra, customCardPoolRules, openCreateRuleModal, openEditRuleModal, setPoolSelection } from "../state/buildEra.svelte"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
 
     let {
@@ -33,8 +32,6 @@
     // 詳しい条件のウィンドウ。中の操作は下書き（draft*）で、「適用」で初めて filters.svelte.ts へ反映する
     let open = $state(false)
     let manageOpen = $state(false)
-    let ruleModalOpen = $state(false)
-    let editingRule = $state<SavedCardPoolRule | null>(null)
     const currentCustomRule = $derived(activeCustomRule())
     const ruleSelectValue = $derived(
         buildEra.selection.kind === "none"
@@ -48,8 +45,7 @@
         const val = sel.value
         if (val === "__create__") {
             sel.value = ruleSelectValue
-            editingRule = null
-            ruleModalOpen = true
+            openCreateRuleModal()
             return
         }
         if (val === "") setPoolSelection({ kind: "none" })
@@ -58,8 +54,7 @@
     }
     function openEditRule() {
         if (!currentCustomRule) return
-        editingRule = currentCustomRule
-        ruleModalOpen = true
+        openEditRuleModal(currentCustomRule)
     }
     let pos = $state({ left: 8 })
     let anchor: HTMLButtonElement
@@ -420,8 +415,6 @@
         </div>
     </div>
 {/if}
-
-<CardPoolRuleModal open={ruleModalOpen} editing={editingRule} onclose={() => (ruleModalOpen = false)} />
 
 <style>
     .filters { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; background: #242838; border-radius: 10px; flex-shrink: 0; }

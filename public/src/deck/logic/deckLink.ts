@@ -151,9 +151,18 @@ function decodeV2(bytes: Uint8Array): DeckLinkEntry[] {
     return decks
 }
 
+export async function compressBase64Url(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+    return bytesToBase64Url(await pumpThrough(new CompressionStream("deflate-raw"), bytes))
+}
+
+export async function decompressBase64Url(body: string): Promise<Uint8Array> {
+    const compressed = base64UrlToBytes(body)
+    return pumpThrough(new DecompressionStream("deflate-raw"), compressed)
+}
+
 // デッキの配列をリンク／文字列の形にする
 export async function encodeDeckString(decks: DeckLinkEntry[]): Promise<string> {
-    return V2 + bytesToBase64Url(await pumpThrough(new CompressionStream("deflate-raw"), encodeV2(decks) as Uint8Array<ArrayBuffer>))
+    return V2 + (await compressBase64Url(encodeV2(decks) as Uint8Array<ArrayBuffer>))
 }
 
 // リンク／文字列をデッキの配列に戻す。形がおかしければ Error を投げる（呼び出し側で理由を表示する）

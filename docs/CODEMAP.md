@@ -3621,6 +3621,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveSlotsText`（fn）：異魔神ブレイヴの左右の合体条件（braveSlots）。左右が同じなら1回だけ書く
 - `braveBpGain`（fn）：合体時に加算されるBP（braveLevels の最高値。cores は常に0なので levels は1件想定）
 
+## public/src/deck/logic/cardPoolLink.ts
+
+- `CARD_POOL_LINK_LIMITS`（const）
+- `DecodedCardPoolRule`（型）
+- `uniqueRuleName`（fn）：既存のルール名と重なる場合、「名前 (2)」「名前 (3)」… と連番を付けて上書きを避ける
+- `extractCardPoolRulePayload`（fn）：URL やハッシュから #r= の後ろの文字列を取り出す
+- `encodeCardPoolRuleLink`（fn）：ルールをリンクのペイロード文字列（"1.<base64url>"）にする
+- `decodeCardPoolRuleLink`（fn）：ペイロード文字列（または #r= 付き文字列）を検証してルールに戻す。壊れていたり上限を超えていたら null
+
 ## public/src/deck/logic/deckImport.ts
 
 - `ImportResult`（型）
@@ -3629,6 +3638,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/deckLink.ts
 
 - `DeckLinkEntry`（型）
+- `compressBase64Url`（fn）
+- `decompressBase64Url`（fn）
 - `encodeDeckString`（fn）：デッキの配列をリンク／文字列の形にする
 - `decodeDeckString`（fn）：リンク／文字列をデッキの配列に戻す。形がおかしければ Error を投げる（呼び出し側で理由を表示する）
 - `extractDeckLinkPayload`（fn）：貼られたテキストからリンクの種類と中身を取り出す。リンク（#d= / #ds= つき）でも文字列そのままでもよい
@@ -3689,8 +3700,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `SavedCardPoolRule`（型）
 - `PoolSelection`（型）
+- `RuleModalMode`（型）
 - `customCardPoolRules`（const）
 - `buildEra`（const）
+- `ruleModal`（const）
+- `openCreateRuleModal`（fn）
+- `openEditRuleModal`（fn）
+- `openImportRuleModal`（fn）
+- `closeRuleModal`（fn）
+- `consumeLocationHashRuleLink`（fn）：ページを開いたとき／ハッシュが変わったときの #r= を処理する。該当があれば true
 - `setPoolSelection`（fn）
 - `setBuildEra`（fn）
 - `activeCustomRule`（fn）

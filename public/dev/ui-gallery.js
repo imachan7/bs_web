@@ -7870,6 +7870,88 @@ for (const id of ["lampOpen", "orderOpen", "originPickTrash", "accelPickHandOrFi
         c.notes.push(`${title} / 札=${[...new Set(marks)].join(",")} OK`)
       },
     },
+    {
+      id: "deckPoolRuleEdit4Btns", name: "29f カードプール：ルールを直す欄（下のボタン4つ）",
+      board: standby,
+      run: async (c) => {
+        const ruleObj = {
+          id: "test_rule_edit4",
+          name: "BS01+BS14特別ルール",
+          rule: {
+            regulation: { from: 0, to: 5, banlist: true },
+            sets: ["BS01", "BS14"],
+            banned: ["ロクケラトプス"],
+            limits: [{ name: "グリプ・ハンズ", max: 2 }],
+          },
+        }
+        c.A.defaultView.localStorage.setItem("bs_card_pool_rules", JSON.stringify([ruleObj]))
+        c.A.defaultView.localStorage.setItem("bs_build_era", "custom:test_rule_edit4")
+        const { doc, win } = await loadDeckPage(c)
+        if (win.innerWidth < 900) {
+          doc.querySelector(".msearch")?.click()
+          await sleep(250)
+        }
+        const editBtn = doc.querySelector(".eraitem button")
+        if (!editBtn) throw new Error("「直す」ボタンが見つからない")
+        editBtn.click()
+        for (let i = 0; i < 20 && !doc.querySelector('[role="dialog"]'); i++) await sleep(100)
+        const dlg = doc.querySelector('[role="dialog"]')
+        if (!dlg) throw new Error("ルールを直すダイアログが開かない")
+        await sleep(150)
+        const footBtns = [...dlg.querySelectorAll(".winfoot button")]
+        if (footBtns.length !== 4) throw new Error(`フッターボタンが4つでない: ${footBtns.length}`)
+        const tops = footBtns.map((b) => Math.round(b.getBoundingClientRect().top))
+        if (Math.max(...tops) - Math.min(...tops) > 4) throw new Error(`フッターの4ボタンが1行に収まっていない: tops=${tops.join(",")}`)
+        checkDialogRules(dlg, win, c.notes)
+        c.notes.push(`4ボタン1行 OK (${footBtns.map((b) => b.textContent?.trim()).join("・")})`)
+      },
+    },
+    {
+      id: "deckPoolRuleImport", name: "29g カードプール：共有リンクから開いた「ルールを追加」欄",
+      board: standby,
+      run: async (c) => {
+        c.A.defaultView.localStorage.removeItem("bs_build_era")
+        c.A.defaultView.localStorage.removeItem("bs_card_pool_rules")
+        const payloadObj = {
+          name: "共有テストルール",
+          rule: {
+            regulation: { from: 0, to: 5, banlist: true },
+            sets: ["BS01", "BS14"],
+            banned: ["ロクケラトプス"],
+            limits: [{ name: "グリプ・ハンズ", max: 2 }],
+          },
+        }
+        const bytes = new TextEncoder().encode(JSON.stringify(payloadObj))
+        const cs = new CompressionStream("deflate-raw")
+        const w = cs.writable.getWriter()
+        w.write(bytes)
+        w.close()
+        const chunks = []
+        const r = cs.readable.getReader()
+        for (;;) {
+          const { done, value } = await r.read()
+          if (done) break
+          if (value) chunks.push(value)
+        }
+        const merged = new Uint8Array(chunks.reduce((s, x) => s + x.length, 0))
+        let off = 0
+        for (const ch of chunks) { merged.set(ch, off); off += ch.length }
+        let bin = ""
+        for (let i = 0; i < merged.length; i++) bin += String.fromCharCode(merged[i])
+        const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+        const { doc, win } = await loadDeckPage(c, `/deck.html#r=1.${b64}`)
+        for (let i = 0; i < 30 && !doc.querySelector('[role="dialog"]'); i++) await sleep(150)
+        const dlg = doc.querySelector('[role="dialog"]')
+        if (!dlg) throw new Error("共有リンクから「ルールを追加」ダイアログが開かない")
+        await sleep(150)
+        const headText = dlg.querySelector(".winhead b")?.textContent?.trim()
+        if (headText !== "ルールを追加") throw new Error(`見出しが「ルールを追加」でない: ${headText}`)
+        const savedBefore = win.localStorage.getItem("bs_card_pool_rules")
+        if (savedBefore && JSON.parse(savedBefore).length > 0) throw new Error("保存を押す前に localStorage へ保存されている")
+        checkDialogRules(dlg, win, c.notes)
+        c.notes.push(`見出し=${headText}・未保存確認 OK`)
+      },
+    },
   )
 }
 

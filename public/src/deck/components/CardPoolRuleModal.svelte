@@ -6,8 +6,11 @@
     import { eraHasBanlist, type Regulation } from "../../../../shared/rules/regulation"
     import { cardName, tr, trText } from "../../../../shared/i18n"
     import { seriesByEra } from "../logic/series"
+    import { CARD_POOL_LINK_LIMITS, encodeCardPoolRuleLink } from "../logic/cardPoolLink"
     import { cardStore } from "../state/cards.svelte"
-    import { deleteCustomRule, saveCustomRule, type SavedCardPoolRule } from "../state/buildEra.svelte"
+    import { copyTextToClipboard } from "../state/deckLink.svelte"
+    import { showToast } from "../state/toast.svelte"
+    import { deleteCustomRule, saveCustomRule, type RuleModalMode } from "../state/buildEra.svelte"
 
     type CardLimitMode = "banned" | "limit1" | "limit2"
     interface CardEntry {
@@ -17,13 +20,17 @@
 
     let {
         open = false,
-        editing = null,
+        mode = { kind: "create" },
         onclose,
     }: {
         open: boolean
-        editing: SavedCardPoolRule | null
+        mode: RuleModalMode
         onclose: () => void
     } = $props()
+
+    const headingText = $derived(
+        mode.kind === "edit" ? tr`ルールを直す` : mode.kind === "import" ? tr`ルールを追加` : tr`ルールを作る`,
+    )
 
     let name = $state("")
     let eraFrom = $state<number | null>(null)
@@ -34,25 +41,26 @@
     let cardQuery = $state("")
     let entries = $state<CardEntry[]>([])
 
-    // 開くたびに編集対象（または空）から下書きを初期化する
+    // 開くたびに編集・追加対象（または空）から下書きを初期化する
     $effect(() => {
         if (!open) return
         cardQuery = ""
         pickedSets.clear()
-        if (editing) {
-            name = editing.name
-            eraFrom = editing.rule.regulation.from
-            eraTo = editing.rule.regulation.to
-            useBanlist = editing.rule.regulation.banlist
-            if (editing.rule.sets === null) {
+        const initial = mode.kind === "edit" ? mode.target : mode.kind === "import" ? mode.draft : null
+        if (initial) {
+            name = initial.name
+            eraFrom = initial.rule.regulation.from
+            eraTo = initial.rule.regulation.to
+            useBanlist = initial.rule.regulation.banlist
+            if (initial.rule.sets === null) {
                 setsMode = "all"
             } else {
                 setsMode = "pick"
-                for (const s of editing.rule.sets) pickedSets.add(s)
+                for (const s of initial.rule.sets) pickedSets.add(s)
             }
             const next: CardEntry[] = []
-            for (const n of editing.rule.banned) next.push({ name: n, mode: "banned" })
-            for (const l of editing.rule.limits) {
+            for (const n of initial.rule.banned) next.push({ name: n, mode: "banned" })
+            for (const l of initial.rule.limits) {
                 if (!next.some((e) => e.name === l.name)) {
                     next.push({ name: l.name, mode: l.max === 1 ? "limit1" : "limit2" })
                 }
@@ -161,14 +169,16 @@
         return uniqueCardNames.find((x) => x.raw === rawName)?.display ?? rawName
     }
 
-    function handleSave(): void {
+    const saveDisabled = $derived(setsMode === "pick" && pickedVisibleCount === 0)
+
+    function buildDraftRule(): CardPoolRule {
         const regulation: Regulation = eraTo === null
             ? { from: eraFrom, to: null, banlist: false }
             : { from: eraFrom, to: eraTo, banlist: canBanlist && useBanlist }
         const chosenSets = setsMode === "pick"
             ? Array.from(pickedSets).filter((s) => availableSetKeySet.has(s))
             : null
-        const rule: CardPoolRule = {
+        return {
             regulation,
             sets: chosenSets && chosenSets.length > 0 ? chosenSets : null,
             banned: entries.filter((e) => e.mode === "banned").map((e) => e.name),
@@ -176,14 +186,30 @@
                 .filter((e): e is { name: string; mode: "limit1" | "limit2" } => e.mode !== "banned")
                 .map((e) => ({ name: e.name, max: e.mode === "limit1" ? 1 : 2 })),
         }
-        saveCustomRule(name, rule, editing?.id)
+    }
+
+    function handleSave(): void {
+        if (saveDisabled) return
+        saveCustomRule(name, buildDraftRule(), mode.kind === "edit" ? mode.target.id : undefined)
         onclose()
     }
 
+    async function handleShare(): Promise<void> {
+        if (saveDisabled) return
+        const shareName = name.trim() || tr`自分のルール`
+        const payload = await encodeCardPoolRuleLink(shareName, buildDraftRule())
+        const url = `${location.origin}${location.pathname}#r=${payload}`
+        if (await copyTextToClipboard(url)) {
+            showToast(tr`ルールのリンクをコピーしました`)
+        } else {
+            showToast(tr`コピーできませんでした`)
+        }
+    }
+
     function handleDelete(): void {
-        if (!editing) return
-        if (!confirm(tr`ルール「${editing.name}」を消しますか？`)) return
-        deleteCustomRule(editing.id)
+        if (mode.kind !== "edit") return
+        if (!confirm(tr`ルール「${mode.target.name}」を消しますか？`)) return
+        deleteCustomRule(mode.target.id)
         onclose()
     }
 </script>
@@ -195,15 +221,15 @@
 {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="backdrop" onclick={onclose}></div>
-    <div class="win" role="dialog" aria-modal="true" aria-label={editing ? tr`ルールを直す` : tr`ルールを作る`}>
+    <div class="win" role="dialog" aria-modal="true" aria-label={headingText}>
         <div class="winhead">
-            <b>{editing ? tr`ルールを直す` : tr`ルールを作る`}</b>
+            <b>{headingText}</b>
         </div>
         <div class="winbody">
             <!-- 1. 名前 -->
             <section class="sec">
                 <label class="sec-label" for="pool-rule-name">{tr`名前`}</label>
-                <input id="pool-rule-name" type="text" class="name-input" placeholder={tr`自分のルール`} bind:value={name} />
+                <input id="pool-rule-name" type="text" class="name-input" maxlength={CARD_POOL_LINK_LIMITS.maxNameLength} placeholder={tr`自分のルール`} bind:value={name} />
             </section>
 
             <!-- 2. 使える時代 -->
@@ -336,12 +362,13 @@
             </section>
         </div>
         <div class="winfoot">
-            {#if editing}
+            {#if mode.kind === "edit"}
                 <button type="button" class="deck-btn-normal ghost danger foot-btn" onclick={handleDelete}>{tr`消す`}</button>
+                <button type="button" class="deck-btn-normal ghost foot-btn" disabled={saveDisabled} onclick={handleShare}>{tr`共有`}</button>
             {/if}
             <span class="sp"></span>
             <button type="button" class="deck-btn-normal ghost foot-btn" onclick={onclose}>{tr`やめる`}</button>
-            <button type="button" class="deck-btn-primary apply foot-btn" disabled={setsMode === "pick" && pickedSets.size === 0} title={setsMode === "pick" && pickedSets.size === 0 ? tr`使える商品を1つ以上選んでください` : ""} onclick={handleSave}>{tr`保存`}</button>
+            <button type="button" class="deck-btn-primary apply foot-btn" disabled={saveDisabled} title={saveDisabled ? tr`使える商品を1つ以上選んでください` : ""} onclick={handleSave}>{tr`保存`}</button>
         </div>
     </div>
 {/if}
@@ -489,9 +516,11 @@
         .hit-btn { min-height: 44px; font-size: 14px; }
         .entry-del { min-width: 40px; min-height: 40px; }
         .winfoot {
-            padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+            gap: 6px;
+            padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px));
             border-radius: 0;
         }
-        .foot-btn { min-height: 44px; padding: 0 16px; font-size: 14px; }
+        .foot-btn { min-height: 44px; padding: 0 10px; font-size: 13px; }
+        .apply { padding: 0 14px; }
     }
 </style>

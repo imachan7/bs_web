@@ -6,8 +6,10 @@ import { cardPoolMark, cardPoolProblems, type CardPoolRule } from "../../../../s
 import { eraHasBanlist, NO_REGULATION, parseRegulation } from "../../../../shared/rules/regulation"
 import { tr, trText } from "../../../../shared/i18n"
 import { ERA_MARK_LABELS, type EraMark } from "../logic/cardInfo"
+import { decodeCardPoolRuleLink, uniqueRuleName, type DecodedCardPoolRule } from "../logic/cardPoolLink"
 import { cardStore } from "./cards.svelte"
 import { deckCards } from "./deck.svelte"
+import { showToast } from "./toast.svelte"
 
 export { ERA_MARK_LABELS, type EraMark }
 
@@ -21,6 +23,11 @@ export type PoolSelection =
     | { kind: "none" }
     | { kind: "era"; era: number }
     | { kind: "custom"; id: string }
+
+export type RuleModalMode =
+    | { kind: "create" }
+    | { kind: "edit"; target: SavedCardPoolRule }
+    | { kind: "import"; draft: DecodedCardPoolRule }
 
 const SELECTION_KEY = "bs_build_era"
 const RULES_KEY = "bs_card_pool_rules"
@@ -103,6 +110,45 @@ export const buildEra = $state<{ era: number | null; selection: PoolSelection }>
     era: initialSelection.kind === "era" ? initialSelection.era : null,
     selection: initialSelection,
 })
+export const ruleModal = $state<{ open: boolean; mode: RuleModalMode }>({
+    open: false,
+    mode: { kind: "create" },
+})
+
+export function openCreateRuleModal(): void {
+    ruleModal.mode = { kind: "create" }
+    ruleModal.open = true
+}
+
+export function openEditRuleModal(target: SavedCardPoolRule): void {
+    ruleModal.mode = { kind: "edit", target }
+    ruleModal.open = true
+}
+
+export function openImportRuleModal(draft: DecodedCardPoolRule): void {
+    ruleModal.mode = { kind: "import", draft }
+    ruleModal.open = true
+}
+
+export function closeRuleModal(): void {
+    ruleModal.open = false
+}
+
+// ページを開いたとき／ハッシュが変わったときの #r= を処理する。該当があれば true
+// 二重読み込みを防ぐため、判定したら内容の成否によらずアドレス欄からハッシュを外す
+export function consumeLocationHashRuleLink(): boolean {
+    const hash = location.hash
+    if (!hash.startsWith("#r=")) return false
+    history.replaceState(null, "", location.pathname + location.search)
+    void decodeCardPoolRuleLink(hash).then((decoded) => {
+        if (!decoded) {
+            showToast(tr`リンクが正しくありません`)
+            return
+        }
+        openImportRuleModal(decoded)
+    })
+    return true
+}
 
 export function setPoolSelection(sel: PoolSelection): void {
     buildEra.selection = sel
@@ -157,7 +203,8 @@ export function saveCustomRule(name: string, rule: CardPoolRule, editingId?: str
         }
     }
     const id = `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
-    const created: SavedCardPoolRule = { id, name: trimmed, rule }
+    const uniqueName = uniqueRuleName(trimmed, customCardPoolRules.list.map((r) => r.name))
+    const created: SavedCardPoolRule = { id, name: uniqueName, rule }
     customCardPoolRules.list = [...customCardPoolRules.list, created]
     persistCustomRules(customCardPoolRules.list)
     setPoolSelection({ kind: "custom", id: created.id })
