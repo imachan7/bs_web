@@ -193,7 +193,6 @@ function kagemushaInfoOf(resume: CoreRemoveRedirectResume): KagemushaResume {
             ? {
                   ...base,
                   declareBeforeRedirect: true as const,
-                  picked: { ids: [pickId], passed: [pickId], failed: [], settled: true as const },
                   coreRedirect: { offered: true as const },
               }
             : resume.mode === "one"
