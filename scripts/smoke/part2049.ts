@@ -267,4 +267,24 @@ console.log("=== 8. お互いのデッキをオープンする経路でも宣言
     assert(c.players.p1.hand.length === handBefore + 1, "コスト比較の続きも解決した")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part2044）")
+console.log("=== 発揮を待つ間に【ゼロカウンター】でステップが終わったら、カードはトラッシュへ（消えない） ===")
+{
+    const s = game("p2049-step-end", true)
+    const src = put(s, "p1", GREEN)
+    s.players.p1.deck = [NEF, VANILLA, ...Array.from({ length: 10 }, () => VANILLA)]
+    s.players.p2.hand = ["BS44-RV009"] // ソーンプリズン（ゼロ：ステップ終了）
+    // オープンした中のスピリットをコストを支払わずに召喚する → 相手が【ゼロカウンター】でステップを終わらせる
+    resolveAction(s, "p1", src, {
+        type: "sequence",
+        actions: [
+            { type: "revealOpen", count: 2 },
+            { type: "moveCards", from: "revealed", dest: "summon", count: 1, pay: "free", pick: { cardType: "spirit" } },
+            { type: "moveCards", from: "revealed", dest: "deckBottom", count: "all" },
+        ],
+    }, undefined, ["green"], "spirit")
+    drain(s, (options) => options.find((o) => o.includes("【アクセル】を使用する")) ?? options.find((o) => o.includes("【ゼロカウンター】")))
+    assert(s.phase !== "main", `メインステップが終わった（${s.phase}）`)
+    assert(s.players.p1.trashCards.filter((id) => id === NEF).length === 1, "宣言したカードはトラッシュにある")
+}
+
+console.log("すべてのチェックに合格しました 🎉（part2049）")

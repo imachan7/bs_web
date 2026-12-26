@@ -2,7 +2,7 @@
 // 解決待ちの効果を捨てる場所はここ1か所にまとめ、then（この効果発揮後）を解決してから次のステップへ進む。
 import type { EffectAction, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import type { ActionCtx, ActionHandler } from "./actions/types"
-import { log, pushResumeFrames } from "./GameState"
+import { getCard, log, pushResumeFrames } from "./GameState"
 import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { attackStepUnavailable, battlers } from "../../../shared/rules"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
@@ -29,6 +29,16 @@ function collectPresentedFromFrame(frame: ResumeFrame, out: { pid: PlayerId; car
     }
 }
 
+// 宣言したオープン【アクセル】は、発揮を待つ間どのゾーンにも無い（keywords/revealedAccel.ts）。
+// 発揮を捨てるときはカードも一緒に消えないよう、トラッシュへ置く
+function trashDeclaredAccels(state: GameState, frame: ResumeFrame): void {
+    if (frame.kind === "triggerBatch") for (const group of frame.groups) for (const f of group.frames) trashDeclaredAccels(state, f)
+    if (frame.kind !== "action" || frame.action.type !== "resolveRevealedAccel") return
+    const { pid, cardId } = frame.action
+    state.players[pid].trashCards.push(cardId)
+    log(state, `${getCard(cardId).name}：ステップが終了したため、【アクセル】は発揮されず、このカードは破棄された。`)
+}
+
 // ステップ終了で捨てる解決待ち効果。提示済み【ゼロカウンター】は失わず手札に戻す。
 // 現在解決中の効果自身の then・派生・マジック使用時誘発は、まだここに積まれていないので捨てない。
 export function discardWaitingEffectsForStepEnd(state: GameState): void {
@@ -37,6 +47,7 @@ export function discardWaitingEffectsForStepEnd(state: GameState): void {
     for (const slot of state.derivedItems ?? []) {
         for (const item of slot.items) collectPresentedFromFrame(item.frame, presented)
     }
+    for (const frame of [...state.resumeStack, ...(state.derivedItems ?? []).flatMap((slot) => slot.items.map((i) => i.frame))]) trashDeclaredAccels(state, frame)
     state.resumeStack = []
     state.resumeInsertAt = 0
     delete state.derivedItems
