@@ -25,7 +25,7 @@ import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, chooseBraveSummon, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
@@ -427,15 +427,6 @@ socket.on("joinCancelled", () => {
 
 // ---- 相手待ち（ランダムマッチ・合言葉ルーム） ----
 // 待っている間は接続を張らず、数秒おきに問い合わせる（public/src/matchWait.ts）。相手が決まってから socket をつないでルームへ入る
-
-// ブレイヴの召喚方法を選んだ。"single"＝スピリット状態で単体召喚（通常の召喚フロー）、それ以外は合体先の instanceId＝ダイレクトブレイヴ
-function chooseBraveSummon(choice: string): void {
-    if (!ui.braveSummonSelect) return
-    const { handIndex, cardId, mode, fromTegamoto } = ui.braveSummonSelect
-    ui.braveSummonSelect = null
-    tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
-        choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, undefined, mode)
-}
 
 // 待ちをやめる関数。待っていなければ null
 let stopWaiting: (() => void) | null = null

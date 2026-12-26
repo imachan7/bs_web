@@ -676,6 +676,15 @@ function openBraveSummonSelect(handIndex: number, cardId: string, mode?: SummonM
     rerender()
 }
 
+// ブレイヴの召喚方法を選んだ。"single"＝スピリット状態で単体召喚（通常の召喚フロー）、それ以外は合体先の instanceId＝ダイレクトブレイヴ
+export function chooseBraveSummon(choice: string): void {
+    if (!ui.braveSummonSelect) return
+    const { handIndex, cardId, mode, fromTegamoto } = ui.braveSummonSelect
+    ui.braveSummonSelect = null
+    tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
+        choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, undefined, mode)
+}
+
 // 《煌臨》の対象（煌臨元スピリット）を選ばせる
 function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true): void {
     if (!view) return
