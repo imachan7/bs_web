@@ -69,7 +69,7 @@ type GuardCandidate =
       }
     | {
           kind: "deckExclude"
-          content: Extract<TimedContent, { type: "lifeLossDeckExcludeGuard" }>
+          content: Extract<TimedContent, { type: "lifeLossDeckExcludeGuard" }> & { recordId: number }
           name: string
           label: string
       }
@@ -111,6 +111,7 @@ function guardCandidates(
     plannedLoss: number,
     byOpponent: boolean,
     blocked: string[],
+    usedExcludeRecordIds: readonly number[] = [],
 ): GuardCandidate[] {
     const player = state.players[targetPid]
     const list: GuardCandidate[] = []
@@ -228,28 +229,37 @@ function guardCandidates(
             })
         }
     }
-    // BSC33-056（lifeLossDeckExcludeGuard）：このターンの記録があれば候補1件（アタック・効果の両経路）。
-    // 記録が複数あっても1回の減少で除外は1回だけ（Q26214）。デッキ0枚では除外するものが無いので候補にしない。
+    // BSC33-056（lifeLossDeckExcludeGuard）：このターンの記録ごとに候補1件（アタック・効果の両経路）。
+    // Q26214 が禁じるのは同じ効果のやり直しだけなので、記録が複数あれば1回の減少でもそれぞれ1回ずつ使える。
+    // 同じ減少で失敗した記録（usedExcludeRecordIds）は候補から外す。デッキ0枚では除外するものが無いので候補にしない。
     // 確実に守れる候補より後ろに置く（非対話の自動選択で、色判定の賭けを先に選ばないため）
-    const exclude = timedContentsFor(state, targetPid).find(
-        (c): c is Extract<TimedContent, { type: "lifeLossDeckExcludeGuard" }> => c.type === "lifeLossDeckExcludeGuard",
-    )
-    if (exclude && player.deck.length > 0) {
-        const name = getCard(exclude.sourceCardId).name
-        list.push({
-            kind: "deckExclude",
-            content: exclude,
-            name,
-            label: `${name}：デッキ上${exclude.count}枚をゲームから除外する（すべて${COLOR_LABELS[exclude.color]}1色ならライフは減らない）`,
-        })
+    if (player.deck.length > 0) {
+        for (const c of timedContentsFor(state, targetPid)) {
+            if (c.type !== "lifeLossDeckExcludeGuard" || c.recordId === undefined) continue
+            if (usedExcludeRecordIds.includes(c.recordId)) continue
+            const name = getCard(c.sourceCardId).name
+            list.push({
+                kind: "deckExclude",
+                content: { ...c, recordId: c.recordId },
+                name,
+                label: `${name}：デッキ上${c.count}枚をゲームから除外する（すべて${COLOR_LABELS[c.color]}1色ならライフは減らない）`,
+            })
+        }
     }
     return list
 }
 
 // ライフが減る直前に使える守り方。1つも無く、デッキを破棄できないのが理由なら、ログに出す
-function usableGuards(state: GameState, targetPid: PlayerId, cause: "effect" | "attack", plannedLoss: number, byOpponent: boolean): GuardCandidate[] {
+function usableGuards(
+    state: GameState,
+    targetPid: PlayerId,
+    cause: "effect" | "attack",
+    plannedLoss: number,
+    byOpponent: boolean,
+    usedExcludeRecordIds: readonly number[] = [],
+): GuardCandidate[] {
     const blocked: string[] = []
-    const list = guardCandidates(state, targetPid, cause, plannedLoss, byOpponent, blocked)
+    const list = guardCandidates(state, targetPid, cause, plannedLoss, byOpponent, blocked, usedExcludeRecordIds)
     if (list.length === 0) for (const reason of new Set(blocked)) log(state, reason)
     return list
 }
@@ -291,7 +301,8 @@ function applyGuardCandidate(
     }
     if (c.kind === "deckExclude") {
         // BSC33-056：デッキ上をある分だけゲームから除外し、すべて指定色1色ならその1回だけ無効。
-        // 失敗しても除外は戻らず、同じ減少では聞き直さない（Q26214）。成否によらずその後フィールドに置くか聞く
+        // 失敗しても除外は戻らない。同じ記録はやり直せないが、残りの守り方は使える（Q26214）。
+        // 成否によらずその後フィールドに置くか聞く
         const n = Math.min(c.content.count, player.deck.length)
         if (n <= 0) return { kind: "none" }
         const excluded = player.deck.splice(0, n)
@@ -413,20 +424,85 @@ export function withoutGuardDecided<A extends { tegamotoGuardDecided?: true }>(a
     return copy
 }
 
+type ApplyGuardResult =
+    | { kind: "none" }
+    | { kind: "guarded" }
+    | { kind: "proceed" }
+    | { kind: "usedMagic" }
+    | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay }
+
+// 除外判定に失敗した記録の番号を、続きの action の引数で運ぶための形。
+// 失敗した記録だけを除いて候補を作り直す（Q26214：禁じられるのは同じ効果のやり直しだけ）
+function usedAfterFailure(used: readonly number[], hit: GuardCandidate): number[] {
+    return hit.kind === "deckExclude" ? [...used, hit.content.recordId] : [...used]
+}
+
+// 非対話：先頭の候補を自動で使い、除外判定に失敗したら使った記録を除いて次の候補も使う
+function applyFirstGuard(
+    state: GameState,
+    targetPid: PlayerId,
+    cause: "effect" | "attack",
+    plannedLoss: number,
+    byOpponent: boolean,
+    usedExcludeRecordIds: readonly number[] = [],
+): { res: ApplyGuardResult; usedExcludeRecordIds: number[] } {
+    let used = [...usedExcludeRecordIds]
+    for (;;) {
+        const candidates = usableGuards(state, targetPid, cause, plannedLoss, byOpponent, used)
+        if (candidates.length === 0) return { res: { kind: "proceed" }, usedExcludeRecordIds: used }
+        const hit = candidates[0]!
+        const res = applyGuardCandidate(state, targetPid, hit)
+        if (res.kind !== "proceed" || hit.kind !== "deckExclude") return { res, usedExcludeRecordIds: used }
+        used = usedAfterFailure(used, hit)
+    }
+}
+
 function toEffectGuardResult(
     state: GameState,
     actorPid: PlayerId,
     action: Extract<EffectAction, { tegamotoGuardDecided?: true }>,
     self: CardInstance | null,
-    res: { kind: "none" } | { kind: "guarded" } | { kind: "proceed" } | { kind: "usedMagic" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay },
+    res: ApplyGuardResult,
 ): EffectLifeGuardResult {
     if (res.kind === "none") return { kind: "proceed" }
     if (res.kind === "usedMagic" && state.pendingChoice !== null) {
-        // マジックの解決が済んだら、減る数と残りの守り方を求め直す（判定済みの印を外して同じ効果をやり直す）
+        // マジックの解決が済んだら、減る数と残りの守り方を求め直す（判定済みの印を外して同じ効果をやり直す。
+        // 失敗した除外の記録の番号は action に残るので、同じ記録はやり直さない）
         pushResumeFrames(state, [{ kind: "action", actorPid, selfInstanceId: self ? self.instanceId : null, action: withoutGuardDecided(action) }])
         return { kind: "asked" }
     }
     return res
+}
+
+function askEffectGuard(
+    state: GameState,
+    actorPid: PlayerId,
+    targetPid: PlayerId,
+    action: Extract<EffectAction, { tegamotoGuardDecided?: true }>,
+    self: CardInstance | null,
+    sourceName: string,
+    candidates: GuardCandidate[],
+    usedExcludeRecordIds: readonly number[],
+): void {
+    const guard = buildOptions(state, targetPid, candidates)
+    requestChoice(
+        state,
+        actorPid,
+        `${guardNames(candidates)}：${sourceName}の効果によるライフの減少を防ぎますか？`,
+        [],
+        false,
+        {
+            ...action,
+            tegamotoGuardDecided: true,
+            ...(usedExcludeRecordIds.length > 0 ? { lifeGuardUsedExcludeRecordIds: [...usedExcludeRecordIds] } : {}),
+        },
+        self,
+        "option",
+        guard.options,
+        targetPid,
+        undefined,
+        guard.extra,
+    )
 }
 
 // 効果で targetPid のライフが減る直前に呼ぶ。
@@ -446,32 +522,33 @@ export function tegamotoLifeDamageGuardDecision(
     if (action.tegamotoGuardDecided !== true && actorPid !== targetPid && tryLifeLossRevealGuard(state, targetPid, actorPid)) {
         return { kind: "guarded" }
     }
-    const candidates = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid)
+    const used = action.lifeGuardUsedExcludeRecordIds ?? []
+    const candidates = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid, used)
     if (candidates.length === 0) return { kind: "proceed" }
     if (action.tegamotoGuardDecided === true) {
         if (isDeclineOption(chosenOption)) return { kind: "proceed" }
         const hit = candidates.find((c) => chosenOption === c.label)
         if (!hit) return { kind: "proceed" }
-        return toEffectGuardResult(state, actorPid, action, self, applyGuardCandidate(state, targetPid, hit))
+        const res = applyGuardCandidate(state, targetPid, hit)
+        if (res.kind === "proceed") {
+            // 除外判定に失敗した。使った記録を除いて候補を作り直し、残っていればもう一度聞く（Q26214）
+            const usedAfter = usedAfterFailure(used, hit)
+            const remaining = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid, usedAfter)
+            if (remaining.length === 0) return { kind: "proceed" }
+            if (!state.interactiveTargets) {
+                const next = applyFirstGuard(state, targetPid, "effect", plannedLoss, actorPid !== targetPid, usedAfter)
+                return toEffectGuardResult(state, actorPid, { ...action, lifeGuardUsedExcludeRecordIds: next.usedExcludeRecordIds }, self, next.res)
+            }
+            askEffectGuard(state, actorPid, targetPid, action, self, sourceName, remaining, usedAfter)
+            return { kind: "asked" }
+        }
+        return toEffectGuardResult(state, actorPid, action, self, res)
     }
     if (!state.interactiveTargets) {
-        return toEffectGuardResult(state, actorPid, action, self, applyGuardCandidate(state, targetPid, candidates[0]!))
+        const first = applyFirstGuard(state, targetPid, "effect", plannedLoss, actorPid !== targetPid, used)
+        return toEffectGuardResult(state, actorPid, { ...action, lifeGuardUsedExcludeRecordIds: first.usedExcludeRecordIds }, self, first.res)
     }
-    const guard = buildOptions(state, targetPid, candidates)
-    requestChoice(
-        state,
-        actorPid,
-        `${guardNames(candidates)}：${sourceName}の効果によるライフの減少を防ぎますか？`,
-        [],
-        false,
-        { ...action, tegamotoGuardDecided: true },
-        self,
-        "option",
-        guard.options,
-        targetPid,
-        undefined,
-        guard.extra,
-    )
+    askEffectGuard(state, actorPid, targetPid, action, self, sourceName, candidates, used)
     return { kind: "asked" }
 }
 
@@ -483,10 +560,43 @@ export function tryTegamotoLifeDamageGuard(
     plannedLoss: number,
 ): { kind: "guarded" } | { kind: "usedMagic" } | { kind: "proceed" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
     if (actorPid !== targetPid && tryLifeLossRevealGuard(state, targetPid, actorPid)) return { kind: "guarded" }
-    const candidates = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid)
-    if (candidates.length === 0) return { kind: "proceed" }
-    const res = applyGuardCandidate(state, targetPid, candidates[0]!)
+    const { res } = applyFirstGuard(state, targetPid, "effect", plannedLoss, actorPid !== targetPid)
     return res.kind === "none" ? { kind: "proceed" } : res
+}
+
+export type AttackLifeGuardResult = {
+    kind: "guarded" | "usedMagic" | "proceed" | "asked"
+    usedExcludeRecordIds: number[]
+}
+
+function askAttackGuard(
+    state: GameState,
+    attackerPid: PlayerId,
+    defenderPid: PlayerId,
+    attacker: CardInstance,
+    candidates: GuardCandidate[],
+    usedExcludeRecordIds: readonly number[],
+): void {
+    const guard = buildOptions(state, defenderPid, candidates)
+    requestChoice(
+        state,
+        attackerPid,
+        `${guardNames(candidates)}：${getCard(attacker.cardId).name}のアタックによるライフの減少を防ぎますか？`,
+        [],
+        false,
+        {
+            type: "applyAttackLifeDamageGuardInternal",
+            attackerPid,
+            attackerInstanceId: attacker.instanceId,
+            ...(usedExcludeRecordIds.length > 0 ? { usedExcludeRecordIds: [...usedExcludeRecordIds] } : {}),
+        },
+        candidates.map((c) => ("source" in c ? c.source : null)).find((s) => s !== null) ?? null,
+        "option",
+        guard.options,
+        defenderPid,
+        undefined,
+        guard.extra,
+    )
 }
 
 // 相手のアタックで defenderPid のライフが減る直前に呼ぶ（battleResolve.ts）。
@@ -497,49 +607,50 @@ export function attackLifeDamageGuardDecision(
     defenderPid: PlayerId,
     attacker: CardInstance,
     plannedLoss: number,
-): "guarded" | "usedMagic" | "proceed" | "asked" {
-    if (attackerPid !== defenderPid && tryLifeLossRevealGuard(state, defenderPid, attackerPid)) return "guarded"
-    const candidates = usableGuards(state, defenderPid, "attack", plannedLoss, true)
-    if (candidates.length === 0) return "proceed"
-    if (!state.interactiveTargets) {
-        const res = applyGuardCandidate(state, defenderPid, candidates[0]!)
-        if (res.kind === "guarded") return "guarded"
-        if (res.kind === "usedMagic") return "usedMagic"
-        return "proceed"
+    usedExcludeRecordIds: readonly number[] = [],
+): AttackLifeGuardResult {
+    if (attackerPid !== defenderPid && tryLifeLossRevealGuard(state, defenderPid, attackerPid)) {
+        return { kind: "guarded", usedExcludeRecordIds: [...usedExcludeRecordIds] }
     }
-    const guard = buildOptions(state, defenderPid, candidates)
-    requestChoice(
-        state,
-        attackerPid,
-        `${guardNames(candidates)}：${getCard(attacker.cardId).name}のアタックによるライフの減少を防ぎますか？`,
-        [],
-        false,
-        { type: "applyAttackLifeDamageGuardInternal", attackerPid, attackerInstanceId: attacker.instanceId },
-        candidates.map((c) => ("source" in c ? c.source : null)).find((s) => s !== null) ?? null,
-        "option",
-        guard.options,
-        defenderPid,
-        undefined,
-        guard.extra,
-    )
-    return "asked"
+    const candidates = usableGuards(state, defenderPid, "attack", plannedLoss, true, usedExcludeRecordIds)
+    if (candidates.length === 0) return { kind: "proceed", usedExcludeRecordIds: [...usedExcludeRecordIds] }
+    if (!state.interactiveTargets) {
+        const first = applyFirstGuard(state, defenderPid, "attack", plannedLoss, true, usedExcludeRecordIds)
+        if (first.res.kind === "guarded") return { kind: "guarded", usedExcludeRecordIds: first.usedExcludeRecordIds }
+        if (first.res.kind === "usedMagic") return { kind: "usedMagic", usedExcludeRecordIds: first.usedExcludeRecordIds }
+        return { kind: "proceed", usedExcludeRecordIds: first.usedExcludeRecordIds }
+    }
+    askAttackGuard(state, attackerPid, defenderPid, attacker, candidates, usedExcludeRecordIds)
+    return { kind: "asked", usedExcludeRecordIds: [...usedExcludeRecordIds] }
 }
 
-// アタックによるライフ減少の置換ガード選択からの再開用（battleResolve.ts）
+// アタックによるライフ減少の置換ガード選択からの再開用（battleResolve.ts）。
+// 除外判定に失敗したら、使った記録を除いて残りの守り方をもう一度聞く（Q26214）
 export function resolveAttackLifeDamageGuardChoice(
     state: GameState,
+    attackerPid: PlayerId,
     defenderPid: PlayerId,
+    attacker: CardInstance,
     chosenOption: string | undefined,
     plannedLoss: number,
-): "guarded" | "usedMagic" | "proceed" {
-    if (isDeclineOption(chosenOption)) return "proceed"
-    const candidates = guardCandidates(state, defenderPid, "attack", plannedLoss, true, [])
+    usedExcludeRecordIds: readonly number[] = [],
+): AttackLifeGuardResult {
+    const used = [...usedExcludeRecordIds]
+    if (isDeclineOption(chosenOption)) return { kind: "proceed", usedExcludeRecordIds: used }
+    const candidates = guardCandidates(state, defenderPid, "attack", plannedLoss, true, [], used)
     const hit = candidates.find((c) => chosenOption === c.label)
-    if (!hit) return "proceed"
+    if (!hit) return { kind: "proceed", usedExcludeRecordIds: used }
     const res = applyGuardCandidate(state, defenderPid, hit)
-    if (res.kind === "guarded") return "guarded"
-    if (res.kind === "usedMagic") return "usedMagic"
-    return "proceed"
+    if (res.kind === "guarded") return { kind: "guarded", usedExcludeRecordIds: used }
+    if (res.kind === "usedMagic") return { kind: "usedMagic", usedExcludeRecordIds: used }
+    if (res.kind === "proceed") {
+        const usedAfter = usedAfterFailure(used, hit)
+        const remaining = usableGuards(state, defenderPid, "attack", plannedLoss, true, usedAfter)
+        if (remaining.length === 0) return { kind: "proceed", usedExcludeRecordIds: usedAfter }
+        askAttackGuard(state, attackerPid, defenderPid, attacker, remaining, usedAfter)
+        return { kind: "asked", usedExcludeRecordIds: usedAfter }
+    }
+    return { kind: "proceed", usedExcludeRecordIds: used }
 }
 
 function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay, chosenOption: string | undefined): void {

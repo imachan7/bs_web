@@ -2491,10 +2491,11 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                         add(id, `timedEffect の effectIndestructible は by: "opponent" | "any" が必須（既定値なし）`)
                     }
                     if (x.type === "lifeLossDeckExcludeGuard") {
-                        const g = x as { count?: unknown; color?: unknown; sourceCardId?: unknown }
+                        const g = x as { count?: unknown; color?: unknown; sourceCardId?: unknown; recordId?: unknown }
                         if (typeof g.count !== "number" || g.count < 1) add(id, `timedEffect の lifeLossDeckExcludeGuard は count（1以上）が必須`)
                         if (typeof g.color !== "string" || !VALID_COLORS.has(g.color)) add(id, `timedEffect の lifeLossDeckExcludeGuard は color が必須`)
                         if (g.sourceCardId !== id) add(id, `timedEffect の lifeLossDeckExcludeGuard の sourceCardId はこのカード自身（${id}）が必須`)
+                        if (g.recordId !== undefined) add(id, `timedEffect の lifeLossDeckExcludeGuard の recordId は置く時点で採番するのでカードデータに書かない`)
                     }
                     if (x.type === "level" && x.nexus === true && (x.up !== undefined || x.upCounter !== undefined)) {
                         add(id, `timedEffect の level（nexus:true）では up／upCounter は使えない`)

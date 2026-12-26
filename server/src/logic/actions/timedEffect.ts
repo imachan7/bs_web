@@ -2,7 +2,7 @@
 import { targetableSpirits } from "../targeting"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
-import { currentLevel, getCard, log, suspend } from "../GameState"
+import { currentLevel, getCard, log, nextInstanceSeq, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
 import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -1542,7 +1542,7 @@ function placeLifeLossDeckExcludeGuard(ctx: Parameters<ActionHandler<"timedEffec
         log(state, `${sourceName}：この期間・陣営の指定は未対応のため発揮しなかった。`)
         return
     }
-    const bound = { ...content, sourceCardId: sourceCardId ?? content.sourceCardId }
+    const bound = { ...content, sourceCardId: sourceCardId ?? content.sourceCardId, recordId: nextInstanceSeq() }
     recordFrom(ctx, { content: [bound], target: { kind: "player", pid: owner }, until: "turn", ownerPid: owner })
     log(state, `${sourceName}：このターンの間、相手によって${state.players[owner].name}のライフが減るとき、デッキ上${content.count}枚をゲームから除外して判定できる。`)
 }

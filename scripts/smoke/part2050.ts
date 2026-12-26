@@ -63,6 +63,33 @@ function useShield(s: GameState): void {
     )
 }
 
+// グロリアスシールドを2枚使い、記録を2つ置く
+function useShieldTwice(s: GameState): void {
+    s.players.p2.hand = [SHIELD, SHIELD]
+    const atk = put(s, "p1", VANILLA, 1)
+    assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック宣言")
+    if (s.priorityPlayer === "p1") assert(act(s, "p1", { type: "pass" }) === null, "アタック側パス")
+    assert(act(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "1枚目を使う")
+    for (let i = 0; i < 6 && s.players.p2.hand.includes(SHIELD); i++) {
+        if (s.priorityPlayer === "p2") {
+            const r = act(s, "p2", { type: "castMagic", handIndex: s.players.p2.hand.indexOf(SHIELD), timing: "flash" })
+            if (r === null) break
+        }
+        const who = s.priorityPlayer ?? "p1"
+        if (act(s, who, { type: "pass" }) !== null) break
+    }
+    const records = s.timedEffects.filter((r) => r.content.some((c) => c.type === "lifeLossDeckExcludeGuard"))
+    assert(records.length === 2, `記録が2つある（前提確認）: ${records.length}`)
+}
+
+// 除外判定の後に残る「フィールドに置くか」の確認をすべて断る
+function declinePlaceAsks(s: GameState): void {
+    for (let i = 0; i < 4 && s.pendingChoice?.options?.includes("置く") === true; i++) {
+        assert(handleAction(s, "p2", { type: "resolveChoice" }) === null, "フィールドには置かない")
+    }
+    assert(s.pendingChoice === null, "置く確認が残っていない")
+}
+
 console.log("=== 1. X03-1：相手の効果で手札から1コスト支払って召喚し、ライフが減らない（対話あり） ===")
 {
     const s = game("x03-hand", true)
@@ -301,25 +328,10 @@ console.log("=== 10. 056-2：トラッシュにあるこのカードは一切の
 }
 
 
-console.log("=== 11. 056-3：記録が複数あっても1回の減少で除外は1回だけ（質問2の読み） ===")
+console.log("=== 11. 056-3：記録が2つあっても、成功したら同じ減少で2つ目を聞かない ===")
 {
     const s = game("shield-two-records", true)
-    s.players.p2.hand = [SHIELD, SHIELD]
-    const atk = put(s, "p1", VANILLA, 1)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック宣言")
-    if (s.priorityPlayer === "p1") assert(act(s, "p1", { type: "pass" }) === null, "アタック側パス")
-    assert(act(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "1枚目を使う")
-    // フラッシュの優先権が戻ってくるまでパスを回し、2枚目も使う
-    for (let i = 0; i < 6 && s.players.p2.hand.includes(SHIELD); i++) {
-        if (s.priorityPlayer === "p2") {
-            const r = act(s, "p2", { type: "castMagic", handIndex: s.players.p2.hand.indexOf(SHIELD), timing: "flash" })
-            if (r === null) break
-        }
-        const who = s.priorityPlayer ?? "p1"
-        if (act(s, who, { type: "pass" }) !== null) break
-    }
-    const records = s.timedEffects.filter((r) => r.content.some((c) => c.type === "lifeLossDeckExcludeGuard"))
-    assert(records.length === 2, `記録が2つある（前提確認）: ${records.length}`)
+    useShieldTwice(s)
     s.players.p2.deck = [...Array.from({ length: 12 }, () => YELLOW), ...Array.from({ length: 10 }, () => VANILLA)]
     const src = put(s, "p1", VANILLA, 1)
     resolveAction(s, "p1", src, { type: "lifeCrush", dest: "reserve", count: 1 })
@@ -328,7 +340,7 @@ console.log("=== 11. 056-3：記録が複数あっても1回の減少で除外�
     assert(handleAction(s, "p2", { type: "resolveChoice", option: SHIELD_LABEL }) === null, "除外を選ぶ")
     assert(s.players.p2.life === 5 && s.players.p2.excludedCards.length === 6, "除外は6枚1回だけ")
     assert(handleAction(s, "p2", { type: "resolveChoice" }) === null, "フィールドには置かない")
-    assert(s.pendingChoice === null, "同じ減少で2つ目の記録を聞き直さない")
+    assert(s.pendingChoice === null, "成功したので同じ減少で2つ目の記録を聞かない")
 }
 
 console.log("=== 12. 既存の守り方の選択肢が減っていない（BS44-048・BS38-073） ===")
@@ -354,6 +366,72 @@ console.log("=== 12. 既存の守り方の選択肢が減っていない（BS44-
     s2.players.p2.hand = ["BS38-073"]
     resolveAction(s2, "p1", src2, { type: "lifeCrush", dest: "reserve", count: 2 })
     assert(s2.players.p2.life === 4 && s2.players.p2.trashCards.includes("BS38-073"), "BS38-073の破棄で1しか減らない")
+}
+
+console.log("=== 13. 056-3：除外に失敗しても残りの守り方を使える（Q26214） ===")
+{
+    // 13a: 記録2つ。1枚目が失敗したら2枚目を使うか聞き、成功すればライフは減らない
+    const s = game("shield-fail-then-second", true)
+    useShieldTwice(s)
+    s.players.p2.deck = [VANILLA, ...Array.from({ length: 11 }, () => YELLOW), ...Array.from({ length: 10 }, () => VANILLA)]
+    const src = put(s, "p1", VANILLA, 1)
+    resolveAction(s, "p1", src, { type: "lifeCrush", dest: "reserve", count: 1 })
+    assert(s.pendingChoice?.options?.includes(SHIELD_LABEL) === true, "1枚目の除外判定を聞く（前提確認）")
+    assert(handleAction(s, "p2", { type: "resolveChoice", option: SHIELD_LABEL }) === null, "1枚目の除外を選ぶ")
+    assert(s.players.p2.excludedCards.length === 6 && s.players.p2.life === 5, "1枚目は失敗したが、まだライフは減っていない")
+    assert(s.pendingChoice?.options?.includes(SHIELD_LABEL) === true, "失敗後、2枚目の除外判定を聞く")
+    assert(handleAction(s, "p2", { type: "resolveChoice", option: SHIELD_LABEL }) === null, "2枚目の除外を選ぶ")
+    assert(s.players.p2.life === 5 && s.players.p2.excludedCards.length === 12, "2枚目が成功してライフは減らない")
+    declinePlaceAsks(s)
+
+    // 13b: 失敗のあと、手札から召喚して守る（SD46-X03）
+    const s2 = game("shield-fail-then-summon", true)
+    useShield(s2)
+    s2.players.p2.hand = [X03]
+    s2.players.p2.deck = [VANILLA, ...Array.from({ length: 5 }, () => YELLOW), ...Array.from({ length: 10 }, () => VANILLA)]
+    const src2 = put(s2, "p1", VANILLA, 1)
+    resolveAction(s2, "p1", src2, { type: "lifeCrush", dest: "reserve", count: 1 })
+    assert(s2.pendingChoice?.options?.includes(SHIELD_LABEL) === true && s2.pendingChoice.options?.includes(X03_HAND_LABEL) === true, "除外と召喚の両方が候補（前提確認）")
+    assert(handleAction(s2, "p2", { type: "resolveChoice", option: SHIELD_LABEL }) === null, "除外を選ぶ")
+    assert(s2.players.p2.excludedCards.length === 6 && s2.players.p2.life === 5, "除外は失敗したが、まだライフは減っていない")
+    assert(s2.pendingChoice?.options?.includes(X03_HAND_LABEL) === true, "失敗後、手札からの召喚を聞く")
+    assert(!(s2.pendingChoice?.options?.includes(SHIELD_LABEL) ?? false), "同じ記録の除外は聞き直さない")
+    assert(handleAction(s2, "p2", { type: "resolveChoice", option: X03_HAND_LABEL }) === null, "召喚を選ぶ")
+    assert(handleAction(s2, "p2", { type: "resolveChoice", option: "コア1個（Lv1）" }) === null, "置くコア1個を選ぶ")
+    assert(s2.players.p2.life === 5 && s2.players.p2.field.spirits.some((i) => i.cardId === X03), "召喚してライフの減少を防いだ")
+    declinePlaceAsks(s2)
+
+    // 13c: 同じ1枚だけでは聞き直さない（残りの守り方が無ければライフが減る）
+    const s3 = game("shield-fail-no-retry", true)
+    useShield(s3)
+    s3.players.p2.deck = [VANILLA, ...Array.from({ length: 5 }, () => YELLOW), ...Array.from({ length: 10 }, () => VANILLA)]
+    const src3 = put(s3, "p1", VANILLA, 1)
+    resolveAction(s3, "p1", src3, { type: "lifeCrush", dest: "reserve", count: 1 })
+    assert(handleAction(s3, "p2", { type: "resolveChoice", option: SHIELD_LABEL }) === null, "除外を選ぶ")
+    assert(s3.players.p2.life === 4 && s3.players.p2.excludedCards.length === 6, "失敗してライフが減る")
+    assert(!(s3.pendingChoice?.options?.includes(SHIELD_LABEL) ?? false), "同じ1枚では除外を聞き直さない")
+    declinePlaceAsks(s3)
+
+    // 13d: アタックによる減少でも、失敗後に2枚目を聞く
+    const s4 = game("shield-fail-then-second-attack", true)
+    useShieldTwice(s4)
+    s4.players.p2.deck = [VANILLA, ...Array.from({ length: 11 }, () => YELLOW), ...Array.from({ length: 10 }, () => VANILLA)]
+    assert(takeLifeAndResolve(s4, "p2") === null, "ライフで受ける")
+    assert(s4.pendingChoice?.options?.includes(SHIELD_LABEL) === true, "アタックでも1枚目の除外判定を聞く（前提確認）")
+    assert(handleAction(s4, "p2", { type: "resolveChoice", option: SHIELD_LABEL }) === null, "1枚目の除外を選ぶ")
+    assert(s4.players.p2.excludedCards.length === 6 && s4.players.p2.life === 5, "1枚目は失敗したが、まだライフは減っていない")
+    assert(s4.pendingChoice?.options?.includes(SHIELD_LABEL) === true, "失敗後、2枚目の除外判定を聞く")
+    assert(handleAction(s4, "p2", { type: "resolveChoice", option: SHIELD_LABEL }) === null, "2枚目の除外を選ぶ")
+    assert(s4.players.p2.life === 5 && s4.players.p2.excludedCards.length === 12, "2枚目が成功してライフは減らない")
+    declinePlaceAsks(s4)
+
+    // 13e: 非対話でも、1枚目の失敗後に2枚目を自動で使う
+    const s5 = game("shield-fail-then-second-auto")
+    useShieldTwice(s5)
+    s5.players.p2.deck = [VANILLA, ...Array.from({ length: 11 }, () => YELLOW), ...Array.from({ length: 10 }, () => VANILLA)]
+    const src5 = put(s5, "p1", VANILLA, 1)
+    resolveAction(s5, "p1", src5, { type: "lifeCrush", dest: "reserve", count: 1 })
+    assert(s5.players.p2.life === 5 && s5.players.p2.excludedCards.length === 12, "非対話でも失敗後に2枚目を使ってライフは減らない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2050）")
