@@ -33,7 +33,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
 import { isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../../shared/rules/effectPay"
-import { activateBurstCard, burstCardIgnoresEffects } from "../keywords/burst"
+import { activateBurstCard, burstCardIgnoresEffects, tryBurstReturnOnSelfDiscard } from "../keywords/burst"
 import { attachBrave } from "../brave"
 import { recordMoved } from "../record"
 import { countedAmount } from "../counted"
@@ -270,10 +270,16 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             state.players[action.srcPid].trashCards.push(cardId)
             record?.trashedCardIds.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を破棄した。`)
+            // オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053）だけ、手札に戻せる確認を出す
+            if (action.openedBurstDiscard && action.srcPid === owner) tryBurstReturnOnSelfDiscard(state, owner, cardId)
             return
         case "deckBottom":
             state.players[action.srcPid].deck.push(cardId)
             log(state, `${sourceName}：${card.name}をデッキの下に戻した。`)
+            return
+        case "excluded":
+            state.players[action.srcPid].excludedCards.push(cardId)
+            log(state, `${sourceName}：${card.name}をゲームから除外した。`)
             return
         case "activateBurst":
             if (!activateBurstCard(state, owner, cardId, "revealed", action.ignoreBurstCondition === true)) {
@@ -597,14 +603,19 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         }
         rest = chosenOption === "デッキの上" ? "deckTop" : "deckBottom"
     }
-    if (rest === "trash" || rest === "hand") {
+    if (rest === "trash" || rest === "hand" || rest === "excluded") {
         const zone = state.revealedCards
         const ids = zone ? zone.cardIds : []
         if (ids.length > 0) {
-            if (rest === "trash") {
+            if (rest === "excluded") {
+                destPlayer.excludedCards.push(...ids)
+                log(state, `${destPlayer.name}は残り${ids.length}枚をゲームから除外した。`)
+            } else if (rest === "trash") {
                 destPlayer.trashCards.push(...ids)
                 action.keywordResolvedRecord?.trashedCardIds.push(...ids)
                 log(state, `${destPlayer.name}は残り${ids.length}枚をトラッシュに置いた。`)
+                // オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053）だけ、手札に戻せる確認を出す
+                if (action.openedBurstDiscard && action.destPid === owner) for (const id of ids) tryBurstReturnOnSelfDiscard(state, owner, id)
             } else if (handGainDenial(state, { pid: action.destPid, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
                 destPlayer.trashCards.push(...ids)
                 action.keywordResolvedRecord?.trashedCardIds.push(...ids)

@@ -243,6 +243,14 @@ export function matchesBurstDestroyed(cond: BurstDestroyedCond, members: BurstDe
 // バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
 // 起導など条件無視発動時は members が undefined で偽になる。降りる範囲は withBurstActivatedVia と同じ
 export function withBurstDestroyed(a: EffectAction, members: BurstDestroyedMember[] | undefined): EffectAction {
+    // 「消滅/破壊された自分のスピリットすべてのコストを合計し、それと同じ枚数」（BS47-RV006）。
+    // 合計は members のうちスピリットだけ（アルティメットは数えない。場に残したブレイヴは除く）から作る。
+    // 条件無視発動では members が無く0
+    if ("countCounter" in a && a.countCounter === "burstEventCostTotal") {
+        const { countCounter: _c, ...rest } = a
+        const unit = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: unit * (members ?? []).filter((m) => m.type === "spirit").reduce((sum, m) => sum + m.cost, 0) } as EffectAction
+    }
     if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstDestroyed(x, members)) }
     if (a.type === "if") {
         const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
@@ -255,6 +263,7 @@ export function withBurstDestroyed(a: EffectAction, members: BurstDestroyedMembe
         return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstDestroyed(a.then, members), ...(a.else ? { else: withBurstDestroyed(a.else, members) } : {}) }
     }
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstDestroyed(x, members)) })) }
+    if (a.type === "pay") return { ...a, then: withBurstDestroyed(a.then, members) }
     return a
 }
 

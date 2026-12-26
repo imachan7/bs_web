@@ -243,6 +243,14 @@ export function isBurstSetDiscardImmune(board: Board, pid: PlayerId, cardId: str
     return true
 }
 
+// セットしているこのカードを自分で破棄するとき、オープンして手札に戻せるか（kind:"burstReturnToHandOnSelfDiscard"）
+export function hasBurstReturnToHandOnSelfDiscard(cardId: string): boolean {
+    const found = card(cardId).effects.find((e) => e.kind === "burstReturnToHandOnSelfDiscard")
+    if (!found) return false
+    noteCoverage(found, "burstReturnToHandOnSelfDiscard")
+    return true
+}
+
 export function isTrashReturnAtStep(cardId: string, step: "end" | "attack" = "end"): boolean {
     return card(cardId).effects.some((e) => e.kind === "trashReturnAtStep" && e.step === step)
 }
