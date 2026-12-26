@@ -86,6 +86,24 @@ function markedApplies(state: GameState, attackerPid: PlayerId, c: Candidate): b
 // （どれか1つしか使えないが、候補どうしの選択は聞かない。現行の2枚は同じ段階表）。
 // ライフを動かさない置換は減少量0として扱うので、ライフを減らす置換が同居すればそちらが優先する
 // immediate=true は非対話でその場で解決済み（呼び出し側が settle を続ける）、false は確認待ちで再開スタックに積んだ
+// 確認文とボタンの文字は組で作る（別々に条件を並べるとずれる。#2185）
+function lifeDamageReplaceConfirmText(
+    source: CardInstance,
+    effect: Candidate["effect"],
+): { prompt: string; accept: string } {
+    const name = getCard(source.cardId).name
+    if (!effect.noLifeReduction) {
+        return { prompt: `${name}：ライフを減らす代わりに、相手のライフのコアをリザーブに置きますか？`, accept: "置く" }
+    }
+    if (effect.action.type === "draw") {
+        return {
+            prompt: `${name}：ライフを減らす代わりに、デッキから${typeof effect.action.count === "number" ? effect.action.count : 1}枚ドローしますか？`,
+            accept: "ドローする",
+        }
+    }
+    return { prompt: `${name}：ライフを減らす代わりに、この効果を発揮しますか？`, accept: "発動する" }
+}
+
 export function startLifeDamageReplace(
     state: GameState,
     attackerPid: PlayerId,
@@ -115,16 +133,7 @@ export function startLifeDamageReplace(
         settle: { lifeBefore: state.players[opponentOf(attackerPid)].life, ...(effect.noLifeReduction ? { noLifeReduction: true as const } : {}) },
     }
     if (state.interactiveTargets) {
-        const prompt = effect.noLifeReduction
-            ? effect.action.type === "draw"
-                ? `${getCard(source.cardId).name}：ライフを減らす代わりに、デッキから${typeof effect.action.count === "number" ? effect.action.count : 1}枚ドローしますか？`
-                : `${getCard(source.cardId).name}：ライフを減らす代わりに、この効果を発揮しますか？`
-            : `${getCard(source.cardId).name}：ライフを減らす代わりに、相手のライフのコアをリザーブに置きますか？`
-        const accept = effect.noLifeReduction
-            ? effect.action.type === "draw"
-                ? "ドローする"
-                : "発動する"
-            : "置く"
+        const { prompt, accept } = lifeDamageReplaceConfirmText(source, effect)
         requestActivationConfirm(state, attackerPid, prompt, withLifeTriggersByCaller(effect.action), source, undefined, undefined, accept)
         // 確認の答え（実行したか）を締めが読めるよう、確認そのものに印を付ける（choice.ts が settle.executed へ載せる）
         if (effect.noLifeReduction && state.pendingChoice?.confirm === true && state.pendingChoice.selfInstanceId === source.instanceId) {

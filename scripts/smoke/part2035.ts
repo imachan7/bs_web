@@ -14,6 +14,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { attachBrave } from "../../server/src/logic/brave"
+import { requestActivationConfirm } from "../../server/src/logic/targeting"
 import { effectiveCost } from "../../shared/cost"
 import { instanceSymbolMarks } from "../../shared/rules"
 import { activatableAbilities } from "../../shared/rules/activation"
@@ -855,6 +856,20 @@ function passFlash(state: GameState): void {
     assert(state.players.p1.hand.length === handBefore + 4, "SD44-X02-e3 ブロック時【連鎖：神】ドロー")
     passFlash(state)
     assert(state.battle === null, "SD44-X02-e3 ブロックバトル完了")
+}
+
+// #2185：確認文とボタンの動詞がずれたら、テスト実行時（BS_DEBUG_CHECKS=1）に落とす
+if (process.env.BS_DEBUG_CHECKS === "1") {
+    const s = createGame("t2035-confirm-verb", { p1: "P1", p2: "P2" }, { p1: "red", p2: "white" })
+    let threw = false
+    try {
+        requestActivationConfirm(s, "p1", "テスト：創界神ネクサスにコアを置きますか？", { type: "noop" }, null)
+    } catch {
+        threw = true
+    }
+    assert(threw, "「置きますか？」に「発動する」ボタンは検査で落ちる")
+    requestActivationConfirm(s, "p1", "テスト：創界神ネクサスにコアを置きますか？", { type: "noop" }, null, undefined, undefined, "置く")
+    assert(s.pendingChoice?.options?.[0] === "置く", "「置きますか？」に「置く」ボタンは通る")
 }
 
 console.log("✅ part2035（SD43・SD44 残り12枚）すべて通過")

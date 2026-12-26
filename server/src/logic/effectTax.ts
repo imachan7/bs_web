@@ -90,18 +90,18 @@ function bindTaxedCost(cost: EffectAction, printedCost: number, taxSource?: { co
 }
 
 // 確認文の「〜しなければ」「〜しますか」にあたる語句。cost の書き方ごとに足す（知らない形は汎用の言い方）
-function describeTaxCost(cost: EffectAction, printed: number): { phrase: string; verb: string } {
+function describeTaxCost(cost: EffectAction, printed: number): { phrase: string; verb: { prompt: string; accept: string } } {
     if (cost.type === "moveCards" && cost.from === "hand" && cost.dest === "trash" && typeof cost.count === "number") {
         const min = cost.pick?.atLeastTaxedCost ? `コスト${printed}以上の` : ""
-        return { phrase: `手札の${min}カード${cost.count}枚を破棄し`, verb: "破棄し" }
+        return { phrase: `手札の${min}カード${cost.count}枚を破棄し`, verb: { prompt: "破棄し", accept: "破棄する" } }
     }
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "reserve" && cost.to === "trash" && typeof cost.count === "number") {
-        return { phrase: `リザーブのコア${cost.count}個をトラッシュに置か`, verb: "置き" }
+        return { phrase: `リザーブのコア${cost.count}個をトラッシュに置か`, verb: { prompt: "置き", accept: "置く" } }
     }
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "spirit" && cost.to === "void" && typeof cost.count === "number") {
-        return { phrase: `自分のスピリットのコア${cost.count}個をボイドに置か`, verb: "置き" }
+        return { phrase: `自分のスピリットのコア${cost.count}個をボイドに置か`, verb: { prompt: "置き", accept: "置く" } }
     }
-    return { phrase: "コストを支払わ", verb: "支払い" }
+    return { phrase: "コストを支払わ", verb: { prompt: "支払い", accept: "支払う" } }
 }
 
 // blocksUse なマジック使用税（BS35-X02-1・BS42-077-2）：払えなければマジックカード自体を使用できない

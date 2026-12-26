@@ -618,7 +618,7 @@ export function answerCoreLevel(state: GameState, pid: PlayerId): boolean {
 // ボタンの動詞はプロンプトに合わせて変わる（「オープンする」「戻す」等。#2185）ので、confirm の単一選択肢で答える
 export function answerPayConfirm(state: GameState, pid: PlayerId): void {
     const pc = state.pendingChoice
-    if (pc && pc.kind === "option" && pc.confirm === true && (pc.options ?? []).length === 1 && ["発動する", "オープンする", "破棄する", "戻す", "置く", "支払う"].includes(pc.options![0]!)) {
+    if (pc && pc.kind === "option" && pc.confirm === true && (pc.options ?? []).length === 1) {
         const err = act(state, pid, { type: "resolveChoice", option: pc.options![0]! })
         if (err) throw new Error(`払う確認への応答に失敗: ${err}`)
     }

@@ -378,7 +378,7 @@ console.log("=== F13②-4 BS28-034-1：まとめて召喚する確認を断る�
     assert(s.pendingChoice?.pid === "p2", "バースト発動の確認はバーストの持ち主に出る")
     assert(act(s, "p2", { type: "resolveChoice", option: "発動する" }) === null, "バーストを発動する")
     assert(s.pendingChoice?.pid === "p2", "オープンの確認はバーストの持ち主に出る")
-    assert(act(s, "p2", { type: "resolveChoice", option: "発動する" }) === null, "デッキをオープンする")
+    assert(act(s, "p2", { type: "resolveChoice", option: "オープンする" }) === null, "デッキをオープンする")
     assert(s.pendingChoice?.pid === "p2", "まとめて召喚する確認はバーストの持ち主に出る")
     assert((s.pendingChoice?.prompt ?? "").includes("召喚"), "確認は公開中のカードの召喚")
     assert(act(s, "p2", { type: "resolveChoice" }) === null, "まとめて召喚を断る（選ばない）")
