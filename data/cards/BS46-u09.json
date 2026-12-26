@@ -649,7 +649,7 @@
                   ],
                   "to": "reserve",
                   "count": 1,
-                  "target": "one"
+                  "target": "spread"
                 }
               ]
             },
@@ -689,7 +689,7 @@
                   ],
                   "to": "reserve",
                   "count": 1,
-                  "target": "one"
+                  "target": "spread"
                 }
               ]
             },
