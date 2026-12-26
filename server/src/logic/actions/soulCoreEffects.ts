@@ -10,6 +10,7 @@ import { findBattler, findNexus, getCard, log } from "../GameState"
 import { recordTargets } from "../record"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { fieldCandidates, matchesTarget } from "../../../../shared/rules"
+import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
@@ -98,6 +99,22 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     }
     const fromInst =
         soul!.zone === "instance" ? (findBattler(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
+    if (
+        fromInst !== undefined &&
+        findBattler(player, fromInst.instanceId) !== undefined &&
+        coreRemovalAllowed(state, {
+            ownerPid: owner,
+            target: fromInst,
+            amount: 1,
+            cause: "effect",
+            actorPid: owner,
+            sourceType: ctx.srcType,
+            soulMode: "soulOnly",
+        }) < 1
+    ) {
+        log(state, `${sourceName}：コアを取り除けないため、[ソウルコア]を移せなかった。`)
+        return
+    }
     const afterLeave = (): void => {
         // ライフから移したときはライフ減少として扱う（Q6216：ライフ減少の誘発・バースト可）
         if (fromLife) {

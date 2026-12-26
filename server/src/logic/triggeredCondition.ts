@@ -34,6 +34,7 @@ import { ownCardsOnlyColor } from "../../../shared/rules/symbols"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { countSymbols, countTrashColorSymbols, ownFieldOnlySymbolColor, ownTrashOnlySymbolColor } from "../../../shared/rules/symbols"
 import { findSpiritAny } from "./EffectModules"
+import { isOwnOracleTarget } from "./grandwalker/oracle"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 
 // 出来事の事実。渡されない経路では undefined＝その事実は無い、として判定する。
@@ -91,6 +92,8 @@ export function triggeredConditionMet(
         return referencedNexuses(state.players[owner]).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
     } else if ("grandwalkers" in cond) {
         return matchingGrandwalkers(state, owner, cond.grandwalkers).length > 0
+    } else if ("selfNotOwnOracleTarget" in cond) {
+        return !isOwnOracleTarget(state, owner, selfInstance)
     } else if ("targetSameLevelAsSelf" in cond) {
         // 剣竜ステゴラーサウルス：ブロックしてきたスピリット（targetInstanceId）のLvが
         // selfのLvと同じときのみ発火（未指定/不在なら発火しない）

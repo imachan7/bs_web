@@ -351,6 +351,12 @@ export function hasGlobalConstraint(
     return false
 }
 
+// globalConstraint "noCoresToGrandwalker"（G47-12・BS47-055）：お互い、創界神ネクサスにコアを置けない状態か。
+// 回復状態・メインステップ・Lv等の条件はすべてエントリ直下の condition/phase/turn/levels で判定する
+export function grandwalkerCorePlacementBlocked(board: Board): boolean {
+    return hasGlobalConstraint(board, "noCoresToGrandwalker", (effect, sourcePid) => globalConstraintWindowOpen(board, effect, sourcePid))
+}
+
 // globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 // 破棄アクション（discardBurstOf）だけでなく、自分で上書きセットする経路も同じ判定で止める（Q17994）
 export function ownBurstDiscardBlocked(board: Board, pid: PlayerId): boolean {
