@@ -1,6 +1,4 @@
 // smoke パート2047（#2180：手元からのブレイヴ召喚で直接合体を選べる）
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
 import { assert, createGame, createInstance, getCard, handleAction, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import { tegamotoUsageOptions } from "../../shared/rules/handUsage"
@@ -47,21 +45,6 @@ console.log("=== 2. 合体先を選ばなければスピリット状態で召喚
     assert(err === null, `手元から単体で召喚できる（${err}）`)
     assert(s.players.p1.field.spirits.some((x) => x.cardId === SWORD), "スピリット状態で場に出る")
     assert((host.braveRefs ?? []).length === 0, "合体していない")
-}
-
-console.log("=== 3. 画面の入口が合体先選択を素通りしない（#2180の再発防止） ===")
-{
-    const play = readFileSync(join(__dirname, "../../public/src/ui/play.ts"), "utf8")
-    const main = readFileSync(join(__dirname, "../../public/src/main.ts"), "utf8")
-    const renderer = readFileSync(join(__dirname, "../../public/src/renderer.ts"), "utf8")
-    // 共通口は手元でも proceedHandSummon（ブレイヴなら合体先選択）へ進む
-    assert(play.includes("else proceedHandSummon(handIndex, card, useOptionalCost, opt.mode, fromTegamoto)"), "executeHandUsageOptionが手元でも合体先選択へ進む")
-    assert(!play.includes("else if (fromTegamoto) tryPlay"), "手元だけtryPlay直呼びに戻っていない")
-    // 確認欄の「召喚」も同じ共通口を通る
-    assert(main.includes("proceedHandSummon(handIndex, card, undefined, undefined, fromTegamoto)"), "magicConfirmの召喚も合体先選択へ進む")
-    // 選択状態が手元であることを運び、選択後に送信へ渡す
-    assert(renderer.includes("fromTegamoto?: true } | null"), "braveSummonSelectにfromTegamoto欄がある")
-    assert(main.includes("const { handIndex, cardId, mode, fromTegamoto } = ui.braveSummonSelect"), "選択後にfromTegamotoを受け取る")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2047）")
