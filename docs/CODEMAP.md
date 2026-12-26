@@ -1537,13 +1537,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BudgetPick`（型）
 - `pickWithinBudget`（fn）：選び終えたら選んだ id、選択待ちで止めたら null を返す
 
+## server/src/logic/actions/burstSummon.ts
+
+- `summonBurstCardFreeHandler`（fn）：バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
+- `setBurstFromHandHandler`（const）：バースト専用：自分の手札／手元にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。
+
 ## server/src/logic/actions/combinedAttackRepeat.ts
 
 - `wrapWithRepeat`（fn）：host の目印が有効なとき、ブレイヴの『合体アタック時』効果を「解決→もう1度の確認」の列に包む。
-
-## server/src/logic/actions/control.ts
-
-- `summonBurstCardFreeHandler`（fn）：バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
 
 ## server/src/logic/actions/cores.ts
 

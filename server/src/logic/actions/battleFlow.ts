@@ -17,7 +17,7 @@ import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGua
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import { summonBurstCardFreeHandler } from "./control"
+import { summonBurstCardFreeHandler } from "./burstSummon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores, sourceKeepOf } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
