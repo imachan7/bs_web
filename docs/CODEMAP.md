@@ -3421,6 +3421,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でデッキからトラッシュに置かれたカードのうち、
 - `stepOfferTrashToHand`（fn）
 
+## server/src/logic/zones/putToTrash.ts
+
+- `PutToTrashFrom`（型）
+- `notifyCardsPutToTrashByEffect`（fn）：entries のカードがトラッシュに置かれた直後に呼ぶ。同じ効果で2枚同時に置かれたら2回発揮する
+- `onSelfPutToTrashByEffectInternalHandler`（const）
+
 ## server/src/logic/zones/trash.ts
 
 - `TrashTakeBy`（型）：{ effectOf }＝誰の効果で動かすか（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジックを場に残す）

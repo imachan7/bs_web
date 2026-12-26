@@ -833,6 +833,18 @@ export type EffectDefTrigger =
           action: EffectAction
       }
     | {
+          // F47-28（BSC32-002-2）：このカードが効果によって from の領域からトラッシュに置かれたとき、
+          // 派生の束で action を解決する（相手の効果でも発揮。Q12216）。「〜を破棄することで」のコスト破棄も
+          // 効果によるものとして発揮し、マジック使用後のトラッシュ行き等の効果でない移動では発揮しない
+          // （#2156 回答）。通知は logic/zones/putToTrash.ts の notifyCardsPutToTrashByEffect 1か所。
+          // 出所の限定は省略すると意味が変わるので from は必須。任意（「〜できる」）は action 側で表す
+          id: string
+          kind: "onSelfPutToTrashByEffect"
+          levels: null // トラッシュに置かれたカードにレベルは無いので常にnull
+          from: ("deck" | "revealed" | "hand" | "tegamoto")[]
+          action: EffectAction
+      }
+    | {
           id: string
           kind: "stackFromHandOnOwnKourin" // F44-4（BS44-011）：自分のスピリット/アルティメットが《煌臨》したとき、手札にあるこのカードをその煌臨元カードとして追加できる
           levels: null

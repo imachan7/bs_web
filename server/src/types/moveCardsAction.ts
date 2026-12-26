@@ -27,6 +27,7 @@ export type MoveCardsCommon = {
     lastMovedOnly?: true
     fromEvent?: true
     done?: Runtime<string[]>
+    doneFrom?: Runtime<("hand" | "trash" | "revealed" | "deck" | "fieldMagic" | "tegamoto")[]> // 内部用。done と同じ並びの出所（alsoFrom で手札/手元が混ざる破棄の通知分け。#2196）
     asked?: Runtime<true>
     alsoFromCandidateKeys?: Runtime<string[]> // 内部用。alsoFrom に手元を含む召喚の統一候補一覧（置き場名つき）の選択再開用（zone:index:cardId）
     keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）

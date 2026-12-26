@@ -10,6 +10,7 @@ import { currentLevel, getCard, log, noteMissedPayAsk } from "./GameState"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { exhaustSpirit } from "./state/exhaust"
 import { requestCardChoice, requestChoice } from "./targeting"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 
 // targetNegateByHandDiscard の1エントリが、この対象化に効くか（払えるかは見ない）。bySourceType(s) を省くと相手の全種別の効果
 function negateEntryMatches(
@@ -89,6 +90,7 @@ export function tryPayableTargetNegate(
             if (effect.oncePerTurn) markOnceUsed(state, targetOwnerPid, source, effect, "triggeredUsedTurn")
             const discarded = player.hand.splice(player.hand.length - effect.discardCount, effect.discardCount)
             player.trashCards.push(...discarded)
+            notifyCardsPutToTrashByEffect(state, targetOwnerPid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
             log(
                 state,
                 `${getCard(source.cardId).name}：${player.name}は手札${effect.discardCount}枚を破棄し、${getCard(target.cardId).name}は効果を受けなかった。`,

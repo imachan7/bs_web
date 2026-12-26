@@ -190,3 +190,4 @@ export type InternalAction =
  | { type: "offerDeckBottomToTegamoto"; pid: PlayerId; cardIds: string[]; cursor: number } // 内部専用。onDeckBottomToTegamoto（G45-16・BS45-062）：自分の青の効果でデッキの下に戻すカードを1枚ずつオープンして手元に置くか聞く
  | { type: "onHandDiscardedByOpponentEffectInternal"; cardId: string; effectId: string; optional: boolean; action: EffectAction } // 内部専用。F44-12（BS44-032）：手札から相手の効果で破棄されたカード自身の効果解決と任意確認
  | { type: "stackFromHandOnOwnKourinInternal"; cardId: string; effectId: string; targetInstanceId: string; optional: boolean } // 内部専用。F44-4（BS44-011）：自分の《煌臨》時に手札から煌臨元カードとして追加する任意確認・実行
+ | { type: "onSelfPutToTrashByEffectInternal"; cardId: string; effectId: string; action: EffectAction } // 内部専用。F47-28（BSC32-002-2）：効果によってトラッシュに置かれたカード自身の効果解決（派生の束に並ぶ）
