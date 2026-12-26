@@ -19,7 +19,8 @@ import { fireSummonSequence, resolveTensho } from "./EffectModules"
 export function spiritMillFreeSummonOrConfirm(state: GameState, ownerPid: PlayerId, trashIndex: number): void {
     const cardId = state.players[ownerPid].trashCards[trashIndex]
     if (cardId === undefined) return
-    if (!canPayFreeSummonSurcharge(state, ownerPid, getCard(cardId))) {
+    const millCard = getCard(cardId)
+    if (!canPayFreeSummonSurcharge(state, ownerPid, millCard, 0, false, false, undefined, millCard.colors)) {
         log(state, `${getCard(cardId).name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
         return
     }
@@ -81,13 +82,13 @@ export function applySpiritMillFreeSummon(
         ...(braveChoice !== undefined ? { braveChoice } : {}),
     } as const
     if (!prepaid) {
-        const owed = surchargeOwed(state, info.pid, card, false)
+        const owed = surchargeOwed(state, info.pid, card, false, true, card.colors)
         if (braveHostId === undefined && askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
-        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid), resume, { declinable: true })) return
+        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid), resume, { declinable: true, effectSourceColors: card.colors })) return
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
     if (prepaid) payVoidToll(state, info.pid, card)
-    const paid = prepaid ? { placedFromField: 0, soulMaintain: placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve" } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain)
+    const paid = prepaid ? { placedFromField: 0, soulMaintain: placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve" } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain, false, undefined, card.colors)
     if (paid === null) {
         log(state, `${card.name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
         return

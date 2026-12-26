@@ -85,7 +85,7 @@ export function burstTenshoTargets(state: GameState, ownerPid: PlayerId, card: C
         const cores = t.cores
         t.cores = 0
         try {
-            return canPayFreeSummonSurcharge(state, ownerPid, card, summonMinCores(state, ownerPid, card), true)
+            return canPayFreeSummonSurcharge(state, ownerPid, card, summonMinCores(state, ownerPid, card), true, false, undefined, card.colors)
         } finally {
             t.cores = cores
         }

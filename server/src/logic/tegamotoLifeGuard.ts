@@ -169,7 +169,7 @@ function guardCandidates(
             }
             const paid = isEffectPayPaid(effect.pay)
             if (summonDenial(state, { pid: targetPid, cardId, from: zone, cause: "effect", ...(paid ? { paid: true as const } : {}) }) !== null) continue
-            const { cost } = resolveEffectPay(state, targetPid, data, effect.pay, { fromHand: zone === "hand", effectSummon: true })
+            const { cost } = resolveEffectPay(state, targetPid, data, effect.pay, { fromHand: zone === "hand", effectSummon: true, effectSourceColors: data.colors })
             if (player.reserve + costSpendableField(state, targetPid) < summonMinCores(state, targetPid, data) + cost + summonVoidToll(state, data, targetPid)) continue
             const zoneLabel = zone === "hand" ? "手札" : "手元"
             list.push({ kind: "handSummon", zone, index: i, cardId, effect, name: data.name, label: `${zoneLabel}の${data.name}をコスト${cost}支払って召喚しライフを守る` })
@@ -285,8 +285,8 @@ function applyGuardCandidate(
         if (cardId === undefined) return { kind: "none" }
         noteCoverage(c.effect, "beforeOwnLifeDamagedFromHand")
         log(state, `${player.name}は${c.zone === "hand" ? "手札" : "手元"}の${c.name}を召喚してライフの減少を防いだ。`)
-        if (c.zone === "hand") summonFreeFromHandIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay })
-        else summonFreeFromTegamotoIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay })
+        if (c.zone === "hand") summonFreeFromHandIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay, effectSourceColors: getCard(cardId).colors })
+        else summonFreeFromTegamotoIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay, effectSourceColors: getCard(cardId).colors })
         return { kind: "guarded" }
     }
     if (c.kind === "deckExclude") {

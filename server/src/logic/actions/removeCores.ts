@@ -1474,13 +1474,14 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     const { state, owner, opp, sourceName, self, srcType } = ctx
     const player = state.players[opp]
     const excludeSoul = action.soulCore !== undefined && "exclude" in action.soulCore
-    // downTo なしの count 個は相手のライフから直接取る（BS22-X05 の聖命の置き換え）
-    const rawWanted = typeof action.downTo === "number" ? player.life - action.downTo : (action.count as number)
+    // downTo なしの count 個は相手のライフから直接取る（BS22-X05 の聖命の置き換え）。countCounter があるときは解決後の数を使う
+    const resolved = resolvedCount(ctx, action)
+    const rawWanted = typeof action.downTo === "number" ? player.life - action.downTo : (typeof resolved === "number" ? resolved : 0)
     const bonus = !action.lifeTriggersByCaller && rawWanted > 0 ? spiritEffectLifeLossBonus(state, owner, srcType) : 0
     const wanted = excludeSoul ? Math.min(rawWanted + bonus, normalLifeOf(state, opp)) : rawWanted + bonus
     const n = lifeLossAllowed(state, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
     if (wanted <= 0) {
-        log(state, `${sourceName}：${player.name}のライフ${excludeSoul ? "に[ソウルコア]以外のコアがなかった" : `はすでに${String(action.downTo)}個以下だった`}。`)
+        log(state, `${sourceName}：${player.name}のライフ${excludeSoul ? "に[ソウルコア]以外のコアがなかった" : action.downTo !== undefined ? `はすでに${String(action.downTo)}個以下だった` : "は減らなかった"}。`)
         return
     }
     if (n <= 0) {

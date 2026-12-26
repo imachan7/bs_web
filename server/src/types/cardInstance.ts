@@ -65,6 +65,8 @@ export interface CardInstance {
     summonedByEffectSourceId?: string
     // 召喚時効果を発揮しない召喚で出た。『〜で【転召】したとき』（ownTensho）は効果文で召喚時の一部なので、これも起こさない（2026-10-15）
     noOnSummon?: true
+    // この召喚では《神託》でコアを置けない（G46-4・BS46-021/024/025/076）
+    noOracle?: true
     tempBpBuff: number // ターン終了時まで有効なBP増減
     battleBpBuff?: number // このバトルの間だけ有効なBP増減（timedEffect の duration:"battle"）。clearBattle でリセットする。
     colorless?: true // 期間つきの無色化と、アタック中の colorlessGrant から作り直す写し。色とシンボルを無いものとして扱う

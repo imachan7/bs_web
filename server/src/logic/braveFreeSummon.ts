@@ -1,5 +1,6 @@
 // 概念: kind:"braveFreeSummonByCoreTrash"（BS23-X05）。手札/手元のブレイヴを、リザーブのコア1個をトラッシュに置いて無償で召喚する
 import { effectSources, currentLevel } from "../../../shared/rules"
+import { instColors } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { GameAction, GameState, PlayerId } from "../type"
@@ -38,7 +39,7 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     if (summonDenial(state, { pid, cardId, from: "hand", cause: "effect", braveTargetInstanceId: action.braveTargetInstanceId }) !== null) return undefined
     const maintain = action.braveTargetInstanceId !== undefined ? 0 : summonMinCores(state, pid, card)
     player.reserve -= 1
-    const affordable = player.reserve >= maintain && canPayFreeSummonSurcharge(state, pid, card, maintain, false)
+    const affordable = player.reserve >= maintain && canPayFreeSummonSurcharge(state, pid, card, maintain, false, false, undefined, instColors(source))
     player.reserve += 1
     if (!affordable) return undefined
 

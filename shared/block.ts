@@ -428,6 +428,12 @@ export function canBlock(
         // blockCost spiritCoreToVoid／spiritCoreToTrash：払えるスピリットのコアが足りなければブロックできない（BS43-X02・Q7029〜Q7031。CB02-018・Q12917・Q12918）
         (attackerInst !== undefined && !blockSpiritCoreMovePayable(board, blockerPid, blockerInst.instanceId, attackerInst)
             ? "ブロックのために置くスピリットのコアが足りないためブロックできません"
+            : null) ??
+        // blockRequiresCount ultimateForbidden:true（BS46-X03・Q7524）：アルティメットでは何体いてもブロックできない
+        (attackerInst !== undefined &&
+        card(blockerInst.cardId).type === "ultimate" &&
+        activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockRequiresCount" && c.ultimateForbidden === true)
+            ? "アルティメットではブロックできません"
             : null)
     )
 }

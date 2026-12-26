@@ -187,3 +187,6 @@ export type GlobalConstraintDef =
           ignoreBraveCost: boolean // 合体スピリットのブレイヴのコストを無視する（BS45-058: true、BS45-090: false。スピリット状態のブレイヴ自身のコストは無視しない：Q7386）
           forbidMainStep: boolean // メインステップで《煌臨》できない（BS45-090: true、BS45-058: false）
       } // G45-14（BS45-058 Lv2・BS45-090 Lv1-2）：お互い、色が完全一致する allowedOnto にしか《煌臨》できない（手札/手元と煌臨元の双方が耐性を持つ場合のみ通過：Q7387・Q22875）
+    | { type: "opponentNexusSymbolsZero"; target: ("nexus" | "grandwalker")[] } // G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）：発生源の持ち主から見た相手の対象ネクサス/創界神ネクサスのシンボルを0にする。発生源が場を離れたら即座に戻る
+    | { type: "effectSummonSurcharge"; sourceColors: Color[]; cardTypes: ("spirit" | "brave" | "ultimate")[]; amount: number } // G46-3（BS46-020 Lv1-2）：お互い、sourceColors のいずれかの色を含む効果で cardTypes を召喚するとき、amount コスト余分に支払わなければ召喚できない（phase/turn はエントリ直下）。発生源の色は召喚の引数で渡す
+    | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）
