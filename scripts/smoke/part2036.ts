@@ -17,10 +17,11 @@ import { ALL_CARDS } from "../../server/src/logic/GameState"
 import { countSymbols } from "../../shared/rules/symbols"
 import { summonDenial } from "../../shared/rules/summonGate"
 import { kourinCheckCard } from "../../shared/rules/kourin"
-import { cantBlockReason } from "../../shared/rules/constraints"
+import { KOURIN_MODE_AS_PRINTED } from "../../server/src/types/kourin"
+import { battleLockedByConstraint } from "../../shared/rules/constraints"
+import { unblockableReason } from "../../shared/block"
 import { activeFlashSummonFromHand } from "../../shared/rules/keywordState"
 import { attackStepEndBlockedByEffect } from "../../shared/rules/attackStepGate"
-import { magicUseBanned } from "../../shared/rules/handUsage"
 
 const CORVUS = "BS45-002" // コルヴスワイバーン（赤・スピリット・コスト3）
 const THUNDER_EAGLE = "BS45-009" // サンダー・Z・イーグル（赤・スピリット・コスト9）
@@ -51,7 +52,11 @@ const ARMOR_SPIRIT = ALL_CARDS.find(
             (e) =>
                 e.kind === "keyword" &&
                 (e.keyword === "armor" || e.keyword === "heavyArmor") &&
-                (e.levels === null || e.levels.includes(1)),
+                (e.levels === null || e.levels.includes(1)) &&
+                e.colors !== undefined &&
+                e.colors.length > 0 &&
+                e.condition === undefined &&
+                e.whileCombined === undefined,
         ),
 )!.cardId
 const KIJU_C6_SPIRIT = ALL_CARDS.find(
@@ -251,13 +256,13 @@ console.log("=== 3. BS45-027 トロイオンの勇士メネラオス（G45-4: �
     const oppBlocker = putSpirit(s, "p2", VANILLA, 1)
     s.turnPlayer = "p1"
     s.phase = "attack"
-    s.battle = { attackerPid: "p1", attackerInstanceId: mene.instanceId, blockerInstanceId: null, declaredAt: s.turn }
+    s.battle = { attackerInstanceId: mene.instanceId, blockerInstanceId: null, directed: false }
     refreshLevelAsOverrides(s)
-    assert(cantBlockReason(s, "p2", oppBlocker, "p1", mene) !== null, "相手に装甲持ちがいる間、剣獣はブロックされない")
+    assert(unblockableReason(s, "p2", oppBlocker, "p1", mene) !== null, "相手に装甲持ちがいる間、剣獣はブロックされない")
     // 相手の装甲持ちが居なくなればブロック可能
     s.players.p2.field.spirits = [oppBlocker]
     refreshLevelAsOverrides(s)
-    assert(cantBlockReason(s, "p2", oppBlocker, "p1", mene) === null, "相手の装甲持ちが消えればブロックできる")
+    assert(unblockableReason(s, "p2", oppBlocker, "p1", mene) === null, "相手の装甲持ちが消えればブロックできる")
 
     // 3b. Lv2で緑の創界神ネクサスがある間、相手効果で手札/デッキに戻らない
     const s2 = game("bs45-027-bounce", false)
@@ -285,7 +290,7 @@ console.log("=== 4. BS45-031 鋸騎士ミラビリス（G45-6: 創界神あり�
     assert(activeFlashSummonFromHand(s, "p1", MIRABILIS) === undefined, "創界神0ならフラッシュ召喚不可")
     putGw(s, "p2", APOLLON, 0) // 相手の創界神
     const flashEff = activeFlashSummonFromHand(s, "p1", MIRABILIS)
-    assert(flashEff !== undefined && flashEff.costAs === 4, "相手の創界神だけでもコスト4でフラッシュ召喚可")
+    assert(flashEff !== undefined && "costAs" in flashEff && flashEff.costAs === 4, "相手の創界神だけでもコスト4でフラッシュ召喚可")
 
     // 4b. Lv2アタック時：BP+5000＆ボイドからコア2個置いて回復（ターン1回）
     const s2 = game("bs45-031-atk", false)
@@ -337,7 +342,7 @@ console.log("=== 5. BS45-035 ポインター・キツネザル（G45-8: 相手�
     lemur4.isRested = true
     s4.turnPlayer = "p2"
     s4.phase = "attack"
-    resolveAction(s4, "p1", null, { type: "placeCores", from: "void", to: "reserve", count: 1 })
+    resolveAction(s4, "p1", lemur4, { type: "placeCores", from: "void", to: "reserve", count: 1 })
     assert(!lemur4.isRested, "相手アタックステップに自効果でボイドからコア増加で回復")
 }
 
@@ -386,11 +391,11 @@ console.log("=== 7. BS45-066 砂海賊王カバメネス（G45-17: symbolFix に
     const zeroNex = putNexus(s, "p1", BLUE_NEXUS_C3, 0)
     const lowNex = putNexus(s, "p1", BLUE_NEXUS_C2, 1)
     const gwBlue = putGw(s, "p1", SETH, 3)
+    s.players.p1.soulCore = { zone: "reserve" }
     s.players.p1.hand = [KABAMENES]
     s.phase = "attack"
-    const kMode = { from: "hand" as const, timing: "asPrinted" as const }
-    const kRes = kourinCheckCard(s, "p1", KABAMENES, kMode)
-    const targets = typeof kRes === "string" ? [] : kRes.targets.map((t) => t.instanceId)
+    const kRes = kourinCheckCard(s, "p1", KABAMENES, { ...KOURIN_MODE_AS_PRINTED, timing: "byEffect" })
+    const targets = typeof kRes === "string" ? [] : kRes.candidates.map((t) => t.instanceId)
     assert(targets.includes(okNex.instanceId), "コア1以上の青コスト3以上通常ネクサスに煌臨できる")
     assert(!targets.includes(zeroNex.instanceId), "コア0のネクサスには煌臨できない")
     assert(!targets.includes(lowNex.instanceId), "コスト2以下のネクサスには煌臨できない")
@@ -401,10 +406,9 @@ console.log("=== 7. BS45-066 砂海賊王カバメネス（G45-17: symbolFix に
     const kaba = putSpirit(s2, "p1", KABAMENES, 3) // Lv2・コスト6・砂海
     const lowSakai = putSpirit(s2, "p1", SAKAI_LOW, 1) // コスト3・砂海
     refreshLevelAsOverrides(s2)
-    const syms = countSymbols(s2, "p1")
-    assert(syms.ultimate === 1, "Lv2でカバメネスに究極シンボル1つが固定される")
-    assert(syms.blue === 2, "青シンボルはカバメネス1＋カンズィール1の計2つ")
-    assert(kaba.symbolsOverrideContinuous?.includes("ultimate") && kaba.symbolsOverrideContinuous?.includes("blue"), "カバメネスは青＋究極固定")
+    assert(countSymbols(s2.players.p1, ["ultimate"]) === 1, "Lv2でカバメネスに究極シンボル1つが固定される")
+    assert(countSymbols(s2.players.p1, ["blue"]) === 2, "青シンボルはカバメネス1＋カンズィール1の計2つ")
+    assert(Boolean(kaba.symbolsOverrideContinuous?.includes("ultimate") && kaba.symbolsOverrideContinuous?.includes("blue")), "カバメネスは青＋究極固定")
     assert(lowSakai.symbolsOverrideContinuous === undefined, "コスト4以下の砂海は固定対象外")
 }
 
@@ -421,7 +425,7 @@ console.log("=== 8. BS45-072 ブルーブラッドタイガー（WUトリガー�
     handleAction(s, "p1", { type: "attack", instanceId: tiger.instanceId })
     assert(s.players.p2.field.spirits.length === 0, "WU2ヒットで相手スピリット2体を手札に戻す")
     assert(s.players.p2.field.ultimates.some((u) => u.instanceId === oppUlt.instanceId), "相手アルティメットは戻らない")
-    assert(countSymbols(s, "p1").white === 1, "ダブルヒットで白シンボル+1")
+    assert(countSymbols(s.players.p1, ["white"]) === 1, "ダブルヒットで白シンボル+1")
 
     // 8b. Lv4アタック中＋白1色創界神ありなら相手スピリットの効果を受けない（白1色創界神無しなら受ける）
     const s2 = game("bs45-072-imm", false)
@@ -429,7 +433,7 @@ console.log("=== 8. BS45-072 ブルーブラッドタイガー（WUトリガー�
     putGw(s2, "p1", ARTEMIS, 0) // 白1色創界神
     const oppSp = putSpirit(s2, "p2", VANILLA, 1)
     s2.phase = "attack"
-    s2.battle = { attackerPid: "p1", attackerInstanceId: tiger2.instanceId, blockerInstanceId: null, declaredAt: s2.turn }
+    s2.battle = { attackerInstanceId: tiger2.instanceId, blockerInstanceId: null, directed: false }
     refreshLevelAsOverrides(s2)
     resolveAction(s2, "p2", oppSp, { type: "destroy", count: 1, filter: { kinds: ["ultimate"] } })
     assert(s2.players.p1.field.ultimates.some((u) => u.instanceId === tiger2.instanceId), "白1色創界神あり＋アタック中は相手スピリット効果を受けない")
@@ -448,7 +452,7 @@ console.log("=== 9. BS45-087 ヘルメスの竜巻神殿（英雄獣アタック
     s.players.p1.hand = [HERMES_TEMPLE]
     s.players.p1.reserve = 10
     s.phase = "main"
-    handleAction(s, "p1", { type: "placeNexus", handIndex: 0 })
+    handleAction(s, "p1", { type: "setNexus", handIndex: 0 })
     // コスト4支払い＋配置時ボイドから1コア＝10 - 4 + 1 = 7
     assert(s.players.p1.reserve === 7, "配置時にボイドからリザーブへコア+1（10-4+1=7）")
 
@@ -457,19 +461,18 @@ console.log("=== 9. BS45-087 ヘルメスの竜巻神殿（英雄獣アタック
     putNexus(s2, "p1", HERMES_TEMPLE, 3) // Lv2
     const hero = putSpirit(s2, "p1", HERO_BEAST_SPIRIT, 1)
     s2.phase = "attack"
-    s2.battle = { attackerPid: "p1", attackerInstanceId: hero.instanceId, blockerInstanceId: null, declaredAt: s2.turn }
-    refreshLevelAsOverrides(s2)
+    handleAction(s2, "p1", { type: "attack", instanceId: hero.instanceId })
     assert(attackStepEndBlockedByEffect(s2, "p2"), "英雄獣アタック中は相手の効果によるアタックステップ終了を阻止")
 
     // 9c. Lv2＋創界神ヘルメスありなら相手の効果で手札/デッキに戻らない（ヘルメス無しなら戻る）
     const s3 = game("bs45-087-imm", false)
     const temple = putNexus(s3, "p1", HERMES_TEMPLE, 3) // Lv2
     putGw(s3, "p1", HERMES, 0)
-    resolveAction(s3, "p2", null, { type: "return", to: "hand", count: 1, filter: { kinds: ["nexus"] } })
+    resolveAction(s3, "p2", null, { type: "return", to: "hand", count: 1, nexus: "only" })
     assert(s3.players.p1.field.nexuses.some((n) => n.instanceId === temple.instanceId), "創界神ヘルメスありなら相手効果でバウンスされない")
     s3.players.p1.field.grandwalkers = []
     refreshLevelAsOverrides(s3)
-    resolveAction(s3, "p2", null, { type: "return", to: "hand", count: 1, filter: { kinds: ["nexus"] } })
+    resolveAction(s3, "p2", null, { type: "return", to: "hand", count: 1, nexus: "only" })
     assert(s3.players.p1.field.nexuses.length === 0, "創界神ヘルメス無しではバウンスされる")
 }
 
@@ -495,7 +498,7 @@ console.log("=== 10. BS45-10thX03 究極神皇ムゲンショコイアン・ド�
     assert(s2.players.p1.field.ultimates.some((u) => u.cardId === TENREI_ULT), "Uトリガーヒットで手札のアルティメットを1コスト召喚")
     assert(!mugen.isRested, "XUトリガーヒットで回復する")
     // 究極シンボル: 自身1 + XU追加2 + 召喚したTENREI_ULT 1 = 4
-    assert(countSymbols(s2, "p1").ultimate === 4, "XUトリガーヒットで究極シンボル+2（計4）")
+    assert(countSymbols(s2.players.p1, ["ultimate"]) === 4, "XUトリガーヒットで究極シンボル+2（計4）")
 }
 
 console.log("=== 11. BS45-X09 創界神セト（G45-35: alsoUltimateSymbol＋神技4＋神域） ===")
@@ -504,8 +507,7 @@ console.log("=== 11. BS45-X09 創界神セト（G45-35: alsoUltimateSymbol＋神
     const s = game("bs45-x09-sym", false)
     const seth = putGw(s, "p1", SETH, 0)
     refreshLevelAsOverrides(s)
-    const syms = countSymbols(s, "p1")
-    assert(syms.blue === 1 && syms.ultimate === 1, "創界神セトは青かつ究極シンボルとして数えられる")
+    assert(countSymbols(s.players.p1, ["blue"]) === 1 && countSymbols(s.players.p1, ["ultimate"]) === 1, "創界神セトは青かつ究極シンボルとして数えられる")
     // 軽減確認：BS45-066（コスト6・軽減 青青極極）はセト1つで1軽減（1シンボルは青か極の1回だけ）→コスト5
     assert(effectiveCost(s, "p1", getCard(KABAMENES)) === 5, "セト1つのシンボルは青/極のどちらか1回だけ軽減（6→5）")
     // 究極軽減のみのカードでも軽減できる：BS45-046（黄/極・コスト3）にセト1つでコスト2
@@ -528,7 +530,11 @@ console.log("=== 11. BS45-X09 創界神セト（G45-35: alsoUltimateSymbol＋神
     const oppC9 = putSpirit(s, "p2", COST9_SPIRIT, 1)
     const oppC10 = putSpirit(s, "p2", COST10_SPIRIT, 1)
     const oppUlt = putUltimate(s, "p2", JUTO_ULT, 1)
-    s.phase = "attack"
+    const oppAtk = putSpirit(s, "p2", VANILLA, 1)
+    s.turnPlayer = "p2"
+    s.phase = "main"
+    handleAction(s, "p2", { type: "nextPhase" })
+    handleAction(s, "p2", { type: "attack", instanceId: oppAtk.instanceId })
     handleAction(s, "p1", { type: "activateAbility", instanceId: seth.instanceId, effectId: "BS45-X09-e2" })
     assert(seth.cores === 1, "神技：4で4コアがボイドへ（5→1）")
     assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === oppC9.instanceId), "コスト9以下相手スピリットが破壊される")
@@ -536,16 +542,17 @@ console.log("=== 11. BS45-X09 創界神セト（G45-35: alsoUltimateSymbol＋神
     assert(s.players.p2.field.ultimates.some((u) => u.instanceId === oppUlt.instanceId), "相手アルティメットは破壊されない")
 
     // 11d. 【神域】Lv2自アタックステップ：獣頭アタック中は相手がマジック使用不可
+    const ANY_MAGIC = ALL_CARDS.find((c) => c.type === "magic")!.cardId
     seth.cores = 5 // Lv2
     const jutoAtk = putSpirit(s, "p1", COST3_JUTO_SPIRIT, 1)
     s.turnPlayer = "p1"
     s.phase = "attack"
-    s.battle = { attackerPid: "p1", attackerInstanceId: jutoAtk.instanceId, blockerInstanceId: null, declaredAt: s.turn }
+    s.battle = { attackerInstanceId: jutoAtk.instanceId, blockerInstanceId: null, directed: false }
     refreshLevelAsOverrides(s)
-    assert(magicUseBanned(s, "p2") !== null, "Lv2＋獣頭アタック中は相手マジック使用不可")
+    assert(battleLockedByConstraint(s, "p2", "magic", ANY_MAGIC, true), "Lv2＋獣頭アタック中は相手マジック使用不可")
     seth.cores = 0 // Lv1
     refreshLevelAsOverrides(s)
-    assert(magicUseBanned(s, "p2") === null, "Lv1では相手マジック使用可")
+    assert(!battleLockedByConstraint(s, "p2", "magic", ANY_MAGIC, true), "Lv1では相手マジック使用可")
 }
 
 summary()

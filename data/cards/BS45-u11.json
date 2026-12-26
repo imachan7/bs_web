@@ -757,6 +757,7 @@
               "type": "return",
               "to": "hand",
               "count": 1,
+              "countCounter": "uTriggerHits",
               "filter": {
                 "kinds": [
                   "spirit"
