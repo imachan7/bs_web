@@ -227,7 +227,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DirectAttackFilter`（型）：指定アタック（canDirectAttack）の対象条件（targetFilter状態条件＋targetMinBpのBP条件）
 - `directAttackFilterOf`（fn）：canDirectAttack の定義から対象条件を組む。forced＝相手の効果で指定が決まっている個体（mustBeAttackTarget）
 - `directAttackFilter`（fn）：指定アタック（canDirectAttack）を現在レベルで持っていれば、その対象条件を返す
-- `noExhaustOnAttack`（fn）：アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
+- `noExhaustOnAttackSource`（fn）：アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世・BS46-CP02 烈火 幸村）。
+- `noExhaustOnAttack`（fn）
 - `handSummonCostPayable`（fn）：維持コア数＝そのカードが持つ**最小レベル**の必要コア数。
 - `viewCostSpendableField`（fn）：画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの
 - `minLevelCores`（fn）
@@ -1631,6 +1632,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/moveCoresFromSpirit.ts
 
 - `moveCoresFromSpiritPayable`（fn）：pay の成立判定用：移し元の候補のうち、必要個数のコアを動かせ、かつ同じフィールドに他の移し先スピリットがいるものが1体以上あるか（N2・BSC21-005）
+
+## server/src/logic/actions/negateDuringResolve.ts
+
+- `withOpponentEffectsNegated`（fn）
 
 ## server/src/logic/actions/openBothSummon.ts
 
@@ -3413,7 +3418,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `declineDeckMillNegate`（fn）：同上、断られたときの処理。見送っていた破棄をここで行う（skipNegate で確認の再入を防ぐ）
 - `resolveMilledFromDeck`（fn）：破棄されたカードのうち kind:"onMilledFromDeck" を持つものを解決する。
 - `OfferTrashToHandAction`（型）
-- `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でデッキからトラッシュに置かれたカードのうち、
+- `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
 - `stepOfferTrashToHand`（fn）
 
 ## server/src/logic/zones/trash.ts

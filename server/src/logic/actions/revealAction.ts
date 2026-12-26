@@ -24,6 +24,7 @@ import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
+import { offerMilledSourceToHand } from "../zones/mill"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
@@ -640,7 +641,12 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                 log(state, `${destPlayer.name}は残り${ids.length}枚を手札に加えた。`)
             }
         }
+        const fromHand = zone?.fromHand === true
         if (zone) delete state.revealedCards
+        // オープン後の破棄で反応する効果（alsoFromRevealed:true）だけを候補にする（BS46-091/092/094/095。Q25600・Q256）
+        if (rest === "trash" && !fromHand && action.openedBurstDiscard !== true && ids.length > 0) {
+            offerMilledSourceToHand(state, action.destPid, ids, deckOpenSourceFromCtx(ctx), false, "revealed")
+        }
         return
     }
     // deckTop／deckBottom：戻す順番を1回で選ばせる（使用者(ctx.owner)が選ぶ。公開したのが相手のデッキでも同じ。#1784。

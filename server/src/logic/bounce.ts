@@ -11,9 +11,10 @@ import { battlers } from "../../../shared/rules"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "./zones/deckBottomToTegamoto"
 import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from "../type"
-import { getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler } from "./GameState"
+import { currentLevel, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
+import { fireTrigger } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
@@ -457,6 +458,16 @@ export function fireBounceTriggers(
         if (m.to === "burst") {
             fireFieldEventTriggers(state, m.pid, "ownBurstSet")
             fireFieldEventTriggers(state, opponentOf(m.pid), "opponentBurstSet")
+        }
+        if (!state.winner && getCard(m.inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onLeaveField")) {
+            const asCard = { cardId: m.inst.cardId, level: currentLevel(m.inst).level }
+            if (state.pendingChoice) {
+                const leaveItems: CollectedTrigger[] = []
+                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, leaveItems, asCard)
+                if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
+            } else {
+                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, undefined, asCard)
+            }
         }
         if (state.pendingChoice) {
             if (i + 1 < moved.length) {

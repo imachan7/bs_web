@@ -406,7 +406,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const open = action.actions.findIndex((a) => a.type === "revealOpen")
         const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
         return head.every((a, i) => {
-            if (i > 0 && a.type === "destroy" && a.filter?.lastTarget === true) return true
+            if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
             // 2手目以降の remainOnFieldSelf（「〜することで〜する。そうしたとき、フィールドに残る」BS35-021 / Q5784）：
             // 先行アクションが解決できれば支払え、破壊/消滅待機中でなければ残存だけ no-op になる
             if (i > 0 && a.type === "remainOnFieldSelf") return true
@@ -612,7 +612,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.nexusOnly) {
             const filter = action.filter as unknown as ResolvedTargetFilter | undefined
             const player = state.players[owner]
-            const pool = action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
+            const pool = action.grandwalkerOnly ? player.field.grandwalkers : action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
             return (
                 !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst) &&
                 canExhaustNexus(state, owner) &&
@@ -1312,6 +1312,16 @@ function judgePay(
     if (c.type === "takeGrandwalkerCores" && c.share === "one" && action.then.type === "useGrandwalkerSkill" && !skipThen) {
         const ok = grandwalkerSkillCandidates(state, owner, self, c, srcType).length > 0
         return { cost: c, reason: ok ? null : "【神技】を発揮できる創界神ネクサスがいない" }
+    }
+    // cost の moveSoulCore(to:"instance") でソウルコアを置いたスピリットに then の timedEffect(target:"lastTargets") を掛ける形（BS46-CP02-e2）
+    if (
+        !skipThen &&
+        action.then.type === "timedEffect" &&
+        action.then.target === "lastTargets" &&
+        ((c.type === "moveSoulCore" && c.to === "instance") ||
+            (c.type === "sequence" && c.actions.some((x) => x.type === "moveSoulCore" && x.to === "instance")))
+    ) {
+        return { cost: c, reason: null }
     }
     const thenReason = (): string | null => skipThen ? null : unpayableReason(state, owner, self, action.then, srcColors, srcType, eventTargetId)
     const capacity = anyCapacity(state, owner, self, c)

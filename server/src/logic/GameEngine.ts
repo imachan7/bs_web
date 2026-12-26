@@ -40,6 +40,7 @@ import {
     coresForLevel,
     createInstance,
     currentLevel,
+    findInstanceAnywhere,
     findNexus,
     findSpirit,
     getCard,
@@ -107,7 +108,7 @@ import {
     blockersMustBeRestedActive,
     isMagicCard,
     directAttackFilter,
-    noExhaustOnAttack,
+    noExhaustOnAttackSource,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -1401,7 +1402,15 @@ export function doAttack(
     const card = getCard(inst.cardId)
 
     const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true
-    if (!directNoExhaust && !noExhaustOnAttack(state, pid, inst)) inst.isRested = true
+    if (!directNoExhaust) {
+        const noEx = noExhaustOnAttackSource(state, pid, inst)
+        if (noEx === null) {
+            inst.isRested = true
+        } else if (noEx !== "always") {
+            const src = findInstanceAnywhere(state, noEx.sourceInstanceId)
+            if (src) (src.triggeredUsedTurn ??= {})[noEx.effectId] = state.turn
+        }
+    }
     // 「このステップの最初に」の義務は、最初のアタック宣言で（誰が宣言しても）消える（2026-10-08 ユーザー確認）
     state.timedEffects = state.timedEffects.filter((r) => r.until !== "firstAttack")
     // 『自分の合体スピリットの次にアタックしたとき』用に、直前のアタック宣言を1つだけ覚える。

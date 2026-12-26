@@ -29,6 +29,7 @@ import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kouri
 import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { returnEachKindToDeck } from "./returnEachKind"
+import { withOpponentEffectsNegated } from "./negateDuringResolve"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -313,6 +314,15 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
 }
 
 const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
+    if (action.negateOpponentEffectsDuringResolve === true) {
+        withOpponentEffectsNegated(ctx, () => returnToHandBody(ctx, action, true))
+        flushBounces(ctx.state)
+        return
+    }
+    returnToHandBody(ctx, action, false)
+}
+
+const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolean): void => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // target:"self" の入口は2つ。破壊待機中・場にいない個体は破壊時の誘発（returnDestroyedSelfToHand）、
         // 場に健在な個体は pay のコスト（returnOwnAsCost）。データ側のどちらも onDestroy でしか使われないので状態で見分ける
@@ -425,7 +435,11 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
                 log(state, `${getCard(found.inst.cardId).name}は${sourceName}の対象条件を満たさない。`)
                 return
             }
-            returnSpiritToHand(state, found.pid, found.inst, sourceName, action.coresToTrash)
+            if (deferFlush) {
+                markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash ? { coresToTrash: true } : undefined)
+            } else {
+                returnSpiritToHand(state, found.pid, found.inst, sourceName, action.coresToTrash)
+            }
             recordMoved(state, [found.inst.cardId])
             return
         }
@@ -544,7 +558,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash ? { coresToTrash: true } : undefined)
             moved.push(found.inst.cardId)
         }
-        flushBounces(state)
+        if (!deferFlush) flushBounces(state)
         recordMoved(state, moved)
 }
 

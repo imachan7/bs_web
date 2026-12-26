@@ -727,7 +727,7 @@ export function resolveMilledFromDeck(
             ...(cause?.sourceType !== undefined ? { type: cause.sourceType } : fallbackSrc?.type !== undefined ? { type: fallbackSrc.type } : {}),
             ...(cause?.extraSourceTypes !== undefined ? { extraTypes: cause.extraSourceTypes } : fallbackSrc?.extraSourceTypes !== undefined ? { extraTypes: fallbackSrc.extraSourceTypes } : {}),
         }
-        offerMilledSourceToHand(state, pid, milled, sourceInfo, false)
+        offerMilledSourceToHand(state, pid, milled, sourceInfo, false, "deck")
     }
 }
 
@@ -750,14 +750,16 @@ function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: stri
     return summonPayPlan(state, pid, cost + maintain + toll, false, false) !== null
 }
 
-// 自分の◯◯の効果（《神託》の配置時含む）でデッキからトラッシュに置かれたカードのうち、
-// onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収・自己召喚へ渡す（BS44-086/088/092・BS45-034。Q614・Q7353・Q25559）
+// 自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
+// onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収・自己召喚へ渡す（BS44-086/088/092・BS45-034・BS46-091等。Q614・Q7353・Q25559・Q25600）
+// fromZone:"revealed"（オープン後の破棄）は alsoFromRevealed:true を持つ効果だけを候補にする（確定規則 Q256）
 export function offerMilledSourceToHand(
     state: GameState,
     pid: PlayerId,
     placedCardIds: string[],
     source: DeckEffectSourceInfo,
     fromOracle: boolean,
+    fromZone: "deck" | "revealed",
 ): void {
     const items: OfferTrashToHandAction["items"] = []
     for (const cardId of placedCardIds) {
@@ -765,6 +767,7 @@ export function offerMilledSourceToHand(
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck" || effect.by !== "source") continue
             if (fromOracle && !effect.alsoOracle) continue
+            if (fromZone === "revealed" && !("alsoFromRevealed" in effect && effect.alsoFromRevealed === true)) continue
             if (!matchesDeckEffectSource(state, pid, effect.source, source)) continue
             if (effect.then === "summonThis") {
                 if (!trashSummonFixedAvailable(state, pid, cardId, effect.pay.fixed)) continue

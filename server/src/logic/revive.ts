@@ -436,7 +436,7 @@ export function finishReviveAfterSummon(
     action: { targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string; mode?: "destroy" | "bounce" },
 ): void {
     const player = state.players[ownerPid]
-    const inst = findBattler(player, action.targetInstanceId)
+    const inst = findBattler(player, action.targetInstanceId) ?? nexusInstances(player).find((n) => n.instanceId === action.targetInstanceId)
     const isBounce = action.mode === "bounce"
     if (!inst || (isBounce ? inst.waiting?.kind !== "return" : !isTrashWaiting(inst))) return
     const source = findInstanceAnywhere(state, action.sourceInstanceId)
