@@ -91,7 +91,7 @@ console.log("=== 1. 「召喚し、1枚ドローする」効果：ドローが�
             { type: "summon", from: "hand" },
             { type: "draw", count: 1 },
         ],
-    } as never, "テスト効果")
+    } as never)
     assert(driveUntilMarvelous(s), "マーベラスの確認が出る")
     assert(s.players.p1.hand.includes(DRAW_SPIRIT), "確認の時点でドローは解決済み（手札にスケル・バイパー）")
     assert(onField(s, "p1", VANILLA), "召喚されたロクケラトプスが場にいる")
@@ -111,7 +111,7 @@ console.log("=== 2. 「この効果発揮後」がある効果：その後段よ
             { type: "settleDerived" },
             { type: "draw", count: 1 },
         ],
-    } as never, "テスト効果")
+    } as never)
     assert(driveUntilMarvelous(s), "マーベラスの確認が出る")
     assert(s.players.p1.hand.length === 0, "確認の時点で「この効果発揮後」のドローはまだ解決していない")
     assert(driveToEnd(s, true) === 1, "確認は1回だけ")
@@ -127,7 +127,7 @@ console.log("=== 3. 召喚だけの効果：今までどおり召喚時効果よ
     resolveAction(s, "p1", null, {
         type: "sequence",
         actions: [{ type: "summon", from: "hand" }],
-    } as never, "テスト効果")
+    } as never)
     assert(driveUntilMarvelous(s), "マーベラスの確認が出る")
     assert(s.players.p1.hand.length === 0, "確認の時点で召喚時ドローはまだ解決していない")
     assert(driveToEnd(s, true) === 1, "確認は1回だけ")
@@ -146,7 +146,7 @@ console.log("=== 4. 複数体を同時に召喚する効果：全員出て効果
             { type: "moveCards", from: "trash", dest: "summon", pay: "free", pick: { cardType: "spirit", cost: { max: 1 } }, count: 2, upTo: true },
             { type: "draw", count: 1 },
         ],
-    } as never, "テスト効果")
+    } as never)
     assert(driveUntilMarvelous(s), "マーベラスの確認が出る")
     assert(s.players.p1.field.spirits.filter((i) => i.cardId === VANILLA).length === 2, "確認の時点で2体とも場にいる")
     assert(s.players.p1.hand.includes(DRAW_SPIRIT), "確認の時点でドローは解決済み")
@@ -164,7 +164,7 @@ console.log("=== 5. 先に召喚されたスピリットが効果の残りで場
             { type: "summon", from: "hand" },
             { type: "return", to: "hand", side: "own", count: 1 },
         ],
-    } as never, "テスト効果")
+    } as never)
     assert(driveUntilMarvelous(s), "召喚されたスピリットが戻ってもマーベラスの確認が出る")
     assert(driveToEnd(s, true) === 1, "確認は1回だけ")
     assert(onField(s, "p2", MARVELOUS), "マーベラスが召喚された")
@@ -182,7 +182,7 @@ console.log("=== 6. 断ったら聞き直さない ===")
             { type: "summon", from: "hand" },
             { type: "draw", count: 1 },
         ],
-    } as never, "テスト効果")
+    } as never)
     assert(driveUntilMarvelous(s), "マーベラスの確認が出る")
     assert(driveToEnd(s, false) === 1, "断ったら確認は1回で終わる")
     assert(s.players.p2.hand.includes(MARVELOUS) && !onField(s, "p2", MARVELOUS), "マーベラスは手札に残る")
@@ -196,7 +196,7 @@ console.log("=== 7. コストを支払って召喚したときは反応しない
     resolveAction(s, "p1", null, {
         type: "sequence",
         actions: [{ type: "summon", from: "hand", payCost: true }],
-    } as never, "テスト効果")
+    } as never)
     assert(driveToEnd(s, true) === 0, "マーベラスの確認は出ない")
     assert(s.players.p2.hand.includes(MARVELOUS), "マーベラスは手札に残る")
 }
