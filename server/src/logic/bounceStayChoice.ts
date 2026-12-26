@@ -2,12 +2,15 @@
 // flushBounces で新しく待機に入った個体（fresh）を集めた直後、行き先選択・順番選択より前に1体ずつ持ち主へ確認する。
 // 選択待ちと再開は bounceRedirectChoice.ts と同じく bounceRedirectFlush フレームを使う
 import { restedByKind } from "../../../shared/rules/braveKind"
-import { effectSources, matchesTarget } from "../../../shared/rules"
+import { canDiscardHand, cardHasColor, cardIsType, effectSources, instColors, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { ownHandDiscardModFor } from "./actions/drawDiscard"
+import { queueHandReduced } from "./fieldEventTriggers"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { canPayCoresToLeaving, startCoresToLeaving } from "./reviveCoreDistribute"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -30,9 +33,24 @@ function queueBounceStayFlush(state: GameState, order: string[] | undefined, dec
     }
 }
 
+// cost.handDiscardOne（F47-25・SD47-003-2）で破棄できる手札の添字。revive.ts の同コストと同じ絞り
+function handDiscardIndices(state: GameState, ownerPid: PlayerId, source: CardInstance, effect: ReviveEffect): number[] {
+    if (!canDiscardHand(state, ownerPid)) return []
+    if (ownHandDiscardModFor(state, ownerPid, instColors(source), getCard(source.cardId).type) >= 1) return []
+    const cardType = effect.cost?.handDiscardCardType
+    const cardColor = effect.cost?.handDiscardColor
+    return state.players[ownerPid].hand.flatMap((id, i) => {
+        const c = getCard(id)
+        if (cardType !== undefined && !cardIsType(state, ownerPid, c, cardType)) return []
+        if (cardColor !== undefined && !cardHasColor(c, cardColor, "hand")) return []
+        return [i]
+    })
+}
+
 function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect): boolean {
     const cost = effect.cost
     if (cost === undefined) return true
+    if (cost.handDiscardOne === true) return handDiscardIndices(state, ownerPid, source, effect).length > 0
     if (cost.discardUnderOne === true) return canPayDiscardUnderOne(inst) === null
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
     if (cost.voidOneToLife === true) return canPayVoidOneToLife(state, ownerPid, inst, source) === null
@@ -42,9 +60,21 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     return false
 }
 
-function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect): boolean {
+function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect, chosenCardIndex?: number): boolean {
     const cost = effect.cost
     if (cost === undefined) return true
+    if (cost.handDiscardOne === true) {
+        const indices = handDiscardIndices(state, ownerPid, source, effect)
+        const index = chosenCardIndex !== undefined && indices.includes(chosenCardIndex) ? chosenCardIndex : chosenCardIndex === undefined ? indices[indices.length - 1] : undefined
+        if (index === undefined) return false
+        const player = state.players[ownerPid]
+        const cardId = player.hand.splice(index, 1)[0]!
+        player.trashCards.push(cardId)
+        log(state, `${player.name}は手札の${getCard(cardId).name}を破棄した。`)
+        queueHandReduced(state, ownerPid, 1)
+        notifyCardsPutToTrashByEffect(state, ownerPid, [{ cardId, from: "hand" }])
+        return true
+    }
     if (cost.discardUnderOne === true) return payDiscardUnderOne(state, ownerPid, inst)
     if (cost.voidOneToSelf === true) return payVoidOneToSelf(state, ownerPid, inst, source)
     if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
@@ -52,8 +82,8 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     return false
 }
 
-function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect): boolean {
-    if (!payBounceStayCost(state, ownerPid, inst, source, effect)) return false
+function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect, chosenCardIndex?: number): boolean {
+    if (!payBounceStayCost(state, ownerPid, inst, source, effect, chosenCardIndex)) return false
     noteCoverage(effect, "reviveOnDestroy")
     if ("toTegamoto" in effect.revived && inst.waiting?.kind === "return") {
         // フィールドは離れるので、戻し待機のまま行き先だけを変える
@@ -62,6 +92,7 @@ function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstanc
         return true
     }
     delete inst.waiting
+    if (effect.alsoVoidCoreToRevived) placeVoidCoresOnRevived(state, ownerPid, inst, source, effect.alsoVoidCoreToRevived)
     if ("rested" in effect.revived) inst.isRested = restedByKind(inst.cardId, effect.revived.rested)
     const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
     log(state, `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに${stayed}。`)
@@ -75,10 +106,11 @@ function findBounceStayOffer(
 ): { ownerPid: PlayerId; inst: CardInstance; source: CardInstance; effect: ReviveEffect; key: string } | null {
     for (const { pid: ownerPid, inst } of fresh) {
         const w = inst.waiting
-        if (w?.kind !== "return" || w.resolving === true || w.to === "burst" || w.to === "tegamoto" || w.byOpponent !== true) continue
+        if (w?.kind !== "return" || w.resolving === true || w.to === "burst" || w.byOpponent !== true) continue
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.alsoOnReturn !== true || effect.optional !== true) continue
+            if (w.to === "tegamoto" && effect.alsoOnReturnTegamoto !== true) continue
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
             if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
             const key = offerKey(inst.instanceId, inst.instanceId, effect.id)
@@ -90,6 +122,7 @@ function findBounceStayOffer(
             const sourceLevel = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.alsoOnReturn !== true || effect.optional !== true) continue
+                if (w.to === "tegamoto" && effect.alsoOnReturnTegamoto !== true) continue
                 if (!entryActive(state, ownerPid, source, effect, sourceLevel)) continue
                 const isIncludedSelf = effect.includeSelf === true && source.instanceId === inst.instanceId
                 if (!isIncludedSelf && !matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
@@ -210,6 +243,11 @@ export function applyBounceStayChoice(
             findNexus(state.players[info.pid], info.sourceInstanceId) ??
             effectSources(state, info.pid).find((s) => s.instanceId === info.sourceInstanceId)
         const effect = getCard(info.sourceCardId).effects.find((e): e is ReviveEffect => e.kind === "reviveOnDestroy" && e.id === info.effectId)
+        if (inst && inst.waiting?.kind === "return" && source && effect && effect.cost?.handDiscardOne === true) {
+            applyBounceStay(state, info.pid, inst, source, effect, cardIndex)
+            flush(state, info.order, info.declined)
+            return null
+        }
         if (inst && inst.waiting?.kind === "return" && source && effect && effect.cost?.summonSpiritFromHand !== undefined) {
             queueBounceStayFlush(state, info.order, info.declined)
             startReviveSummonSpiritFromHand(state, info.pid, inst, source, effect, "bounce", cardIndex)
@@ -233,6 +271,26 @@ export function applyBounceStayChoice(
         effectSources(state, info.pid).find((s) => s.instanceId === info.sourceInstanceId)
     const effect = getCard(info.sourceCardId).effects.find((e): e is ReviveEffect => e.kind === "reviveOnDestroy" && e.id === info.effectId)
     if (inst && inst.waiting?.kind === "return" && source && effect && canPayBounceStayCost(state, info.pid, inst, source, effect)) {
+        if (effect.cost?.handDiscardOne === true) {
+            const indices = handDiscardIndices(state, info.pid, source, effect)
+            if (indices.length > 1 && state.interactiveTargets) {
+                suspend(state, {
+                    pid: info.pid,
+                    kind: "card",
+                    prompt: `${getCard(source.cardId).name}：破棄する手札1枚を選んでください`,
+                    candidates: [],
+                    cardZone: "hand",
+                    cardOwner: info.pid,
+                    cardIndices: indices,
+                    optional: false,
+                    bounceStayChoice: info,
+                    action: { type: "noop" },
+                    selfInstanceId: inst.instanceId,
+                    sourceCardId: source.cardId,
+                })
+                return null
+            }
+        }
         if (effect.cost?.summonSpiritFromHand !== undefined) {
             const indices = summonSpiritFromHandCandidates(state, info.pid, inst, source, effect)
             if (indices.length > 1 && state.interactiveTargets) {
