@@ -2406,6 +2406,20 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "keyword" && !e.keyword) {
                 add(id, "kind:\"keyword\" なのに keyword が無い")
             }
+            // beforeOwnLifeDamagedFromHand の cause/from は召喚枝の必須軸（既定なし）。破棄枝に付けると無言で無視される
+            if (e.kind === "beforeOwnLifeDamagedFromHand") {
+                const g = e as { mode?: unknown; cause?: unknown; from?: unknown }
+                if (g.mode === "summon") {
+                    if (g.cause !== "opponentEffect" && g.cause !== "opponentAny") {
+                        add(id, `beforeOwnLifeDamagedFromHand summon 枝は cause: "opponentEffect" | "opponentAny" が必須: ${String(e.id)}`)
+                    }
+                    if (g.from !== "hand" && g.from !== "handOrTegamoto") {
+                        add(id, `beforeOwnLifeDamagedFromHand summon 枝は from: "hand" | "handOrTegamoto" が必須: ${String(e.id)}`)
+                    }
+                } else if (g.cause !== undefined || g.from !== undefined) {
+                    add(id, `beforeOwnLifeDamagedFromHand 破棄枝に cause/from は書けない（召喚枝専用）: ${String(e.id)}`)
+                }
+            }
             // trigger 名の検証（TriggerEvent と突き合わせ。未登録なら一度も発火しない）
             if (e.kind === "triggered" && (!e.trigger || !VALID_TRIGGERS.has(e.trigger))) {
                 add(id, `未知の trigger: ${String(e.trigger)}`)
@@ -2475,6 +2489,13 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     }
                     if (x.type === "effectIndestructible" && x.by !== "opponent" && x.by !== "any") {
                         add(id, `timedEffect の effectIndestructible は by: "opponent" | "any" が必須（既定値なし）`)
+                    }
+                    if (x.type === "lifeLossDeckExcludeGuard") {
+                        const g = x as { count?: unknown; color?: unknown; sourceCardId?: unknown; recordId?: unknown }
+                        if (typeof g.count !== "number" || g.count < 1) add(id, `timedEffect の lifeLossDeckExcludeGuard は count（1以上）が必須`)
+                        if (typeof g.color !== "string" || !VALID_COLORS.has(g.color)) add(id, `timedEffect の lifeLossDeckExcludeGuard は color が必須`)
+                        if (g.sourceCardId !== id) add(id, `timedEffect の lifeLossDeckExcludeGuard の sourceCardId はこのカード自身（${id}）が必須`)
+                        if (g.recordId !== undefined) add(id, `timedEffect の lifeLossDeckExcludeGuard の recordId は置く時点で採番するのでカードデータに書かない`)
                     }
                     if (x.type === "level" && x.nexus === true && (x.up !== undefined || x.upCounter !== undefined)) {
                         add(id, `timedEffect の level（nexus:true）では up／upCounter は使えない`)

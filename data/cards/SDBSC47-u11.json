@@ -1,0 +1,227 @@
+[
+  {
+    "cardId": "SD46-X03",
+    "name": "鋼鉄雷王イグリディオス・Z",
+    "type": "spirit",
+    "colors": [
+      "white",
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "相手の効果で自分のライフが減るとき、手札/手元にあるこのカードを1コスト支払って召喚することで、自分のライフは減らない。\nフラッシュ：\n【アクセル：コスト6(白2赤2)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット3体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nBP10000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、アタックしているこのスピリットは相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "SD46-X03-e1",
+        "kind": "beforeOwnLifeDamagedFromHand",
+        "mode": "summon",
+        "cause": "opponentEffect",
+        "from": "handOrTegamoto",
+        "minLoss": 1,
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "SD46-X03-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "white",
+            "white",
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD46-X03-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD46-X03-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-056",
+    "name": "グロリアスシールド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【タイプ：歌】\nトラッシュにあるこのカードは、一切の効果を受けない。\nフラッシュ：\nこのターンの間、相手によって自分のライフが減るとき、自分のデッキを上から6枚 ゲームから除外できる。\nそれらのカードすべてが黄1色のとき、自分のライフは減らない。\nその後、このカードを自分のフィールドに置ける。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-056-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "BSC33-056-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "lifeLossDeckExcludeGuard",
+              "count": 6,
+              "color": "yellow",
+              "sourceCardId": "BSC33-056"
+            }
+          ],
+          "duration": "turn",
+          "side": "own"
+        }
+      }
+    ]
+  }
+]
