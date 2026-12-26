@@ -54,8 +54,6 @@ import { grantedTargetKinds } from "../targetKindsGrant"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 import { resolveDeclaredSpread } from "./removeCoresDeclaredSpread"
-import { askCoreRemoveRedirect, coreRemoveRedirectEffectOf } from "../coreRemoveRedirect"
-import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type SoulCoreHandling = NonNullable<RemoveCoresAction["soulCore"]>
@@ -641,40 +639,17 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     const pids = pidsFor(action.side ?? "opponent", owner, ctx.opp)
-    // BS47-033（F47-4）：陣営を指定し直した後はスピリット/アルティメットだけその陣営で作り直す（ネクサス分は元のまま）
-    const spiritPids = action.coreRedirect?.allSide !== undefined ? [action.coreRedirect.allSide] : pids
-    const summonedForDesignation =
-        action.coreRedirect?.allSide !== undefined && action.coreRedirect.summonedId !== undefined
-            ? state.players[ctx.opp].field.spirits.find((s) => s.instanceId === action.coreRedirect!.summonedId)
-            : undefined
     const list: { pid: PlayerId; inst: CardInstance }[] = []
-    for (const pid of spiritPids) {
+    for (const pid of pids) {
         if (takesSpirits(from)) {
             for (const s of spiritsIn(state.players[pid], from, filter)) {
                 if (s.cores <= 0) continue
                 if (action.leaveAtLeast !== undefined && s.cores <= action.leaveAtLeast) continue
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType)) continue
-                // 指定し直しは召喚したカードの効果なので、その色の重装甲持ちは指定できない（Q7579）
-                if (
-                    summonedForDesignation &&
-                    boardResistanceAgainst(state, pid, s, {
-                        op: "coreRemove",
-                        scope: "area",
-                        actorPid: ctx.opp,
-                        sourceType: "spirit",
-                        sourceColors: getCard(summonedForDesignation.cardId).colors,
-                        sourceInstanceId: summonedForDesignation.instanceId,
-                        sourceCardId: summonedForDesignation.cardId,
-                    })
-                ) {
-                    continue
-                }
                 list.push({ pid, inst: s })
             }
         }
-    }
-    for (const pid of pids) {
         if (takesNexusCandidates(from, filter) && !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
             for (const n of state.players[pid].field.nexuses) {
                 if (n.cores <= 0) continue
@@ -688,21 +663,11 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}のコア除去：対象がいなかった。`)
         return
     }
-    // BS47-033（F47-4）：「相手のスピリットすべて」は陣営を指定し直せる（Q7581）、
-    // 「スピリットすべて」（side:"any"）は変更できず召喚だけできる（Q7582。side:"both" は分解前に提示する）
-    if (action.coreRedirect?.offered !== true && action.side !== "own" && takesSpirits(from)) {
-        const designatedIds = list.filter((t) => t.pid === ctx.opp).map((t) => t.inst.instanceId)
-        if (askCoreRemoveRedirect(ctx, action, action.side === "any" ? "allBoth" : "allSide", designatedIds)) return
-    }
-    // 付け替えの確認。決まった後の再入（ソウルコアの質問など）は picked.ids をそのまま使う。
-    // 指定し直しで召喚した後は、同じ指定で場の付け替え・【影武者】を重ねない
+    // 付け替えの確認。決まった後の再入（ソウルコアの質問など）は picked.ids をそのまま使う
     const decided = action.picked !== undefined && action.picked.settled !== true
-    const settledList =
-        action.coreRedirect?.summonedId !== undefined && !decided
-            ? list
-            : decided
-              ? list.filter((t) => action.picked!.ids.includes(t.inst.instanceId))
-              : settleList(ctx, action, list.map((t) => ({ ...t, instanceId: t.inst.instanceId })), attemptOf(ctx, "coreRemove", "area"))
+    const settledList = decided
+        ? list.filter((t) => action.picked!.ids.includes(t.inst.instanceId))
+        : settleList(ctx, action, list.map((t) => ({ ...t, instanceId: t.inst.instanceId })), attemptOf(ctx, "coreRemove", "area"))
     if (settledList === null) return
     if (!decided) {
         const ids = settledList.map((t) => t.inst.instanceId)
@@ -786,21 +751,17 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return list
     }
 
-    // 払う確認で中断したら true。resume は「この1体の続きから」解決し直すアクション。
-    // bypassRedirect＝BS47-033 の指定し直し後の対象（場の付け替え・【影武者】は重ねず、元の効果への耐性だけ見る）
-    const applyOne = (pid: PlayerId, inst0: CardInstance, resume: typeof action = action, bypassRedirect = false): boolean => {
+    // 払う確認で中断したら true。resume は「この1体の続きから」解決し直すアクション
+    const applyOne = (pid: PlayerId, inst0: CardInstance, resume: typeof action = action): boolean => {
         // 対象が選ばれた後に数える（対象の陣営で Q765 の判定が変わる。選択前に数えた count は使わない）
         const countFor = resolvedCount(ctx, action, pid)
         let inst = inst0
-        if (pid !== owner || bypassRedirect) {
+        if (pid !== owner) {
             const attempt = attemptOf(ctx, "coreRemove", "targeted")
-            if (!bypassRedirect) {
-                // 付け替えの確認で中断しても残りの体数・除外が失われないよう、再開用の resume を渡す
-                const to = settleOne(ctx, resume, inst, candidatesFor().filter((c) => c.pid === pid).map((c) => c.inst.instanceId), attempt)
-                // null は確認で中断したか、付け替え先が条件・耐性で受けられなかったか。前者は選択待ちが立っている
-                if (to === null) return state.pendingChoice !== null
-                inst = to
-            }
+            // 付け替えの確認で中断しても残りの体数・除外が失われないよう、再開用の resume を渡す
+            const to = settleOne(ctx, resume, inst, candidatesFor().filter((c) => c.pid === pid).map((c) => c.inst.instanceId), attempt)
+            if (to === null) return true
+            inst = to
             if (askPayToNegateIfNeeded(state, pid, inst, attempt, continueWith(ctx, resume), self, sourceName)) return true
             const resisted = resistanceAgainst(state, pid, inst, attempt)
             if (resisted) {
@@ -829,73 +790,6 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
 
     const picks = action.targets ?? 1
 
-    // BS47-033（F47-4）：指定が確定した対象の列を適用する。designated＝提示を断った元の指定
-    // （場の付け替え・【影武者】は各体で通常どおり聞く）、redesignated＝指定し直した対象（付け替えを重ねない）
-    const findAny = (id: string): { pid: PlayerId; inst: CardInstance } | undefined => {
-        for (const pid of ["p1", "p2"] as PlayerId[]) {
-            const inst = battlers(state.players[pid]).find((s) => s.instanceId === id) ?? state.players[pid].field.nexuses.find((n) => n.instanceId === id)
-            if (inst) return { pid, inst }
-        }
-        return undefined
-    }
-    const processQueue = (ids: string[], current?: { pid: PlayerId; inst: CardInstance }): void => {
-        let rest = ids
-        let cur = current
-        for (;;) {
-            if (!cur) {
-                if (rest.length === 0) return
-                cur = findAny(rest[0]!)
-                rest = rest.slice(1)
-                if (!cur) continue
-            }
-            const resume = { ...action, coreRedirect: { ...action.coreRedirect, queue: rest }, targets: 1 }
-            if (applyOne(cur.pid, cur.inst, resume, action.coreRedirect?.mode === "redesignated")) return
-            cur = undefined
-        }
-    }
-    if (action.coreRedirect?.queue !== undefined) {
-        // 中断からの再入（付け替え・円卓・ソウルコア等の答え）は targetInstanceId がいまの1体、queue は残り。
-        // 提示の答えからの再入は targetInstanceId が無く、queue が全対象
-        const current = targetInstanceId !== undefined ? findAny(targetInstanceId) : undefined
-        processQueue(action.coreRedirect.queue, current)
-        return
-    }
-    const holderHasRedirectCard =
-        state.interactiveTargets &&
-        action.coreRedirect?.offered !== true &&
-        state.players[ctx.opp].hand.some((cardId) => coreRemoveRedirectEffectOf(cardId) !== undefined)
-    // 指定を全部集めてから提示する（複数体指定でも召喚1回で全部指定し直せる。Q7577）
-    const offerOrProcess = (designatedIds: string[]): void => {
-        const { coreRedirect: _collecting, ...restAction } = action
-        if (askCoreRemoveRedirect(ctx, restAction, "one", designatedIds)) return
-        processQueue(designatedIds)
-    }
-
-    if (targetInstanceId !== undefined && holderHasRedirectCard) {
-        const designatedIds = [...(action.coreRedirect?.designated ?? []), targetInstanceId]
-        if (designatedIds.length < picks) {
-            const rest = candidatesFor().filter((c) => !designatedIds.includes(c.inst.instanceId))
-            if (rest.length > 0) {
-                const chooserPid = pids.length === 1 && action.chooser === "owner" ? pids[0]! : owner
-                requestChoice(
-                    state,
-                    owner,
-                    `${sourceName}のコア除去：対象を選んでください（あと${String(picks - designatedIds.length)}体）`,
-                    rest.map((c) => c.inst.instanceId),
-                    false,
-                    continueWith(ctx, { ...action, coreRedirect: { designated: designatedIds } }),
-                    self,
-                    "target",
-                    undefined,
-                    chooserPid !== owner ? chooserPid : undefined,
-                )
-                return
-            }
-        }
-        offerOrProcess(designatedIds)
-        return
-    }
-
     if (targetInstanceId !== undefined) {
         const found = candidatesFor().find((c) => c.inst.instanceId === targetInstanceId)
         if (!found) {
@@ -913,10 +807,6 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const open = candidatesFor()
     if (open.length === 0) {
         log(state, `${sourceName}のコア除去：対象がいなかった。`)
-        return
-    }
-    if (holderHasRedirectCard && open.length <= picks) {
-        offerOrProcess(open.map((c) => c.inst.instanceId))
         return
     }
     // 「相手は」（chooser owner）はコアを失う側が選ぶ
@@ -1443,17 +1333,6 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
     if (action.count === "any") {
         resolveAny(ctx, action)
         return
-    }
-    if (action.side === "both" && defaultTarget(action) === "all" && action.coreRedirect?.offered !== true && takesSpirits(action.from)) {
-        // BS47-033（F47-4）：「スピリットすべて」は対象を変更できないが召喚はできる（Q7582）。
-        // 陣営ごとに分解する前に提示し、召喚後に一覧を作り直して召喚したスピリットも含める
-        const filter = normalizeFilter(ctx, action)
-        if (filter !== SELF_REQUIRED) {
-            const designatedIds = spiritsIn(state.players[ctx.opp], action.from, filter)
-                .filter((s) => s.cores > (action.leaveAtLeast ?? 0) && matchesTarget(state, ctx.opp, s, filter, ctx.self?.instanceId))
-                .map((s) => s.instanceId)
-            if (askCoreRemoveRedirect(ctx, action, "allBoth", designatedIds)) return
-        }
     }
     if (action.side === "both") {
         // 陣営ごとに順に解決する。選ぶ人はカードの chooser に従う（「お互い、それぞれの」は owner＝各持ち主。

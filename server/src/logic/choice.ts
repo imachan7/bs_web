@@ -84,7 +84,6 @@ import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution
 import { newRecordScope } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
-import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./coreRemoveRedirect"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 import { applySummonEffectTakeover } from "./summonEffectTakeover"
 
@@ -772,14 +771,6 @@ function resolveChoiceInner(
         if (option !== undefined) {
             applyNexusReviveConfirm(state, entry)
         }
-        if (state.winner) return null
-        return finishChoiceResolution(state, pending.pid)
-    }
-
-    // コア除去の対象指定し直し（BS47-033 F47-4）の召喚確認・指定し直し
-    if (pending.coreRemoveRedirect) {
-        const err = resolveCoreRemoveRedirectChoice(state, pending, option, instanceId)
-        if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -1606,10 +1597,6 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "kagemushaStep") {
             runKagemushaStep(state, frame)
-            continue
-        }
-        if (frame.kind === "coreRemoveRedirectStep") {
-            runCoreRemoveRedirectStep(state, frame)
             continue
         }
         // ターンやステップを先へ進める前に、宣言されたバーストを適用する（誘発が選択待ちで止まった後の続き。

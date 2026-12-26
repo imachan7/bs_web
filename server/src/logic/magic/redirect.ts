@@ -53,7 +53,7 @@ export function findBothSidesRedirectSource(
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, ownerPid)) {
             for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "targetRedirect" || effect.includes !== "bothSides" || effect.to === "summonedAndRedesignate") continue
+                if (effect.kind !== "targetRedirect" || effect.includes !== "bothSides") continue
                 if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
                 if (effect.turn === "own" && ownerPid !== state.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === state.turnPlayer) continue

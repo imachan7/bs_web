@@ -1336,7 +1336,6 @@ function isHiddenOriginChoice(pc: PendingChoice): boolean {
     return (
         pc.burstActivate !== undefined ||
         pc.kagemusha !== undefined ||
-        pc.coreRemoveRedirect !== undefined ||
         pc.magicEntryChoice !== undefined ||
         pc.provocationUse !== undefined ||
         pc.summonTakeover !== undefined ||

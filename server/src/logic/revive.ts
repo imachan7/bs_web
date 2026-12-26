@@ -1539,12 +1539,15 @@ function tryReviveOnDestroy(
             soulCoreLeavesField(player, inst)
             player.reserve += inst.cores
             detachBravesOnLeave(state, ownerPid, inst)
-            if (player.burst !== null) {
-                player.trashCards.push(player.burst)
+            const replacedBurst = player.burst
+            if (replacedBurst !== null) {
+                player.trashCards.push(replacedBurst)
             }
             player.burst = inst.cardId
             player.burstSet = true
             delete player.burstRevealedCardId
+            // 押し出された旧バーストも「自分でバーストをセットするときに破棄」（Q25570）なので手札に戻せる確認を出す
+            if (replacedBurst !== null) tryBurstReturnOnSelfDiscard(state, ownerPid, replacedBurst)
         } else if ("toHand" in revived || "handOrDeckTop" in revived) {
             // 手札を増やせないときは手札に戻る効果自体が発揮しないので、振り替えもしない（Q5341）。
             // 振り替えの判定は場を離れる前に行い、行き先選択へは印で運ぶ

@@ -3257,7 +3257,8 @@
        "type": "moveCards",
        "from": "revealed",
        "count": "all",
-       "dest": "trash"
+       "dest": "trash",
+       "openedBurstDiscard": true
       }
      ]
     }

@@ -40,8 +40,10 @@ export const BURST_MAGIC_FREE_FLASH_LABEL = "コストを支払わずにフラ�
 // （setBurstFromHandはターン1回制限を受けないため、ここでは触らない）
 // 「セットしているこのカードは、自分で破棄するとき、オープンして手札に戻せる」（F44-9）。
 // 破棄されてトラッシュに置かれた直後に持ち主へ確認する（破棄・コスト支払い・上書きセット自体は成立したまま）。
-// 呼び出しは自分で破棄した経路だけ：上書きセット（placeBurst）・自分の効果/コストの破棄（discardBurstOf の
-// discarderPid === pid）・復活コスト discardOwnBurst。相手の効果での破棄では呼ばない
+// 呼び出しは自分で破棄した経路だけ：上書きセット（placeBurst・復活 toBurst の押し出し。Q25570）・
+// 自分の効果/コストの破棄（discardBurstOf の discarderPid === pid）・復活コスト discardOwnBurst・
+// オープンした自分のバーストを効果文どおり「破棄する」形（moveCards openedBurstDiscard。BS14-053）。
+// 相手の効果での破棄、単にトラッシュに置く形では呼ばない
 export function tryBurstReturnOnSelfDiscard(state: GameState, pid: PlayerId, cardId: string): void {
     if (!hasBurstReturnToHandOnSelfDiscard(cardId)) return
     requestTrashReturn(state, pid, cardId, undefined, `${getCard(cardId).name}をオープンして手札に戻しますか？`)

@@ -1,4 +1,4 @@
-// smoke パート2021（BS47-033 剣獣女王メーディア：F47-4 コア除去効果の対象指定し直し。Q7576〜Q7582）
+// smoke パート2021（BS47-021・060・RV001・RV006＋BS44-RV008 と部品 F47-3/F47-21/F44-9。#2118）
 import {
     act,
     assert,
@@ -16,20 +16,7 @@ import {
 import type { CardInstance, GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 
-const MEDEIA = "BS47-033" // 剣獣女王メーディア（緑・スピリット・コスト4・系統：界渡/剣獣）
-const SWORD = "BS01-053" // リーヴォルフ（緑・スピリット・コスト2・系統：剣獣）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1）
-const ARMOR_GREEN = "BS21-029" // リシアキリン（白・スピリット・コスト2・【重装甲：赤/緑】）
-
-console.log("=== 前提: カードの機械確認 ===")
-{
-    assert(getCard(MEDEIA).name === "剣獣女王メーディア" && getCard(MEDEIA).type === "spirit" && getCard(MEDEIA).cost === 4, "MEDEIAは剣獣女王メーディア")
-    assert(getCard(SWORD).name === "リーヴォルフ" && getCard(SWORD).family.includes("剣獣"), "SWORDは系統：剣獣")
-    assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "VANILLAはロクケラトプス")
-    assert(getCard(ARMOR_GREEN).name === "リシアキリン" && getCard(ARMOR_GREEN).effect.includes("重装甲：赤/緑"), "ARMOR_GREENは【重装甲：赤/緑】")
-    const e1 = getCard(MEDEIA).effects.find((e) => e.id === "BS47-033-e1")
-    assert(e1?.kind === "targetRedirect" && e1.to === "summonedAndRedesignate", "BS47-033-e1は指定し直しの targetRedirect")
-}
 
 function game(seed: string, interactive = true): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "purple", p2: "green" })
@@ -45,208 +32,6 @@ function game(seed: string, interactive = true): GameState {
     return s
 }
 
-function put(s: GameState, pid: PlayerId, cardId: string, cores = 3): ReturnType<typeof createInstance> {
-    const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
-    refreshLevelAsOverrides(s)
-    return inst
-}
-
-function chooseOption(s: GameState, pid: PlayerId, part: string): void {
-    const pc = s.pendingChoice
-    assert(pc?.pid === pid && pc.kind === "option", `${pid}への選択肢が出る（実際: ${pc?.pid}/${pc?.kind} ${pc?.prompt ?? ""}）`)
-    const option = pc?.options?.find((o) => o.includes(part))
-    assert(option !== undefined, `選択肢に「${part}」がある（実際: ${JSON.stringify(pc?.options)}）`)
-    if (option !== undefined) assert(handleAction(s, pid, { type: "resolveChoice", option }) === null, `「${option}」を選ぶ`)
-}
-
-function skip(s: GameState, pid: PlayerId): void {
-    assert(s.pendingChoice?.pid === pid, `${pid}への確認が出る`)
-    assert(handleAction(s, pid, { type: "resolveChoice" }) === null, `${pid}が断る`)
-}
-
-function chooseTarget(s: GameState, pid: PlayerId, instanceId: string): void {
-    const pc = s.pendingChoice
-    assert(pc?.pid === pid && pc.kind === "target", `${pid}への対象選択が出る（実際: ${pc?.pid}/${pc?.kind} ${pc?.prompt ?? ""}）`)
-    assert(pc?.candidates.includes(instanceId) === true, `候補に指定先が含まれる（実際: ${JSON.stringify(pc?.candidates)}）`)
-    assert(handleAction(s, pid, { type: "resolveChoice", instanceId }) === null, "対象を選ぶ")
-}
-
-// 召喚で置くコア数の支払い待ちに答える（keep 個置く選択肢を選ぶ）
-function paySummon(s: GameState, pid: PlayerId, keep = 1): void {
-    let guard = 0
-    while (s.pendingChoice?.pid === pid && s.pendingChoice.effectCostPay && guard++ < 5) {
-        const pc = s.pendingChoice
-        const idx = pc.effectCostPay?.keepByOption?.indexOf(keep) ?? -1
-        const option = pc.options?.[idx >= 0 ? idx : 0]
-        assert(option !== undefined, "召喚の支払い選択肢がある")
-        if (option === undefined) return
-        assert(handleAction(s, pid, { type: "resolveChoice", option }) === null, `召喚コストを払ってコア${keep}個置く`)
-    }
-}
-
-function summonMedeia(s: GameState, keep = 1): void {
-    chooseOption(s, "p2", "剣獣女王メーディア")
-    paySummon(s, "p2", keep)
-}
-
-console.log("=== 1. 動く: 剣獣が対象→1コスト支払って召喚→相手スピリットに指定し直してそのコアを取り除く（Q7576） ===")
-{
-    const s = game("medeia-one")
-    const sword = put(s, "p2", SWORD, 3)
-    const actorSpirit = put(s, "p1", VANILLA, 4)
-    s.players.p2.hand = [MEDEIA]
-    const reserveBefore = s.players.p2.reserve
-    resolveAction(s, "p1", null, {
-        type: "removeCores", side: "opponent", from: ["field"], to: "reserve", target: "one", count: 2,
-        filter: { kinds: ["spirit", "ultimate"] },
-    })
-    summonMedeia(s)
-    assert(s.players.p2.field.spirits.some((sp) => sp.cardId === MEDEIA), "メーディアが召喚されている")
-    assert(s.players.p2.reserve === reserveBefore - 2, `1コスト＋維持コア1個を払う（実際: ${s.players.p2.reserve}）`)
-    chooseTarget(s, "p2", actorSpirit.instanceId)
-    assert(s.pendingChoice === null, "選択待ちが解消する")
-    assert(sword.cores === 3, "元の剣獣のコアは減らない")
-    assert(actorSpirit.cores === 2, `指定し直した相手スピリットのコア2個が取り除かれる（実際: ${actorSpirit.cores}）`)
-}
-
-console.log("=== 2. 動かない: 「スピリットすべて」は変更できず、召喚したメーディアも対象になる（Q7582） ===")
-{
-    const s = game("medeia-all-both")
-    const sword = put(s, "p2", SWORD, 3)
-    const actorSpirit = put(s, "p1", VANILLA, 3)
-    s.players.p2.hand = [MEDEIA]
-    resolveAction(s, "p1", null, {
-        type: "removeCores", side: "both", from: ["spirit"], to: "trash", target: "all", count: 1,
-    })
-    summonMedeia(s, 2)
-    assert(s.pendingChoice === null, "陣営の指定し直しは聞かれない")
-    assert(sword.cores === 2 && actorSpirit.cores === 2, "お互いのスピリットすべてのコア1個ずつが取り除かれる")
-    const medeia = s.players.p2.field.spirits.find((sp) => sp.cardId === MEDEIA)
-    assert(medeia !== undefined && medeia.cores === 1, `召喚したメーディアも対象になりコアが1個減る（実際: ${medeia?.cores}）`)
-}
-
-console.log("=== 3. 動かない: 元の条件に合わない対象・【重装甲：緑】持ちは指定できない（Q7579） ===")
-{
-    const s = game("medeia-candidates")
-    const sword = put(s, "p2", SWORD, 3)
-    const actorSpirit = put(s, "p1", VANILLA, 3)
-    const armor = put(s, "p1", ARMOR_GREEN, 3)
-    const highCost = put(s, "p1", MEDEIA, 3) // コスト4（元の条件コスト3以下に合わない）
-    s.players.p2.hand = [MEDEIA]
-    resolveAction(s, "p1", null, {
-        type: "removeCores", side: "opponent", from: ["field"], to: "reserve", target: "one", count: 1,
-        filter: { kinds: ["spirit"], cost: { max: 3 } },
-    })
-    // 候補はコスト3以下の p2 スピリット＝剣獣だけなので指定は確定し、提示が出る
-    summonMedeia(s)
-    const pc = s.pendingChoice
-    assert(pc?.pid === "p2" && pc.kind === "target", "指定し直しの対象選択が出る")
-    assert(pc?.candidates.includes(actorSpirit.instanceId) === true, "条件に合う相手スピリットは指定できる")
-    assert(pc?.candidates.includes(sword.instanceId) === true, "元の剣獣も指定できる")
-    assert(pc?.candidates.includes(armor.instanceId) !== true, "【重装甲：緑】持ちは指定できない")
-    assert(pc?.candidates.includes(highCost.instanceId) !== true, "元の条件（コスト3以下）に合わない対象は指定できない")
-    chooseTarget(s, "p2", actorSpirit.instanceId)
-    assert(actorSpirit.cores === 2 && sword.cores === 3, "指定し直した対象のコアが取り除かれる")
-}
-
-console.log("=== 4. 動く: 手札に2枚あれば2枚とも召喚でき、最後の指定が有効（Q7580） ===")
-{
-    const s = game("medeia-two")
-    const sword = put(s, "p2", SWORD, 3)
-    const first = put(s, "p1", VANILLA, 4)
-    const second = put(s, "p1", VANILLA, 4)
-    s.players.p2.hand = [MEDEIA, MEDEIA]
-    resolveAction(s, "p1", null, {
-        type: "removeCores", side: "opponent", from: ["field"], to: "reserve", target: "one", count: 2,
-        filter: { kinds: ["spirit", "ultimate"] },
-    })
-    summonMedeia(s)
-    chooseTarget(s, "p2", first.instanceId)
-    // 2枚目の提示が続く
-    summonMedeia(s)
-    chooseTarget(s, "p2", second.instanceId)
-    assert(s.pendingChoice === null, "選択待ちが解消する")
-    assert(s.players.p2.field.spirits.filter((sp) => sp.cardId === MEDEIA).length === 2, "メーディア2枚とも召喚されている")
-    assert(first.cores === 4, "1枚目の指定先のコアは減らない")
-    assert(second.cores === 2, "最後に召喚された方の指定先のコア2個が取り除かれる")
-    assert(sword.cores === 3, "元の剣獣のコアは減らない")
-}
-
-console.log("=== 5. 動かない: 断った場合は元の対象のまま ===")
-{
-    const s = game("medeia-decline")
-    const sword = put(s, "p2", SWORD, 3)
-    const actorSpirit = put(s, "p1", VANILLA, 4)
-    s.players.p2.hand = [MEDEIA]
-    resolveAction(s, "p1", null, {
-        type: "removeCores", side: "opponent", from: ["field"], to: "reserve", target: "one", count: 2,
-        filter: { kinds: ["spirit", "ultimate"] },
-    })
-    skip(s, "p2")
-    assert(s.pendingChoice === null, "選択待ちが解消する")
-    assert(sword.cores === 1, "元の剣獣のコア2個が取り除かれる")
-    assert(actorSpirit.cores === 4, "相手スピリットのコアは減らない")
-    assert(s.players.p2.hand.includes(MEDEIA), "メーディアは手札に残る")
-}
-
-console.log("=== 6. 動く: 「相手のスピリットすべて」は陣営を指定し直せる（Q7581） ===")
-{
-    const s = game("medeia-all-side")
-    const sword = put(s, "p2", SWORD, 3)
-    const actorSpirit = put(s, "p1", VANILLA, 3)
-    s.players.p2.hand = [MEDEIA]
-    resolveAction(s, "p1", null, {
-        type: "removeCores", side: "opponent", from: ["spirit"], to: "trash", target: "all", count: 1,
-    })
-    summonMedeia(s, 2)
-    chooseOption(s, "p2", "アキラのスピリット")
-    assert(s.pendingChoice === null, "選択待ちが解消する")
-    assert(actorSpirit.cores === 2, "指定し直した陣営（効果の使用者側）のコアが取り除かれる")
-    assert(sword.cores === 3, "元の陣営の剣獣のコアは減らない")
-    const medeia = s.players.p2.field.spirits.find((sp) => sp.cardId === MEDEIA)
-    assert(medeia !== undefined && medeia.cores === 2, "メーディアのコアは減らない")
-}
-
-console.log("=== 7. 動く: 2体指定でも召喚1回で2体とも指定し直せる（Q7577） ===")
-{
-    const s = game("medeia-two-targets")
-    const sword = put(s, "p2", SWORD, 3)
-    const other = put(s, "p2", VANILLA, 3)
-    const extra = put(s, "p2", VANILLA, 3)
-    const actorA = put(s, "p1", VANILLA, 3)
-    const actorB = put(s, "p1", VANILLA, 3)
-    s.players.p2.hand = [MEDEIA]
-    resolveAction(s, "p1", null, {
-        type: "removeCores", side: "opponent", from: ["field"], to: "reserve", target: "one", targets: 2, count: 1,
-        filter: { kinds: ["spirit", "ultimate"] },
-    })
-    chooseTarget(s, "p1", sword.instanceId)
-    chooseTarget(s, "p1", other.instanceId)
-    summonMedeia(s)
-    chooseTarget(s, "p2", actorA.instanceId)
-    chooseTarget(s, "p2", actorB.instanceId)
-    assert(s.pendingChoice === null, "選択待ちが解消する")
-    assert(sword.cores === 3 && other.cores === 3 && extra.cores === 3, "元の2体と指定されなかった個体のコアは減らない")
-    assert(actorA.cores === 2 && actorB.cores === 2, "指定し直した2体のコア1個ずつが取り除かれる")
-}
-
-console.log("=== 8. 動かない: 非対話では提示しない ===")
-{
-    const s = game("medeia-noninteractive", false)
-    const sword = put(s, "p2", SWORD, 3)
-    s.players.p2.hand = [MEDEIA]
-    resolveAction(s, "p1", null, {
-        type: "removeCores", side: "opponent", from: ["field"], to: "reserve", target: "one", count: 2,
-        filter: { kinds: ["spirit", "ultimate"] },
-    })
-    assert(s.pendingChoice === null, "提示は出ない")
-    assert(sword.cores === 1, "元の剣獣のコア2個が取り除かれる")
-    assert(s.players.p2.hand.includes(MEDEIA), "メーディアは手札に残る")
-}
-
-
-// ===== 以下、021・060・RV001・RV006・RV008 =====
 function testCard(id: string, base: string, patch: Record<string, unknown>): string {
     CARD_DB.set(id, { ...getCard(base), cardId: id, effects: [], ...patch } as never)
     return id
@@ -306,6 +91,7 @@ function attack(s: GameState, pid: PlayerId, inst: CardInstance, prefer: string[
 }
 const SOUJU2 = testCard("TEST-BS47U05-SOUJU", VANILLA, { name: "テスト想獣", family: ["想獣"], cost: 2 })
 const COST7 = testCard("TEST-BS47U05-C7", VANILLA, { name: "テストコスト7", cost: 7 })
+const ULT7 = testCard("TEST-BS47U05-U7", VANILLA, { name: "テストアルティメット7", type: "ultimate", cost: 7 })
 const COST3 = testCard("TEST-BS47U05-C3", VANILLA, { name: "テストコスト3", cost: 3 })
 const BP4000 = testCard("TEST-BS47U05-BP4", VANILLA, { name: "テストBP4000", levels: [{ level: 1, cores: 1, bp: 4000 }] })
 const BP9000 = testCard("TEST-BS47U05-BP9", VANILLA, { name: "テストBP9000", levels: [{ level: 1, cores: 1, bp: 9000 }] })
@@ -434,6 +220,26 @@ console.log("=== F44-9: セット中のバーストを自分で破棄すると�
     answerAll(s, ["手札に戻す"])
     assert(s.players.p1.hand.includes("BS44-RV008"), "F44-9: 自分の効果で破棄するときは戻せる")
 }
+{
+    // 復活 toBurst の押し出し（BSC24-037 Lv2-3 破壊時バーストとしてセット）も「自分でセットするときに破棄」（Q25570）
+    const s = game2("f449e")
+    const bakishimu = put2(s, "p1", "BSC24-037", 2)
+    placeBurst(s, "p1", "BS47-RV001")
+    destroyTargetsBatch(s, "p2", [{ pid: "p1", instanceId: bakishimu.instanceId }], { sourcePid: "p2", sourceType: "spirit" } as never)
+    answerAll(s, ["戻す", "発動する", "セットする"])
+    assert(s.players.p1.burst === "BSC24-037", "F44-9: 復活したスピリットがバーストとしてセットされる")
+    assert(s.players.p1.hand.includes("BS47-RV001"), "F44-9: 押し出された旧バーストを手札に戻せる")
+}
+{
+    // オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053 召喚時）も含める
+    const s = game2("f449f")
+    placeBurst(s, "p1", "BS47-RV001")
+    s.players.p1.hand = ["BS14-053"]
+    act(s, "p1", { type: "summon", handIndex: 0 })
+    answerAll(s, ["戻す", "発動する"])
+    assert(s.players.p1.burst === null, "F44-9: オープンしたバーストはエリアから外れる")
+    assert(s.players.p1.hand.includes("BS47-RV001"), "F44-9: 破棄する形ならオープンしたバーストを手札に戻せる")
+}
 
 console.log("=== BS47-RV001: バースト 相手召喚時発揮後 BP20000以下+ネクサス破壊／フラッシュ ===")
 {
@@ -474,6 +280,15 @@ console.log("=== BS47-RV006: バースト 同時消滅/破壊のコスト合計�
     destroyTargetsBatch(s, "p2", [{ pid: "p1", instanceId: a.instanceId }], { sourcePid: "p2", sourceType: "spirit" } as never)
     answerAll(s, ["発動する", "発動しない"])
     assert(s.players.p2.deck.length === 37, `RV006-e2: 1体だけならそのコストぶん（相手デッキ${s.players.p2.deck.length}）`)
+}
+{
+    const s = game2("rv006d")
+    const a = put2(s, "p1", COST3, 1)
+    const u = put2(s, "p1", ULT7, 1)
+    placeBurst(s, "p1", "BS47-RV006")
+    destroyTargetsBatch(s, "p2", [{ pid: "p1", instanceId: a.instanceId }, { pid: "p1", instanceId: u.instanceId }], { sourcePid: "p2", sourceType: "spirit" } as never)
+    answerAll(s, ["発動する", "発動しない"])
+    assert(s.players.p2.deck.length === 37, `RV006-e2: 同時に破壊されたアルティメットは合計に入れない（相手デッキ${s.players.p2.deck.length}）`)
 }
 {
     const s = game2("rv006c")

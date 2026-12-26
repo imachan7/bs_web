@@ -68,7 +68,7 @@ export type TriggerRecollect = {
     afterResolve?: true
 }
 
-export type BurstDestroyedMember = { colors: Color[]; cost: number; families: string[]; name: string; namesAs?: string[] }
+export type BurstDestroyedMember = { type: CardType; colors: Color[]; cost: number; families: string[]; name: string; namesAs?: string[] }
 export type BurstDestroyedCond = { colors?: Color[]; minCost?: number; family?: FamilyFilter; nameContains?: string }
 
 export type EventBurstCheck = {
@@ -746,7 +746,6 @@ export interface PendingChoice {
     }
     action: EffectAction // 選択後に resolveAction する本体
     kagemusha?: KagemushaResume // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定の選択待ち（action は解決しない）
-    coreRemoveRedirect?: CoreRemoveRedirectResume // コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4）の召喚確認・指定し直しの選択待ち（action は解決しない）
     actorPid?: PlayerId // action を「誰の効果として」解決するか。省略時は pid（選択者自身）。
     // **選択者と実行者が別**のケースで使う（BS02-012 ケンドラゴス：相手に色を選ばせて、破壊は発生源の持ち主の効果として行う）
     selfInstanceId: string | null // 発生源スピリット（self の復元用）
@@ -1052,13 +1051,6 @@ export type ResumeFrame =
           recordScope?: string
           waitingEvent?: string
       }
-    | {
-          // コア除去の対象指定し直し（BS47-033 F47-4）：手札のカードの召喚が終わったら、指定し直しの確認へ進む
-          kind: "coreRemoveRedirectStep"
-          resume: CoreRemoveRedirectResume
-          beforeSpiritIds: string[] // 召喚前の holder の field.spirits の instanceId 一覧（召喚した個体を見つけるため）
-          summonedCardId: string
-      }
 
 // 場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
 // choose＝場の付け替えと手札の影武者を1回の確認に並べて選ぶ／addMore＝影武者の追加提示／order＝複数枚提示時のターンプレイヤーによる順番決定／freePay＝天守ドッグ等の疲労による無償召喚の確認。
@@ -1083,44 +1075,6 @@ export type KagemushaResume = {
     presented: string[]
     ordered?: string[]
     remaining?: string[]
-    effectId?: string
-    effectDefId?: string
-    burst?: { pid: PlayerId; cardId: string }
-    flashEffect?: true
-    sourceCardId?: string
-    effectSource?: PendingChoice["effectSource"]
-    recordScope?: string
-    waitingEvent?: string
-}
-
-// コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4・Q7576〜Q7582）の選択待ち。
-// mode: one＝指定された対象を指定し直す／allSide＝「相手のスピリットすべて」の陣営を指定し直す／
-// allBoth＝「スピリットすべて」は変更できず召喚だけできる。designatedIds は提示時点で固定した元の指定
-// （2枚目の提示条件はこれで見る）。currentIds はいま有効な対象（one のみ。最後の指定が有効）
-// removeCores アクションに載せる指定し直しの途中経過（内部用。カードデータには書かない）
-export type CoreRemoveRedirectProgress = {
-    designated?: string[] // 指定を集めている途中（複数体指定）
-    queue?: string[] // 適用待ちの対象の列
-    mode?: "designated" | "redesignated"
-    offered?: true
-    allSide?: PlayerId
-    summonedId?: string
-}
-
-export type CoreRemoveRedirectResume = {
-    holder: PlayerId
-    actorPid: PlayerId
-    selfInstanceId: string | null
-    action: EffectAction
-    mode: "one" | "allSide" | "allBoth"
-    stage: "offer" | "redesignate" | "side"
-    designatedIds: string[]
-    currentIds: string[]
-    chosenIds?: string[] // redesignate の途中経過（この回の指定し直しで選んだ分）
-    chosenSide?: PlayerId // allSide で最後に指定した陣営
-    summonCount: number // すでに召喚した枚数
-    handOptions?: { label: string; cardId: string }[]
-    summonedInstanceId?: string // 直前に召喚した個体（指定し直しの発生源。重装甲の判定に使う。Q7579）
     effectId?: string
     effectDefId?: string
     burst?: { pid: PlayerId; cardId: string }

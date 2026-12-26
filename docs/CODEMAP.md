@@ -1934,14 +1934,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
 - `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
 
-## server/src/logic/coreRemoveRedirect.ts
-
-- `coreRemoveRedirectEffectOf`（fn）
-- `coreRemoveRedirectHandCandidates`（fn）：手札から今提示できるカードの cardId 一覧（重複は枚数ぶん返す）
-- `askCoreRemoveRedirect`（fn）：removeCores の指定確定時点で呼ぶ。提示したら true（呼び出し側は中断する）
-- `runCoreRemoveRedirectStep`（fn）：再開スタックから呼ばれる：召喚が終わったら指定し直し（または2枚目の提示）へ進む
-- `resolveCoreRemoveRedirectChoice`（fn）：choice.ts から呼ばれる pending.coreRemoveRedirect の応答処理
-
 ## server/src/logic/coreStepControl.ts
 
 - `CORE_STEP_REPLACE_OPTIONS`（const）
@@ -3461,8 +3453,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OpponentPendingChoice`（型）：待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。
 - `KagemushaResume`（型）：場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
-- `CoreRemoveRedirectProgress`（型）：コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4・Q7576〜Q7582）の選択待ち。
-- `CoreRemoveRedirectResume`（型）
 
 ## server/src/types/constraintDef.ts
 
@@ -3656,10 +3646,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `OracleMode`（型）：《神託》の設定
 - `PlayerState`（型）：プレイヤーの状態
-
-## server/src/types/removeCoresAction.ts
-
-- `RemoveCoresAction`（型）
 
 ## server/src/types/soulCoreCond.ts
 
