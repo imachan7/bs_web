@@ -122,6 +122,7 @@ registerCard({
             id: "TEST-BSC30-KOURIN-CHECK-e1",
             kind: "kourin",
             kourinKind: "normal",
+            from: ["hand"],
             levels: null,
             soul: "trash",
             onto: "spirit",

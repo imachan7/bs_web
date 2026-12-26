@@ -8,7 +8,7 @@ import { attachCardArt, preserveImages } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
 import { paySourceSplitOf } from "./paying"
 import { reservePayableNow } from "./payStages"
-import { hasUsableTrashAccel } from "../../../shared/rules/handUsage"
+import { hasUsableTrashAccel, hasUsableTrashKourin } from "../../../shared/rules/handUsage"
 import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
 import {
     battlers,
@@ -256,7 +256,7 @@ export function renderInfo(
         if (cls === "deck-n") markMillCount(span, "deck", pid, displayDeck, `${tr`デッキ`} `, lang() === "en" ? "" : "枚")
         if (cls === "trash-n") {
             markMillCount(span, "trash", pid, displayTrash, `${tr`トラッシュ`} `, lang() === "en" ? "" : "枚")
-            if (isSelf && !view.spectating && ((view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid))) span.classList.add("usable")
+            if (isSelf && !view.spectating && ((view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid) || hasUsableTrashKourin(view, pid))) span.classList.add("usable")
         }
         next.appendChild(span)
     }

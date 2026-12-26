@@ -58,7 +58,7 @@ CARD_DB.set(BUSOU_ULT, {
     name: "テスト武装アルティメット",
     type: "ultimate",
     effects: [{
-        id: "TEST-BS43U08-BU-e1", kind: "kourin", kourinKind: "normal", levels: null, soul: "trash", onto: "ultimate",
+        id: "TEST-BS43U08-BU-e1", kind: "kourin", kourinKind: "normal", from: ["hand"], levels: null, soul: "trash", onto: "ultimate",
         filter: { family: "武装" }, window: { phase: "attack", turn: "both", timing: "flash" },
     }],
 } as never)

@@ -727,6 +727,7 @@
       {
         "id": "SD43-RV002-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",

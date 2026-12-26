@@ -376,6 +376,7 @@
    {
     "id": "BS23-005-e2",
     "kind": "trashReturnOnNameSummoned",
+    "on": ["summoned"],
     "levels": null,
     "nameIncludes": "シャイニング・ドラゴン"
    },

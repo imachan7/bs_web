@@ -205,7 +205,12 @@ export function scoreMove(view: GameView, me: PlayerId, move: AiMove): number {
             return 80 + (level ? level.bp / 1000 : 0) + card.symbol.length * 5
         }
         case "kourin": {
-            const cardId = my.hand?.[action.handIndex]
+            const cardId =
+                action.fromTrash === true
+                    ? my.trashCards[action.handIndex]
+                    : action.fromTegamoto === true
+                      ? my.tegamoto[action.handIndex]
+                      : my.hand?.[action.handIndex]
             if (!cardId) return 0
             const card = getCard(cardId)
             const level = card.levels[0]

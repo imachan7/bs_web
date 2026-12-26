@@ -46,6 +46,7 @@
             {
                 "id": "BS47-012-e1",
                 "kind": "kourin",
+                "from": ["hand"],
                 "kourinKind": "normal",
                 "levels": null,
                 "soul": "trash",

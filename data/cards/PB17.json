@@ -158,6 +158,7 @@
       {
         "id": "PB17-RVX02-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -635,6 +636,7 @@
       {
         "id": "PB17-X03-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
