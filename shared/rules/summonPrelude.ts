@@ -494,7 +494,7 @@ export function minCostWithSummonPrelude(
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const bestTargets: SummonPreludeTarget[] = []
     for (const spec of specs) {
-        if (spec.reduceBy.kind === "perCount") {
+        if (spec.reduceBy.kind === "perCount" || spec.reduceBy.kind === "fixed") {
             const ids = spec.candidateIds.slice(0, spec.maxCount)
             bestTargets.push({
                 effectId: spec.effectId,
@@ -522,6 +522,9 @@ export function minCostWithSummonPrelude(
                 ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
                 instanceIds: ranked.slice(0, spec.maxCount),
             })
+        } else {
+            const _exhaustive: never = spec.reduceBy
+            throw new Error(`未対応の summonPrelude reduceBy: ${JSON.stringify(_exhaustive)}`)
         }
     }
     return summonCostWithPrelude(board, pid, cardId, bestTargets, opts)
