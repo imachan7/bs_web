@@ -194,10 +194,11 @@ export function summonSpiritFromHandCandidates(
             if (spec.cost !== undefined && card.cost !== spec.cost) return []
             if (summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect", ...(isPaid ? { paid: true as const } : {}) }) !== null) return []
             const maintain = summonMinCores(state, ownerPid, card)
+            const srcColors = instColors(source ?? inst)
             if (!isPaid) {
-                return canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, keep) ? [i] : []
+                return canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, keep, srcColors) ? [i] : []
             }
-            const cost = resolveEffectPay(state, ownerPid, card, spec.pay, { fromHand: true, effectSummon: true }).cost
+            const cost = resolveEffectPay(state, ownerPid, card, spec.pay, { fromHand: true, effectSummon: true, effectSourceColors: srcColors }).cost
             return summonPayPlan(state, ownerPid, cost + maintain, false, false, keep) !== null ? [i] : []
         })
     } finally {
@@ -232,6 +233,7 @@ export function startReviveSummonSpiritFromHand(
     summonFreeFromHandIndex(state, ownerPid, sourceName, handIndex, undefined, {
         ...(spec.pay !== "free" ? { payCost: true as const, effectPay: spec.pay } : {}),
         summonedBy: isPaid ? "effect" : "freeEffect",
+        effectSourceColors: instColors(srcInst),
         ...(keep !== undefined ? { sourceKeep: keep } : {}),
         then: {
             type: "reviveFinishInternal",

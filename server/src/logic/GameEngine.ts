@@ -1083,7 +1083,7 @@ export function finishResshinsokuSummon(state: GameState, pid: PlayerId, info: R
     const at = player.hand[info.handIndex] === info.cardId ? info.handIndex : player.hand.lastIndexOf(info.cardId)
     if (at === -1) return null
     noteKeyword(getCard(info.cardId).effects, "resshinsoku")
-    summonFreeFromHandIndex(state, pid, "【烈神速】", at)
+    summonFreeFromHandIndex(state, pid, "【烈神速】", at, undefined, { effectSourceColors: getCard(info.cardId).colors })
     // 通常の召喚と同じく、召喚が終わったらフラッシュの優先権を相手へ渡す
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null

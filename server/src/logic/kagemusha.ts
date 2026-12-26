@@ -1,8 +1,8 @@
 // 【影武者】・【煌空蝉】（targetRedirect to:"summoned"）の候補収集・確認・召喚再開（BS32 u07・N2／BS43 u14c）
 // docs/design/TARGET_REDIRECT.md §1・Q955〜Q968／BS43_PARTS.md §7.3・Q7035〜Q7042
 import { nexusInstances } from "../../../shared/rules/grandwalker"
-import type { CardInstance, CardType, EffectAction, GameState, KagemushaResume, PendingChoice, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../type"
-import { currentLevel, effectSourceTypeMatches, effectSources, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import type { CardInstance, CardType, Color, EffectAction, GameState, KagemushaResume, PendingChoice, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../type"
+import { currentLevel, effectSourceTypeMatches, effectSources, instColors, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { braveCombineCandidates } from "../../../shared/summon"
@@ -619,6 +619,8 @@ export const kourinOriginRedirectSummonInternalHandler: ActionHandler<"kourinOri
         action.braveChoice === "asked"
             ? resolveAskedBraveCombineChoice(state, owner, action.cardId, ctx.targetInstanceId)
             : action.braveChoice
+    const srcInst = findInstanceAnywhere(state, action.sourceInstanceId)
+    const effectSourceColors = srcInst ? instColors(srcInst) : getCard(action.cardId).colors
     summonFreeFromKourinOrigin(
         state,
         owner,
@@ -630,6 +632,7 @@ export const kourinOriginRedirectSummonInternalHandler: ActionHandler<"kourinOri
             ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
             ...(action.placeSoulCore ? { placeSoulCore: true as const } : {}),
             originIndex: action.originIndex,
+            effectSourceColors,
         },
         (progress) => ({
             type: "kourinOriginRedirectSummonInternal",

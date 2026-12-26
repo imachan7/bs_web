@@ -455,7 +455,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 if (inZone) takeOut()
             }
             // placeCores が付いていれば、置くコアの選択待ちでコストと余分は払い済み（summonCores.ts）
-            const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
+            const srcColors = ctx.srcColors ?? (ctx.self ? getCard(ctx.self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
             const maintain = hostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
             const costAt = (n: number) => (isPaid ? resolveEffectPay(state, owner, card, action.pay!, { fromHand: false, origin: "deck", effectSummon: true, millDeckCount: n, effectSourceColors: srcColors }).cost : 0)
             let millDeckCount = action.millDeckCount ?? 0

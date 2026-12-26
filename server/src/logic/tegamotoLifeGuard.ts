@@ -250,7 +250,7 @@ function applyGuardCandidate(
         if (cardId === undefined) return { kind: "none" }
         noteCoverage(c.effect, "beforeOwnLifeDamagedFromHand")
         log(state, `${player.name}は手札の${c.name}を召喚してライフの減少を防いだ。`)
-        summonFreeFromHandIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay })
+        summonFreeFromHandIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay, effectSourceColors: getCard(cardId).colors })
         return { kind: "guarded" }
     }
     if (c.kind === "handDiscard") {

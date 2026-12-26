@@ -285,7 +285,7 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, 
             if (candidates.length === 0) continue
             const rawMax = typeof action.count === "number" ? action.count : candidates.length
             const maxCount = Math.min(rawMax, candidates.length)
-            const optional = true
+            const optional = "upTo" in action && action.upTo === true
             specs.push({
                 effectId: effect.id,
                 sourceInstanceId,

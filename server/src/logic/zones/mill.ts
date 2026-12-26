@@ -810,7 +810,7 @@ export function stepOfferTrashToHand(
         const entry = card.effects.find((e) => e.kind === "onMilledFromDeck" && e.id === item.effectId)
         if (item.summonPayFixed !== undefined) {
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
-            summonFreeFromTrashIndex(state, item.pid, card.name, idx, { effectPay: { fixed: item.summonPayFixed } })
+            summonFreeFromTrashIndex(state, item.pid, card.name, idx, { effectPay: { fixed: item.summonPayFixed }, effectSourceColors: card.colors })
             return
         }
         if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return

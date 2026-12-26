@@ -796,7 +796,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
             // F47-27（SD47-006）：手元に置かずに pay（固定額1）を支払って召喚できる。
             // 召喚条件・維持コア＋支払い分が足りない・断ったときは通常どおり手元に置く
             const pay = action.after.pay
-            const payCost = resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true }).cost
+            const payCost = resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors }).cost
             const canSummon = canSummonInstead(pay)
             if (chosenOption === undefined && canSummon && state.interactiveTargets) {
                 requestChoice(
@@ -998,7 +998,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
     if (state.magicsInUse?.length === 0) delete state.magicsInUse
     player.trashCards.push(entry.cardId)
-    summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { declinable: true })
+    summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { declinable: true, effectSourceColors: card.colors })
 }
 
 const handlers = {

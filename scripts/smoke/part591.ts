@@ -29,10 +29,10 @@ console.log("=== 1. 単発の召喚が2回続いたら、余分は2回払う ===
 console.log("=== 2. 同時に召喚する効果の中では1回だけ ===")
 {
     const s = game()
-    assert(payFreeSummonSurcharge(s, "p1", getCard(CAP), true) && payFreeSummonSurcharge(s, "p1", getCard(CAP), true), "2体とも払える")
+    assert(payFreeSummonSurcharge(s, "p1", getCard(CAP), true, []) && payFreeSummonSurcharge(s, "p1", getCard(CAP), true, []), "2体とも払える")
     assert(s.players.p1.reserve === 4, `リザーブ 5→4（実際は${s.players.p1.reserve}）`)
-    assert(canPayFreeSummonSurcharge(s, "p1", getCard(CAP), 4, true), "払い済みなので3体目は余分なしで判定する")
-    assert(!canPayFreeSummonSurcharge(s, "p1", getCard(CAP), 4), "単発の召喚は払い済みの印を見ない")
+    assert(canPayFreeSummonSurcharge(s, "p1", getCard(CAP), 4, true, false, undefined, []), "払い済みなので3体目は余分なしで判定する")
+    assert(!canPayFreeSummonSurcharge(s, "p1", getCard(CAP), 4, false, false, undefined, []), "単発の召喚は払い済みの印を見ない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part591）")

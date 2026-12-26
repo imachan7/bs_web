@@ -766,11 +766,12 @@ export function kourinOriginMoveCandidates(params: MoveKourinOriginParams): Kour
     const dest = params.action.dest
     if (dest.to !== "summonFree" && dest.to !== "summon") return candidates
     const paid = dest.to === "summon" && isEffectPayPaid(dest.pay)
+    const srcColors = params.self ? instColors(params.self) : []
     // 召喚できない・支払えないカードを選ばせると、選んだあとで不発になる
     return candidates.filter(
         (c) =>
             summonDenial(params.state, { pid: params.owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect", ...(paid ? { paid: true as const } : {}) }) === null &&
-            (dest.to !== "summon" || canPayKourinOriginSummon(params.state, params.owner, c.cardId, dest.pay)),
+            (dest.to !== "summon" || canPayKourinOriginSummon(params.state, params.owner, c.cardId, dest.pay, srcColors)),
     )
 }
 
@@ -818,6 +819,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 ...(action.dest.to === "summon" ? { pay: action.dest.pay } : {}),
                 ...((action.dest.to === "summonFree" || action.dest.to === "summon") && action.dest.exhausted ? { exhausted: true } : {}),
                 ...((action.dest.to === "summonFree" || action.dest.to === "summon") && action.dest.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                effectSourceColors: self ? instColors(self) : [],
             },
             (progress) => ({
                 type: "moveKourinOriginInternal" as const,

@@ -170,7 +170,7 @@ function canPayKourinOriginSummon(state: GameState, pid: PlayerId, cardId: strin
                 getCard(originCardId).name,
                 target.instanceId,
                 originCardId,
-                { pay: freeEff.pay },
+                { pay: freeEff.pay, effectSourceColors: getCard(originCardId).colors },
                 (progress) => ({
                     type: "kourinPostStackOriginInternal",
                     targetInstanceId: target.instanceId,
@@ -234,6 +234,7 @@ const handlers = {
                     action.originCardId,
                     {
                         pay: freeEff.pay,
+                        effectSourceColors: getCard(action.originCardId).colors,
                         ...(braveChoice !== undefined ? { braveChoice } : {}),
                         ...(placeCores !== undefined ? { placeCores } : {}),
                         ...(placeSoulCore !== undefined ? { placeSoulCore } : {}),

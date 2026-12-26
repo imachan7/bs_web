@@ -297,6 +297,98 @@ console.log("=== 3. BS46-020 ゴッドシーカー 司書ドール†レナ†�
     resolveAction(s, "p2", gw, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: "free" }, undefined, ["white"], "nexus")
     assert(s.players.p2.reserve === 5, `020-e2(main): メインステップは余分0（実残=${s.players.p2.reserve}）`)
 }
+{
+    // e2 (G46-3) (h) 【不死】で3コスト余分が掛かる（fushi.ts の実経路）
+    const FUSHI_ID = "SD41-001" // デスリターナー（コスト2・【不死：0/3】）
+    const COST0_SP = "BS01-001" // ゴドラ（コスト0）
+    const fushiCard = getCard(FUSHI_ID)
+    const origColors = [...fushiCard.colors]
+    try {
+        fushiCard.colors = ["purple", "white"]
+        // コア不足（リザーブ4＋破壊戻り1=5 < コスト2+余分3+維持1=6）→ 不死召喚できない
+        const sNo = game("u09-020-fushi-no", "attack")
+        putSpirit(sNo, "p1", RENA, 1)
+        const victimNo = putSpirit(sNo, "p2", COST0_SP, 1) // コスト0
+        sNo.players.p2.trashCards = [FUSHI_ID]
+        sNo.players.p2.reserve = 4
+        resolveAction(sNo, "p1", null, { type: "destroy", count: 1 }, victimNo.instanceId, ["red"], "magic")
+        assert(!sNo.players.p2.field.spirits.some((sp) => sp.cardId === FUSHI_ID), "020-e2(fushi): コア不足だと【不死】で3コスト余分を払えず召喚されない")
+
+        // コア十分（リザーブ6＋破壊戻り1=7 → 2+3+1=6消費で残り1）
+        const sOk = game("u09-020-fushi-ok", "attack")
+        putSpirit(sOk, "p1", RENA, 1)
+        const victimOk = putSpirit(sOk, "p2", COST0_SP, 1)
+        sOk.players.p2.trashCards = [FUSHI_ID]
+        sOk.players.p2.reserve = 6
+        resolveAction(sOk, "p1", null, { type: "destroy", count: 1 }, victimOk.instanceId, ["red"], "magic")
+        assert(sOk.players.p2.field.spirits.some((sp) => sp.cardId === FUSHI_ID), "020-e2(fushi): 3コスト余分を払って【不死】召喚できた")
+        assert(sOk.players.p2.reserve === 1, `020-e2(fushi): コスト2+余分3+維持1=6消費（実残=${sOk.players.p2.reserve}）`)
+    } finally {
+        fushiCard.colors = origColors
+    }
+}
+{
+    // e2 (G46-3) (i) トラッシュからの召喚で3コスト余分が掛かる
+    const sNo = game("u09-020-trash-no", "attack")
+    putSpirit(sNo, "p1", RENA, 1)
+    const whiteSpNo = putSpirit(sNo, "p2", "BS45-035", 1)
+    sNo.players.p2.trashCards = [VANILLA]
+    sNo.players.p2.reserve = 2 // 場の1コア込みでも計3 < 余分3+維持1=4
+    resolveAction(sNo, "p2", whiteSpNo, { type: "moveCards", from: "trash", dest: "summon", count: 1, pay: "free" })
+    assert(!sNo.players.p2.field.spirits.some((sp) => sp.cardId === VANILLA), "020-e2(trash): 3コスト余分が足りずトラッシュから召喚できない")
+
+    const sOk = game("u09-020-trash-ok", "attack")
+    putSpirit(sOk, "p1", RENA, 1)
+    const whiteSpOk = putSpirit(sOk, "p2", "BS45-035", 1)
+    sOk.players.p2.trashCards = [VANILLA]
+    sOk.players.p2.reserve = 6
+    resolveAction(sOk, "p2", whiteSpOk, { type: "moveCards", from: "trash", dest: "summon", count: 1, pay: "free" })
+    assert(sOk.players.p2.field.spirits.some((sp) => sp.cardId === VANILLA), "020-e2(trash): 3コスト余分を払ってトラッシュから召喚できた")
+    assert(sOk.players.p2.reserve === 2, `020-e2(trash): 余分3+維持1=4消費（実残=${sOk.players.p2.reserve}）`)
+}
+{
+    // e2 (G46-3) (j) デッキからオープンした召喚で3コスト余分が掛かる
+    const sNo = game("u09-020-open-no", "attack")
+    putSpirit(sNo, "p1", RENA, 1)
+    const whiteSpNo = putSpirit(sNo, "p2", "BS45-035", 1)
+    sNo.players.p2.deck.unshift(VANILLA)
+    sNo.players.p2.reserve = 2 // 場の1コア込みでも計3 < 余分3+維持1=4
+    resolveAction(sNo, "p2", whiteSpNo, { type: "sequence", actions: [{ type: "revealOpen", count: 1 }, { type: "moveCards", from: "revealed", dest: "summon", count: 1, pay: "free" }] })
+    assert(!sNo.players.p2.field.spirits.some((sp) => sp.cardId === VANILLA), "020-e2(open): 3コスト余分が足りずオープンから召喚できない")
+
+    const sOk = game("u09-020-open-ok", "attack")
+    putSpirit(sOk, "p1", RENA, 1)
+    const whiteSpOk = putSpirit(sOk, "p2", "BS45-035", 1)
+    sOk.players.p2.deck.unshift(VANILLA)
+    sOk.players.p2.reserve = 6
+    resolveAction(sOk, "p2", whiteSpOk, { type: "sequence", actions: [{ type: "revealOpen", count: 1 }, { type: "moveCards", from: "revealed", dest: "summon", count: 1, pay: "free" }] })
+    assert(sOk.players.p2.field.spirits.some((sp) => sp.cardId === VANILLA), "020-e2(open): 3コスト余分を払ってオープンから召喚できた")
+    assert(sOk.players.p2.reserve === 2, `020-e2(open): 余分3+維持1=4消費（実残=${sOk.players.p2.reserve}）`)
+}
+{
+    // e2 (G46-3) (k) 復活（BS45-035 白 reviveOnDestroy + summonSpiritFromHand fixed:1）で3コスト余分が掛かる
+    const REVIVE_SRC = "BS45-035"
+    const KIJUU_6 = "BS45-040"
+    // コア不足（リザーブ3 + 場の1コア=4 < fixed:1 + 余分3 + 維持1 = 5）→ 復活召喚できない
+    const sNo = game("u09-020-revive-no", "attack")
+    putSpirit(sNo, "p1", RENA, 1)
+    const revNo = putSpirit(sNo, "p2", REVIVE_SRC, 1)
+    sNo.players.p2.hand = [KIJUU_6]
+    sNo.players.p2.reserve = 3
+    resolveAction(sNo, "p1", null, { type: "destroy", count: 1 }, revNo.instanceId, ["red"], "magic")
+    assert(!sNo.players.p2.field.spirits.some((sp) => sp.cardId === KIJUU_6), "020-e2(revive): 3コスト余分が足りず復活召喚できない")
+
+    // コア十分（リザーブ6、BS45-035は手札へ戻りコア1がリザーブへ→ 6+1 - (fixed1+余分3+維持1) = 2）
+    const sOk = game("u09-020-revive-ok", "attack")
+    putSpirit(sOk, "p1", RENA, 1)
+    const revOk = putSpirit(sOk, "p2", REVIVE_SRC, 1)
+    sOk.players.p2.hand = [KIJUU_6]
+    sOk.players.p2.reserve = 6
+    resolveAction(sOk, "p1", null, { type: "destroy", count: 1 }, revOk.instanceId, ["red"], "magic")
+    assert(sOk.players.p2.field.spirits.some((sp) => sp.cardId === KIJUU_6), "020-e2(revive): 3コスト余分を払って復活召喚できた")
+    assert(sOk.players.p2.hand.includes(REVIVE_SRC), "020-e2(revive): 復活元は手札へ戻った")
+    assert(sOk.players.p2.reserve === 2, `020-e2(revive): fixed1+余分3+維持1=5消費・戻り+1で残り2（実残=${sOk.players.p2.reserve}）`)
+}
 
 // =========================================================================
 // 4. BS46-021 デスウォーリアー（e1 G46-4 破壊時トラッシュから呪鬼コスト4召喚＋《神託》不発）
@@ -304,13 +396,29 @@ console.log("=== 3. BS46-020 ゴッドシーカー 司書ドール†レナ†�
 console.log("=== 4. BS46-021 デスウォーリアー（e1 G46-4） ===")
 {
     const s = game("u09-021", "main")
+    s.interactiveTargets = true
     const gw = putGw(s, "p1", RORO, 1) // コスト3以上すべての召喚で《神託》する
-    putSpirit(s, "p1", VANILLA, 1) // デスハーピィ召喚時の強制自壊の身代わり
+    const van = putSpirit(s, "p1", VANILLA, 1) // デスハーピィ召喚時の強制自壊の身代わり
     const dw = putSpirit(s, "p1", DEATH_WARRIOR, 1)
     s.players.p1.trashCards = [DEATH_HARPY] // 呪鬼・コスト4
     s.players.p1.reserve = 5
     const gwCoresBefore = gw.cores
     resolveAction(s, "p2", null, { type: "destroy", count: 1 }, dw.instanceId, ["red"], "magic")
+    for (let i = 0; i < 15 && s.pendingChoice; i++) {
+        const c = s.pendingChoice
+        if (c.kind === "option" && c.options) {
+            const pick = c.options.find((o) => o.includes("1個")) ?? c.options[0]!
+            assert(handleAction(s, c.pid, { type: "resolveChoice", option: pick }) === null, "021-e1: option 処理")
+        } else if (c.kind === "card" && c.cardIndices && c.cardIndices.length > 0) {
+            assert(handleAction(s, c.pid, { type: "resolveChoice", cardIndex: c.cardIndices[0]! }) === null, "021-e1: トラッシュのデスハーピィ選択")
+        } else if (c.candidates.includes(van.instanceId)) {
+            assert(handleAction(s, c.pid, { type: "resolveChoice", instanceId: van.instanceId }) === null, "021-e1: 身代わりバニラを破壊")
+        } else if (c.candidates.length > 0) {
+            assert(handleAction(s, c.pid, { type: "resolveChoice", instanceId: c.candidates[0]! }) === null, "021-e1: 候補選択")
+        } else {
+            assert(handleAction(s, c.pid, { type: "resolveChoice" }) === null, "021-e1: 選択完了")
+        }
+    }
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === DEATH_HARPY), "021-e1: 破壊時にトラッシュの呪鬼コスト4を1コストで召喚")
     assert(gw.cores === gwCoresBefore, `021-e1: この効果で《神託》は発揮されない（cores=${gw.cores}）`)
     // デスウォーリアー破壊(+1) - 1コスト召喚(-1) - 維持1(-1) + デスハーピィ召喚時で身代わりバニラ破壊(+1) = 5
@@ -344,9 +452,9 @@ console.log("=== 5. BS46-023 謎神メジェド（e1〜e9・e10 G46-5） ===")
     s.players.p1.hand = [MEDJED]
     const p2ResBefore = s.players.p2.reserve
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) === null, "023-e10(a): メジェド召喚")
-    // 1. ドロー確認 → 断る（requestActivationConfirm は decline: true で断る）
+    // 1. ドロー確認 → 断る（option 省略で断る）
     assert(s.pendingChoice?.kind === "option" && s.pendingChoice.pid === "p1", `023-e10(a): ドロー確認が出る（kind=${s.pendingChoice?.kind}）`)
-    assert(handleAction(s, "p1", { type: "resolveChoice", decline: true }) === null, "023-e10(a): 1ドローを断る")
+    assert(handleAction(s, "p1", { type: "resolveChoice" }) === null, "023-e10(a): 1ドローを断る")
     assert(s.players.p1.hand.length === 0, "023-e10(a): ドローを断ったので手札は増えない")
     // 2. 創界神破壊の確認 → 受ける
     assert(s.pendingChoice?.kind === "option" && s.pendingChoice.pid === "p1", `023-e10(a): 創界神破壊の確認が出る（kind=${s.pendingChoice?.kind}）`)
@@ -359,7 +467,8 @@ console.log("=== 5. BS46-023 謎神メジェド（e1〜e9・e10 G46-5） ===")
     assert(!s.players.p2.field.grandwalkers.some((g) => g.instanceId === gwDrop.instanceId), "023-e10(a): gwDropが破壊された")
     assert(s.players.p2.field.grandwalkers.some((g) => g.instanceId === gwSolo.instanceId), "023-e10(a): 同名1つのオシリスは残った")
     assert(s.players.p2.trashCards.includes(APOLLON), "023-e10(a): 破壊された創界神カードはトラッシュへ")
-    assert(s.players.p2.soulCore?.zone === "reserve", "023-e10(a): Q22727 創界神上の[ソウルコア]はリザーブへ戻る")
+    const p2SoulZone = (s.players.p2.soulCore as { zone: string } | null)?.zone
+    assert(p2SoulZone === "reserve", "023-e10(a): Q22727 創界神上の[ソウルコア]はリザーブへ戻る")
     assert(s.players.p2.reserve === p2ResBefore + 1, `023-e10(a): Q629 通常コアはボイドへ行き、リザーブは[ソウルコア]の1個だけ増える（実=${s.players.p2.reserve - p2ResBefore}）`)
 }
 {
@@ -627,7 +736,7 @@ console.log("=== 11. BS46-073 ダマスカス・ゴレム（e1・e2・e3・e4）
     const s = game("u09-073", "main")
     s.players.p1.hand = [DAMASCUS]
     assert(costOf(s, "p1", DAMASCUS) === 7, "073-e1: ネクサス無しはコスト7")
-    putNexus(s, "p1", RED_NEXUS, 1)
+    const redNex = putNexus(s, "p1", RED_NEXUS, 1)
     assert(costOf(s, "p1", DAMASCUS) === 4, "073-e1: 自分のネクサスがあると手札コスト4（赤ネクサスで軽減0→4）")
     const blueNex = putNexus(s, "p1", BLUE_NEXUS, 1)
     assert(costOf(s, "p1", DAMASCUS) === 3, "073-e1: 青ネクサス追加で軽減1が効き3")
@@ -636,6 +745,7 @@ console.log("=== 11. BS46-073 ダマスカス・ゴレム（e1・e2・e3・e4）
     const dam = putSpirit(s, "p1", DAMASCUS, 4) // Lv3
     const gw = putGw(s, "p1", SET, 1)
     s.players.p1.trashCards = [RED_NEXUS, BLUE_NEXUS]
+    redNex.isRested = true
     blueNex.isRested = true
     const nexCoresBefore = blueNex.cores
     assert(handleAction(s, "p1", { type: "attack", instanceId: dam.instanceId }) === null, "073-e234: Lv3アタック")
@@ -654,7 +764,7 @@ console.log("=== 12. BS46-076 天空の双璧グリフ・ヴァルチャー（e1
     // e1: 爪鳥スピリット無しだと手札からの通常召喚は不可、オープンからの召喚は条件無視で可能
     const s = game("u09-076-e1", "main")
     assert(summonDenial(s, { pid: "p1", cardId: GRYPH, from: "hand", cause: "normal" }) !== null, "076-e1: 爪鳥スピリット無しでは通常召喚不可")
-    s.players.p1.revealed = [GRYPH]
+    s.revealedCards = { pid: "p1", cardIds: [GRYPH] }
     resolveAction(s, "p1", null, { type: "moveCards", from: "revealed", dest: "summon", count: 1, pay: "free" })
     assert(s.players.p1.field.ultimates.some((u) => u.cardId === GRYPH), "076-e1: オープンからの召喚では召喚条件を無視して召喚できる")
 }
@@ -698,6 +808,8 @@ console.log("=== 12. BS46-076 天空の双璧グリフ・ヴァルチャー（e1
     assert(handleAction(s, "p2", { type: "pass" }) === null, "076-e3: p2パス")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "076-e3: p1パス")
     assert(handleAction(s, "p2", { type: "block", instanceId: oppBig.instanceId }) === null, "076-e3: 高BPでブロック")
+    assert(handleAction(s, "p2", { type: "pass" }) === null, "076-e3: flash2 p2パス")
+    assert(handleAction(s, "p1", { type: "pass" }) === null, "076-e3: flash2 p1パス")
     assert(s.players.p1.field.ultimates.some((u) => u.instanceId === gryph.instanceId), "076-e3: グリフはBP比べで破壊されない")
 
     oppBig.isRested = false
@@ -705,6 +817,8 @@ console.log("=== 12. BS46-076 天空の双璧グリフ・ヴァルチャー（e1
     assert(handleAction(s, "p2", { type: "pass" }) === null, "076-e3: p2パス")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "076-e3: p1パス")
     assert(handleAction(s, "p2", { type: "block", instanceId: oppBig.instanceId }) === null, "076-e3: 高BPでブロック")
+    assert(handleAction(s, "p2", { type: "pass" }) === null, "076-e3: flash2 p2パス")
+    assert(handleAction(s, "p1", { type: "pass" }) === null, "076-e3: flash2 p1パス")
     assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === tsume.instanceId), "076-e3: 味方爪鳥スピリットもこのターンBP比べで破壊されない")
 }
 
