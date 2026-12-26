@@ -14,7 +14,7 @@ import { coreRemovalAllowed } from "../coreGate"
 import { kyokaBonus } from "../keywords/kyoka"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
-import { createInstance, currentLevel, draw, findNexus, getCard, instMinLevelCores, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
+import { createInstance, currentLevel, draw, findInstanceAnywhere, findNexus, getCard, instMinLevelCores, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import {
     applyBothSidesRedirectToCandidates,
     bothSidesPids,
@@ -123,7 +123,7 @@ export function enemyDestroyCandidatesForPay(
     srcType: CardType | undefined,
 ): CardInstance[] {
     const opp = opponentOf(owner)
-    const srcInst = selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined
+    const srcInst = selfInstanceId ? (findInstanceAnywhere(state, selfInstanceId) ?? undefined) : undefined
     const srcCardId = srcInst?.cardId
     const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
     // 使用可否の判定でも解決時と同じく maxCostPer を cost.max に足す（足さないと対象なし扱いになる。BS18-083）
@@ -386,7 +386,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
         const extraAttempt = action.ignoresArmor ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : undefined
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined) {
-            const bonus = destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, self?.cardId, self)
+            const bonus = destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, self?.cardId, self, action.activationLevel)
             if (bonus > 0) filter.maxBp += bonus
             if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) filter.maxBp += uTriggerDestroyBpBonusOn(state, self ?? undefined)
         }
@@ -1265,7 +1265,7 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
     // destroyBpThresholdBonus も BP合計・コスト合計の数値の予算に乗る（BS32 F1・BS34 F2）
     const threshold =
         byBp && b.counter === undefined && b.amount !== undefined
-            ? destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
+            ? destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId, self, action.activationLevel)
             : (b.by === "cost" || b.by === "costIgnoringBraves") && b.counter === undefined && b.amount !== undefined
               ? destroyCostThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
               : 0

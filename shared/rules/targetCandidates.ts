@@ -208,6 +208,16 @@ export function findBattlerOnBoard(board: Board, instanceId: string | undefined)
     return null
 }
 
+function findSourceOnBoard(board: Board, instanceId: string | undefined): CardInstance | undefined {
+    if (instanceId === undefined) return undefined
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const p = board.players[pid]
+        const hit = [...battlers(p), ...nexusInstances(p), ...p.field.combinedBraves].find((s) => s.instanceId === instanceId)
+        if (hit) return hit
+    }
+    return undefined
+}
+
 // destroyBpThresholdBonus.sourceColor の判定（サーバー・画面の3か所が共用）。
 // 発生源の個体が分かれば今の色（colorAs 込み）、分からなければ発生源カードの色で見る
 export function destroyBonusSourceColorOk(color: Color | undefined, sourceInst: CardInstance | null | undefined, sourceCardId: string | undefined): boolean {
@@ -252,10 +262,22 @@ function destroyBpBonusEntryMatches(
         }
     }
     if (!destroyBonusSourceColorOk(effect.sourceColor, sourceInst, sourceCardId ?? ctx?.effectSource?.cardId)) return false
+    if (effect.sourceScope === "self" && sourceInst?.instanceId !== source.instanceId) return false
+    if (effect.sourceScope === "excludeSelf" && sourceInst?.instanceId === source.instanceId) return false
+    const resolvedCid = sourceInst?.cardId ?? sourceCardId ?? ctx?.effectSource?.cardId
+    const isGwSource = srcType === "nexus" && resolvedCid !== undefined && card(resolvedCid).nexusKind === "grandwalker"
     const extra = srcType !== undefined && ctx?.effectSource?.type === srcType ? ctx.effectSource.extraSourceTypes : undefined
     if (
         effect.sourceTypes !== undefined
-            ? !(effectSourceTypeMatches(effect.sourceTypes, srcType, extra) && numeric)
+            ? !(
+                  (isGwSource
+                      ? effect.sourceTypes.includes("grandwalker")
+                      : effectSourceTypeMatches(
+                            effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"),
+                            srcType,
+                            extra,
+                        )) && numeric
+              )
             : effect.forUltimate
                 ? !(srcType === "ultimate" && numeric)
                 : !(srcType === "spirit" || srcType === "magic")
@@ -349,7 +371,7 @@ export function destroyCandidateCountForPay(
     ctx?: PayJudgeContext,
 ): number {
     const opp = opponentOf(owner)
-    const srcInst = findBattlerOnBoard(board, selfInstanceId)?.inst
+    const srcInst = findSourceOnBoard(board, selfInstanceId)
     const srcCardId = srcInst?.cardId
     if (action.eachFilter) {
         const ids = new Set<string>()
