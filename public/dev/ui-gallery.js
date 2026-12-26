@@ -3641,6 +3641,7 @@ const SCENES = [
           mockedLobbyCount++
           const now = Date.now()
           const body = {
+            tables: [],
             random: 1,
             playing: 2,
             online: 5,
