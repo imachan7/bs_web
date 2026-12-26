@@ -1004,6 +1004,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     state.millCountThisTurn = { p1: 0, p2: 0 }
     delete state.millCountThisTurnBrave
     state.coreGainCountThisTurn = { p1: 0, p2: 0 }
+    state.coreGainCountByEffect = {}
     state.millCountThisTurnMutual = { p1: 0, p2: 0 }
 
     // PX18 時統べる幻龍神アマテラス：atTurnEnd（ターン終了時効果）の解決で extraAttackStep が

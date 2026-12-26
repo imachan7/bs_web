@@ -85,9 +85,18 @@ export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
 export function initStagedPay(v: GameView, pay: PayingState, opts: { forceCostStage?: boolean; levelChoosable?: boolean; empty?: boolean } = {}): void {
     const cardId = payingCardId(v, pay)
     const isSoulSoku = pay.forMeisai === undefined && pay.asMagic !== true && pay.forHandAbility === undefined && cardId !== undefined && isSoulSokuSummon(v, v.you, cardId)
+    const isSoulCoreToTrash = pay.forMeisai === undefined && pay.asMagic !== true && pay.forHandAbility === undefined && pay.mode?.kind === "soulCoreToTrash"
     if (isSoulSoku && v.players[v.you].soulCore?.zone === "reserve") pay.useSoulCore = true
+    if (isSoulCoreToTrash) {
+        const soul = v.players[v.you].soulCore
+        if (soul?.zone === "reserve") pay.useSoulCore = true
+        else if (soul?.zone === "instance") {
+            pay.soulPayInstanceId = soul.instanceId
+            pay.soulPayMode = "cost"
+        }
+    }
     const needs = payingStageNeeds(v, pay)
-    pay.step = (isSoulSoku ? needs.cost > 1 : needs.cost > 0) || opts.forceCostStage === true ? "cost" : "place"
+    pay.step = (isSoulSoku || isSoulCoreToTrash ? needs.cost > 1 : needs.cost > 0) || opts.forceCostStage === true ? "cost" : "place"
     pay.costAssigned = {}
     pay.costReserve = 0
     pay.placeReserve = 0

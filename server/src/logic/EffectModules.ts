@@ -173,8 +173,11 @@ export function resistanceAgainst(
     const meisaiToll = tryMeisaiToll(state, targetOwnerPid, target, burstAware)
     if (meisaiToll) return meisaiToll
     // ④ コストを払って受けない耐性（円卓）。③同様、盤面の耐性を全部見たあとに判定する（先に払うと、元々防げていた対象化にまで手札を使ってしまう）。
-    // 「一切の効果で防げない」なら払っても防げないので聞かない。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
-    if (attempt.pierce !== undefined) return null
+    // 「一切の効果で防げない」なら防げない（Q7603：対話で手元戻しコストを払った場合も decision を消費しつつ貫通させる）。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
+    if (attempt.pierce !== undefined) {
+        if (state.payNegateDecision?.targetInstanceId === target.instanceId) delete state.payNegateDecision
+        return null
+    }
     return tryPayableTargetNegate(state, targetOwnerPid, target, burstAware)
 }
 
@@ -267,10 +270,10 @@ export function askPayToNegateIfNeeded(
     // 非対話（テスト・自動解決）では聞かない。従来どおり払える限り自動で払う
     if (!state.interactiveTargets) return false
     if (attempt.probing) return false
-    if (attempt.scope !== "targeted") return false
+    if (attempt.scope !== "targeted" && attempt.scope !== "area") return false
     if (attempt.actorPid === targetOwnerPid) return false
     if (attempt.sourceType === undefined) return false
-    if (askMeisaiPayIfNeeded(state, targetOwnerPid, target, attempt, resume, self, sourceName)) return true
+    if (attempt.scope === "targeted" && askMeisaiPayIfNeeded(state, targetOwnerPid, target, attempt, resume, self, sourceName)) return true
     // すでに答えが出ている（＝この中断から戻ってきた）なら聞き直さない
     if (state.payNegateDecision?.targetInstanceId === target.instanceId) return false
     // 盤面だけで決まる耐性で既に防げているなら、コストを使わせない（tryPayableTargetNegate と同じ順序）

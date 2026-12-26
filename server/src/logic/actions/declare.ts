@@ -9,6 +9,7 @@ import { cardNameIs, instBaseCost, instColors } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { matchesPick } from "./revealAction"
 import { trashCardCostAs } from "../../../../shared/cost"
+import { countedAmount } from "../counted"
 
 type DeclareAction = Extract<EffectAction, { type: "declare" }>
 type Value = string | number
@@ -32,11 +33,11 @@ function valuesOf(what: DeclareAction["what"], inst: CardInstance): Value[] {
     return [instBaseCost(inst)]
 }
 
-function labelOf(what: DeclareAction["what"], v: Value): string {
+function labelOf(what: DeclareAction["what"], v: Value, countUnit: "枚" | "個" = "枚"): string {
     if (what === "color") return COLOR_LABELS[v as Color]
     if (what === "cardType") return CARD_TYPE_LABELS[v as CardType]
     if (what === "cost") return `コスト${String(v)}`
-    if (what === "count") return `${String(v)}枚`
+    if (what === "count") return `${String(v)}${countUnit}`
     return String(v)
 }
 
@@ -127,8 +128,15 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
         return action.from === "nexuses" ? state.players[side].field.nexuses : state.players[side].field.spirits
     }
     const candidatesFor = (pid: PlayerId): Value[] => {
-        // 枚数は自分のデッキにある枚数までしか宣言できない（デッキ0枚なら0だけ）
-        if (action.what === "count") return (action.options ?? []).filter((v) => (v as number) <= state.players[pid].deck.length).length > 0 ? (action.options ?? []).filter((v) => (v as number) <= state.players[pid].deck.length) : [0]
+        // range あり：1〜min(countCounter, max) を宣言（0なら候補なし＝不発）。options の形はデッキ枚数まで（0枚なら0だけ）
+        if (action.what === "count") {
+            if (action.range !== undefined) {
+                const upper = Math.min(action.range.max, countedAmount(state, pid, self, 1, action.range.countCounter, srcType))
+                return upper > 0 ? Array.from({ length: upper }, (_, i) => i + 1) : []
+            }
+            const opts = action.options.filter((v) => v <= state.players[pid].deck.length)
+            return opts.length > 0 ? opts : [0]
+        }
         if (action.options) return action.options
         if (action.from) {
             const zone = zoneOf(pid)
@@ -144,11 +152,12 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
         return action.what === "color" ? ALL_COLORS : []
     }
 
+    const countUnit: "枚" | "個" = action.what === "count" && action.range !== undefined ? "個" : "枚"
     const picked = { ...(action.picked ?? {}) }
     const next = choosers.find((pid) => picked[pid] === undefined)
     if (next !== undefined) {
         const candidates = candidatesFor(next)
-        const fromOption = chosenOption !== undefined ? candidates.find((v) => labelOf(action.what, v) === chosenOption) : undefined
+        const fromOption = chosenOption !== undefined ? candidates.find((v) => labelOf(action.what, v, countUnit) === chosenOption) : undefined
         if (fromOption !== undefined) {
             picked[next] = fromOption
         } else if (candidates.length === 0) {
@@ -173,7 +182,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
                 picked[next] = mostFrequent(candidates, pool.map((i) => valuesOf(action.what, i)))
             }
         } else {
-            const what = { color: "色", cardType: "カード種類", family: "系統", name: "カード名", level: "Lv", count: "枚数" }[action.what as string] ?? "コスト"
+            const what = { color: "色", cardType: "カード種類", family: "系統", name: "カード名", level: "Lv", count: action.what === "count" && action.range !== undefined ? "個数" : "枚数" }[action.what as string] ?? "コスト"
             const familyOrder =
                 action.what === "family" && !action.from && !action.options
                     ? orderFamiliesForChoice(state, next, candidates as string[], action.lead)
@@ -187,7 +196,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
                 { ...action, picked },
                 self,
                 "option",
-                familyOrder ? familyOrder.ordered : candidates.map((v) => labelOf(action.what, v)),
+                familyOrder ? familyOrder.ordered : candidates.map((v) => labelOf(action.what, v, countUnit)),
                 next !== owner ? next : undefined,
                 undefined,
                 familyOrder ? { leadOptions: familyOrder.leadOptions } : undefined,
@@ -203,7 +212,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
         log(state, `${sourceName}：指定できるものがなかった。`)
         return
     }
-    log(state, `${sourceName}：${values.map((v) => labelOf(action.what, v)).join("・")}を指定した。`)
+    log(state, `${sourceName}：${values.map((v) => labelOf(action.what, v, countUnit)).join("・")}を指定した。`)
     ctx.resolve(substitute(action.then, action.what, values) as EffectAction, src)
 }
 

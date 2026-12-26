@@ -243,6 +243,7 @@ export function validateSummon(
         case "soku":
         case "soulSoku":
         case "flashSummon":
+        case "soulCoreToTrash":
             break
         case "resshinsoku":
             return validateResshinsokuSummon(state, pid, handIndex)
@@ -254,7 +255,8 @@ export function validateSummon(
     if (!summonModeAvailable(state, pid, cardId, mode, flashZone)) {
         return "その召喚の方式は使えません"
     }
-    const flashSummon = mode.kind !== "normal"
+    const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
+    const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
     const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
@@ -298,15 +300,33 @@ export function validateSummon(
     const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", ...(isFlashFree ? {} : { paid: true as const }), braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
     if (denial) return denial
 
-    const soulSokuFromReserve = isSoulSoku && soulCoreInReserve(player)
+    const soulSokuFromReserve = (isSoulSoku || isSoulCoreToTrash) && soulCoreInReserve(player)
     if (isSoulSoku) {
         const soulSokuErr = soulSokuPayError(state, pid, paySources, placeSoulCoreFromReserve)
         if (soulSokuErr) return soulSokuErr
     }
+    if (isSoulCoreToTrash) {
+        const scEntry = card.effects.find((e) => e.kind === "selfSummonCost" && e.mode === "soulCoreToTrash")
+        if (scEntry) noteCoverage(scEntry, "selfSummonCost")
+        const soul = player.soulCore
+        if (soul === null || (soul.zone !== "reserve" && soul.zone !== "instance")) {
+            return "[ソウルコア]がフィールド・リザーブにありません"
+        }
+        if (placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) {
+            return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
+        }
+        if (
+            soul.zone === "instance" &&
+            paySources !== undefined &&
+            !paySources.some((s) => s.instanceId === soul.instanceId && s.includeSoulCore === true && s.count >= 1)
+        ) {
+            return "フィールドの[ソウルコア]をトラッシュに置く必要があります"
+        }
+    }
 
     // 【神速】／flashSummonFromHand(reserveOnly) 召喚の支払い制限：基礎ルールではリザーブからのみ。
     // 【神速】は kind:"sokuPaySourceGrant" が許可した個体だけ例外可。flashSummonFromHand(reserveOnly) は【神速】扱いしないため完全リザーブ限定（Q16829）
-    const payableFieldIds = mode.kind === "normal" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
+    const payableFieldIds = mode.kind === "normal" || isSoulCoreToTrash ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
     if (payableFieldIds !== null && paySources && paySources.length > 0) {
         for (const src of paySources) {
             if (!payableFieldIds.has(src.instanceId)) {
@@ -406,8 +426,8 @@ export function validateSummon(
     }
     const preludeCheck = validateSummonPreludeAndCost(state, pid, cardId, {
         preludeTargets, paySources, exReductionSymbols, fromTegamoto, useOptionalCost, millDeckCount,
-        sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku,
-        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isFlashFree,
+        sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash,
+        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree,
         ...(fromTegamoto !== true ? { summoningHandIndex: handIndex } : {}),
     })
     if ("error" in preludeCheck) return preludeCheck.error
@@ -507,15 +527,20 @@ export function validateSummon(
     const discardPaid = summonHandDiscardPayAmount(state, pid, cost, maintain, paySources, discardHandIndices)
     // フィールドのコアはコストにも「置くコア」にも充当できる（need = cost + maintain）
     // 維持コアとして置くときもリザーブの[ソウルコア]は支払いに使える（使い方が違うだけ）
-    const soulSokuBase = isSoulSoku ? 1 : 0
-    const usingSoulForCost = !isSoulSoku && (paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true))
+    const soulSokuBase = isSoulSoku || isSoulCoreToTrash ? 1 : 0
+    const usingSoulForCost = !isSoulSoku && !isSoulCoreToTrash && (paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true))
     const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost - discardPaid, usingSoulForCost)
     const remainingCostForOpp = Math.max(0, cost - discardPaid - soulDiscount)
     const oppReserveError = validateSummonOppReserve(state, pid, card, remainingCostForOpp, oppReserveCores)
     if (oppReserveError) return oppReserveError
     const reserveSoulUsed = soulSokuFromReserve || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
-    const oppPaid = summonOppReservePayAmount(state, pid, card, remainingCostForOpp, maintain, paySources, reserveSoulUsed, oppReserveCores)
-    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed, undefined, preludeReturned)
+    const effectivePaySources =
+        paySources ??
+        (isSoulCoreToTrash && player.soulCore?.zone === "instance"
+            ? [{ instanceId: player.soulCore.instanceId, count: 1, includeSoulCore: true as const }]
+            : undefined)
+    const oppPaid = summonOppReservePayAmount(state, pid, card, remainingCostForOpp, maintain, effectivePaySources, reserveSoulUsed, oppReserveCores)
+    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, effectivePaySources, reserveSoulUsed, undefined, preludeReturned)
     if (payError) {
         return payError === "コアが足りません"
             ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount - oppPaid + maintain}個必要）`
@@ -524,7 +549,7 @@ export function validateSummon(
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
     const toll = summonVoidToll(state, card, pid)
     if (toll > 0) {
-        const fromField = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
+        const fromField = (effectivePaySources ?? []).reduce((sum, src) => sum + src.count, 0)
         const reserveAfterDestroy = player.reserve + preludeReturned.normal + (preludeReturned.soul ? 1 : 0)
         if (reserveAfterDestroy - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
@@ -570,7 +595,7 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     // 案B-inside: trashCores には[ソウルコア]が含まれるため、烈神速の閾値は数値だけで見てよい
     if (player.trashCores < 5) return "自分のトラッシュのコアが5個以上必要です"
     // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
-    if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
+    if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type, srcColors: card.colors }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
     if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors)) return "相手の効果による召喚の追加コストを払えません"
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
 }

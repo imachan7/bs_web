@@ -223,7 +223,8 @@ function buildSummonOption(
     const mode: SummonMode = modeDef?.mode ?? { kind: "normal" }
     const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
     const isSoulSoku = mode.kind === "soulSoku"
-    const soulSokuSurcharge = isSoulSoku ? summonSurcharge(board, pid, m, false, []) : 0
+    const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
+    const soulSokuSurcharge = isSoulSoku || isSoulCoreToTrash ? summonSurcharge(board, pid, m, false, []) : 0
     const shinsokuAliasIds = isSoulSoku ? sokuPayableInstanceIds(board, pid, "shinsokuName") : null
     const soulOnAlias = isSoulSoku && player.soulCore?.zone === "instance" && shinsokuAliasIds!.has(player.soulCore.instanceId)
     const soulSokuAliasCores = isSoulSoku
@@ -232,22 +233,23 @@ function buildSummonOption(
               .reduce((sum, i) => sum + i.cores, 0)
         : 0
     const soulSokuReady = isSoulSoku && (soulInReserve || soulOnAlias)
-    const flashSummonable = mode.kind !== "normal"
+    const soulCoreToTrashReady = isSoulCoreToTrash && (soulInReserve || player.soulCore?.zone === "instance")
+    const flashSummonable = mode.kind !== "normal" && mode.kind !== "soulCoreToTrash"
 
-    const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
+    const cost = isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
     const minLvCores = minLevelCores(m)
     const need = cost + minLvCores
-    const millSpec = reserveOnlyLabel === undefined && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
+    const millSpec = reserveOnlyLabel === undefined && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
-    const hasPrelude = !isSoulSoku && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
+    const hasPrelude = !isSoulSoku && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
     const minCostWithMill = hasPrelude
         ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
         : maxMill > 0
           ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
           : cost
-    const soulReserveDiscount = !isSoulSoku && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
+    const soulReserveDiscount = !isSoulSoku && !isSoulCoreToTrash && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
     const soulAnyDiscount =
-        !isSoulSoku && (soulInReserve || player.soulCore?.zone === "instance")
+        !isSoulSoku && !isSoulCoreToTrash && (soulInReserve || player.soulCore?.zone === "instance")
             ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true)
             : 0
     const minNeedWithMill = minCostWithMill + minLvCores
@@ -264,21 +266,21 @@ function buildSummonOption(
         timingDenial ??
         serverDenial
 
-    const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
     const handDiscardMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
             ? Math.min(minCostWithMill, Math.max(0, handSizeOf(player) - (isHand ? 1 : 0)))
             : 0
     const nexusMillMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
             ? minCostWithMill
             : 0
     const nexusReserveOneCoreMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByReserveOneCore(board, pid) && reserve >= 1
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "nexus" && canPayNexusCostByReserveOneCore(board, pid) && reserve >= 1
             ? Math.max(0, minCostWithMill - 1)
             : 0
     const assistMax =
-        reserveOnlyLabel === undefined && !isSoulSoku
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash
             ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
             : 0
     const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + Math.max(nexusMillMax, nexusReserveOneCoreMax) + assistMax)
@@ -289,7 +291,7 @@ function buildSummonOption(
             ? reserve - (soulInReserve ? 1 : 0) >= need
             : mode.kind === "resshinsoku" ||
               extras.altReady ||
-              (isSoulSoku
+              (isSoulSoku || isSoulCoreToTrash
                   ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
                   : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
     const usableField =
@@ -300,7 +302,9 @@ function buildSummonOption(
             ? soulSokuReady &&
               reserve + soulSokuAliasCores - 1 >= minLvCores &&
               reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
-            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
+            : isSoulCoreToTrash
+              ? soulCoreToTrashReady && reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
+              : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
 
     return {
         kind: "summon",
