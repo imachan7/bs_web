@@ -3163,5 +3163,6 @@
   "コスト{0}として": "as cost {0}",
   "アタックステップを終了できない効果により、アタックステップは終了しない。": "The Attack Step does not end, because an effect prevents it from being ended.",
   "{0}の手札戻し：手札枚数上限を超えるため戻せる対象がいなかった。": "{0}: Nothing could be returned to the Hand, because the Hand limit would be exceeded.",
-  "{0}：このドローステップのドロー枚数を+{1}枚する。": "{0}: Draw {1} more card(s) this Draw Step."
+  "{0}：このドローステップのドロー枚数を+{1}枚する。": "{0}: Draw {1} more card(s) this Draw Step.",
+  "{0}：{1}の手元に破棄できるカードがなかった。": "{0}: {1} had no card in the Removed Zone that could be discarded."
 }
