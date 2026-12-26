@@ -1034,10 +1034,32 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validDeckSourceKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
-                for (const k of Object.keys(value as Record<string, unknown>)) {
-                    if (!validDeckSourceKeys.has(k)) {
-                        add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
+                const validSingleKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
+                const srcObj = value as Record<string, unknown>
+                if ("anyOf" in srcObj) {
+                    for (const k of Object.keys(srcObj)) {
+                        if (k !== "anyOf") add(cardId, `${effectId} の source に anyOf と併用できない軸 "${k}" がある`)
+                    }
+                    if (!Array.isArray(srcObj["anyOf"]) || srcObj["anyOf"].length === 0) {
+                        add(cardId, `${effectId} の source.anyOf は1件以上の配列にする`)
+                    } else {
+                        for (const sub of srcObj["anyOf"]) {
+                            if (!sub || typeof sub !== "object" || Array.isArray(sub)) {
+                                add(cardId, `${effectId} の source.anyOf の要素がオブジェクトではない`)
+                                continue
+                            }
+                            for (const k of Object.keys(sub as Record<string, unknown>)) {
+                                if (!validSingleKeys.has(k)) {
+                                    add(cardId, `${effectId} の source.anyOf に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    for (const k of Object.keys(srcObj)) {
+                        if (!validSingleKeys.has(k)) {
+                            add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
+                        }
                     }
                 }
             } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per") && !(obj["kind"] === "symbolWhenSummoningSelf" && key === "target") && !(key === "from" && "perTarget" in obj && "stayKinds" in obj)) {

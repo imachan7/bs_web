@@ -172,6 +172,9 @@ console.log("=== 6. バトル終了時（対話あり）：1コスト払うと�
     if (s1.pendingChoice?.effectCostPay !== undefined) {
         assert(handleAction(s1, "p1", { type: "resolveChoice", option: "支払う" }) === null, "リザーブから1コスト支払う")
     }
+    // 「1コスト支払う」は場のコアからも払えるので、出どころを聞かれる（COST_MODEL.md）
+    assert(s1.pendingChoice?.candidates.includes(me1.instanceId) === true, "場のコアからも払える")
+    assert(handleAction(s1, "p1", { type: "resolveChoice", instanceId: "__reserve__p1" }) === null, "リザーブから払う")
     assert(s1.pendingChoice === null, "選択が完了する")
     assert(!me1.isRested, "1コスト支払ったので回復する")
     assert(
