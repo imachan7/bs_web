@@ -3,16 +3,13 @@
 import { canDiscardHand, cardHasFamily, instColors, isOnFieldAnyZone } from "../../../shared/rules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
-import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../shared/rules/grandwalker"
-import type { CardInstance, EffectDef, GameState, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, PlayerId } from "../type"
+import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
-import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { handGainDenial } from "./handGate"
-import { payAutoPlan } from "./payCost"
 import { summonPayPlan } from "./summonCores"
 import { summonDenial } from "./summonGate"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
@@ -248,88 +245,32 @@ export function startReviveSummonSpiritFromHand(
     })
 }
 
-// G45-3（BS45-009）：reviveOnDestroy.cost.grandwalkerCores の支払い可否と支払い本体
-export function canPayGrandwalkerCores(
-    state: GameState,
-    ownerPid: PlayerId,
-    spec: { pick: GrandwalkerPick; count: number; to: GrandwalkerCoreTo; share: GrandwalkerCoreShare },
-): string | null {
-    const matches = matchingGrandwalkers(state, ownerPid, spec.pick)
-    const takeables = matches.map((m) => grandwalkerTakeableCores(state.players[m.pid], m.inst, spec.to))
-    if (spec.share === "one") {
-        return takeables.some((n) => n >= spec.count) ? null : "創界神ネクサスのコアが足りない"
-    }
-    const total = takeables.reduce((sum, n) => sum + n, 0)
-    return total >= spec.count ? null : "創界神ネクサスのコアが足りない"
-}
-
-export function applyGrandwalkerCoresCost(
-    state: GameState,
-    ownerPid: PlayerId,
-    spec: { pick: GrandwalkerPick; count: number; to: GrandwalkerCoreTo; share: GrandwalkerCoreShare },
-    sourceName: string,
-    chosenInstanceId?: string,
-): { status: "done" | "failed" } | { status: "pick"; instanceIds: string[] } {
-    const matches = matchingGrandwalkers(state, ownerPid, spec.pick)
-    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state.players[m.pid], m.inst, spec.to)
-    if (spec.share === "one") {
-        const cands = matches.filter((m) => takeableOf(m) >= spec.count)
-        if (cands.length === 0) return { status: "failed" }
-        const picked = chosenInstanceId !== undefined ? cands.find((c) => c.inst.instanceId === chosenInstanceId) : undefined
-        if (chosenInstanceId !== undefined && !picked) return { status: "failed" }
-        if (!picked && cands.length > 1 && state.interactiveTargets) {
-            return { status: "pick", instanceIds: cands.map((c) => c.inst.instanceId) }
-        }
-        const target = picked ?? cands.reduce((best, cur) => (takeableOf(cur) > takeableOf(best) ? cur : best))
-        const moved = takeCoresFromGrandwalker(state, target.pid, target.inst, spec.count, spec.to, ownerPid, null, sourceName)
-        return moved >= spec.count ? { status: "done" } : { status: "failed" }
-    }
-    // share === "spread"：複数の創界神ネクサスから分散して支払う
-    const cands = matches.filter((m) => takeableOf(m) > 0)
-    const total = cands.reduce((sum, m) => sum + takeableOf(m), 0)
-    if (total < spec.count) return { status: "failed" }
-    const picked = chosenInstanceId !== undefined ? cands.find((c) => c.inst.instanceId === chosenInstanceId) : undefined
-    if (chosenInstanceId !== undefined && !picked) return { status: "failed" }
-    if (!picked && cands.length > 1 && total > spec.count && state.interactiveTargets) {
-        return { status: "pick", instanceIds: cands.map((c) => c.inst.instanceId) }
-    }
-    const ordered = picked
-        ? [picked, ...cands.filter((c) => c.inst.instanceId !== picked.inst.instanceId)]
-        : [...cands].sort((a, b) => takeableOf(b) - takeableOf(a))
-    let remaining = spec.count
-    for (const target of ordered) {
-        if (remaining <= 0) break
-        const take = Math.min(remaining, takeableOf(target))
-        if (take <= 0) continue
-        remaining -= takeCoresFromGrandwalker(state, target.pid, target.inst, take, spec.to, ownerPid, null, sourceName)
-    }
-    return remaining <= 0 ? { status: "done" } : { status: "failed" }
-}
-
-// G45-9（BS45-046）：reviveOnDestroy.cost.payCores（通常コスト支払い）の可否判定と実行
-export function canPayReviveCores(
+// G45-3（BS45-009）・G45-9（BS45-046）：reviveOnDestroy.cost.action を既存の pay 経由で支払い、完了後に reviveFinishInternal で残す
+export function startRevivePayAction(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
-    amount: number,
-    toHand: boolean,
-): string | null {
-    const keep: SourceCoreKeep | undefined = toHand ? undefined : { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
-    return summonPayPlan(state, ownerPid, amount, false, false, keep) !== null ? null : "コストを支払えない"
-}
-
-export function payReviveCores(
-    state: GameState,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-    amount: number,
-    toHand: boolean,
-    sourceName: string,
-): boolean {
-    const keep: SourceCoreKeep | undefined = toHand ? undefined : { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
-    const plan = summonPayPlan(state, ownerPid, amount, false, false, keep)
-    if (!plan) return false
-    payAutoPlan(state, ownerPid, amount, 0, plan)
-    log(state, `${sourceName}：${amount}コストを支払った。`)
-    return true
+    source: CardInstance | undefined,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    mode: "destroy" | "bounce",
+): void {
+    const costAction = effect.cost?.action
+    if (!costAction) return
+    const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
+    const srcInst = source ?? inst
+    const sourceName = getCard(srcInst.cardId).name
+    resolveAction(state, ownerPid, srcInst, {
+        type: "pay",
+        confirmed: true,
+        cost: costAction,
+        then: {
+            type: "reviveFinishInternal",
+            targetInstanceId: inst.instanceId,
+            sourceInstanceId: srcInst.instanceId,
+            effectId: effect.id,
+            rested,
+            sourceName,
+            mode,
+        },
+    })
 }

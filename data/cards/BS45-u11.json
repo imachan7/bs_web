@@ -176,7 +176,8 @@
         },
         "optional": true,
         "cost": {
-          "grandwalkerCores": {
+          "action": {
+            "type": "takeGrandwalkerCores",
             "pick": {
               "side": "own"
             },
@@ -582,7 +583,17 @@
         "optional": true,
         "perDestroyed": true,
         "cost": {
-          "payCores": 2
+          "action": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "reserve",
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2
+          }
         },
         "revived": {
           "rested": true

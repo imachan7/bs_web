@@ -752,8 +752,7 @@ export type EffectDefTrigger =
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
               summonSpiritFromHand?: { family: FamilyFilter; cost?: number; pay: EffectPay } // F45-17（BS45-X04）・G45-8（BS45-035）：自分の手札にある指定系統（・指定コスト）のスピリットカード1枚を pay（1〜2コスト等）支払って召喚することがコスト
-              grandwalkerCores?: { pick: GrandwalkerPick; count: number; to: GrandwalkerCoreTo; share: GrandwalkerCoreShare } // G45-3（BS45-009）：自分の創界神ネクサスのコアN個をボイド等へ置くことがコスト
-              payCores?: number // G45-9（BS45-046）：通常コスト支払い（リザーブ・フィールドからNコアをトラッシュへ。復活する本人の維持コアは割らない）
+              action?: EffectAction // G45-3（BS45-009）・G45-9（BS45-046）：pay 経由で支払うコストのアクション（takeGrandwalkerCores・removeCores 等）。確認承諾後に pay(confirmed:true, cost:action, then:reviveFinishInternal) で解決し、プレイヤーが支払い元を選べる
               kourinStack?: KourinMode & { pick?: CardPick } // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052、BS42-025-2）。その回の重ね方を全部書く（KOURIN.md §4.5）。pick は重ねるカードへの絞り込み（省略時は制限なし）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
               drawOwn?: number // 自分のデッキからN枚ドローすることがコスト（BS41-073-2）。デッキがN枚未満またはドローできない効果を受けているときは払えない
           }
@@ -987,7 +986,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
     "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "ownLifeAnyToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
-    "grandwalkerCores", "payCores", "kourinStack", "drawOwn",
+    "action", "kourinStack", "drawOwn",
 ] as const
 
 // cost の修飾軸→併用必須の本軸（単独で書くと読まれない）

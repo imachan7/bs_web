@@ -341,6 +341,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     soulDriveActivated: () => true,
     // fuuinActivated：封印の発揮を伝える内部専用（moveSoulCore ハンドラが移動・消滅の後ろに積む）
     fuuinActivated: () => true,
+    // reviveFinishInternal：reviveOnDestroy.cost.action の pay 完了後に場に残す内部専用（reviveCostHelpers）
+    reviveFinishInternal: () => true,
     // grandwalkerSkillActivated：【神技】の発揮を伝える内部専用（pay が then の後ろに積む）
     grandwalkerSkillActivated: () => true,
     useGrandwalkerSkill: (state, owner, _self, action) => {

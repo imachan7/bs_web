@@ -2951,10 +2951,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `runReviveThen`（fn）：reviveOnDestroy の then 解決。thenOnlyIfSourceOnField は発生源が場に残っているときだけ（BSC31-045 / Q12200）、
 - `summonSpiritFromHandCandidates`（fn）：F45-17（BS45-X04）・G45-8（BS45-035）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添…
 - `startReviveSummonSpiritFromHand`（fn）：F45-17（BS45-X04）・G45-8（BS45-035）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInt…
-- `canPayGrandwalkerCores`（fn）：G45-3（BS45-009）：reviveOnDestroy.cost.grandwalkerCores の支払い可否と支払い本体
-- `applyGrandwalkerCoresCost`（fn）
-- `canPayReviveCores`（fn）：G45-9（BS45-046）：reviveOnDestroy.cost.payCores（通常コスト支払い）の可否判定と実行
-- `payReviveCores`（fn）
+- `startRevivePayAction`（fn）：G45-3（BS45-009）・G45-9（BS45-046）：reviveOnDestroy.cost.action を既存の pay 経由で支払い、完了後に reviveFin…
 
 ## server/src/logic/reviveDrawCost.ts
 

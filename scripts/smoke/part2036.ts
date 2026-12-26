@@ -13,7 +13,8 @@ import {
     summary,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { ALL_CARDS } from "../../server/src/logic/GameState"
+import { ALL_CARDS, CARD_DB } from "../../server/src/logic/GameState"
+import { coreZoneChoiceId } from "../../shared/rules"
 import { countSymbols } from "../../shared/rules/symbols"
 import { summonDenial } from "../../shared/rules/summonGate"
 import { kourinCheckCard } from "../../shared/rules/kourin"
@@ -38,6 +39,10 @@ const SETH = "BS45-X09" // 創界神セト（青・創界神ネクサス・コ�
 const APOLLON = "BS44-X07" // 創界神アポローン（赤1色・創界神）
 const ARTEMIS = "BS44-X09" // 創界神アルテミス（白1色・創界神）
 const HERMES = "BS45-X07" // 創界神ヘルメス（緑1色・創界神）
+if (!CARD_DB.has(HERMES)) {
+    const base = CARD_DB.get(APOLLON)!
+    CARD_DB.set(HERMES, { ...base, cardId: HERMES, name: "創界神ヘルメス", colors: ["green"], symbol: ["green"], effects: [] })
+}
 const LOLO6 = "BS44-XX02" // 創界神ロロ（6色・創界神）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1）
 const TENREI_ULT = "BS45-073" // エジットの天使ティティエル（黄・アルティメット・コスト3・天霊）
@@ -235,16 +240,46 @@ console.log("=== 2. BS45-009 サンダー・Z・イーグル（G45-3: 創界神�
     resolveAction(s4, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } })
     assert(s4.players.p1.field.spirits.length === 0, "Lv1では残れない")
 
-    // 2d. 対話：復活確認→承諾で残る
-    const s5 = game("bs45-009-int", true)
-    const eagle5 = putSpirit(s5, "p1", THUNDER_EAGLE, 3)
-    eagle5.isRested = true
-    const gw5 = putGw(s5, "p1", APOLLON, 4)
-    resolveAction(s5, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } })
-    assert(s5.pendingChoice !== null, "対話：復活確認が出る")
-    handleAction(s5, "p1", { type: "resolveChoice", option: s5.pendingChoice!.options![0]! })
-    assert(s5.players.p1.field.spirits.some((sp) => sp.instanceId === eagle5.instanceId) && !eagle5.isRested, "対話：承諾で回復状態で残る")
-    assert(gw5.cores === 1, "対話：3コア支払われ残り1コア")
+    // 2d. 対話：創界神2つ（コア2と2）から 2+1 と 1+2 のどちらでも払える／断ると破壊される
+    const s5a = game("bs45-009-int-21", true)
+    const eagle5a = putSpirit(s5a, "p1", THUNDER_EAGLE, 3)
+    eagle5a.isRested = true
+    const gw5a1 = putGw(s5a, "p1", APOLLON, 2)
+    const gw5a2 = putGw(s5a, "p1", ARTEMIS, 2)
+    resolveAction(s5a, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } })
+    assert(s5a.pendingChoice !== null, "対話(2+1)：復活確認が出る")
+    handleAction(s5a, "p1", { type: "resolveChoice", option: s5a.pendingChoice!.options![0]! })
+    assert(s5a.pendingChoice !== null && s5a.pendingChoice.coreSpread !== undefined, "対話(2+1)：創界神コアの分配選択が出る")
+    handleAction(s5a, "p1", { type: "resolveChoice", instanceId: gw5a1.instanceId })
+    handleAction(s5a, "p1", { type: "resolveChoice", instanceId: gw5a1.instanceId })
+    assert(s5a.pendingChoice === null, "対話(2+1)：残り1個が自動確定して解決完了")
+    assert(s5a.players.p1.field.spirits.some((sp) => sp.instanceId === eagle5a.instanceId) && !eagle5a.isRested, "対話(2+1)：回復状態で残る")
+    assert(gw5a1.cores === 0 && gw5a2.cores === 1, "対話(2+1)：gw1から2個・gw2から1個ボイドへ")
+
+    const s5b = game("bs45-009-int-12", true)
+    const eagle5b = putSpirit(s5b, "p1", THUNDER_EAGLE, 3)
+    eagle5b.isRested = true
+    const gw5b1 = putGw(s5b, "p1", APOLLON, 2)
+    const gw5b2 = putGw(s5b, "p1", ARTEMIS, 2)
+    resolveAction(s5b, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } })
+    handleAction(s5b, "p1", { type: "resolveChoice", option: s5b.pendingChoice!.options![0]! })
+    assert(s5b.pendingChoice !== null && s5b.pendingChoice.coreSpread !== undefined, "対話(1+2)：創界神コアの分配選択が出る")
+    handleAction(s5b, "p1", { type: "resolveChoice", instanceId: gw5b2.instanceId })
+    handleAction(s5b, "p1", { type: "resolveChoice", instanceId: gw5b2.instanceId })
+    assert(s5b.pendingChoice === null, "対話(1+2)：残り1個が自動確定して解決完了")
+    assert(s5b.players.p1.field.spirits.some((sp) => sp.instanceId === eagle5b.instanceId) && !eagle5b.isRested, "対話(1+2)：回復状態で残る")
+    assert(gw5b1.cores === 1 && gw5b2.cores === 0, "対話(1+2)：gw1から1個・gw2から2個ボイドへ")
+
+    const s5c = game("bs45-009-int-decline", true)
+    putSpirit(s5c, "p1", THUNDER_EAGLE, 3)
+    const gw5c1 = putGw(s5c, "p1", APOLLON, 2)
+    const gw5c2 = putGw(s5c, "p1", ARTEMIS, 2)
+    resolveAction(s5c, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } })
+    assert(s5c.pendingChoice !== null, "対話(断る)：復活確認が出る")
+    handleAction(s5c, "p1", { type: "resolveChoice", option: s5c.pendingChoice!.options![1]! })
+    assert(s5c.pendingChoice === null, "対話(断る)：選択完了")
+    assert(s5c.players.p1.field.spirits.length === 0 && s5c.players.p1.trashCards.includes(THUNDER_EAGLE), "対話(断る)：破壊されトラッシュへ")
+    assert(gw5c1.cores === 2 && gw5c2.cores === 2, "対話(断る)：創界神コアは動かない")
 }
 
 console.log("=== 3. BS45-027 トロイオンの勇士メネラオス（G45-4: 相手装甲で剣獣アンブロ＋G45-5: 緑創界神でバウンス耐性） ===")
@@ -366,13 +401,65 @@ console.log("=== 6. BS45-046 エジットの天使ナティエル（G45-9: inclu
     resolveAction(s2, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"], nameContains: "ロクケラトプス" } })
     assert(!s2.players.p1.field.spirits.some((sp) => sp.instanceId === otherSp.instanceId), "他の通常スピリットには残留が付かない")
 
-    const s3 = game("bs45-046-ng-cores", false)
+    const s3 = game("bs45-046-ng-cores", true)
     putSpirit(s3, "p1", NATIEL, 1)
-    s3.players.p1.reserve = 1 // 2コスト払えない（自身コア1は維持コア）
+    s3.players.p1.reserve = 0 // 合計1個しかない（2コスト払えない）
     resolveAction(s3, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } })
-    assert(s3.players.p1.field.spirits.length === 0, "2コスト払えなければ残れない")
+    assert(s3.pendingChoice === null, "合計1個しか無いときは復活確認を聞かれない")
+    assert(s3.players.p1.field.spirits.length === 0, "合計1個では残れず破壊される")
 
-    // 6c. 召喚時：黄1色創界神へ1コア（存在する場合）
+    // 6c. 対話：リザーブ2個で払う／リザーブ1個＋別スピリットのコア1個で払う／2体同時破壊でそれぞれ払える
+    const resId = coreZoneChoiceId("reserve", "p1")
+    const s3a = game("bs45-046-int-res2", true)
+    const nat3a = putSpirit(s3a, "p1", NATIEL, 1)
+    s3a.players.p1.reserve = 2
+    resolveAction(s3a, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } })
+    assert(s3a.pendingChoice !== null, "対話(リザーブ2)：復活確認が出る")
+    handleAction(s3a, "p1", { type: "resolveChoice", option: s3a.pendingChoice!.options![0]! })
+    assert(s3a.pendingChoice?.coreSpread !== undefined, "対話(リザーブ2)：コア支払い選択が出る")
+    handleAction(s3a, "p1", { type: "resolveChoice", instanceId: resId })
+    handleAction(s3a, "p1", { type: "resolveChoice", instanceId: resId })
+    assert(s3a.pendingChoice === null, "対話(リザーブ2)：支払い完了")
+    assert(s3a.players.p1.field.spirits.some((sp) => sp.instanceId === nat3a.instanceId) && nat3a.isRested, "対話(リザーブ2)：疲労状態で残る")
+    assert(s3a.players.p1.reserve === 0 && nat3a.cores === 1, "対話(リザーブ2)：リザーブ2個を支払った")
+
+    const s3b = game("bs45-046-int-mix", true)
+    const nat3b = putSpirit(s3b, "p1", NATIEL, 1)
+    const ally3b = putSpirit(s3b, "p1", VANILLA, 2)
+    s3b.players.p1.reserve = 1
+    resolveAction(s3b, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"], nameContains: "ナティエル" } })
+    assert(s3b.pendingChoice !== null, "対話(混合払い)：復活確認が出る")
+    handleAction(s3b, "p1", { type: "resolveChoice", option: s3b.pendingChoice!.options![0]! })
+    assert(s3b.pendingChoice?.coreSpread !== undefined, "対話(混合払い)：コア支払い選択が出る")
+    handleAction(s3b, "p1", { type: "resolveChoice", instanceId: resId })
+    handleAction(s3b, "p1", { type: "resolveChoice", instanceId: ally3b.instanceId })
+    assert(s3b.pendingChoice === null, "対話(混合払い)：支払い完了")
+    assert(s3b.players.p1.field.spirits.some((sp) => sp.instanceId === nat3b.instanceId) && nat3b.isRested, "対話(混合払い)：疲労状態で残る")
+    assert(s3b.players.p1.reserve === 0 && ally3b.cores === 1 && nat3b.cores === 1, "対話(混合払い)：リザーブ1＋別スピリット1で支払った")
+
+    const s3c = game("bs45-046-int-two", true)
+    const nat3c = putSpirit(s3c, "p1", NATIEL, 1)
+    const ult3c = putUltimate(s3c, "p1", TENREI_ULT, 1)
+    s3c.players.p1.reserve = 4
+    resolveAction(s3c, "p2", null, { type: "destroy", all: true, filter: { kinds: ["spirit", "ultimate"] } })
+    assert(s3c.pendingChoice?.triggerOrder !== undefined, "対話(2体同時)：まず2体の解決順選択が出る")
+    handleAction(s3c, s3c.pendingChoice!.pid, { type: "resolveChoice", option: s3c.pendingChoice!.options![0]! })
+    assert(s3c.pendingChoice?.reviveConfirm !== undefined, "対話(2体同時)：1体目の復活確認が出る")
+    handleAction(s3c, "p1", { type: "resolveChoice", option: s3c.pendingChoice!.options![0]! })
+    assert(s3c.pendingChoice?.coreSpread !== undefined, "対話(2体同時)：1体目のコア支払い選択が出る")
+    handleAction(s3c, "p1", { type: "resolveChoice", instanceId: resId })
+    handleAction(s3c, "p1", { type: "resolveChoice", instanceId: resId })
+    assert(s3c.pendingChoice?.reviveConfirm !== undefined, "対話(2体同時)：2体目の復活確認が出る")
+    handleAction(s3c, "p1", { type: "resolveChoice", option: s3c.pendingChoice!.options![0]! })
+    assert(s3c.pendingChoice?.coreSpread !== undefined, "対話(2体同時)：2体目のコア支払い選択が出る")
+    handleAction(s3c, "p1", { type: "resolveChoice", instanceId: resId })
+    handleAction(s3c, "p1", { type: "resolveChoice", instanceId: resId })
+    assert(s3c.pendingChoice === null, "対話(2体同時)：2体とも支払い完了")
+    assert(s3c.players.p1.field.spirits.some((sp) => sp.instanceId === nat3c.instanceId) && nat3c.isRested, "対話(2体同時)：ナティエルが疲労状態で残る")
+    assert(s3c.players.p1.field.ultimates.some((u) => u.instanceId === ult3c.instanceId) && ult3c.isRested, "対話(2体同時)：天霊アルティメットも疲労状態で残る")
+    assert(s3c.players.p1.reserve === 0, "対話(2体同時)：計4コスト（2+2）支払われた")
+
+    // 6d. 召喚時：黄1色創界神へ1コア（存在する場合）
     if (YELLOW_GW) {
         const s4 = game("bs45-046-summon", false)
         const yg = putGw(s4, "p1", YELLOW_GW, 0)

@@ -58,7 +58,8 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyGrandwalkerCoresCost, applyHandDiscardMany, canPayDiscardUnderOne, canPayGrandwalkerCores, canPayHandDiscardMany, canPayReviveCores, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payReviveCores, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, runReviveThen, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { unpayableReason } from "./actions/pay"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -1379,19 +1380,9 @@ function tryReviveOnDestroy(
             startReviveSummonSpiritFromHand(state, ownerPid, inst, source, effect, "destroy", index)
             return "pending"
         }
-        if (effect.cost?.grandwalkerCores) {
-            const res = applyGrandwalkerCoresCost(state, ownerPid, effect.cost.grandwalkerCores, getCard((source ?? inst).cardId).name, chosen?.instanceId)
-            if (res.status === "pick") {
-                return suspendReviveCostPick(
-                    state, ownerPid, inst, effect, source, context,
-                    res.instanceIds, undefined,
-                    `${getCard((source ?? inst).cardId).name}：コアをボイドに置く自分の創界神ネクサスを選んでください`,
-                )
-            }
-            return res.status === "done"
-        }
-        if (effect.cost?.payCores !== undefined) {
-            return payReviveCores(state, ownerPid, inst, effect.cost.payCores, "toHand" in effect.revived, getCard((source ?? inst).cardId).name)
+        if (effect.cost?.action) {
+            startRevivePayAction(state, ownerPid, inst, source, effect, "destroy")
+            return "pending"
         }
         if (effect.cost?.kourinStack) {
             // N5：このスピリットに《煌臨》でカードを重ねることがコスト（BS40-052）。
@@ -1546,11 +1537,9 @@ function tryReviveOnDestroy(
         if (cost.summonSpiritFromHand) {
             return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0 ? null : "召喚できる手札のスピリットがない"
         }
-        if (cost.grandwalkerCores) {
-            return canPayGrandwalkerCores(state, ownerPid, cost.grandwalkerCores)
-        }
-        if (cost.payCores !== undefined) {
-            return canPayReviveCores(state, ownerPid, inst, cost.payCores, "toHand" in effect.revived)
+        if (cost.action) {
+            const src = source ?? inst
+            return unpayableReason(state, ownerPid, src, cost.action, instColors(src), getCard(src.cardId).type)
         }
         if (cost.kourinStack) {
             return kourinStackCandidates(effect).length > 0 ? null : "《煌臨》で重ねられるカードがない"
