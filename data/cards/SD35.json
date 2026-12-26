@@ -1004,6 +1004,7 @@
             {
               "type": "grantTrigger",
               "trigger": "onBattleWin",
+              "targetFilter": { "kinds": ["spirit"] },
               "action": {
                 "type": "refresh",
                 "target": "self"

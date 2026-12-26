@@ -5366,6 +5366,7 @@
         {
          "type": "grantTrigger",
          "trigger": "onBattleWin",
+         "targetFilter": { "kinds": ["spirit"] },
          "action": {
           "type": "refresh",
           "target": "self"
@@ -5715,6 +5716,7 @@
       {
        "type": "grantTrigger",
        "trigger": "onBattleWin",
+       "targetFilter": { "kinds": ["spirit"] },
        "action": {
         "type": "discard",
         "from": "deck",
@@ -6369,6 +6371,7 @@
        {
         "type": "grantTrigger",
         "trigger": "onBattleWin",
+        "targetFilter": { "kinds": ["spirit"] },
         "battleRole": "attacker",
         "action": {
          "type": "lifeCrush",
