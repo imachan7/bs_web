@@ -33,7 +33,7 @@ export interface AiPumpOptions {
     // AI が1手打つたびに呼ぶ。実装は両者への状態配信
     onStateChanged: () => void
     // AI が異常で打ち切ったときの通知（対戦ログではなくサーバーログ向け）
-    onGiveUp?: (message: string) => void
+    onGiveUp?: (message: string, stack?: string) => void
     // テストから同期実行するためのフック。既定は setTimeout（実対戦）
     delayMs?: number
 }
@@ -154,45 +154,71 @@ export function pumpAi(state: GameState, aiPid: PlayerId, opts: AiPumpOptions): 
         pumping.delete(state)
     }
 
-    const step = (): void => {
-        if (!opts.isActive() || state.winner) {
-            finish()
-            return
-        }
-        const move = nextMove(state, aiPid, rejected, played)
-        if (!move) {
-            // AI の手番ではない＝人間の入力待ち。次に人間が打ったらまた呼ばれる
-            finish()
-            return
-        }
-        if (acted >= MAX_ACTIONS_PER_PUMP) {
-            opts.onGiveUp?.(`AIが1手番で${MAX_ACTIONS_PER_PUMP}手を超えました。対戦を終了します`)
-            handleAction(state, aiPid, { type: "surrender" })
+    // 配信（onStateChanged）の中で例外が起きても、ここでは落とさない。
+    // 配信の例外で印が残ると、その対戦の AI が二度と動かなくなる（#2186）
+    const notifyStateChanged = (): void => {
+        try {
             opts.onStateChanged()
-            finish()
-            return
+        } catch {
+            // 知らせる先で落ちた分は、降参の知らせ（onGiveUp）で伝える
         }
+    }
 
-        const error = handleAction(state, aiPid, move.action)
-        acted++
-        if (error) {
-            // 列挙は validateXxx を通しているのでここへは来ない想定。来たらその手を避けて選び直す
-            rejected.add(moveKey(move))
-            if (rejected.size >= MAX_CONSECUTIVE_ERRORS) {
-                opts.onGiveUp?.(`AIの手が続けて拒否されました（最後の理由: ${error}）。対戦を終了します`)
-                handleAction(state, aiPid, { type: "surrender" })
-                opts.onStateChanged()
+    // 異常で打ち切るときの終わらせ方。知らせ・降参・配信のどれで例外が起きても、
+    // 二重起動の印は必ず外す（残ると次回の pumpAi が何もせず対戦が固まる。#2186）
+    const giveUp = (message: string, stack?: string): void => {
+        try {
+            opts.onGiveUp?.(message, stack)
+        } catch {
+            // 知らせ先の例外で終わらせ方自体を止めない
+        }
+        try {
+            handleAction(state, aiPid, { type: "surrender" })
+        } catch {
+            // 降参自体が例外でも、印を外して対戦を固まらせない
+        }
+        notifyStateChanged()
+        finish()
+    }
+
+    const step = (): void => {
+        try {
+            if (!opts.isActive() || state.winner) {
                 finish()
                 return
             }
-            // 盤面は変わっていないので、配信せずに次の候補をすぐ試す
-            step()
-            return
+            const move = nextMove(state, aiPid, rejected, played)
+            if (!move) {
+                // AI の手番ではない＝人間の入力待ち。次に人間が打ったらまた呼ばれる
+                finish()
+                return
+            }
+            if (acted >= MAX_ACTIONS_PER_PUMP) {
+                giveUp(`AIが1手番で${MAX_ACTIONS_PER_PUMP}手を超えました。対戦を終了します`)
+                return
+            }
+
+            const error = handleAction(state, aiPid, move.action)
+            acted++
+            if (error) {
+                // 列挙は validateXxx を通しているのでここへは来ない想定。来たらその手を避けて選び直す
+                rejected.add(moveKey(move))
+                if (rejected.size >= MAX_CONSECUTIVE_ERRORS) {
+                    giveUp(`AIの手が続けて拒否されました（最後の理由: ${error}）。対戦を終了します`)
+                    return
+                }
+                // 盤面は変わっていないので、配信せずに次の候補をすぐ試す
+                step()
+                return
+            }
+            // 1手通ったら、避けていた手の記録は捨てる（盤面が変われば通ることがある）
+            rejected.clear()
+            opts.onStateChanged()
+            setTimeout(step, delay)
+        } catch (e) {
+            // 手の決定・適用・配信の例外で印を残さない。続行はせず降参させて対戦を終わらせる（#2186）
+            giveUp(`AIの処理で例外が起きました（${e instanceof Error ? e.message : String(e)}）。対戦を終了します`, e instanceof Error ? e.stack : undefined)
         }
-        // 1手通ったら、避けていた手の記録は捨てる（盤面が変われば通ることがある）
-        rejected.clear()
-        opts.onStateChanged()
-        setTimeout(step, delay)
     }
 
     setTimeout(step, delay)

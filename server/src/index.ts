@@ -537,7 +537,7 @@ function broadcastState(room: Room): void {
         pumpAi(room.game, room.ai.pid, {
             isActive: () => roomManager.getRoom(room.roomId) !== null,
             onStateChanged: () => broadcastState(room),
-            onGiveUp: (message) => console.warn(`[AI] ${room.roomId}: ${message}`),
+            onGiveUp: (message, stack) => console.warn(`[AI] ${room.roomId}: ${message}${stack !== undefined ? `\n${stack}` : ""}`),
         })
     }
 }

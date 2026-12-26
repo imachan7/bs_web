@@ -30,7 +30,7 @@ function publish(): void {
     pumpAi(game, "p2", {
         isActive: () => true,
         onStateChanged: publish,
-        onGiveUp: (message) => reportCrash(message, ""),
+        onGiveUp: (message, stack) => reportCrash(message, stack ?? ""),
     })
 }
 
