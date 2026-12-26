@@ -1581,6 +1581,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
             self,
             undefined,
             { sourceCardId },
+            "アタックする",
         )
         if (nextActions.length > 0) {
             pushResumeFrames(

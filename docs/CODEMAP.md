@@ -2665,7 +2665,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/lifeDamageReplace.ts
 
-- `startLifeDamageReplace`（fn）：置換が成立しうるなら引き取る。複数当たるときは減るコアが最も多い1つだけを提示する
+- `startLifeDamageReplace`（fn）
 
 ## server/src/logic/lifeGate.ts
 

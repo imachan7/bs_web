@@ -6324,6 +6324,27 @@ const SCENES = [
     },
   },
   // カードから選ぶ欄（CARD_PICK.md §5）：候補7枚以上・同じカード3枚・長い効果文・断れない・見ているだけの人
+  {
+    id: "rensaConfirm", name: "48z 任意の確認に、いま聞いている効果の文が出る（【連鎖】つき）", turn: "me", phase: "main",
+    board: () => ({
+      me: base({ reserve: 14, hand: ["SD44-X02"], trashCores: 3, field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [], grandwalkers: [{ cardId: "BS44-X09", cores: 1 }] } }),
+      opp: base({ burst: "BS14-092", field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="SD44-X02"]')
+      for (let i = 0; i < 14; i++) {
+        if (c.A.querySelector(".choice-ctx-prompt")?.textContent.includes("創界神ネクサスにコアを置きますか")) {
+          await sleep(4500) // 召喚の演出が終わるまで
+          const text = c.A.querySelector(".choice-ctx-excerpt")?.textContent ?? ""
+          if (!text.includes("自分の白の創界神ネクサス1つに置ける")) throw new Error(`聞いている効果の文が出ていない：${text}`)
+          c.notes.push("効果の文 OK")
+          return
+        }
+        if (!(await pressOpt(c.A, "召喚", 500)) && !(await pressOpt(c.A, "次へ", 500)) && !(await pressOpt(c.A, "決定", 500)) && !(await pressOpt(c.A, "確定", 500))) await sleep(500)
+      }
+      throw new Error("コアを置くかの確認が出ない")
+    },
+  },
   { id: "pickMany7", name: "49a カードから選ぶ欄：候補9枚（横送り）", turn: "opp", phase: "attack", board: () => trashPickBoard(["BS43-011", "SD41-004", "BS03-021", "SD41-002", "BS03-019", "BS09-X36", "BS02-X06", "BS41-018", "SD41-006", GRIP]), run: trashPickRun },
   { id: "pickSame3", name: "49b カードから選ぶ欄：同じカード3枚", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-004", "SD41-004", "SD41-004", "BS03-021"]), run: trashPickRun },
   {
