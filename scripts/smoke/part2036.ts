@@ -39,10 +39,6 @@ const SETH = "BS45-X09" // 創界神セト（青・創界神ネクサス・コ�
 const APOLLON = "BS44-X07" // 創界神アポローン（赤1色・創界神）
 const ARTEMIS = "BS44-X09" // 創界神アルテミス（白1色・創界神）
 const HERMES = "BS45-X07" // 創界神ヘルメス（緑1色・創界神）
-if (!CARD_DB.has(HERMES)) {
-    const base = CARD_DB.get(APOLLON)!
-    CARD_DB.set(HERMES, { ...base, cardId: HERMES, name: "創界神ヘルメス", colors: ["green"], symbol: ["green"], effects: [] })
-}
 const LOLO6 = "BS44-XX02" // 創界神ロロ（6色・創界神）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1）
 const TENREI_ULT = "BS45-073" // エジットの天使ティティエル（黄・アルティメット・コスト3・天霊）
