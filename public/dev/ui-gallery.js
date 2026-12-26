@@ -4770,13 +4770,13 @@ const SCENES = [
     board: () => ({
       me: base({
         reserve: 6,
-        hand: ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
+        hand: ["BS44-X08", "BS44-X01", "SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
         field: { spirits: spirits(2, 0, 2), nexuses: [] },
       }),
       opp: base(),
     }),
     run: async (c) => {
-      const ids = ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
+      const ids = ["BS44-X08", "BS44-X01", "SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
       const W = c.A.defaultView
       // ヘッドレスでもホバーで本番の #effect-tooltip を組み立てさせる
       const origMatchMedia = W.matchMedia.bind(W)
@@ -4809,7 +4809,7 @@ const SCENES = [
       c.A.querySelector("#effect-tooltip")?.classList.add("hidden")
       c.A.body.appendChild(panel)
       await sleep(200)
-      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel", "change", "change-cost", "kourin"]
+      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel", "change", "change-cost", "kourin", "oracle", "oracle-cond"]
       for (const k of kinds) {
         if (!panel.querySelector(`.kwb.kwb-${k}`)) throw new Error(`一覧に .kwb-${k} が出ていない`)
       }
