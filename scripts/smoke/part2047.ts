@@ -1,4 +1,4 @@
-// smoke パート2046（#2180：手元からのブレイヴ召喚で直接合体を選べる）
+// smoke パート2047（#2180：手元からのブレイヴ召喚で直接合体を選べる）
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { assert, createGame, createInstance, getCard, handleAction, runTurnStart } from "./helpers"
@@ -64,4 +64,4 @@ console.log("=== 3. 画面の入口が合体先選択を素通りしない（#21
     assert(main.includes("const { handIndex, cardId, mode, fromTegamoto } = ui.braveSummonSelect"), "選択後にfromTegamotoを受け取る")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part2046）")
+console.log("すべてのチェックに合格しました 🎉（part2047）")

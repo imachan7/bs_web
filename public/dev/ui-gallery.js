@@ -4713,7 +4713,10 @@ const SCENES = [
       await find(c.A, "スピリット状態で召喚", "#choice-options button")
       await find(c.A, "に合体", "#choice-options button")
       await waitSel(c.A, '#my-spirits .card[data-card-id="BS13-X01"].targetable')
-      c.notes.push("手元ブレイヴ：単体／合体先の選択肢と合体先の強調 OK")
+      // 枠の付いた合体先を押しても選べる
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS13-X01"].targetable', 900)
+      if (c.A.querySelector("[data-brave-summon]")) throw new Error("合体先を押しても召喚方法の選択が残っている")
+      c.notes.push("手元ブレイヴ：単体／合体先の選択肢と、合体先を押して選ぶ OK")
     },
   },
   // ホバー／長押しの詳細でも【封印時】だけの行が見出しとして強調される（#1761）

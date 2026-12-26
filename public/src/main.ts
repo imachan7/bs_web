@@ -428,6 +428,15 @@ socket.on("joinCancelled", () => {
 // ---- 相手待ち（ランダムマッチ・合言葉ルーム） ----
 // 待っている間は接続を張らず、数秒おきに問い合わせる（public/src/matchWait.ts）。相手が決まってから socket をつないでルームへ入る
 
+// ブレイヴの召喚方法を選んだ。"single"＝スピリット状態で単体召喚（通常の召喚フロー）、それ以外は合体先の instanceId＝ダイレクトブレイヴ
+function chooseBraveSummon(choice: string): void {
+    if (!ui.braveSummonSelect) return
+    const { handIndex, cardId, mode, fromTegamoto } = ui.braveSummonSelect
+    ui.braveSummonSelect = null
+    tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
+        choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, undefined, mode)
+}
+
 // 待ちをやめる関数。待っていなければ null
 let stopWaiting: (() => void) | null = null
 // 相手が決まって入ったルームで、相手の到着を待っている間の控え。
@@ -1277,6 +1286,12 @@ async function init(): Promise<void> {
         }
         if (cardButtonAction(e.target as HTMLElement)) return
         // 《煌臨》の対象選択中：候補のスピリットをクリックすると煌臨する
+        // ブレイヴの召喚方法の選択中：枠の付いた合体先を押すのは「〇〇に合体」のボタンと同じ
+        const braveHostId = ui.braveSummonSelect ? closestData(e, "data-instance-id")?.dataset.instanceId : undefined
+        if (braveHostId !== undefined && ui.braveSummonSelect?.candidateIds.includes(braveHostId)) {
+            chooseBraveSummon(braveHostId)
+            return
+        }
         if (ui.kourinSelect !== null) {
             const card = closestData(e, "data-instance-id")
             const targetInstanceId = card ? String(card.dataset.instanceId) : ""
@@ -1706,13 +1721,7 @@ async function init(): Promise<void> {
         }
         const braveEl = closestData(e, "data-brave-summon")
         if (braveEl && ui.braveSummonSelect) {
-            const choice = braveEl.dataset.braveSummon
-            const { handIndex, cardId, mode, fromTegamoto } = ui.braveSummonSelect
-            ui.braveSummonSelect = null
-            // "single"＝スピリット状態で単体召喚（通常の召喚フロー）。
-            // それ以外は合体先スピリットの instanceId＝ダイレクトブレイヴ
-            tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
-                choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, undefined, mode)
+            chooseBraveSummon(braveEl.dataset.braveSummon!)
             return
         }
         const confirmOptEl = closestData(e, "data-magic-confirm-option")
