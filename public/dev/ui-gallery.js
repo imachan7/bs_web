@@ -7051,10 +7051,10 @@ const SCENES = [
         ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
       } else await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-010"] .activate-badge', 800)
       // 召喚するカードの選択より先に、変更の確認が出る
-      await find(c.A, "変更して支払って召喚する", "#choice-options button", 4000)
-      await find(c.A, "変更せずコストを支払わずに召喚する", "#choice-options button")
+      await find(c.A, "1コスト支払って召喚する", "#choice-options button", 4000)
+      await find(c.A, "コストを支払わずに召喚する", "#choice-options button")
       if ([...c.A.querySelectorAll("#choice-options .card-pick-card")].some(vis)) throw new Error("変更の確認より先に召喚するカードの選択が出ている")
-      await press(c.A, "変更して支払って召喚する", 800)
+      await press(c.A, "1コスト支払って召喚する", 800)
       // 候補が1枚だけだと自動で選ばれて支払い画面に進む。候補選択が出たら手札を押す
       if ([...c.A.querySelectorAll('#hand .card.targetable[data-card-id="BSC33-010"]')].some(vis)) {
         await clickSel(c.A, '#hand .card.targetable[data-card-id="BSC33-010"]', 800)

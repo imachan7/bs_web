@@ -213,7 +213,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
         }
     }
     fireFieldEventTriggers(state, owner, "ownOraclePlaced", { pid: owner, inst: self }, undefined, undefined, undefined, { oraclePlacedCardIds: placed })
-    offerMilledSourceToHand(state, owner, placed, { actorPid: owner, instance: self, cardId: self.cardId, type: "nexus" }, true)
+    offerMilledSourceToHand(state, owner, placed, { actorPid: owner, instance: self, cardId: self.cardId, type: "nexus" }, true, "deck")
 }
 
 const handlers = {

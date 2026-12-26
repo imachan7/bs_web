@@ -11,8 +11,7 @@ import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonP
 import { getCard, log } from "../GameState"
 import { requestChoice } from "../EffectModules"
 
-export const KEYWORD_PAY_REWRITE_YES = "「コストを支払わずに」を変更して支払って召喚する"
-export const KEYWORD_PAY_REWRITE_NO = "変更せずコストを支払わずに召喚する"
+const PAY_REWRITE_NO = "コストを支払わずに召喚する"
 
 const KEYWORD_LABEL: Partial<Record<Keyword, string>> = {
     onstage: "【オンステージ】",
@@ -49,14 +48,14 @@ export function askKeywordSummonPayRewrite(
         { type: "keywordSummonPayRewriteChoice", rewritten, original },
         self,
         "option",
-        [KEYWORD_PAY_REWRITE_YES, KEYWORD_PAY_REWRITE_NO],
+        [`${payLabel(found.pay)}支払って召喚する`, PAY_REWRITE_NO],
     )
     return true
 }
 
 const keywordSummonPayRewriteChoiceHandler: ActionHandler<"keywordSummonPayRewriteChoice"> = (ctx, action) => {
     const { state, owner, chosenOption } = ctx
-    if (chosenOption === KEYWORD_PAY_REWRITE_YES) {
+    if (chosenOption !== undefined && chosenOption !== PAY_REWRITE_NO) {
         log(state, `${state.players[owner].name}は「コストを支払わずに」を変更して支払って召喚することにした。`)
         ctx.resolve(action.rewritten)
         return

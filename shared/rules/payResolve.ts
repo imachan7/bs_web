@@ -185,10 +185,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             const open = action.actions.findIndex((a) => a.type === "revealOpen")
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
-                // 同じ sequence の前の処理（bpMinus onlyRecordNewlyZero 等）が記録した対象だけを破壊する形
-                // （BSC33-052-2）。記録は sequence の中で作られるので、候補の有無は前の処理で判定できる。
-                // canPayResolveShared の sequence も同じ形を素通しする
-                if (i > 0 && a.type === "destroy" && a.filter?.lastTarget === true && Object.keys(a.filter).length === 1) return true
+                // 同じ sequence の前の処理が記録した対象だけを見る形。候補の有無は前の処理で判定できる
+                if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
                 return payActionSupportedForShared(a, hasCounted)
             })
         }
@@ -272,6 +270,11 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
     }
 }
 
+function costHasMoveSoulCoreToInstance(c: EffectAction): boolean {
+    return (c.type === "moveSoulCore" && c.to === "instance") ||
+        (c.type === "sequence" && c.actions.some((x) => x.type === "moveSoulCore" && x.to === "instance"))
+}
+
 // 起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
 export function activatedPayUnsupportedReason(action: PayAction): string | null {
     if (action.limitByKeyword !== undefined) return "起動 pay に limitByKeyword（強襲の代替支払い）は書けない（共有判定の範囲外）"
@@ -283,6 +286,8 @@ export function activatedPayUnsupportedReason(action: PayAction): string | null 
         }
         // BS45-XX02-e2 等：cost の moveKourinOrigin で追加先の個体が決まり、then でその個体（filter.lastTarget）を回復させる形
         if (side === "then" && a.type === "refresh" && a.filter?.lastTarget === true && Object.keys(a.filter).length === 1) continue
+        // BS46-CP02-e2 等：cost の moveSoulCore(to:"instance") で置いた先の個体に then の timedEffect(target:"lastTargets") を掛ける形
+        if (side === "then" && a.type === "timedEffect" && a.target === "lastTargets" && costHasMoveSoulCoreToInstance(action.cost)) continue
         if (!payActionSupportedForShared(a)) {
             return `起動 pay の ${side}（${a.type}）に共有判定で読めない形がある（記録を読む軸・相手の手札／デッキ内容・countCounter 等。#1529）`
         }
@@ -1283,7 +1288,7 @@ export function canPayResolveShared(
             const open = action.actions.findIndex((a) => a.type === "revealOpen")
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
-                if (i > 0 && a.type === "destroy" && a.filter?.lastTarget === true) return true
+                if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
                 return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
             })
         }
@@ -1433,7 +1438,7 @@ export function canPayResolveShared(
             if (action.nexusOnly) {
                 const filter = action.filter as unknown as ResolvedTargetFilter | undefined
                 const player = board.players[owner]
-                const pool = action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
+                const pool = action.grandwalkerOnly ? player.field.grandwalkers : action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
                 return (
                     !hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) &&
                     canExhaustNexus(board, owner) &&
@@ -1888,6 +1893,10 @@ export function judgePayShared(
     if (needsPaidSpirit(action.then) && !skipThen) {
         // 払ったスピリットの値を要る形は共有判定の範囲外（supported で落ち、サーバー従来判定へ戻る）
         return { cost: c, reason: "条件を満たすスピリットがいない" }
+    }
+    // cost の moveSoulCore(to:"instance") でソウルコアを置いたスピリットに then の timedEffect(target:"lastTargets") を掛ける形（BS46-CP02-e2）
+    if (!skipThen && action.then.type === "timedEffect" && action.then.target === "lastTargets" && costHasMoveSoulCoreToInstance(c)) {
+        return { cost: c, reason: null }
     }
     const thenReason = (): string | null => (skipThen ? null : unpayableReasonShared(board, owner, self, action.then, srcColors, srcType, ctx))
     const capacity = anyCapacityShared(board, owner, self, c, ctx)

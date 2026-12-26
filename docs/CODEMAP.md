@@ -227,7 +227,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DirectAttackFilter`（型）：指定アタック（canDirectAttack）の対象条件（targetFilter状態条件＋targetMinBpのBP条件）
 - `directAttackFilterOf`（fn）：canDirectAttack の定義から対象条件を組む。forced＝相手の効果で指定が決まっている個体（mustBeAttackTarget）
 - `directAttackFilter`（fn）：指定アタック（canDirectAttack）を現在レベルで持っていれば、その対象条件を返す
-- `noExhaustOnAttack`（fn）：アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
+- `noExhaustOnAttackSource`（fn）：アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世・BS46-CP02 烈火 幸村）。
+- `noExhaustOnAttack`（fn）
 - `handSummonCostPayable`（fn）：維持コア数＝そのカードが持つ**最小レベル**の必要コア数。
 - `viewCostSpendableField`（fn）：画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの
 - `minLevelCores`（fn）
@@ -1638,6 +1639,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `moveCoresFromSpiritPayable`（fn）：pay の成立判定用：移し元の候補のうち、必要個数のコアを動かせ、かつ同じフィールドに他の移し先スピリットがいるものが1体以上あるか（N2・BSC21-005）
 
+## server/src/logic/actions/negateDuringResolve.ts
+
+- `withOpponentEffectsNegated`（fn）
+
 ## server/src/logic/actions/openBothSummon.ts
 
 - `startOpenBothSummonAfter`（fn）
@@ -1657,6 +1662,19 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markPayConfirmed`（fn）
 - `markGrandwalkerCoresTreatedAsPaid`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
+
+## server/src/logic/actions/payPaidValues.ts
+
+- `needsPaidSpirit`（fn）：then が払ったスピリットの値（合計コスト・実効BP・色）を要るか（BS11-076 の budget.atLeast・BS36-008 の budget.fromPaidBp・…
+- `paidValuesOf`（fn）：払うスピリットの値。合体中はブレイヴを含む合計コスト・実効BP（Q5874）・色（instBaseCost・effectiveBp・instColors）
+- `bindPaidValues`（fn）：払ったスピリットの値を then に入れる。"paidCost"・fromPaidBp・maxCostAsPaid・sameColorAsPaid・colors:"paid" を数…
+- `paidSpiritCandidates`（fn）：払える個体（cost と同じ候補の出し方）のうち、then を値に置き換えたときに解決できるもの。
+- `needsPaidSource`（fn）：then が cost でソウルコアを移した元のコストを要るか（BS33-056-1）。移し元の今のコストを cost.max へ束縛して運ぶ
+- `bindPaidSourceCost`（fn）
+- `paidSourceInstance`（fn）
+- `needsPaidDestination`（fn）：then が cost でソウルコアを置いた先を要るか（BS32-062-2「そのスピリットのBP以下」・
+- `bindPaidDestination`（fn）：置き先を then の写しに入れる。maxBpOfPaidDestination は maxBpOfInstance へ、
+- `paidDestinationCandidates`（fn）：置き先候補のうち、その置き先で then が解決できるもの。then の成立は置いた後の盤面で決まる
 
 ## server/src/logic/actions/peekHand.ts
 
@@ -2456,8 +2474,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/keywordSummonPayRewrite.ts
 
-- `KEYWORD_PAY_REWRITE_YES`（const）
-- `KEYWORD_PAY_REWRITE_NO`（const）
 - `askKeywordSummonPayRewrite`（fn）：書き換えを聞くべき場面なら確認を出して true（呼び出し側は解決を止める）。
 
 ## server/src/logic/keywords/keywordSummonReport.ts
@@ -3430,7 +3446,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `declineDeckMillNegate`（fn）：同上、断られたときの処理。見送っていた破棄をここで行う（skipNegate で確認の再入を防ぐ）
 - `resolveMilledFromDeck`（fn）：破棄されたカードのうち kind:"onMilledFromDeck" を持つものを解決する。
 - `OfferTrashToHandAction`（型）
-- `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でデッキからトラッシュに置かれたカードのうち、
+- `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
 - `stepOfferTrashToHand`（fn）
 
 ## server/src/logic/zones/putToTrash.ts

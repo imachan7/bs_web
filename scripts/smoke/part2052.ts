@@ -116,7 +116,7 @@ console.log("=== 1. 052-1 オンステージ：選ぶ前に変更を聞かれ、
     // 最初の選択待ちが変更の確認で、召喚するカードの選択より前
     assert(s.pendingChoice !== null && s.pendingChoice.prompt.includes("変更しますか"), "選ぶ前に変更を聞かれる")
     const seen: string[] = []
-    answerAll(s, ["変更して支払って"], seen)
+    answerAll(s, ["1コスト支払って召喚する"], seen)
     assert(askedRewrite(seen), "変更の選択肢が出た")
     assert(onField(s, "p1", ONSTAGE) !== undefined, "変更して召喚した")
     assert(s.players.p1.trashCores === 1, `1コストを支払った（トラッシュのコア=${s.players.p1.trashCores}）`)
@@ -129,7 +129,7 @@ console.log("=== 2. 052-1 オンステージ：変更しなければコストを
     const { s, host } = onstageGame("rewrite-onstage-no")
     act(s, "p1", { type: "activateAbility", instanceId: host.instanceId, effectId: "BSC33-010-e1" })
     const seen: string[] = []
-    answerAll(s, ["変更せず"], seen)
+    answerAll(s, ["コストを支払わずに召喚する"], seen)
     assert(askedRewrite(seen), "前提：変更を聞かれた")
     assert(onField(s, "p1", ONSTAGE) !== undefined, "変更せずに召喚した")
     assert(s.players.p1.trashCores === 0, "コストを支払っていない")
@@ -140,7 +140,7 @@ console.log("=== 3. 052-1 フレンド：変更して1コスト支払って疲�
     const { s, attacker } = friendGame("rewrite-friend-yes")
     handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
     const seen: string[] = []
-    answerAll(s, ["発動する", "変更して支払って"], seen)
+    answerAll(s, ["発動する", "1コスト支払って召喚する"], seen)
     assert(askedRewrite(seen), "フレンドでも変更を聞かれた")
     const summoned = onField(s, "p1", FRIEND_SUMMON)
     assert(summoned !== undefined && summoned.isRested, "変更して疲労状態で召喚した")
@@ -152,7 +152,7 @@ console.log("=== 4. 052-1 フレンド：変更しなければコストを支払
     const { s, attacker } = friendGame("rewrite-friend-no")
     handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
     const seen: string[] = []
-    answerAll(s, ["発動する", "変更せず"], seen)
+    answerAll(s, ["発動する", "コストを支払わずに召喚する"], seen)
     assert(askedRewrite(seen), "前提：変更を聞かれた")
     assert(onField(s, "p1", FRIEND_SUMMON) !== undefined, "変更せずに召喚した")
     assert(s.players.p1.trashCores === 0, "コストを支払っていない")
@@ -166,7 +166,7 @@ console.log("=== 5. 052-1 制約下オンステージ：変更すれば候補が
     const err = act(s, "p1", { type: "activateAbility", instanceId: host.instanceId, effectId: "BSC33-010-e1" })
     assert(err === null, `制約下でもオンステージ自体は使える（err=${err}）`)
     const seen: string[] = []
-    answerAll(s, ["変更して支払って"], seen)
+    answerAll(s, ["1コスト支払って召喚する"], seen)
     assert(askedRewrite(seen), "制約下でも変更を聞かれた")
     assert(onField(s, "p1", ONSTAGE) !== undefined, "変更すれば有償扱いで召喚できる")
     assert(s.players.p1.trashCores === 1, "1コストを支払った")
@@ -176,7 +176,7 @@ console.log("=== 5. 052-1 制約下オンステージ：変更すれば候補が
     put(s, "p2", BAN, 0)
     act(s, "p1", { type: "activateAbility", instanceId: host.instanceId, effectId: "BSC33-010-e1" })
     const seen: string[] = []
-    answerAll(s, ["変更せず"], seen)
+    answerAll(s, ["コストを支払わずに召喚する"], seen)
     assert(askedRewrite(seen), "前提：変更を聞かれた")
     assert(onField(s, "p1", ONSTAGE) === undefined, "変更しなければ制約で候補が出ず召喚できない")
     assert(s.players.p1.hand.includes(ONSTAGE), "候補のカードは手札に残る")
@@ -189,7 +189,7 @@ console.log("=== 6. 052-1 制約下フレンド：変更すれば召喚でき、
     put(s, "p2", BAN, 0)
     handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
     const seen: string[] = []
-    answerAll(s, ["発動する", "変更して支払って"], seen)
+    answerAll(s, ["発動する", "1コスト支払って召喚する"], seen)
     assert(askedRewrite(seen), "制約下でも変更を聞かれた")
     assert(onField(s, "p1", FRIEND_SUMMON) !== undefined, "変更すれば有償扱いで召喚できる")
     assert(s.players.p1.trashCores === 1, "1コストを支払った")
@@ -199,7 +199,7 @@ console.log("=== 6. 052-1 制約下フレンド：変更すれば召喚でき、
     put(s, "p2", BAN, 0)
     handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
     const seen: string[] = []
-    answerAll(s, ["発動する", "変更せず"], seen)
+    answerAll(s, ["発動する", "コストを支払わずに召喚する"], seen)
     assert(askedRewrite(seen), "前提：変更を聞かれた")
     assert(onField(s, "p1", FRIEND_SUMMON) === undefined, "変更しなければ制約で召喚できない")
     assert(s.players.p1.trashCards.includes(FRIEND_SUMMON), "オープンしたカードは残りとしてトラッシュへ")
@@ -214,7 +214,7 @@ console.log("=== 7. 052-1 払えないときは変更を聞かれない ===")
     s.players.p1.reserve = 0
     act(s, "p1", { type: "activateAbility", instanceId: host.instanceId, effectId: "BSC33-010-e1" })
     const seen: string[] = []
-    answerAll(s, ["変更して支払って"], seen)
+    answerAll(s, ["1コスト支払って召喚する"], seen)
     assert(!askedRewrite(seen), "払えないときは変更を聞かれない")
     assert(onField(s, "p1", ONSTAGE) !== undefined, "前提：無償召喚自体は成立した")
     assert(s.players.p1.trashCores === 0, "コストを支払っていない")
@@ -231,7 +231,7 @@ console.log("=== 7. 052-1 払えないときは変更を聞かれない ===")
     s.phase = "attack"
     handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
     const seen: string[] = []
-    answerAll(s, ["発動する", "変更して支払って"], seen)
+    answerAll(s, ["発動する", "1コスト支払って召喚する"], seen)
     assert(!askedRewrite(seen), "フレンドでも払えないときは変更を聞かれない")
     assert(onField(s, "p1", FRIEND_SUMMON) !== undefined, "前提：無償召喚自体は成立した")
     assert(s.players.p1.trashCores === 0, "コストを支払っていない")
@@ -245,7 +245,7 @@ console.log("=== 8. 052-1 他の効果の無償召喚・相手のキーワード
     s.players.p1.hand = [VANILLA]
     resolveAction(s, "p1", src, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1, pick: { cardType: "spirit" } })
     const seen: string[] = []
-    answerAll(s, ["変更して支払って"], seen)
+    answerAll(s, ["1コスト支払って召喚する"], seen)
     assert(!askedRewrite(seen), "キーワードでない無償召喚では変更を聞かれない")
     assert(s.players.p1.field.spirits.filter((i) => i.cardId === VANILLA).length === 2, "前提：無償召喚自体は成立した")
     assert(s.players.p1.trashCores === 0, "コストを支払っていない")
@@ -258,7 +258,7 @@ console.log("=== 8. 052-1 他の効果の無償召喚・相手のキーワード
     s.players.p1.hand = [VANILLA]
     resolveAction(s, "p1", src, { type: "summon", from: "hand", count: 1 })
     const seen: string[] = []
-    answerAll(s, ["変更して支払って"], seen)
+    answerAll(s, ["1コスト支払って召喚する"], seen)
     assert(!askedRewrite(seen), "キーワードでない summon の無償召喚では変更を聞かれない")
     assert(s.players.p1.field.spirits.filter((i) => i.cardId === VANILLA).length === 2, "前提：無償召喚自体は成立した")
     assert(s.players.p1.trashCores === 0, "コストを支払っていない")
@@ -274,7 +274,7 @@ console.log("=== 8. 052-1 他の効果の無償召喚・相手のキーワード
     const err = act(s, "p2", { type: "activateAbility", instanceId: host.instanceId, effectId: "BSC33-010-e1" })
     assert(err === null, `前提：相手のオンステージが使える（err=${err}）`)
     const seen: string[] = []
-    answerAll(s, ["変更して支払って"], seen)
+    answerAll(s, ["1コスト支払って召喚する"], seen)
     assert(!askedRewrite(seen), "相手の【オンステージ】では変更を聞かれない")
     assert(onField(s, "p2", ONSTAGE) !== undefined, "前提：相手の無償召喚自体は成立した")
     assert(s.players.p2.trashCores === 0, "相手はコストを支払っていない")
@@ -287,7 +287,7 @@ console.log("=== 9. 052-1 2枚場にあっても1コストのまま（重なら�
     assert(s.players.p1.field.nexuses.filter((i) => i.cardId === TARGET).length === 2, "前提：052が2枚場にある")
     act(s, "p1", { type: "activateAbility", instanceId: host.instanceId, effectId: "BSC33-010-e1" })
     const seen: string[] = []
-    answerAll(s, ["変更して支払って"], seen)
+    answerAll(s, ["1コスト支払って召喚する"], seen)
     assert(askedRewrite(seen), "変更を聞かれた")
     assert(onField(s, "p1", ONSTAGE) !== undefined, "召喚した")
     assert(s.players.p1.trashCores === 1, `支払いは1コストだけ（トラッシュのコア=${s.players.p1.trashCores}）`)
@@ -302,7 +302,7 @@ console.log("=== 10. 052-1 1コストはフィールドとリザーブの両方�
     s.players.p1.reserve = 0
     act(s, "p1", { type: "activateAbility", instanceId: host.instanceId, effectId: "BSC33-010-e1" })
     const seen: string[] = []
-    answerAll(s, ["変更して支払って"], seen)
+    answerAll(s, ["1コスト支払って召喚する"], seen)
     assert(askedRewrite(seen), "フィールドのコアで払える場面でも変更を聞かれた")
     assert(onField(s, "p1", ONSTAGE) !== undefined, "召喚した")
     assert(s.players.p1.trashCores === 1, "1コストを支払った")

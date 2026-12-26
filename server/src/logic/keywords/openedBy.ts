@@ -359,16 +359,20 @@ export function stepAnyDeckOpenToHand(
     const zone = state.revealedCards
     const isFromRevealed = action.after === undefined
 
-    const moveOne = (item: AnyDeckOpenItem): boolean => {
+    const moveOne = (item: AnyDeckOpenItem): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
         if (!anyDeckOpenDestAvailable(state, item)) {
             log(state, `${getCard(item.cardId).name}：${item.dest === "hand" ? "手札を増やせない" : "配置できない"}ため、オープンされたまま残った。`)
-            return false
+            return { moved: false }
         }
         const entry =
             item.effectId !== undefined
                 ? getCard(item.cardId).effects.find((e) => e.kind === "openedBy" && e.id === item.effectId)
                 : openedByAnyDeckOpenEntries(item.cardId)[0]
         if (entry !== undefined) noteCoverage(entry, "openedBy")
+        const thenAction =
+            entry !== undefined && entry.kind === "openedBy" && "by" in entry && entry.by === "sourceDeckOpen"
+                ? entry.thenIfAdded
+                : undefined
         if (item.dest === "placeNexus") {
             // 配置の手順（置くコアの選択・配置時誘発）は revealApplyOne の placeNexus に任せる。
             // 持ち主の場へ置くので owner はカードの持ち主にする
@@ -380,37 +384,71 @@ export function stepAnyDeckOpenToHand(
                 ...(isFromRevealed ? { fromRevealed: true as const } : {}),
             })
             added.push({ pid: item.pid, cardId: item.cardId })
-            return true
+            if (thenAction !== undefined) {
+                if (state.pendingChoice) return { moved: true, pendingThen: { pid: item.pid, cardId: item.cardId, action: thenAction } }
+                const card = getCard(item.cardId)
+                resolveAction(state, item.pid, null, thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+            }
+            return { moved: true }
         }
         if (isFromRevealed) {
-            if (!zone) return false
+            if (!zone) return { moved: false }
             const idx = zone.cardIds.indexOf(item.cardId)
-            if (idx < 0) return false
+            if (idx < 0) return { moved: false }
             zone.cardIds.splice(idx, 1)
         }
         const zonePlayer = state.players[item.pid]
+        const card = getCard(item.cardId)
         zonePlayer.hand.push(item.cardId)
         if (isFromRevealed) recordRevealedAddedToHand(state, true)
         notifyHandGained(state, item.pid, 1, owner)
-        log(state, `${zonePlayer.name}はオープンされた${getCard(item.cardId).name}を手札に加えた。`)
+        log(state, `${zonePlayer.name}はオープンされた${card.name}を手札に加えた。`)
         added.push({ pid: item.pid, cardId: item.cardId })
-        return true
+        if (thenAction !== undefined) {
+            resolveAction(state, item.pid, null, thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+        }
+        return { moved: true }
     }
 
-    if (action.cursor > 0) {
+    const pushAfterSuspend = (nextCursor: number, pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction }): void => {
+        const frames: Omit<Extract<import("../../type").ResumeFrame, { kind: "action" }>, "recordScope">[] = []
+        if (pendingThen !== undefined) {
+            const card = getCard(pendingThen.cardId)
+            frames.push({
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: pendingThen.pid,
+                action: pendingThen.action,
+                sourceColors: card.colors,
+                sourceType: card.type,
+                sourceCardId: pendingThen.cardId,
+            })
+        }
+        if (nextCursor < action.items.length || action.after !== undefined) {
+            frames.push({
+                kind: "action",
+                selfInstanceId: self ? self.instanceId : null,
+                action: {
+                    type: "addOpenedToHand",
+                    items: action.items,
+                    cursor: nextCursor,
+                    skipPrev: true,
+                    ...(added.length > 0 ? { added } : {}),
+                    ...(action.after !== undefined ? { after: action.after } : {}),
+                },
+                actorPid: owner,
+            })
+        }
+        if (frames.length > 0) pushSameEffectContinuation(state, frames)
+    }
+
+    if (action.cursor > 0 && action.skipPrev !== true) {
         const prev = action.items[action.cursor - 1]
         if (prev !== undefined && chosenOption === (prev.dest === "hand" ? "手札に加える" : "配置する")) {
-            moveOne(prev)
+            const res = moveOne(prev)
             if (state.pendingChoice) {
-                // 配置で置くコアの選択待ちになったら、残りの確認はその後に回す
-                if (action.cursor < action.items.length) {
-                    pushSameEffectContinuation(state, [{
-                        kind: "action",
-                        selfInstanceId: self ? self.instanceId : null,
-                        action: { type: "addOpenedToHand", items: action.items, cursor: action.cursor, ...(added.length > 0 ? { added } : {}), ...(action.after !== undefined ? { after: action.after } : {}) },
-                        actorPid: owner,
-                    }])
-                }
+                // 配置や thenIfAdded で選択待ちになったら、残りの確認はその後に回す
+                pushAfterSuspend(action.cursor, res.pendingThen)
                 return { suspended: true, added }
             }
         }
@@ -450,16 +488,9 @@ export function stepAnyDeckOpenToHand(
             )
             return { suspended: true, added }
         }
-        moveOne(item)
+        const res = moveOne(item)
         if (state.pendingChoice) {
-            if (i + 1 < action.items.length) {
-                pushSameEffectContinuation(state, [{
-                    kind: "action",
-                    selfInstanceId: self ? self.instanceId : null,
-                    action: { type: "addOpenedToHand", items: action.items, cursor: i + 1, ...(added.length > 0 ? { added } : {}), ...(action.after !== undefined ? { after: action.after } : {}) },
-                    actorPid: owner,
-                }])
-            }
+            pushAfterSuspend(i + 1, res.pendingThen)
             return { suspended: true, added }
         }
     }
