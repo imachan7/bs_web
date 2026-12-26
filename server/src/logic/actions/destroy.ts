@@ -4,7 +4,7 @@ import { placeNexusOnField } from "../nexusZone"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
-import { resolveHandFreeMagicHandler, resolveHandKourinHandler } from "../handFreeSummon"
+import { resolveHandFreeMagicHandler, resolveHandKourinHandler, resolveMainStepStartFreeMagicHandler } from "../handFreeSummon"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -1881,6 +1881,7 @@ const handlers = {
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveHandKourin: resolveHandKourinHandler,
     resolveHandFreeMagic: resolveHandFreeMagicHandler,
+    resolveMainStepStartFreeMagic: resolveMainStepStartFreeMagicHandler,
     attackEndedZoneFreeSummonInternal: attackEndedZoneFreeSummonInternalHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,

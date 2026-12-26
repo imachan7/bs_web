@@ -672,7 +672,7 @@ export interface PendingChoice {
                   cardId: string
                   timing: "main" | "flash" | "triggerCounter"
                   paidCost: boolean
-                  usedVia?: "majutsu"
+                  usedVia?: "majutsu" | "mainStepStart"
                   inUse?: true
                   hitCardId?: string
                   ultimateInstanceId?: string

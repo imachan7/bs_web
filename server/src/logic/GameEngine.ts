@@ -725,10 +725,14 @@ export function doSummon(
         const summonCardId = player.hand[handIndex]!
         const candidates = new Map(payAssistCandidates(state, pid, { cardId: summonCardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         for (const id of shinsokuAssistInstanceIds) {
-            const inst = [...player.field.spirits, ...nexusInstances(player)].find((s) => s.instanceId === id)
+            const inst = [...player.field.spirits, ...player.field.ultimates, ...nexusInstances(player)].find((s) => s.instanceId === id)
             if (inst) inst.isRested = true // コスト肩代わり。入口を通さない（#1641 棚卸し）
-            noteCoverage(inst ? getCard(inst.cardId).effects.find((e) => e.kind === "payAssistByExhaust") : undefined, "payAssistByExhaust")
             const c = candidates.get(id)
+            if (c?.grantEffect !== undefined) {
+                noteCoverage(getCard(c.grantEffect.cardId).effects.find((e) => e.id === c.grantEffect!.effectId), "payAssistByExhaust")
+            } else {
+                noteCoverage(inst ? getCard(inst.cardId).effects.find((e) => e.kind === "payAssistByExhaust") : undefined, "payAssistByExhaust")
+            }
             if (c?.byGrant) {
                 for (const s of [...player.field.spirits, ...nexusInstances(player)]) {
                     const g = getCard(s.cardId).effects.find((e) => e.kind === "summonPayByNexusExhaustGrant")

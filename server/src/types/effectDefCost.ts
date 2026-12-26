@@ -57,6 +57,20 @@ export type EffectDefCost =
           summonedNameIncludes?: string | string[] // 召喚するカードの名前にこの文字列（配列時はいずれか）が入っているときだけ
           oncePerTurn?: true // 発生源1つにつきターンに1回（PlayerState.payAssistUsedThisTurn。同名を2枚置けば2回使える）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤーごと・カード名ごとに1回（「この効果はターンに1回しか使えない」）
+          exhaustTarget?: never
+      }
+    | {
+          id: string
+          kind: "payAssistByExhaust" // F46-24（BS46-079）：発生源が場にありレベル有効の間、持ち主が pick に合うカードを召喚するとき、exhaustTarget に合う自分の回復個体1体を疲労させることで、軽減後の残りコストから cost までを支払ったものとして扱う
+          levels: number[] | null
+          cost: number
+          phase: Phase
+          turn: "own" | "opponent" | "both"
+          exhaustTarget: "ownSpiritOrUltimate"
+          pick: CardPick
+          via?: never
+          oncePerTurn?: never
+          onceScope?: never
       }
     | {
           id: string

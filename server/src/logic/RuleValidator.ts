@@ -375,11 +375,18 @@ export function validateSummon(
         const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         const seen = new Set<string>()
         const seenNameKeys = new Set<string>()
+        let grantUsed = 0
+        let grantMax = 0
         for (const id of shinsokuAssistInstanceIds) {
             if (seen.has(id)) return "同じスピリットを重複して指定しています"
             seen.add(id)
             const cand = candidates.get(id)
             if (cand === undefined) return "指定したスピリットはこの効果を使えません"
+            if (cand.grantMaxCount !== undefined) {
+                grantUsed++
+                grantMax = Math.max(grantMax, cand.grantMaxCount)
+                if (grantUsed > grantMax) return "この効果で疲労させられる体数を超えています"
+            }
             if (cand.oncePerTurn && cand.onceScope === "name" && cand.effectId !== undefined) {
                 const inst = [...player.field.spirits, ...nexusInstances(player)].find((s) => s.instanceId === id)
                 if (inst) {

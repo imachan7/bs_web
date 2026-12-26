@@ -9,7 +9,7 @@ import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainDenial } from "../handGate"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
-import { cardHasAccel, isMagicCard } from "../../../../shared/rules"
+import { cardHasAccel, isMagicCard, revealedAsEffect } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
 import { askSummonMillCount } from "../summonMillCost"
@@ -105,9 +105,10 @@ export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: stri
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
 // state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
 // 渡さない呼び出しは従来どおりカード印刷だけで判定する
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null, zone?: "hand" | "other"): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null, zone?: "hand" | "other" | "revealed"): boolean {
     if (!pick) return true
     const card = getCard(id)
+    const revAs = zone === "revealed" && state !== undefined && pid !== undefined ? revealedAsEffect(card, pid, state.currentEffectSource) : undefined
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && card.name === pick.nameExcludes) return false
     if (pick.name !== undefined) {
@@ -121,17 +122,20 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             const asSpirit = wanted.includes("spirit") && state !== undefined && pid !== undefined && isSpiritCardInHand(state, pid, id, false)
             // N3（BS32-040/042・X05-1）：ゾーンにあるスピリットカードをマジックカードとしても扱う
             const asMagic = wanted.includes("magic") && isMagicCard(card, "hand", state, pid)
-            if (!asSpirit && !asMagic) return false
+            // F46-4（BS46-087・090・RV009〜RV012）：自分の指定色の効果でデッキからオープンされたとき指定種別としても扱う
+            const asRevealed = revAs !== undefined && wanted.includes(revAs.cardType)
+            if (!asSpirit && !asMagic && !asRevealed) return false
         }
     }
-    const fams = state !== undefined && pid !== undefined ? cardFamilies(state, pid, card) : card.family
+    const baseFams = state !== undefined && pid !== undefined ? cardFamilies(state, pid, card) : card.family
+    const fams = revAs !== undefined && !baseFams.includes(revAs.addFamily) ? [...baseFams, revAs.addFamily] : baseFams
     if (pick.family !== undefined) {
         const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
         if (!wanted.some((f) => fams.includes(f))) return false
     }
     if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
-    const colors = cardColorsInZone(card, zone)
+    const colors = cardColorsInZone(card, zone === "revealed" ? "other" : zone)
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => colors.includes(c))) return false
     // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
     if (pick.sameColorAsSelfSymbols === true) {
@@ -706,7 +710,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                   for (const id of srcPlayer.deck) {
                       if (n >= limit) break
                       n++
-                      if (matchesPick(id, action.untilMatch.pick, undefined, ctx.sourceCardId, state, srcPid, self)) {
+                      if (matchesPick(id, action.untilMatch.pick, undefined, ctx.sourceCardId, state, srcPid, self, "revealed")) {
                           matched++
                           if (matched >= action.untilMatch.count) break
                       }
@@ -732,7 +736,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         ...(action.keyword !== undefined ? { openedKeyword: action.keyword } : {}),
     }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
-    if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
+    if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId, state, srcPid, self, "revealed"))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
     // 【フレンド】/【増食】でオープンされたカード自身の「ただちに」の節（openedBy timing:"immediate"。
     // TWELVE_GODS.md §4.2 A、#1563）は、オープンした直後・キーワードの選択より先に解決する。
     // Sバーストはフィールドの効果の解決を待たない（Q12038）。発動したカードはオープン中から出るので

@@ -1,5 +1,6 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { cardNameIs, handCardBanned, hostsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { hasMagicRestriction } from "../../../shared/cost"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
@@ -23,6 +24,10 @@ import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
 import { doKourinByMode } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
+import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "./magic/freeUseSurcharge"
+import { magicTargetMissing } from "./magic/targetRequirement"
+import { moveSoulCore, soulCoreInTrash } from "./soulCore"
+import { unpayablePayReason } from "./actions/pay"
 
 function effectPayPhrase(pay: EffectPay): string {
     if (pay === "free") return "コストを支払わずに"
@@ -1123,6 +1128,97 @@ export const resolveHandFreeMagicHandler: ActionHandler<"resolveHandFreeMagic"> 
         return
     }
     useHandFreeMagic(state, action.pid, action.cardId, action.effectId)
+}
+
+// 『自分のメインステップ開始時』にトラッシュのコアすべてをリザーブに置いて無償使用できるか（BS46-RV009〜RV012。F46-7）
+export function canUseMainStepStartFreeMagic(state: GameState, pid: PlayerId, cardId: string, effectId: string): boolean {
+    const player = state.players[pid]
+    if (!player.hand.includes(cardId)) return false
+    if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) return false
+    const card = getCard(cardId)
+    const effect = card.effects.find((e) => e.kind === "freeMagicOnStepStart" && e.id === effectId)
+    if (!effect || effect.kind !== "freeMagicOnStepStart") return false
+    if (player.trashCores < effect.cost.minCores) return false
+    if (hasMagicRestriction(state, pid, "noFreeCastOpponent")) return false
+    if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return false
+    if (!canPayMagicFreeUseSurcharge(state, pid, card)) return false
+    if (magicTargetMissing(state, pid, card, "flash")) return false
+    const flashEntries = magicEffectsOf(card, state, pid).filter((e) => e.timing === "flash")
+    if (flashEntries.length > 0 && flashEntries.every((e) => e.action.type === "pay")) {
+        if (!flashEntries.some((e) => unpayablePayReason(state, pid, e.action, card, null) === null)) return false
+    }
+    return true
+}
+
+// ターンプレイヤーの手札から、『自分のメインステップ開始時』に無償使用できるマジックを集める（BS46-RV009〜RV012。F46-7）
+export function mainStepStartFreeMagicItems(state: GameState): { pid: PlayerId; cardId: string; effectId: string; occurrence: number }[] {
+    const pid = state.turnPlayer
+    const out: { pid: PlayerId; cardId: string; effectId: string; occurrence: number }[] = []
+    const seen = new Map<string, number>()
+    for (const cardId of state.players[pid].hand) {
+        const occurrence = seen.get(cardId) ?? 0
+        seen.set(cardId, occurrence + 1)
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeMagicOnStepStart" && e.step === "main" && e.turn === "own")
+        if (!effect || effect.kind !== "freeMagicOnStepStart") continue
+        if (!canUseMainStepStartFreeMagic(state, pid, cardId, effect.id)) continue
+        out.push({ pid, cardId, effectId: effect.id, occurrence })
+    }
+    return out
+}
+
+// 『自分のメインステップ開始時』の手札無償使用マジック1枚分の確認（対話は任意確認、非対話は自動使用）
+export function resolveMainStepStartFreeMagicAsk(state: GameState, pid: PlayerId, cardId: string, effectId: string): void {
+    if (!canUseMainStepStartFreeMagic(state, pid, cardId, effectId)) return
+    if (state.interactiveTargets) {
+        suspend(state, {
+            pid,
+            kind: "option",
+            prompt: `${getCard(cardId).name}：自分のトラッシュのコアすべてをリザーブに置くことで、コストを支払わずに使用しますか？`,
+            candidates: [],
+            options: ["使用する", "使用しない"],
+            optional: false,
+            action: { type: "resolveMainStepStartFreeMagic", pid, cardId, effectId },
+            selfInstanceId: null,
+            sourceCardId: cardId,
+        })
+        return
+    }
+    useMainStepStartFreeMagic(state, pid, cardId, effectId)
+}
+
+// 『自分のメインステップ開始時』にトラッシュのコアすべて（ソウルコア含む）をリザーブに置き、コストを支払わずに使用する
+export function useMainStepStartFreeMagic(state: GameState, pid: PlayerId, cardId: string, effectId: string): void {
+    if (!canUseMainStepStartFreeMagic(state, pid, cardId, effectId)) return
+    const player = state.players[pid]
+    const handIndex = player.hand.indexOf(cardId)
+    if (handIndex === -1) return
+    const card = getCard(cardId)
+    const effect = card.effects.find((e) => e.kind === "freeMagicOnStepStart" && e.id === effectId)
+    if (effect) noteCoverage(effect, "freeMagicOnStepStart")
+    const totalMoved = player.trashCores
+    if (soulCoreInTrash(player)) moveSoulCore(player, { zone: "reserve" })
+    player.reserve += player.trashCores
+    player.trashCores = 0
+    player.hand.splice(handIndex, 1)
+    queueHandReduced(state, pid, 1)
+    log(state, `${player.name}はトラッシュのコア${totalMoved}個すべてをリザーブに置き、手札の${card.name}をコストを支払わずに使用した。`)
+    const resume = { type: "useMagicCard" as const, cardId, timing: "flash" as const, paidCost: false, usedVia: "mainStepStart" as const, fromHand: true as const }
+    const surcharge = payMagicFreeUseSurcharge(state, pid, card, resume)
+    if (surcharge === "cannot" || surcharge === "asked") return
+    useMagicByEffect(state, pid, cardId, "flash", false, "mainStepStart", false, undefined, undefined, true)
+}
+
+export const resolveMainStepStartFreeMagicHandler: ActionHandler<"resolveMainStepStartFreeMagic"> = (ctx, action) => {
+    const { state, chosenOption } = ctx
+    if (chosenOption === undefined) {
+        resolveMainStepStartFreeMagicAsk(state, action.pid, action.cardId, action.effectId)
+        return
+    }
+    if (chosenOption !== "使用する") {
+        log(state, `${getCard(action.cardId).name}は使用しなかった。`)
+        return
+    }
+    useMainStepStartFreeMagic(state, action.pid, action.cardId, action.effectId)
 }
 
 export function opponentBraveSummonedHandItems(state: GameState, oppPid: PlayerId, braveInst?: CardInstance, braveFamilies?: string[]): CollectedTrigger[] {

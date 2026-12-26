@@ -486,6 +486,14 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "freeMagicOnStepStart" // 手札にあるこのカードは、『自分のメインステップ開始時』に、自分のトラッシュのコアすべて(最低1個以上)を自分のリザーブに置くことで、コストを支払わずに使用する（BS46-RV009〜RV012。F46-7）
+          levels: null
+          step: "main"
+          turn: "own"
+          cost: { type: "moveAllTrashCoresToReserve"; minCores: number }
+      }
+    | {
+          id: string
           kind: "milledMagicToTegamoto" // デッキが相手の効果で破棄されるとき、中のマジックをトラッシュでなく手元(tegamoto)へ置き手札同様に使用できるようにする
           levels: number[] | null
       }

@@ -5,6 +5,7 @@
 // 誰の効果かは解決中の効果の記録（EffectSourceContext）で見る。Board には無い一時状態なので引数で渡す（#1529）
 import { entryActive } from "./effectStop"
 import { cantBounceActive, hasBounceImmunity } from "./constraints"
+import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { effectSources, currentLevel } from "./level"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
@@ -17,6 +18,9 @@ export type BounceTo = "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"
 export function bounceDenial(board: Board, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false, src?: EffectSourceContext): string | null {
     if (to === "burst" || to === "tegamoto") return null
     const byEffect = asEffect || src !== undefined
+    if (byEffect && cardSelfCantReturnOrSwap(target.cardId, "field", to === "hand" ? "hand" : "deck", ownerPid, src?.pid)) {
+        return "効果で手札/デッキに戻らない"
+    }
     if (cantBounceActive(board, ownerPid, target, to === "hand" ? "hand" : "deck", byEffect)) {
         return to === "hand" ? "スピリットは手札に戻らない" : "効果では手札/デッキに戻らない"
     }

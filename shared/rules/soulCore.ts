@@ -7,10 +7,11 @@ import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { cardHasTeam, hostsOf } from "./level"
+import { activeConstraints } from "./constraints"
 import { unknownCondition } from "../unknownCondition"
 
-// この個体（合体中のブレイヴならホスト）に[ソウルコア]が置かれているか（部品 A・B 共通）
-export function instanceHasSoulCore(board: Board, inst: CardInstance): boolean {
+// この個体（合体中のブレイヴならホスト）に実物の[ソウルコア]が置かれているか（支払い・コア除去の計算用。F46-27 の「置かれているものとして扱う」は含めない）
+export function instanceHasPhysicalSoulCore(board: Board, inst: CardInstance): boolean {
     // 写し（soulCoreOn）が立っていればそれで足りる。ポインタは合体中のブレイヴ→ホストの解決に使う
     if (inst.soulCoreOn === true) return true
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -18,6 +19,27 @@ export function instanceHasSoulCore(board: Board, inst: CardInstance): boolean {
         if (soul?.zone !== "instance") continue
         if (soul.instanceId === inst.instanceId) return true
         if (hostsOf(board.players[pid], inst).some((h) => h.instanceId === soul.instanceId || h.soulCoreOn === true)) return true
+    }
+    return false
+}
+
+let checkingTreatedSoulCore = false
+
+// この個体（合体中のブレイヴならホスト）に[ソウルコア]が置かれているか（部品 A・B 共通＋F46-27 の「置かれているものとして扱う」）
+export function instanceHasSoulCore(board: Board, inst: CardInstance): boolean {
+    if (instanceHasPhysicalSoulCore(board, inst)) return true
+    if (checkingTreatedSoulCore) return false
+    checkingTreatedSoulCore = true
+    try {
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const p = board.players[pid]
+            if (p.field.spirits.some((s) => s.instanceId === inst.instanceId) || p.field.ultimates.some((u) => u.instanceId === inst.instanceId)) {
+                if (activeConstraints(board, pid, inst, false).some((c) => c.type === "treatedAsHavingSoulCore")) return true
+                break
+            }
+        }
+    } finally {
+        checkingTreatedSoulCore = false
     }
     return false
 }
@@ -92,6 +114,6 @@ export function removableCoresAt(
         const hasSoul = player.soulCore?.zone === "trash"
         return Math.max(0, player.trashCores - (toVoidOrLife && hasSoul ? 1 : 0))
     }
-    const hasSoul = instanceHasSoulCore(board, source.inst)
+    const hasSoul = instanceHasPhysicalSoulCore(board, source.inst)
     return Math.max(0, source.inst.cores - (toVoidOrLife && hasSoul ? 1 : 0))
 }
