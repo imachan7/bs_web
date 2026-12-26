@@ -340,6 +340,10 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
             return null // 詳しい表示（showDetailBanner）で出す
         case "braveRemained":
             return tr`${trMessage(ev.cardName)}を残した`
+        case "coreFlow":
+            return null
+        case "kourin":
+            return null
     }
 }
 

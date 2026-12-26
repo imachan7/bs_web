@@ -6,7 +6,7 @@ import type { CollectedTrigger } from "../blockDeclared"
 import type { CardInstance, CardPick, GameState, Oracle, PlayerId } from "../../type"
 import type { OracleArrivalKind } from "../../types/grandwalkerAction"
 import { matchesPick } from "../actions/revealAction"
-import { resolveAction, spiritHasFamily } from "../EffectModules"
+import { emitEvent, resolveAction, spiritHasFamily } from "../EffectModules"
 import { fireFieldEventTriggers, type FieldEventExtraItem } from "../fieldEventTriggers"
 import { findInstanceAnywhere, getCard, log } from "../GameState"
 import { claimOnce, isOnceUsed } from "../oncePerTurn"
@@ -74,14 +74,16 @@ function itemOf(state: GameState, pid: PlayerId, gw: CardInstance, action: Field
 // 同時に出た arrived をまとめて渡す。何体いても創界神ネクサス1つにつき1個（Q615・Q627）。
 // placedTogether は arrived と同時に配置されたカードで、置けない（Q626）
 export function oracleArrivalItems(state: GameState, pid: PlayerId, arrived: CardInstance[], kind: OracleArrivalKind, placedTogether: string[]): FieldEventExtraItem[] {
-    return state.players[pid].field.grandwalkers
-        .filter(
-            (gw) =>
-                !placedTogether.includes(gw.instanceId) &&
-                canReceive(state, pid, gw, kind) &&
-                arrived.some((inst) => inst.instanceId !== gw.instanceId && oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick))),
-        )
-        .map((gw) => itemOf(state, pid, gw, { type: "oracleArrival", kind }))
+    const out: FieldEventExtraItem[] = []
+    for (const gw of state.players[pid].field.grandwalkers) {
+        if (placedTogether.includes(gw.instanceId) || !canReceive(state, pid, gw, kind)) continue
+        const fromInstanceIds = arrived
+            .filter((inst) => inst.instanceId !== gw.instanceId && oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick)))
+            .map((inst) => inst.instanceId)
+        if (fromInstanceIds.length === 0) continue
+        out.push(itemOf(state, pid, gw, { type: "oracleArrival", kind, fromInstanceIds }))
+    }
+    return out
 }
 
 // ネクサスを配置したとき：配置した創界神ネクサス自身の「3枚」と、〔ネクサス〕を条件に持つほかの創界神ネクサスの分
@@ -122,6 +124,7 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     if (once !== null) claimOnce(state, owner, self, { id: once }, "triggeredUsedTurn")
     const added = addGrandwalkerCores(state, self, 1, `${name}《神託》`)
     if (added > 0) {
+        emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: [...action.fromInstanceIds], toInstanceId: self.instanceId, count: added })
         for (const w of ["p1", "p2"] as PlayerId[]) {
             fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true })
         }
@@ -146,6 +149,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, pick, undefined, undefined, state, owner))).length
     const added = addGrandwalkerCores(state, self, hits, `${name}《神託》`)
     if (added > 0) {
+        emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: "trash", toInstanceId: self.instanceId, count: added })
         for (const w of ["p1", "p2"] as PlayerId[]) {
             fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true })
         }
