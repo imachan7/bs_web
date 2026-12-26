@@ -289,6 +289,33 @@ export function pickOwnKeywordTarget(
     return target
 }
 
+// 確認文の最後の動詞とボタンの文字の対応（#2185）。文とボタンを別々に作る呼び出しでずれたら、
+// テスト実行時（BS_DEBUG_CHECKS=1）に落とす。本番では確かめない
+const CONFIRM_VERBS: [string, string][] = [
+    ["発動し", "発動する"],
+    ["発揮し", "発動する"],
+    ["召喚し", "召喚する"],
+    ["配置し", "配置する"],
+    ["アタックし", "アタックする"],
+    ["ドローし", "ドローする"],
+    ["オープンし", "オープンする"],
+    ["破棄し", "破棄する"],
+    ["破壊し", "破壊する"],
+    ["置き", "置く"],
+    ["戻し", "戻す"],
+    ["支払い", "支払う"],
+]
+
+function checkConfirmVerb(prompt: string, accept: string): void {
+    if (process.env.BS_DEBUG_CHECKS !== "1") return
+    // 末尾の補足（バーストの「（コストNを支払います）」等）を外して、最後の「〜ますか？」を見る
+    const core = prompt.replace(/（[^（）]*）$/, "")
+    const hit = CONFIRM_VERBS.find(([stem]) => core.endsWith(`${stem}ますか？`))
+    if (!hit || hit[1] !== accept) {
+        throw new Error(`確認文とボタンの動詞が合っていない: 「${prompt}」のボタンが「${accept}」${hit ? `（「${hit[1]}」のはず）` : "（対応表に無い確認文）"}`)
+    }
+}
+
 // 「〜できる」（EffectDef.triggered.optional）の発動確認。
 // 選択肢は「発動する」1つだけで、スキップ（選ばない）＝発動しない。
 // confirm:true により、選んだラベルは chosenOption として action に渡らない
@@ -302,10 +329,11 @@ export function requestActivationConfirm(
     // 断ったときに「ターンに1回」の消費を戻す対象（oncePerTurn を持つ triggered / fieldEvent。2026-09-16）
     revertTriggered?: { instanceId: string; effectId: string },
     // 承認後の解決に渡す対象と発生源（確認を挟むと失われるため。BS13-053 モクバオー）
-    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined },
+    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined; fromGrandwalkerSkill?: string | undefined },
     // 断るボタンの文字は、画面がこの動詞の打ち消しにする（declineLabel.ts）
     accept = "発動する",
 ): void {
+    checkConfirmVerb(prompt, accept)
     // 発生源が分からない呼び出し（マジック・バースト）は名前を出せないので従来どおり確認する
     if (self && skipUnpayablePay(state, pid, self, revertTriggered ? { ...action, onceRevert: revertTriggered } as EffectAction : action, getCard(self.cardId).name)) return
     suspend(state, {
@@ -320,8 +348,8 @@ export function requestActivationConfirm(
         selfInstanceId: self ? self.instanceId : null,
         ...(revertTriggered ? { revertTriggered } : {}),
         ...(carry?.targetInstanceId !== undefined ? { confirmTargetInstanceId: carry.targetInstanceId } : {}),
-        ...(carry?.sourceColors !== undefined || carry?.sourceType !== undefined || carry?.sourceInstanceId !== undefined || carry?.paidWithSoulCore === true || carry?.soulCoreAtLeave === true || carry?.treatOwnLifeAs !== undefined || carry?.burstTrackId !== undefined
-            ? { effectSource: { ...(carry.sourceType !== undefined ? { type: carry.sourceType } : {}), ...(carry.sourceColors !== undefined ? { colors: carry.sourceColors } : {}), ...(carry.sourceInstanceId !== undefined ? { instanceId: carry.sourceInstanceId } : {}), ...(carry.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(carry.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(carry.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: carry.treatOwnLifeAs } : {}), ...(carry.burstTrackId !== undefined ? { burstTrackId: carry.burstTrackId } : {}) } }
+        ...(carry?.sourceColors !== undefined || carry?.sourceType !== undefined || carry?.sourceInstanceId !== undefined || carry?.paidWithSoulCore === true || carry?.soulCoreAtLeave === true || carry?.treatOwnLifeAs !== undefined || carry?.burstTrackId !== undefined || carry?.fromGrandwalkerSkill !== undefined
+            ? { effectSource: { ...(carry.sourceType !== undefined ? { type: carry.sourceType } : {}), ...(carry.sourceColors !== undefined ? { colors: carry.sourceColors } : {}), ...(carry.sourceInstanceId !== undefined ? { instanceId: carry.sourceInstanceId } : {}), ...(carry.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(carry.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(carry.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: carry.treatOwnLifeAs } : {}), ...(carry.burstTrackId !== undefined ? { burstTrackId: carry.burstTrackId } : {}), ...(carry.fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill: carry.fromGrandwalkerSkill } : {}) } }
             : {}),
         // 発生源のカード：持ち回りが無ければ self。suspend が外側の効果のカードで埋めると、承認後の解決で self を発生源と見なせなくなる
         ...(carry?.sourceCardId !== undefined ? { sourceCardId: carry.sourceCardId } : self ? { sourceCardId: self.cardId } : {}),

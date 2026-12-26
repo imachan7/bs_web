@@ -1,6 +1,6 @@
 // 【神技】の支払い（創界神ネクサスのコアをボイドに置く）と、発揮し終えたことの通知、および他カードからの【神技】発揮（useGrandwalkerSkill）
 import { COLOR_LABELS } from "../../../../data/constants"
-import { canPayGrandwalkerSkill, grandwalkerSkillCost, printedSkillCount } from "../../../../shared/rules/grandwalker"
+import { canPayGrandwalkerSkill, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
@@ -10,12 +10,11 @@ import { canPayResolve } from "../actions/pay"
 import { matchesPick } from "../actions/revealAction"
 import { resolveAction } from "../EffectModules"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
-import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { tryFreeSummonOnHandDiscard } from "../handFreeSummon"
-import { isOncePerBattleUsed } from "../oncePerTurn"
+import { claimOnce, isOncePerBattleUsed } from "../oncePerTurn"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { requestCardChoice, requestChoice } from "../targeting"
-import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 
 type ActivatedSkill = Extract<CardData["effects"][number], { kind: "activated" }>
 
@@ -85,7 +84,11 @@ const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action)
         return
     }
     const cost = grandwalkerSkillCost(state, owner, self, action.count, undefined, action.discount)
+    const onceSets = grandwalkerSkillCostSetOnceMatches(state, owner, self, action.count)
     self.cores -= cost
+    for (const m of onceSets) {
+        claimOnce(state, owner, m.src, { id: m.effectId }, "triggeredUsedTurn")
+    }
     log(state, `${state.players[owner].name}は${getCard(self.cardId).name}の【神技】で、コア${cost}個をボイドに置いた。`)
 }
 
@@ -214,10 +217,7 @@ const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsS
     const summonEffects = discardedCard.effects.filter(
         (e): e is Extract<EffectDef, { kind: "triggered" }> => e.kind === "triggered" && e.trigger === "onSummon",
     )
-    const notifyAfterDiscard = (): void => {
-        tryFreeSummonOnHandDiscard(state, owner, discardedCardId!, "nexus", owner)
-        notifyCardsPutToTrashByEffect(state, owner, [{ cardId: discardedCardId!, from: "hand" }])
-    }
+    const notifyAfterDiscard = (): void => notifySkillDiscard(state, owner, discardedCardId!, self?.instanceId)
 
     if (summonEffects.length === 0) {
         log(state, `${sourceName}：${discardedCard.name}に『このスピリットの召喚時』効果はなかった。`)
@@ -298,7 +298,7 @@ const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsS
                 sourceType: "nexus",
                 ...(self !== null ? { sourceCardId: self.cardId, sourceInstanceId: self.instanceId } : {}),
                 usedVia: "grandwalkerSkill",
-                action: { type: "finishHandDiscardNotifyInternal", cardId: discardedCardId, sourceType: "nexus" },
+                action: { type: "finishHandDiscardNotifyInternal", cardId: discardedCardId },
             },
         ])
     } else if (!state.winner) {
@@ -306,10 +306,15 @@ const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsS
     }
 }
 
+// 普通の手札破棄と同じ入口（手札が減った・効果で破棄された・トラッシュに置かれた）を、召喚時効果を解決した後に通す（Q22920）
+function notifySkillDiscard(state: GameState, owner: PlayerId, cardId: string, sourceInstanceId: string | undefined): void {
+    queueHandReduced(state, owner, 1)
+    notifyHandDiscardedByEffect(state, owner, [cardId], sourceInstanceId)
+    tryFreeSummonOnHandDiscard(state, owner, cardId, "nexus", owner)
+}
+
 const finishHandDiscardNotifyInternalHandler: ActionHandler<"finishHandDiscardNotifyInternal"> = (ctx, action) => {
-    const { state, owner } = ctx
-    tryFreeSummonOnHandDiscard(state, owner, action.cardId, action.sourceType ?? "nexus", owner)
-    notifyCardsPutToTrashByEffect(state, owner, [{ cardId: action.cardId, from: "hand" }])
+    notifySkillDiscard(ctx.state, ctx.owner, action.cardId, ctx.srcInstanceId)
 }
 
 // BS46-030 呪巨兵デスアルゴス：効果発揮中の指定色（白）の【アクセル】/マジックの効果1つを無効にする。

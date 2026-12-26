@@ -358,6 +358,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canExhaustNexus`（fn）：BS09-063花の宮殿Lv2：発生源の持ち主から見た相手のネクサスは疲労させられない。
 - `ownHandKeyword`（fn）：手札にあるカード自身のキーワード（【神速】【烈神速】）を行使できるか。持っているかの参照には hasKeyword を使うこと
 - `hasGlobalConstraint`（fn）：match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
+- `grandwalkerCorePlacementBlocked`（fn）：globalConstraint "noCoresToGrandwalker"（G47-12・BS47-055）：お互い、創界神ネクサスにコアを置けない状態か。
 - `ownBurstDiscardBlocked`（fn）：globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 - `instSingleCoreCantAct`（fn）：globalConstraint "singleCoreCantAct"：コアがちょうど1個のスピリット／アルティメットはアタック・ブロックできない。
 - `effectDrawCapFor`（fn）：globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス）：drawingPid が1回の効果の発揮で
@@ -571,13 +572,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `nexusKindRules`（fn）：ネクサス以外（種類の欄が無い）には、種類による制限が無い
 - `referencedNexuses`（fn）：「自分のネクサスが3つ以上」「自分の白のネクサスがいる間」のように、数える・いる・あるで参照するときのネクサス（Q618・Q635）。
 - `nexusInstances`（fn）：場にいるネクサスの個体すべて。効果の発生源を回すとき・instanceId で個体を探すときに使う。
-- `grandwalkerSkillCost`（fn）：【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08）はここで足す
+- `grandwalkerSkillCostSetOnceMatches`（fn）：【神技】の支払い時に消費すべき oncePerTurn つき grandwalkerSkillCostSet 一覧（G47-24・Q22946）
+- `grandwalkerSkillCost`（fn）：【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08・BS47-X07）と自身の割引（BS46-X…
 - `printedSkillCount`（fn）：支払いに「このネクサスのコアN個をボイドに置く」を含む効果の、印刷された N。【神技】でなければ null
-- `canPayGrandwalkerSkill`（fn）：[ソウルコア]はボイドに置けないので数えない（Q22727）
+- `printedSkillDiscount`（fn）：支払いに「このネクサスのコアN個をボイドに置く」を含む効果の、自身の割引（G46-29）
+- `canPayGrandwalkerSkill`（fn）：[ソウルコア]はボイドに置けないので数えない（Q22727）。exactPrintedCount=true のときは実効コストが印刷数と一致しなければ払えない（BS46-X09【神…
 - `grandwalkerCoreRoom`（fn）：この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
-- `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）
+- `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
+- `isGrandwalkerSkillEffect`（fn）：解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）
 
 ## shared/rules/handGate.ts
 
@@ -682,6 +686,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bofuCountFor`（fn）：このスピリットが持つ【暴風】の実効指定数（静的keywordのcount + bofuCountBonus合計）。
 - `keywordGrantTargetMatches`（fn）：keywordGrant の付与先の絞り込み（装甲の色を組み直す continuous.ts もここを呼ぶ。2か所で欄の読み落としがあった）
 
+## shared/rules/keywordSummonPayRewrite.ts
+
+- `KeywordSummonPayRewrite`（型）
+- `keywordSummonPayRewrite`（fn）：持ち主の場に有効な書き換えがあれば、その支払いを返す（無ければ null）。
+- `keywordSummonPayRewriteKeyword`（fn）：summonedBy の文字列が書き換え対象のキーワードか。対象は無償召喚の経路を持つ
+
 ## shared/rules/kourin.ts
 
 - `KourinEffect`（型）
@@ -690,7 +700,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canKourinOnto`（fn）：この個体に《煌臨》を重ねられるか（§4.2 の重ねる先の判定。1つの関数にまとめる）。
 - `kourinSoulByHandDiscardEffect`（fn）：BS43-002：この個体へ重ねるとき、手札を破棄して[ソウルコア]をトラッシュに置いたものと
 - `kourinCheckCard`（fn）：その回の重ね方で、このカードを重ねられるか。cardId は重ねるカード、
+- `canMoveKourinSoulFromField`（fn）：場のスピリット／アルティメット上の[ソウルコア]を《煌臨》の支払い（trash/life）で取り除けるか。
 - `kourinCheck`（fn）：手札（from:"tegamoto" 時は手元）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
+- `godKourinSourceGrandwalkers`（fn）：《神煌臨》（G46-20）：コア1個を取れる自分の創界神ネクサス一覧
+- `godKourinDestSpirits`（fn）：《神煌臨》（G46-20）：創界神ネクサスのコア1個を置けるスピリット一覧。
+- `canGodKourinPay`（fn）
 - `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
 - `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）。
 - `kourinSoulToLifeEffect`（fn）：【煌封印】（F5。BS40-CP01〜03）：この個体へ重ねるとき、[ソウルコア]をライフに
@@ -1369,7 +1383,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `gateTargetedApply`（fn）：自動で（または複数体のうちの1体として）決めた対象に効果を当てる直前の関門。聞いて中断したなら "asked"（呼び出し元はその対象を適用せず、残りを再開スタックへ積んで retu…
 - `isResisted`（fn）
 - `destroyedCoresGoToTrash`（fn）：スピリットのコアが増減したとき、相手フィールドの exhaustOnManualCoreAdd 持ち発生源（レベル有効。effectSources 経由で lendSelfThis…
-- `destroyedCoresPartialVoidCount`（fn）：破壊されたスピリットの通常コアのうちボイドへ送る個数（kind: "destroyedCoresPartialToVoid"、BSC22-101 古龍の縄張り）。
+- `destroyedCoresPartialVoidCount`（fn）：破壊されたスピリット／アルティメットの通常コアのうちボイドへ送る個数（kind: "destroyedCoresPartialToVoid"、BSC22-101 古龍の縄張り・BS…
 - `consumeSummonHandDiscardPay`（fn）：summonCostHandDiscardPay：「スピリットカード**1枚**の召喚に」なので、手札破棄で支払った時点で貸与を使い切る（仮想発生源を1つ取り除く）。
 - `destroyBpThresholdBonusFor`（fn）：発生源の持ち主の効果による「BP◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus"）。
 - `destroyCostThresholdBonusFor`（fn）：発生源の持ち主の効果による「コスト◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus" metric:"cost"）。BS34-0…
@@ -1656,6 +1670,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markPayConfirmed`（fn）
 - `markGrandwalkerCoresTreatedAsPaid`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
+
+## server/src/logic/actions/payConfirm.ts
+
+- `payConfirmText`（fn）：払う確認の文とボタンの文字は組で作る（別々に条件を並べるとずれる。#2185）。
 
 ## server/src/logic/actions/payPaidValues.ts
 
@@ -2051,6 +2069,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `settleDerived`（fn）：戻り値は、列を解決し終えて実際にトラッシュに置かれたスピリットの数（列が選択待ちで止まったときは 0。区切りの後の数え直しは未対応）
 - `pushSettleDerivedAfterSeparation`（fn）：分離の確認が立った効果の出口で、その効果の派生を答えの後に解決するためのフレームを積む
 - `settleDerivedHandler`（const）
+- `widenEventTargets`（fn）：bindEventTargets が書いた instanceIn / waitingEventSubjects（from と同じ並びのもの）を ids に置き換える
+- `mergeCollectedByKey`（fn）：collectBraveNexusItems が直接 items へ積んだ項目も、holdDerived と同じ mergeKey＋subjectIds で1項目に束ねる
 
 ## server/src/logic/designation.ts
 
@@ -2197,11 +2217,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `oracleArrivalItems`（fn）：同時に出た arrived をまとめて渡す。何体いても創界神ネクサス1つにつき1個（Q615・Q627）。
 - `oracleDeployItems`（fn）：ネクサスを配置したとき：配置した創界神ネクサス自身の「3枚」と、〔ネクサス〕を条件に持つほかの創界神ネクサスの分
 - `collectOracle`（fn）：fireFieldEventTriggers を通さない列（召喚・配置）へ積む形
+- `isOwnOracleTarget`（fn）：G47-11（BS47-052 フーリンX・Q7610）：自分の創界神ネクサスのいずれかの《神託》対象条件にこの個体が合うか
 
 ## server/src/logic/grandwalker/skill.ts
 
 - `usableGrandwalkerSkills`（fn）：創界神ネクサス gw のコアが coresDelta 個減った状態で、useGrandwalkerSkill（paidBy:"treatedAsPaid"）により発揮できる【神技】…
 - `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
+
+## server/src/logic/grandwalkerSkillOpenSummon.ts
+
+- `tryGrandwalkerSkillOpenSummon`（fn）：moveRevealed から呼ばれる入口。公開ゾーンに【神技】同時召喚（withSkillSummon）の対象が1枚以上あるときだけ引き取る
+- `grandwalkerSkillOpenSummonHandler`（const）
 
 ## server/src/logic/handAbility.ts
 
@@ -2466,6 +2492,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownEffectSummonRefreshed`（fn）：F13（BSC28-X05-2）：自分の効果で指定種別のカードを召喚するとき、回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
 
+## server/src/logic/keywords/keywordSummonPayRewrite.ts
+
+- `askKeywordSummonPayRewrite`（fn）：書き換えを聞くべき場面なら確認を出して true（呼び出し側は解決を止める）。
+
 ## server/src/logic/keywords/keywordSummonReport.ts
 
 - `KeywordThenRepeat`（型）
@@ -2558,11 +2588,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OpenedByKeywordLabelEntry`（型）
 - `OpenedBySourceEntry`（型）
 - `OpenedByAnyDeckOpenEntry`（型）
+- `OpenedByGrandwalkerSkillEntry`（型）
 - `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 - `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
 - `openedBySourceEntries`（fn）：オープンしたカードが持つ openedBy のうち、発生源のカード名（namesAs を含む）・持ち主の条件を満たすもの（BS38-002・006。Q6095・Q6105）
 - `openedByKeywordLabelEntries`（fn）：オープンしたカードが持つ openedBy のうち、キーワード効果名に指定語を含むもの（BS40-005。Q6362）
 - `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
+- `openedByGrandwalkerSkillEntries`（fn）：自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4・G47-6。BS47-030/032/034）
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `friendCostOverridePick`（fn）：F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。
@@ -2683,7 +2715,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/lifeDamageReplace.ts
 
-- `startLifeDamageReplace`（fn）：置換が成立しうるなら引き取る。複数当たるときは減るコアが最も多い1つだけを提示する
+- `startLifeDamageReplace`（fn）
 
 ## server/src/logic/lifeGate.ts
 
@@ -2988,6 +3020,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）
 
+## server/src/logic/reviveCoreDistribute.ts
+
+- `CoresToLeavingSpec`（型）
+- `canPayCoresToLeaving`（fn）
+- `startCoresToLeavingForDestroy`（fn）
+- `startCoresToLeaving`（fn）
+- `resolveReviveCoreDistribute`（fn）
+
 ## server/src/logic/reviveCostHelpers.ts
 
 - `canPayDiscardUnderOne`（fn）：cost.discardUnderOne の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
@@ -3014,13 +3054,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `exhaustAnyCostCandidates`（fn）
 - `applyExhaustAnyCost`（fn）
-
-## server/src/logic/reviveLifeDistribute.ts
-
-- `canPayOwnLifeAnyToLeaving`（fn）
-- `startOwnLifeAnyToLeavingForDestroy`（fn）
-- `startOwnLifeAnyToLeaving`（fn）
-- `resolveReviveLifeDistribute`（fn）
 
 ## server/src/logic/revivePickMany.ts
 
@@ -3667,6 +3700,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EffectDefSelfSummon`（型）
 
+## server/src/types/effectDefSymbol.ts
+
+- `EffectDefSymbol`（型）
+
 ## server/src/types/effectDefTrigger.ts
 
 - `PartnerFilter`（型）：partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
@@ -3711,6 +3748,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `GrandwalkerCoreFrom`（型）
 - `GrandwalkerCoreTo`（型）
 - `GrandwalkerCoreShare`（型）
+- `GrandwalkerSkillDiscount`（型）：【神技】自身の割引（G46-29・BS46-X11：手元の系統「機人」1枚につき-1個、最大-3個）
 - `GrandwalkerAction`（型）：「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalke…
 - `OracleArrivalKind`（型）：《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）
 

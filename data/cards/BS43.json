@@ -7303,6 +7303,7 @@
               "type": "draw",
               "count": 1
             },
+            { "type": "settleDerived" },
             {
               "type": "summon",
               "from": "burst"

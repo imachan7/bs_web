@@ -13,6 +13,7 @@ import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscarded
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
+import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
@@ -83,6 +84,7 @@ import revealedAccel from "../keywords/revealedAccel"
 import change from "../keywords/change"
 import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
+import keywordSummonPayRewrite from "../keywords/keywordSummonPayRewrite"
 import ikkidachi from "../keywords/ikkidachi"
 import tosshin from "../keywords/tosshin"
 import godatsu from "../keywords/godatsu"
@@ -183,6 +185,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...change,
     ...keywordRepeat,
     ...onstage,
+    ...keywordSummonPayRewrite,
     ...ikkidachi,
     ...tosshin,
     ...godatsu,
@@ -215,6 +218,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     onSelfPutToTrashByEffectInternal: onSelfPutToTrashByEffectInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
+    grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
     ...millInterruptHandlers,
 }
 

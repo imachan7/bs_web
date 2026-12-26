@@ -42,7 +42,7 @@
         "kind": "freeSummonFromHandOnDiscarded",
         "levels": null,
         "by": {
-          "ownGrandwalkerSkillName": "創界神ヘラ"
+          "ownGrandwalkerSkill": "創界神ヘラ"
         },
         "pay": {
           "fixed": 1

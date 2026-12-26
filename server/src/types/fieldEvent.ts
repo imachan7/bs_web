@@ -106,6 +106,7 @@ export const FIELD_EVENTS = [
     "ownSoutenCombined", // 自分のブレイヴが【装填】で合体したとき（souten.ts の applySoutenCombine から発火し、解決が終わってから『煌臨時』へ進む。F30-10）。主体 self は合体したスピリット、合体したブレイヴの個体は eventInfo.soutenBraveInstanceId で渡す
     "anyGrandwalkerSkill", // 自分か相手が【神技】を発揮し、派生効果まで解決し終えた後。**self には発揮した創界神ネクサスが渡る**（支払いで Lv が下がった後の個体）。「相手の」は subjectSide で絞り、selfMode:"source" を付ける（付けないと、発揮した側の効果として解決する。anySpiritAttacked と同じ）。発火は grandwalker/skill.ts
     "ownOraclePlaced", // 自分の創界神ネクサスを配置したときの《神託》で、デッキの上からトラッシュにカードを置いた後。**self にはその創界神ネクサスが渡る**。置いた札は eventInfo.oraclePlacedCardIds（placedPick で絞る）。デッキの破棄ではないので ownDeckMilled は出ない（Q614）
+    "ownGrandwalkerCoresRemovedByOpponent", // 自分の創界神ネクサスのコアが相手の効果でボイドに置かれたとき（G47-2・BS47-013。takeCoresFromGrandwalker から発火。selfOverride はその創界神ネクサス、eventCount はボイドに置かれたコア数）
     "beforeKeywordPay", // キーワード付き pay 効果のコスト実行直前に割り込む（相手陣営の発生源も拾う。self は発揮したスピリット。FC2-1b。CB02-057-4 Q12996・Q12997）
 ] as const
 export type FieldEvent = (typeof FIELD_EVENTS)[number]

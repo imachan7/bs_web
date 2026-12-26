@@ -28,6 +28,14 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
     const families = new Set(CARDS.flatMap((c) => c.family))
     const baseline = JSON.parse(readFileSync(join(__dirname, "../../data/choice-source-baseline.json"), "utf8")) as Record<"noSource" | "nameOnly", Record<string, string>>
     const found = { noSource: new Map<string, string>(), nameOnly: new Map<string, string>() }
+    // 同じ文は1回だけ調べる（カード名7,000件×選択待ちの数だけ回り、part190 が15分かかっていた。2026-12-27）
+    const nameHits = new Map<string, string[]>()
+    const containsName = (text: string, own: string | undefined): boolean => {
+        const hits = nameHits.get(text) ?? names.filter((n) => text.includes(n))
+        nameHits.set(text, hits)
+        return hits.some((n) => n !== own)
+    }
+    const nameOf = new Map(CARDS.map((c) => [c.cardId, c.name]))
     let seen = 0
     const misaligned = new Set<string>()
     fireAll({
@@ -41,8 +49,8 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
             const key = `${card.cardId} ${pc.action.type}`
             if (viewFor(s, { kind: "player", pid: pc.pid }).pendingChoice?.sourceCardId === undefined) found.noSource.set(key, `${label}「${pc.prompt}」`)
             // 発生源のカード自身の名前は、もう「何の効果か」で出ている（「手元の◯◯を破棄してライフを守る」の1択など）
-            const own = found.noSource.has(key) ? undefined : CARDS.find((c) => c.cardId === pc.sourceCardId)?.name
-            const bare = pc.options?.find((o, i) => !pc.optionCards?.[i] && !families.has(o) && names.some((n) => n !== own && (own === undefined ? o : o.replaceAll(own, "")).includes(n)))
+            const own = found.noSource.has(key) ? undefined : nameOf.get(pc.sourceCardId ?? "")
+            const bare = pc.options?.find((o, i) => !pc.optionCards?.[i] && !families.has(o) && containsName(own === undefined ? o : o.replaceAll(own, ""), own))
             if (bare !== undefined) found.nameOnly.set(key, `${label}「${bare}」`)
         },
     }, parseShard(process.env.SMOKE_SHARD))

@@ -2,7 +2,7 @@
 // 005-3 は「相手は可能ならスピリット/アルティメットでブロックする」なので、アルティメットも義務を負う（表の読み。SD19 の uTriggerScenes とは違う）
 import {
     B3, B4, B5, B6, B7, BRAVE3, ULT_BRAVE, LOWU, N005, NOISE, NX02, RATA, U005, UX02, VAN,
-    ans, deckLines, foe, foeName, foeUlt, nm, orderFirst, pick, redSpiritConditionScenes, scenario, summonLines, summoned, tired, gone, top, tryAns, verifyParts, verifySD25, yes,
+    ans, deckLines, foe, foeName, foeUlt, nm, orderFirst, pick, redSpiritConditionScenes, scenario, summonLines, summoned, tired, gone, top, tryAns, verifyParts, verifySD25,
 } from "./sd25red"
 import type { ScenarioCtx } from "./sd25red"
 
@@ -258,7 +258,7 @@ const designated = (deck: string[], order: "WU" | "指定", cores = 4) => ({
         atkX(t)
         orderFirst(t, order === "WU" ? "Uトリガー" : "指定")
         ans(t, pick(t, "指定先"))
-        tryAns(t, yes)
+        tryAns(t, { type: "resolveChoice", option: "アタックする" })
         t.closeFlash()
     },
 })

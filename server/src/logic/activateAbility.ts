@@ -322,8 +322,9 @@ export function executeActivatedEffect(
         if (!tryOnstageSubstitute(state, pid, host, effect, markedAction, after)) {
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
             const action = after.length > 0 ? { type: "sequence" as const, actions: [markedAction, ...after] } : markedAction
-            const skillUsedVia = (effect as GrandwalkerEffectDef).ability === "skill" ? "grandwalkerSkill" : undefined
-            resolveAction(state, pid, host, action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, skillUsedVia)
+            state.resumeEffectDefId = effectId
+            const gwSkillName = getCard(inst.cardId).nexusKind === "grandwalker" && "ability" in effect && effect.ability === "skill" ? getCard(inst.cardId).name : undefined
+            resolveAction(state, pid, host, action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, gwSkillName !== undefined ? "grandwalkerSkill" : undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, gwSkillName)
         }
     } finally {
         if (prevFlash) state.flashEffect = true

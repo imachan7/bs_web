@@ -74,6 +74,7 @@ import {
     battleKindMatches,
     timedContentsFor,
     timedContentsOn,
+    timedRecordsOn,
     KEYWORDS,
     instMatchesCostFilter, matchesFamilyFilter,
     firesAs,
@@ -401,21 +402,35 @@ export function fireTrigger(
     // target/nameIncludes 一致でこのインスタンスに継続付与された誘発効果を、静的effectsの末尾に合成する
     // （grantedのlevelsは常に有効扱い。発生源自身もnameIncludes一致すれば対象に含む）
     // 加えて、timedEffect の grantTrigger でこの個体1体に直接付与された、このターン限りの
-    // 誘発効果も同様に合成する（BS08メテオストーム）
-    const tempGranted = timed
-        .filter((g): g is Extract<TimedContent, { type: "grantTrigger" }> => g.type === "grantTrigger")
-        .filter((g) => firesAt(g, event, side, rewrites) && (g.battleRole === undefined || g.battleRole === battleRole))
-        .filter((g) => !stopped(printedTrigger(g, side, rewrites)) || noteStopped())
-        .filter((g) => {
-            if (g.targetFilter === undefined) return true
-            const otherId = targetInstanceId ?? battleOpponentId
-            const other = otherId !== undefined ? findSpiritAny(state, otherId) : null
-            return other != null && matchesTarget(state, other.pid, other.inst, g.targetFilter as unknown as ResolvedTargetFilter)
-        })
-        .map((g): EffectAction => (g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action))
-    const grantedActions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
+    // 誘発効果も同様に合成する（BS08メテオストーム・G47-20 BS47-CP07）
+    const tempGranted: { action: EffectAction; grantId?: string; mandatoryOnce?: true }[] = []
+    for (const [ri, rec] of timedRecordsOn(state, selfInstance).entries()) {
+        for (const [ci, g] of rec.content.entries()) {
+            if (g.type !== "grantTrigger") continue
+            if (!firesAt(g, event, side, rewrites) || (g.battleRole !== undefined && g.battleRole !== battleRole)) continue
+            if (stopped(printedTrigger(g, side, rewrites))) {
+                noteStopped()
+                continue
+            }
+            if (g.targetFilter !== undefined) {
+                const otherId = targetInstanceId ?? battleOpponentId
+                const other = otherId !== undefined ? findSpiritAny(state, otherId) : null
+                if (other == null || !matchesTarget(state, other.pid, other.inst, g.targetFilter as unknown as ResolvedTargetFilter)) continue
+            }
+            const grantId =
+                g.oncePerTurn === true
+                    ? `grantTrigger:${rec.ownerPid}:${rec.sourceInstanceId ?? rec.sourceCardId ?? ri}:${g.trigger}:${ci}`
+                    : undefined
+            if (grantId !== undefined && isOnceUsed(state, owner, selfInstance, { id: grantId }, "triggeredUsedTurn")) continue
+            tempGranted.push({
+                action: g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action,
+                ...(grantId !== undefined ? { grantId, ...(g.optional !== true ? { mandatoryOnce: true as const } : {}) } : {}),
+            })
+        }
+    }
+    const grantedActions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef; mandatoryOnce?: true }[] = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
         ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole, wasAttacker, byOpponent).filter(() => !stopped(event) || noteStopped()),
-        ...tempGranted.map((action) => ({ action })),
+        ...tempGranted,
     ]
 
     // ⚠️ **合体しているブレイヴの誘発効果もここで発火させる**（docs/design/BRAVE.md §4）。
@@ -567,7 +582,7 @@ export function fireTrigger(
     }
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
     // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
-    const resolveGranted = (g: { action: EffectAction; grantId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
+    const resolveGranted = (g: { action: EffectAction; grantId?: string; mandatoryOnce?: true }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
         markOnKourinFired()
         const gAct = withStackedOnto(event === "onAttack" ? stampOnAttackMill(g.action) : g.action, stackedOnto)
         if (g.grantId === undefined) {
@@ -576,7 +591,7 @@ export function fireTrigger(
         }
         markOnceUsed(state, owner, selfInstance, { id: g.grantId }, "triggeredUsedTurn")
         delete state.effectFizzled
-        if (state.interactiveTargets) {
+        if (state.interactiveTargets && g.mandatoryOnce !== true) {
             requestActivationConfirm(
                 state,
                 owner,
@@ -594,7 +609,7 @@ export function fireTrigger(
             delete state.effectFizzled
         }
     })
-    const grantedFrame = (g: { action: EffectAction; grantId?: string }): ResumeFrame => {
+    const grantedFrame = (g: { action: EffectAction; grantId?: string; mandatoryOnce?: true }): ResumeFrame => {
         // フレームを作る時点で「ターンに1回」を消費済みにする（entryFrame と同じ作法。run 経由の記録は冪等）
         if (g.grantId !== undefined) markOnceUsed(state, owner, selfInstance, { id: g.grantId }, "triggeredUsedTurn")
         return {
@@ -609,7 +624,7 @@ export function fireTrigger(
             // 付与エントリの id をフレームに入れて運ぶ。再開側で確認を断ったとき、この id で
             // 「ターンに1回」の記録を戻す（受け手のカードデータには付与エントリが無いため引き直せない）
             ...(g.grantId !== undefined ? { grantId: g.grantId } : {}),
-            ...(g.grantId !== undefined && state.interactiveTargets ? { confirmPrompt: activationPrompt(selfInstance) } : {}),
+            ...(g.grantId !== undefined && g.mandatoryOnce !== true && state.interactiveTargets ? { confirmPrompt: activationPrompt(selfInstance) } : {}),
             ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         }
     }

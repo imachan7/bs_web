@@ -487,7 +487,8 @@ const RULES: RuleDef[] = [
             if (/ことで|ことによって/.test(block.body)) return null
             for (const e of entries) {
                 const action = e.action as Record<string, unknown> | undefined
-                if (action && action.type === "pay" && action.costOnly !== true) {
+                // 【神技】の pay は〔コアN個をボイドに置く〕の支払いで、「そうしたとき」の前半ではない（BS46-X11）
+                if (action && action.type === "pay" && action.costOnly !== true && e.ability !== "skill") {
                     return { entryId: e.id, detail: `「そうしたとき」なのに action.type が "pay"（コスト扱い）になっている` }
                 }
             }
@@ -569,6 +570,36 @@ const RULES: RuleDef[] = [
                 // trashReturnOnOwnSpiritDestroyed はトラッシュのカードなので個体が無く、回数は常にカードごと（同名で共有）に数える
                 if (e.kind !== "magic" && e.kind !== "trashReturnOnOwnSpiritDestroyed" && e.oncePerTurn === true && e.onceScope !== "name") {
                     return { entryId: e.id, detail: `oncePerTurn:true に onceScope:"name" が無い` }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "burst-summon-after-effect",
+        label: "【バースト】「この効果発揮後、このカードを…召喚する」の召喚の前に settleDerived があるか（無いと、破壊時効果などより先に召喚される）",
+        pattern: /この効果発揮後、このカードをコストを支払わずに召喚する/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (e.kind !== "burst") continue
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const actions = seq.actions as Record<string, unknown>[]
+                    const at = actions.findIndex((x) => x.type === "summon" && x.from === "burst")
+                    if (at > 0 && actions[at - 1]!.type !== "settleDerived") return { entryId: e.id, detail: "召喚の直前に settleDerived が無い" }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "burst-summon-source-spirit",
+        label: "【バースト：相手の『このスピリットの召喚…時』発揮後】に summonSourceTypes:[\"spirit\"] があるか（省くとブレイヴの召喚時でも発動する）",
+        pattern: /バースト：相手の『このスピリットの召喚/,
+        matchHeader: true,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (e.kind === "burst" && e.event === "opponentSummonEffectResolved" && JSON.stringify(e.summonSourceTypes) !== '["spirit"]') {
+                    return { entryId: e.id, detail: `スピリットの召喚時だけなのに summonSourceTypes が ${JSON.stringify(e.summonSourceTypes) ?? "無い"}` }
                 }
             }
             return null

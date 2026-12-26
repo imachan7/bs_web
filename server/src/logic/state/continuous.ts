@@ -1,5 +1,5 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
-import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
@@ -518,6 +518,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.symbolsZeroContinuous
             delete inst.symbolsBorrowedAwayContinuous
             delete inst.symbolsAddedContinuous
+            delete inst.symbolsAddedForSummonReduction
             delete inst.symbolsForSummonReduction
             delete inst.armorColorsGranted
             delete inst.heavyArmorColorsGranted
@@ -1163,7 +1164,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (uniqueSymbolAddSeen.has(key)) continue
                         uniqueSymbolAddSeen.add(key)
                     }
-                    const targets =
+                    const baseTargets =
                         effect.target === "ownAll"
                             ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined, source.instanceId))
                             : effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
@@ -1173,10 +1174,22 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                                     ? [source]
                                     : []
                                 : [source]
+                    const gwTargets = effect.alsoGrandwalkers !== undefined ? matchingGrandwalkers(state, pid, effect.alsoGrandwalkers).map((g) => g.inst) : []
+                    const targets = gwTargets.length > 0 ? [...baseTargets, ...gwTargets.filter((g) => !baseTargets.includes(g))] : baseTargets
                     for (const target of targets) {
                         noteCoverage(effect, "symbolAddGrant")
-                        if (!target.symbolsAddedContinuous) target.symbolsAddedContinuous = []
-                        for (let i = 0; i < count; i++) target.symbolsAddedContinuous.push(effect.color)
+                        if (effect.summonReductionOnly === true) {
+                            if (!target.symbolsAddedForSummonReduction) target.symbolsAddedForSummonReduction = []
+                            for (let i = 0; i < count; i++) {
+                                target.symbolsAddedForSummonReduction.push({
+                                    color: effect.color,
+                                    ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}),
+                                })
+                            }
+                        } else {
+                            if (!target.symbolsAddedContinuous) target.symbolsAddedContinuous = []
+                            for (let i = 0; i < count; i++) target.symbolsAddedContinuous.push(effect.color)
+                        }
                     }
                     continue
                 }

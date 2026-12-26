@@ -48,18 +48,10 @@ export function nexusInstances<T = CardInstance>(player: NexusZones<T>): T[] {
     return referencedNexuses(player)
 }
 
-// 【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08）と自身の割引（BS46-X11）はここで足す
-export function grandwalkerSkillCost(
-    board: Board,
-    pid: PlayerId,
-    self: CardInstance,
-    printed: number,
-    skillLevels?: number[] | null,
-    discount?: GrandwalkerSkillDiscount,
-): number {
+// 相手の増減（BS46-X08 Lv4：+3個、2体なら+6個）を足した数。自分の変更（Set）より先に掛ける（Q19528：【神技：4】→【神技：7】で【神技：1】化不可）
+function skillCostAfterOpponent(board: Board, pid: PlayerId, self: CardInstance, printed: number): number {
     let cost = printed
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
-    // 相手の増減（BS46-X08 Lv4：+3個、2体なら+6個）は Set より先に掛ける（Q19528：【神技：4】→【神技：7】で【神技：1】化不可）
     for (const src of effectSources(board, opp)) {
         const srcLv = currentLevel(src).level
         for (const e of card(src.cardId).effects) {
@@ -75,13 +67,33 @@ export function grandwalkerSkillCost(
             cost = Math.max(0, cost + e.delta)
         }
     }
+    return cost
+}
+
+// grandwalkerSkillCostSet の一致一覧（G47-24：phaseTurn・oncePerTurn・selfOnly をここで一括判定する）
+function matchingGrandwalkerSkillCostSets(
+    board: Board,
+    pid: PlayerId,
+    self: CardInstance,
+    printed: number,
+    skillLevels?: number[] | null,
+): { src: CardInstance; effect: Extract<ReturnType<typeof card>["effects"][number], { kind: "grandwalkerSkillCostSet" }> }[] {
+    const out: { src: CardInstance; effect: Extract<ReturnType<typeof card>["effects"][number], { kind: "grandwalkerSkillCostSet" }> }[] = []
+    const base = skillCostAfterOpponent(board, pid, self, printed)
     for (const src of effectSources(board, pid)) {
         const srcLv = currentLevel(src).level
         for (const e of card(src.cardId).effects) {
             if (e.kind !== "grandwalkerSkillCostSet") continue
             if (!entryActive(board, pid, src, e, srcLv)) continue
+            if (e.selfOnly === true && src.instanceId !== self.instanceId) continue
             if (!cardNameIs(self, e.name)) continue
-            if (e.from !== cost) continue
+            if (e.from !== base) continue
+            if (e.phaseTurn !== undefined) {
+                if (board.phase !== e.phaseTurn.phase) continue
+                if (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
+                if (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+            }
+            if (e.oncePerTurn === true && src.triggeredUsedTurn?.[e.id] === board.turn) continue
             if (skillLevels !== undefined) {
                 if (skillLevels !== null && !skillLevels.includes(e.level)) continue
             } else {
@@ -91,9 +103,38 @@ export function grandwalkerSkillCost(
                 )
                 if (matchingSkill !== undefined && matchingSkill.levels !== null && !matchingSkill.levels.includes(e.level)) continue
             }
-            noteCoverage(e, "grandwalkerSkillCostSet")
-            cost = e.to
+            out.push({ src, effect: e })
         }
+    }
+    return out
+}
+
+// 【神技】の支払い時に消費すべき oncePerTurn つき grandwalkerSkillCostSet 一覧（G47-24・Q22946）
+export function grandwalkerSkillCostSetOnceMatches(
+    board: Board,
+    pid: PlayerId,
+    self: CardInstance,
+    printed: number,
+    skillLevels?: number[] | null,
+): { src: CardInstance; effectId: string }[] {
+    return matchingGrandwalkerSkillCostSets(board, pid, self, printed, skillLevels)
+        .filter((m) => m.effect.oncePerTurn === true)
+        .map((m) => ({ src: m.src, effectId: m.effect.id }))
+}
+
+// 【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08・BS47-X07）と自身の割引（BS46-X11）はここで足す
+export function grandwalkerSkillCost(
+    board: Board,
+    pid: PlayerId,
+    self: CardInstance,
+    printed: number,
+    skillLevels?: number[] | null,
+    discount?: GrandwalkerSkillDiscount,
+): number {
+    let cost = skillCostAfterOpponent(board, pid, self, printed)
+    for (const { effect: e } of matchingGrandwalkerSkillCostSets(board, pid, self, printed, skillLevels)) {
+        noteCoverage(e, "grandwalkerSkillCostSet")
+        cost = e.to
     }
     for (const src of effectSources(board, pid)) {
         const srcLv = currentLevel(src).level
@@ -152,9 +193,33 @@ export function grandwalkerCoreRoom(gw: CardInstance): number {
     return typeof limit === "number" ? Math.max(0, limit - gw.cores) : Infinity
 }
 
-// この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）
-export function grandwalkerTakeableCores(player: BoardPlayer, gw: CardInstance, to: GrandwalkerCoreTo): number {
-    return to === "void" ? normalCoresOn(player, gw) : gw.cores
+// G47-3（BS47-029 Lv2 floor:4／BS47-082 Lv5 floor:5）：自分の指定名創界神ネクサスが相手の効果で下回れないコア下限
+function grandwalkerCoreFloorByOpponent(board: Board, gwOwner: PlayerId, gw: CardInstance, actorPid: PlayerId): number {
+    if (actorPid === gwOwner) return 0
+    let maxFloor = 0
+    for (const src of effectSources(board, gwOwner)) {
+        const srcLv = currentLevel(src).level
+        for (const e of card(src.cardId).effects) {
+            if (e.kind !== "globalConstraint" || e.constraint.type !== "grandwalkerCoreFloorByOpponent") continue
+            if (!entryActive(board, gwOwner, src, e, srcLv)) continue
+            if (e.phase !== undefined && board.phase !== e.phase) continue
+            if (e.turn === "own" && board.turnPlayer !== gwOwner) continue
+            if (e.turn === "opponent" && board.turnPlayer === gwOwner) continue
+            if (!cardNameIs(gw, e.constraint.name)) continue
+            noteCoverage(e, "globalConstraint")
+            if (e.constraint.floor > maxFloor) maxFloor = e.constraint.floor
+        }
+    }
+    return maxFloor
+}
+
+// この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
+// 相手の効果による除去では grandwalkerCoreFloorByOpponent の下限を下回る分は取れない（G47-3）
+export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: CardInstance, to: GrandwalkerCoreTo, actorPid: PlayerId): number {
+    const player = board.players[gwOwner]
+    const base = to === "void" ? normalCoresOn(player, gw) : gw.cores
+    const floor = grandwalkerCoreFloorByOpponent(board, gwOwner, gw, actorPid)
+    return floor > 0 ? Math.max(0, Math.min(base, gw.cores - floor)) : base
 }
 
 // 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
@@ -186,4 +251,12 @@ export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: Grandwal
         }
     }
     return out
+}
+
+// 解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）
+export function isGrandwalkerSkillEffect(cardId: string | undefined, effectDefId: string | undefined, gwName: string): boolean {
+    if (cardId === undefined || effectDefId === undefined) return false
+    const c = card(cardId)
+    if (c.nexusKind !== "grandwalker" || c.name !== gwName) return false
+    return c.effects.some((e) => e.id === effectDefId && e.kind === "activated" && (e as GrandwalkerEffectDef).ability === "skill")
 }

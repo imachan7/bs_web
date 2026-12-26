@@ -38,7 +38,7 @@ import { applyBounceStayChoice } from "./bounceStayChoice"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
-import { resolveReviveLifeDistribute } from "./reviveLifeDistribute"
+import { resolveReviveCoreDistribute } from "./reviveCoreDistribute"
 import { applyFushiSummon, applyReviveCostPick } from "./revive"
 import { applySpiritMillFreeSummon, declineSpiritMillFreeSummon } from "./millFreeSummon"
 import { applyNexusReviveConfirm } from "./nexusRevive"
@@ -250,7 +250,7 @@ function resolveChoiceInner(
         if (!pending.bounceRedirectOrder && !pending.returnMoveOrder) {
             state.pendingChoice = null
             const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, order)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, order, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.actorPid ?? pending.pid)
         }
@@ -681,9 +681,9 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
-    // ライフから離れる対象群への任意数コア配分（ownLifeAnyToLeaving・FC2-5b）。action は解決しない
+    // ライフまたは創界神から離れる対象群へのコア配分（coresToLeaving・FC2-5b / G47-5）。action は解決しない
     if (pending.reviveLifeDistribute) {
-        const err = resolveReviveLifeDistribute(state, pending, instanceId, flushBounces)
+        const err = resolveReviveCoreDistribute(state, pending, instanceId, flushBounces)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -811,7 +811,7 @@ function resolveChoiceInner(
         log(state, `${getCard(info.targetCardId).name}の【迷彩】：${state.players[info.pid].name}は${info.need}コストを支払った。`)
         state.meisaiPaidFor = info.targetInstanceId
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -881,7 +881,7 @@ function resolveChoiceInner(
             placeCores === undefined && !placeSoulCore && !soulForCost
                 ? pending.action
                 : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(placeSoulCore ? { placeSoulCore: true as const } : {}), ...(soulForCost ? { paidWithSoulCore: true as const } : {}) } as typeof pending.action)
-        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -1556,6 +1556,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
                 ...(frame.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
                 ...(frame.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: frame.treatOwnLifeAs } : {}),
                 ...(frame.burstTrackId !== undefined ? { burstTrackId: frame.burstTrackId } : {}),
+                ...(frame.fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill: frame.fromGrandwalkerSkill } : {}),
             },
         )
         return

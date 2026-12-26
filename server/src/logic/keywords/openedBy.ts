@@ -6,8 +6,9 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
 import { matchesPick } from "../../../../shared/rules/cardPick"
+import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/level"
+import { battlers, cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/level"
 import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
 import { currentLevel, getCard, log, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "../GameState"
@@ -26,6 +27,7 @@ export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
 export type OpenedByKeywordLabelEntry = Extract<OpenedByEntry, { keywordLabelContains: string }>
 export type OpenedBySourceEntry = Extract<OpenedByEntry, { sourceName: string }>
 export type OpenedByAnyDeckOpenEntry = Extract<OpenedByEntry, { by: "anyDeckOpen" }>
+export type OpenedByGrandwalkerSkillEntry = Extract<OpenedByEntry, { ownGrandwalkerSkill: string }>
 
 // キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 // source＝発揮したスピリット（sameTeam・sourceOnly の判定に使う。無ければその条件は不成立に倒す）
@@ -77,6 +79,14 @@ export function openedByKeywordLabelEntries(cardId: string, keyword: Keyword): O
 export function openedByAnyDeckOpenEntries(cardId: string): OpenedByAnyDeckOpenEntry[] {
     return getCard(cardId).effects.filter(
         (e): e is OpenedByAnyDeckOpenEntry => e.kind === "openedBy" && "by" in e && e.by === "anyDeckOpen",
+    )
+}
+
+// 自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4・G47-6。BS47-030/032/034）
+export function openedByGrandwalkerSkillEntries(cardId: string, gwName: string, ownerPid: PlayerId, zonePid: PlayerId): OpenedByGrandwalkerSkillEntry[] {
+    if (ownerPid !== zonePid) return []
+    return getCard(cardId).effects.filter(
+        (e): e is OpenedByGrandwalkerSkillEntry => e.kind === "openedBy" && "ownGrandwalkerSkill" in e && e.ownGrandwalkerSkill === gwName,
     )
 }
 
@@ -203,6 +213,19 @@ export function resolveKeywordRevealCostMod(
             if (!entryActive(state, revealCtx.ownerPid, source, effect, level)) continue
             if (effect.cost !== "selfSoulCoreToTrash") continue
             if (!soulCoreOnInstance(player, source.instanceId) || !moveSoulCoreAllowed(player.soulCore, "self", "trash", source.instanceId)) continue
+            if (
+                battlers(player).some((s) => s.instanceId === source.instanceId) &&
+                coreRemovalAllowed(state, {
+                    ownerPid: revealCtx.ownerPid,
+                    target: source,
+                    amount: 1,
+                    cause: "cost",
+                    actorPid: revealCtx.ownerPid,
+                    soulMode: "soulOnly",
+                }) < 1
+            ) {
+                continue
+            }
             found = { source, effect }
             break
         }

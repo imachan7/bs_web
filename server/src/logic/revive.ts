@@ -3,7 +3,7 @@ import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
 import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
-import { canPayOwnLifeAnyToLeaving, startOwnLifeAnyToLeavingForDestroy } from "./reviveLifeDistribute"
+import { canPayCoresToLeaving, startCoresToLeavingForDestroy } from "./reviveCoreDistribute"
 import { applyExhaustAnyCost, exhaustAnyCostCandidates } from "./reviveExhaustAny"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
@@ -1497,7 +1497,7 @@ function tryReviveOnDestroy(
             return has ? null : "破壊できる自分のネクサスがない"
         }
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
-        if (cost.ownLifeAnyToLeaving) return canPayOwnLifeAnyToLeaving(state, ownerPid, source ?? inst) ? null : "ライフを減らせない"
+        if (cost.coresToLeaving) return canPayCoresToLeaving(state, ownerPid, source ?? inst, cost.coresToLeaving) ? null : "置けるコアがない"
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
         if (cost.discardOpponentBurst) return canDiscardBurstOf(state, opponentOf(ownerPid), ownerPid) ? null : "破棄できる相手のバーストがない"
@@ -1883,14 +1883,14 @@ function tryReviveOnDestroy(
                     sourceCardId: source.cardId,
                     sourcePid,
                     ...(effect.perDestroyed || pickedBodies !== undefined ? { perDestroyed: true as const } : {}),
-                    ...(effect.pickMany || effect.reviveGroupAll || effect.cost?.ownLifeAnyToLeaving === true ? { pickMany: true as const } : {}),
+                    ...(effect.pickMany || effect.reviveGroupAll || effect.cost?.coresToLeaving !== undefined ? { pickMany: true as const } : {}),
                 })
                 continue
             }
-            if (effect.cost?.ownLifeAnyToLeaving === true) {
+            if (effect.cost?.coresToLeaving !== undefined) {
                 if (skipUnpayable(effect, source, getCard(source.cardId).name)) continue
                 if (probe === "any" || probe === "confirm") return true
-                if (!startOwnLifeAnyToLeavingForDestroy(state, ownerPid, source, effect, inst, context)) continue
+                if (!startCoresToLeavingForDestroy(state, ownerPid, source, effect, inst, context)) continue
                 markOncePerTurn(effect, source)
                 return true
             }

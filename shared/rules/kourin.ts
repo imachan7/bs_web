@@ -18,6 +18,7 @@ import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
 import { handCardBanned, tegamotoCardsBanned, timedPlayerRules, zoneSpiritEffectsDisabled } from "./constraints"
 import { coreIntakeRefused } from "./coreIntake"
 import { grandwalkerTakeableCores } from "./grandwalker"
+import { coreRemovalAllowed } from "./coreGate"
 import { handIgnoresBan } from "./handImmunity"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
@@ -435,10 +436,12 @@ export function kourinCheckCard(
     const soulCoreKourinBanned = timedPlayerRules(board, pid).some((r) => r.type === "forbidSoulCoreKourin")
     const place = kourinSoulPlace(board.players[pid].soulCore)
     const baseTreatment = kourinSoulTreatment(effect.soul, mode)
+    const baseSoulRaw = judgeKourinSoul(place, baseTreatment)
+    // [ソウルコア]を使って煌臨できない（BS46-XX01）／場のコアを取り除けない間は、ソウルコアでは払えない
     const baseSoul =
-        soulCoreKourinBanned && baseTreatment !== "treatAsPlaced"
+        (soulCoreKourinBanned && baseTreatment !== "treatAsPlaced") || (baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseSoulRaw.moveTo))
             ? { ok: false as const, moveTo: null }
-            : judgeKourinSoul(place, baseTreatment)
+            : baseSoulRaw
     const canKeepOn = (s: CardInstance): boolean =>
         !soulCoreKourinBanned &&
         mode.soul === "asPrinted" &&
@@ -484,6 +487,26 @@ export function kourinCheckCard(
     return { effect, candidates, soulMoveTo }
 }
 
+// 場のスピリット／アルティメット上の[ソウルコア]を《煌臨》の支払い（trash/life）で取り除けるか。
+// リザーブからの移動や、keep/treatAsPlaced（動かさない）は対象外
+export function canMoveKourinSoulFromField(board: Board, pid: PlayerId, moveTo: "trash" | "life" | "removed" | null): boolean {
+    if (moveTo === null) return true
+    const soul = board.players[pid].soulCore
+    if (soul?.zone !== "instance") return true
+    const fromInst = battlers(board.players[pid]).find((s) => s.instanceId === soul.instanceId)
+    if (fromInst === undefined) return true
+    return (
+        coreRemovalAllowed(board, {
+            ownerPid: pid,
+            target: fromInst,
+            amount: 1,
+            cause: "cost",
+            actorPid: pid,
+            soulMode: "soulOnly",
+        }) >= 1
+    )
+}
+
 // 手札（from:"tegamoto" 時は手元）のカードを通常の重ね方（全部印刷どおり）で《煌臨》できるか。
 // 画面・AI・サーバーの手札／手元入口が使う
 export function kourinCheck(
@@ -506,7 +529,7 @@ export function kourinCheck(
 // 《神煌臨》（G46-20）：コア1個を取れる自分の創界神ネクサス一覧
 export function godKourinSourceGrandwalkers(board: Board, pid: PlayerId): CardInstance[] {
     const player = board.players[pid]
-    return (player.field.grandwalkers ?? []).filter((g) => !isWaiting(g) && grandwalkerTakeableCores(player, g, "ownSpirit") >= 1)
+    return (player.field.grandwalkers ?? []).filter((g) => !isWaiting(g) && grandwalkerTakeableCores(board, pid, g, "ownSpirit", pid) >= 1)
 }
 
 // 《神煌臨》（G46-20）：創界神ネクサスのコア1個を置けるスピリット一覧。

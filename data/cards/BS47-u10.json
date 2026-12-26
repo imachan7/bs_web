@@ -1,0 +1,1081 @@
+[
+  {
+    "cardId": "BS47-013",
+    "name": "ガスタートル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の紫の創界神ネクサスのコアが相手の効果でボイドに置かれたとき、ボイドに置かれたコア1個につき、相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS47-013-e1",
+        "kind": "fieldEvent",
+        "event": "ownGrandwalkerCoresRemovedByOpponent",
+        "levels": [
+          1,
+          2
+        ],
+        "selfMode": "source",
+        "subjectFilter": {
+          "color": "purple"
+        },
+        "repeatPerCount": true,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "to": "trash",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-019",
+    "name": "剣帝ドール†アンシャンテ†",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "呪鬼",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分のカード名：「創界神ヘラ」の【神技】で破棄されたとき、3コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分のアタックステップなら、自分のデッキを上から1枚破棄できる。\nそれがカード名に「ドール」を含むカードのとき、相手のライフのコア1個を相手のリザーブに置く。\nLv2･Lv3\nこのスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "BS47-019-e1",
+        "kind": "freeSummonFromHandOnDiscarded",
+        "by": {
+          "ownGrandwalkerSkill": "創界神ヘラ"
+        },
+        "pay": {
+          "fixed": 3
+        },
+        "levels": null
+      },
+      {
+        "id": "BS47-019-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "side": "own",
+              "from": "deck",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "nameIncludes": "ドール"
+                }
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "life"
+                ],
+                "to": "reserve",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-019-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "side": "own",
+              "from": "deck",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "nameIncludes": "ドール"
+                }
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "life"
+                ],
+                "to": "reserve",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-019-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 10000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-029",
+    "name": "ゴッドシーカー 天空鳥キジバトゥーラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名：「創界神ホルス」1枚と、系統：「界渡」/「化神」を持つ緑のスピリットカード/アルティメットカード1枚と、系統：「界渡」を持つ緑のブレイヴカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2\n自分のカード名：「創界神ホルス」すべては、相手の効果でコア3個以下にならない。",
+    "effects": [
+      {
+        "id": "BS47-029-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "創界神ホルス"
+                },
+                {
+                  "cardType": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "color": "green",
+                  "family": [
+                    "界渡",
+                    "化神"
+                  ]
+                },
+                {
+                  "cardType": "brave",
+                  "color": "green",
+                  "family": "界渡"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-029-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "grandwalkerCoreFloorByOpponent",
+          "name": "創界神ホルス",
+          "floor": 4
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-030",
+    "name": "天空勇士ブイ・ターン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のカード名：「創界神ホルス」の【神技】でオープンされたこのカードは、1コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n疲労状態の相手のスピリット/アルティメット1体をデッキの下に戻す。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットは手札に戻ることができる。",
+    "effects": [
+      {
+        "id": "BS47-030-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "ownGrandwalkerSkill": "創界神ホルス",
+        "timing": "withSkillSummon",
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "BS47-030-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "rested": true
+          }
+        }
+      },
+      {
+        "id": "BS47-030-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-032",
+    "name": "天空鳥アーミンゴ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のカード名：「創界神ホルス」の【神技】でオープンされたこのカードは、1コスト支払って召喚できる。\nLv1･Lv2\n系統：「爪鳥」を持つ自分のスピリット/アルティメットが相手の効果で消滅/破壊されたとき、自分のカード名：「創界神ホルス」のコア1個ずつを、それらのスピリット/アルティメットに置ける。\nこの効果でコアを置いたスピリットは同じ状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS47-032-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "ownGrandwalkerSkill": "創界神ホルス",
+        "timing": "withSkillSummon",
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "BS47-032-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "爪鳥"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "optional": true,
+        "cost": {
+          "coresToLeaving": {
+            "from": {
+              "grandwalker": {
+                "side": "own",
+                "name": "創界神ホルス"
+              }
+            },
+            "perTarget": 1,
+            "stayKinds": [
+              "spirit"
+            ]
+          }
+        },
+        "revived": {
+          "keepState": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-034",
+    "name": "天空勇士ジェト・ファルコン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードが自分のカード名：「創界神ホルス」の【神技】でオープンされたとき、ボイドからコア1個を自分のリザーブに置く。\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット/アルティメット2体を重疲労させる。\nさらに、自分のアルティメット1体を回復させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS47-034-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "ownGrandwalkerSkill": "創界神ホルス",
+        "timing": "immediate",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS47-034-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "heavyExhaust",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-034-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-039",
+    "name": "聖刻兵ガンナー・イウアート",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分がカード名に「聖刻」を含むカードを召喚するとき、このスピリットと自分のカード名：「創界神トト」すべてに白のシンボル1つを追加する。\nLv2\nこのスピリットに[ソウルコア]が置かれている間、自分のカード名：「聖刻兵ガンナー・イウアート」すべては、相手のスピリット/ネクサスの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS47-039-e1",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "alsoGrandwalkers": {
+          "side": "own",
+          "name": "創界神トト"
+        },
+        "color": "white",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "summonReductionOnly": true,
+        "summonedPick": {
+          "nameIncludes": "聖刻"
+        }
+      },
+      {
+        "id": "BS47-039-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "filter": {
+          "nameIs": "聖刻兵ガンナー・イウアート"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-041",
+    "name": "鋼鉄乙女000オルティア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\nボイドからコア1個を自分のトラッシュに置く。\nさらに、ボイドからコア1個を系統：「機人」を持つ自分のスピリットに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2『お互いのアタックステップ』\n自分のカード名：「創界神アテナ」の【神技】で手札に戻るアルティメットすべては、手札に戻るかわりにゲームから除外する。",
+    "effects": [
+      {
+        "id": "BS47-041-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "trash",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "filter": {
+                "family": "機人"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-041-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "constraint": {
+          "type": "bounceRedirect",
+          "byOwnGrandwalkerSkill": "創界神アテナ",
+          "subjectSide": "any",
+          "kinds": [
+            "ultimate"
+          ],
+          "to": [
+            "excluded"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-048",
+    "name": "鋼鉄乙女009アスパシア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト3(1)】\n(この効果は手札から使用できる)\n自分のデッキを上から2枚オープンする。\nその中の「鋼鉄」を、手元が6枚になるまで、手元に置ける。\n残ったカードはデッキの上に戻す。\nこの効果発揮後、このカードは手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n自分の手元の「鋼鉄」2枚までを、1コストずつ支払って召喚できる。\nこの効果で《神託》は発揮されない。",
+    "effects": [
+      {
+        "id": "BS47-048-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "tegamoto",
+              "count": "all",
+              "fillTo": 6,
+              "optional": true,
+              "pick": {
+                "nameIncludes": "鋼鉄"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTop",
+              "count": "all"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-048-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "dest": "summon",
+          "count": 2,
+          "upTo": true,
+          "pick": {
+            "nameIncludes": "鋼鉄"
+          },
+          "pay": {
+            "fixed": 1
+          },
+          "skipOracle": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-049",
+    "name": "聖刻兵コマンダー・ネジェム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP合計10000まで相手のスピリットを好きなだけデッキの下に戻す。\nこの効果で戻したスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『自分のアタックステップ』\n自分のカード名：「聖刻兵トルーパー・アージュ」1体につき、このスピリットに白のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS47-049-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "budget": {
+                "by": "bp",
+                "amount": 10000
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-049-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "color": "white",
+        "counter": {
+          "ownSpirits": {
+            "nameIs": "聖刻兵トルーパー・アージュ"
+          }
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-082",
+    "name": "エジットの天使マイベル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\nこのアルティメットは、相手のスピリットからブロックされない。\nLv4･Lv5\nこのアルティメットは、相手のスピリットの効果を受けない。\nLv5\n自分のカード名：「創界神イシス」すべては、相手の効果でコア4個以下にならない。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS47-082-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "self",
+          "content": [
+            {
+              "type": "unblockable",
+              "opponentOnly": true,
+              "from": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-082-e2",
+        "kind": "constraint",
+        "levels": [
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "BS47-082-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          5
+        ],
+        "constraint": {
+          "type": "grandwalkerCoreFloorByOpponent",
+          "name": "創界神イシス",
+          "floor": 5
+        }
+      }
+    ]
+  }
+]

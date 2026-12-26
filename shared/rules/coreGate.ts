@@ -109,6 +109,7 @@ function coreFloorByCostFor(board: Board, inst: CardInstance, ownerPid?: PlayerI
                 if (effect.constraint.ownOnly && (ownerPid === undefined || ownerPid !== pid)) continue
                 if (effect.constraint.selfOnly && inst.instanceId !== source.instanceId) continue
                 if (effect.constraint.byOpponentOnly && (actorPid === undefined || actorPid === pid)) continue
+                if (effect.constraint.byOwnerOnly && (actorPid === undefined || actorPid !== pid)) continue
                 if (!matchesTarget(board, ownerPid ?? pid, inst, effect.constraint.filter, source.instanceId)) continue
                 noteCoverage(effect, "globalConstraint")
                 floor = Math.max(floor, effect.constraint.floor ?? instMinLevelCores(inst))

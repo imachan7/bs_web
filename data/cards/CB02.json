@@ -1484,6 +1484,7 @@
                 }
               ]
             },
+            { "type": "settleDerived" },
             {
               "type": "summon",
               "from": "burst"
@@ -8019,7 +8020,13 @@
         "alsoOnReturn": true,
         "optional": true,
         "cost": {
-          "ownLifeAnyToLeaving": true
+          "coresToLeaving": {
+            "from": "ownLife",
+            "perTarget": "any",
+            "stayKinds": [
+              "spirit"
+            ]
+          }
         },
         "revived": {
           "keepState": true
