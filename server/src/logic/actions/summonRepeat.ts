@@ -43,13 +43,14 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         return
     }
 
+    const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     // 余分を除いたコスト（余分は全体で1回だけ払うので、カードごとには数えない）。
     // 破壊待機の発動元のシンボルは、破壊時効果の軽減に使える（RULES_BATSPI_WIKI §破壊待機）
-    const baseCost = (c: CardData): number => Math.max(0, effectiveCost(state, owner, c, false, [], false, true, false, undefined, undefined, undefined, true) - summonSurcharge(state, owner, c, true))
+    const baseCost = (c: CardData): number => Math.max(0, effectiveCost(state, owner, c, false, [], false, true, false, undefined, undefined, undefined, true, 0, srcColors) - summonSurcharge(state, owner, c, true, srcColors))
     // lv＝体ごとに選んだ置くコアの数（idx と同じ並び。未選択の体は最小レベルの数）
     const totals = (idx: number[], lv: number[] = []): { cost: number; keep: number; toll: number } => {
         const cards = idx.map((i) => getCard(player.hand[i]!))
-        const surcharge = Math.max(0, ...cards.map((c) => summonSurcharge(state, owner, c, true)))
+        const surcharge = Math.max(0, ...cards.map((c) => summonSurcharge(state, owner, c, true, srcColors)))
         return { cost: cards.reduce((sum, c) => sum + baseCost(c), 0) + surcharge, keep: cards.reduce((sum, c, k) => sum + (lv[k] ?? summonMinCores(state, owner, c)), 0), toll: cards.reduce((sum, c) => sum + summonVoidToll(state, c, owner), 0) }
     }
     const affordable = (idx: number[]): boolean => {

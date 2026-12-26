@@ -22,7 +22,7 @@ function game(): ReturnType<typeof createGame> {
 console.log("=== 1. 単発の召喚が2回続いたら、余分は2回払う ===")
 {
     const s = game()
-    assert(payFreeSummonSurcharge(s, "p1", getCard(CAP)) && payFreeSummonSurcharge(s, "p1", getCard(CAP)), "2回とも払える")
+    assert(payFreeSummonSurcharge(s, "p1", getCard(CAP), false, []) && payFreeSummonSurcharge(s, "p1", getCard(CAP), false, []), "2回とも払える")
     assert(s.players.p1.reserve === 3, `リザーブ 5→3（実際は${s.players.p1.reserve}）`)
 }
 

@@ -74,7 +74,7 @@ export function validateSummonPreludeAndCost(
     const costBeforeAssist = opts.sokuFree
         ? 0
         : opts.useSurchargeOnly
-          ? summonSurcharge(state, pid, card)
+          ? summonSurcharge(state, pid, card, false, [])
           : payOffCheck.payOff !== undefined
             ? summonCostWithPayOff(state, pid, cardId, payOffCheck.payOff, opts.exReductionSymbols)
             : check.cost
@@ -205,7 +205,7 @@ export function prepareSummonPreludeBeforeMove(
 
     let newCost: number
     if (isSoulSoku) {
-        newCost = 1 + summonSurcharge(state, pid, card)
+        newCost = 1 + summonSurcharge(state, pid, card, false, [])
     } else {
         const exReductionSymbols = (resumeAction?.exReductionTrashIndices ?? []).flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
         let shinsokuDiscount = 0
@@ -218,7 +218,7 @@ export function prepareSummonPreludeBeforeMove(
         const payOff = resumeAction?.payOffInstanceId === undefined ? undefined : summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === resumeAction.payOffInstanceId)
         const rawCost =
             resumeAction?.altSummonNexusInstanceIds !== undefined
-                ? summonSurcharge(state, pid, card)
+                ? summonSurcharge(state, pid, card, false, [])
                 : payOff !== undefined
                   ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
                   : summonCostWithPrelude(state, pid, cardId, preludeTargets, {

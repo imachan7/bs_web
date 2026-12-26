@@ -126,8 +126,8 @@ function kourinOriginPayPhrase(pay: EffectPay): string {
 function canPayKourinOriginSummon(state: GameState, pid: PlayerId, cardId: string, pay: EffectPay): boolean {
     const card = getCard(cardId)
     const minMaintain = card.type === "brave" && braveCombineCandidates(state, pid, cardId).length > 0 ? 0 : summonMinCores(state, pid, card)
-    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain)
-    const { cost } = resolveEffectPay(state, pid, card, pay, { fromHand: false, effectSummon: true })
+    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors)
+    const { cost } = resolveEffectPay(state, pid, card, pay, { fromHand: false, effectSummon: true, effectSourceColors: card.colors })
     const voidToll = summonVoidToll(state, card, pid)
     return summonPayPlan(state, pid, cost + minMaintain + voidToll, false, false) !== null
 }

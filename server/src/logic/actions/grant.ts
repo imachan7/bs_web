@@ -688,18 +688,19 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     const { entry, fromField } = found
     const player = state.players[owner]
     const card = getCard(entry.cardId)
+    const srcColors = ctx.srcColors ?? card.colors
     // 元の移動先（手元・トラッシュ）に置かずにコストを支払わずに召喚する共通手順（BS37-X05・BS43-049・BS43-074・BS43-X05）
     const summonInstead = (pay?: Exclude<EffectPay, "free">): void => {
         const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
         if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
         if (state.magicsInUse?.length === 0) delete state.magicsInUse
         player.trashCards.push(entry.cardId)
-        summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, pay !== undefined ? { effectPay: pay } : undefined)
+        summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { ...(pay !== undefined ? { effectPay: pay } : {}), effectSourceColors: srcColors })
     }
     const canSummonInstead = (pay?: Exclude<EffectPay, "free">): boolean => {
         const minCores = summonMinCores(state, owner, card)
         const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
-        const payCost = pay !== undefined ? resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true }).cost : 0
+        const payCost = pay !== undefined ? resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: srcColors }).cost : 0
         return (
             summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect", ...(pay !== undefined ? { paid: true as const } : {}) }) === null &&
             availCores >= minCores + payCost

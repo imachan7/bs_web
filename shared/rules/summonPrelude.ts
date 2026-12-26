@@ -510,7 +510,7 @@ export function summonCostWithPrelude(
     )
     const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys)
     if (discount <= 0) return eff
-    const surcharge = summonSurcharge(afterBoard, pid, cardData)
+    const surcharge = summonSurcharge(afterBoard, pid, cardData, false, [])
     return Math.max(surcharge, eff - discount)
 }
 

@@ -1609,11 +1609,11 @@ export function effectiveCost(
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
     // flashSummonFromHand payment:"free"（BS35-033）：召喚コストは0だが余分コスト（螺旋の塔等）は払う（確定規則133行）
     if (fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) {
-        return summonSurcharge(board, pid, cardData)
+        return summonSurcharge(board, pid, cardData, false, [])
     }
     const flashFixedCost = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonFixedCost(board, pid, cardData.cardId, flashZone) : undefined
     if (flashFixedCost !== undefined) {
-        return flashFixedCost + summonSurcharge(board, pid, cardData)
+        return flashFixedCost + summonSurcharge(board, pid, cardData, false, [])
     }
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const replaceOverride = costReplaceOverride(board, pid, cardData, fromHand, setOrigin)
@@ -1717,7 +1717,7 @@ base = Math.max(totalCost - reduction, 0)
     return Math.max(
         base +
             costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon) +
-            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon) : summonSurcharge(board, pid, cardData, effectSummon, effectSourceColors)) +
+            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon) : summonSurcharge(board, pid, cardData, effectSummon, effectSourceColors ?? [])) +
             opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
         0,
     )
@@ -1860,11 +1860,11 @@ export function magicFreeUseSurcharge(board: Board, usingPid: PlayerId, cardData
     return costModSurcharge(board, usingPid, cardData, true) + opponentMagicCostIncrease(board, usingPid, cardData, true)
 }
 
-export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon = false, effectSourceColors?: readonly Color[]): number {
+export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon: boolean, effectSourceColors: readonly Color[]): number {
     return (
         opponentSummonCostIncrease(board, usingPid, cardData) +
         costModSurcharge(board, usingPid, cardData, false, effectSummon) +
-        (effectSummon && effectSourceColors !== undefined && effectSourceColors.length > 0
+        (effectSummon && effectSourceColors.length > 0
             ? effectSummonSurcharge(board, cardData, effectSourceColors)
             : 0)
     )

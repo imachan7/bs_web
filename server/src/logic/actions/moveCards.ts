@@ -293,7 +293,8 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     if (action.dest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
-        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep, effectSourceColors)
+        const srcColors = effectSourceColors ?? (self ? getCard(self.cardId).colors : [])
+        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep, srcColors)
         if (!isEffectPayPaid(action.pay) || action.pay === "fieldCoresOnly") return false
         const gwSources = grandwalkerPaySources(state, pid, action.pay)
         if (gwSources !== null && gwSources.length === 0) return false
@@ -309,7 +310,7 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
             ...(origin !== undefined ? { origin } : {}),
             effectSummon: true,
             millDeckCount: maxMill,
-            ...(effectSourceColors !== undefined ? { effectSourceColors } : {}),
+            effectSourceColors: srcColors,
         })
         const totalNeed = minCores + cost + summonVoidToll(state, card, pid)
         if (action.payRequirement === "soulCore") {
@@ -889,7 +890,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         if (dest !== "summon" && dest !== "summonOrPlace" && dest !== "placeNexus") return true
         if (!isEffectPayPaid(action.pay)) return true
         const card = getCard(id)
-        const { cost } = resolveEffectPay(state, owner, card, action.pay, { fromHand: false, origin: "deck", effectSummon: card.type !== "nexus", ...(ctx.srcColors !== undefined ? { effectSourceColors: ctx.srcColors } : {}) })
+        const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
+        const { cost } = resolveEffectPay(state, owner, card, action.pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors } : { fromHand: false, origin: "deck", effectSummon: false })
         return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
@@ -1431,7 +1433,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             // 非対話：両ゾーンを通してコスト最大（同コストは from 側優先）。払えない候補は避ける
             const pool = entries.filter((e) =>
                 action.pay === "free"
-                    ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors)
+                    ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : []))
                     : affordable(state, zonePid, { ...action, pendingZone: e.zone }, e.cardId, viaSoryo(action), self, ctx.srcColors),
             )
             const best = (pool.length > 0 ? pool : entries).reduce((b, e) => (getCard(e.cardId).cost > getCard(b.cardId).cost ? e : b))

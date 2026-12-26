@@ -59,7 +59,7 @@ function canPayHandSummon(
     pay: EffectPay,
     minMaintain: number,
 ): boolean {
-    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain)
+    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors)
     const origin = zone === "trash" ? "trash" : zone === "tegamoto" ? "tegamoto" : undefined
     const { cost } = resolveEffectPay(state, pid, card, pay, {
         fromHand: zone === "hand",

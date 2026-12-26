@@ -16,16 +16,18 @@ export type EffectPayResult = {
     costOverride?: number
 }
 
-export type EffectPayOpts = {
+type EffectPayCommonOpts = {
     viaSoryo?: boolean
     fromHand?: boolean
     fullReduction?: boolean
     origin?: "deck" | "trash" | "tegamoto"
-    effectSummon?: boolean
     millDeckCount?: number
     paidAsIf?: number
-    effectSourceColors?: readonly Color[]
 }
+
+export type EffectPayOpts =
+    | (EffectPayCommonOpts & { effectSummon: true; effectSourceColors: readonly Color[] })
+    | (EffectPayCommonOpts & { effectSummon?: false; effectSourceColors?: readonly Color[] })
 
 export function isValidEffectPay(pay: unknown): pay is EffectPay {
     if (pay === "free" || pay === "cost" || pay === "fieldCoresOnly") return true
@@ -117,7 +119,7 @@ export function resolveEffectPay(
     }
     if (typeof pay === "object" && pay !== null && "fixed" in pay && !("as" in pay)) {
         // 「Nコスト支払って」：軽減シンボル・コスト減は効かず、余分コスト（summonSurcharge）だけが後に乗る（Q1822・CONFIRMED_RULES）
-        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSourceColors)
+        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [])
         return {
             cost: Math.max(0, pay.fixed) + surcharge,
             reducible: false,
@@ -151,7 +153,7 @@ export function resolveEffectPay(
     }
     if (typeof pay === "object" && pay !== null && "fromGrandwalker" in pay) {
         // 召喚コスト自体は創界神ネクサスのコアからボイドへ払うため、リザーブ・通常フィールド側のコストは余分コストのみ（BS45-092）
-        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSourceColors)
+        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [])
         return {
             cost: surcharge,
             reducible: false,

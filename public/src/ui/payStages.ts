@@ -63,7 +63,7 @@ export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
         const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
         const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
         if (payableIds !== null && !payableIds.has(inst.instanceId)) return 0
-        if (flashKind === "soulSoku" && (pay.step === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) {
+        if (flashKind === "soulSoku" && (pay.step === "place" || summonSurcharge(v, v.you, master(cardId), false, []) === 0)) {
             if (!sokuPayableInstanceIds(v, v.you, "shinsokuName").has(inst.instanceId)) return 0
         }
     }
@@ -146,7 +146,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
         const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
         if (payableIds !== null && !payableIds.has(source)) return false
-        if (flashKind === "soulSoku" && (stage === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) {
+        if (flashKind === "soulSoku" && (stage === "place" || summonSurcharge(v, v.you, master(cardId), false, []) === 0)) {
             if (!sokuPayableInstanceIds(v, v.you, "shinsokuName").has(source)) return false
         }
     }

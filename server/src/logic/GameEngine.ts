@@ -775,7 +775,7 @@ export function doSummon(
     const baseCost = Math.max(
         0,
         (altSummonNexusInstanceIds !== undefined || isSoulSoku
-            ? summonSurcharge(state, pid, card)
+            ? summonSurcharge(state, pid, card, false, [])
             : payOff !== undefined
               ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
               : summonCostWithPrelude(state, pid, cardId, preludeTargets, {

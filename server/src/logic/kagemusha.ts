@@ -45,14 +45,14 @@ function kagemushaLabelOf(cardId: string): string {
     return kagemushaEffectOf(cardId)?.keyword === "shinKagemusha" ? "【真・影武者】" : "【影武者】"
 }
 
-function canSummonKourinOriginRedirect(state: GameState, holder: PlayerId, cardId: string): boolean {
+function canSummonKourinOriginRedirect(state: GameState, holder: PlayerId, cardId: string, sourceColors: readonly Color[]): boolean {
     const card = getCard(cardId)
     if (card.type !== "spirit" && card.type !== "ultimate" && card.type !== "brave") return false
     if (summonDenial(state, { pid: holder, cardId, from: "kourinOrigin", cause: "effect" }) !== null) return false
-    if (card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 && canPayFreeSummonSurcharge(state, holder, card, 0)) {
+    if (card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 && canPayFreeSummonSurcharge(state, holder, card, 0, false, false, undefined, sourceColors)) {
         return true
     }
-    return canPayFreeSummonSurcharge(state, holder, card, summonMinCores(state, holder, card))
+    return canPayFreeSummonSurcharge(state, holder, card, summonMinCores(state, holder, card), false, false, undefined, sourceColors)
 }
 
 // 場の【煌空蝉】（to:"summoned", summonFrom:"kourinOrigin"）で召喚できる煌臨元カード候補を収集する（BS43_PARTS.md §7.3）
@@ -84,7 +84,7 @@ export function kourinOriginRedirectCandidates(
             const origins: { cardId: string; originIndex: number }[] = []
             for (let i = 0; i < rawOrigins.length; i++) {
                 const cardId = rawOrigins[i]!
-                if (canSummonKourinOriginRedirect(state, holder, cardId)) origins.push({ cardId, originIndex: i })
+                if (canSummonKourinOriginRedirect(state, holder, cardId, getCard(source.cardId).colors)) origins.push({ cardId, originIndex: i })
             }
             if (origins.length > 0) out.push({ source, effect, origins })
         }

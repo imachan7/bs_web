@@ -797,7 +797,8 @@
           "type": "discard",
           "from": "hand",
           "side": "own",
-          "count": 4
+          "count": 4,
+          "upTo": true
         },
         "reduceBy": {
           "kind": "perCount",
@@ -1087,7 +1088,7 @@
                 "type": "removeCores",
                 "side": "opponent",
                 "from": [
-                  "spirit"
+                  "field"
                 ],
                 "to": "trash",
                 "target": "spread",
