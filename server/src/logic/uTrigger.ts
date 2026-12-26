@@ -5,8 +5,7 @@ import type { CardInstance, EffectAction, EffectDef, FieldEvent, PlayerId, UTrig
 import { getCard, log, opponentOf, pushSameEffectContinuation } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { uTriggerGuardedHandItems } from "./removal"
-import { resolveMilledFromDeck } from "./zones/mill"
-import { onDeckRemoveTop } from "./zones/deckFaceUp"
+import { placeDeckTopToTrash, resolveMilledFromDeck } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
 import { matchesPick } from "./actions/revealAction"
 import { isWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
@@ -51,11 +50,7 @@ function stillOnField(ctx: ActionCtx, ult: CardInstance | null, progress?: UTrig
 // 段1：デッキ破棄ではないので millDeck を通さない（デッキ破棄無効・破棄の誘発・【強化】・破棄税は関係しない。C2）
 function uTriggerPlace(ctx: ActionCtx, count: number): string[] {
     const opp = ctx.state.players[ctx.opp]
-    const placed: string[] = []
-    const n = Math.min(count, opp.deck.length)
-    for (let i = 0; i < n; i++) placed.push(opp.deck.shift()!)
-    if (n > 0) onDeckRemoveTop(opp, n)
-    opp.trashCards.push(...placed)
+    const placed = placeDeckTopToTrash(ctx.state, ctx.opp, count)
     log(ctx.state, `${ctx.sourceName}のUトリガー：${opp.name}のデッキの上から${placed.length}枚をトラッシュに置いた。`)
     return placed
 }

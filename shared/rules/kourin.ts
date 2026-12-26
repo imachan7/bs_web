@@ -15,7 +15,7 @@ import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
-import { handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { handCardBanned, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "./constraints"
 import { handIgnoresBan } from "./handImmunity"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
@@ -364,6 +364,9 @@ export function kourinCheckCard(
 ): KourinCheckOk | string {
     if (mode.from === "hand") {
         const banned = handCardBanned(board, pid, cardId)
+        if (banned) return banned
+    } else if (mode.from === "tegamoto") {
+        const banned = tegamotoCardsBanned(board, pid, cardId)
         if (banned) return banned
     }
     // F45-2（BS45-007）：CardPick で絞る召喚/《煌臨》禁止（alsoBanKourin:true）。

@@ -14,8 +14,7 @@ import { fireFieldEventTriggers, type FieldEventExtraItem } from "../fieldEventT
 import { findInstanceAnywhere, getCard, log } from "../GameState"
 import { claimOnce, isOnceUsed } from "../oncePerTurn"
 import { requestActivationConfirm, requestChoice } from "../targeting"
-import { onDeckRemoveTop } from "../zones/deckFaceUp"
-import { offerMilledSourceToHand } from "../zones/mill"
+import { offerMilledSourceToHand, placeDeckTopToTrash } from "../zones/mill"
 
 const DEPLOY_CARDS = 3
 
@@ -200,9 +199,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
         return
     }
     // デッキの破棄ではないので millDeck を通さない（Q614）
-    const placed = player.deck.splice(0, count)
-    onDeckRemoveTop(player, count)
-    player.trashCards.push(...placed)
+    const placed = placeDeckTopToTrash(state, owner, count)
     log(state, `${player.name}は${name}の《神託》で、デッキの上から${placed.map((id) => getCard(id).name).join("、")}をトラッシュに置いた。`)
     const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, pick, undefined, undefined, state, owner))).length
     const added = addGrandwalkerCores(state, self, hits, `${name}《神託》`)

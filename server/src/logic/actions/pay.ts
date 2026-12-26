@@ -671,6 +671,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {
         if (action.type !== "refresh") return false
         const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(state, owner, s, { by: "effect", sourceType: srcType })
+        if (action.filter?.lastTarget === true) return true
         if (action.target === "self") return self !== null && refreshByEffectDenial(state, owner, self, srcType) === null
         if (action.eventTargetOnly) {
             return eventTarget !== undefined && state.players[owner].field.spirits.some((s) => s.instanceId === eventTarget && refreshByEffectDenial(state, owner, s, srcType) === null)

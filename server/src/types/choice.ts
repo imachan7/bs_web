@@ -711,6 +711,14 @@ export interface PendingChoice {
     // バーストの発動（宣言）の確認待ち。承認されたら declareBurst が記録を積む（BURST.md §1.4）。
     // eventCostOptions：同時破壊でコストが割れているとき、発動者が選ぶ候補（pending.options と同じ並び）
     burstActivate?: DeclaredBurst & { eventCostOptions?: number[] }
+    burstSetSummon?: {
+        // セット中カード自身の「アタックしたとき、Nコスト支払って召喚できる」の宣言確認待ち（burstSetSummonOnAttack。SD46-005-1）。
+        // 「使う」と宣言するまでカード名・番号は持ち主のみ（burstActivate と同じ秘匿。sourceCardId は渡さない）。
+        // 答えは再開スタックの attackDeclared フレームの burstSetSummon.declared へ載せる（choice.ts）
+        pid: PlayerId
+        cardId: string
+        effectId: string
+    }
     burstNegate?: {
         // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認）。action は解決しない。
         // 断ったときは resume で本来の発動を（確認済みとして）続ける。confirm＝承認された発動確認を burstNegateChecked 付きで再入、
@@ -894,6 +902,9 @@ export type ResumeFrame =
           attackerInstanceId: string
           directed: boolean
           exhausted: boolean
+          // セット中カードの召喚宣言（burstSetSummonOnAttack）の確認を済ませた記録。無い＝まだ聞いていない
+          // （immediateOn の続きではここから聞く）。declared:false＝断った／宣言しなかった
+          burstSetSummon?: { cardId: string; effectId: string; declared: boolean }
       }
     | {
           kind: "turnStart" // ターン開始処理（start→core→draw前→ドロー→refresh→main）の続き。

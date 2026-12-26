@@ -26,6 +26,17 @@ import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndSte
 import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, requestChoice, resolveAction, summonFreeFromTrashIndex } from "../EffectModules"
 
+// デッキの上から count 枚をトラッシュに置く（デッキ破棄ではないので millDeck を通さない。Q614・BS45-X06・Uトリガー・《神託》共通）
+export function placeDeckTopToTrash(state: GameState, targetPid: PlayerId, count: number): string[] {
+    const player = state.players[targetPid]
+    const n = Math.min(count, player.deck.length)
+    if (n <= 0) return []
+    const placed = player.deck.splice(0, n)
+    onDeckRemoveTop(player, n)
+    player.trashCards.push(...placed)
+    return placed
+}
+
 // globalConstraint "millCap"（BS05エターナルシールド）：pid自身のeffectSources（フィールド＋
 // このターンの仮想発生源。lendSelfThisTurnで貸与可）を走査し、レベル有効な millCap のうち
 // 最も厳しい（小さい）maxCountを返す（無ければInfinity）。ownNexusIndestructibleと同じく

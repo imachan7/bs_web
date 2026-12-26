@@ -22,6 +22,7 @@ const EFFECT_PAY_ENTRY_KINDS = new Set([
     "freeSummonFromHandOnOwnDeckMill",
     "trashSummonOnNameSummoned",
     "beforeOwnLifeDamagedFromHand",
+    "burstSetSummonOnAttack",
 ])
 
 const UNSUPPORTED_FIXED_ACTION_TYPES = new Set([
@@ -80,6 +81,20 @@ function collectFromEffects(effects: unknown): {
                     invalidPays.push(dest.pay)
                 }
             }
+        } else if (
+            rec.type === "redirectUsedMagic" &&
+            rec.after &&
+            typeof rec.after === "object" &&
+            (rec.after as Record<string, unknown>).kind === "summonInstead" &&
+            typeof (rec.after as Record<string, unknown>).require === "object" &&
+            (rec.after as Record<string, unknown>).require !== null &&
+            typeof ((rec.after as Record<string, unknown>).require as Record<string, unknown>).payLifeCoreToTrash === "number"
+        ) {
+            // BS45-051 等：「自分のライフからNコスト支払って召喚できる」（payLifeCoreToTrash: N）
+            entryFixed.push({
+                kind: "redirectUsedMagic",
+                pay: { fixed: ((rec.after as Record<string, unknown>).require as Record<string, unknown>).payLifeCoreToTrash },
+            })
         } else if (typeof rec.type === "string" && UNSUPPORTED_FIXED_ACTION_TYPES.has(rec.type)) {
             unsupportedActions.push(rec.type)
         }

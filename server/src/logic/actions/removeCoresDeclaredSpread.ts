@@ -10,7 +10,7 @@ import { attemptOf } from "./filter"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type Dest = "reserve" | "trash" | "void" | "life"
-type Zone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
+type Zone = "spirit" | "nexus" | "grandwalker" | "field" | "reserve" | "trash" | "life"
 
 export interface DeclaredSpreadSource {
     pid: PlayerId

@@ -22,6 +22,7 @@ import {
     effectActiveOn,
     effectiveBp,
     effectSources,
+    tegamotoCardsBanned,
     hostsForWhileCombined,
     instBaseCost,
     instHasStaticKeyword,
@@ -478,6 +479,9 @@ export function refreshLevelAsOverrides(state: GameState): void {
 function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         delete state.players[pid].borrowedSymbolsContinuous
+        const bannedTegamoto = state.players[pid].tegamoto.filter((id) => tegamotoCardsBanned(state, pid, id) !== null)
+        if (bannedTegamoto.length > 0) state.players[pid].tegamotoSymbolBannedIdsContinuous = bannedTegamoto
+        else delete state.players[pid].tegamotoSymbolBannedIdsContinuous
         for (const inst of [
             ...battlers(state.players[pid]),
             ...nexusInstances(state.players[pid]),
