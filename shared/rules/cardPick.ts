@@ -122,7 +122,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.keisho === true && !c.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !c.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasSBurst === true && !c.effects.some((e) => e.kind === "burst" && e.sBurst === true)) return false
-    if (pick.hasAccel === true && !cardHasAccel(c)) return false
+    if (pick.hasAccel !== undefined && cardHasAccel(c) !== pick.hasAccel) return false
     if (pick.burstEvent !== undefined && !c.effects.some((e) => e.kind === "burst" && e.event === pick.burstEvent)) return false
     return true
 }
