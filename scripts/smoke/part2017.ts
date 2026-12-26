@@ -127,9 +127,9 @@ console.log("=== 1. BS45-007 古龍エン・フレイバー（e1 召喚時破壊
 
     // e2: 相手の効果で手札/デッキに戻らない
     const enf = s.players.p1.field.spirits.find((sp) => sp.cardId === C007)!
-    resolveAction(s, "p2", null, { type: "return", to: "hand", count: 1 }, "相手手札戻し")
+    resolveAction(s, "p2", null, { type: "return", to: "hand", count: 1 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === enf.instanceId), "007-e2 手札に戻らない")
-    resolveAction(s, "p2", null, { type: "return", to: "deckBottom", count: 1 }, "相手デッキ下戻し")
+    resolveAction(s, "p2", null, { type: "return", to: "deckBottom", count: 1 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === enf.instanceId), "007-e2 デッキ下に戻らない")
 
     // e3（F45-2）働く：Lv2で相手の手札のコスト3/6スピリットは召喚できない、コスト6は《煌臨》もできない
@@ -298,7 +298,7 @@ console.log("=== 5. BS45-030 トロイオンの勇士ネオプトレモン（e1 
     // e1: 手札にある間、相手の効果を受けない（ハンデスされない）
     const s = game("bs45-030-e1")
     s.players.p1.hand = [C030]
-    resolveAction(s, "p2", null, { type: "discard", from: "hand", side: "opponent", count: 1 }, "相手ハンデス")
+    resolveAction(s, "p2", null, { type: "discard", from: "hand", side: "opponent", count: 1 }, undefined)
     assert(s.players.p1.hand.includes(C030), "030-e1 手札のこのカードは相手の効果で破棄されない")
 
     // e2（メインステップ召喚）：自身に+2コアのみ、「英雄獣」には増えない
@@ -386,7 +386,7 @@ console.log("=== 6. BS45-033 トロイオンの木ライオン（e1 相手によ
     // e1 働かない：自分の効果で自分のライフを減らしたときは誘発しない
     const sSelf = game("bs45-033-e1-self", true)
     sSelf.players.p1.hand = [C033]
-    resolveAction(sSelf, "p1", null, { type: "placeCores", from: "life", to: "reserve", count: 1 }, "自分ライフ減少")
+    resolveAction(sSelf, "p1", null, { type: "placeCores", from: "life", to: "reserve", count: 1 }, undefined)
     assert(sSelf.pendingChoice === null && !sSelf.players.p1.field.spirits.some((sp) => sp.cardId === C033), "033-e1 働かない：自傷では誘発しない")
 
     // e2（F45-13）働かない（ライフ4） vs 働く（ライフ3）：自身破壊→4枚オープン→「英雄獣」を1コスト召喚
@@ -454,7 +454,7 @@ console.log("=== 7. BS45-040 フルアーマー・グリズリー（e1 相手煌
     const allyKijuu = put(s2, "p1", KIJUU_3, 1)
     const oppBlk = put(s2, "p2", VANILLA, 1)
     const redSrc = put(s2, "p2", VANILLA, 1)
-    resolveAction(s2, "p2", redSrc, { type: "destroy", count: 1, all: true }, "赤効果破壊")
+    resolveAction(s2, "p2", redSrc, { type: "destroy", count: 1, all: true }, undefined)
     assert(s2.players.p1.field.spirits.some((sp) => sp.instanceId === gri.instanceId), "040-e2 重装甲：赤で破壊されない")
 
     // e3: Lv2アタック時、機獣1体がブロックされない
@@ -496,7 +496,7 @@ console.log("=== 8. BS45-041 単眼巨神機アルゲース（e1 アクセル：
     sNorm.players.p2.field.combinedBraves.push(braveN)
     hostN.braveRefs = [{ slot: "single", instanceId: braveN.instanceId }]
     refreshLevelAsOverrides(sNorm)
-    resolveAction(sNorm, "p1", null, { type: "return", to: "deckTop", count: 1, all: true, filter: { minSymbols: 2, kinds: ["spirit", "ultimate"] } }, "通常デッキ上戻し")
+    resolveAction(sNorm, "p1", null, { type: "return", to: "deckTop", count: 1, all: true, filter: { minSymbols: 2, kinds: ["spirit", "ultimate"] } }, undefined)
     assert(sNorm.players.p2.field.spirits.some((sp) => sp.cardId === BRAVE_SYM), "041-e1 対照：braveCantRemainなしならブレイヴは残る")
 
     // e2: 自分のアタックステップ、系統「機人」を持つ自分のスピリットすべてはブロックされない
@@ -537,7 +537,7 @@ console.log("=== 9. BS45-042 ネメアー・レオSVL-00（e1 バースト召喚
     placeBurst(s2, "p1", C042)
     put(s2, "p2", VANILLA, 1)
     const resBefore = s2.players.p1.reserve
-    resolveAction(s2, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 }, "相手バースト破棄")
+    resolveAction(s2, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 }, undefined)
     for (let i = 0; i < 15 && s2.pendingChoice; i++) {
         const pc = s2.pendingChoice
         if (pc.options && pc.options.length > 0) {
@@ -557,7 +557,7 @@ console.log("=== 9. BS45-042 ネメアー・レオSVL-00（e1 バースト召喚
     s3.players.p1.reserve = 1 // 2コスト払えない
     s3.players.p1.soulCore = { zone: "trash" }
     put(s3, "p2", VANILLA, 1)
-    resolveAction(s3, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 }, "相手バースト破棄")
+    resolveAction(s3, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 }, undefined)
     let sawResetOption = false
     for (let i = 0; i < 15 && s3.pendingChoice; i++) {
         const pc = s3.pendingChoice
@@ -586,19 +586,19 @@ console.log("=== 10. BS45-045 エジットの天使ディナエル（e1 次の�
     sOwn.players.p1.hand = [C045]
     ok(handleAction(sOwn, "p1", { type: "summon", handIndex: 0, level: 1 }), "045-e1 自ターン召喚")
     const din1 = sOwn.players.p1.field.spirits.find((sp) => sp.cardId === C045)!
-    resolveAction(sOwn, "p2", null, { type: "destroy", count: 1, all: true }, "自ターン破壊テスト")
+    resolveAction(sOwn, "p2", null, { type: "destroy", count: 1, all: true }, undefined)
     assert(sOwn.players.p1.field.spirits.some((sp) => sp.instanceId === din1.instanceId), "045-e1 働く：自ターン中は耐性あり")
 
     // 自ターン終了 → 相手ターンへ
     endTurn(sOwn)
     assert(sOwn.turnPlayer === "p2", "045-e1 相手ターンに移行")
-    resolveAction(sOwn, "p2", null, { type: "destroy", count: 1, all: true }, "相手ターン破壊テスト")
+    resolveAction(sOwn, "p2", null, { type: "destroy", count: 1, all: true }, undefined)
     assert(sOwn.players.p1.field.spirits.some((sp) => sp.instanceId === din1.instanceId), "045-e1 働く：相手ターン中も耐性あり")
 
     // 相手ターン終了（相手のエンドステップ終了）→ 自ターンへ → 耐性切れ
     endTurn(sOwn)
     assert(sOwn.turnPlayer === "p1", "045-e1 相手エンドステップ終了後")
-    resolveAction(sOwn, "p2", null, { type: "destroy", count: 1, all: true }, "切れ後破壊テスト")
+    resolveAction(sOwn, "p2", null, { type: "destroy", count: 1, all: true }, undefined)
     assert(!sOwn.players.p1.field.spirits.some((sp) => sp.instanceId === din1.instanceId), "045-e1 働かない：相手エンドステップ終了で耐性が切れる")
 
     // パターンB：相手のターンに召喚 → 相手ターン中は耐性あり → その相手ターンのエンドステップ終了後に切れる
@@ -613,7 +613,7 @@ console.log("=== 10. BS45-045 エジットの天使ディナエル（e1 次の�
 
     endTurn(sOpp)
     assert((sOpp.turnPlayer as string) === "p1", "045-e1 相手ターン終了")
-    resolveAction(sOpp, "p2", null, { type: "destroy", count: 1, all: true }, "相手ターン終了後破壊テスト")
+    resolveAction(sOpp, "p2", null, { type: "destroy", count: 1, all: true }, undefined)
     assert(!sOpp.players.p1.field.spirits.some((sp) => sp.instanceId === din2.instanceId), "045-e1 働かない：相手ターン召喚でも相手エンドステップ終了で切れる")
 }
 
@@ -636,7 +636,7 @@ console.log("=== 11. BS45-RV004 大天使サン・ダルク（e1 単体BP-を全
     const m1 = put(sMain, "p2", HIGH_BP, 1)
     const m2 = put(sMain, "p2", HIGH_BP, 1)
     sMain.phase = "main"
-    resolveAction(sMain, "p1", sanM, { type: "bpMinus", amount: 3000, count: 1 }, "メイン単体BP-")
+    resolveAction(sMain, "p1", sanM, { type: "bpMinus", amount: 3000, count: 1 }, undefined)
     const lowered = [m1, m2].filter((sp) => effectiveBp(sMain, "p2", sp) < 10000).length
     assert(lowered === 1, `RV004-e1 働かない：メインステップは1体だけ (lowered=${lowered})`)
 }
@@ -660,7 +660,7 @@ console.log("=== 12. BS45-X04 神聖機獣ライトニング・ケリュネイ�
     const lk1 = put(sDes, "p1", CX04, 2)
     lk1.isRested = true
     sDes.players.p1.hand = [KIJUU_3]
-    resolveAction(sDes, "p2", null, { type: "destroy", count: 1, all: true }, "相手破壊")
+    resolveAction(sDes, "p2", null, { type: "destroy", count: 1, all: true }, undefined)
     drainChoices(sDes, "X04-e2 破壊")
     assert(sDes.players.p1.field.spirits.some((sp) => sp.instanceId === lk1.instanceId), "X04-e2 働く（破壊）：フィールドに残る")
     assert(lk1.isRested === true && lk1.cores === 3, `X04-e2 働く（破壊）：同じ状態＋ボイド1個 (rested=${lk1.isRested}, cores=${lk1.cores})`)
@@ -690,7 +690,7 @@ console.log("=== 12. BS45-X04 神聖機獣ライトニング・ケリュネイ�
     const sNo = game("bs45-x04-e2-ng", true)
     const lk4 = put(sNo, "p1", CX04, 2)
     sNo.players.p1.hand = [VANILLA]
-    resolveAction(sNo, "p2", null, { type: "destroy", count: 1, all: true }, "相手破壊")
+    resolveAction(sNo, "p2", null, { type: "destroy", count: 1, all: true }, undefined)
     assert(!sNo.players.p1.field.spirits.some((sp) => sp.instanceId === lk4.instanceId), "X04-e2 働かない：手札に機獣がなければ破壊される")
 
     // e3: Lv2・フラッシュ『お互いのアタックステップ』ターン1回自身回復
