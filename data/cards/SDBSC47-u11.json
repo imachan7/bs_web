@@ -1,0 +1,129 @@
+[
+  {
+    "cardId": "BSC32-002",
+    "name": "紫炎の賢聖デンハム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "妖蛇",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "手札/手元にあるこのカードは、自分の紫のスピリットが破壊されたとき召喚できる。\nこのカードが効果によってデッキ/オープン/手札/手元から、トラッシュに置かれたとき、自分のトラッシュにある、カード名：「紫炎の賢聖デンハム」以外のコスト3以下の紫のスピリットカード1枚を、2コスト支払って召喚できる。\nフラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\nコア3個以下のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BSC32-002-e1",
+        "kind": "freeSummonFromHand",
+        "pay": "cost",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "cause": {
+          "destroyed": "any",
+          "vanished": "none"
+        },
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "filter": {
+          "color": "purple"
+        }
+      },
+      {
+        "id": "BSC32-002-e2",
+        "kind": "onSelfPutToTrashByEffect",
+        "levels": null,
+        "from": [
+          "deck",
+          "revealed",
+          "hand",
+          "tegamoto"
+        ],
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": {
+            "fixed": 2
+          },
+          "pick": {
+            "cardType": "spirit",
+            "color": "purple",
+            "cost": {
+              "max": 3
+            },
+            "nameExcludes": "紫炎の賢聖デンハム"
+          },
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC32-002-e3",
+        "kind": "handActivated",
+        "timing": "flash",
+        "asSpiritEffect": true,
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxCores": 3
+              },
+              "anySide": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

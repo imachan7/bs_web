@@ -2366,6 +2366,17 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "burstSetSummonOnAttack" && c.type !== "spirit" && c.type !== "brave") {
                 add(id, `burstSetSummonOnAttack はスピリット/ブレイヴのカードにだけ書ける: ${String(e.id)}`)
             }
+            // onSelfPutToTrashByEffect（F47-28）：出所の限定 from（空配列不可・重複不可）と action は必須
+            if (e.kind === "onSelfPutToTrashByEffect") {
+                const raw = e as { from?: unknown; action?: unknown }
+                const validFrom = (z: unknown): boolean => z === "deck" || z === "revealed" || z === "hand" || z === "tegamoto"
+                if (!Array.isArray(raw.from) || raw.from.length === 0 || !raw.from.every(validFrom) || new Set(raw.from).size !== raw.from.length) {
+                    add(id, `onSelfPutToTrashByEffect の from が未指定または不正: ${String(e.id)}`)
+                }
+                if (typeof raw.action !== "object" || raw.action === null) {
+                    add(id, `onSelfPutToTrashByEffect の action が未指定: ${String(e.id)}`)
+                }
+            }
             // summon{from:"burst"} の pay（EffectPay）と payCost は併用できない（支払い方が二重になる）
             for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"summon"[^{}]*"from":"burst"[^{}]*\}/g)) {
                 if (m[0].includes('"pay"') && m[0].includes('"payCost"')) {

@@ -6,6 +6,7 @@ import { resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { takeFromTrash } from "./trash"
+import { notifyCardsPutToTrashByEffect } from "./putToTrash"
 import { onDeckRemoveTop } from "./deckFaceUp"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -165,6 +166,8 @@ export function noteMilled(state: GameState, pid: PlayerId, cardIds: string[], a
     if (n <= 0) return
     // デッキを破棄する経路（効果・コスト・ライフの身代わり）はすべてここを通るので、画面への知らせもここで1回出す
     emitEvent(state, { type: "mill", pid, cardIds: [...cardIds] })
+    // F47-28：破棄されたカード自身の「効果によってデッキからトラッシュに置かれたとき」もここで1回拾う
+    notifyCardsPutToTrashByEffect(state, pid, cardIds.map((cardId) => ({ cardId, from: "deck" as const })))
     state.millCountThisTurnMutual[pid] = (state.millCountThisTurnMutual[pid] ?? 0) + n
     if (actorPid === undefined || actorPid === pid) return
     for (const r of recordedMillCaps(state, pid, sourceType)) r.used = (r.used ?? 0) + n

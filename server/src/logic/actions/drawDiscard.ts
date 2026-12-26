@@ -18,6 +18,7 @@ import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instance
 import { countedAmount } from "../counted"
 import { handGainDenial } from "../handGate"
 import { recordDrawn, recordMoved } from "../record"
+import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
 // 発生源の色・種別で絞る。entryActive が phaseTurn（『自分のアタックステップ』）を読む。
@@ -208,6 +209,8 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
                 if (zone === "hand") {
                     notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
                     tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+                } else {
+                    notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
                 }
             }
         }
@@ -281,6 +284,8 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
         if (fromHand) {
             notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+        } else {
+            notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
         }
         left--
     }
@@ -401,6 +406,7 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, 
     target.trashCards.push(...ids)
     target.tegamoto = kept
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
 }
 
 // 個数指定の手元破棄（BS24-012）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）
@@ -420,6 +426,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
                 target.trashCards.push(cardId)
                 recordMoved(state, [cardId])
                 log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
+                notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "tegamoto" }])
             }
         }
     }
@@ -457,6 +464,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     target.trashCards.push(...ids)
     recordMoved(state, ids)
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
 }
 
 // 自分か相手の手元から1枚を選んで破棄する（BS42-035-2）。選ぶのは常に効果の持ち主
@@ -473,6 +481,7 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
                 target.trashCards.push(cardId)
                 recordMoved(state, [cardId])
                 log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
+                notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
                 return
             }
         }
@@ -517,6 +526,7 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
     target.trashCards.push(picked.id)
     recordMoved(state, [picked.id])
     log(state, `${sourceName}：${target.name}の手元「${getCard(picked.id).name}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, picked.pid, [{ cardId: picked.id, from: "tegamoto" }])
 }
 
 const discardHandler: ActionHandler<"discard"> = (ctx, action) => {

@@ -5,6 +5,7 @@ import { pickEnemyCandidates, requestActivationConfirm, targetableNexuses, targe
 import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { markNexusBounce } from "../returnMoveOrder"
 import { bounceDenial } from "../bounceGate"
+import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
 import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
@@ -1498,6 +1499,7 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
     if (chosenCardIndex !== undefined && chosenCardIndex < defender.hand.length) {
         const discarded = defender.hand.splice(chosenCardIndex, 1)
         defender.trashCards.push(...discarded)
+        notifyCardsPutToTrashByEffect(state, found.pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
         const names = discarded.map((id) => getCard(id).name).join("、")
         log(
             state,
