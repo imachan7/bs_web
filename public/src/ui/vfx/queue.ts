@@ -216,9 +216,11 @@ export function advanceVfxQueue(): void {
         vfxQueueCompleted = true
         setChoiceDefer(false)
         updateChainTrackerUI(true)
-        notifyVfxQueueIdle()
         if (vfxChainDismissTimer !== null) window.clearTimeout(vfxChainDismissTimer)
         vfxChainDismissTimer = window.setTimeout(() => stopVfxQueue(false), 2400)
+        // 知らせるのは片付けのタイマーを張った後。知らせた先で次の列が始まるので、後から張ると再生中の次の列を途中で消し、
+        // 終わりの合図も出ずに AI 戦が止まる（2026-12-27。#2186）
+        notifyVfxQueueIdle()
         return
     }
     vfxQueueCompleted = false
@@ -227,9 +229,9 @@ export function advanceVfxQueue(): void {
     const stillDeferring = vfxQueueSteps.slice(vfxQueueIndex).some((s) => s.deferChoice === true)
     setChoiceDefer(stillDeferring)
     updateChainTrackerUI(false)
-    step.run()
-
+    // 演出が例外で落ちても次へ進むよう、先にタイマーを張る
     vfxQueueTimer = window.setTimeout(() => advanceVfxQueue(), stepHoldMs(step))
+    step.run()
 }
 
 // 演出ステップをキューに投入する。
