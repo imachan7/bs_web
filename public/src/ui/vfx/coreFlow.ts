@@ -130,7 +130,7 @@ function spawnArcOrb(
     const p75 = pt(0.75)
 
     const orb = document.createElement("div")
-    orb.className = small ? "pc-vfx-coreflow-orb is-spark" : "pc-vfx-coreflow-orb"
+    orb.className = small ? "pc-vfx-coreflow-orb is-spark" : "pc-vfx-coreflow-orb is-core"
     orb.dataset.sx = String(Math.round(sx))
     orb.dataset.sy = String(Math.round(sy))
     orb.dataset.ex = String(Math.round(ex))
@@ -147,6 +147,13 @@ function spawnArcOrb(
     orb.style.setProperty("--dy", `${dy.toFixed(1)}px`)
     orb.style.setProperty("--vfx-flow-color", colorHex)
     orb.style.setProperty("--vfx-flow-ms", `${durationMs}ms`)
+    if (!small) {
+        const img = document.createElement("img")
+        img.src = "/imgs/ui/core.png"
+        img.alt = ""
+        img.className = "pc-vfx-coreflow-core-img"
+        orb.appendChild(img)
+    }
     overlay.appendChild(orb)
     applyFreezeOrScheduleRemove(orb, delayMs, durationMs, freezeMs)
 }
@@ -176,9 +183,10 @@ function drawArcTrail(
     path.setAttribute("d", `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`)
     path.setAttribute("fill", "none")
     path.setAttribute("stroke", colorHex)
-    path.setAttribute("stroke-width", "2.5")
+    path.setAttribute("stroke-width", "3")
     path.setAttribute("stroke-linecap", "round")
     path.setAttribute("class", "pc-vfx-coreflow-trail")
+    path.style.setProperty("--vfx-flow-color", colorHex)
     path.style.setProperty("--vfx-flow-ms", `${durationMs}ms`)
     svg.appendChild(path)
     applyFreezeOrScheduleRemove(path, delayMs, durationMs, freezeMs)
@@ -237,25 +245,27 @@ export function playCoreFlow(params: CoreFlowParams): void {
     }
 
     if (params.reason === "oracle") {
-        // 《神託》：0.4秒。同時に2枚以上から置かれたら同時に飛ばす。スマホは粒を半分
-        const orbsPerOrigin = params.mode === "minimal" ? (isMobile ? 1 : 2) : isMobile ? 2 : 4
-        const bendOffsets = [1, 1.24, 0.78, 1.42]
+        // 《神託》：0.4秒。主役はコアの画像、小さい粒は2つまで（スマホは半分）。同時に2枚以上から置かれたら同時に飛ばす
+        const sparksPerOrigin = params.mode === "minimal" ? 0 : isMobile ? 1 : 2
+        const sparkBends = [1.24, 0.78]
         for (const origin of origins) {
             if (params.mode === "on") {
                 drawArcTrail(layers.svg, origin.x, origin.y, destPos.x, destPos.y, colorHex, 0, ORACLE_DURATION_MS, freezeMs)
             }
-            for (let i = 0; i < orbsPerOrigin; i++) {
+            spawnArcOrb(layers.overlay, origin.x, origin.y, destPos.x, destPos.y, 1, colorHex, 0, ORACLE_DURATION_MS, false, freezeMs)
+            for (let i = 0; i < sparksPerOrigin; i++) {
+                const delay = (i + 1) * 28
                 spawnArcOrb(
                     layers.overlay,
                     origin.x,
                     origin.y,
                     destPos.x,
                     destPos.y,
-                    bendOffsets[i] ?? 1,
+                    sparkBends[i] ?? 1.2,
                     colorHex,
-                    i * 22,
-                    ORACLE_DURATION_MS - i * 22,
-                    i > 0,
+                    delay,
+                    ORACLE_DURATION_MS - delay,
+                    true,
                     freezeMs,
                 )
             }
@@ -266,9 +276,9 @@ export function playCoreFlow(params: CoreFlowParams): void {
         return
     }
 
-    // 【界放】：0.6秒。置いたコアの数だけ0.08秒間隔で粒を飛ばす。スマホは1コアあたりの粒を半分
+    // 【界放】：0.6秒。置いたコアの数だけ0.08秒間隔でコア画像を飛ばす。小さい粒は全体で2つまで（スマホは0で総数を半分）
     const cores = Math.max(1, params.count)
-    const perCoreOrbs = params.mode === "minimal" || isMobile ? 1 : 2
+    const maxSparks = params.mode === "on" && !isMobile ? Math.min(2, cores) : 0
     const lastDelay = (cores - 1) * KAIHOU_STEP_MS
     const flightMs = Math.max(320, KAIHOU_TOTAL_MS - Math.min(lastDelay, 280))
 
@@ -278,18 +288,19 @@ export function playCoreFlow(params: CoreFlowParams): void {
         if (c === 0 && params.mode === "on") {
             drawArcTrail(layers.svg, origin.x, origin.y, destPos.x, destPos.y, colorHex, 0, KAIHOU_TOTAL_MS, freezeMs)
         }
-        for (let k = 0; k < perCoreOrbs; k++) {
+        spawnArcOrb(layers.overlay, origin.x, origin.y, destPos.x, destPos.y, 1, colorHex, baseDelay, flightMs, false, freezeMs)
+        if (c < maxSparks) {
             spawnArcOrb(
                 layers.overlay,
                 origin.x,
                 origin.y,
                 destPos.x,
                 destPos.y,
-                k === 0 ? 1 : 1.28,
+                c % 2 === 0 ? 1.28 : 0.76,
                 colorHex,
-                baseDelay + k * 24,
-                flightMs,
-                k > 0,
+                baseDelay + 28,
+                Math.max(280, flightMs - 28),
+                true,
                 freezeMs,
             )
         }

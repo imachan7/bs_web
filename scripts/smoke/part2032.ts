@@ -13,6 +13,7 @@ import type { GameState, PlayerId } from "./helpers"
 const APOLLON = "BS44-X07" // 創界神アポローン（赤・創界神ネクサス・《神託》星竜/界渡/化神＆コスト3以上）
 const HIHI = "BS44-006" // シャーマント・ヒヒ（赤・スピリット・コスト3・界渡/皇獣）
 const APOLLOWURM = "BS44-X01" // 太陽神星龍アポロヴルム（赤・スピリット・コスト7・化神/星竜・《煌臨》＆【界放：2】）
+const NOVA = "BS09-X35" // 超神星龍ジークヴルム・ノヴァ（赤・スピリット・コスト8・星竜。ontoCardId 検証用の煌臨元）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1・地竜・《神託》対象外）
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -173,7 +174,7 @@ console.log("=== 7. 《煌臨》（手札から）：kourin イベントと《�
     const s = game("kourin-hand-hit", false)
     const gw = putGrandwalker(s, "p1", APOLLON, 0)
     const attacker = putSpirit(s, "p1", VANILLA, 1)
-    const baseSp = putSpirit(s, "p1", APOLLOWURM, 2)
+    const baseSp = putSpirit(s, "p1", NOVA, 2)
     s.players.p1.hand = [APOLLOWURM]
     s.phase = "attack"
     assert(handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "アタック宣言が通る")
@@ -187,9 +188,10 @@ console.log("=== 7. 《煌臨》（手札から）：kourin イベントと《�
         kev.pid === "p1" &&
             kev.cardId === APOLLOWURM &&
             kev.cardName === "太陽神星龍アポロヴルム" &&
+            kev.ontoCardId === NOVA &&
             kev.instanceId === baseSp.instanceId &&
             kev.from === "hand",
-        `kourin イベントの内容が一致: ${JSON.stringify(kev)}`,
+        `kourin イベントの内容が一致（ontoCardId=${kev.ontoCardId}）: ${JSON.stringify(kev)}`,
     )
     const oracleEvs = s.events.filter(
         (e): e is Extract<typeof e, { type: "coreFlow" }> => e.type === "coreFlow" && e.reason === "oracle",

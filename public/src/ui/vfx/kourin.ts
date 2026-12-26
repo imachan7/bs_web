@@ -15,6 +15,7 @@ export const KOURIN_TOTAL_MS = SLIDE_MS + BURST_MS + PLATE_MS
 export interface KourinVfxParams {
     card: CardData | null
     cardName: string
+    ontoCardId?: string | undefined
     instanceId: string
     from: "hand" | "tegamoto" | "trash" | "other"
     isMine: boolean
@@ -84,19 +85,49 @@ export function playKourin(params: KourinVfxParams): void {
     const dest = targetEl ? centerInBoard(targetEl) : null
 
     // 「控えめ」設定では札だけ出す（§3）
-    if (params.mode === "on" && dest) {
+    if (params.mode === "on" && dest && targetEl) {
+        const cardW = targetEl.offsetWidth || dest.rect.width
+        const cardH = targetEl.offsetHeight || dest.rect.height
+        const rawTf = window.getComputedStyle(targetEl).transform
+        const cardTf = rawTf && rawTf !== "none" ? rawTf : ""
+
         // ① 煌臨するカードの絵が手札側から対象の上へ滑り込む（0.6秒）。
-        //    重なった瞬間（0.6秒）に DOM から消し、元のカードと二重に見えないようにする（§4）
+        //    滑り込み中は対象の位置に「重ねられる前のカード」の絵をかぶせ、重なった瞬間（0.6秒）に両方外す（§4）
         if (freezeMs === null || freezeMs < SLIDE_MS) {
+            if (params.ontoCardId) {
+                const onto = document.createElement("div")
+                onto.className = "pc-vfx-kourin-onto"
+                onto.dataset.ontoCardId = params.ontoCardId
+                onto.style.left = `${dest.x}px`
+                onto.style.top = `${dest.y}px`
+                onto.style.width = `${cardW}px`
+                onto.style.height = `${cardH}px`
+                onto.style.transform = cardTf ? `translate3d(-50%, -50%, 0) ${cardTf}` : "translate3d(-50%, -50%, 0)"
+
+                const ontoUrl = cardImageUrl(params.ontoCardId, "md")
+                if (ontoUrl) {
+                    const ontoImg = document.createElement("img")
+                    ontoImg.src = ontoUrl
+                    ontoImg.alt = ""
+                    ontoImg.className = "pc-vfx-kourin-slide-img"
+                    onto.appendChild(ontoImg)
+                }
+                layers.overlay.appendChild(onto)
+                if (freezeMs === null) {
+                    window.setTimeout(() => onto.remove(), SLIDE_MS)
+                }
+            }
+
             const origin = resolveOriginPos(params.from, params.isMine, dest)
             const slide = document.createElement("div")
             slide.className = "pc-vfx-kourin-slide"
             slide.style.left = `${dest.x}px`
             slide.style.top = `${dest.y}px`
-            slide.style.width = `${dest.rect.width}px`
-            slide.style.height = `${dest.rect.height}px`
+            slide.style.width = `${cardW}px`
+            slide.style.height = `${cardH}px`
             slide.style.setProperty("--sx-rel", `${(origin.x - dest.x).toFixed(1)}px`)
             slide.style.setProperty("--sy-rel", `${(origin.y - dest.y).toFixed(1)}px`)
+            slide.style.setProperty("--kourin-end-tf", cardTf || "rotate(0deg)")
             slide.style.setProperty("--vfx-kourin-color", colorHex)
 
             const artUrl = params.card ? cardImageUrl(params.card.cardId, "md") : null
@@ -151,6 +182,7 @@ export function playKourinVfx(view: GameView, ev: Extract<GameEvent, { type: "ko
     playKourin({
         card,
         cardName: ev.cardName,
+        ontoCardId: ev.ontoCardId,
         instanceId: ev.instanceId,
         from: ev.from,
         isMine: ev.pid === view.you,

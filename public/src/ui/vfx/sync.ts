@@ -323,6 +323,7 @@ export function previewBattleVfx(kind: string): void {
         playKourin({
             card,
             cardName: card?.name ?? "太陽神龍ライジング・アポロドラゴンX",
+            ontoCardId: spEl?.dataset.cardId,
             instanceId: spId,
             from: "hand",
             isMine: true,
@@ -886,6 +887,16 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         // 4. ゲームイベント別演出を発生順にキュー積載（マジック→破壊→破壊時効果→ドロー等の派生連鎖を順番に可視化）
         let deferredHeld = false
         const hasNonDrawEvents = newEvents.some((e) => e.type !== "draw") || queue.length > 0
+        // コアを置いただけの《神託》（召喚・煌臨からの coreFlow）は、演出「あり」では中央「効果発揮」・創界神上「効果発動」の札を出さない
+        // （配置時のデッキ破棄 fromInstanceIds === "trash" や、「控えめ」「なし」設定では今までどおり出す）
+        const suppressOracleEffectNoticeIds = new Set<string>()
+        if (mode === "on") {
+            for (const e of newEvents) {
+                if (e.type === "coreFlow" && e.reason === "oracle" && Array.isArray(e.fromInstanceIds)) {
+                    suppressOracleEffectNoticeIds.add(e.toInstanceId)
+                }
+            }
+        }
         for (let evIdx = 0; evIdx < newEvents.length; evIdx++) {
             const ev = newEvents[evIdx]!
             const isMine = ev.pid === view.you
@@ -1117,6 +1128,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     break
                 }
                 case "effect": {
+                    if (
+                        ev.heading === undefined &&
+                        ev.trigger === undefined &&
+                        ev.instanceId !== undefined &&
+                        suppressOracleEffectNoticeIds.has(ev.instanceId)
+                    ) {
+                        break
+                    }
                     const heading = ev.heading ?? ""
                     const meta = classifyEffectEvent(heading, ev.trigger)
                     // 【強襲】はコスト（ネクサス疲労）を払って解決した瞬間に下の専用検出でネクサス→スピリットのエネルギー移送を出すため、

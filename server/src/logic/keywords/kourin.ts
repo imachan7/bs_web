@@ -681,7 +681,7 @@ function stackKourin(
     log(state, `${player.name}は${getCard(oldCardId).name}に${getCard(kourinCardId).name}を《煌臨》した。`)
     const kourinFrom: "hand" | "tegamoto" | "trash" | "other" =
         mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash" ? mode.from : "other"
-    emitEvent(state, { type: "kourin", pid, cardId: kourinCardId, cardName: getCard(kourinCardId).name, instanceId: target.instanceId, from: kourinFrom })
+    emitEvent(state, { type: "kourin", pid, cardId: kourinCardId, cardName: getCard(kourinCardId).name, ontoCardId: oldCardId, instanceId: target.instanceId, from: kourinFrom })
     refreshLevelAsOverrides(state)
 
     // 3. 合体条件・合体数上限の見直し（Q1034・Q1035・Q1045）

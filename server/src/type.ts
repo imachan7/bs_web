@@ -213,7 +213,7 @@ export type GameEvent =
     | { seq: number; type: "returnToDeck"; pid: PlayerId; cardName: string; position: "top" | "bottom"; sourceName?: string; instanceId?: string } // フィールドからデッキへ戻った
     | { seq: number; type: "braveRemained"; pid: PlayerId; cardName: string; instanceId: string } // 合体していたブレイヴをスピリット状態でフィールドに残した（keepBrave）
     | { seq: number; type: "coreFlow"; pid: PlayerId; reason: "oracle" | "kaihou"; fromInstanceIds: string[] | "trash"; toInstanceId: string; count: number } // 《神託》・【界放】のコアの光の粒
-    | { seq: number; type: "kourin"; pid: PlayerId; cardId: string; cardName: string; instanceId: string; from: "hand" | "tegamoto" | "trash" | "other" } // 《煌臨》
+    | { seq: number; type: "kourin"; pid: PlayerId; cardId: string; cardName: string; ontoCardId: string; instanceId: string; from: "hand" | "tegamoto" | "trash" | "other" } // 《煌臨》
 
 // ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）
 // **エンドステップを数える封印**（BS10-108 ルナティックシール）。

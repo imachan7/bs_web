@@ -6982,6 +6982,20 @@
     will-change: transform, opacity;
     animation: pcVfxCoreFlowOrb var(--vfx-flow-ms, 400ms) cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
 }
+.pc-vfx-coreflow-orb.is-core {
+    width: 26px;
+    height: 26px;
+    z-index: 73;
+    background: radial-gradient(circle, var(--vfx-flow-color, #E8C252) 0%, transparent 72%);
+    box-shadow: none;
+    filter: drop-shadow(0 0 6px var(--vfx-flow-color, #E8C252)) drop-shadow(0 0 12px var(--vfx-flow-color, #E8C252));
+}
+.pc-vfx-coreflow-core-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
 .pc-vfx-coreflow-orb.is-spark {
     width: 9px;
     height: 9px;
@@ -6990,13 +7004,14 @@
 
 @keyframes pcVfxCoreFlowTrail {
     0% { opacity: 0; }
-    25% { opacity: 0.55; }
-    75% { opacity: 0.35; }
+    25% { opacity: 0.88; }
+    75% { opacity: 0.62; }
     100% { opacity: 0; }
 }
 .pc-vfx-coreflow-trail {
     opacity: 0;
     pointer-events: none;
+    filter: drop-shadow(0 0 4px var(--vfx-flow-color, #E8C252));
     animation: pcVfxCoreFlowTrail var(--vfx-flow-ms, 400ms) ease-out forwards;
 }
 
@@ -7035,21 +7050,29 @@
     animation: pcVfxCoreFlowTrail 380ms ease-out forwards;
 }
 
-/* 《煌臨》①：手札側から滑り込むカードの絵（0.6秒。重なった瞬間に消え、二重にならない） */
+/* 《煌臨》①：手札側から滑り込むカードの絵（0.6秒。重なるまで重ねられる前の絵をかぶせ、重なった瞬間に両方外す） */
+.pc-vfx-kourin-onto {
+    position: absolute;
+    z-index: 73;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #121714;
+    pointer-events: none;
+}
 @keyframes pcVfxKourinSlide {
     0% {
         transform: translate3d(calc(var(--sx-rel) - 50%), calc(var(--sy-rel) - 50%), 0) scale(0.88);
         opacity: 0;
     }
-    15% {
-        opacity: 0.96;
+    8% {
+        opacity: 0.98;
     }
-    92% {
-        transform: translate3d(-50%, -50%, 0) scale(1.03);
-        opacity: 0.96;
+    95% {
+        transform: translate3d(-50%, -50%, 0) var(--kourin-end-tf, rotate(0deg)) scale(1.03);
+        opacity: 0.98;
     }
     100% {
-        transform: translate3d(-50%, -50%, 0) scale(1);
+        transform: translate3d(-50%, -50%, 0) var(--kourin-end-tf, rotate(0deg)) scale(1);
         opacity: 0;
     }
 }
@@ -7079,8 +7102,8 @@
         transform: translate3d(-50%, -50%, 0) scale(0.96);
         opacity: 0;
     }
-    22% {
-        transform: translate3d(-50%, -50%, 0) scale(1.08);
+    10% {
+        transform: translate3d(-50%, -50%, 0) scale(1.1);
         opacity: 0.98;
     }
     100% {
@@ -7157,6 +7180,10 @@
     .pc-vfx-coreflow-orb {
         width: 11px;
         height: 11px;
+    }
+    .pc-vfx-coreflow-orb.is-core {
+        width: 20px;
+        height: 20px;
     }
     .pc-vfx-coreflow-orb.is-spark {
         width: 7px;
