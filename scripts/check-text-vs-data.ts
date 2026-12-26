@@ -295,6 +295,20 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "own-destroyed-cause",
+        label: "「相手によって破壊されたとき」はバトルも含む（byOpponentOnly）。「相手の効果で」は含まない（byOpponentEffectOnly）（Q17787・CONFIRMED_RULES）",
+        pattern: /(?:相手によって[^。]*|相手の効果で[^。]*)(?:消滅|破壊)(?:\/破壊)?されたとき/,
+        check: (_block, sentence, entries) => {
+            const byEffect = /相手の効果で[^。]*(?:消滅|破壊)(?:\/破壊)?されたとき/.test(sentence)
+            for (const e of entries) {
+                if (e.kind !== "fieldEvent" || e.event !== "ownSpiritDestroyed") continue
+                if (byEffect && e.byOpponentOnly === true) return { entryId: e.id, detail: "「相手の効果で」なのに byOpponentOnly（バトルでの破壊でも働く）" }
+                if (!byEffect && e.byOpponentEffectOnly === true) return { entryId: e.id, detail: "「相手によって」なのに byOpponentEffectOnly（バトルでの破壊で働かない）" }
+            }
+            return null
+        },
+    },
+    {
         name: "opponent-life-lost-cause",
         label: "「相手のライフが減ったとき」は原因を問わない（opponentLifeLost）。「アタックによって相手のライフを減らしたとき」を opponentLifeLost で書くなら byAttackOnly（Q6216・#1895）",
         pattern: /相手のライフが減ったとき|アタックによって相手のライフを減らしたとき/,
@@ -470,6 +484,72 @@ const RULES: RuleDef[] = [
                 const action = e.action as Record<string, unknown> | undefined
                 if (action && action.type === "pay" && action.costOnly !== true) {
                     return { entryId: e.id, detail: `「そうしたとき」なのに action.type が "pay"（コスト扱い）になっている` }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "draw-before-target",
+        label: "「ドローし、対象を選ぶ処理」は同時解決なので対象を先に決める（sequence で draw が対象選択より前に無いか）（#2124）",
+        pattern: /ドローし、/,
+        check: (_block, sentence, entries) => {
+            // 対象を選ばない後半（ボイドからコアを置く・このスピリットをBP+・回復して残る等）は順番を問わない
+            const after = sentence.slice(sentence.indexOf("ドローし、") + "ドローし、".length)
+            if (!/(?:破壊する|疲労させる|手札に戻す|指定する|相手のスピリットのコア|相手の合体しているブレイヴ|自分のフィールドからコア)/.test(after)) return null
+            const targetTypes = new Set(["destroy", "destroyBrave", "exhaust", "moveCards", "removeCores", "placeCores", "designate"])
+            const isTarget = (n: Record<string, unknown>): boolean =>
+                typeof n.type === "string" && targetTypes.has(n.type) && n.target !== "self"
+            for (const e of entries) {
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const acts = seq.actions as Record<string, unknown>[]
+                    const drawAt = acts.findIndex((a) => a.type === "draw")
+                    const targetAt = acts.findIndex((a) => isTarget(a))
+                    if (drawAt >= 0 && targetAt > drawAt) {
+                        return { entryId: e.id, detail: `sequence が draw → ${String(acts[targetAt]!.type)} の順（引いたカードを見て対象を選べてしまう）` }
+                    }
+                }
+            }
+            // 1文が draw のエントリと対象選択のエントリに分かれている形も、引いてから選べてしまう
+            const drawEntry = entries.findIndex((e) => collectNodes(e, (n) => n.type === "draw").length > 0)
+            const targetEntry = entries.findIndex((e) => collectNodes(e, isTarget).length > 0)
+            if (drawEntry >= 0 && targetEntry > drawEntry) {
+                return { entryId: entries[drawEntry]!.id, detail: "draw のエントリが対象選択のエントリより前にある（引いたカードを見て対象を選べてしまう）" }
+            }
+            return null
+        },
+    },
+    {
+        name: "draw-before-target-saraani",
+        label: "「ドローする。さらに、〜対象を選ぶ処理」も同時なので対象を先に決める（CONFIRMED_RULES「A。さらに、B」）",
+        pattern: /^さらに、.*(?:相手の.*(?:破壊する|疲労させる|戻す|置く)|自分のトラッシュにある.*戻す)$/,
+        check: (block, sentence, entries) => {
+            const flat = block.body.replace(/\n/g, "")
+            if (!flat.includes(`ドローする。${sentence}`)) return null
+            const isTarget = (n: Record<string, unknown>): boolean =>
+                typeof n.type === "string" && ["destroy", "destroyBrave", "exhaust", "moveCards", "removeCores", "return"].includes(n.type) && n.target !== "self"
+            for (const e of entries) {
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const acts = seq.actions as Record<string, unknown>[]
+                    const drawAt = acts.findIndex((a) => a.type === "draw")
+                    if (drawAt >= 0 && acts.findIndex((a) => a.type === "if" && collectNodes(a, isTarget).length > 0) > drawAt) {
+                        return { entryId: e.id, detail: "draw のあとの if の中で対象を選んでいる（引いたカードを見て対象を選べてしまう）" }
+                    }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "brave-destroy-scope",
+        label: "「相手のブレイヴNつを破壊」（合体と書かれていない）はスピリット状態も対象（destroyBrave でなく removeOneOfAnyType）（#2124）",
+        pattern: /相手のブレイヴ\d+つを破壊/,
+        check: (_block, sentence, entries) => {
+            // 「合体している相手のブレイヴ」は合体中だけが正しい
+            if (/合体している相手のブレイヴ/.test(sentence)) return null
+            for (const e of entries) {
+                if (collectNodes(e, (n) => n.type === "destroyBrave").length > 0) {
+                    return { entryId: e.id, detail: "「相手のブレイヴ」なのに destroyBrave（合体中のブレイヴしか選べない）" }
                 }
             }
             return null

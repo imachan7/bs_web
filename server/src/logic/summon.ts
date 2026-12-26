@@ -2,7 +2,7 @@
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
-import { cardHasFamily, cardHasTeam, cardNameContains, cardNameIs, instTeams, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardHasFamily, cardHasTeam, cardNameContains, cardNameIs, hasGlobalConstraint, instTeams, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
@@ -441,7 +441,35 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         !summonedByBurst(state, pid)
     ) {
         refreshLevelAsOverrides(state)
-        const oppFreeItems = opponentSpiritFreeSummonedHandItems(state, opponentOf(pid))
+        const oppPid = opponentOf(pid)
+        const oppFreeItems = [...opponentSpiritFreeSummonedHandItems(state, oppPid)]
+        // F44-20（BS44-060）：相手がバースト効果以外で無償召喚したとき、召喚時効果より先に相手の手札をランダム破棄する（Q7244）
+        hasGlobalConstraint(state, "opponentFreeSpiritSummonImmediateDiscard", (effect, sourcePid, source) => {
+            if (sourcePid !== oppPid || effect.constraint.type !== "opponentFreeSpiritSummonImmediateDiscard") return false
+            if (effect.phase !== undefined && state.phase !== effect.phase) return false
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === oppPid)) return false
+            const srcCard = getCard(source.cardId)
+            const discardAction: EffectAction = { type: "discard", from: "hand", side: "opponent", count: effect.constraint.count, random: true }
+            oppFreeItems.push({
+                label: `${srcCard.name}（相手の手札${effect.constraint.count}枚をランダムに破棄）`,
+                key: `${effect.id}:${source.instanceId}`,
+                run: () => {
+                    noteCoverage(effect, "globalConstraint")
+                    resolveAction(state, oppPid, source, discardAction, undefined, srcCard.colors, srcCard.type, undefined, undefined, source.cardId, undefined, undefined, source.instanceId)
+                },
+                frame: {
+                    kind: "action",
+                    selfInstanceId: source.instanceId,
+                    actorPid: oppPid,
+                    action: discardAction,
+                    sourceColors: srcCard.colors,
+                    sourceType: srcCard.type,
+                    sourceCardId: source.cardId,
+                    sourceInstanceId: source.instanceId,
+                },
+            })
+            return false
+        })
         if (oppFreeItems.length > 0) {
             const savedSoku = state.summoningBySoku
             const savedFromHand = state.summoningFromHand
@@ -563,23 +591,24 @@ export function collectSummonTriggerItems(
         !(summonToAttack && src === inst) &&
         getCard(src.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onSummon" && entryActive(state, pid, src, e, level)),
     )
+    const summoningPaid = state.summoningPaid === true
     if (hasOwnSummonTrigger || (opts?.includeGrantedInItems === true && inst.noOnSummon !== true && hasGrantedSummonTrigger(state, pid, inst))) {
         items.push({
             key: `${pid}:${inst.cardId}`,
             label: `${player.name}の${getCard(inst.cardId).name}`,
             skip: () => !isOnFieldAnyZone(player, inst.instanceId) || inst.waiting !== undefined,
-            frame: { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", triggerOnly: true, ...(byFushi ? { byFushi: true } : {}), ...(byBurst ? { byBurst: true } : {}), ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
-            run: () => fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost),
+            frame: { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", triggerOnly: true, ...(byFushi ? { byFushi: true } : {}), ...(byBurst ? { byBurst: true } : {}), ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}), ...(summoningPaid ? { paidCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+            run: () => fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost, false, undefined, summoningPaid),
         })
-    } else if (inst.noOnSummon !== true) fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost)
+    } else if (inst.noOnSummon !== true) fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost, false, undefined, summoningPaid)
     const takeover = opts?.takeover
     if (takeover !== undefined) {
         items.push({
             key: `${pid}:${inst.cardId}:takeover`,
             label: `${player.name}の${getCard(inst.cardId).name}（無効にして発揮する『召喚時』）`,
             skip: () => !isOnFieldAnyZone(player, inst.instanceId) || inst.waiting !== undefined,
-            frame: { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", triggerOnly: true, takeover, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) } },
-            run: () => fireSummonTrigger(state, pid, inst, false, undefined, false, paidWithSoulCore, paidOriginalCost, false, takeover),
+            frame: { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", triggerOnly: true, takeover, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}), ...(summoningPaid ? { paidCost: true as const } : {}) } },
+            run: () => fireSummonTrigger(state, pid, inst, false, undefined, false, paidWithSoulCore, paidOriginalCost, false, takeover, summoningPaid),
         })
     }
     const checks: EventBurstCheck[] = []
@@ -591,7 +620,6 @@ export function collectSummonTriggerItems(
     // 召喚フラグはこの召喚ぶんを読み取ってすぐ消す（召喚時効果の中で起きた無償召喚へ親の summoningPaid 等が漏れるのを防ぐ。BS38-RVX05-2）
     const summoningBySoku = state.summoningBySoku === true
     const summoningFromHand = state.summoningFromHand === true
-    const summoningPaid = state.summoningPaid === true
     delete state.summoningBySoku
     delete state.summoningFromHand
     delete state.summoningPaid

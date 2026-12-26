@@ -603,7 +603,7 @@ function isLegacyPlaceCoresShared(action: PlaceCoresActionShared): boolean {
             action.from === "self" ||
             action.from === "field" ||
             action.from === "destroyed" ||
-            (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined))) &&
+            (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined || action.to === "spirit"))) &&
         action.to !== "self" &&
         action.count !== "any"
     )
@@ -1383,6 +1383,9 @@ export function canPayResolveShared(
                     const candidates = placeCoresPoolCandidatesShared(board, owner, self, action)
                     if (candidates === SELF_REQUIRED || candidates.length < (action.target === "all" ? 1 : (action.targets ?? 1))) return false
                 }
+            }
+            if (action.from === "life" && downToNeed === undefined) {
+                if (need > 0 && (board.players[owner].life < need || !canPayLifeShared(board, owner, need, self))) return false
             }
             if (action.from === "reserve" || action.from === "trash" || action.from === "self" || action.from === "field") {
                 if (need > 0 && typeof action.count === "number" && availableFromSourceShared(board, owner, action.from, self, srcType, undefined, canMoveSoulFromZoneShared(action)) < action.count) {

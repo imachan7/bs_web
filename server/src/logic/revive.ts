@@ -57,7 +57,7 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToSelf, runReviveThen } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToLife, payVoidOneToSelf, runReviveThen } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -1274,6 +1274,9 @@ function tryReviveOnDestroy(
             }
             return payVoidOneToSelf(state, ownerPid, inst, source, chosen?.soulFromLife)
         }
+        if (effect.cost?.voidOneToLife) {
+            return payVoidOneToLife(state, ownerPid, inst, source)
+        }
         if (effect.cost?.revealHandCard) {
             const pick = effect.cost.revealHandCard
             const indices = player.hand.flatMap((id, i) =>
@@ -1470,6 +1473,7 @@ function tryReviveOnDestroy(
         }
         if (cost.exhaustOwnNexusOne) return !canExhaustNexus(state, ownerPid) || player.field.nexuses.every((n) => n.isRested) ? "疲労させられる自分のネクサスがない" : null
         if (cost.voidOneToSelf) return canPayVoidOneToSelf(state, ownerPid, inst, source)
+        if (cost.voidOneToLife) return canPayVoidOneToLife(state, ownerPid, inst, source)
         if (cost.revealHandCard) {
             const pick = cost.revealHandCard
             const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid, undefined, "hand"))

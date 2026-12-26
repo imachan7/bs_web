@@ -5,6 +5,7 @@ import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shar
 import { takeFromTrash } from "../zones/trash"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { handGainDenial } from "../handGate"
+import { opponentHandLimitFor } from "../../../../shared/rules/handGate"
 import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
@@ -13,7 +14,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
@@ -453,16 +454,26 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             s.instanceId !== excludedId && effectiveBp(state, owner, s) <= limitBp && canBeTargeted(state, s) && matchesTarget(state, owner, s, filter, self?.instanceId) && bounceDenial(state, owner, s, "hand") === null
         // バウンス耐性（against:"bounce"。BS06恐竜姫ジュラ）は、候補列挙へ op:"bounce" を渡すことで効く
         const matchesFilter = (s: CardInstance) => s.instanceId !== excludedId && matchesTarget(state, opp, s, filter, self?.instanceId)
+        const targetPid = own ? owner : opp
+        const handLimit = action.anySide ? null : opponentHandLimitFor(state, targetPid)
+        const handRoom = handLimit !== null ? Math.max(0, handLimit.max - state.players[targetPid].hand.length) : Infinity
+        const handCardsOf = (s: CardInstance): number => 1 + bravesOf(state.players[targetPid], s).length + (s.kourinOrigins?.length ?? 0)
         const rawPool = own
             ? targetableSpirits(state, owner, ownMatchesBp)
             : action.anySide
               ? pickAnySideCandidates(state, owner, matchesBp, srcColors, srcType, "bounce")
               : pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "bounce", filter)
+        const roomFiltered = handLimit !== null ? rawPool.filter((s) => handCardsOf(s) <= handRoom) : rawPool
         const pool = (() => {
-            if (!action.lowestCost || rawPool.length === 0) return rawPool
-            const low = Math.min(...rawPool.map((x) => instBaseCost(x)))
-            return rawPool.filter((x) => instBaseCost(x) === low)
+            if (!action.lowestCost || roomFiltered.length === 0) return roomFiltered
+            const low = Math.min(...roomFiltered.map((x) => instBaseCost(x)))
+            return roomFiltered.filter((x) => instBaseCost(x) === low)
         })()
+        const effectiveCount = handLimit !== null ? Math.min(resolvedCount, handRoom) : resolvedCount
+        if (handLimit !== null && (effectiveCount <= 0 || pool.length === 0)) {
+            log(state, `${sourceName}の手札戻し：手札枚数上限を超えるため戻せる対象がいなかった。`)
+            return
+        }
         // interactive の選択後に再入するときは excludeTarget を落とす（選んだ対象を除外と誤読しないため。destroy・exhaust と同じ）
         const { countPerOpponentNexus: _cpn, excludeTarget: _excludeTarget, ...actionForChoice } = action
         if (action.ask === true && state.interactiveTargets && pool.length > 0 && action.chosenIds === undefined && action.picked === undefined && action.choosing !== true) {
@@ -484,9 +495,9 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         }
         let ids: string[] | null
         if (state.interactiveTargets) {
-            ids = pickTargets(ctx, { ...actionForChoice, count: resolvedCount }, {
+            ids = pickTargets(ctx, { ...actionForChoice, count: effectiveCount }, {
                 candidates: pool.map((sp) => sp.instanceId),
-                count: resolvedCount,
+                count: effectiveCount,
                 // BSC24-030-2：戻すかどうかも相手が選ぶ（upTo で0体＝戻さない）
                 upTo: action.upTo === true || action.optionalByTarget === true,
                 prompt: action.chooserIsTarget
@@ -499,8 +510,9 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         } else {
             // 自動は実効BP最大から
             ids = []
-            for (let i = 0; i < resolvedCount; i++) {
-                const fresh = (s: CardInstance) => !ids!.includes(s.instanceId)
+            let usedRoom = 0
+            for (let i = 0; i < effectiveCount; i++) {
+                const fresh = (s: CardInstance) => !ids!.includes(s.instanceId) && (handLimit === null || usedRoom + handCardsOf(s) <= handRoom)
                 const target = action.chooserIsTarget
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, opp, s) < effectiveBp(state, opp, b) ? s : b), null) // 戻す側が選ぶので非対話は実効BP最小
                     : own || action.lowestCost
@@ -510,6 +522,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
                       : pickEnemyByBp(state, opp, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce", filter)
                 if (!target) break
                 ids.push(target.instanceId)
+                if (handLimit !== null) usedRoom += handCardsOf(target)
             }
         }
         const passed = gatePickedTargets(
@@ -1192,13 +1205,24 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             const maxCores = Math.max(...pool.map((s) => s.cores))
             pool = pool.filter((s) => s.cores === maxCores)
         }
-        // leaveCount（BS25-X06）：countは「残す体数」。候補のうち count 体を残し、残りすべてを
-        // 選んだ順でデッキの下へ戻す（戻す側が残す体の補集合を選ぶ形。結果の分け方は同じ）
+        // leaveCount（BS25-X06・BS44-048 Q7229）：countは「残す体数」。
+        // 相手の場の耐性持ちも含めた対象総数から残す体数を引いたぶん、耐性のない候補（pool）から戻せるだけ戻す
         const leave = action.to === "deckBottom" && action.leaveCount === true
         // count:"any"（F15。pay のコスト「好きなだけデッキの下に戻すことで」BSC16-039-1）：
         // 1体以上・anyMax（pay が後半を解決しきれる数として渡す上限）まで。非対話は上限まで
         const anyCount = action.to === "deckBottom" && action.count === "any"
-        const count = leave ? Math.max(0, pool.length - (typeof action.count === "number" ? action.count : 1))
+        const leaveTotal = leave
+            ? own
+                ? pool.length
+                : fieldCandidates(state.players[opp], basePoolFilter).filter(
+                      (s) =>
+                          s.instanceId !== excludedId &&
+                          action.excludeIds?.includes(s.instanceId) !== true &&
+                          matchesTarget(state, opp, s, basePoolFilter, self?.instanceId),
+                  ).length
+            : 0
+        const count = leave
+            ? Math.min(pool.length, Math.max(0, leaveTotal - (typeof action.count === "number" ? action.count : 1)))
             : anyCount ? Math.min((action.to === "deckBottom" ? action.anyMax : undefined) ?? pool.length, pool.length)
             : (typeof action.count === "number" ? action.count : 1)
         if (leave && count === 0) {

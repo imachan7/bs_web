@@ -2073,10 +2073,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "removeCores",
               "from": [
                 "spirit"
@@ -2089,6 +2085,10 @@
                 }
               },
               "target": "spread"
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         }
@@ -4152,7 +4152,7 @@
           3
         ],
         "phase": "attack",
-        "byOpponentEffectOnly": true,
+        "byOpponentOnly": true,
         "action": {
           "type": "placeCores",
           "from": "trash",

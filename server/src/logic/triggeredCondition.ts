@@ -28,6 +28,7 @@ import {
     ownTeamAtLeast,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { isYamiOugiKeyword, yamiOugiConditionIgnored } from "../../../shared/rules/bp"
 import { ownCardsOnlyColor } from "../../../shared/rules/symbols"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { countSymbols, countTrashColorSymbols, ownFieldOnlySymbolColor, ownTrashOnlySymbolColor } from "../../../shared/rules/symbols"
@@ -42,6 +43,8 @@ export interface TriggeredConditionCtx {
     byOpponent: boolean | undefined // 相手によって破壊／消滅したか
     blockedByDirectedTarget: boolean | undefined // 指定アタックの指定先によるブロックか
     paidOriginalCost: boolean | undefined // 軽減・無償・コスト変更なしで本来のコストを支払って召喚したか（BS37-XX01）
+    paidCost?: boolean | undefined // コストを支払って召喚したか（軽減0支払い・1コスト支払い召喚も含む。無償召喚は除く。BS44-048）
+    keyword?: string | undefined // 効果エントリの keyword（【闇奥義】条件無視が他の効果に波及しないよう判定に使う）
 }
 
 // 発生源（または self）の召喚元が一致するか（triggered.condition と IfCond の双方で共用）
@@ -245,7 +248,9 @@ export function triggeredConditionMet(
         const { ownFieldOnlyColor: color, spiritsOnly} = cond
         return ownFieldOnlyColor(state, owner, color, spiritsOnly === true)
     } else if ("ownCardsOnlyColor" in cond) {
-        // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上
+        // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上。
+        // BS44-053 Lv3（ignoreYamiOugiCondition）が場にあれば自分のスピリットの【闇奥義】の条件だけを無視する（Q7232・Q7233）
+        if (selfInstance !== null && getCard(selfInstance.cardId).type === "spirit" && isYamiOugiKeyword(ctx.keyword) && yamiOugiConditionIgnored(state, owner)) return true
         return ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
     } else if ("ownFieldOnlySymbolColor" in cond) {
         // 【輝石奥義・天】（F10）：シンボルが指定色だけ＋その色が count 個以上（Q6468・Q6469）
@@ -288,6 +293,8 @@ export function triggeredConditionMet(
         return isCombinedWithSymbollessBrave(state, owner, selfInstance)
     } else if ("paidOriginalCost" in cond) {
         return ctx.paidOriginalCost === true
+    } else if ("paidCost" in cond) {
+        return ctx.paidCost === true
     } else if ("dateRange" in cond) {
         return inDateRange(state.matchDate, cond.dateRange)
     } else if ("selfSummonedFrom" in cond) {

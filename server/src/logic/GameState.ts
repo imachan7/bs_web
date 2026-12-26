@@ -61,6 +61,7 @@ import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "..
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
 import { handGainDenial } from "./handGate"
+import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
@@ -952,6 +953,11 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         }
     }
     const player = state.players[pid]
+    // F44-11（BS44-030 Lv2-3）：手札枚数上限を超えない枚数までに丸める（4枚で2枚ドローなら1枚だけ引く）
+    const handLimit = opponentHandLimitFor(state, pid)
+    if (handLimit !== null) {
+        count = Math.min(count, Math.max(0, handLimit.max - player.hand.length))
+    }
     if (nth !== undefined && player.deck.length < nth) {
         log(state, `${player.name}はデッキが${nth}枚に満たないため、${nth}枚目を引けなかった。`)
         return

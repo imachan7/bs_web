@@ -11,6 +11,7 @@
 //
 // 単体実行: npm run validate:cards
 // CI では smoke（part61）経由で自動実行される
+import { findAccelCostMismatches } from "./check-accel-cost"
 import { checkKourinText } from "./check-kourin-text"
 import { checkEffectPayText } from "./check-effect-pay-text"
 import { isValidEffectPay } from "../shared/rules/effectPay"
@@ -22,7 +23,7 @@ import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
 import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
-import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
+import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
 import {
@@ -2423,6 +2424,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {
                 const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown; by?: unknown }[] }
+                // 受けられない duration・target と content の組み合わせは無言で不発になる（#2125）
+                const comboError = timedEffectComboError(a as never)
+                if (comboError) add(id, comboError)
                 // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
                 if (te.target === "braveHost" && (te.content ?? []).some((x) => x.type !== "unblockable")) {
                     add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
@@ -2680,6 +2684,7 @@ function main(): void {
 
     issues.push(...findUndeclaredEffectKeys(cards))
     issues.push(...findStrayDeclared(cards))
+    issues.push(...findAccelCostMismatches(cards))
     issues.push(...findBadSimultaneous(cards))
     issues.push(...findStagingReductionMismatches(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })

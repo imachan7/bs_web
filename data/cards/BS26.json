@@ -2771,10 +2771,6 @@
      "type": "sequence",
      "actions": [
       {
-       "type": "draw",
-       "count": 1
-      },
-      {
        "type": "placeCores",
        "from": [
         "field"
@@ -2782,6 +2778,10 @@
        "to": "life",
        "count": 1,
        "excludeUltimate": true
+      },
+      {
+       "type": "draw",
+       "count": 1
       }
      ]
     }

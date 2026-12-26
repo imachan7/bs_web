@@ -184,7 +184,10 @@ export function combinedBraveColorsOk(
 
 // カードが指定チームを持つか（kind:"allTeams"＝「すべてのチームを持つ」は全チームに当たる。カード単体で見る場所用）
 export function cardHasTeam(cardData: CardData, team: string): boolean {
-    return (cardData.team ?? []).includes(team) || cardData.effects.some((e) => e.kind === "allTeams")
+    if ((cardData.team ?? []).includes(team)) return true
+    const allTeams = cardData.effects.find((e) => e.kind === "allTeams")
+    if (allTeams) noteCoverage(allTeams, "allTeams")
+    return allTeams !== undefined
 }
 
 // カードに効果の記述を持たない（バニラ）か

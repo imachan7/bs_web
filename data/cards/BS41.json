@@ -179,15 +179,15 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "destroy",
               "count": 1,
               "filter": {
                 "maxBp": 3000
               }
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         }
@@ -9132,6 +9132,7 @@
         "id": "BS41-CP04-e1",
         "kind": "selfCostAs",
         "levels": null,
+        "onField": true,
         "counter": "ownLife"
       },
       {

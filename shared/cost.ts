@@ -318,7 +318,7 @@ export function hasMagicRestriction(
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source)) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
                 if (
                     effect.requireOwnFamily !== undefined &&
                     !board.players[ownerPid].field.spirits.some((s) =>
@@ -404,7 +404,7 @@ export function hasMagicBanAll(board: Board, usingPid: PlayerId, useKind: "magic
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source)) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
                 noteCoverage(effect, "magicRestriction")
                 return true
             }
@@ -434,7 +434,7 @@ export function hasMagicCostLock(board: Board, cardData: CardData, handUser?: Pl
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source)) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
                 if (effect.maxCost === undefined) continue
                 const maxCost = typeof effect.maxCost === "number" ? effect.maxCost : countAuraCounter(board, ownerPid, effect.maxCost, source, card(source.cardId).type)
                 if (cardData.cost > maxCost) continue
@@ -473,7 +473,7 @@ export function hasMagicColorBan(board: Board, cardData: CardData, handUser?: Pl
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source)) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
                 if (effect.colorExclude !== undefined) {
                     if (cardHasColor(cardData, effect.colorExclude)) continue
                 } else if (effect.colors !== undefined) {
@@ -1782,6 +1782,11 @@ export function cantSummonByCostDenial(
         if (r.type !== "cantSummonByCostForPid") continue
         if (r.from === "hand" && from !== "hand") continue
         if (!r.cardTypes.includes(cardData.type)) continue
+        if (r.costs !== undefined) {
+            const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
+            if (r.costs.includes(cost)) return `効果により、コスト${r.costs.join("/")}のカードは召喚できません`
+            continue
+        }
         if (r.maxCost === undefined) return "効果により、このカードは召喚できません"
         const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
         if (cost <= r.maxCost) return `効果により、コスト${r.maxCost}以下のカードは召喚できません`

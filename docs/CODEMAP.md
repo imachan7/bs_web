@@ -270,6 +270,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `attackStepSkippedFor`（fn）：F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
 - `attackStepUnavailable`（fn）：pid がいまのターンのアタックステップを行えないか（「お互い、アタックステップは行えず」と、上の「次のターンのアタックステップを行えない」）
+- `attackStepEndBlockedByEffect`（fn）：S4：actorPid の効果によるアタックステップ終了が止められているか（継続の globalConstraint と期間つき playerRule の両方を1か所で判定。Q75…
 
 ## shared/rules/bounceGate.ts
 
@@ -281,7 +282,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `countSpiritsWeighted`（fn）：オーラのカウンタを、発生源の持ち主（sourcePid）基準で数える。
 - `countAuraCounter`（fn）
-- `checkAuraCondition`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
+- `isYamiOugiKeyword`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
+- `yamiOugiConditionIgnored`（fn）
+- `checkAuraCondition`（fn）
 - `auraAppliesTo`（fn）：オーラ1件が対象インスタンス（targetOwnerPid が持ち主）に効くか判定する
 - `auraAmount`（fn）：オーラ1件の増加量（発生源の持ち主 sourcePid 基準でカウンタ・条件を評価する）。
 - `isBpBuffSuppressed`（fn）：「BPを+する」効果が、effectOwnerPid（効果を出す側）にとって発揮されない状態か
@@ -566,6 +569,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handGate.ts
 
+- `opponentHandLimitFor`（fn）：F44-11（BS44-030 Lv2-3）：pid の手札枚数上限（相手側の opponentHandLimit の最小値）。手札増加禁止と超過破棄の両方がここを読む
 - `handGainDenial`（fn）
 - `ownHandDiscardModFor`（fn）
 
@@ -1697,6 +1701,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/timedEffect.ts
 
 - `isAllowedRuleCounter`（fn）
+- `timedEffectComboError`（fn）：ハンドラの振り分け（placeTimedEffect と各 place* の入口）が受けられない duration・target・all・side と
 
 ## server/src/logic/actions/types.ts
 
@@ -2902,6 +2907,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payDiscardUnderOne`（fn）
 - `canPayVoidOneToSelf`（fn）：cost.voidOneToSelf の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
 - `payVoidOneToSelf`（fn）
+- `canPayVoidOneToLife`（fn）：cost.voidOneToLife の支払い可否と支払い本体（BS44-052-2）
+- `payVoidOneToLife`（fn）
 - `canPayHandDiscardMany`（fn）：cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い
 - `applyHandDiscardMany`（fn）：cost.handDiscardMany の実行。対話で選択が要るときは remaining と nextPicked を返し、呼び出し元が suspend する
 - `runReviveThen`（fn）：reviveOnDestroy の then 解決。thenOnlyIfSourceOnField が true のときは発生源がまだフィールドに残っている場合のみ実行する（BSC…

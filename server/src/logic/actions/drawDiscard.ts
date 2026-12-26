@@ -1179,8 +1179,15 @@ const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> =
     askOpponentOrFinish(ownerIdx)
 }
 
+const addDrawStepCountHandler: ActionHandler<"addDrawStepCount"> = (ctx, action) => {
+    const { state, sourceName } = ctx
+    state.drawStepExtraCount = (state.drawStepExtraCount ?? 0) + action.amount
+    log(state, `${sourceName}：このドローステップのドロー枚数を+${action.amount}枚する。`)
+}
+
 const handlers = {
     draw: drawHandler,
+    addDrawStepCount: addDrawStepCountHandler,
     discard: discardHandler,
     simultaneousHandDiscard: simultaneousHandDiscardHandler,
     randomOpponentHandMagicDiscard: randomOpponentHandMagicDiscardHandler,

@@ -1,6 +1,6 @@
 // 手札に入る／手札を破棄する枚数の共有判定（#1529 PR2）。
 import { nexusInstances } from "./grandwalker"
-import type { CardType, Color, PlayerId } from "../../server/src/type"
+import type { CardInstance, CardType, Color, EffectDef, PlayerId } from "../../server/src/type"
 import type { HandGainFrom } from "../../server/src/types/globalConstraint"
 import type { Board, EffectSourceContext } from "../board"
 import { handSizeOf } from "./symbols"
@@ -13,12 +13,36 @@ import { effectSourceTypeMatches } from "./resistance"
 
 export type { HandGainFrom }
 
+// F44-11（BS44-030 Lv2-3）：pid の手札枚数上限（相手側の opponentHandLimit の最小値）。手札増加禁止と超過破棄の両方がここを読む
+export function opponentHandLimitFor(
+    board: Board,
+    pid: PlayerId,
+): { max: number; sourcePid: PlayerId; source: CardInstance; effect: Extract<EffectDef, { kind: "globalConstraint" }> } | null {
+    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+    let best: { max: number; sourcePid: PlayerId; source: CardInstance; effect: Extract<EffectDef, { kind: "globalConstraint" }> } | null = null
+    hasGlobalConstraint(board, "opponentHandLimit", (effect, sourcePid, source) => {
+        if (sourcePid !== oppPid || effect.constraint.type !== "opponentHandLimit") return false
+        if (effect.phase !== undefined && board.phase !== effect.phase) return false
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === oppPid)) return false
+        if (best === null || effect.constraint.max < best.max) {
+            best = { max: effect.constraint.max, sourcePid: oppPid, source, effect }
+        }
+        return false
+    })
+    return best
+}
+
 export function handGainDenial(
     board: Board,
     q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcColors?: Color[] | undefined },
     effectSource?: EffectSourceContext,
 ): string | null {
     const oppPid: PlayerId = q.pid === "p1" ? "p2" : "p1"
+    const handLimit = opponentHandLimitFor(board, q.pid)
+    if (handLimit !== null && handSizeOf(board.players[q.pid]) >= handLimit.max) {
+        noteCoverage(handLimit.effect, "globalConstraint")
+        return `手札を${handLimit.max + 1}枚以上にできない`
+    }
     if (hasGlobalConstraint(board, "noHandGainWhileHandAtLeast", (effect, sourcePid) => {
         const c = effect.constraint
         if (c.type !== "noHandGainWhileHandAtLeast") return false

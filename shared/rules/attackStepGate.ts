@@ -1,7 +1,7 @@
 // アタックステップを行えるかの共有判定（画面のボタン・サーバーのステップの進行・AI が同じものを読む）
 import type { PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
-import { timedPlayerRules } from "./constraints"
+import { hasGlobalConstraint, timedPlayerRules } from "./constraints"
 import { isEndStepLocked } from "./endStepLock"
 
 // F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
@@ -14,4 +14,20 @@ export function attackStepSkippedFor(board: Board, pid: PlayerId): boolean {
 // pid がいまのターンのアタックステップを行えないか（「お互い、アタックステップは行えず」と、上の「次のターンのアタックステップを行えない」）
 export function attackStepUnavailable(board: Board, pid: PlayerId): boolean {
     return isEndStepLocked(board, "attackStep") || attackStepSkippedFor(board, pid)
+}
+
+// S4：actorPid の効果によるアタックステップ終了が止められているか（継続の globalConstraint と期間つき playerRule の両方を1か所で判定。Q7506）
+export function attackStepEndBlockedByEffect(board: Board, actorPid: PlayerId): boolean {
+    if (board.battle?.attackStepEndPreventedFor?.includes(actorPid)) return true
+    const opp: PlayerId = actorPid === "p1" ? "p2" : "p1"
+    if (timedPlayerRules(board, opp).some((r) => r.type === "attackStepEndPrevented" && r.byEffectOf === "opponent" && r.attackerFilter === undefined)) {
+        return true
+    }
+    return hasGlobalConstraint(board, "cantEndAttackStepByEffect", (effect, p) => {
+        if (effect.constraint.type !== "cantEndAttackStepByEffect") return false
+        if (effect.phase !== undefined && board.phase !== effect.phase) return false
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) return false
+        if (effect.constraint.side === "opponent" && p === actorPid) return false
+        return true
+    })
 }

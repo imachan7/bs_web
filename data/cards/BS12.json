@@ -2669,26 +2669,21 @@
         ],
         "optional": false,
         "action": {
-          "type": "draw",
-          "count": 1
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "count": 1,
+              "dest": "hand",
+              "pick": {}
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
         }
-      },
-      {
-       "id": "BS12-039-e2",
-       "kind": "triggered",
-       "trigger": "onSummon",
-       "levels": [
-        1,
-        2
-       ],
-       "optional": false,
-       "action": {
-        "type": "moveCards",
-        "from": "trash",
-        "count": 1,
-        "dest": "hand",
-        "pick": {}
-       }
       },
       {
         "id": "BS12-039-e3",
@@ -3444,22 +3439,18 @@
         ],
         "optional": false,
         "action": {
-          "type": "draw",
-          "count": 1
-        }
-      },
-      {
-        "id": "BS12-050-e2",
-        "kind": "triggered",
-        "trigger": "onSummon",
-        "levels": [
-          1
-        ],
-        "optional": false,
-        "action": {
-         "type": "destroy",
-         "nexus": "only",
-         "count": 1
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
         }
       },
       {
