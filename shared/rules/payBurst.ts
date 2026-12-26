@@ -10,6 +10,7 @@ export function canActivateBurstIgnoringConditionShared(
     board: Board,
     owner: PlayerId,
     action: Extract<EffectAction, { type: "activateBurstIgnoringCondition" }>,
+    burstBlocked?: (burstCardId: string) => boolean,
 ): boolean {
     const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
     const hand = board.players[owner].hand ?? []
@@ -25,7 +26,7 @@ export function canActivateBurstIgnoringConditionShared(
             : burstId !== null &&
               (() => {
                   const burstEffect = card(burstId).effects.find((e) => e.kind === "burst")
-                  return burstEffect !== undefined && matchesPick(burstId, rest) && !burstActivationForbidden(board, owner, burstEffect.event, burstId)
+                  return burstEffect !== undefined && matchesPick(burstId, rest) && !(burstBlocked ? burstBlocked(burstId) : burstActivationForbidden(board, owner, burstEffect.event, burstId))
               })()
     return action.from === "handOrSet" ? handOk || setOk : setOk
 }
