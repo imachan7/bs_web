@@ -3174,6 +3174,7 @@
   "セットしない": "Don't set",
   "{0}：相手のスピリット1体を手札に戻して{1}から{2}召喚しますか？": "{0}: Return 1 opposing Spirit to the Hand to summon from {1} {2}?",
   "2コスト支払ってセットする": "Pay 2 cost and set it",
+  "2コスト支払ってセットする": "Pay 2 cost and set it",
   "{0}：{1}の手札「{2}」は効果を受けないため手札に残った。": "{0}: {2} in {1}'s Hand is not affected by effects, so it stayed in the Hand.",
   "{0}：{1}の手札「{2}」を{3}の手元に置いた。": "{0}: Placed {2} from {1}'s Hand in {3}'s Removed Zone.",
   "効果でライフに[ソウルコア]以外のコアを置けない": "cores other than the [Soul Core] can't be placed in Life by effects",

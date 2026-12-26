@@ -290,7 +290,8 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     const fieldCores = costSpendableField(state, pid)
     if (action.dest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
-        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true, false, sourceKeep)
+        const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
+        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep)
         if (!isEffectPayPaid(action.pay) || action.pay === "fieldCoresOnly") return false
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
@@ -305,7 +306,7 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
             effectSummon: true,
             millDeckCount: maxMill,
         })
-        const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid)
+        const totalNeed = minCores + cost + summonVoidToll(state, card, pid)
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
         }
@@ -441,6 +442,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
+            ...(action.lv1CostZeroThisTurn ? { lv1CostZeroThisTurn: true as const } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
