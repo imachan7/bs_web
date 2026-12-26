@@ -27,6 +27,8 @@ export interface GameState {
     endAttackStepActorPid?: PlayerId // S4：endAttackStepAfterBattle を立てたプレイヤー。forceEndTurnIfFlagged で attackStepEndBlockedByEffect を判定するために持つ（Q7506）
     consecutiveAttackPending?: { pid: PlayerId; instanceId: string } // バトル終了後に続けてアタックする予約。settleAfterResolution が forceEndTurnIfFlagged の直後に読む（Q20593・Q20596）
     extraStepAfterAttackUsed?: true // BS15-X04 Lv2 をこのターンに使った（ターン終了でリセット）
+    extraDrawStepDoneThisTurn?: true // F47-8（BS47-038）：このターンに追加ドローステップを行った（1回限り・再発しない。ターン終了でリセット）
+    attackStepSeq?: number // F47-14（BS47-081）：アタックステップ開始ごとにインクリメントする通し番号（追加アタックステップを区別）
     extraMainStep?: true // BS15-X04 Lv2 で行っている追加のメインステップ中。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     secondMainStep?: true // 第2メインステップ中（アタックステップの後にもう一度行うメインステップ。先攻1ターン目を除く全ターンに存在。2026-10-06）。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     skipMainStepNow?: true // リフレッシュステップで skipMainStep を使い切った＝このターンのメインステップ区間を飛ばす（区間が消費する）
@@ -137,7 +139,7 @@ export interface GameState {
     // （perDestroyed指定の効果は対象外。公式Q&A Q22359。docs/design/TIMING_CHART.md）。
     // 中断・入れ子の破壊に備え、destroyTargetsBatch/resumeDestroyBatch が退避・復元する
     // pickMany：`${発生源instanceId}:${effectId}` → グループの先頭で持ち主が選んだ「戻す体」（空配列＝戻さない）
-    destroyGroup?: { id: string; memberIds: string[]; used: string[]; familiesByPid: Partial<Record<PlayerId, string[]>>; pickMany?: Record<string, string[]>; deferred?: { pid: PlayerId; instanceId: string }[]; recordScope?: string }
+    destroyGroup?: { id: string; memberIds: string[]; used: string[]; familiesByPid: Partial<Record<PlayerId, string[]>>; pickMany?: Record<string, string[]>; deferred?: { pid: PlayerId; instanceId: string }[]; recordScope?: string; partialVoidBatchUsed?: number }
     // 発動を宣言して、まだ適用していないバースト（keywords/burst.ts の applyDeclaredBursts が、以降に解決する効果が無くなってから適用する）
     declaredBursts?: DeclaredBurst[]
     // 破壊後バースト（kind:"burst".event:"ownSpiritDestroyed"）が発火を待つ列。

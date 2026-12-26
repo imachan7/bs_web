@@ -1,6 +1,7 @@
 // サーバー／クライアント共有のコスト計算層。
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
+import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
 import { instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
@@ -1812,20 +1813,25 @@ export function cantSummonByCostDenial(
     board: Board,
     pid: PlayerId,
     cardData: CardData,
-    from: "hand" | "trash" | "deck" | "other" = "hand",
+    from: "hand" | "trash" | "deck" | "burst" | "other" = "hand",
     chosenCost?: number,
 ): string | null {
     for (const r of timedPlayerRules(board, pid, from === "hand")) {
         if (r.type !== "cantSummonByCostForPid") continue
         if (r.from === "hand" && from !== "hand") continue
+        // F47-2（BS47-X01・Q7636）：バースト効果でそのカード自身を召喚する場合の例外
+        if (r.exceptBurstSelf === true && from === "burst") continue
+        // Q7638：手札/トラッシュにあるカード自身が「相手の効果を受けない」耐性を持つときは、相手によるコスト指定召喚制限を受けない
+        if ((from === "hand" || from === "trash") && cardSelfImmuneInZone(board, pid, cardData.cardId, from, pid === "p1" ? "p2" : "p1")) continue
         if (!r.cardTypes.includes(cardData.type)) continue
+        const costZone = from === "burst" ? "other" : from
         if (r.costs !== undefined) {
-            const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
+            const cost = chosenCost ?? currentSummonCost(board, pid, cardData, costZone)
             if (r.costs.includes(cost)) return `効果により、コスト${r.costs.join("/")}のカードは召喚できません`
             continue
         }
         if (r.maxCost === undefined) return "効果により、このカードは召喚できません"
-        const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
+        const cost = chosenCost ?? currentSummonCost(board, pid, cardData, costZone)
         if (cost <= r.maxCost) return `効果により、コスト${r.maxCost}以下のカードは召喚できません`
     }
     return null

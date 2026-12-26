@@ -34,6 +34,8 @@ function sectionTitle(card: CardData, effectDefId: string | undefined): string {
     const hits = entry ? matchEffectSections(card, entry) : []
     if (hits.length !== 1) return ""
     const heading = hits[0]!.heading
+    const kourin = heading.match(/《(神?煌臨)：/)?.[1]
+    if (kourin !== undefined) return `《${kourin}》`
     return heading.match(/『[^』]+』/)?.[0] ?? heading.match(/【([^】：:]+)/)?.[1] ?? ""
 }
 

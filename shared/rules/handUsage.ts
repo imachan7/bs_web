@@ -59,6 +59,7 @@ import {
     payAssistCandidates,
     timedFlashLocked,
     timedMagicLocked,
+    trashCardEffectsDisabled,
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
@@ -574,7 +575,7 @@ export function handUsageOptions(
     // 6. 《煌臨》（kind:"kourin"）
     const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
-        : m.effects.find((e) => e.kind === "kourin")
+        : m.effects.find((e) => e.kind === "kourin" && e.from.includes("hand"))
     if (kourinEff && kourinEff.kind === "kourin") {
         const checked = kourinCheck(board, pid, handIndex)
         const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
@@ -631,10 +632,10 @@ export function tegamotoUsageOptions(
         )
     }
 
-    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：alsoFromTegamoto:true を持つカードだけ）
+    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：from に "tegamoto" を持つカードだけ）
     const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
-        : m.effects.find((e) => e.kind === "kourin" && e.alsoFromTegamoto === true)
+        : m.effects.find((e) => e.kind === "kourin" && e.from.includes("tegamoto"))
     if (kourinEff && kourinEff.kind === "kourin") {
         const checked = kourinCheck(board, pid, tegamotoIndex, undefined, "tegamoto")
         const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
@@ -721,6 +722,47 @@ export function hasUsableTrashAccel(board: Board, pid: PlayerId, ctx?: HandUsage
     const trash = board.players[pid].trashCards
     for (let i = 0; i < trash.length; i++) {
         if (trashAccelOptions(board, pid, i, ctx).some((o) => o.usable || o.usableField)) return true
+    }
+    return false
+}
+
+// トラッシュから直接《煌臨》できるカード（from に "trash" を持つ。SD45-CP01）の選択肢一覧
+export function trashKourinOptions(
+    board: Board,
+    pid: PlayerId,
+    trashIndex: number,
+    ctx?: HandUsageContext,
+): Extract<HandUsageOption, { kind: "kourin" }>[] {
+    const player = board.players[pid]
+    const cardId = player.trashCards[trashIndex]
+    if (!cardId || trashCardEffectsDisabled(board, cardId, pid)) return []
+    const m = card(cardId)
+    const kourinEff = m.effects.find((e) => e.kind === "kourin" && e.from.includes("trash"))
+    if (!kourinEff || kourinEff.kind !== "kourin") return []
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+    const checked = kourinCheck(board, pid, trashIndex, undefined, "trash")
+    const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
+    const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
+    return [
+        {
+            kind: "kourin",
+            label: "煌臨",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            candidateIds,
+            action: { type: "kourin", handIndex: trashIndex, targetInstanceId: candidateIds[0] ?? "", fromTrash: true },
+        },
+    ]
+}
+
+export function hasUsableTrashKourin(board: Board, pid: PlayerId, ctx?: HandUsageContext): boolean {
+    const trash = board.players[pid].trashCards
+    for (let i = 0; i < trash.length; i++) {
+        if (trashKourinOptions(board, pid, i, ctx).some((o) => o.usable)) return true
     }
     return false
 }

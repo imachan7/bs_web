@@ -19,6 +19,7 @@ const VERIFIED: Record<string, Heading | null> = {
     "BS37-032-e2": "attackOrBlock", // 【合体時】Lv2『このスピリットのアタック/ブロック時』の onBattleStart。本文に triggersOf の言い回しが無いため読んで登録
     "CB02-X07-e3": "attack", // Lv3『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリット1体を破壊する」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
     "SD43-X01-e2": "attack", // Lv1-3『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手の対象1体を破壊する」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
+    "BS46-030-e2": "attack", // Lv2『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリット/アルティメットを破壊できる」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
     "BS47-014-e3": "attack", // Lv2-3『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリット/アルティメットを破壊できる」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
 }
 

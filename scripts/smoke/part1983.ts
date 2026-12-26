@@ -237,6 +237,8 @@ registerCard(
         {
             id: `${D_KOURIN_COST9}-e1`,
             kind: "kourin",
+            kourinKind: "normal",
+            from: ["hand"],
             levels: null,
             soul: "trash",
             onto: "spirit",
@@ -250,6 +252,8 @@ registerCard(
         {
             id: `${D_KOURIN_COST8}-e1`,
             kind: "kourin",
+            kourinKind: "normal",
+            from: ["hand"],
             levels: null,
             soul: "trash",
             onto: "spirit",

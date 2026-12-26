@@ -192,7 +192,9 @@ function trashReturnOnNameSummonedMatches(
     e: Extract<EffectDefTrigger, { kind: "trashReturnOnNameSummoned" }>,
     summoned: CardInstance,
     paidCost: boolean,
+    event: "summoned" | "kourin",
 ): boolean {
+    if (!e.on.includes(event)) return false
     const summonedCard = getCard(summoned.cardId)
     const kinds = e.kinds ?? ["spirit"]
     if (!kinds.includes(summonedCard.type as "spirit" | "ultimate")) return false
@@ -213,7 +215,7 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
         getCard(cardId).effects.some((e) => {
             if (e.kind === "trashReturnOnNameSummoned") {
                 if (e.oncePerTurn && isOnceNameUsed(state, pid, cardId, e.id)) return false
-                return trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost)
+                return trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost, "summoned")
             }
             if (e.kind !== "trashSummonOnNameSummoned") return false
             return (
@@ -226,8 +228,27 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
     )
 }
 
+// 《煌臨》したときに戻るトラッシュのカード（kind:"trashReturnOnNameSummoned"、on に "kourin" を含む）があるか
+export function hasTrashKourinReturnTrigger(state: GameState, pid: PlayerId, kourined: CardInstance): boolean {
+    return state.players[pid].trashCards.some((cardId) => {
+        if (trashCardEffectsDisabled(state, cardId, pid)) return false
+        return getCard(cardId).effects.some(
+            (e) =>
+                e.kind === "trashReturnOnNameSummoned" &&
+                !(e.oncePerTurn && isOnceNameUsed(state, pid, cardId, e.id)) &&
+                trashReturnOnNameSummonedMatches(state, pid, e, kourined, false, "kourin"),
+        )
+    })
+}
+
 // トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。既定はすべて強制で戻り、optional:true は1枚ずつ確認する（Q20609）
-function returnTrashOnNameSummoned(state: GameState, pid: PlayerId, summoned: CardInstance, paidCost: boolean): void {
+export function returnTrashOnNameSummoned(
+    state: GameState,
+    pid: PlayerId,
+    summoned: CardInstance,
+    paidCost: boolean,
+    event: "summoned" | "kourin",
+): void {
     const player = state.players[pid]
     const optionalEntries: { cardId: string; onceEffectId?: string }[] = []
     for (let i = player.trashCards.length - 1; i >= 0; i--) {
@@ -238,7 +259,7 @@ function returnTrashOnNameSummoned(state: GameState, pid: PlayerId, summoned: Ca
             (e): e is Extract<EffectDefTrigger, { kind: "trashReturnOnNameSummoned" }> =>
                 e.kind === "trashReturnOnNameSummoned" &&
                 !(e.oncePerTurn && isOnceNameUsed(state, pid, cardId, e.id)) &&
-                trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost),
+                trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost, event),
         )
         if (!hit) continue
         noteCoverage(hit, "trashReturnOnNameSummoned")
@@ -931,7 +952,7 @@ export function finishSummonSequence(state: GameState, pid: PlayerId, inst: Card
         () => {
             if (stillOnField()) tryTrashSummonOnNameSummoned(state, pid, inst)
         },
-        () => returnTrashOnNameSummoned(state, pid, inst, tail.paidCost),
+        () => returnTrashOnNameSummoned(state, pid, inst, tail.paidCost, "summoned"),
         // トラッシュにあるカードの「【招雷】で自分のスピリットが召喚されたとき〜手札に戻る」
         // （kind:"trashReturnOnShoraiSummon"。BS25-082）
         () => {

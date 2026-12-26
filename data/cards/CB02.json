@@ -1870,6 +1870,8 @@
       {
         "id": "CB02-019-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -2566,6 +2568,8 @@
       {
         "id": "CB02-026-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -3509,6 +3513,8 @@
       {
         "id": "CB02-035-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -3673,6 +3679,8 @@
       {
         "id": "CB02-036-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -4510,6 +4518,8 @@
       {
         "id": "CB02-043-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "onto": "spirit",
         "soul": "trash",
@@ -5444,6 +5454,8 @@
       {
         "id": "CB02-052-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "onto": "spirit",
         "soul": "trash",
@@ -6212,6 +6224,8 @@
       {
         "id": "CB02-059-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -6327,6 +6341,8 @@
       {
         "id": "CB02-060-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -7328,6 +7344,8 @@
       {
         "id": "CB02-X01-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -7601,6 +7619,8 @@
       {
         "id": "CB02-X03-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -8311,6 +8331,8 @@
       {
         "id": "CB02-XX01-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

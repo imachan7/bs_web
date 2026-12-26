@@ -811,12 +811,29 @@ function checkFilterAxes(
                     : typeof window_["phase"] === "string" &&
                       ["own", "opponent", "both"].includes(String(window_["turn"])) &&
                       ["flash", "stepStart"].includes(String(window_["timing"])))
+            const from = obj["from"]
+            const fromOk =
+                Array.isArray(from) &&
+                from.length > 0 &&
+                from.every((z) => z === "hand" || z === "tegamoto" || z === "trash") &&
+                new Set(from).size === from.length
             const bad =
                 !["trash", "exclude"].includes(String(obj["soul"])) ||
                 !["spirit", "ultimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
-                !windowOk
-            if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window の形が不正（全部必須。filter.kinds は書かない。KOURIN.md §4.5）`)
+                !windowOk ||
+                !fromOk ||
+                "alsoFromTegamoto" in obj
+            if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window/from の形が不正（全部必須。filter.kinds・alsoFromTegamoto は書かない。KOURIN.md §4.5）`)
+        }
+        if (obj["kind"] === "trashReturnOnNameSummoned") {
+            const on = obj["on"]
+            const onOk =
+                Array.isArray(on) &&
+                on.length > 0 &&
+                on.every((v) => v === "summoned" || v === "kourin") &&
+                new Set(on).size === on.length
+            if (!onOk) add(cardId, `${effectId} の trashReturnOnNameSummoned の on が不正（"summoned" | "kourin" の非空配列が必須）`)
         }
         if (obj["kind"] === "kourinOntoGrant") {
             const grant = obj["grant"] as Record<string, unknown> | undefined
@@ -2124,7 +2141,7 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     })
     const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
     if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
-    const printed = new Set([...effect.matchAll(/【神技:(\d+)】/g)].map((m) => Number(m[1])))
+    const printed = new Set([...effect.matchAll(/【神技:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
     for (const e of c.effects as GrandwalkerEffectDef[]) {
         const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
         if (e.ability === undefined) add(id, `${e.id} に ability が無い`)

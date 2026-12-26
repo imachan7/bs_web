@@ -5686,6 +5686,49 @@ const SCENES = [
       await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-XX01"] [data-kourin-origins]')
     },
   },
+  // 《神煌臨》（BS46-X01）：重ねる先 → 支払い方 → 創界神 → コアを置くスピリット（PC・スマホ両方で最後まで進む）
+  {
+    id: "godKourinFlow",
+    name: "35e 《神煌臨》創界神のコアで重ねる流れ（BS46-X01）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS46-X01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS46-009", cores: 2 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+          grandwalkers: [
+            { cardId: "BS44-X07", cores: 3 },
+            { cardId: "BS44-X08", cores: 2 },
+          ],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#hand .card[data-card-id="BS46-X01"].usable')
+      await clickSel(c.A, '#hand .card[data-card-id="BS46-X01"]')
+      await press(c.A, "煌臨")
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await press(c.A, "創界神ネクサスのコア1個をスピリットに置く")
+      await waitSel(c.A, '#my-nexuses .card[data-card-id="BS44-X08"].targetable')
+      await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X08"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await acceptChoice(c.A)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-X01"] [data-kourin-origins]')
+      c.notes.push("《神煌臨》4段選択（重ねる先→支払い方→創界神→スピリット）完了 OK")
+    },
+  },
   {
     id: "kourinUnder",
     name: "35c 煌臨元カード（端が見える）と毒刃（札だけ）の見分け",
@@ -7339,6 +7382,41 @@ const SCENES = [
       if (orbs.length > 0) throw new Error(`見えない段の創界神へ粒が出ている: ${orbs.length}個`)
       if (!hasRim) throw new Error("見えない段の創界神に縁の光(vfx-coreflow-rim)が付いていない")
       c.notes.push("見えない段：粒=0個 / 縁の光(vfx-coreflow-rim)=ON OK")
+    },
+  },
+  // トラッシュからの《煌臨》（SD45-CP01 ホウオウモン）。トラッシュを開いて「煌臨」を押し、場のスピリットを選んで完了する
+  {
+    id: "trashKourin",
+    name: "54a SD45-CP01 トラッシュから《煌臨》して重ねる",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        soulCore: "reserve",
+        hand: [GRIP, FILL[0]],
+        trashCards: ["SD45-CP01", "BS01-002"],
+        field: {
+          spirits: [
+            { cardId: "SD45-005", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content [data-trash-kourin]")
+      await clickSel(c.A, "#trash-content [data-trash-kourin]", 350)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD45-005"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD45-005"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD45-CP01"] [data-kourin-origins]')
     },
   },
 ]

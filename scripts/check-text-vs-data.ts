@@ -487,7 +487,8 @@ const RULES: RuleDef[] = [
             if (/ことで|ことによって/.test(block.body)) return null
             for (const e of entries) {
                 const action = e.action as Record<string, unknown> | undefined
-                if (action && action.type === "pay" && action.costOnly !== true) {
+                // 【神技】の pay は〔コアN個をボイドに置く〕の支払いで、「そうしたとき」の前半ではない（BS46-X11）
+                if (action && action.type === "pay" && action.costOnly !== true && e.ability !== "skill") {
                     return { entryId: e.id, detail: `「そうしたとき」なのに action.type が "pay"（コスト扱い）になっている` }
                 }
             }

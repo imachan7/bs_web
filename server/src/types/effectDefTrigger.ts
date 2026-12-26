@@ -37,6 +37,12 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "extraDrawStepAfterDrawStep" // F47-8（BS47-038）：『自分のドローステップ』ステップ終了後、条件を満たすとき追加でドローステップを1回だけ行う（Q7586・Q7587：同名複数でも1回・追加ドローステップ後は再発しない）
+          levels: number[]
+          condition: { ownAllBattlersNameIncludes: string }
+      }
+    | {
+          id: string
           kind: "trashReturnAtStep" // トラッシュにある間、持ち主の指定ステップ開始時に自動で手札へ戻る
           step: "start" | "end" | "attack" // 戻るステップ（"start"＝自分のスタートステップ、"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
           maxCount?: number // cardIdごとの1ターンの上限枚数
@@ -70,6 +76,7 @@ export type EffectDefTrigger =
           optional: boolean // 「〜できる」＝任意。interactiveTargetsでは発動確認を出す
           eventTarget?: "use" | "ignore" // onBlock/onBlocked/onBattleStart/onBattleResolve/onBattleEnd では必須。"ignore"＝行動に渡さない（condition 等の判定には常に渡す）
           oncePerTurn?: true // 発生源1体につきターン1回
+          oncePerAttackStep?: true // F47-14（BS47-081）：発生源1体につきアタックステップに1回（追加アタックステップでは再び使える）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
           oncePerGameByName?: true // 〔ゲームに1回：同名〕。プレイヤーごとに、同じカード名で2回目以降は発揮できない
           heading?: "attack" | "block" | "attackOrBlock" // 印刷された見出し（『このスピリットのアタック時』等）。結果連動型（onBattleWin 等）にだけ書く。onAttack／onBlock は trigger から導く（shared/rules/effectHeading.ts。#505）
@@ -224,6 +231,7 @@ export type EffectDefTrigger =
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定。restedOnly 指定時は疲労状態の個体だけを数える
               | { ownAllHaveTeam: string } // triggered/activated と同じ判定
               | { ownAllHaveFamily: string }
+              | { ownAllBattlersHaveFamily: string } // F47-9（BS47-044）：自分のスピリット/アルティメットすべてが指定系統を持つ（ネクサスは数えない）
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
@@ -794,10 +802,10 @@ export type EffectDefTrigger =
               trashNonSoulOneToLife?: true // F46-8（BS46-018-2）：自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置くことがコスト。通常コアが無い・ライフに置けない制限があれば支払い不可＝不発
               ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
               coresToLeaving?: {
-                  from: "ownLife" | { grandwalker: GrandwalkerPick }
+                  from: "ownLife" | "ownReserve" | { grandwalker: GrandwalkerPick }
                   perTarget: "any" | 1
                   stayKinds: ("spirit" | "ultimate" | "brave" | "nexus")[]
-              } // FC2-5b（CB02-X06-2）・BS46-056・G47-5（BS47-032-2）：ライフまたは創界神ネクサスから今回フィールドを離れる対象群へコアを配分し、コアを置いたうち stayKinds に合う個体だけを revived 状態で残す
+              } // FC2-5b（CB02-X06-2）・BS46-056・G47-5（BS47-032-2）・F47-7（BS47-038）：ライフ・リザーブまたは創界神ネクサスから今回フィールドを離れる対象群へコアを配分し、コアを置いたうち stayKinds に合う個体だけを revived 状態で残す
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
@@ -888,8 +896,9 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚されたとき、条件（nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
+          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚された／《煌臨》したとき、条件（nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
           levels: null
+          on: ("summoned" | "kourin")[] // どの出来事で戻るか（必須。召喚のみ ["summoned"]、召喚と《煌臨》の両方 ["summoned", "kourin"]）
           nameIncludes?: string
           family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
           team?: string // あれば召喚されたカードのチームで見る（F31-3・BSC31-017-1）
@@ -905,6 +914,7 @@ export type EffectDefTrigger =
           id: string
           kind: "trashReturnOnNameSummoned"
           levels: null
+          on: ("summoned" | "kourin")[]
           nameIncludes?: string
           family?: FamilyFilter
           team?: string

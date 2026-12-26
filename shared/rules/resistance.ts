@@ -16,7 +16,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
-import { KEYWORDS, cardHasKourin, currentLevel, effectActiveAtLevel, instTeams } from "./level"
+import { KEYWORDS, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
 import { cardNameContains, matchesTarget } from "./targetFilter"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
@@ -157,7 +157,7 @@ function boardResistanceAgainstOne(
     }
     // 自分側の効果も止める耐性（immuneToEffects from:"own"/"any"）。これ以外の耐性は相手の効果限定
     if (attempt.actorPid === targetOwnerPid) {
-        return hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst)
+        return hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors)
             ? { category: "fullImmune", label: "自分の効果も受けない状態" }
             : null
     }
@@ -226,7 +226,7 @@ function boardResistanceAgainstOne(
     ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
     }
-    if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst)) {
+    if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors)) {
         return { category: "fullImmune", label: "相手の効果を受けない" }
     }
     if (attempt.sourceType === "magic" && hasMagicImmunity(board, targetOwnerPid, target)) {
@@ -345,6 +345,7 @@ export function hasFullEffectImmunity(
     sourceInstanceId?: string,
     sourceCardId?: string,
     isBurst?: boolean,
+    sourceColors?: Color[],
 ): boolean {
     return activeConstraintsWithSource(board, pid, inst, false).some(({ constraint: c, sourceInstanceId: grantSourceId }) => {
         if (c.type !== "immuneToEffects") return false
@@ -367,11 +368,39 @@ export function hasFullEffectImmunity(
         ) {
             return false
         }
-        if (c.from !== "opponent" && c.against === undefined) return true
+        if (c.from !== "opponent" && c.against === undefined && c.againstColored === undefined) return true
+        if (
+            c.againstColored !== undefined &&
+            srcType !== undefined &&
+            c.againstColored.some((ac) => ac.source === srcType && sourceHasColor(board, ac.color, sourceInstanceId, sourceCardId, sourceColors))
+        ) {
+            return true
+        }
+        if (c.against === undefined && c.againstColored !== undefined) return false
         if (srcType === "brave" || srcType === "nexus" || srcType === "ultimate") return againstIncludes(c.against, srcType)
         if (srcType !== "spirit" && srcType !== "magic") return false
         return c.against === undefined || againstIncludes(c.against, srcType)
     })
+}
+
+function sourceHasColor(
+    board: Board,
+    color: Color,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+    sourceColors: Color[] | undefined,
+): boolean {
+    if (sourceInstanceId !== undefined) {
+        for (const pid of ["p1", "p2"] as const) {
+            const p = board.players[pid]
+            const found = [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves].find(
+                (s) => s.instanceId === sourceInstanceId,
+            )
+            if (found) return instHasColor(found, color)
+        }
+    }
+    if (sourceCardId !== undefined && card(sourceCardId).colors.includes(color)) return true
+    return sourceColors !== undefined && sourceColors.includes(color)
 }
 
 function sourceHasKourin(

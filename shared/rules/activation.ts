@@ -1,5 +1,5 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount } from "./grandwalker"
+import { grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
@@ -429,7 +429,7 @@ export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstanc
         if (e.kind !== "activated") return []
         const printed = printedSkillCount(e.action)
         if (printed === null) return []
-        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels)
+        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels, printedSkillDiscount(e.action))
         if (usable.some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0 }]
         const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
         const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
@@ -469,6 +469,9 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     // 「その後」で続く文も、ことで の後半としてすべて解決できなければならない（COST_MODEL）。if の中は条件しだいなので見ない。
     // sequence の中の pay は「払えなければそこだけ不発」で前の文は解決する（ウィンガルのランサー）ので、払えるかを見ない＝最上位の pay だけが起動可否を決める
     if (action.type === "sequence") return action.actions.every((a) => a.type === "pay" || activatedActionResolvable(board, pid, source, a, excludedId, ctx))
+    if (action.type === "chooseActionMode" && action.viableOnly) {
+        return action.modes.some((m) => m.actions.every((a) => activatedActionResolvable(board, pid, source, a, excludedId, ctx)))
+    }
     if (action.type === "pay") {
         const src = card(source.cardId)
         const excludedInstanceId = excludedId ?? (action.cost.type === "return" && action.cost.to === "hand" && action.cost.target === "self" ? source.instanceId : undefined)
@@ -643,7 +646,7 @@ function activatableAbilitiesOf(
             (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") ||
                 braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
         ) continue
-        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic") && !activatedActionResolvable(board, pid, source, e.action)) continue
+        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, source, e.action)) continue
         // requireCandidate（validateActivateAbility と同じ深さ。sequence/if の中だけ）
         {
             const deep: EffectAction[] = []

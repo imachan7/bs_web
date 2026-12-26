@@ -1158,7 +1158,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // 選択の再入を受けるので、選び直しのたびに数え直さない。leaveCount では解決値が「残す体数」で
         // 0も意味を持つ（全員戻す）ため、不発にしない
         if ("countCounter" in action && action.countCounter !== undefined) {
-            const n = countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType)
+            const max = action.to === "deckBottom" ? action.countMax : undefined
+            const n = countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, max)
             const leave = action.to === "deckBottom" && action.leaveCount === true
             if (n <= 0 && !leave) {
                 log(state, `${sourceName}：カウントが0のためデッキに戻さなかった。`)
