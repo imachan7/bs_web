@@ -170,8 +170,8 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
                 )
             } else if (hasVoidCoreFromLife(state)) {
                 ctx.resolve({ type: "placeCores", from: "life", replacedFromVoid: true, to: "spirit", target: "self", count: destroyed })
-            } else if (coreGainBlocked(state, "void", "field", ctx.srcColors)) {
-                log(state, `${sourceName}：${coreGainBlocked(state, "void", "field", ctx.srcColors)}ため置かなかった。`)
+            } else if (coreGainBlocked(state, "void", "field", ctx.srcColors, owner)) {
+                log(state, `${sourceName}：${coreGainBlocked(state, "void", "field", ctx.srcColors, owner)}ため置かなかった。`)
             } else {
                 const placed = takeCoreGainAllowance(state, owner, srcType, "void", "field", destroyed)
                 self.cores += placed

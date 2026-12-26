@@ -167,6 +167,13 @@ export function summonConditionIgnoreExhaustSources(
 // ただし burstOnly:true のエントリ（BS28-066）はその逆で、バースト効果による召喚のときにだけ効く
 export function summonConditionMet(board: Board, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand", counted?: (counter: EffectCounter) => number): boolean {
     if (card.summonCondition === undefined) return true
+    if (from === "revealed") {
+        const selfIgnore = card.effects.find((e) => e.kind === "summonConditionIgnoreSelf" && e.from === "revealed")
+        if (selfIgnore) {
+            noteCoverage(selfIgnore, "summonConditionIgnoreSelf")
+            return true
+        }
+    }
     if (summonConditionIgnoreMatches(board, pid, card, from, "plain")) return true
     return printedSummonConditionMet(board, pid, card, counted)
 }
