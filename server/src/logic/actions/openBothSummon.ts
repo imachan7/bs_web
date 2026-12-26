@@ -19,6 +19,7 @@ import { heldEffectId } from "../derivedSettle"
 import { settleRuleProcessing } from "../ruleProcessing"
 import { matchesPick } from "./revealAction"
 import { offerAnyDeckOpenToHand } from "../keywords/openedBy"
+import { makeOpenBothAccelDeclareAction, stepDeclareRevealedAccel } from "../keywords/revealedAccel"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { attachBrave } from "../brave"
@@ -53,6 +54,19 @@ const openBothSummonHandler: ActionHandler<"openBothSummon"> = (ctx, action) => 
         after,
     )
     if (suspended) return
+    // 開いた札の【アクセル】使用宣言（F47-27）を挟んでから召喚の続きへ進む
+    const declare = makeOpenBothAccelDeclareAction(
+        ctx,
+        [{ pid: opp, cardId: oppCardId }, { pid: owner, cardId: ownCardId }],
+        after,
+        added,
+    )
+    if (declare !== null) {
+        const step = stepDeclareRevealedAccel(ctx, declare)
+        if (step.suspended) return
+        startOpenBothSummonAfter(ctx, after, [...added, ...step.declared])
+        return
+    }
     startOpenBothSummonAfter(ctx, after, added)
 }
 
