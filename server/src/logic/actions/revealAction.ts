@@ -124,6 +124,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             if (!asSpirit && !asMagic) return false
         }
     }
+    if (pick.nexusKind !== undefined && (card.type !== "nexus" || card.nexusKind !== pick.nexusKind)) return false
     const fams = state !== undefined && pid !== undefined ? cardFamilies(state, pid, card) : card.family
     if (pick.family !== undefined) {
         const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]

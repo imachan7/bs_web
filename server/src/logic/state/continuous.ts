@@ -166,6 +166,9 @@ function applyTimedCopies(state: GameState): void {
                         inst.levelCostOpponentMinBonusContinuous = (inst.levelCostOpponentMinBonusContinuous ?? 0) + c.amount
                     }
                 }
+                if (c.type === "levelCostSet") {
+                    inst.levelCostSetContinuous = { level: c.level, value: c.value }
+                }
                 // symbolSet は継続効果のシンボル増減・固定と合体ブレイヴを載せた後（applyTimedSymbolSets）で適用する（BS32-069-2）
             }
         }

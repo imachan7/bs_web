@@ -6,7 +6,7 @@ import type { CardData } from "../server/src/type"
 import { isValidEffectPay } from "../shared/rules/effectPay"
 
 const FIXED_PAY_RE = /([0-9０-９]+)コスト(?:ずつ)?支払って(?![」』])[^。\n]*?(召喚|配置)/g
-const AS_COST_RE = /コスト([0-9０-９]+)として(?!扱う|扱い|も扱う)[^。\n]*?召喚/g
+const AS_COST_RE = /(?<!Lv[0-9０-９])コスト([0-9０-９]+)として(?!扱う|扱い|も扱う)[^。\n]*?召喚/g
 
 // まだ { fixed: N } を書けない召喚・配置部品（S1 ステップ3 以降の対象）
 const UNSUPPORTED_FIXED_KINDS = new Set([

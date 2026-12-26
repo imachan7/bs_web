@@ -46,13 +46,13 @@ export function summonPayPlan(state: GameState, pid: PlayerId, need: number, res
 }
 
 // 置けるコアの数の選択肢。ボイドの通行料（BS22-012）はリザーブから払うので、リザーブが足りなければ候補なし
-export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardData, cost: number, reserveOnly = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep): { level: number; cores: number }[] {
+export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardData, cost: number, reserveOnly = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, lv1CostZero = false): { level: number; cores: number }[] {
     if (requireSoulForCost && cost < 1) return []
     const toll = summonVoidToll(state, card, pid)
     if (normalReserveOf(state.players[pid]) < toll) return []
     // 置く数は Lv の境目に限らない。効果による召喚はアタックステップでも起き、後からコアを動かせないため（2026-11-12 ユーザー指摘）
     const levels = [...summonLevels(state, pid, card)].sort((a, b) => a.cores - b.cores)
-    const min = summonMinCores(state, pid, card)
+    const min = lv1CostZero ? 0 : summonMinCores(state, pid, card)
     const options: { level: number; cores: number }[] = []
     for (let n = min; summonPayPlan(state, pid, cost + n + toll, reserveOnly, requireSoulForCost, sourceKeep) !== null; n++) {
         options.push({ level: levels.filter((l) => l.cores <= n).at(-1)?.level ?? levels[0]!.level, cores: n })
@@ -67,9 +67,9 @@ export function summonCoreLabel(o: { level: number; cores: number }): string {
 
 // Lv が2つ以上選べる、またはリザーブだけでは足りないとき、支払い待ち（effectCostPay）を立てて true。
 // 答えを受けた choice.ts が、選ばれた Lv のコア数を resume の placeCores に入れて再開する。非対話は立てない（維持コアだけ置く）
-export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, forceAsk = false): boolean {
+export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, forceAsk = false, lv1CostZero = false): boolean {
     if (!state.interactiveTargets) return false
-    const options = summonCoreOptions(state, pid, card, cost, reserveOnly, requireSoulForCost, sourceKeep)
+    const options = summonCoreOptions(state, pid, card, cost, reserveOnly, requireSoulForCost, sourceKeep, lv1CostZero)
     const first = options[0]
     if (first === undefined) return false
     const toll = summonVoidToll(state, card, pid)
