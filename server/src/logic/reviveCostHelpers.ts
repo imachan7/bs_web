@@ -54,6 +54,14 @@ export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: Car
     return true
 }
 
+// alsoVoidCoreToRevived（F47-25・SD47-003-2）：残した個体にボイドからコアを置く。
+// 置けない制限下では置かれずに終わる（消滅で残した個体は維持コア割れで消滅する側に倒れる）
+export function placeVoidCoresOnRevived(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance | undefined, count: number): void {
+    for (let i = 0; i < count; i += 1) {
+        if (!payVoidOneToSelf(state, ownerPid, inst, source)) return
+    }
+}
+
 // cost.voidOneToLife の支払い可否と支払い本体（BS44-052-2）
 export function canPayVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): string | null {
     const src = source ?? inst

@@ -7767,6 +7767,32 @@ SCENES.push(
       if (!c.A.querySelector('#my-spirits .card[data-card-id="BSC22-028"]')) throw new Error("トラッシュからスカルデビルを召喚できていない")
     },
   },
+  {
+    // F47-25（SD47-003-2）：相手のダークコフィンで疲労した爪鳥（カモメーヴェ）が破壊されるとき、
+    // 手札1枚を破棄してボイドからコア1個を置き、疲労状態で残すまで完走する
+    id: "ujabatoStay", name: "42f 相手の効果で離れるとき手札破棄で残す（SD47-003）", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 5, hand: ["BS01-002", "BS01-002"], field: { spirits: [{ cardId: "SD47-003", cores: 1 }, { cardId: "BS10-024", cores: 1, isRested: true }], nexuses: [] } }),
+      opp: base({ reserve: 10, hand: ["BS01-131"], field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS01-131"]')
+      await press(c.B, "メイン効果を使う")
+      for (let i = 0; i < 20; i++) {
+        const stayed = c.A.querySelector('#my-spirits .card[data-card-id="BS10-024"].rested')
+        const choices = [...c.A.querySelectorAll("#choice-options button, #choice-options .card-pick-card")].some(vis)
+        if (stayed && !choices && i > 2) break
+        const target = c.B.querySelector('#opp-spirits .card[data-card-id="BS10-024"].targetable')
+        if (target) { target.click(); await sleep(700); continue }
+        if (await acceptChoice(c.A)) continue
+        if (await paySpreadFromReserve(c.B)) continue
+        if (await acceptChoice(c.B)) continue
+        await sleep(400)
+      }
+      if (!c.A.querySelector('#my-spirits .card[data-card-id="BS10-024"].rested')) throw new Error("カモメーヴェが疲労状態で場に残っていない")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+    },
+  },
 )
 
 // ---- 1 場面×大きさを作る ----

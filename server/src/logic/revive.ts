@@ -60,7 +60,7 @@ import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { unpayableReason } from "./actions/pay"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -1928,6 +1928,8 @@ function tryReviveOnDestroy(
                     log(state, `${getCard(source.cardId).name}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
                 }
             }
+            // F47-25：残す個体へボイドからコアを置く（消滅では維持コア割れ判定の前に置く）
+            if (effect.alsoVoidCoreToRevived) placeVoidCoresOnRevived(state, ownerPid, inst, source, effect.alsoVoidCoreToRevived)
             // BS07ブラックリチュアル：場に留める（手札へ戻す）前に破壊時効果を先に発揮させる
             noteCoverage(effect, "reviveOnDestroy")
             const redirected = applyRevived(effect.revived)
@@ -1954,6 +1956,7 @@ function tryReviveOnDestroy(
                 vanishGate(effect) &&
                 !("toHand" in effect.revived && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }))
             ) {
+                if (effect.alsoVoidCoreToRevived) placeVoidCoresOnRevived(state, ownerPid, inst, undefined, effect.alsoVoidCoreToRevived)
                 noteCoverage(effect, "reviveOnDestroy")
                 const redirected = applyRevived(effect.revived)
                 log(
