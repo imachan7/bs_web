@@ -4,7 +4,7 @@ import { matchesPick } from "./revealAction"
 import type { CardType, EffectAction, EffectCounter, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf } from "../GameState"
 import { millCapBonusFor, millDeck, requestCardChoice } from "../EffectModules"
-import { resolveMilledFromDeck, stepOfferTrashToHand } from "../zones/mill"
+import { placeDeckTopToTrash, resolveMilledFromDeck, stepOfferTrashToHand } from "../zones/mill"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { canDiscardHand, hasGlobalConstraint, isMagicCard } from "../../../../shared/rules"
@@ -158,10 +158,19 @@ const offerTrashToHandHandler: ActionHandler<"offerTrashToHand"> = (ctx, action)
     stepOfferTrashToHand(ctx.state, ctx.owner, action, ctx.chosenOption)
 }
 
+const placeDeckTopToTrashHandler: ActionHandler<"placeDeckTopToTrash"> = (ctx, action) => {
+    const { state, owner, sourceName } = ctx
+    const targetPid = action.side === "own" ? owner : opponentOf(owner)
+    const placed = placeDeckTopToTrash(state, targetPid, action.count)
+    recordMoved(state, placed)
+    log(state, `${sourceName}：${state.players[targetPid].name}のデッキの上から${placed.length}枚をトラッシュに置いた。`)
+}
+
 const handlers = {
     millUntilMagicCastFree: millUntilMagicCastFreeHandler,
     resolveDeferredMilled: resolveDeferredMilledHandler,
     offerTrashToHand: offerTrashToHandHandler,
+    placeDeckTopToTrash: placeDeckTopToTrashHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

@@ -80,6 +80,20 @@ function collectFromEffects(effects: unknown): {
                     invalidPays.push(dest.pay)
                 }
             }
+        } else if (
+            rec.type === "redirectUsedMagic" &&
+            rec.after &&
+            typeof rec.after === "object" &&
+            (rec.after as Record<string, unknown>).kind === "summonInstead" &&
+            typeof (rec.after as Record<string, unknown>).require === "object" &&
+            (rec.after as Record<string, unknown>).require !== null &&
+            typeof ((rec.after as Record<string, unknown>).require as Record<string, unknown>).payLifeCoreToTrash === "number"
+        ) {
+            // BS45-051 等：「自分のライフからNコスト支払って召喚できる」（payLifeCoreToTrash: N）
+            entryFixed.push({
+                kind: "redirectUsedMagic",
+                pay: { fixed: ((rec.after as Record<string, unknown>).require as Record<string, unknown>).payLifeCoreToTrash },
+            })
         } else if (typeof rec.type === "string" && UNSUPPORTED_FIXED_ACTION_TYPES.has(rec.type)) {
             unsupportedActions.push(rec.type)
         }
@@ -96,6 +110,8 @@ function collectFromEffects(effects: unknown): {
             }
             if (rec.pay !== undefined && typeof rec.pay === "object" && rec.pay !== null && "fixed" in rec.pay) {
                 entryFixed.push({ kind, pay: rec.pay })
+            } else if (kind === "flashSummonFromHand" && typeof rec.fixedCost === "number") {
+                entryFixed.push({ kind, pay: { fixed: rec.fixedCost } })
             } else if (
                 kind === "reviveOnDestroy" &&
                 typeof rec.cost === "object" &&

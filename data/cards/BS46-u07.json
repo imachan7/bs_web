@@ -1,0 +1,1100 @@
+[
+  {
+    "cardId": "BS46-001",
+    "name": "頭刃竜ヒパクロー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットをBP+3000する。\nさらに、自分の赤の創界神ネクサスのコア1個をボイドに置くことで、BP7000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS46-001-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ]
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "color": "red"
+                },
+                "to": "void",
+                "count": 1,
+                "share": "one"
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 7000
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-003",
+    "name": "俊足の戦馬バリオス・Z",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが赤のカードのとき、ボイドからコア1個を自分のカード名：「創界神ゼウス」に置く。\nオープンしたカードは手札に加える。\nLv2･Lv3『自分のアタックステップ』\nカード名に「Z」を含む自分のスピリットすべてをBP+2000する。",
+    "effects": [
+      {
+        "id": "BS46-003-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "color": "red"
+                }
+              },
+              "then": {
+                "type": "placeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "name": "創界神ゼウス"
+                },
+                "from": "void",
+                "count": 1,
+                "share": "one"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-003-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "nameContains": "Z"
+          },
+          "amount": 2000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-004",
+    "name": "星の神託者オーレーン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分が系統：「星竜」を持つスピリットを召喚したとき、手札にあるこのカードをコスト1として召喚できる。\nLv1･Lv2『自分のメインステップ』\n自分の赤1色の創界神ネクサスの《神託》でトラッシュに赤のカードを置いたとき、BP7000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS46-004-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritSummoned",
+        "pay": {
+          "as": 1
+        },
+        "levels": null,
+        "zones": [
+          "hand"
+        ],
+        "summonedBy": "any",
+        "subjectFilter": {
+          "family": "星竜"
+        }
+      },
+      {
+        "id": "BS46-004-e2",
+        "kind": "fieldEvent",
+        "event": "ownOraclePlaced",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "onlyColor": "red"
+        },
+        "placedPick": {
+          "color": "red"
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 7000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-012",
+    "name": "古龍ヴァイス・ハザード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nBP10000以下の相手のスピリット/BP15000以下の相手のアルティメット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\n自分の赤1色の創界神ネクサス1つにコアが4個以上置かれている間、このスピリットに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS46-012-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "red",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS46-012-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "anyOf": [
+              {
+                "maxBp": 10000
+              },
+              {
+                "maxBp": 15000,
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-012-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "anyOf": [
+              {
+                "maxBp": 10000
+              },
+              {
+                "maxBp": 15000,
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-012-e4",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "count": {
+            "grandwalkers": {
+              "side": "own",
+              "onlyColor": [
+                "red"
+              ],
+              "minCores": 4
+            }
+          },
+          "atLeast": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-017",
+    "name": "ボーン・ケッタ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、『自分のエンドステップ』に自分の紫1色の創界神ネクサスのコア1個をボイドに置くことで、手札に戻る。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS46-017-e1",
+        "kind": "trashReturnAtStep",
+        "step": "end",
+        "oncePerTurnByName": true,
+        "cost": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "onlyColor": [
+              "purple"
+            ]
+          },
+          "to": "void",
+          "count": 1,
+          "share": "one"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-038",
+    "name": "鉄球騎士ゾウカブ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のスピリット/アルティメット2体を疲労させる。\nこの効果で疲労させたとき、相手の創界神ネクサスのコア1個をボイドに置く。\nLv2『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS46-038-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "opponent"
+                },
+                "to": "void",
+                "count": 1,
+                "share": "one"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-038-e2",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "void"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-042",
+    "name": "ゴッドシーカー 鋼鉄乙女005シビュラ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名：「創界神アテナ」1枚と、系統：「界渡」/「化神」を持つ白のスピリットカード1枚と、系統：「界渡」を持つ白のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2『相手のターン』\n相手の効果で相手の手札が増えたとき、増えたカード1枚につき、相手は、相手の手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS46-042-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "創界神アテナ"
+                },
+                {
+                  "cardType": "spirit",
+                  "color": "white",
+                  "family": [
+                    "界渡",
+                    "化神"
+                  ]
+                },
+                {
+                  "cardType": "brave",
+                  "color": "white",
+                  "family": "界渡"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-042-e2",
+        "kind": "fieldEvent",
+        "event": "opponentHandAdded",
+        "levels": [
+          2
+        ],
+        "turn": "opponent",
+        "sourceTypes": [
+          "spirit",
+          "brave",
+          "nexus",
+          "magic",
+          "ultimate"
+        ],
+        "repeatPerCount": true,
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-047",
+    "name": "鋼鉄機士カロル＝アン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(白1神1)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のカード名：「創界神アテナ」に置く。\nその後、自分か相手の白1色の創界神ネクサスのコア1個をボイドに置くことで、ボイドからコア1個を系統：「機人」を持つ自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS46-047-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "god"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-047-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "name": "創界神アテナ"
+              },
+              "from": "void",
+              "count": 2,
+              "share": "one"
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "any",
+                  "onlyColor": [
+                    "white"
+                  ]
+                },
+                "to": "void",
+                "count": 1,
+                "share": "one"
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 1,
+                "filter": {
+                  "family": "機人"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-048",
+    "name": "ヤクト・ビークル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは相手の効果で破壊されない。\nLv2\nターンに1回、自分の《神託》か効果でボイドからコアが増えたとき、このターンの間、このスピリットに白のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS46-048-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS46-048-e2",
+        "kind": "fieldEvent",
+        "event": "coresGainedFromVoid",
+        "levels": [
+          2
+        ],
+        "subjectSide": "own",
+        "causedByOwnEffect": true,
+        "alsoOracle": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "target": "self",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "white",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-055",
+    "name": "ゴッドシーカー 猫女神バステト",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神ラー」1枚と、系統：「界渡」/「化神」を持つ黄のスピリットカード1枚と、系統：「界渡」を持つ黄のブレイヴカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「想獣」を持つ自分のスピリットが召喚されたとき、相手の創界神ネクサスのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS46-055-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "創界神ラー"
+                },
+                {
+                  "cardType": "spirit",
+                  "color": "yellow",
+                  "family": [
+                    "界渡",
+                    "化神"
+                  ]
+                },
+                {
+                  "cardType": "brave",
+                  "color": "yellow",
+                  "family": "界渡"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-055-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "想獣"
+        },
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "to": "void",
+          "count": 1,
+          "share": "one"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-064",
+    "name": "ペンタン皇帝 ～太陽神誕生？～",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果で自分のライフが減るとき、自分の手元にあるこのカードを破棄することで、自分のライフは減らない。\nメイン【アクセル：コスト3(黄1神1)】\n(この効果は手札から使用できる)\n自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2『このスピリットのアタック時』\n自分か相手の創界神ネクサスのコア1個をボイドに置くことで、このターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "BS46-064-e1",
+        "kind": "tegamotoLifeDamageGuard"
+      },
+      {
+        "id": "BS46-064-e2",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "yellow",
+            "god"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-064-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "any"
+            },
+            "to": "void",
+            "count": 1,
+            "share": "one"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 5000,
+                "count": 1,
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "lastTarget": true
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

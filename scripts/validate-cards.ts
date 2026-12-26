@@ -524,24 +524,33 @@ function checkRecordScopeWriters(
     }
 
     // 実行順の列に展開する。scope＝記録の枠の同一性、
+    // inheritedScopes＝pay.then が外側の lastTargets をフォールバック参照できる枠（pay.ts）、
     // path＝分岐（if の then/else 等）の選択の列。書き手の後で消費が
     // 実行されうるのは、列で後ろにあり分岐の選択が矛盾しないとき
-    type Flat = { node: RecordNode; scope: number; path: string[] }
+    type Flat = { node: RecordNode; scope: number; inheritedScopes: number[]; path: string[] }
     const flatten = (root: RecordNode): Flat[] => {
         const out: Flat[] = []
         let scopeSeq = 0
-        const walk = (node: RecordNode, scope: number, path: string[]): void => {
+        const walk = (node: RecordNode, scope: number, inheritedScopes: number[], path: string[]): void => {
             const index = out.length
-            out.push({ node, scope, path })
+            out.push({ node, scope, inheritedScopes, path })
             const childScope = isRecordBoundary(node) ? ++scopeSeq : scope
             const groups = recordChildGroups(node)
             const branching = new Set(groups.map((g) => g.tag)).size > 1
             for (const { tag, actions } of groups) {
                 const p = branching ? [...path, `${index}:${tag}`] : path
-                for (const kid of actions) walk(kid, childScope, p)
+                for (const kid of actions) {
+                    const nextInherited =
+                        node.type === "pay" && kid === node.then
+                            ? [...inheritedScopes, scope]
+                            : isRecordBoundary(node)
+                              ? []
+                              : inheritedScopes
+                    walk(kid, childScope, nextInherited, p)
+                }
             }
         }
-        walk(root, 0, [])
+        walk(root, 0, [], [])
         return out
     }
     const compatible = (writerPath: string[], consumerPath: string[]): boolean => {
@@ -567,7 +576,7 @@ function checkRecordScopeWriters(
                     if (axes.length === 0) return
                     const used = flat
                         .slice(i + 1)
-                        .some((f) => f.scope === item.scope && compatible(item.path, f.path) && readsLastTargets(f.node))
+                        .some((f) => (f.scope === item.scope || f.inheritedScopes.includes(item.scope)) && compatible(item.path, f.path) && readsLastTargets(f.node))
                     if (!used) {
                         add(
                             c.cardId,
@@ -989,13 +998,13 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validDeckSourceKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes"])
+                const validDeckSourceKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
                 for (const k of Object.keys(value as Record<string, unknown>)) {
                     if (!validDeckSourceKeys.has(k)) {
                         add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
                     }
                 }
-            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
+            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per") && !(obj["kind"] === "symbolWhenSummoningSelf" && key === "target")) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -1221,9 +1230,9 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
     if (obj["kind"] === "symbolFix" && "symbols" in obj) {
         // 多色配列固定（BS35 F12）：空配列・単色系や写し系との併用をデータ段階で閉じる
         const syms = obj["symbols"]
-        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue"])
+        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue", "ultimate"])
         if (!Array.isArray(syms) || syms.length === 0 || !syms.every((c) => typeof c === "string" && validColors.has(c))) {
-            add(cardId, "symbolFix の symbols は6色の非空配列で書く")
+            add(cardId, "symbolFix の symbols は6色またはultimateの非空配列で書く")
         }
         for (const k of ["color", "count", "copyFromSource", "designatedColorOnSummon"]) {
             if (k in obj) add(cardId, `symbolFix の symbols と ${k} は併用できない`)
@@ -1939,7 +1948,12 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             }
         }
         for (const [key, value] of Object.entries(obj)) {
-            const isGrandwalkerPick = (obj["type"] === "takeGrandwalkerCores" || obj["type"] === "placeGrandwalkerCores") && key === "pick"
+            const isGrandwalkerPick =
+                ((obj["type"] === "takeGrandwalkerCores" ||
+                    obj["type"] === "placeGrandwalkerCores" ||
+                    obj["kind"] === "oracleDeployReplace") ||
+                    (typeof obj["count"] === "number" && obj["to"] === "void")) &&
+                key === "pick"
             const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
             if (isPickField && value && typeof value === "object") {
                 if (Array.isArray(value)) {
@@ -2268,6 +2282,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             trigger?: string
             granted?: { trigger?: string }
             oncePerTurn?: boolean
+            oncePerTurnPerSubject?: boolean
             onceScope?: string
             maxPerTurn?: number
             eventTarget?: string
@@ -2301,8 +2316,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // maxPerTurn（「ターンにN回まで」）も名前スコープで数えるので onceScope との併用を許す（BS20-X01）
             // uTriggerHitReplace（BS29-X07-3）の onceScope:"name" は、kind 自身の実装（logic/uTrigger.ts）が
             // oncePerTurn.ts で数えるので、汎用の oncePerTurn/maxPerTurn 併用は要らない
-            if (e.kind !== "uTriggerHitReplace" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.maxPerTurn === undefined))) {
-                add(id, `onceScope は oncePerTurn: true か maxPerTurn と併用する "name" のみ（${String(e.id)}）`)
+            if (e.kind !== "uTriggerHitReplace" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.oncePerTurnPerSubject !== true && e.maxPerTurn === undefined))) {
+                add(id, `onceScope は oncePerTurn: true・oncePerTurnPerSubject: true・maxPerTurn と併用する "name" のみ（${String(e.id)}）`)
             }
             if (typeof e.id === "string") {
                 if (seenEffectIds.has(e.id)) add(id, `effects の id が重複: ${e.id}`)
@@ -2334,7 +2349,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
             if (e.kind === "cardSelfImmunity") {
                 const raw = e as { zones?: unknown; from?: unknown }
-                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash"
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin"
                 if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
                     add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
                 }

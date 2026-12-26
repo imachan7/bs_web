@@ -1,18 +1,20 @@
 // 《神託》（docs/design/GRANDWALKER.md §4）。条件はカードの oracle に書き、いつ・何個置くかはここだけに書く。
 // 誘発は『召喚時』『煌臨時』『配置時』と同じ列に並べ、順番はターンプレイヤーが決める（Q24312）
-import { instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
+import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
+import { matchesGrandwalker } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CollectedTrigger } from "../blockDeclared"
-import type { CardInstance, CardPick, GameState, Oracle, PlayerId } from "../../type"
+import type { CardInstance, CardPick, EffectDef, GameState, Oracle, PlayerId } from "../../type"
 import type { OracleArrivalKind } from "../../types/grandwalkerAction"
 import { matchesPick } from "../actions/revealAction"
 import { emitEvent, resolveAction, spiritHasFamily } from "../EffectModules"
 import { fireFieldEventTriggers, type FieldEventExtraItem } from "../fieldEventTriggers"
 import { findInstanceAnywhere, getCard, log } from "../GameState"
 import { claimOnce, isOnceUsed } from "../oncePerTurn"
-import { requestActivationConfirm } from "../targeting"
-import { onDeckRemoveTop } from "../zones/deckFaceUp"
-import { offerMilledSourceToHand } from "../zones/mill"
+import { requestActivationConfirm, requestChoice } from "../targeting"
+import { offerMilledSourceToHand, placeDeckTopToTrash } from "../zones/mill"
 
 const DEPLOY_CARDS = 3
 
@@ -131,20 +133,73 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     }
 }
 
+type OracleDeployReplaceEffect = Extract<EffectDef, { kind: "oracleDeployReplace" }>
+
+// G45-19（BS45-088）：配置時《神託》のトラッシュ置きをコア配置に置き換えられる自場の効果（重複不可：先頭1件だけ返す）
+function activeOracleDeployReplacer(
+    state: GameState,
+    pid: PlayerId,
+    gw: CardInstance,
+): { inst: CardInstance; effect: OracleDeployReplaceEffect } | null {
+    for (const src of effectSources(state, pid)) {
+        const level = currentLevel(src).level
+        for (const e of getCard(src.cardId).effects) {
+            if (e.kind !== "oracleDeployReplace") continue
+            if (!entryActive(state, pid, src, e, level)) continue
+            if (!matchesGrandwalker(state, pid, gw, e.pick)) continue
+            return { inst: src, effect: e }
+        }
+    }
+    return null
+}
+
 const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     const { state, owner, self } = ctx
     const player = state.players[owner]
     if (self === null || !player.field.grandwalkers.includes(self) || !oracleActive(state, owner, self) || player.deck.length === 0) return
     const name = getCard(self.cardId).name
+    // 解決時点で同名の創界神ネクサスが既にあるときも、トラッシュ置き・置き換えのどちらもできない
+    if (player.field.grandwalkers.some((gw) => gw !== self && getCard(gw.cardId).name === name)) return
     const count = Math.min(DEPLOY_CARDS, player.deck.length)
-    if (state.interactiveTargets && action.confirmed !== true) {
+    const replacer = activeOracleDeployReplacer(state, owner, self)
+    if (replacer !== null && action.confirmed !== true) {
+        const optReplace = `トラッシュに置かず、コア${replacer.effect.count}個を置く`
+        const optMill = "トラッシュに置く"
+        const optDecline = "置かない"
+        if (ctx.chosenOption === optDecline) {
+            log(state, `${name}《神託》：置かなかった。`)
+            return
+        }
+        if (ctx.chosenOption === optReplace || (!state.interactiveTargets && ctx.chosenOption === undefined)) {
+            noteCoverage(replacer.effect, "oracleDeployReplace")
+            const srcName = getCard(replacer.inst.cardId).name
+            // 置き換えて置くコアはアルテミスの泉の効果で置くもの（Q623：coresGainedFromVoid は出さない）
+            const added = addGrandwalkerCores(state, self, replacer.effect.count, srcName)
+            if (added > 0) {
+                emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: [replacer.inst.instanceId], toInstanceId: self.instanceId, count: added })
+            }
+            return
+        }
+        if (ctx.chosenOption === undefined) {
+            requestChoice(
+                state,
+                owner,
+                `${name}《神託》：${getCard(replacer.inst.cardId).name}の効果で置き換えますか？`,
+                [],
+                false,
+                action,
+                self,
+                "option",
+                [optReplace, optMill, optDecline],
+            )
+            return
+        }
+    } else if (state.interactiveTargets && action.confirmed !== true) {
         requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self, undefined, undefined, "置く")
         return
     }
     // デッキの破棄ではないので millDeck を通さない（Q614）
-    const placed = player.deck.splice(0, count)
-    onDeckRemoveTop(player, count)
-    player.trashCards.push(...placed)
+    const placed = placeDeckTopToTrash(state, owner, count)
     log(state, `${player.name}は${name}の《神託》で、デッキの上から${placed.map((id) => getCard(id).name).join("、")}をトラッシュに置いた。`)
     const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, pick, undefined, undefined, state, owner))).length
     const added = addGrandwalkerCores(state, self, hits, `${name}《神託》`)

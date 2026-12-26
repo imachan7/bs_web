@@ -14,7 +14,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, hasBounceImmunity, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
@@ -578,7 +578,10 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
             // ownNexusIndestructible の alsoBounce（手札）／alsoDeckReturn（デッキ。BS42-065-1）：
             // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める
             const bounceDest = toDeck ? "deck" : "hand"
-            if (hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest)) {
+            if (
+                hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest) ||
+                (pid !== owner && hasBounceImmunity(state, pid, nexus, srcType, bounceDest))
+            ) {
                 log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で${toDeck ? "デッキ" : "手札"}に戻らなかった。`)
                 return
             }
@@ -779,8 +782,11 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
     for (const id of passed) {
         const n = nexusOf(id)
         if (!n) continue
-        // ownNexusIndestructible の alsoBounce（BS28-068）：相手の効果では手札に戻らない（戻す時点で止める）
-        if (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) })) {
+        // ownNexusIndestructible の alsoBounce（BS28-068）・immunityGrant against:"bounce"（G45-5・BS45-087）：相手の効果では手札に戻らない（戻す時点で止める）
+        if (
+            hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }) ||
+            hasBounceImmunity(state, opp, n, srcType, "hand")
+        ) {
             log(state, `${getCard(n.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
             continue
         }
@@ -1542,6 +1548,68 @@ function returnSelfToTegamoto(ctx: ActionCtx): void {
     }
 }
 
+// 相手のスピリット/アルティメット等をオープンして相手の手元に置く（G45-31・BS45-X03・Q7423〜Q7425）
+function returnToTegamotoHandler(
+    ctx: ActionCtx,
+    action: Extract<EffectAction, { type: "return"; to: "tegamoto"; target?: never }>,
+): void {
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    const resolvedFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
+    const poolFilter = resolvedFilter !== undefined && resolvedFilter !== SELF_REQUIRED ? resolvedFilter : undefined
+    const filterOk = (pid: PlayerId, s: CardInstance): boolean =>
+        (resolvedFilter === undefined ||
+            (resolvedFilter !== SELF_REQUIRED && matchesTarget(state, pid, s, resolvedFilter, self?.instanceId))) &&
+        bounceDenial(state, pid, s, "tegamoto", false) === null
+    const pool = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter)
+    const count = action.count
+    let ids: string[] | null
+    if (state.interactiveTargets) {
+        ids = pickTargets(ctx, action, {
+            candidates: pool.map((sp) => sp.instanceId),
+            count,
+            upTo: action.upTo === true,
+            prompt: `${sourceName}：手元に置く対象を選んでください`,
+            verb: "手元に置く",
+        })
+        if (ids === null) return
+    } else {
+        const poolIds = new Set(pool.map((s) => s.instanceId))
+        ids = []
+        for (let i = 0; i < count; i++) {
+            const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !ids!.includes(s.instanceId)
+            const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter)
+            if (!t) break
+            ids.push(t.instanceId)
+        }
+    }
+    if (ids.length === 0) {
+        if (action.upTo === true) recordMoved(state, [])
+        log(state, `${sourceName}：手元に置く対象がいなかった。`)
+        return
+    }
+    const passed = gatePickedTargets(
+        ctx,
+        action,
+        ids,
+        pool.map((sp) => sp.instanceId),
+        (id) => findSpiritAny(state, id) ?? undefined,
+        attemptOf(ctx, "bounce", "targeted"),
+        (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+        (pid) => pid === owner,
+    )
+    if (passed === null) return
+    const moved: string[] = []
+    for (const id of passed) {
+        const found = findSpiritAny(state, id)
+        if (!found) continue
+        if (markBounce(state, found.pid, found.inst, "tegamoto", sourceName)) {
+            moved.push(found.inst.cardId)
+        }
+    }
+    flushBounces(state, passed)
+    recordMoved(state, moved)
+}
+
 const handlers = {
     return: (ctx, action) =>
         action.to === "hand"
@@ -1549,7 +1617,9 @@ const handlers = {
             : action.to === "deckTop"
               ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
               : action.to === "tegamoto"
-                ? returnSelfToTegamoto(ctx)
+                ? action.target === "self"
+                    ? returnSelfToTegamoto(ctx)
+                    : returnToTegamotoHandler(ctx, action)
                 : returnToDeckBottomHandler(ctx, action),
     returnToHandEachHeavyArmorColor: returnToHandEachHeavyArmorColorHandler,
     returnToBurst: returnToBurstHandler,

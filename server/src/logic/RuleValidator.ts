@@ -29,7 +29,7 @@ import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets,
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
@@ -190,7 +190,7 @@ export function validateSummon(
     const cardId = player.hand[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
     const card = getCard(cardId)
-    const banned = fromTegamoto === true ? null : handCardBanned(state, pid, cardId)
+    const banned = fromTegamoto === true ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (banned) return banned
     // ブレイヴは単体で場に出すと**スピリットとして扱われる**ので、どちらもここを通る（§1.1）
     if (!isSummonableCardType(card.type)) return "スピリットカードではありません"
@@ -921,7 +921,7 @@ export function validateCastMagic(
     if (cardId === undefined) return fromTegamoto ? "手元にカードがありません" : "手札にカードがありません"
     const card = getCard(cardId)
     // 手札に限った使用禁止は、手元からの使用には掛からない（Q2592 と同じ考え方。#528）
-    const bannedMagic = fromTegamoto ? null : handCardBanned(state, pid, cardId)
+    const bannedMagic = fromTegamoto ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (bannedMagic) return bannedMagic
     if (!isMagicCard(card, fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
 

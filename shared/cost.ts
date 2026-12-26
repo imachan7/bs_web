@@ -14,7 +14,7 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
-import { flashSummonCostAs, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
@@ -840,12 +840,15 @@ export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { f
         // countSymbols と同じ規則で数える（同じ symbolsOf を通す。#508）:
         // 待機状態も数える／色とシンボルを無いものとして扱う個体は飛ばす／固定・合体ブレイヴ・追加・失うを反映する／
         // 「◯色としても扱う」で得た色は、そのシンボルの色としても数える（元の色も残る）
-        if (inst.colorless) continue
+        if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
         const units = instanceSymbolUnits(inst)
         if (units.length === 0) continue
         for (const unit of units) for (const sym of unit) colors.add(sym)
         if (symbolAs && matchesFamilyFilter(board, pid, inst, symbolAs.family)) colors.add(symbolAs.color)
         for (const c of grantedColorsOf(inst)) colors.add(c)
+    }
+    for (const u of board.players[pid].borrowedSymbolsContinuous ?? []) {
+        for (const sym of onlyColors(u)) colors.add(sym)
     }
     for (const sym of onlyColors(tegamotoFieldSymbols(board.players[pid]))) colors.add(sym)
     return colors
@@ -1423,15 +1426,21 @@ export function selfMillDeckSpec(
     return { maxCount: e.maxCount, per: e.per ?? -1 }
 }
 
-function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData, viaSoryo = false): boolean {
+function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData, viaSoryo = false): CardType[] | "all" | null {
     // お互いのトラッシュの凍結（PX19）の間は、トラッシュのシンボルで軽減できない（2026-10-31 ユーザー確認）
-    if (trashFrozen(board)) return false
-    const selfEntry = zoneSpiritEffectsDisabled(board, cardData.cardId) ? undefined : cardData.effects.find((e) => e.kind === "trashSymbolReduction" && e.scope === "self")
-    if (selfEntry) {
-        noteCoverage(selfEntry, "trashSymbolReduction")
-        return true
+    if (trashFrozen(board)) return null
+    let allowed: CardType[] | null = null
+    const addTypes = (types: CardType[] | undefined): "all" | void => {
+        if (types === undefined) return "all"
+        if (allowed === null) allowed = [...types]
+        else for (const t of types) if (!allowed.includes(t)) allowed.push(t)
     }
-    if (selfSummonCostNotes(board, pid, cardData, "trashSymbols", viaSoryo).length > 0) return true
+    const selfEntry = zoneSpiritEffectsDisabled(board, cardData.cardId) ? undefined : cardData.effects.find((e) => e.kind === "trashSymbolReduction" && e.scope === "self")
+    if (selfEntry && selfEntry.kind === "trashSymbolReduction") {
+        noteCoverage(selfEntry, "trashSymbolReduction")
+        if (addTypes(selfEntry.trashCardTypes) === "all") return "all"
+    }
+    if (selfSummonCostNotes(board, pid, cardData, "trashSymbols", viaSoryo).length > 0) return "all"
     for (const source of effectSources(board, pid)) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -1440,10 +1449,10 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
             if (effect.cardType !== undefined && !cardIsType(board, pid, cardData, effect.cardType)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor, "hand")) continue
             noteCoverage(effect, "trashSymbolReduction")
-            return true
+            if (addTypes(effect.trashCardTypes) === "all") return "all"
         }
     }
-    return false
+    return allowed
 }
 
 // 軽減後の実コスト（フィールドの一致シンボル数だけ軽減、軽減シンボル数が上限）に
@@ -1524,6 +1533,15 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             }
         }
     }
+    // kind:"symbolWhenSummoningSelf"（BS45-X02 魔界七将デストロードRV）：このカード自身が召喚されるとき（領域不問）、
+    // 条件に合う自分のスピリットすべてに指定色のシンボルを追加する
+    for (const effect of cardData.effects) {
+        if (effect.kind !== "symbolWhenSummoningSelf") continue
+        const targets = board.players[pid].field.spirits.filter((s) => cardNameContains(s, effect.target.nameContains)).length
+        if (targets === 0) continue
+        noteCoverage(effect, "symbolWhenSummoningSelf")
+        bonuses.push({ color: effect.color, n: effect.count * targets })
+    }
     return { bonuses, extraUnits, excludeIds }
 }
 
@@ -1591,6 +1609,10 @@ export function effectiveCost(
     // flashSummonFromHand payment:"free"（BS35-033）：召喚コストは0だが余分コスト（螺旋の塔等）は払う（確定規則133行）
     if (fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) {
         return summonSurcharge(board, pid, cardData)
+    }
+    const flashFixedCost = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonFixedCost(board, pid, cardData.cardId, flashZone) : undefined
+    if (flashFixedCost !== undefined) {
+        return flashFixedCost + summonSurcharge(board, pid, cardData)
     }
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const replaceOverride = costReplaceOverride(board, pid, cardData, fromHand, setOrigin)
@@ -1664,7 +1686,7 @@ export function effectiveCost(
                     ? countSymbols(board.players[pid], [color], true, true, cardData, excludeIds) +
                       bonusOf(color)
                     : countSymbols(board.players[pid], [color], true, true, cardData, excludeIds) +
-                      (withTrash ? countTrashSymbols(board.players[pid], [color]) : 0) +
+                      (withTrash !== null ? countTrashSymbols(board.players[pid], [color], withTrash === "all" ? undefined : withTrash) : 0) +
                       // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
                       exReductionSymbols.filter((c) => c === color).length +
                       bonusOf(color)
@@ -1725,7 +1747,7 @@ export function isOriginalSummonCost(
     const millDeckCount = opts?.millDeckCount ?? 0
     if (costOverride !== undefined || millDeckCount > 0) return false
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
-    if (fromHand && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) return false
+    if (fromHand && (origin === undefined || origin === "tegamoto") && (isFlashFreeSummon(board, pid, cardData.cardId, flashZone) || flashSummonFixedCost(board, pid, cardData.cardId, flashZone) !== undefined)) return false
     const setOrigin = origin
     const flashCostAs = fromHand && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo, { effectSummon, fromOrigin: origin ?? (fromHand ? "hand" : "other") }) !== undefined || costReplaceOverride(board, pid, cardData, fromHand, setOrigin) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false

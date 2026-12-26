@@ -11,7 +11,16 @@ import { card } from "../cardDb"
 import { zoneSpiritEffectsDisabled } from "./constraints"
 import { handImmunitySuppressed } from "./handImmunity"
 
-export type SelfImmunityZone = "hand" | "tegamoto" | "trash"
+export type SelfImmunityZone = "hand" | "tegamoto" | "trash" | "revealed" | "kourinOrigin"
+
+export function cardSelfProtectsMagicUse(cardId: string): boolean {
+    for (const effect of card(cardId).effects) {
+        if (effect.kind !== "cardSelfImmunity" || effect.protectMagicUse !== true) continue
+        noteCoverage(effect, "cardSelfImmunity")
+        return true
+    }
+    return false
+}
 
 export function cardSelfImmuneInZone(
     board: Board,

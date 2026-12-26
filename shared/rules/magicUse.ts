@@ -5,7 +5,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { hasMagicBanAll, hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, oncePerTurnMagicLimitReached, ownFieldSymbolColors } from "../cost"
 import { magicConditionFailure } from "../magicCondition"
-import { handCardBanned, magicUseBanKind, timedMagicLocked } from "./constraints"
+import { handCardBanned, magicUseBanKind, tegamotoCardsBanned, timedMagicLocked } from "./constraints"
 import { summonPayPlan } from "./coreGate"
 import { isMagicCard, magicEffectsOf } from "./magicAs"
 import { cardHasFamily } from "./keywordState"
@@ -140,6 +140,6 @@ export function magicFreeUseCandidates(
             ? []
             : player.tegamoto
                   .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
-                  .filter(({ id }) => matchesFilter(id, false))
+                  .filter(({ id }) => matchesFilter(id, false) && tegamotoCardsBanned(board, owner, id) === null)
     return { hand, tegamoto, all: [...hand, ...tegamoto] }
 }

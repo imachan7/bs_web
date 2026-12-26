@@ -252,6 +252,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasSuperHeavyArmorAgainst`（fn）：【超重装甲】（BS36・Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
 - `heavyArmorColorsOf`（fn）：器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 - `hasBraveImmuneAgainst`（fn）：第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
+- `hasArmorNamedEffect`（fn）：効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】）をいずれかの色で持っているか（G45-4・BS45-027）
 
 ## shared/rules/attack.ts
 
@@ -333,6 +334,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/cardSelfImmunity.ts
 
 - `SelfImmunityZone`（型）
+- `cardSelfProtectsMagicUse`（fn）
 - `cardSelfImmuneInZone`（fn）
 - `cardSelfCantReturnOrSwap`（fn）：F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない。
 
@@ -357,7 +359,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasGlobalConstraint`（fn）：match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 - `ownBurstDiscardBlocked`（fn）：globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 - `instSingleCoreCantAct`（fn）：globalConstraint "singleCoreCantAct"：コアがちょうど1個のスピリット／アルティメットはアタック・ブロックできない。
-- `effectDrawCapFor`（fn）：globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
+- `effectDrawCapFor`（fn）：globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス）：drawingPid が1回の効果の発揮で
 - `deckMillBlockedByRule`（fn）：pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
 - `braveCostAsFor`（fn）：合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱うか（BS22-050 の継続・BS22-054 の期間つき・BS30-X08-3 の value:2…
 - `braveBpBonusZeroFor`（fn）：「合体時BP+」を0にする制約（braveBpBonusZero）が、hostPid の合体スピリットに掛かっているか
@@ -405,6 +407,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedContentsFor`（fn）：このプレイヤーに掛かっている期間つき効果の内容
 - `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
 - `handCardBanned`（fn）：手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
+- `tegamotoCardsBanned`（fn）：手元のカードを使用できず、効果も発揮されない制約（G45-32・BS45-X03・Q7426）に掛かるか。
 - `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
 - `timedPlayerRules`（fn）：このプレイヤーに掛かっている「このターンの間」の制約
 - `timedPlayerRulesWithOwner`（fn）：ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
@@ -486,6 +489,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isValidEffectPay`（fn）
 - `isEffectPayPaid`（fn）：「コストを支払った」扱いか（"free" と省略だけ無償。{ fixed: N } も有償：Q198・Q13239）
 - `isEffectPayReducible`（fn）：軽減シンボルやコスト軽減効果が効くか（{ fixed: N } は効かない：Q1822）
+- `grandwalkerPaySources`（fn）：EffectPay が fromGrandwalker のとき、必要コア数を満たす創界神ネクサス一覧を返す（そうでなければ null）
 - `resolveEffectPay`（fn）
 
 ## shared/rules/effectSectionMatch.ts
@@ -554,6 +558,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulSokuNonAliasFieldPay`（fn）：【ソウル神速】で通常フィールド（shinsokuName リザーブ扱い個体を除く）から払うコア合計
 - `flashSummonPayableInstanceIds`（fn）：フラッシュ召喚時のフィールド支払い元制限。null＝制限なし、Set＝支払い元として使えるフィールド個体IDの集合（空集合＝リザーブ限定）
 - `flashSummonCostAs`（fn）：フラッシュ召喚（flashSummonFromHand）による総コスト置換（【雷神速】Q6287）。フラッシュ中のみ有効
+- `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
@@ -1053,7 +1058,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSymbolColorUnits`（fn）：自分のフィールドにあるシンボルから作れる異なる色の最大数（Q26613・Q16780・Q16781・Q16787・Q16788・Q16789・Q5752・Q5644）。
 - `ownSymbolColorCount`（fn）
 - `ownSpiritSymbolColorCount`（fn）：系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）。合体ブレイヴのシンボルはホストの一部として数え、アルティメット・ネクサスは含めない
-- `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。
+- `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05／BS45-063）。
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
 
 ## shared/rules/targetCandidates.ts
@@ -1367,7 +1372,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeSummonHandDiscardPay`（fn）：summonCostHandDiscardPay：「スピリットカード**1枚**の召喚に」なので、手札破棄で支払った時点で貸与を使い切る（仮想発生源を1つ取り除く）。
 - `destroyBpThresholdBonusFor`（fn）：発生源の持ち主の効果による「BP◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus"）。
 - `destroyCostThresholdBonusFor`（fn）：発生源の持ち主の効果による「コスト◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus" metric:"cost"）。BS34-0…
-- `destroyBpIgnoresSuperArmor`（fn）：発生源の持ち主の「BP破壊効果」が【超装甲】では防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor。BS34-002-2…
+- `destroyBpIgnoresSuperArmor`（fn）：発生源の持ち主の「BP破壊効果」が装甲系で防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor / ignoreAllAr…
 - `tryLifeDamageMillGuard`（fn）：kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match …
 - `tryOwnLifeFloorByCost`（fn）：kind:"ownLifeFloor" の costSelfToTrash 版：自分のライフが0になるとき、このネクサスをトラッシュに置いてライフを0にしない。呼び出し側が lif…
 - `summonedExhaustGrantSource`（fn）：kind:"summonedExhaustGrant"：「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源（無ければ null。
@@ -2497,6 +2502,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `setKyoshuUsed`（fn）
 - `kyoshuAlternativePays`（fn）：【強襲】のコストの代替支払い（kind:"kyoshuAlternativePayGrant"）のうち今有効な付与。
 - `daikyoshuMillBonusTotal`（fn）：このスピリットの【大強襲】で破棄する枚数への加算（kind:"daikyoshuMillBonus"。BS43-RV031-3）。
+- `kyoshuIncludesGrandwalker`（fn）：このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 Lv2）
 
 ## server/src/logic/keywords/myUnit.ts
 
@@ -2948,8 +2954,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canPayHandDiscardMany`（fn）：cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い
 - `applyHandDiscardMany`（fn）：cost.handDiscardMany の実行。対話で選択が要るときは remaining と nextPicked を返し、呼び出し元が suspend する
 - `runReviveThen`（fn）：reviveOnDestroy の then 解決。thenOnlyIfSourceOnField は発生源が場に残っているときだけ（BSC31-045 / Q12200）、
-- `summonSpiritFromHandCandidates`（fn）：F45-17（BS45-X04）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
-- `startReviveSummonSpiritFromHand`（fn）：F45-17（BS45-X04）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInternal で残す
+- `summonSpiritFromHandCandidates`（fn）：F45-17（BS45-X04）・G45-8（BS45-035）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添…
+- `startReviveSummonSpiritFromHand`（fn）：F45-17（BS45-X04）・G45-8（BS45-035）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInt…
+- `startRevivePayAction`（fn）：G45-3（BS45-009）・G45-9（BS45-046）：reviveOnDestroy.cost.action を既存の pay 経由で支払い、完了後に reviveFin…
 
 ## server/src/logic/reviveDrawCost.ts
 
@@ -3338,6 +3345,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ZoneCardCounter`（型）
 - `countZoneCards`（fn）
 
+## server/src/logic/zones/deckBottomToTegamoto.ts
+
+- `OfferDeckBottomToTegamotoAction`（型）
+- `pushDeckBottomWithTegamotoOffer`（fn）：デッキの下に戻すカードのうち onDeckBottomToTegamoto に合うものは、かわりにオープンして手元に置く（対話時は1枚ずつ確認）。
+- `offerDeckBottomToTegamotoHandler`（const）
+
 ## server/src/logic/zones/deckFaceUp.ts
 
 - `isDeckIndexFaceUp`（fn）
@@ -3357,6 +3370,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/zones/mill.ts
 
+- `placeDeckTopToTrash`（fn）：デッキの上から count 枚をトラッシュに置く（デッキ破棄ではないので millDeck を通さない。Q614・BS45-X06・Uトリガー・《神託》共通）
 - `millCapFor`（fn）
 - `mutualMillCapRemainingFor`（fn）：器AM：globalConstraint "millCap" の mutual:true 版（BS13-026キグナ・スワンMk-II）。
 - `millCapPerTurnRemaining`（fn）：globalConstraint "millCap" の perTurn:true 版（BS04侵されざる聖域Lv2）：pidのデッキが
@@ -3564,6 +3578,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `DeckSideCoreAction`（型）
 
+## server/src/types/effectActionReturn.ts
+
+- `ReturnAction`（型）
+
 ## server/src/types/effectActionScheduled.ts
 
 - `ScheduledAction`（型）
@@ -3605,7 +3623,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectPay.ts
 
-- `EffectPay`（型）：効果による召喚・配置の支払い方法（docs/design/SHINKOURIN_PARTS.md §2）。
+- `EffectPay`（型）
 
 ## server/src/types/fieldEvent.ts
 

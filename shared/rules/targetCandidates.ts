@@ -113,7 +113,7 @@ export function pickEnemyCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: KindsFilter,
-    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
     ctx?: PayJudgeContext,
 ): CardInstance[] {
     const attempt: EffectAttempt = {
@@ -123,7 +123,7 @@ export function pickEnemyCandidates(
         probing: true,
         ...(sourceType !== undefined ? { sourceType } : {}),
         ...(sourceColors !== undefined ? { sourceColors } : {}),
-        ...(ignoreSuperArmor === "allArmor" ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+        ...(ignoreSuperArmor === "pierceAll" ? { pierce: "all" as const } : ignoreSuperArmor === "allArmor" ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
     }
     return targetableSpirits(
         board,
@@ -189,7 +189,7 @@ export function pickAnySideCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: KindsFilter,
-    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
     ctx?: PayJudgeContext,
 ): CardInstance[] {
     const opp = opponentOf(owner)
@@ -276,10 +276,10 @@ function destroyBpBonusEntryMatches(
                             effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"),
                             srcType,
                             extra,
-                        )) && numeric
+                        )) && (numeric || effect.ignoreAllArmor === true)
               )
             : effect.forUltimate
-                ? !(srcType === "ultimate" && numeric)
+                ? !(srcType === "ultimate" && (numeric || effect.ignoreAllArmor === true))
                 : !(srcType === "spirit" || srcType === "magic")
     ) {
         return false
@@ -315,17 +315,19 @@ export function destroyCostThresholdBonusFor(board: Board, ownerPid: PlayerId, s
     return total
 }
 
-export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): boolean {
+export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): boolean | "allArmor" {
+    let superOnly = false
     for (const source of effectSources(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "destroyBpThresholdBonus" || effect.ignoreSuperArmor !== true) continue
+            if (effect.kind !== "destroyBpThresholdBonus" || (effect.ignoreSuperArmor !== true && effect.ignoreAllArmor !== true)) continue
             if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
-            return true
+            if (effect.ignoreAllArmor === true) return "allArmor"
+            superOnly = true
         }
     }
-    return false
+    return superOnly
 }
 
 export function ownSideDestroyCandidates(board: Board, owner: PlayerId, selfInstanceId: string | undefined, filter: ResolvedTargetFilter, ctx?: PayJudgeContext): CardInstance[] {
@@ -340,7 +342,7 @@ function applyDestroyFilterBonuses(
     srcInst: CardInstance | undefined,
     raw: ResolvedTargetFilter,
     ctx?: PayJudgeContext,
-): { filter: ResolvedTargetFilter; ignoreSuperArmor: boolean } {
+): { filter: ResolvedTargetFilter; ignoreSuperArmor: boolean | "allArmor" } {
     const filter: ResolvedTargetFilter = { ...raw }
     const numericMaxBp = typeof raw.maxBp === "number"
     const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
@@ -378,7 +380,7 @@ export function destroyCandidateCountForPay(
         for (const rawF of action.eachFilter) {
             const { filter: rf, ignoreSuperArmor } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, rawF, ctx)
             const ok = (s: CardInstance): boolean => !isTrashWaiting(s) && matchesTarget(board, findBattlerOnBoard(board, s.instanceId)?.pid ?? opp, s, rf, selfInstanceId)
-            const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+            const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
             const list = action.anySide
                 ? pickAnySideCandidates(board, owner, ok, srcColors, srcType, "other", rf, armorIgnore, ctx)
                 : pickEnemyCandidates(board, opp, Infinity, ok, srcColors, srcType, "other", rf, armorIgnore, ctx).filter((s) => !isTrashWaiting(s))
@@ -407,7 +409,7 @@ export function destroyCandidateCountForPay(
     if (action.side === "own") return ownSideDestroyCandidates(board, owner, selfInstanceId, filter, ctx).length
     const { filter: bonused, ignoreSuperArmor } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, filter, ctx)
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, bonused, selfInstanceId)
-    const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
     if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "other", bonused, armorIgnore, ctx).length
     return pickEnemyCandidates(board, opp, Infinity, (s) => !isTrashWaiting(s) && matches(s), srcColors, srcType, "other", bonused, armorIgnore, ctx).length
 }

@@ -9,6 +9,7 @@ import type {
     CardInstance,
     CardType,
     Color,
+    SymbolMark,
     SoulCoreLocation,
     EndStepLock,
     GameState,
@@ -60,6 +61,9 @@ export interface BoardPlayer {
     tempHandKeywordGrants?: { cardId: string; keyword: Keyword }[]
     // ソウルコアの居場所（26系。公開情報。コア数値には含まれない。docs/design/SOULCORE.md）
     soulCore?: SoulCoreLocation | null
+    // 相手の通常ネクサスから借り受けているシンボル（G45-18・BS45-085）。recomputeContinuous が毎回再計算する
+    borrowedSymbolsContinuous?: SymbolMark[][]
+    tegamotoSymbolBannedIdsContinuous?: string[]
 }
 
 export interface Board {

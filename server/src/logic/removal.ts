@@ -266,14 +266,15 @@ function enterDestroyWaiting(
     }
     const master = getCard(inst.cardId)
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
-    if (cause === "destroy" && (timedContentsOn(state, inst).some((c) => c.type === "indestructible") || hasIndestructibleConstraint(state, ownerPid, inst))) {
+    // pierce:"all"（BS45-X01【龍射撃】・Q7409〜Q7410）は「破壊されない」・破壊耐性を貫通する
+    if (cause === "destroy" && context?.pierce !== "all" && (timedContentsOn(state, inst).some((c) => c.type === "indestructible") || hasIndestructibleConstraint(state, ownerPid, inst))) {
         log(state, `${player.name}の${master.name}は破壊されなかった（破壊されない）。`)
         return null
     }
     // バトルの破壊は attackerContext も sourceType を持つため battle の有無で除く
     // 破壊耐性（immunityGrant against:"destroy"）は by が防ぐ側を決める（F17。
     // by:"opponent" は相手の効果だけ、by:"any" は自分の効果も）。ここで相手限定にしない
-    if (cause === "destroy" && context?.sourceType !== undefined && context.battle === undefined && context.sourcePid !== undefined) {
+    if (cause === "destroy" && context?.pierce !== "all" && context?.sourceType !== undefined && context.battle === undefined && context.sourcePid !== undefined) {
         const denial = destroyDenial(state, {
             ownerPid,
             target: inst,

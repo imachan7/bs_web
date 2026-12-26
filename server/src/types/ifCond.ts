@@ -1,6 +1,6 @@
 // if アクションの条件。effectAction.ts から移した。
 
-import type { BurstDestroyedCond, CardType, Color, EffectCounter, SymbolMark, TargetFilter } from "../type"
+import type { BurstDestroyedCond, CardType, Color, EffectCounter, GrandwalkerPick, SymbolMark, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { SummonedFrom } from "./cardInstance"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
@@ -63,6 +63,7 @@ export type IfCond =
     | { selfSummonedFrom: SummonedFrom }
     | { lastBuffed: TargetFilter }
     | { lastTargetMatches: TargetFilter }
+    | { lastTargetGrandwalker: GrandwalkerPick }
     | { ownMagicUsedThisTurn: CardPick }
     | { ownLifeLostThisTurn: true }
     | { ownLifeNotLostThisTurn: true }

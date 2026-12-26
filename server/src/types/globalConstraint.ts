@@ -27,7 +27,7 @@ export type GlobalConstraintDef =
     | { type: "opponentNexusesUnexhaustable"; phase?: Phase } // 発生源の持ち主から見た相手のネクサスは疲労させられない（【強襲】の疲労元等も止める）。phase 指定時はそのステップ中のみ
     | { type: "cantReduceOpponentLifeWhileSelfRefreshed" } // 発生源が自分のアタック中に回復状態なら、そのアタックの間は発生源自身が相手のライフを減らせない（同じ持ち主の別スピリット・アタック外の効果は止めない。2026-11-24 ユーザー確認。2026-09-02 の「広い読み」は撤回）
     | { type: "noDrawInMain" } // 両陣営とも、メインステップの間はドローできない
-    | { type: "opponentEffectDrawCap"; max: number } // 発生源の持ち主から見た相手は、1回の効果の発揮で max 枚を超えてドローできない（BS29-068 翡翠の老木 Lv1･Lv2。「相手が効果でドローするとき、1枚しかドローできない」。判定は shared/rules/constraints.ts の effectDrawCapFor。引いた枚数は state.effectDrawnByUse が効果ごとに数える）
+    | { type: "effectDrawCap"; side: "opponent" | "both"; max: number } // 1回の効果の発揮で max 枚を超えてドローできない（side:"opponent"＝BS29-068 翡翠の老木、side:"both"＝BS45-XX02 創界神オシリスの神域・Q22896。判定は shared/rules/constraints.ts の effectDrawCapFor。引いた枚数は state.effectDrawnByUse が効果ごとに数える）
     | { type: "noDrawInNonBlueBurst" } // お互い、青以外のカードのバースト効果ではドローできない（BS29-071 剣帝眠る霊廟 Lv1･Lv2。バースト効果そのものの解決中だけ。GameState.draw が state.currentEffectSource.burst と色で判定する）
     | { type: "noHandDiscardInMain" } // 両陣営とも、メインステップの間は手札を破棄できない（判定は shared/rules.ts の canDiscardHand。コストとしての破棄も止まる＝COST_MODEL.md §1）
     | { type: "handTrashSpiritEffectsDisabled" } // 両陣営の手札・トラッシュにあるスピリットカード自身の効果が発揮されない（判定は shared/rules/constraints.ts の zoneSpiritEffectsDisabled。2026-10-23 ユーザー確認）
@@ -181,3 +181,9 @@ export type GlobalConstraintDef =
     | { type: "opponentHandLimit"; max: number } // F44-11：相手の手札は max+1 枚以上にならず、すでに max+1 枚以上のとき max 枚になるように相手が破棄する（BS44-030 Lv2-3・Q7192〜Q7196。手札増加は shared/rules/handGate.ts で1か所に止め、超過破棄は ruleProcessing.ts で手札耐性を尊重して行う）
     | { type: "noDrawByEffectSource"; colors: Color[]; sourceTypes: CardType[] } // F45-9（BS45-024）：発生源の色が colors のいずれかを含み、種別が sourceTypes に含まれる効果（バースト・創界神ネクサス含む）で、お互いドローできない（Q7332〜Q7334）
     | { type: "bpMinusSingleToAll" } // F45-22（BS45-RV004）：発生源の持ち主が相手のスピリット/アルティメット1体を対象とした「BP-効果」を発揮するとき、その対象をすべてにする
+    | {
+          type: "kourinRestrict"
+          allowedOnto: ("spirit" | "nexus")[] // 重ねられる対象の種類（BS45-058: ["spirit", "nexus"]、BS45-090: ["spirit"]）。ここに無い種類（アルティメット・魂状態等）は色が一致しても《煌臨》できない（Q22878・Q22879）
+          ignoreBraveCost: boolean // 合体スピリットのブレイヴのコストを無視する（BS45-058: true、BS45-090: false。スピリット状態のブレイヴ自身のコストは無視しない：Q7386）
+          forbidMainStep: boolean // メインステップで《煌臨》できない（BS45-090: true、BS45-058: false）
+      } // G45-14（BS45-058 Lv2・BS45-090 Lv1-2）：お互い、色が完全一致する allowedOnto にしか《煌臨》できない（手札/手元と煌臨元の双方が耐性を持つ場合のみ通過：Q7387・Q22875）

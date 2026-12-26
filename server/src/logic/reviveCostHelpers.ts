@@ -9,6 +9,7 @@ import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
+import { handGainDenial } from "./handGate"
 import { summonPayPlan } from "./summonCores"
 import { summonDenial } from "./summonGate"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
@@ -158,8 +159,9 @@ export function runReviveThen(
     resolveAction(state, ownerPid, inst, effect.then)
 }
 
-// F45-17（BS45-X04）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
-// alsoVoidCoreToSelf があるときは、ボイドから置ける分を加味して維持コア割れしないか判定する（Q7429・Q7431）
+// F45-17（BS45-X04）・G45-8（BS45-035）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
+// alsoVoidCoreToSelf があるときは、ボイドから置ける分を加味して維持コア割れしないか判定する（Q7429・Q7431）。
+// revived が toHand のときは場に残らないため維持コア保護を掛けず、手札増加の禁止だけ確認する（BS45-035）
 export function summonSpiritFromHandCandidates(
     state: GameState,
     ownerPid: PlayerId,
@@ -170,6 +172,8 @@ export function summonSpiritFromHandCandidates(
     const spec = effect.cost?.summonSpiritFromHand
     if (!spec) return []
     const player = state.players[ownerPid]
+    const toHand = "toHand" in effect.revived
+    if (toHand && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null) return []
     const voidBonus =
         effect.alsoVoidCoreToSelf !== undefined &&
         effect.alsoVoidCoreToSelf > 0 &&
@@ -177,9 +181,9 @@ export function summonSpiritFromHandCandidates(
             ? effect.alsoVoidCoreToSelf
             : 0
     const minSelf = instMinLevelCores(inst)
-    // ボイドからコアを置けない制限下では、消滅（コア0）など維持コア未満の個体は残れない（Q7431）
-    if (inst.cores + voidBonus < minSelf) return []
-    const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: minSelf }
+    // 場に残る効果でボイドからコアを置けない制限下では、消滅（コア0）など維持コア未満の個体は残れない（Q7431）
+    if (!toHand && inst.cores + voidBonus < minSelf) return []
+    const keep: SourceCoreKeep | undefined = toHand ? undefined : { instanceId: inst.instanceId, keepCores: minSelf }
     const isPaid = isEffectPayPaid(spec.pay)
     if (voidBonus > 0) inst.cores += voidBonus
     try {
@@ -187,6 +191,7 @@ export function summonSpiritFromHandCandidates(
             const card = getCard(id)
             if (card.type !== "spirit") return []
             if (!cardHasFamily(state, ownerPid, card, spec.family)) return []
+            if (spec.cost !== undefined && card.cost !== spec.cost) return []
             if (summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect", ...(isPaid ? { paid: true as const } : {}) }) !== null) return []
             const maintain = summonMinCores(state, ownerPid, card)
             if (!isPaid) {
@@ -200,7 +205,7 @@ export function summonSpiritFromHandCandidates(
     }
 }
 
-// F45-17（BS45-X04）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInternal で残す
+// F45-17（BS45-X04）・G45-8（BS45-035）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInternal で残す／手札へ戻す
 export function startReviveSummonSpiritFromHand(
     state: GameState,
     ownerPid: PlayerId,
@@ -218,7 +223,8 @@ export function startReviveSummonSpiritFromHand(
             payVoidOneToSelf(state, ownerPid, inst, source)
         }
     }
-    const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
+    const toHand = "toHand" in effect.revived
+    const keep: SourceCoreKeep | undefined = toHand ? undefined : { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
     const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
     const srcInst = source ?? inst
     const sourceName = getCard(srcInst.cardId).name
@@ -226,7 +232,37 @@ export function startReviveSummonSpiritFromHand(
     summonFreeFromHandIndex(state, ownerPid, sourceName, handIndex, undefined, {
         ...(spec.pay !== "free" ? { payCost: true as const, effectPay: spec.pay } : {}),
         summonedBy: isPaid ? "effect" : "freeEffect",
-        sourceKeep: keep,
+        ...(keep !== undefined ? { sourceKeep: keep } : {}),
+        then: {
+            type: "reviveFinishInternal",
+            targetInstanceId: inst.instanceId,
+            sourceInstanceId: srcInst.instanceId,
+            effectId: effect.id,
+            rested,
+            sourceName,
+            mode,
+        },
+    })
+}
+
+// G45-3（BS45-009）・G45-9（BS45-046）：reviveOnDestroy.cost.action を既存の pay 経由で支払い、完了後に reviveFinishInternal で残す
+export function startRevivePayAction(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source: CardInstance | undefined,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    mode: "destroy" | "bounce",
+): void {
+    const costAction = effect.cost?.action
+    if (!costAction) return
+    const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
+    const srcInst = source ?? inst
+    const sourceName = getCard(srcInst.cardId).name
+    resolveAction(state, ownerPid, srcInst, {
+        type: "pay",
+        confirmed: true,
+        cost: costAction,
         then: {
             type: "reviveFinishInternal",
             targetInstanceId: inst.instanceId,

@@ -54,7 +54,7 @@ export function pickEnemyCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）。"pierceAll"＝相手の効果で防げない（BS45-X01）
 ): CardInstance[] {
     const attempt: EffectAttempt = {
         // 「手札に戻らない」(bounceImmune)は対象に選べて解決で戻らないだけ（2026-10-23 ユーザー確認）なので、候補の列挙では bounce を渡さない。
@@ -67,7 +67,7 @@ export function pickEnemyCandidates(
         probing: true,
         ...(sourceType !== undefined ? { sourceType } : {}),
         ...(sourceColors !== undefined ? { sourceColors } : {}),
-        ...(ignoreSuperArmor === "allArmor" ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+        ...(ignoreSuperArmor === "pierceAll" ? { pierce: "all" as const } : ignoreSuperArmor === "allArmor" ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
     }
     return targetableSpirits(
         state,
@@ -92,7 +92,7 @@ export function pickAnySideCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
 ): CardInstance[] {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：マジックの効果なら、片側だけに変更する選択が済んでいる場合がある
@@ -116,7 +116,7 @@ export function pickAnySideByBp(
     op: EffectAttempt["op"] = "other",
     // 除去（破壊・手札に戻す・コアを取り除く）の自動選択は、BPに関わらず相手のスピリットを先に選ぶ
     preferOpponent = false,
-    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
     filter?: { kinds?: ("spirit" | "ultimate")[] },
 ): { pid: PlayerId; inst: CardInstance } | null {
     const opp = opponentOf(owner)
@@ -158,7 +158,7 @@ export function pickEnemyByBp(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
 ): CardInstance | null {
     const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter, ignoreSuperArmor)
     // 破壊待機状態の体も対象に取れるが、自動選択（AI・非対話）では、ほかに候補がいれば選ばない

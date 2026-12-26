@@ -456,8 +456,8 @@ function destroyBpBonusEntryMatches(
     const isGwSource = srcType === "nexus" && resolvedCid !== undefined && getCard(resolvedCid).nexusKind === "grandwalker"
     const extraTypes = srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined
     const typeOk = effect.sourceTypes !== undefined
-        ? (isGwSource ? effect.sourceTypes.includes("grandwalker") : effectSourceTypeMatches(effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"), srcType, extraTypes)) && numeric
-        : effect.forUltimate ? srcType === "ultimate" && numeric : srcType === "spirit" || srcType === "magic"
+        ? (isGwSource ? effect.sourceTypes.includes("grandwalker") : effectSourceTypeMatches(effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"), srcType, extraTypes)) && (numeric || effect.ignoreAllArmor === true)
+        : effect.forUltimate ? srcType === "ultimate" && (numeric || effect.ignoreAllArmor === true) : srcType === "spirit" || srcType === "magic"
     if (!typeOk) return false
     return entryActive(state, ownerPid, source, effect, level)
 }
@@ -512,7 +512,7 @@ export function destroyCostThresholdBonusFor(
     return total
 }
 
-// 発生源の持ち主の「BP破壊効果」が【超装甲】では防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor。BS34-002-2・Q5627・Q5628）
+// 発生源の持ち主の「BP破壊効果」が装甲系で防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor / ignoreAllArmor。BS34-002-2・BS45-003・Q7310〜Q7312）
 export function destroyBpIgnoresSuperArmor(
     state: GameState,
     ownerPid: PlayerId,
@@ -520,17 +520,19 @@ export function destroyBpIgnoresSuperArmor(
     numeric: boolean,
     sourceCardId?: string,
     sourceInst?: CardInstance | null,
-): boolean {
+): boolean | "allArmor" {
+    let superOnly = false
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "destroyBpThresholdBonus" || effect.ignoreSuperArmor !== true) continue
+            if (effect.kind !== "destroyBpThresholdBonus" || (effect.ignoreSuperArmor !== true && effect.ignoreAllArmor !== true)) continue
             if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
-            return true
+            if (effect.ignoreAllArmor === true) return "allArmor"
+            superOnly = true
         }
     }
-    return false
+    return superOnly
 }
 
 // kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match に一致していれば true（ライフを守る）。
@@ -1050,6 +1052,7 @@ export function countEffectCounter(
     if (counter === "exhaustedEnemies") return countExhaustedEnemies(state, owner, opp, sourceType)
     if (counter === "opponentHand") return state.players[opp].hand.length
     if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
+    if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length
     if (counter === "ownHand") return state.players[owner].hand.length
     if (counter === "ownSetBursts") return state.players[owner].burstSet ? 1 : 0
     if (counter === "ownSpiritsCostTotal") return battlers(state.players[owner]).reduce((n, s) => n + getCard(s.cardId).cost, 0)

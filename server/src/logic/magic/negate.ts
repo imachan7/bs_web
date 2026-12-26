@@ -25,6 +25,7 @@ import { moveSoulCore, moveSoulCoreAllowed, soulCoreLeavesField, wouldDeplete } 
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { destroySpirit } from "../removal"
 import { millAllowed, millDeck } from "../zones/mill"
+import { cardSelfProtectsMagicUse } from "../../../../shared/rules/cardSelfImmunity"
 
 // マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 // 見つからない条件（レベル・色・ステップ・ターン・ターン1回・コストが払えない）はすべてここで弾くので、
@@ -100,6 +101,8 @@ export function findMagicNegateSource(
     nexusPayer?: CardInstance
     exhaustCandidates?: CardInstance[]
 } | null {
+    // マジック効果自体が相手の効果を受けないカード（BS45-051・Q7371）は無効化されない
+    if (!opts?.forBurst && !opts?.forAccel && cardSelfProtectsMagicUse(card.cardId)) return null
     const defenderPid = opponentOf(casterPid)
     // 【氷壁】限定の支払い代替・タイミング置換（BS09-062ノルンの泉／BS09-077アイスバーグ）
     const nexusPayer = magicNegateNexusPayer(state, defenderPid)
