@@ -2486,7 +2486,6 @@
     "keyword": "rensa",
     "trigger": "onAttack",
     "levels": [
-     1,
      2,
      3
     ],
@@ -3056,7 +3055,6 @@
     "keyword": "rensa",
     "trigger": "onAttack",
     "levels": [
-     1,
      2,
      3
     ],
@@ -6310,7 +6308,6 @@
     "keyword": "rensa",
     "trigger": "onAttack",
     "levels": [
-     1,
      2,
      3
     ],
@@ -6528,7 +6525,6 @@
     "keyword": "rensa",
     "trigger": "onAttack",
     "levels": [
-     1,
      2,
      3
     ],

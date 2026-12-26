@@ -49,7 +49,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             return
         }
         if (action.optional === true && !action.confirmed && state.interactiveTargets) {
-            requestActivationConfirm(state, owner, `${card.name}：コストを支払わずに配置しますか？`, { ...action, confirmed: true }, null, undefined, { sourceCardId: cardId })
+            requestActivationConfirm(state, owner, `${card.name}：コストを支払わずに配置しますか？`, { ...action, confirmed: true }, null, undefined, { sourceCardId: cardId }, "配置する")
             return
         }
         if (player.burst === cardId) {
@@ -104,6 +104,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             null,
             undefined,
             { sourceCardId: cardId },
+            "召喚する",
         )
         return
     }

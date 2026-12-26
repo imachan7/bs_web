@@ -107,7 +107,9 @@ console.log("=== 1. BS45-RV010 ホワイトポーション: 回復＋白1色創�
     handleAction(s, "p2", { type: "pass" })
     const err = handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
     assert(err === null, `RV010-1b: 使用開始 (${err})`)
-    // 白1色創界神2つのうちどれからコアを取るか選択待ちで中断（pay の任意選択と統合）
+    assert(s.pendingChoice?.kind === "option" && s.pendingChoice.optional === true, "RV010-1b: 「さらに、〜することで」を払うかを聞く")
+    handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![0]! })
+    // 白1色創界神2つのうちどれからコアを取るか選択待ちで中断
     assert(s.pendingChoice?.kind === "target" && s.pendingChoice.candidates.length === 2, `RV010-1b: 創界神選択待ち (${s.pendingChoice?.kind})`)
     handleAction(s, "p1", { type: "resolveChoice", instanceId: gw2.instanceId })
     assert(s.pendingChoice === null, "RV010-1b: 選択完了")
@@ -117,6 +119,19 @@ console.log("=== 1. BS45-RV010 ホワイトポーション: 回復＋白1色創�
     handleAction(s, "p1", { type: "pass" })
     const blkErr = handleAction(s, "p2", { type: "block", instanceId: blk.instanceId })
     assert(blkErr !== null, "RV010-1b: 中断再開後もアンブロッカブルが付与されている")
+}
+{
+    // 1c. 払わないを選ぶと、回復だけして創界神のコアは減らない（聞かずに払っていた。2026-12-27）
+    const s = game("rv010-decline", true)
+    const atk = putSpirit(s, "p1", VANILLA, 1)
+    const gw = putGw(s, "p1", ARTEMIS, 2)
+    s.players.p1.hand = [WHITE_POTION]
+    s.phase = "attack"
+    handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId })
+    handleAction(s, "p2", { type: "pass" })
+    assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "RV010-1c: 使用開始")
+    assert(handleAction(s, "p1", { type: "resolveChoice" }) === null, "RV010-1c: 払わない")
+    assert(s.pendingChoice === null && !atk.isRested && gw.cores === 2, `RV010-1c: 回復だけして、コアは減らない（${gw.cores}）`)
 }
 {
     // 1c. 動かない：6色創界神では払えない（回復のみ・ブロック可能）／自アルティメットは回復対象外

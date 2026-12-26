@@ -10,7 +10,7 @@ const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・効果�
 
 type Answer = "press" | "decline"
 
-// 「できる」の確認に答える。press＝「発動する」、decline＝断る。候補選びは先頭を選ぶ。
+// 「できる」の確認に答える。press＝確認の単一選択肢（動詞はプロンプトに合わせて変わる。#2185）、decline＝断る。候補選びは先頭を選ぶ。
 // seq の数だけ確認に答える。seq が尽きたら確認は開いたまま残す（想定外の確認は盤面の「選択待ち」の差分で落ちる）
 function answer(t: ScenarioCtx, seq: Answer[]) {
     let i = 0
@@ -18,10 +18,10 @@ function answer(t: ScenarioCtx, seq: Answer[]) {
     for (let n = 0; n < 10 && t.state.pendingChoice; n++) {
         const pc = t.state.pendingChoice
         const side = pc.pid === t.me ? "me" : "opp"
-        if (pc.kind === "option" && (pc.options ?? []).includes("発動する")) {
+        if (pc.kind === "option" && pc.confirm === true && (pc.options ?? []).length === 1) {
             if (i >= seq.length) return
             const a = seq[i++]!
-            t.act(side, a === "press" ? { type: "resolveChoice", option: "発動する" } : { type: "resolveChoice" })
+            t.act(side, a === "press" ? { type: "resolveChoice", option: pc.options![0]! } : { type: "resolveChoice" })
         } else if (pc.kind === "option") {
             t.act(side, { type: "resolveChoice", option: pc.options![0]! })
         } else {
