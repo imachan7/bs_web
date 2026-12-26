@@ -56,7 +56,7 @@ import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestCh
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireEffectHasCandidate } from "./fireEffect"
-import { lastTargetsOf, newRecordScope, withMovedProbe } from "../record"
+import { lastTargetsOf, newRecordScope, recordTargets, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
@@ -1870,10 +1870,11 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (action.tax && state.burstTaxUnpaid) state.burstTaxUnpaid--
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）
     if (action.oncePerTurn === true && self && payOnceKey !== undefined) markOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")
+    const outerTargets = lastTargetsOf(state)
     const scope = newRecordScope()
     const resolvedCost: EffectAction =
         cost.type === "combineOwnBrave" && cost.braveFromLastTarget === true && cost.braveFromLastTargetIds === undefined
-            ? { ...cost, braveFromLastTargetIds: lastTargetsOf(state) }
+            ? { ...cost, braveFromLastTargetIds: outerTargets }
             : cost
     // then には「そのスピリット」（イベント対象）、cost には払うと決めた個体を明示する
     const targetOf = (a: EffectAction): string | undefined => (a === then ? eventTargetId : a === resolvedCost ? paidId : undefined)
@@ -1896,6 +1897,10 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     resolveInOrder(state, tollCovered ? [then] : [resolvedCost, then], {
         resolve: (a) => {
             state.recordScope = scope
+            // cost が lastTargets を書いていないときだけ、pay より前に記録された対象（BS45-RV010 の回復させたスピリット等）を then へ引き継ぐ
+            if (a === then && outerTargets.length > 0 && state.lastTargets?.[scope] === undefined) {
+                recordTargets(state, outerTargets)
+            }
             const target = targetOf(a)
             const aSelf = selfOf(a)
             ctx.resolve(a, {
@@ -1915,6 +1920,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 action: a,
                 actorPid: owner,
                 recordScope: scope,
+                ...(a === then && outerTargets.length > 0 ? { fallbackLastTargets: outerTargets } : {}),
                 ...(aSelf === self && sourceCardId !== undefined ? { sourceCardId } : {}),
                 ...(targetOf(a) !== undefined ? { targetInstanceId: targetOf(a)! } : {}),
                 ...(aColors !== undefined ? { sourceColors: aColors } : {}),

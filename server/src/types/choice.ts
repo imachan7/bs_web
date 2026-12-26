@@ -779,6 +779,7 @@ export type ResumeFrame =
           action: EffectAction
           actorPid?: PlayerId // 省略時は再開を駆動している側の pid として解決する
           recordScope?: string
+          fallbackLastTargets?: string[] // pay の cost が recordTargets を呼ばなかったとき、外側の recordScope から引き継ぐ lastTargets（BS45-RV010）
           // この効果を誘発した待機の出来事（GameState.waitingEvent へ戻す）。null＝誘発の入口が「無し」と明示した／未指定＝pushResumeFrames が積む時点の state から写す
           waitingEvent?: string | null
           burst?: { pid: PlayerId; cardId: string } // 積んだ時点でバースト効果そのものを解決中だった
