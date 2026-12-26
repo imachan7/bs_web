@@ -83,6 +83,22 @@ function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType
     return inst
 }
 
+// atkPid がアタックし、相手の blocker がブロックして、バトルの解決まで進める
+function blockAndResolve(s: GameState, atkPid: PlayerId, attacker: ReturnType<typeof createInstance>, blocker: ReturnType<typeof createInstance>): void {
+    const defPid: PlayerId = atkPid === "p1" ? "p2" : "p1"
+    s.turnPlayer = atkPid
+    assert(handleAction(s, atkPid, { type: "nextPhase" }) === null, "アタックステップへ")
+    assert(handleAction(s, atkPid, { type: "attack", instanceId: attacker.instanceId }) === null, "アタック宣言")
+    for (let i = 0; i < 6 && handleAction(s, defPid, { type: "block", instanceId: blocker.instanceId }) !== null; i++) {
+        if (handleAction(s, defPid, { type: "pass" }) !== null) handleAction(s, atkPid, { type: "pass" })
+    }
+    assert(s.battle?.blockerInstanceId === blocker.instanceId, "ブロックできた")
+    for (let i = 0; i < 8 && s.battle; i++) {
+        if (handleAction(s, defPid, { type: "pass" }) !== null) handleAction(s, atkPid, { type: "pass" })
+    }
+    assert(!s.battle, "バトルが終わった")
+}
+
 function onField(s: GameState, pid: PlayerId, inst: ReturnType<typeof createInstance>): boolean {
     const f = s.players[pid].field
     return [...f.spirits, ...f.ultimates, ...f.nexuses].includes(inst)
@@ -203,6 +219,33 @@ console.log("=== 5. BSC32-005 e3（F47-32：詩姫5体でコスト制限・重�
     assert(instCantAttackByOpponentCost(s2, "p2", cost3b) === false, "005-e3: 詩姫4体では制限なし")
 }
 
+console.log("=== 5b. ブロック時の効果（BSC32-005 e1b・e2b、BSC32-008 e3b） ===")
+{
+    // 005 がブロック：造兵1体（自身）ぶん1枚。Lv1 なので e2（相手のアタックで3枚）は出ない
+    const s = game("005-e1b-block")
+    const me = put(s, "p1", BSC32_005, 1)
+    const atk = put(s, "p2", VANILLA, 1)
+    const before = s.players.p2.deck.length
+    blockAndResolve(s, "p2", atk, me)
+    assert(s.players.p2.deck.length === before - 1, "005-e1b: ブロック時も造兵の数だけ破棄")
+
+    // Lv2 の 005 がいて、自分の別のスピリットのアタックを相手がブロック：3枚
+    const s2 = game("005-e2b-block")
+    put(s2, "p1", BSC32_005, 2)
+    const mine = put(s2, "p1", VANILLA, 1)
+    const blocker = put(s2, "p2", VANILLA, 2)
+    const before2 = s2.players.p2.deck.length
+    blockAndResolve(s2, "p1", mine, blocker)
+    assert(s2.players.p2.deck.length === before2 - 3, "005-e2b: 相手のブロックで3枚破棄")
+
+    // Lv2 の 008 がブロック：1枚ドロー（非対話は先頭の選択肢）
+    const s3 = game("008-e3b-block")
+    const chu = put(s3, "p1", BSC32_008, 3)
+    const atk3 = put(s3, "p2", VANILLA, 1)
+    blockAndResolve(s3, "p2", atk3, chu)
+    assert(s3.players.p1.hand.length === 1, "008-e3b: ブロック時に1枚ドロー")
+}
+
 console.log("=== 6. BSC32-008 e2（F47-34：ソウルコアがある間、相手によって破壊されない） ===")
 {
     // 相手の効果破壊
@@ -213,24 +256,23 @@ console.log("=== 6. BSC32-008 e2（F47-34：ソウルコアがある間、相手
     resolveAction(s, "p2", null, { type: "destroy", count: 1 }, undefined, ["purple"], "magic")
     assert(onField(s, "p1", me), "008-e2: ソウルコアがあれば相手の効果で破壊されない")
 
-    // バトルのBP比較
-    const s2 = game("008-e2-battle")
-    const me2 = put(s2, "p1", BSC32_008, 1) // BP4000
-    s2.players.p1.soulCore = { zone: "instance", instanceId: me2.instanceId }
-    me2.soulCoreOn = true
-    const attacker = put(s2, "p2", VANILLA, 3) // BP4000（相打ちになるBP）
-    s2.turnPlayer = "p2"
-    assert(handleAction(s2, "p2", { type: "nextPhase" }) === null, "008-e2battle: 相手アタックステップへ")
-    assert(handleAction(s2, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "008-e2battle: 相手アタック宣言")
-    assert(handleAction(s2, "p1", { type: "pass" }) === null, "008-e2battle: フラッシュパス1")
-    assert(handleAction(s2, "p2", { type: "pass" }) === null, "008-e2battle: フラッシュパス2")
-    assert(handleAction(s2, "p1", { type: "block", instanceId: me2.instanceId }) === null, "008-e2battle: ブロック宣言")
-    // フラッシュを閉じてバトル解決へ進める
-    for (let i = 0; i < 6 && onField(s2, "p1", me2) && s2.phase === "attack"; i++) {
-        const pid = s2.pendingChoice?.pid ?? s2.turnPlayer
-        if (handleAction(s2, pid, { type: "pass" }) !== null) break
+    // バトルのBP比較（Lv1 BP4000 どうしの相打ち）
+    const battleWith = (seed: string, soul: boolean): { s: GameState; me: ReturnType<typeof createInstance>; attacker: ReturnType<typeof createInstance> } => {
+        const b = game(seed)
+        const mine = put(b, "p1", BSC32_008, 1)
+        if (soul) {
+            b.players.p1.soulCore = { zone: "instance", instanceId: mine.instanceId }
+            mine.soulCoreOn = true
+        }
+        const atk = put(b, "p2", VANILLA, 3)
+        blockAndResolve(b, "p2", atk, mine)
+        return { s: b, me: mine, attacker: atk }
     }
+    const { s: s2, me: me2, attacker } = battleWith("008-e2-battle", true)
+    assert(!onField(s2, "p2", attacker), "008-e2: 相打ちで相手は破壊された（バトルが解決した）")
     assert(onField(s2, "p1", me2), "008-e2: ソウルコアがあればバトルのBP比較でも破壊されない（Q12243）")
+    const noSoul = battleWith("008-e2-battle-nosoul", false)
+    assert(!onField(noSoul.s, "p1", noSoul.me), "008-e2: ソウルコアが無ければ相打ちで破壊される")
 
     // ソウルコアが無ければ破壊される／自分の効果破壊は防がない
     const s3 = game("008-e2-none")
