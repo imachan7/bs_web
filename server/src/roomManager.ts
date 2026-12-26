@@ -1,7 +1,7 @@
 // 対戦ルーム生成・参加・破棄の管理
 import { randomUUID } from "node:crypto"
 import type { DeckSpec, GameState, PlayerId } from "./type"
-import { NO_REGULATION, regulationKey, type Regulation } from "../../shared/rules/regulation"
+import { NO_REGULATION, type Regulation } from "../../shared/rules/regulation"
 
 export interface RoomPlayer {
     socketId: string
@@ -214,8 +214,6 @@ export interface MatchQueueEntry {
     socketId: string
     name: string
     deck: DeckSpec
-    // 禁止・制限の選択（#1292）。同じ選択同士だけ組む
-    regulation: Regulation
     playerRef?: string
     queuedAt: number
 }
@@ -227,12 +225,6 @@ export class MatchQueue {
         return this.entries.length
     }
 
-    // その選択で待っている人数（待ち人数の配信は同じ選択の人数だけにする）
-    sizeFor(regulation: Regulation): number {
-        const key = regulationKey(regulation)
-        return this.entries.filter((e) => regulationKey(e.regulation) === key).length
-    }
-
     list(): readonly MatchQueueEntry[] {
         return this.entries
     }
@@ -242,9 +234,9 @@ export class MatchQueue {
     }
 
     // 待機列に加える。すでに並んでいれば二重には入れない
-    add(entry: Omit<MatchQueueEntry, "queuedAt" | "regulation"> & { regulation?: Regulation }): void {
+    add(entry: Omit<MatchQueueEntry, "queuedAt">): void {
         if (this.has(entry.socketId)) return
-        this.entries.push({ ...entry, regulation: entry.regulation ?? NO_REGULATION, queuedAt: Date.now() })
+        this.entries.push({ ...entry, queuedAt: Date.now() })
     }
 
     // 待機列から外す。外したら true（キャンセル・切断の両方から呼ぶ）
@@ -254,18 +246,11 @@ export class MatchQueue {
         return this.entries.length !== before
     }
 
-    // 同じ禁止・制限の選択の2人を取り出す（先に並んだ組から）。揃っていなければ null（列は変えない）
+    // 先に並んだ2人を取り出す。揃っていなければ null（列は変えない）
     takePair(): [MatchQueueEntry, MatchQueueEntry] | null {
-        for (let i = 0; i < this.entries.length; i++) {
-            const j = this.entries.findIndex(
-                (e, k) => k > i && regulationKey(e.regulation) === regulationKey(this.entries[i]!.regulation),
-            )
-            if (j < 0) continue
-            const second = this.entries.splice(j, 1)[0]!
-            const first = this.entries.splice(i, 1)[0]!
-            return [first, second]
-        }
-        return null
+        if (this.entries.length < 2) return null
+        const [first, second] = this.entries.splice(0, 2)
+        return [first!, second!]
     }
 
     // 待機中の socketId 一覧（待ち人数の配信先）

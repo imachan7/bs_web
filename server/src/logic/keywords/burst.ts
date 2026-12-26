@@ -1192,6 +1192,11 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
     const boundBurstAction: EffectAction = d.summonedInstanceIds ? bindEventTargets(effectiveBurstAction, d.summonedInstanceIds) : effectiveBurstAction
     const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount, d.ignoreCondition ? 0 : d.maxEventCount), d.ignoreCondition ? 0 : d.lifeReduced), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
+    // 「1度にN枚以上増えていたか、手札が◯枚以上のとき」は、どちらで成り立ったかが盤面から読めないので、数をログに出す（BS43-X04）
+    if (!d.ignoreCondition && d.maxEventCount !== undefined && JSON.stringify(effect.action).includes('"burstEventCountAtLeast"')) {
+        const gainer = state.players[opponentOf(d.pid)]
+        log(state, `${gainer.name}の手札は1度に${d.maxEventCount}枚増え、いま${gainer.hand.length}枚。`)
+    }
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。

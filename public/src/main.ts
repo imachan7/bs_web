@@ -507,7 +507,9 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
     const name = (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
     const deck = selectedDeck()
     if (!deck) return false
-    if (!extra.joinOnly) {
+    // ランダムマッチは対戦の条件を使わない
+    const usesConditions = !extra.joinOnly && pool !== "random"
+    if (usesConditions) {
         const regErr = checkMyDeckRegulation()
         if (regErr) {
             showToast(trMessage(regErr))
@@ -520,7 +522,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
     showWait(1)
     let listed = false
     // 公開ルームへ入るだけの人は禁止・制限を選んでいないので送らない（部屋の選択に従う）
-    const waitExtra: WaitExtra = extra.joinOnly ? extra : { ...extra, regulation: currentRegulation() }
+    const waitExtra: WaitExtra = usesConditions ? { ...extra, regulation: currentRegulation() } : extra
     stopWaiting = waitForOpponent(pool, deck, {
         // 並んだ直後に一覧を取り直す（自分の公開ルームが出た・ランダムの人数が増えたのをすぐ見せる）
         onWaiting: (waiting) => {
@@ -551,7 +553,8 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
             // 盤面を作るデバッグの入口（/api/debug/setup）が要る実際のルームID。入力したルーム名は待ち合わせの名前で、IDとは別（docs/guide/DEBUG_SETUPS.md）
             ;(window as unknown as { ROOM?: string }).ROOM = roomId
             // 同じ内容の join をもう一度送ると、サーバーは参加の取り消しとして扱う
-            const join = () => socket.emit("join", { roomId, name, ...deck, regulation: currentRegulation() })
+            // 部屋の条件はサーバーが待ち合わせのときのものを使うので送らない
+            const join = () => socket.emit("join", { roomId, name, ...deck })
             const retry = () => startWaiting(mode, pool, button, showWait, extra)
             const timer = setTimeout(() => {
                 if (!arrival) return

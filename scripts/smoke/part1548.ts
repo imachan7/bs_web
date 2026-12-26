@@ -142,31 +142,4 @@ console.log("=== 4. 公開ルームの一覧に条件が載る／入るときは
     assert("error" in mismatch && mismatch.error.includes("剣刃編から（禁止・制限なし）"), "条件が食い違う人は待ち始めで弾く")
 }
 
-console.log("=== 5. ランダムは条件の組がまったく同じ人どうしだけ組む ===")
-{
-    let rooms = 0
-    const tickets = new MatchTickets(() => `match-${++rooms}`)
-    const base: Regulation = { from: 2, to: 3, banlist: true }
-    const a = tickets.poll(undefined, "random", { regulation: base })
-    assert("ticket" in a && a.waiting === 1, "1人目は待ち")
-    for (const [label, variant] of [
-        ["from が違う", { from: 1, to: 3, banlist: true }],
-        ["to が違う", { from: 2, to: 4, banlist: true }],
-        ["banlist が違う", { from: 2, to: 3, banlist: false }],
-    ] as [string, Regulation][]) {
-        const r = tickets.poll(undefined, "random", { regulation: variant })
-        assert("ticket" in r && r.waiting === 1, `${label}人は組まれず待ち`)
-    }
-    const same = tickets.poll(undefined, "random", { regulation: { from: 2, to: 3, banlist: true } })
-    assert("roomId" in same && JSON.stringify(tickets.regulationForRoom(same.roomId)) === JSON.stringify(base), "まったく同じ組の人だけ組まれる")
-
-    const queue = new MatchQueue()
-    queue.add({ socketId: "s1", name: "アキラ", deck: "red", regulation: base })
-    queue.add({ socketId: "s2", name: "ユウキ", deck: "blue", regulation: { from: 2, to: 3, banlist: false } })
-    assert(queue.takePair() === null, "socket の列でも banlist が違う2人は組まれない")
-    queue.add({ socketId: "s3", name: "ミナ", deck: "green", regulation: base })
-    const pair = queue.takePair()
-    assert(pair?.[0]?.socketId === "s1" && pair?.[1]?.socketId === "s3", "socket の列でも同じ組の2人が組まれる")
-}
-
 console.log("すべてのチェックに合格しました 🎉（part1548）")
