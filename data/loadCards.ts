@@ -31,6 +31,15 @@ export function loadAllCards(): CardData[] {
     return cards
 }
 
+// 対戦サーバーが使うカード。本番では released-sets.json にある弾だけを返す（実装の途中の弾も main に入るため。
+// 一覧に書き忘れた弾は見えない側に倒れる。2026-12-26 ユーザー決定）。弾がそろったら一覧に足す
+export function loadReleasedCards(): CardData[] {
+    const cards = loadAllCards()
+    if (process.env.NODE_ENV !== "production") return cards
+    const released = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, "released-sets.json"), "utf-8")) as string[])
+    return cards.filter((c) => released.has(c.cardId.split("-")[0]!))
+}
+
 // 弾ごとに分けたまま返す（ファイル名 → カード配列）。
 // データを書き戻すスクリプト（弾ファイルを個別に更新したい場合）が使う
 export function loadCardsBySet(): Map<string, CardData[]> {

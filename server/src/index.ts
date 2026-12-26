@@ -8,7 +8,7 @@ import { Server, type Socket } from "socket.io"
 import type { CardInstance, DeckSpec, GameAction, PlayerId } from "./type"
 import { MatchQueue, RoomManager, type Room } from "./roomManager"
 import { pumpAi } from "./ai/runner"
-import { ALL_CARDS, getCard, rawLevel, viewFor } from "./logic/GameState"
+import { ALL_CARDS, CARD_DB, getCard, rawLevel, viewFor } from "./logic/GameState"
 import { createStartedGame, resolveDeckSpec } from "./matchSetup"
 import { handleAction } from "./logic/GameEngine"
 import { applyDebugBoard, type DebugBoard } from "./logic/debugBoard"
@@ -220,7 +220,8 @@ app.get("/data/cards.json", (_req, res) => {
 })
 // おまかせデッキの一覧。ロビーのデッキ選択が使う
 app.get("/api/deck-recipes", (_req, res) => {
-    res.json(DECK_RECIPES)
+    // 公開していない弾のカードが入っているデッキは出さない（data/released-sets.json）
+    res.json(Object.fromEntries(Object.entries(DECK_RECIPES).filter(([, r]) => Object.keys(r.cards).every((id) => CARD_DB.has(id)))))
 })
 
 // ---- お知らせ ----

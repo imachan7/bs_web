@@ -73,6 +73,23 @@ async function acceptChoice(doc) {
   b.click(); await sleep(700)
   return true
 }
+// 支払うコアの場所を選ぶ欄が出ていれば、リザーブから必要な数だけ払って確定する
+async function paySpreadFromReserve(doc) {
+  // 1個だけのときは欄が出ず、光っているリザーブをそのまま押す
+  if (!doc.querySelector("#choice-options .core-spread")) {
+    const reserve = doc.querySelector("#mat-reserve-self .targetable, #mat-reserve-self.targetable")
+    reserve?.click(); await sleep(700)
+    return reserve !== null
+  }
+  for (let i = 0; i < 12; i++) {
+    const ok = [...doc.querySelectorAll("#choice-options .core-spread .pay-nav button")].find((e) => (e.textContent || "").startsWith("確定する"))
+    if (ok && !ok.disabled) { ok.click(); await sleep(700); return true }
+    const plus = [...doc.querySelectorAll('#choice-options [data-spread-step][data-delta="1"]:not(:disabled)')].at(-1)
+    ;(plus ?? doc.querySelector("#choice-options .spread-toggle"))?.click()
+    await sleep(200)
+  }
+  throw new Error("支払うコアを選べない")
+}
 async function clickSel(doc, sel, wait = 650) {
   const el = [...doc.querySelectorAll(sel)].find(vis)
   if (!el) throw new Error(`${sel} が見つからない`)
@@ -6913,8 +6930,6 @@ const SCENES = [
       await clickSel(c.B, '#hand .card[data-card-id="BS02-096"]')
       await press(c.B, "メイン効果を使う")
       for (let i = 0; i < 6 && ![...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ")); i++) {
-        if (await pressOpt(c.B, "この支払いで確定", 500)) continue
-        if (await pressOpt(c.B, "決定", 500)) continue
         if (!(await acceptChoice(c.B))) await sleep(400)
       }
       // 候補が1枚だけだと自動で召喚まで進み、ゼロカウンターの確認が先に出る
@@ -6924,15 +6939,16 @@ const SCENES = [
       }
       await find(c.A, "シャーマニックドロー", "#choice-options button", 4000)
       if ((c.B.body.textContent || "").includes("シャーマニックドロー") || c.B.querySelector('[data-card-id="BS44-085"]')) throw new Error("提示前に相手画面へゼロカウンターが漏れている")
-      await press(c.A, "シャーマニックドロー", 800)
+      await pickCard(c.A, "シャーマニックドロー")
+      // もう1枚（ソーンプリズン）は一緒に提示しない
+      await press(c.A, "これで確定する", 800)
       for (let i = 0; i < 14; i++) {
         const grip = c.A.querySelector(`#opp-spirits .card[data-card-id="${GRIP}"]`)
         const back = c.A.querySelector('#hand .card[data-card-id="BS44-085"]')
         const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
         if (!grip && back && !choices) break
         if (grip && grip.classList.contains("targetable")) { grip.click(); await sleep(700); continue }
-        if (await pressOpt(c.A, "発動する", 700)) continue
-        if (await pressOpt(c.A, "この支払いで確定", 700)) continue
+        if (await paySpreadFromReserve(c.A)) continue
         if (await acceptChoice(c.A)) continue
         await sleep(400)
       }
@@ -6952,8 +6968,6 @@ const SCENES = [
       await clickSel(c.B, '#hand .card[data-card-id="BS02-096"]')
       await press(c.B, "メイン効果を使う")
       for (let i = 0; i < 6 && ![...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ")); i++) {
-        if (await pressOpt(c.B, "この支払いで確定", 500)) continue
-        if (await pressOpt(c.B, "決定", 500)) continue
         if (!(await acceptChoice(c.B))) await sleep(400)
       }
       // 候補が1枚だけだと自動で召喚まで進み、ゼロカウンターの確認が先に出る
@@ -6962,13 +6976,12 @@ const SCENES = [
         if (!(await acceptChoice(c.B))) await sleep(400)
       }
       await find(c.A, "ソーンプリズン", "#choice-options button", 4000)
-      await press(c.A, "ソーンプリズン", 800)
+      await pickCard(c.A, "ソーンプリズン")
       for (let i = 0; i < 14; i++) {
         const back = c.A.querySelector('#hand .card[data-card-id="BS44-RV009"]')
         const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
         if (back && !choices) break
-        if (await pressOpt(c.A, "発動する", 700)) continue
-        if (await pressOpt(c.A, "この支払いで確定", 700)) continue
+        if (await paySpreadFromReserve(c.A)) continue
         if (await acceptChoice(c.A)) continue
         await sleep(400)
       }

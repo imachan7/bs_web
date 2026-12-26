@@ -3757,7 +3757,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/aiWorker/loadCards.ts
 
-- `loadAllCards`（fn）
+- `loadReleasedCards`（fn）
 
 ## public/src/assetUrl.ts
 
