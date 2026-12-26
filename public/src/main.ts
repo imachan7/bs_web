@@ -1707,12 +1707,12 @@ async function init(): Promise<void> {
         const braveEl = closestData(e, "data-brave-summon")
         if (braveEl && ui.braveSummonSelect) {
             const choice = braveEl.dataset.braveSummon
-            const { handIndex, cardId, mode } = ui.braveSummonSelect
+            const { handIndex, cardId, mode, fromTegamoto } = ui.braveSummonSelect
             ui.braveSummonSelect = null
             // "single"＝スピリット状態で単体召喚（通常の召喚フロー）。
             // それ以外は合体先スピリットの instanceId＝ダイレクトブレイヴ
             tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
-                choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, mode)
+                choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, undefined, mode)
             return
         }
         const confirmOptEl = closestData(e, "data-magic-confirm-option")
@@ -1734,8 +1734,7 @@ async function init(): Promise<void> {
             }
             const card = master(cardId)
             if (action === "summon") {
-                if (fromTegamoto) tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto)
-                else proceedHandSummon(handIndex, card)
+                proceedHandSummon(handIndex, card, undefined, undefined, fromTegamoto)
             } else if (action === "main" || action === "flash") {
                 startMagic(handIndex, card, action, true, fromTegamoto)
             } else {
