@@ -15,7 +15,6 @@ import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
-import { resolveSelfCostAs } from "../../../../shared/rules/selfCostAs"
 import { matchesPick } from "../actions/revealAction"
 import {
     checkAuraCondition,
@@ -534,22 +533,6 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         inst.levelAsContinuous = level
         delete inst.levelAsEffectsOnly
         levelAsWritten.add(inst.instanceId)
-    }
-    // selfCostAs（BS41-CP04-1）：場の個体の基礎コストを自身のライフ等に置き換える。
-    // costDelta の増減・場からの setTo より先に適用し、合体ブレイヴのコストは通常どおり instBaseCost で加算される
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const field = state.players[pid].field
-        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
-            const level = currentLevel(inst).level
-            for (const effect of getCard(inst.cardId).effects) {
-                if (effect.kind !== "selfCostAs" || !effect.onField) continue
-                if (!entryActive(state, pid, inst, effect, level)) continue
-                const v = resolveSelfCostAs(state, pid, effect)
-                if (v === undefined) continue
-                noteCoverage(effect, "selfCostAs")
-                inst.costAsContinuous = v
-            }
-        }
     }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field

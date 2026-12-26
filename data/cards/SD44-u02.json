@@ -46,7 +46,6 @@
         "id": "SD44-006-e1",
         "kind": "selfCostAs",
         "levels": null,
-        "onField": false,
         "counter": {
           "fixed": 4
         },
