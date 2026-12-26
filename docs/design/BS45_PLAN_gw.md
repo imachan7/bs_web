@@ -407,7 +407,7 @@
 | 1 | 6色カード：フィールド・手札・トラッシュ等いずれの領域でも赤/紫/緑/白/黄/青の6色として扱う。 | Q19500「赤/紫/緑/白/黄/青のアルティメットです。」／Q19501「はい、手札やトラッシュにあるときも6色のカードになります。」 | 既存カードデータ `colors: ["red", "purple", "green", "white", "yellow", "blue"]` | 動：全領域で6色アルティメットとして参照される／不動：1色限定条件は満たさない |
 | 2 | 召喚条件：自分の6色の創界神ネクサスが1つ以上あること。 | カードテキスト | 足りない部品：**G45-24**（`GrandwalkerPick` に「6色の創界神ネクサス」判定を追加） | 動：自分の6色創界神1つ以上で召喚可／不動：単色創界神のみでは召喚不可 |
 | 3 | 【Uトリガー】Lv3・Lv4・Lv5『このアルティメットのアタック時』：ヒットしたとき、自分の手札にあるアルティメットカード1枚を1コスト支払って召喚できる（任意）。 | カードテキスト | 既存 `triggered` `trigger: "onAttack"` ＋ `uTrigger`（`count: 1`, `hit: [{ type: "moveCards", from: "hand", dest: "summon", count: 1, pick: { cardType: ["ultimate"] }, pay: { fixed: 1 }, optional: true }]`、`BS30-X04-e1` 同形） | 動：Uトリガーヒット時に手札のアルティメットを1コスト召喚／不動：ガード時は召喚不可 |
-| 4 | 【XUトリガー】Lv4・Lv5：上記の【Uトリガー】発揮後、自分のライフが3以下なら、さらに【Uトリガー】を発揮する。ヒットしたとき、このターンの間、このアルティメットに究極シンボル2つを追加し、このアルティメットは回復する。 | カードテキスト | 既存 `if`（`cond: { count: "ownLife", atMost: 3 }`、`BS30-X04-e1` 同形）→ `uTrigger`（`count: 1`, `hit: [{ type: "timedEffect", duration: "turn", target: "self", content: [{ type: "symbolAdd", color: "ultimate", count: 2 }] }, { type: "refresh", target: "self" }]`） | 動：Lv4以上・ライフ3以下で【XUトリガー】ヒット時に究極シンボル+2＆回復／不動：Lv3やライフ4以上では【XUトリガー】不発 |
+| 4 | 【XUトリガー】Lv4・Lv5：上記の【Uトリガー】発揮後、自分のライフが3以下なら、さらに【Uトリガー】を発揮する。ヒットしたとき、そのバトルの間、このアルティメットに究極シンボル2つを追加し、このアルティメットは回復する。 | カードテキスト | 既存 `if`（`cond: { count: "ownLife", atMost: 3 }`、`BS30-X04-e1` 同形）→ `uTrigger`（`count: 1`, `hit: [{ type: "timedEffect", duration: "turn", target: "self", content: [{ type: "symbolAdd", color: "ultimate", count: 2 }] }, { type: "refresh", target: "self" }]`） | 動：Lv4以上・ライフ3以下で【XUトリガー】ヒット時に究極シンボル+2＆回復／不動：Lv3やライフ4以上では【XUトリガー】不発 |
 
 ## BS45-CP01 馬神 トッパ（ネクサス・創界神／赤／コスト2）
 

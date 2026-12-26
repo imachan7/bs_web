@@ -3,7 +3,8 @@
 // 召喚できるかの判定・支払いの画面・実際の支払い・AI がすべてここを読む
 import type { Board } from "../board"
 import { effectiveCost, summonSurcharge } from "../cost"
-import type { CardData, PlayerId } from "../../server/src/type"
+import { matchingGrandwalkers } from "./grandwalker"
+import type { CardData, CardInstance, PlayerId } from "../../server/src/type"
 import type { EffectPay } from "../../server/src/types/effectPay"
 
 export type { EffectPay }
@@ -33,6 +34,10 @@ export function isValidEffectPay(pay: unknown): pay is EffectPay {
     if (keys.length !== 1) return false
     if (keys[0] === "fixed") return typeof rec.fixed === "number" && Number.isFinite(rec.fixed) && rec.fixed >= 0
     if (keys[0] === "as") return typeof rec.as === "number" && Number.isFinite(rec.as) && rec.as >= 0
+    if (keys[0] === "fromGrandwalker") {
+        const fg = rec.fromGrandwalker as Record<string, unknown> | null | undefined
+        return typeof fg === "object" && fg !== null && typeof fg.count === "number" && Number.isFinite(fg.count) && fg.count >= 0 && fg.to === "void" && typeof fg.pick === "object" && fg.pick !== null
+    }
     return false
 }
 
@@ -51,7 +56,15 @@ export function isEffectPayReducible(pay: EffectPay | undefined): boolean {
     if (pay === "cost" || pay === "fieldCoresOnly") return true
     if (typeof pay === "object" && "fixed" in pay) return false
     if (typeof pay === "object" && "as" in pay) return true
+    if (typeof pay === "object" && "fromGrandwalker" in pay) return false
     throw new Error(`isEffectPayReducible: 想定外の EffectPay (${JSON.stringify(pay)})`)
+}
+
+// EffectPay が fromGrandwalker のとき、必要コア数を満たす創界神ネクサス一覧を返す（そうでなければ null）
+export function grandwalkerPaySources(board: Board, pid: PlayerId, pay: EffectPay | undefined): CardInstance[] | null {
+    if (typeof pay !== "object" || pay === null || !("fromGrandwalker" in pay)) return null
+    const { pick, count } = pay.fromGrandwalker
+    return matchingGrandwalkers(board, pid, pick).map((g) => g.inst).filter((g) => g.cores >= count)
 }
 
 export function resolveEffectPay(
@@ -131,6 +144,15 @@ export function resolveEffectPay(
             reducible: true,
             paid: true,
             costOverride: pay.as,
+        }
+    }
+    if (typeof pay === "object" && pay !== null && "fromGrandwalker" in pay) {
+        // 召喚コスト自体は創界神ネクサスのコアからボイドへ払うため、リザーブ・通常フィールド側のコストは余分コストのみ（BS45-092）
+        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false)
+        return {
+            cost: surcharge,
+            reducible: false,
+            paid: true,
         }
     }
     throw new Error(`resolveEffectPay: 想定外の EffectPay (${JSON.stringify(pay)})`)

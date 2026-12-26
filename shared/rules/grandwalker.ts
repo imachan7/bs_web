@@ -76,6 +76,21 @@ export function grandwalkerSkillCost(
             cost = e.to
         }
     }
+    for (const src of effectSources(board, pid)) {
+        const srcLv = currentLevel(src).level
+        for (const e of card(src.cardId).effects) {
+            if (e.kind !== "grandwalkerSkillCostMod") continue
+            if (!entryActive(board, pid, src, e, srcLv)) continue
+            if (!cardNameIs(self, e.name)) continue
+            if (e.phaseTurn !== undefined) {
+                if (board.phase !== e.phaseTurn.phase) continue
+                if (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
+                if (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+            }
+            noteCoverage(e, "grandwalkerSkillCostMod")
+            cost = Math.max(0, cost + e.delta)
+        }
+    }
     return cost
 }
 
@@ -112,6 +127,7 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     const colors = instColors(inst)
     if (pick.color !== undefined && !colors.includes(pick.color)) return false
     if (pick.onlyColor !== undefined && (colors.length !== 1 || !pick.onlyColor.includes(colors[0]!))) return false
+    if (pick.minColors !== undefined && colors.length < pick.minColors) return false
     if (pick.family !== undefined && !matchesFamilyFilter(board, gwPid, inst, pick.family)) return false
     if (pick.name !== undefined && !cardNameIs(inst, pick.name)) return false
     if (pick.nameIncludes !== undefined && !cardNameContains(inst, pick.nameIncludes)) return false

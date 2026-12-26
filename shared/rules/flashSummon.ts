@@ -113,6 +113,18 @@ export function flashSummonCostAs(
     return entry !== undefined && entry.payment !== "free" ? entry.costAs : undefined
 }
 
+// フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
+export function flashSummonFixedCost(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" = "hand",
+): number | undefined {
+    if (!board.isFlashTiming) return undefined
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    return entry !== undefined && entry.payment === "normal" ? entry.fixedCost : undefined
+}
+
 // フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 export function isFlashFreeSummon(
     board: Board,

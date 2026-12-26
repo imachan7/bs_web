@@ -82,7 +82,7 @@ import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
-import { newRecordScope } from "./record"
+import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
 import { resolveZeroCounterChoice } from "./zeroCounter"
@@ -1469,6 +1469,9 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     // （docs/design/TIMING_CHART.md）。フレームは消さず、ここで無効化する
     // 記録の枠：同じ効果の続きは自分の枠へ、持たないフレーム（別の効果）は新しい枠で（IF_UNIFY.md §6）
     state.recordScope = frame.recordScope ?? newRecordScope()
+    if (frame.fallbackLastTargets !== undefined && state.lastTargets?.[state.recordScope] === undefined) {
+        recordTargets(state, frame.fallbackLastTargets, state.recordScope)
+    }
     // 欄が無い破壊の列の項目は、見張り先のカードの待機の出来事で誘発した効果
     // （null＝「無し」と明示したフレームは、見張り先があっても無しのまま）
     setWaitingEvent(state, frame.waitingEvent !== undefined ? frame.waitingEvent : frame.requiresPendingDestructionOf !== undefined ? findInstanceAnywhere(state, frame.requiresPendingDestructionOf)?.waiting?.event : undefined)
@@ -1501,9 +1504,13 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         const src = findInstanceAnywhere(state, frame.onceClaim.instanceId)
         const eff = src && getCard(src.cardId).effects.find((x) => x.id === frame.onceClaim!.effectId)
         const owner = src && ownerPidOfInstance(state, src)
-        const slot = eff?.kind === "step" ? "stepUsedTurn" : "triggeredUsedTurn"
-        const claimEff = frame.onceClaim.key !== undefined ? { id: frame.onceClaim.key } : (eff as { id: string; onceScope?: "name" })
-        if (!src || !eff || !owner || !claimOnce(state, owner, src, claimEff, slot)) return
+        if (!src || !eff || !owner) return
+        const slot = eff.kind === "step" ? "stepUsedTurn" : "triggeredUsedTurn"
+        const claimEff =
+            frame.onceClaim.key !== undefined
+                ? { id: frame.onceClaim.key, ...("onceScope" in eff && eff.onceScope ? { onceScope: eff.onceScope } : {}) }
+                : (eff as { id: string; onceScope?: "name" })
+        if (!claimOnce(state, owner, src, claimEff, slot)) return
     }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)

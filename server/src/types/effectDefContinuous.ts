@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrandwalkerPick, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
@@ -696,7 +696,7 @@ export type EffectDefContinuous =
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll" で届く種別。省略はスピリットだけ（「スピリット」と書いた効果はアルティメットに当たらない）
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
-          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）。ownSpiritMatches＝絞り込みに合う自分のスピリット/アルティメットがいる間だけ防ぐ（BS38-024-2）
+          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } | { grandwalkers: GrandwalkerPick } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）。ownSpiritMatches＝絞り込みに合う自分のスピリット/アルティメットがいる間だけ防ぐ（BS38-024-2）。grandwalkers＝条件に合う創界神ネクサスがある間だけ防ぐ（G45-5・BS45-027/087）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       } & (
           // 破壊は「相手の効果で破壊されない」と「効果で破壊されず」（自分の効果も含む。F17。
@@ -916,6 +916,7 @@ export type EffectDefContinuous =
           kind: "colorAs" // target:"ownAll"は持ち主のスピリットすべて、"bothAllFields"は両陣営のスピリット/アルティメット/ネクサスすべて
           levels: number[] | null
           colors: Color[]
+          alsoUltimateSymbol?: true // シンボルを究極シンボルとしても扱う（カードの色には加えない。G45-35・BS45-X09）
           target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" // 省略時は"self"
           replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
@@ -966,7 +967,7 @@ export type EffectDefContinuous =
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝そのターンの間ずっと（BS35-XX02-3）
       } & (
           | {
-                symbols: [Color, ...Color[]] // 複数色配列への固定（BS35-XX02-3 の6色1つずつ等）
+                symbols: [Color | "ultimate", ...(Color | "ultimate")[]] // 複数色・究極シンボル配列への固定（BS35-XX02-3 の6色1つずつ、G45-17・BS45-066 の青1＋究極1等）
                 count?: never
                 color?: never
                 copyFromSource?: never
@@ -1219,6 +1220,28 @@ export type EffectDefContinuous =
           levels: number[] | null
           scope: "self"
           amountPerSymbolColor: Color
+      }
+    | {
+          id: string
+          kind: "kyoshuIncludeGrandwalker" // このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含める（BS45-061 Lv2）
+          levels: number[] | null
+          scope: "self"
+      }
+    | {
+          id: string
+          kind: "nexusSymbolControl" // 発生源が場にありレベル有効の間、お互いの創界神ネクサス以外のネクサスすべてのシンボルを color として扱い、さらに発生源の持ち主のシンボルとして扱う（G45-18・BS45-085 Lv1-2。Q22866〜Q22869）
+          levels: number[] | null
+          turn: "own" | "opponent" | "both"
+          color: Color
+          excludeGrandwalker: true
+      }
+    | {
+          id: string
+          kind: "oracleDeployReplace" // 自分の pick に合う創界神ネクサスの配置時《神託》でデッキからトラッシュに置くかわりに、トラッシュに置かずボイドからコア count 個をその創界神ネクサスに置く（任意・重複不可。G45-19・BS45-088 Lv1-2）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pick: GrandwalkerPick
+          count: number
       }
     | {
           id: string

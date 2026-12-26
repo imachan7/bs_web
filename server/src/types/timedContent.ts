@@ -78,3 +78,4 @@ export type TimedContent =
     | ({ type: "coresProtected"; battle: "blocker" } & Pick<CoresProtectedRule, "causes">) // このバトルのブロッカー上のコアを取り除けない（target.kind:"battle"。アタック時にはまだブロッカーが決まっていないため）
     | { type: "refreshWhenBlockedBy"; color: Color }
     | { type: "blockRequiresCount"; spiritCount: number; ultimateCount: number } // この個体のアタックに対し、スピリット spiritCount 体かアルティメット ultimateCount 体でないとブロックできない（混ぜては不可。constraintGrant の同名の期間つき版。BS24-066/067 は 3/1、SJ16-15 は 2/2。Q18721）
+    | { type: "grandwalkerDomainTargetCount"; count: number } // このターンの間、この創界神ネクサスの【神域】の対象体数を count 体までにする（BS45-088 アルテミスの泉）

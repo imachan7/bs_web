@@ -879,7 +879,8 @@ export function doSummon(
     queueHandReduced(state, pid, 1 + extraIds.length + discardIds.length)
     const bySokuAction = mode.kind === "soku"
     const flashSummonEffectId =
-        mode.kind === "flashSummon" && card.effects.some((e) => e.id === mode.effectId && e.kind === "flashSummonFromHand" && e.then !== undefined)
+        mode.kind === "flashSummon" &&
+        card.effects.some((e) => e.id === mode.effectId && e.kind === "flashSummonFromHand" && (e.then !== undefined || (e.payment === "normal" && e.skipOracle === true)))
             ? mode.effectId
             : undefined
     payVoidToll(state, pid, card)

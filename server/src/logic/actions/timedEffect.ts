@@ -15,6 +15,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../record"
 import { kyokaBonus } from "../keywords/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
+import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 
 type TimedEffect = Extract<EffectAction, { type: "timedEffect" }>
 
@@ -24,7 +25,7 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "levelCostUp"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "levelCostUp", "grandwalkerDomainTargetCount"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
 const symbolLabel = (s: SymbolMark | { anyOf: Color[] }): string =>
     typeof s !== "string"
@@ -1595,6 +1596,37 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         for (const c of action.content) placeTimedEffect(ctx, { ...action, content: [c] })
         return
     }
+    if (action.grandwalkerTarget !== undefined) {
+        const candidates = matchingGrandwalkers(state, owner, action.grandwalkerTarget).map((g) => g.inst)
+        if (candidates.length === 0) {
+            log(state, `${sourceName}：対象の創界神ネクサスがいなかった。`)
+            return
+        }
+        let chosen: CardInstance | undefined
+        if (action.choosing && ctx.targetInstanceId !== undefined) {
+            chosen = candidates.find((g) => g.instanceId === ctx.targetInstanceId)
+        } else if (state.interactiveTargets && candidates.length > 1) {
+            requestChoice(state, owner, `${sourceName}：対象にする創界神ネクサスを選んでください`, candidates.map((g) => g.instanceId), false, { ...action, choosing: true }, self)
+            return
+        } else {
+            chosen = candidates[0]
+        }
+        if (!chosen) return
+        recordFrom(ctx, { content: action.content, target: { kind: "instance", instanceId: chosen.instanceId }, until: action.duration, ownerPid: owner })
+        log(state, `${sourceName}：${getCard(chosen.cardId).name}に期間つき効果を付与した。`)
+        return
+    }
+    if (
+        action.filter?.lastTarget === true &&
+        action.target !== "lastTargets" &&
+        self !== null &&
+        state.timedEffects.some(
+            (r) => r.target.kind === "instance" && r.target.instanceId === self.instanceId && r.content.some((c) => c.type === "grandwalkerDomainTargetCount" && c.count > 1),
+        )
+    ) {
+        placeLastTargets(ctx, action)
+        return
+    }
     if (action.target === "nextAttack") {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
@@ -1679,7 +1711,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeBattleLock(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "unblockable")) {
+    if (action.target !== "lastTargets" && action.content.some((c) => c.type === "unblockable")) {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         placeUnblockable(ctx, action, filter)
