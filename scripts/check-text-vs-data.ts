@@ -586,6 +586,21 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "burst-attack-subject-kinds",
+        label: "【バースト：相手のスピリット/アルティメットのアタック後】に subjectKinds（spirit・ultimate の両方）があるか",
+        pattern: /バースト：相手のスピリット\/アルティメットのアタック後/,
+        matchHeader: true,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                const kinds = (e.subjectKinds as string[] | undefined) ?? []
+                if (e.kind === "burst" && e.event === "anySpiritAttacked" && !(kinds.includes("spirit") && kinds.includes("ultimate"))) {
+                    return { entryId: e.id, detail: "アルティメットのアタック後にも発動するのに subjectKinds が無い（省くとスピリットだけ）" }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "burst-also-on-kourin",
         label: "「召喚/煌臨時』発揮後」のバーストに alsoOnKourin:true があるか",
         pattern: /召喚\/煌臨時』発揮後/,
