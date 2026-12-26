@@ -182,17 +182,17 @@ console.log("=== 3. BS46-096（ワイルドストローム）：S8 期間つき 
 
     // 動く：フィールドの系統「異合」スピリットの効果による相手デッキ破棄が 1 + 5 = 6 枚
     const before1 = s.players.p2.deck.length
-    resolveAction(s, "p1", igo, { type: "discard", from: "deck", side: "opponent", count: 1 }, "イボイノコング", ["blue"], "spirit")
+    resolveAction(s, "p1", igo, { type: "discard", from: "deck", side: "opponent", count: 1 }, undefined, ["blue"], "spirit")
     assert(before1 - s.players.p2.deck.length === 6, `S8 動く: 異合スピリットの破棄が+5枚で6枚（実際:${before1 - s.players.p2.deck.length}）`)
 
     // 動かない：系統「異合」でないスピリットの破棄は増えない（1枚のまま）
     const before2 = s.players.p2.deck.length
-    resolveAction(s, "p1", nonIgo, { type: "discard", from: "deck", side: "opponent", count: 1 }, "ロクケラトプス", ["red"], "spirit")
+    resolveAction(s, "p1", nonIgo, { type: "discard", from: "deck", side: "opponent", count: 1 }, undefined, ["red"], "spirit")
     assert(before2 - s.players.p2.deck.length === 1, `S8 動かない: 非異合スピリットは増えない（実際:${before2 - s.players.p2.deck.length}）`)
 
     // 動かない：フィールドにいない（バースト・アクセル相当 self=null）の破棄は増えない（Q25601）
     const before3 = s.players.p2.deck.length
-    resolveAction(s, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 1 }, "イボイノコング", ["blue"], "spirit")
+    resolveAction(s, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 1 }, undefined, ["blue"], "spirit")
     assert(before3 - s.players.p2.deck.length === 1, `Q25601 動かない: 場外の異合カード効果は増えない（実際:${before3 - s.players.p2.deck.length}）`)
 
     // アタックステップ終了禁止が効く（相手がサイレントウォールを使ってもバトル終了でアタックステップが終了しない）
@@ -249,13 +249,13 @@ console.log("=== 4. BS46-079（砂海王グリセティ1世）：召喚条件・
     putUltimate(s2, "p1", BS46_079, 2) // Lv4（2体目）
     const taiform = putUltimate(s2, "p1", DUMMY_TAIFORM, 1)
     const beforeT = s2.players.p2.deck.length
-    resolveAction(s2, "p1", taiform, { type: "discard", from: "deck", side: "opponent", count: 1 }, "砂海嵐神タイフォーム", ["blue"], "ultimate")
+    resolveAction(s2, "p1", taiform, { type: "discard", from: "deck", side: "opponent", count: 1 }, undefined, ["blue"], "ultimate")
     assert(beforeT - s2.players.p2.deck.length === 5, `F46-25 動く: タイフォーム破棄1+2+2=5枚（実際:${beforeT - s2.players.p2.deck.length}）`)
 
     // 動かない：別カードの破棄では増えない
     const otherSp = putSpirit(s2, "p1", VANILLA, 1)
     const beforeO = s2.players.p2.deck.length
-    resolveAction(s2, "p1", otherSp, { type: "discard", from: "deck", side: "opponent", count: 1 }, "ロクケラトプス", ["red"], "spirit")
+    resolveAction(s2, "p1", otherSp, { type: "discard", from: "deck", side: "opponent", count: 1 }, undefined, ["red"], "spirit")
     assert(beforeO - s2.players.p2.deck.length === 1, `F46-25 動かない: 別カードは増えない（実際:${beforeO - s2.players.p2.deck.length}）`)
 
     // 動かない：相手のアタックステップでは増えない

@@ -429,7 +429,7 @@ export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstanc
         if (e.kind !== "activated") return []
         const printed = printedSkillCount(e.action)
         if (printed === null) return []
-        const cost = grandwalkerSkillCost(printed)
+        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels)
         if (usable.some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0 }]
         const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
         const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
