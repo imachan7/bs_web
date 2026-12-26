@@ -36,18 +36,15 @@ import {
     validateAttack,
     validateBlock,
     validateCastMagic,
-    validateCombineBrave,
-    validateDetachBrave,
     validateEndTurn,
-    validateExchangeBrave,
     validateMoveCore,
     validatePass,
     validateSetBurst,
     validateSetNexus,
     validateSummon,
-    validateSwapImajinSlot,
     validateTakeLife,
 } from "../logic/RuleValidator"
+import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "../logic/validateBrave"
 import {
     activatableAbilities,
     attackStepUnavailable,

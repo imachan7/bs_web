@@ -2804,9 +2804,27 @@ for (const card of targets) {
             if (selfInst && effects.some((e) => e.kind === "payAssistByExhaust" && e.via !== "magic")) {
                 for (const e of effects) {
                     if (e.kind !== "payAssistByExhaust" || e.via === "magic") continue
-                    const flash = (e.via ?? "shinsoku") === "shinsoku"
+                    const flash = e.exhaustTarget === undefined && (e.via ?? "shinsoku") === "shinsoku"
                     const cand = CARDS.find((c) => {
-                        if (c.type !== "spirit" || c.cardId === card.cardId) return false
+                        if (c.cardId === card.cardId) return false
+                        if (e.exhaustTarget === "ownSpiritOrUltimate") {
+                            if (e.pick.cardType !== undefined) {
+                                const types = Array.isArray(e.pick.cardType) ? e.pick.cardType : [e.pick.cardType]
+                                if (!types.includes(c.type)) return false
+                            }
+                            if (e.pick.nameIncludes !== undefined) {
+                                const names = Array.isArray(e.pick.nameIncludes) ? e.pick.nameIncludes : [e.pick.nameIncludes]
+                                if (!names.some((n) => c.name.includes(n))) return false
+                            }
+                            if (e.pick.cost !== undefined) {
+                                const min = typeof e.pick.cost === "number" ? e.pick.cost : e.pick.cost.min
+                                const max = typeof e.pick.cost === "number" ? e.pick.cost : e.pick.cost.max
+                                if (min !== undefined && c.cost < min) return false
+                                if (max !== undefined && c.cost > max) return false
+                            }
+                            return true
+                        }
+                        if (c.type !== "spirit") return false
                         if (e.summonedFamily !== undefined && !(c.family ?? []).includes(e.summonedFamily)) return false
                         if (e.summonedNameIncludes !== undefined && ![e.summonedNameIncludes].flat().some((n) => c.name.includes(n))) return false
                         if (e.minBaseCost !== undefined && c.cost < e.minBaseCost) return false

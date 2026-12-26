@@ -3610,6 +3610,7 @@
           "turn": "own"
         },
         "amountPer": 1,
+        "sourceFilter": "any",
         "counter": {
           "const": 1
         }

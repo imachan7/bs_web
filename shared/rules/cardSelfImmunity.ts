@@ -35,3 +35,20 @@ export function cardSelfImmuneInZone(
     }
     return false
 }
+
+// F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない。
+// 効果を無効にする効果では止められず（Q27196）、entryActive は通さない。
+export function cardSelfCantReturnOrSwap(
+    cardId: string,
+    zone: "field" | "trash" | "tegamoto",
+    to: "hand" | "deck" | "swap",
+): boolean {
+    for (const effect of card(cardId).effects) {
+        if (effect.kind !== "selfCantReturnOrSwap") continue
+        if (!effect.zones.includes(zone)) continue
+        if (to !== "swap" && !effect.to.includes(to)) continue
+        noteCoverage(effect, "selfCantReturnOrSwap")
+        return true
+    }
+    return false
+}

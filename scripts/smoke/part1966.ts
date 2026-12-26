@@ -17,7 +17,7 @@ import {
 } from "./helpers"
 import type { CardInstance, GameAction, GameState, PlayerId } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
-import { validateCombineBrave } from "../../server/src/logic/RuleValidator"
+import { validateCombineBrave } from "../../server/src/logic/validateBrave"
 import { braveCombineCandidates, canCombineBraveCount } from "../../shared/summon"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
 

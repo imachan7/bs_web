@@ -15,7 +15,7 @@ import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
 import { isYamiOugiKeyword, yamiOugiConditionIgnored } from "../../../shared/rules/bp"
-import { ownCardsOnlyColor } from "../../../shared/rules/symbols"
+import { ownCardsOnlyColor, ownFieldSymbolsOnly } from "../../../shared/rules/symbols"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { instSummonedFrom } from "./triggeredCondition"
 
@@ -49,6 +49,8 @@ export function ifCondMet(
           ? ownAllHaveTeam(state, owner, cond.ownAllHaveTeam)
           : "ownAllHaveFamily" in cond
           ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
+          : "ownFieldSymbolsOnly" in cond
+          ? ownFieldSymbolsOnly(state, owner, cond.ownFieldSymbolsOnly)
           : "ownTeamAtLeast" in cond
           ? ownTeamAtLeast(state, owner, cond.ownTeamAtLeast, srcType)
           : "ownFamilyNameKindsAtLeast" in cond
