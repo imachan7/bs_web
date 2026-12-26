@@ -7,21 +7,21 @@ import { isTrashCardProtected } from "../../../../shared/rules"
 import type { GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
 
-// effect＝効果で動かす（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジックを場に残す）
-export type TrashTakeBy = "effect" | "rule"
+// { effectOf }＝誰の効果で動かすか（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジックを場に残す）
+export type TrashTakeBy = "rule" | { effectOf: PlayerId }
 
 // 効果がトラッシュから動かせるカードか（候補を作るときに使う。選ばせてから取り出せない、を避けるため）
-// effectOwnerPid を渡すと from:"opponent" のカード自身耐性（BS46-028・Q7459）も正確に判定する
-export function trashTakeableByEffect(state: GameState, cardId: string, trashOwnerPid?: PlayerId, effectOwnerPid?: PlayerId): boolean {
+// effectOwnerPid で from:"opponent" のカード自身耐性（BS46-028・Q7459）も正確に判定する
+export function trashTakeableByEffect(state: GameState, cardId: string, trashOwnerPid: PlayerId, effectOwnerPid: PlayerId): boolean {
     return !isTrashCardProtected(cardId, state, trashOwnerPid, effectOwnerPid)
 }
 
 // index のカードを取り出して返す。無い・保護されていて取り出せないときは null（トラッシュはそのまま。保護のときはログを出す）
-export function takeFromTrash(state: GameState, pid: PlayerId, index: number, by: TrashTakeBy, effectOwnerPid?: PlayerId): string | null {
+export function takeFromTrash(state: GameState, pid: PlayerId, index: number, by: TrashTakeBy): string | null {
     const trash = state.players[pid].trashCards
     const cardId = trash[index]
     if (cardId === undefined) return null
-    if (by === "effect" && !trashTakeableByEffect(state, cardId, pid, effectOwnerPid)) {
+    if (by !== "rule" && !trashTakeableByEffect(state, cardId, pid, by.effectOf)) {
         log(state, `${getCard(cardId).name}はトラッシュで効果を受けないため、動かなかった。`)
         return null
     }

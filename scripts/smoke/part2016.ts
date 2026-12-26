@@ -16,6 +16,8 @@ import { summonDenial } from "../../server/src/logic/summonGate"
 import { effectiveBp } from "../../shared/rules"
 import { resolveLifeDamage } from "../../server/src/logic/battleResolve"
 import { canBlock } from "../../shared/block"
+import { summonFreeFromTrashIndex } from "../../server/src/logic/summon"
+import { takeFromTrash } from "../../server/src/logic/zones/trash"
 
 // 対象14枚
 const BS45_091 = "BS45-091" // サンダーテンペスト
@@ -646,6 +648,24 @@ console.log("=== 14. BS46-RV005 歌う調査員アーシア（調査員破壊時
     resolveAction(s, "p2", null, { type: "destroy", count: 1, filter: {} }, undefined, ["red"], "spirit")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === CHOSAIN), "BS46-RV005-e2 相手破壊時に手札の調査員を1コスト召喚")
     assert(s.players.p1.hand.includes(VANILLA_RED), "BS46-RV005-e1 調査員破壊時1ドロー付与も発揮")
+}
+
+console.log("=== 15. summonFreeFromTrashIndex / takeFromTrash で相手の効果によるトラッシュ召喚が from:\"opponent\" 耐性を尊重する ===")
+{
+    // 相手の効果（byEffectActorPid:"p1"）では p2 のトラッシュの BS46-028 を動かせず、召喚されない
+    const sOpp = game("bs46-028-trash-summon-opp")
+    sOpp.players.p2.trashCards = [BS46_028]
+    summonFreeFromTrashIndex(sOpp, "p2", "テスト", 0, { byEffectActorPid: "p1" })
+    assert(sOpp.players.p2.trashCards.includes(BS46_028), "相手の効果による summonFreeFromTrashIndex では BS46-028 はトラッシュに残る")
+    assert(!sOpp.players.p2.field.spirits.some((sp) => sp.cardId === BS46_028), "相手の効果による summonFreeFromTrashIndex では BS46-028 は召喚されない")
+    assert(takeFromTrash(sOpp, "p2", 0, { effectOf: "p1" }) === null, "takeFromTrash({ effectOf: 相手 }) は BS46-028 を取り出せない")
+
+    // 自分の効果（byEffectActorPid なし）では p2 のトラッシュの BS46-028 を召喚できる
+    const sOwn = game("bs46-028-trash-summon-own")
+    sOwn.players.p2.trashCards = [BS46_028]
+    summonFreeFromTrashIndex(sOwn, "p2", "テスト", 0)
+    assert(!sOwn.players.p2.trashCards.includes(BS46_028), "自分の効果による summonFreeFromTrashIndex では BS46-028 はトラッシュから動く")
+    assert(sOwn.players.p2.field.spirits.some((sp) => sp.cardId === BS46_028), "自分の効果による summonFreeFromTrashIndex では BS46-028 が召喚される")
 }
 
 console.log("✅ smoke パート2016（BS46 u04＋BS45 u05＋S7）全ケース通過")

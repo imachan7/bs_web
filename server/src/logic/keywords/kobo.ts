@@ -69,7 +69,7 @@ export function resolveKoboOnBattleEnd(
         if (handGainDenial(state, { pid: attackerPid, from: "trash", cause: "effect" })) break
         const idx = player.trashCards.lastIndexOf(cardId)
         if (idx === -1) continue
-        if (takeFromTrash(state, attackerPid, idx, "effect") === null) continue
+        if (takeFromTrash(state, attackerPid, idx, { effectOf: attackerPid }) === null) continue
         player.hand.push(cardId)
         recovered++
         log(state, `【${keywordLabel}】${player.name}は${getCard(cardId).name}をトラッシュから手札に戻した。`)

@@ -440,7 +440,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             const c = getCard(cardId)
             // colors 省略時は色を問わない（SD02-006 鼬の暗殺者ウィゼーブ）
             if (c.type !== "nexus" || placeDenial(cardId, false) !== null) return false
-            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) return false
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner)) return false
             if (action.nameContains !== undefined && !c.name.includes(action.nameContains)) return false
             return action.colors === undefined || action.colors.some((col) => cardHasColor(c, col))
         }
@@ -459,7 +459,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             }
             if (placeCores === undefined && askSummonCores(state, owner, getCard(cardId), 0, { ...action, deployIndex: idx })) return true
             if (zone === "hand") zoneCards.splice(idx, 1)
-            else if (takeFromTrash(state, owner, idx, "effect") === null) return false
+            else if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return false
             const maintain = placeCores ?? summonMinCores(state, owner, getCard(cardId))
             // 選んだ数はリザーブから置く。選ばない経路は従来どおり（リザーブを減らさない）
             const soul = soulAmongPlaced(placeCores)
@@ -551,7 +551,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                                 player.hand.splice(entry.index, 1)
                                 removed.add(entry)
                             }
-                        } else if (takeFromTrash(state, owner, entry.index, "effect") === entry.cardId) {
+                        } else if (takeFromTrash(state, owner, entry.index, { effectOf: owner }) === entry.cardId) {
                             removed.add(entry)
                         }
                         if (!removed.has(entry)) refundDrawn(entry)
@@ -1066,7 +1066,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 // 「〜まで」「〜できる」だけが選ばずに終われる。【オンステージ】のような必須の1枚は候補がある限り選ばせる
                 const optionalPick = action.upTo === true || action.declinable === true || action.cancelable === true
                 const matchesInZone = (candidateId: string, zone: SummonZone): boolean =>
-                    (zone !== "trash" || !isTrashCardProtected(candidateId, state, owner)) && matchesCardId(candidateId, zone)
+                    (zone !== "trash" || !isTrashCardProtected(candidateId, state, owner, owner)) && matchesCardId(candidateId, zone)
                 const indicesInZone = (zone: SummonZone): number[] => {
                     const cards = summonZoneCards(state, owner, zone)
                     const idxs: number[] = []

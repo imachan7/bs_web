@@ -1445,7 +1445,7 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         const idx = player.trashCards.lastIndexOf(self.cardId)
         if (idx >= 0) {
             if (blocked("trash")) return
-            if (takeFromTrash(state, owner, idx, "effect") === null) return
+            if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return
             player.hand.push(self.cardId)
             log(state, `${getCard(self.cardId).name}は手札に戻った。`)
             notifyHandGained(state, owner, 1)
@@ -1481,7 +1481,7 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
             return
         }
         const idx = player.trashCards.lastIndexOf(self.cardId)
-        if (idx >= 0 && takeFromTrash(state, owner, idx, "effect") !== null) {
+        if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner }) !== null) {
             player.deck.unshift(self.cardId)
             onDeckInsertAt(player, 0, 1)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
@@ -1511,7 +1511,7 @@ function returnSelfToTegamoto(ctx: ActionCtx): void {
         return
     }
     const idx = player.trashCards.lastIndexOf(self.cardId)
-    if (idx >= 0 && takeFromTrash(state, owner, idx, "effect") !== null) {
+    if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner }) !== null) {
         player.tegamoto.push(self.cardId)
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])

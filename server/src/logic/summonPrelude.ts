@@ -313,7 +313,7 @@ export function executeSummonPreludes(
                 .sort((a, b) => b - a)
             let returned = 0
             for (const i of indices) {
-                const taken = takeFromTrash(state, pid, i, "effect")
+                const taken = takeFromTrash(state, pid, i, { effectOf: pid })
                 if (taken !== null) {
                     state.players[pid].hand.push(taken)
                     returned++

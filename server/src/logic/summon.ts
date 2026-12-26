@@ -241,7 +241,7 @@ function returnTrashOnNameSummoned(state: GameState, pid: PlayerId, summoned: Ca
             optionalEntries.push({ cardId, ...(hit.oncePerTurn ? { onceEffectId: hit.id } : {}) })
             continue
         }
-        if (takeFromTrash(state, pid, i, "effect") === null) continue
+        if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
         if (hit.oncePerTurn) markOnceNameUsed(state, pid, cardId, hit.id)
         player.hand.push(cardId)
         log(state, `トラッシュの${card.name}は手札に戻った。`)
@@ -1347,7 +1347,7 @@ export function summonFreeFromTrashIndex(
     }
     if (!isPaid && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, { declinable: opts?.declinable === true, reserveOnly: opts?.reserveOnly === true, sourceKeep: opts?.sourceKeep })) return
     const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { viaSoryo: opts?.summonedBy === "soryo", fromHand: false, forceFullReduction: opts?.fullReduction === true, origin: "trash", effectSummon: true, millDeckCount }))
-    if (takeFromTrash(state, owner, trashIndex, "effect") === null) return
+    if (takeFromTrash(state, owner, trashIndex, { effectOf: opts?.byEffectActorPid ?? owner }) === null) return
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る）。無償のときは余分をここで払う
     const autoPlan = isPaid && opts?.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep) : undefined

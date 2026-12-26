@@ -382,7 +382,7 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     fireDiscardedBurstCheck(state, pid, cardId)
 }
 
-function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid?: PlayerId): void {
+function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid: PlayerId): void {
     const target = state.players[pid]
     const kept: string[] = []
     const ids: string[] = []

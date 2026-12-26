@@ -226,7 +226,7 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string):
             if (handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card(sourceCardId).colors }) !== null) continue
             const trash = board.players[pid].trashCards
             const candidates = trash.flatMap((cardId, i) =>
-                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid)
+                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid, pid)
                     ? [`trash:${i}`]
                     : [],
             )

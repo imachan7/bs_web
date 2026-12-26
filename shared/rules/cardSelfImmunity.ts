@@ -14,22 +14,20 @@ import { handImmunitySuppressed } from "./handImmunity"
 export type SelfImmunityZone = "hand" | "tegamoto" | "trash"
 
 export function cardSelfImmuneInZone(
-    board: Board | undefined,
-    holderPid: PlayerId | undefined,
+    board: Board,
+    holderPid: PlayerId,
     cardId: string,
     zone: SelfImmunityZone,
-    effectOwnerPid?: PlayerId,
+    effectOwnerPid: PlayerId,
 ): boolean {
     for (const effect of card(cardId).effects) {
         if (effect.kind !== "cardSelfImmunity") continue
         if (!effect.zones.includes(zone)) continue
-        if (effect.from === "opponent") {
-            if (holderPid === undefined || effectOwnerPid === undefined || effectOwnerPid === holderPid) continue
-        }
-        if (zone === "hand" && board !== undefined) {
-            if (effect.from === "opponent" && holderPid !== undefined && handImmunitySuppressed(board, holderPid)) continue
+        if (effect.from === "opponent" && effectOwnerPid === holderPid) continue
+        if (zone === "hand") {
+            if (effect.from === "opponent" && handImmunitySuppressed(board, holderPid)) continue
             if (zoneSpiritEffectsDisabled(board, cardId)) continue
-        } else if (zone === "tegamoto" && board !== undefined) {
+        } else if (zone === "tegamoto") {
             if (zoneSpiritEffectsDisabled(board, cardId)) continue
         }
         noteCoverage(effect, "cardSelfImmunity")

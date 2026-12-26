@@ -502,7 +502,7 @@ export function returnTrashCardToHand(state: GameState, pid: PlayerId, cardId: s
         if (isOnceNameUsed(state, pid, cardId, onceEffectId)) return
         markOnceNameUsed(state, pid, cardId, onceEffectId)
     }
-    if (takeFromTrash(state, pid, index, "effect") === null) return
+    if (takeFromTrash(state, pid, index, { effectOf: pid }) === null) return
     player.hand.push(cardId)
     log(state, `${getCard(cardId).name}はトラッシュから手札に戻った。`)
     notifyHandGained(state, pid, 1)
