@@ -86,6 +86,10 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "burstReturnToHandOnSelfDiscard" // セットしているこのカードは、自分で破棄するとき、オープンして手札に戻せる（BS44-RV008 Q25570・BS47-RV001 Q25613・BS47-RV006 Q25622。新しいバーストをセットするための破棄を含む）。判定は shared/rules/level.ts の hasBurstReturnToHandOnSelfDiscard、確認は keywords/burst.ts の tryBurstReturnOnSelfDiscard。相手の効果で破棄されたときは戻せない
+      }
+    | {
+          id: string
           kind: "triggerCounterSummon" // スピリット／ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（ブレイヴは直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
           keyword?: Keyword
           guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする

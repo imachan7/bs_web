@@ -720,6 +720,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isTrashCardProtected`（fn）：トラッシュにあるこのカードが、一切の効果を受けない（kind:"trashImmunity"）か。
 - `isBurstSetImmune`（fn）：トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
 - `isBurstSetDiscardImmune`（fn）：セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。
+- `hasBurstReturnToHandOnSelfDiscard`（fn）：セットしているこのカードを自分で破棄するとき、オープンして手札に戻せるか（kind:"burstReturnToHandOnSelfDiscard"）
 - `isTrashReturnAtStep`（fn）
 - `instIsVanilla`（fn）：インスタンス単位のバニラ判定：カード静的（効果テキストが空）‖ 継続付与された「バニラとしても扱う」
 - `instEffectsSuppressed`（fn）：この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:
@@ -1927,6 +1928,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
 - `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
 
+## server/src/logic/coreRemoveRedirect.ts
+
+- `coreRemoveRedirectEffectOf`（fn）
+- `coreRemoveRedirectHandCandidates`（fn）：手札から今提示できるカードの cardId 一覧（重複は枚数ぶん返す）
+- `askCoreRemoveRedirect`（fn）：removeCores の指定確定時点で呼ぶ。提示したら true（呼び出し側は中断する）
+- `runCoreRemoveRedirectStep`（fn）：再開スタックから呼ばれる：召喚が終わったら指定し直し（または2枚目の提示）へ進む
+- `resolveCoreRemoveRedirectChoice`（fn）：choice.ts から呼ばれる pending.coreRemoveRedirect の応答処理
+
 ## server/src/logic/coreStepControl.ts
 
 - `CORE_STEP_REPLACE_OPTIONS`（const）
@@ -2287,7 +2296,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BURST_MAGIC_FREE_MAIN_LABEL`（const）：burstMagicFreeEffect（BS16-070）の選択肢ラベル。actions/control.tsのburstMagicFreeOrThenPayHandlerと
 - `BURST_MAGIC_FREE_FLASH_LABEL`（const）
-- `placeBurst`（fn）：バーストのセット共通処理（docs/design/BURST.md）。既にセット済みなら旧カードを先にトラッシュへ送る。
+- `tryBurstReturnOnSelfDiscard`（fn）：バーストのセット共通処理（docs/design/BURST.md）。既にセット済みなら旧カードを先にトラッシュへ送る。
+- `placeBurst`（fn）
 - `announceBurstActivation`（fn）：発動した時点でバーストは公開される。効果の解決（対象選択を含む）より前に相手へ見せる
 - `continueBurstActivation`（fn）
 - `finishBurstActivation`（fn）：発揮し終えたバーストの行き先（docs/design/BURST.md）。summon{from:"burst"} はアクション自身が場へ出すので
@@ -3444,6 +3454,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OpponentPendingChoice`（型）：待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。
 - `KagemushaResume`（型）：場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
+- `CoreRemoveRedirectProgress`（型）：コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4・Q7576〜Q7582）の選択待ち。
+- `CoreRemoveRedirectResume`（型）
 
 ## server/src/types/constraintDef.ts
 
@@ -3637,6 +3649,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `OracleMode`（型）：《神託》の設定
 - `PlayerState`（型）：プレイヤーの状態
+
+## server/src/types/removeCoresAction.ts
+
+- `RemoveCoresAction`（型）
 
 ## server/src/types/soulCoreCond.ts
 

@@ -3,7 +3,7 @@ import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/g
 import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
-import { battlers, isBurstSetImmune, ownCoresTotal } from "../../../../shared/rules/level"
+import { battlers, hasBurstReturnToHandOnSelfDiscard, isBurstSetImmune, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
@@ -18,7 +18,7 @@ import { stripBurstSelfMove } from "./opponentDiscardedBurst"
 import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModules"
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
-import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
+import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend } from "../GameState"
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
@@ -38,11 +38,21 @@ export const BURST_MAGIC_FREE_FLASH_LABEL = "コストを支払わずにフラ�
 // バーストのセット共通処理（docs/design/BURST.md）。既にセット済みなら旧カードを先にトラッシュへ送る。
 // 手札からの取り出し・ターン1回制限の消費は呼び出し側（GameEngine.doSetBurst / setBurstFromHandハンドラ）が行う
 // （setBurstFromHandはターン1回制限を受けないため、ここでは触らない）
+// 「セットしているこのカードは、自分で破棄するとき、オープンして手札に戻せる」（F44-9）。
+// 破棄されてトラッシュに置かれた直後に持ち主へ確認する（破棄・コスト支払い・上書きセット自体は成立したまま）。
+// 呼び出しは自分で破棄した経路だけ：上書きセット（placeBurst）・自分の効果/コストの破棄（discardBurstOf の
+// discarderPid === pid）・復活コスト discardOwnBurst。相手の効果での破棄では呼ばない
+export function tryBurstReturnOnSelfDiscard(state: GameState, pid: PlayerId, cardId: string): void {
+    if (!hasBurstReturnToHandOnSelfDiscard(cardId)) return
+    requestTrashReturn(state, pid, cardId, undefined, `${getCard(cardId).name}をオープンして手札に戻しますか？`)
+}
+
 export function placeBurst(state: GameState, pid: PlayerId, cardId: string): void {
     const player = state.players[pid]
-    if (player.burst !== null) {
-        const oldName = getCard(player.burst).name
-        player.trashCards.push(player.burst)
+    const replaced = player.burst
+    if (replaced !== null) {
+        const oldName = getCard(replaced).name
+        player.trashCards.push(replaced)
         // トラッシュは公開ゾーンなので、この時点でカード名を出しても非公開情報は漏れない
         log(state, `${player.name}は既にセットしていたバースト（${oldName}）をトラッシュに置いた。`)
     }
@@ -54,6 +64,7 @@ export function placeBurst(state: GameState, pid: PlayerId, cardId: string): voi
     log(state, `${player.name}はバーストをセットした。`)
     fireFieldEventTriggers(state, pid, "ownBurstSet")
     fireFieldEventTriggers(state, opponentOf(pid), "opponentBurstSet")
+    if (replaced !== null) tryBurstReturnOnSelfDiscard(state, pid, replaced)
 }
 
 // 発動した時点でバーストは公開される。効果の解決（対象選択を含む）より前に相手へ見せる
@@ -738,6 +749,14 @@ function burstRecord(
     }
 }
 
+// 効果が burstEventCost（同時破壊で1値を選ぶ形）を読むか。読まない効果（合計を使う BS47-RV006 等）では
+// 「コストNで発動する」の選択肢を出さない
+function effectReadsBurstEventCost(v: unknown): boolean {
+    if (Array.isArray(v)) return v.some(effectReadsBurstEventCost)
+    if (v === null || typeof v !== "object") return false
+    return Object.entries(v as Record<string, unknown>).some(([k, x]) => (k === "countCounter" && x === "burstEventCost") || effectReadsBurstEventCost(x))
+}
+
 // バースト発動の確認を出す（対話モード）。確認の答えが返るまで中断する
 // （pending.burstActivate に宣言の記録を載せ、確認ハンドラが declareBurst する）
 function confirmBurstActivation(
@@ -838,7 +857,7 @@ export function fireBurstOnEvent(
         noteCoverage(effect, "burst")
         // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
         if (state.interactiveTargets) {
-            confirmBurstActivation(state, holderPid, burstCardId, record, distinctCosts)
+            confirmBurstActivation(state, holderPid, burstCardId, record, effectReadsBurstEventCost(effect.action) ? distinctCosts : [])
             // ⚠️ 対話モードでは、この1件を確認してから返る。同時に相手側も条件を満たしていた場合、
             // その宣言は今回は提示しない簡略化（1事象につき先着1件。docs/design/BURST.md）
             return
@@ -941,7 +960,7 @@ export function fireUHandOnEvent(
     noteCoverage(first.effect, "burst")
     // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
     if (state.interactiveTargets) {
-        confirmBurstActivation(state, pid, first.cardId, record, distinctCosts, "（手札のバースト）")
+        confirmBurstActivation(state, pid, first.cardId, record, effectReadsBurstEventCost(first.effect.action) ? distinctCosts : [], "（手札のバースト）")
         return
     }
     if (negateBurstActivation(state, pid, first.cardId, { kind: "card", origin: "hand", ignoreCondition: false })) return

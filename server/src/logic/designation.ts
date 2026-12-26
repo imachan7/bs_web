@@ -22,7 +22,7 @@ function redirectOffers(state: ActionCtx["state"], holder: PlayerId, srcType: Ac
     const offers: RedirectOffer[] = []
     for (const source of effectSources(state, holder)) {
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "targetRedirect" || effect.includes === "bothSides" || effect.to === "side" || effect.to === "summoned") continue
+            if (effect.kind !== "targetRedirect" || effect.includes === "bothSides" || effect.to === "side" || effect.to === "summoned" || effect.to === "summonedAndRedesignate") continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
             if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue

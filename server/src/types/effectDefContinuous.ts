@@ -81,6 +81,17 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "targetRedirect" // BS47-033（F47-4。Q7576〜Q7582）：相手のコア除去効果の対象に includes の自分のスピリットが含まれるとき、手札のこのカードを pay で召喚し、そのコア除去の対象を指定し直す。keyword は無い
+          levels: null
+          includes: { filter: TargetFilter }
+          to: "summonedAndRedesignate"
+          summonFrom: "hand"
+          pay: EffectPay
+          onlyOp: "coreRemove"
+          optional: true
+      }
+    | {
+          id: string
           kind: "kagemushaFreeByExhaust" // 自分の【影武者】でスピリットカードを召喚するとき、このネクサスを疲労させることでコストを支払わずに召喚できる（BS32-066）
           levels: number[]
       }

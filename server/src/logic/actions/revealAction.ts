@@ -271,6 +271,10 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             state.players[action.srcPid].deck.push(cardId)
             log(state, `${sourceName}：${card.name}をデッキの下に戻した。`)
             return
+        case "excluded":
+            state.players[action.srcPid].excludedCards.push(cardId)
+            log(state, `${sourceName}：${card.name}をゲームから除外した。`)
+            return
         case "activateBurst":
             if (!activateBurstCard(state, owner, cardId, "revealed", action.ignoreBurstCondition === true)) {
                 log(state, `${sourceName}：${card.name}は発動を禁じられているため発動できなかった。`)
@@ -593,11 +597,14 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         }
         rest = chosenOption === "デッキの上" ? "deckTop" : "deckBottom"
     }
-    if (rest === "trash" || rest === "hand") {
+    if (rest === "trash" || rest === "hand" || rest === "excluded") {
         const zone = state.revealedCards
         const ids = zone ? zone.cardIds : []
         if (ids.length > 0) {
-            if (rest === "trash") {
+            if (rest === "excluded") {
+                destPlayer.excludedCards.push(...ids)
+                log(state, `${destPlayer.name}は残り${ids.length}枚をゲームから除外した。`)
+            } else if (rest === "trash") {
                 destPlayer.trashCards.push(...ids)
                 action.keywordResolvedRecord?.trashedCardIds.push(...ids)
                 log(state, `${destPlayer.name}は残り${ids.length}枚をトラッシュに置いた。`)

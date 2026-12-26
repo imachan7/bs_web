@@ -127,7 +127,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic",
     burstNegate: "generic", burstNegateChecked: "internal", burstThenPay: "client",
     revertTriggered: "internal", revertActivated: "internal", action: "internal",
-    kagemusha: "internal", actorPid: "client", selfInstanceId: "client",
+    kagemusha: "internal", coreRemoveRedirect: "internal", actorPid: "client", selfInstanceId: "client",
 }
 
 const cardPickSource = readFileSync(join(ROOT, "server/src/logic/cardPickView.ts"), "utf8")
