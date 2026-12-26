@@ -1543,10 +1543,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `wrapWithRepeat`（fn）：host の目印が有効なとき、ブレイヴの『合体アタック時』効果を「解決→もう1度の確認」の列に包む。
 
-## server/src/logic/actions/control.ts
-
-- `summonBurstCardFreeHandler`（fn）：バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
-
 ## server/src/logic/actions/cores.ts
 
 - `payCoresFromFieldOrReserveToTrash`（fn）：「自分のフィールド/リザーブのコアを自分のトラッシュに置く」の共通処理。
@@ -1710,6 +1706,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveSoulCoreDestinationCandidates`（fn）：to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は destKind の種別で
 - `swapLifeSoulCoreWithSelfCoreAllowed`（fn）：自分のライフの[ソウルコア]と発生源スピリットのコア1個を入れ替えられるか（BS39-034。Q6252・Q6253）。
 
+## server/src/logic/actions/summonFromBurst.ts
+
+- `summonBurstCardFreeHandler`（fn）：バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
+
 ## server/src/logic/actions/summonRepeat.ts
 
 - `resolveSummonRepeatPaid`（fn）
@@ -1745,6 +1745,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `collectAttackTriggers`（fn）：アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 - `resolveAttackDeclared`（fn）
+- `continueAttackDeclared`（fn）：「ただちに」発動するバーストの後、アタック時効果の列を集める前に
 - `resolveAttackTriggers`（fn）：アタック宣言の列を解決する。ただちに発動したバーストの解決でアタックしたスピリットがいなくなっていたら何もしない
 
 ## server/src/logic/attackDiscardToll.ts
@@ -1914,6 +1915,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `negateBurstActivation`（fn）：バーストが発動する全経路（発動確認の承認・非対話の自動発動・効果でめくった／条件を無視した発動）が、効果の解決とバーストカードの公開の前に呼ぶ。
 - `applyMagicBurstNegateByChoice`（fn）：magicNegate(alsoBurst:true) の確認で「無効にする」が選ばれたときの後処理。盤面変化で払えなくなっていたら false（呼び出し側が本来の発動を再開する）
 - `applyBurstNegate`（fn）：破壊することを選んだ：スピリットを破壊し、バーストカードをトラッシュへ置く（発動の後始末や「バースト発動後」の誘発は起きない）
+
+## server/src/logic/burstSetSummon.ts
+
+- `burstSetSummonCandidate`（fn）：いま宣言できるか。払えない・系統が合わない・召喚が禁じられているときは候補にしない
+- `declareBurstSetSummon`（fn）：「使う」宣言でオープンする。ここから先はカード名・番号を相手に見せてよい
+- `BurstSetSummonOffer`（型）
+- `offerBurstSetSummon`（fn）：アタック宣言直後・アタック時効果の列を集める前に、持ち主だけへ宣言を聞く。
+- `burstSetSummonItem`（fn）：宣言済みの1件をアタック時効果の列へ並べる項目
+- `resolveBurstSetSummon`（fn）：列で順番が来たら召喚する。宣言後にセット中カードが替わっていたら不発
+- `resolveBurstSetSummonHandler`（const）
 
 ## server/src/logic/cardPickView.ts
 

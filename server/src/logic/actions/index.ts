@@ -5,6 +5,7 @@ import type { ActionRegistry } from "./types"
 import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEntryHandler } from "../magic/resolve"
 import { finishMagicUseHandler } from "../magic/inUse"
 import { zeroCounterWindowHandler } from "../zeroCounter"
+import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
@@ -127,6 +128,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...loseGame,
     ...gameRestart,
     settleDerived: settleDerivedHandler,
+    resolveBurstSetSummon: resolveBurstSetSummonHandler,
     magicMirrorRepeat: magicMirrorRepeatHandler,
     resumeMagicEntry: resumeMagicEntryHandler,
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,

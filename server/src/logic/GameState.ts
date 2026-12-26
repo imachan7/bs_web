@@ -1357,6 +1357,7 @@ function publicFieldInstanceId(state: GameState, instanceId: string | null | und
 function isHiddenOriginChoice(pc: PendingChoice): boolean {
     return (
         pc.burstActivate !== undefined ||
+        pc.burstSetSummon !== undefined ||
         pc.kagemusha !== undefined ||
         (pc.zeroCounter !== undefined && pc.zeroCounter.stage !== "order") ||
         pc.magicEntryChoice !== undefined ||
@@ -1402,7 +1403,7 @@ function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice, who: 
 // 選択待ちを直接立てる経路もあるので、送る時点で発生源のカードを補う
 function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const self = pc.selfInstanceId ? findInstanceAnywhere(state, pc.selfInstanceId) : undefined
-    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? pc.spiritMillFreeSummon?.cardId ?? pc.braveKeep?.cardId ?? pc.reviveDestination?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
+    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.burstSetSummon?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? pc.spiritMillFreeSummon?.cardId ?? pc.braveKeep?.cardId ?? pc.reviveDestination?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
     const deck = pc.cardZone === "deck" ? state.players[pc.cardOwner ?? pc.pid].deck : undefined
     const oppHand =
         pc.cardZone === "hand" && pc.cardOwner !== undefined && pc.cardOwner !== pc.pid
