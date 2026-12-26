@@ -6345,6 +6345,23 @@ const SCENES = [
       throw new Error("コアを置くかの確認が出ない")
     },
   },
+  {
+    // スマホは、アタックできるスピリットを押すとすぐアタックになる。起動できる能力もあるときは、欄で「アタックする」と並べて選ばせる
+    id: "activateWhileAttack", name: "48y アタックできるスピリットの起動（【オンステージ】）", turn: "me", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 5, hand: ["BSC16-002"], field: { spirits: [{ cardId: "BSC16-001", cores: 1 }], nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const card = '#my-spirits .card[data-card-id="BSC16-001"]'
+      if (!isMobile(c)) { await waitSel(c.A, `${card} .activate-badge`); return }
+      await clickSel(c.A, card, 600)
+      if (c.A.querySelector("#battle-info .battle-hint, .battle-attacker")) throw new Error("押しただけでアタックになった")
+      await find(c.A, "アタックする", "#card-dock-buttons button")
+      await find(c.A, "起動", "#card-dock-buttons button")
+      c.notes.push("アタックする／起動 が並ぶ")
+    },
+  },
   { id: "pickMany7", name: "49a カードから選ぶ欄：候補9枚（横送り）", turn: "opp", phase: "attack", board: () => trashPickBoard(["BS43-011", "SD41-004", "BS03-021", "SD41-002", "BS03-019", "BS09-X36", "BS02-X06", "BS41-018", "SD41-006", GRIP]), run: trashPickRun },
   { id: "pickSame3", name: "49b カードから選ぶ欄：同じカード3枚", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-004", "SD41-004", "SD41-004", "BS03-021"]), run: trashPickRun },
   {
