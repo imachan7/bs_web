@@ -1,0 +1,1051 @@
+[
+  {
+    "cardId": "BSC33-020",
+    "name": "［アイドル七将］ベルゼリア・ビート",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\n【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n自分のトラッシュにある【トワイライトゴシック】を持つスピリットカードをコスト合計13まで、コストを支払わずに好きなだけ召喚できる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv3『自分のアタックステップ』\n【トワイライトゴシック】を持つ自分のスピリットすべてに、黄シンボル1つを追加する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-020-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "declinable": true,
+              "from": "trash",
+              "dest": "summon",
+              "pay": "free",
+              "count": "all",
+              "costBudget": 13,
+              "pick": {
+                "cardType": "spirit",
+                "team": "トワイライトゴシック"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC33-020-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "team": "トワイライトゴシック"
+        },
+        "color": "yellow",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-021",
+    "name": "［磨羯歌姫］ボル美",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック/CoZ12】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【トワイライトゴシック】か【CoZ12】を持つ自分のスピリット1体につき、自分はデッキの下から1枚ドローできる(最大3枚)。\nLv2･Lv3『自分のアタックステップ』\n【トワイライトゴシック】か【CoZ12】を持つ自分のスピリットがアタックしたとき、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "team": [
+      "トワイライトゴシック",
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-021-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "from": "bottom",
+          "countMax": 3,
+          "countCounter": {
+            "ownSpirits": {
+              "anyOf": [
+                {
+                  "team": "トワイライトゴシック"
+                },
+                {
+                  "team": "CoZ12"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC33-021-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "anyOf": [
+            {
+              "team": "トワイライトゴシック"
+            },
+            {
+              "team": "CoZ12"
+            }
+          ]
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-022",
+    "name": "［冬の装い］ドーラ・クルセイル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/トワイライトゴシック】\nLv1･Lv2【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、このターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "team": [
+      "プリティアニマルズ",
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-022-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 1,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 3000,
+                "count": 1,
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "lastTarget": true
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-027",
+    "name": "［学園制服］レオナ・ライクブーム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/CoZ12】\nLv1･Lv2･Lv3\n【プリティアニマルズ】を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリット以外の【プリティアニマルズ】か【CoZ12】を持つ自分のスピリットが疲労したとき、このスピリットは回復する。",
+    "team": [
+      "プリティアニマルズ",
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-027-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "team": "プリティアニマルズ"
+        },
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BSC33-027-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritExhausted",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "anyOf": [
+            {
+              "team": "プリティアニマルズ"
+            },
+            {
+              "team": "CoZ12"
+            }
+          ],
+          "excludeSelf": true
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-030",
+    "name": "［執事娘］ウィーゼ・Z・サンダー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「プロデューサーアレックス」か、系統：「神衣装」を持つカード1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv3\n【グランシエスタ】を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "team": [
+      "グランシエスタ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-030-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "anyOf": [
+                  {
+                    "name": "プロデューサーアレックス"
+                  },
+                  {
+                    "family": "神衣装"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTopOrBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC33-030-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "team": "グランシエスタ"
+        },
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-033",
+    "name": "［学園制服］コフィーナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット1体をBP-2000する。\nこの効果でBP0になったスピリットを破壊する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札の系統：「制服」を持たない「コフィーナ」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "グランシエスタ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-033-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 2000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC33-033-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "count": 1,
+            "dest": "summon",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "コフィーナ",
+              "familyExclude": "制服"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-037",
+    "name": "［学園制服］セイクレア・メトゥーム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ/アブソリューツ】\n【バースト：相手のスピリット/アルティメットのアタック後】\nこのターンの間、相手のスピリット1体をBP-5000し、BP0になったとき破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nこのターンの間、相手のスピリット1体をBP-3000し、BP0になったとき破壊する。",
+    "team": [
+      "グランシエスタ",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-037-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC33-037-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC33-037-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-043",
+    "name": "［学園制服］グリムの歌姫シンデレラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：レジェンドール/シャイニーハーツ/アブソリューツ/トワイライトゴシック/プリティアニマルズ】\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「制服」を持つ自分のスピリットすべては、コスト4以下の相手のスピリットからブロックされない。",
+    "team": [
+      "レジェンドール",
+      "シャイニーハーツ",
+      "アブソリューツ",
+      "トワイライトゴシック",
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-043-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "制服"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-047",
+    "name": "［学園の熾天使］アラフィエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：黄＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカード/スピリットはすべてのチームを持つ。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリット1体をデッキの下に戻す。\n【煌臨中】\nLv2･Lv3\n系統：「制服」を持つ自分のスピリットすべては、相手のスピリット/ネクサスの効果を受けない。",
+    "effects": [
+      {
+        "id": "BSC33-047-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "yellow",
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC33-047-e2",
+        "kind": "allTeams",
+        "levels": null
+      },
+      {
+        "id": "BSC33-047-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC33-047-e4",
+        "kind": "constraintGrant",
+        "whileKourin": true,
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "制服"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-X02",
+    "name": "［冬の装い］ノア・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 14000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：詩姫＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nBP12000以下の相手のスピリット1体を破壊する。\n【煌臨中】\nLv3『このスピリットのアタック時』\nお互い、手札/手元のカードすべてを破棄する。\nその後、お互い、デッキから手札が3枚になるまでドローする。\nこの効果は ゲーム中に1回しか使えない。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-X02-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "詩姫",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC33-X02-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 12000
+          }
+        }
+      },
+      {
+        "id": "BSC33-X02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 12000
+          }
+        }
+      },
+      {
+        "id": "BSC33-X02-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "whileKourin": true,
+        "oncePerGameByName": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "both",
+              "count": "all"
+            },
+            {
+              "type": "discard",
+              "from": "tegamoto",
+              "side": "both",
+              "count": "all"
+            },
+            {
+              "type": "draw",
+              "count": 0,
+              "fillTo": 3,
+              "side": "both"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
