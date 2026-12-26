@@ -824,7 +824,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         badge: tr`ソウルコア除外`,
                         label: tr`${sideWord(isMine, tr`自分`)}のソウルコア`,
                         tone: "gold",
-                        holdMs: 780,
+                        holdMs: 1200,
                         noStretch: true,
                         derived: markDerived(),
                         run: () => playSoulCoreShatterVfx(origin),
