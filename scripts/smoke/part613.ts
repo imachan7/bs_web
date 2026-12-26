@@ -72,7 +72,7 @@ console.log("=== 060-1. 払うと効果が出る（聞かれるのは使用者�
     const pc = s.pendingChoice
     assert(pc !== null && pc.pid === "p2" && pc.kind === "option", `使用者p2が聞かれる（実際: ${String(pc?.pid)}/${String(pc?.kind)}）`)
     assert((pc?.prompt ?? "").includes("手札のコスト4以上のカード1枚を破棄しなければ、烈光閃刃の効果を発揮できません。破棄しますか？"), `確認文（実際: ${pc?.prompt}）`)
-    handleAction(s, "p2", { type: "resolveChoice", option: "発動する" })
+    handleAction(s, "p2", { type: "resolveChoice", option: "破棄する" })
     // 候補はコスト4以上のBIG1枚だけなので、選ばせずに破棄される
     assert(s.pendingChoice === null, "破棄は自動（候補が1枚）")
     assert(s.players.p2.trashCards.includes(BIG), "BIGが破棄された")
@@ -156,7 +156,7 @@ console.log("=== 068-1. 払えば効果が出る ===")
     activateBurstCard(s, "p2", BURST_CARD, "set")
     const pc = s.pendingChoice
     assert(pc !== null && pc.pid === "p2", `発動者p2が聞かれる（実際: ${String(pc?.pid)}）`)
-    handleAction(s, "p2", { type: "resolveChoice", option: "発動する" })
+    handleAction(s, "p2", { type: "resolveChoice", option: "置く" })
     for (let i = 0; i < 3 && s.pendingChoice; i++) handleAction(s, "p2", { type: "resolveChoice", option: "支払う" })
     assert(s.players.p2.reserve === 10 && s.players.p2.trashCores === trash0 + 2, `リザーブ2個がトラッシュへ（実際: ${s.players.p2.reserve}）`)
     assert(s.players.p2.hand.length === h0 + 2, "効果でドロー2")
@@ -190,7 +190,7 @@ console.log("=== 068-2b. 断ったら thenPay の支払い確認も出ない／�
     const t = burstGame("b2c", true)
     setEffects(BURST_CARD, THEN_PAY)
     activateBurstCard(t, "p2", BURST_CARD, "set")
-    handleAction(t, "p2", { type: "resolveChoice", option: "発動する" })
+    handleAction(t, "p2", { type: "resolveChoice", option: "置く" })
     assert(t.pendingChoice !== null, "払えば thenPay の確認が出る")
     restore()
 }

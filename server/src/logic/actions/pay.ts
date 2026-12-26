@@ -1508,6 +1508,41 @@ function oncePayEffectId(cardIds: string[], action: Extract<EffectAction, { type
     return undefined
 }
 
+// 払う確認の文とボタンの文字は組で作る（別々に条件を並べるとずれる。#2185）。
+// ボタンの動詞はプロンプトの最後の動詞に合わせる（「オープンしますか？」に「発動する／発動しない」だと効果全体を断るように読める）
+function payConfirmText(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    sourceName: string,
+    action: Extract<EffectAction, { type: "pay" }>,
+): { prompt: string; accept: string } {
+    if (action.tax) {
+        return {
+            prompt: `${action.tax.source}：${action.tax.phrase}なければ、${action.tax.target}の効果を発揮できません。${action.tax.verb.prompt}ますか？`,
+            accept: action.tax.verb.accept,
+        }
+    }
+    // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
+    if (action.cost.type === "revealOpen") return { prompt: `${sourceName}：デッキをオープンしますか？`, accept: "オープンする" }
+    if (action.cost.type === "excludeDeckAndTrash") {
+        return {
+            prompt: `${sourceName}：デッキ${Math.max(0, state.players[owner].deck.length - action.cost.deckRemaining)}枚・トラッシュ${state.players[owner].trashCards.length}枚をゲームから除外します。発動しますか？`,
+            accept: "発動する",
+        }
+    }
+    if (action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all") {
+        return { prompt: `${sourceName}：相手の手札をすべて破棄しますか？`, accept: "破棄する" }
+    }
+    if (soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)) {
+        return { prompt: `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`, accept: "発動する" }
+    }
+    if (action.then.type === "redirectUsedMagic" && action.then.to === "hand" && action.cost.type === "removeCores" && typeof action.cost.count === "number") {
+        return { prompt: `${sourceName}：${action.cost.count}コスト支払って手札に戻しますか？`, accept: "戻す" }
+    }
+    return { prompt: `${sourceName}：コストを支払って効果を発揮しますか？`, accept: "発動する" }
+}
+
 const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType, sourceName, sourceCardId } = ctx
     // 「そのスピリット」＝イベント対象は then にだけ渡す（cost は自分の場から払うもの）。確認で止まると ctx から落ちるので行動に持たせる
@@ -1614,21 +1649,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
         // 税・confirmAtResolve は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
         const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve ? { confirmed: true as const } : {}) }
-        const prompt = action.tax
-            ? `${action.tax.source}：${action.tax.phrase}なければ、${action.tax.target}の効果を発揮できません。${action.tax.verb}ますか？`
-            // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
-            : action.cost.type === "revealOpen"
-            ? `${sourceName}：デッキをオープンしますか？`
-            : action.cost.type === "excludeDeckAndTrash"
-            ? `${sourceName}：デッキ${Math.max(0, state.players[owner].deck.length - action.cost.deckRemaining)}枚・トラッシュ${state.players[owner].trashCards.length}枚をゲームから除外します。発動しますか？`
-            : action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all"
-            ? `${sourceName}：相手の手札をすべて破棄しますか？`
-            : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)
-            ? `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`
-            : action.then.type === "redirectUsedMagic" && action.then.to === "hand" && action.cost.type === "removeCores" && typeof action.cost.count === "number"
-            ? `${sourceName}：${action.cost.count}コスト支払って手札に戻しますか？`
-            : `${sourceName}：コストを支払って効果を発揮しますか？`
-        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId })
+        const { prompt, accept } = payConfirmText(state, owner, self, sourceName, action)
+        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId }, accept)
         return
     }
     const verdict = judge()
