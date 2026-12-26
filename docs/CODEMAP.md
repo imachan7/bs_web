@@ -1664,6 +1664,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/timedEffect.ts
 
 - `isAllowedRuleCounter`（fn）
+- `timedEffectComboError`（fn）：ハンドラの振り分け（placeTimedEffect と各 place* の入口）が受けられない duration・target・all・side と
 
 ## server/src/logic/actions/types.ts
 
