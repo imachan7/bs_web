@@ -868,7 +868,8 @@ export type EffectDefContinuous =
           amount: number
           metric?: "cost" // 指定時はBPでなくコスト破壊効果の上限に加算する（数値指定の上限だけ。BS34-051-1。Q5707）
           forUltimate?: true // アルティメットの効果（合体中のブレイヴ側の効果も、合体アルティメット1体として）の、数値で書かれた上限だけに乗る。省略時はスピリット・マジックの効果にだけ乗る（SD26-006）
-          sourceTypes?: CardType[] // 乗る発生源の種別（BS32-007-2 は ["spirit"]、009-3 は ["spirit","brave","magic"]）。書いたエントリは数値で指定された上限だけに乗る。省略時は従来どおりスピリット・マジック（forUltimate ならアルティメット）
+          sourceTypes?: (CardType | "grandwalker")[] // 乗る発生源の種別（BS32-007-2 は ["spirit"]、009-3 は ["spirit","brave","magic"]、SD44-CP01 は ["spirit","grandwalker","magic"]）。"grandwalker" と通常 "nexus" は区別する。書いたエントリは数値で指定された上限だけに乗る。省略時は従来どおりスピリット・マジック（forUltimate ならアルティメット）
+          sourceScope?: "self" | "excludeSelf" // "self"＝この効果を持つ個体自身の効果のみ／"excludeSelf"＝この個体以外の効果のみ（SD44-CP01）
           sourceFamily?: FamilyFilter // 発生源の系統（合体ブレイヴの系統・付与系統も含む。バーストはカード記載の系統。BS34-051-1）
           cardName?: string // 発生源のカード名（完全一致。合体ブレイヴの効果はホスト名で見る。BS34-002-2・Q5626）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）

@@ -450,15 +450,15 @@ function destroyBpBonusEntryMatches(
         }
     }
     if (!destroyBonusSourceColorOk(effect.sourceColor, sourceInst, sourceCardId ?? state.currentEffectSource?.cardId)) return false
-    if (
-        effect.sourceTypes !== undefined
-            ? !(effectSourceTypeMatches(effect.sourceTypes, srcType, srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined) && numeric)
-            : effect.forUltimate
-              ? !(srcType === "ultimate" && numeric)
-              : !(srcType === "spirit" || srcType === "magic")
-    ) {
-        return false
-    }
+    if (effect.sourceScope === "self" && sourceInst?.instanceId !== source.instanceId) return false
+    if (effect.sourceScope === "excludeSelf" && sourceInst?.instanceId === source.instanceId) return false
+    const resolvedCid = sourceInst?.cardId ?? sourceCardId ?? state.currentEffectSource?.cardId
+    const isGwSource = srcType === "nexus" && resolvedCid !== undefined && getCard(resolvedCid).nexusKind === "grandwalker"
+    const extraTypes = srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined
+    const typeOk = effect.sourceTypes !== undefined
+        ? (isGwSource ? effect.sourceTypes.includes("grandwalker") : effectSourceTypeMatches(effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"), srcType, extraTypes)) && numeric
+        : effect.forUltimate ? srcType === "ultimate" && numeric : srcType === "spirit" || srcType === "magic"
+    if (!typeOk) return false
     return entryActive(state, ownerPid, source, effect, level)
 }
 
@@ -473,10 +473,13 @@ export function destroyBpThresholdBonusFor(
     numeric: boolean,
     sourceCardId?: string,
     sourceInst?: CardInstance | null,
+    activationLevel?: number,
 ): number {
     let total = 0
     for (const source of effectSources(state, ownerPid)) {
-        const level = currentLevel(source).level
+        // 支払い前にLv2だった【神技】がコア支払い後にLv1へ下がっても、発動時点のLv2の【神域】を適用する（Q24230）
+        const curLv = currentLevel(source).level
+        const level = source.instanceId === sourceInst?.instanceId && activationLevel !== undefined ? Math.max(curLv, activationLevel) : curLv
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
             if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst)) continue

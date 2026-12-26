@@ -54,7 +54,7 @@ import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
-import { claimOnce, markOnceUsed } from "../oncePerTurn"
+import { claimOnce, isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, newRecordScope, recordMoved, recordTargets } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
@@ -1233,7 +1233,24 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     const cond = action.cond
     // cond を省いた if は then を必ず解決する（oncePerTurn の枠だけを付けたいとき。BS22-X04）
     const met = ifCondMet(ctx, cond, action.rensaSymbolSnapshot)
-    if (met && action.oncePerTurn !== undefined && self !== null && !claimOnce(state, owner, self, { id: action.oncePerTurn, ...(action.onceScope ? { onceScope: action.onceScope } : {}) }, "triggeredUsedTurn")) {
+    const onceSpec = action.oncePerTurn !== undefined ? { id: action.oncePerTurn, ...(action.onceScope ? { onceScope: action.onceScope } : {}) } : undefined
+    if (met && onceSpec !== undefined && self !== null && isOnceUsed(state, owner, self, onceSpec, "triggeredUsedTurn")) {
+        log(state, `${sourceName}：このターンはすでに使っている。`)
+        return
+    }
+    if (met && action.optional === true && !action.confirmed && state.interactiveTargets) {
+        requestActivationConfirm(
+            state,
+            owner,
+            `${sourceName}：効果を発揮しますか？`,
+            { ...action, confirmed: true },
+            self,
+            undefined,
+            { sourceCardId: ctx.sourceCardId, sourceType: srcType, sourceColors: srcColors },
+        )
+        return
+    }
+    if (met && onceSpec !== undefined && self !== null && !claimOnce(state, owner, self, onceSpec, "triggeredUsedTurn")) {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }

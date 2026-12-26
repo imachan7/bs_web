@@ -14,7 +14,7 @@ import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { normalLifeOf, takeLifeCores } from "../lifeCores"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { recordGrandwalkerCores } from "../record"
-import { requestChoice, targetableSpirits } from "../targeting"
+import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
 
 function destLabelOf(to: GrandwalkerCoreTo, destInst: CardInstance | null): string {
@@ -442,6 +442,18 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     const matches = destinations()
     if (matches.length === 0 || availableFrom() <= 0) {
         finish(action.movedSoFar ?? 0)
+        return
+    }
+    if (action.optional === true && !action.confirmed && state.interactiveTargets) {
+        requestActivationConfirm(
+            state,
+            owner,
+            `${sourceName}：創界神ネクサスにコアを置きますか？`,
+            { ...action, confirmed: true },
+            self,
+            undefined,
+            { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType, sourceColors: ctx.srcColors },
+        )
         return
     }
 
