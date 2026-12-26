@@ -289,7 +289,7 @@ console.log("=== 5. BS47-RV003：エンドステップにトラッシュから�
     act(s, "p2", { type: "summon", handIndex: 0 })
     answerAll(s, ["発動する", "支払う"])
     assert(foe.heavyRested === true, "RV003-e2: 相手スピリット1体を重疲労させる")
-    assert(mine.isRested === false, "RV003-e2: 自分のスピリット1体を回復する")
+    assert(!mine.isRested, "RV003-e2: 自分のスピリット1体を回復する")
     assert(effectiveBp(s, "p1", kenju) === bpBefore + 5000, `RV003-e3: コストを払ってフラッシュ効果で剣獣BP+5000（${bpBefore}→${effectiveBp(s, "p1", kenju)}）`)
 }
 
