@@ -1179,7 +1179,7 @@ export function validateActivateAbility(
         return "この効果はゲーム中に1回しか使えません"
     }
     // コスト支払い可否。exhaustSelf は既に疲労していると払えない。cost 省略時は追加コストなし
-    if (effect.cost === undefined && effect.action.type === "pay" && !activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
+    if (effect.cost === undefined && (effect.action.type === "pay" || (effect.action.type === "chooseActionMode" && effect.action.viableOnly)) && !activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
         return "コストを払えないか、効果の対象がいません"
     }
     // 煌臨元のマジックを破棄することで発揮する効果（BS43-057-3）は、破棄できるカードが無ければ起動できない

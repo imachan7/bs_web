@@ -46,6 +46,7 @@
       {
         "id": "PX17-01-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -135,6 +136,7 @@
       {
         "id": "PX17-02-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -228,6 +230,7 @@
       {
         "id": "PX17-03-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -353,6 +356,7 @@
       {
         "id": "PX17-04-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -467,6 +471,7 @@
       {
         "id": "PX17-05-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -569,6 +574,7 @@
       {
         "id": "PX17-06-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

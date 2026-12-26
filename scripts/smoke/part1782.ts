@@ -1,4 +1,6 @@
 // smoke パート1782（効果文の節の切り出し：【封印時】だけの行は次の節の頭に付く。#1761）
+import { loadAllCards } from "../../data/loadCards"
+import { matchEffectSections } from "../../shared/rules/effectSectionMatch"
 import { assert, getCard } from "./helpers"
 import { effectSections, isEffectBadgeOnlyLine } from "../../shared/rules/effectSections"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
@@ -37,6 +39,16 @@ console.log("=== 3. 札だけの行の形 ===")
     // 札だけの行が末尾にあっても消えない
     const tail = effectSections("Lv1『このスピリットの召喚時』\nカードを1枚引く。\n【封印時】")
     assert(tail.length === 2 && tail[1]?.[0] === "【封印時】", "末尾の札だけの行も残る")
+}
+
+console.log("=== 《煌臨》の効果は、全カードで《煌臨》の節1つに決まる ===")
+{
+    const bad: string[] = []
+    for (const c of loadAllCards()) for (const e of c.effects) {
+        const heads = matchEffectSections(c, e).map((x) => /^(?:フラッシュ|メイン)?《神?煌臨：/m.test(x.heading))
+        if (e.kind === "kourin" ? heads.length !== 1 || !heads[0] : heads.length === 1 && heads[0]) bad.push(e.id)
+    }
+    assert(bad.length === 0, `《煌臨》の節を引き違えた効果が無い（${bad.join("、")}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1782）")

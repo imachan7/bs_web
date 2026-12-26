@@ -1,6 +1,7 @@
 // 破壊系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { placeNexusOnField } from "../nexusZone"
+import { restedByKind } from "../../../../shared/rules/braveKind"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
@@ -278,6 +279,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
         ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : {}),
         ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
+        ...(action.bpZeroDestroy || action.filter?.maxBp === 0 ? { byBpZero: true as const } : {}),
         ...(action.remainRestedIfFilter ? { remainRestedIfFilter: action.remainRestedIfFilter } : {}),
         ...(action.ifBraveRemained ? { braveRemainedAction: { actorPid: owner, action: action.ifBraveRemained, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } } : {}),
     }
@@ -1904,6 +1906,26 @@ function destroyOwnNexusesAny(ctx: ActionCtx, action: DestroyNexusAction): void 
     log(state, destroyed.length > 0 ? `${sourceName}：自分のネクサス${destroyed.length}つを破壊した。` : `${sourceName}：ネクサスを破壊しなかった。`)
 }
 
+const stayEventSubjectsOnFieldHandler: ActionHandler<"stayEventSubjectsOnField"> = (ctx, action) => {
+    const { state, owner, sourceName } = ctx
+    const ids = action.instanceIn ?? []
+    let stayed = 0
+    for (const id of ids) {
+        const found = findInstanceAnywhere(state, id)
+        if (!found) continue
+        const w = found.waiting
+        if (w?.kind !== "destroy" && w?.kind !== "return" && w?.kind !== "vanish") continue
+        // 消滅待機（コアが最低Lvコスト未満）はフィールドに残れない（Q19527）
+        if (found.cores < instMinLevelCores(found)) continue
+        delete found.waiting
+        found.isRested = restedByKind(found.cardId, action.rested)
+        stayed++
+        const stateText = found.isRested ? "疲労" : "回復"
+        log(state, `${state.players[owner].name}の${getCard(found.cardId).name}は${sourceName}の効果で${stateText}状態でフィールドに残った。`)
+    }
+    if (stayed === 0) log(state, `${sourceName}：フィールドに残せる対象がいなかった。`)
+}
+
 const handlers = {
     resolveFushiSummon: resolveFushiSummonHandler,
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
@@ -1923,6 +1945,7 @@ const handlers = {
     destroyDuplicateNames: destroyDuplicateNamesHandler,
     returnOwnNexusToDeckBottom: returnOwnNexusToDeckBottomHandler,
     reviveLastDestroyedNexus: reviveLastDestroyedNexusHandler,
+    stayEventSubjectsOnField: stayEventSubjectsOnFieldHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

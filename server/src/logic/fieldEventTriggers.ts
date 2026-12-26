@@ -1202,7 +1202,8 @@ export function fireFieldEventTriggers(
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
                 const action = markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
-                resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, undefined, paidOf(e) ? true : undefined)
+                const skillUsedVia = (e.effect as { ability?: string | null }).ability === "skill" ? "grandwalkerSkill" : undefined
+                resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, skillUsedVia, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
                     if (e.effect.oncePerTurn || e.effect.oncePerTurnPerSubject) revertOncePerTurn(state, e.inst, onceKey)
@@ -1251,6 +1252,7 @@ export function fireFieldEventTriggers(
                 // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
                 sourceCardId: e.inst.cardId,
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
+                ...((e.effect as { ability?: string | null }).ability === "skill" ? { usedVia: "grandwalkerSkill" } : {}),
                 ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}),
             }
         },
@@ -1727,6 +1729,9 @@ export function bindEventTargets(action: EffectAction, ids: string[] | undefined
         const cc = out.countCounter as Record<string, unknown> | undefined
         if (cc && cc.waitingEventSubjects === true) {
             out.countCounter = { waitingEventSubjects: ids, ...(vanished === true ? { vanished: true } : {}) }
+        }
+        if (out.type === "stayEventSubjectsOnField") {
+            out.instanceIn = ids
         }
         return out
     }

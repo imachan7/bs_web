@@ -38,6 +38,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/burstNegate.ts` | 2 | 0 | バーストエリア／【Uハンド】で手札から発動して無効化された分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/choice.ts` | 2 | 1 | トラッシュから使用したマジックの支払い辞退でトラッシュへ戻す分 |
 | `server/src/logic/grandwalker/cores.ts` | 1 | 0 | フィールドの創界神 |
+| `server/src/logic/grandwalker/skill.ts` | 1 | 1 | —（ヘラの【神技】の手札破棄。`notifyHandDiscardedByEffect` の中で通知） |
 | `server/src/logic/handAbility.ts` | 1 | 1 | — |
 | `server/src/logic/handBurstEffect.ts` | 1 | 0 | 手札/手元からバースト効果を使ったカード自身（使用後） |
 | `server/src/logic/handSwap.ts` | 1 | 0 | フィールド個体の元のカード |

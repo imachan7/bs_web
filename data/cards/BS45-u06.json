@@ -143,6 +143,7 @@
       {
         "id": "BS45-008-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1131,6 +1132,7 @@
       {
         "id": "BS45-X04-e1",
         "kind": "kourin",
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
