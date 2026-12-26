@@ -618,6 +618,7 @@
                     "nameContains": "天空"
                 },
                 "oncePerTurn": true,
+                "onceScope": "name",
                 "optional": true,
                 "action": {
                     "type": "moveSoulCore",
