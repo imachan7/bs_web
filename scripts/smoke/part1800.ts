@@ -48,6 +48,20 @@ console.log("=== 1. effectBadgeKind の全分類ルール ===")
     }
 }
 
+console.log("=== 1b. 《神託》の札と条件の帯 ===")
+{
+    const line = effectLineSegments("《神託》〔妖蛇/界渡/化神＆コスト3以上〕")[0]!
+    assert(line.length === 2 && line[0]!.badge === "oracle" && line[0]!.text === "神託" && line[1]!.badge === "oracle-cond" && line[1]!.text === "〔妖蛇/界渡/化神＆コスト3以上〕", "《神託》は札、〔条件〕は帯になる")
+    const two = effectLineSegments("《神託》〔星竜/界渡＆コスト3以上〕〔ブレイヴ〕")[0]!
+    assert(two.length === 2 && two[1]!.badge === "oracle-cond" && two[1]!.text === "〔星竜/界渡＆コスト3以上〕〔ブレイヴ〕", "条件が2つ並んでも、両方が帯に入る（SD43-CP01）")
+    const plain = effectLineSegments("このネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、")[0]!
+    assert(plain.every((x) => x.badge === undefined), "《》の無い「神託」は札にしない")
+    const mention = effectLineSegments("自分の《神託》でコアが置かれたとき")[0]!
+    assert(mention.filter((x) => x.badge === "oracle").length === 1 && mention.every((x) => x.badge !== "oracle-cond"), "条件の無い《神託》は札だけ")
+    const skill = effectLineSegments("〔このネクサスのコア2個をボイドに置く〕相手のスピリット")[0]!
+    assert(skill.every((x) => x.badge === undefined), "【神技】のコストの〔〕は帯にしない")
+}
+
 console.log("=== 2. 実在カードの効果文から8種類すべてが正しく切り出される ===")
 {
     const badgeSet = (cardId: string): Set<EffectBadgeKind> => {

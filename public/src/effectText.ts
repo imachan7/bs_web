@@ -24,6 +24,8 @@ export type EffectBadgeKind =
     | "accel"
     | "kourin" // 赤いギザギザの札
     | "kourin-cond" // 《煌臨：条件》の条件（黒い帯に黄色の文字。札の右に続く）
+    | "oracle" // 《神託》：緑の渦の札
+    | "oracle-cond" // 《神託》〔条件〕の条件（黒地に緑の線の帯に黄色の文字。札の右に続く）
     | "change" // 【チェンジ】の札
     | "change-cost" // 【チェンジ：コスト4[赤]…】のコストと軽減シンボル（黒から赤への帯。札の右に続く）
 
@@ -37,15 +39,15 @@ export type EffectSegment =
 const BURST_HEAD = /^【S?バースト/
 const NEXT_BLOCK = /^(Lv[1-5]|フラッシュ|メイン|【)/
 const SUMMON_OR_DEPLOY = /(召喚|配置)する/g
-// 《煌臨》《封印》系は《》で書かれる。《赤シンボル》などほかの《》は札にしない
-const KEYWORD_BADGE = /【([^】]+)】|《(煌臨)(?:[：:]([^》]+))?》|《([^》]*封印[^》]*)》/g
+// 《煌臨》《神託》《封印》系は《》で書かれる。《赤シンボル》などほかの《》は札にしない
+const KEYWORD_BADGE = /【([^】]+)】|《(煌臨)(?:[：:]([^》]+))?》|《([^》]*封印[^》]*)》|《(神託)》((?:〔[^〕]*〕)+)?/g
 const BRAVE_BADGE = /^(?:左|右)?合体[時中](?:\/(?:左|右)?合体[時中])*$/
 const UTRIGGER_BADGE = /^[WX]?Uトリガー$/
 
 // 英語の効果文の札（docs/design/LOCALIZATION.md §5）。長い言葉を先に見る
 const ENGLISH_BADGES: [string, Exclude<EffectBadgeKind, "change-cost">][] = [
     ["Soul Burst", "sburst"], ["Burst", "burst"], ["When Braved", "brave"], ["While Braved", "brave"], ["Ultimate Trigger", "utrigger"], ["Double Ultimate Trigger", "utrigger"], ["Triple Ultimate Trigger", "utrigger"], ["Cross Ultimate Trigger", "utrigger"], ["Octa Ultimate Trigger", "utrigger"],
-    ["Summon Condition", "condition"], ["Accel", "accel"], ["Change", "change"], ["Advent", "kourin"], ["Seal", "seal"], ["During Seal", "seal"],
+    ["Summon Condition", "condition"], ["Accel", "accel"], ["Change", "change"], ["Advent", "kourin"], ["Core Charge", "oracle"], ["Seal", "seal"], ["During Seal", "seal"],
 ]
 
 // 【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
@@ -96,6 +98,12 @@ function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegme
         if (m[2] !== undefined) {
             out.push({ text: m[2], badge: "kourin" })
             if (m[3] !== undefined) out.push({ text: m[3], badge: "kourin-cond" })
+            last = m.index + m[0].length
+            continue
+        }
+        if (m[5] !== undefined) {
+            out.push({ text: m[5], badge: "oracle" })
+            if (m[6] !== undefined) out.push({ text: m[6], badge: "oracle-cond" })
             last = m.index + m[0].length
             continue
         }

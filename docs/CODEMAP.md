@@ -4440,6 +4440,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activePhaseRibbonTimer`（const）
 - `activeKeywordBannerTimer`（const）
 
+## public/src/ui/vfx/coreFlow.ts
+
+- `CoreFlowParams`（型）
+- `isCardVisibleInBoard`（fn）：カードが画面内かつスクロール可能な親枠の可視範囲に入っているか（見えない段の創界神へ画面外へ飛ばさない）
+- `playCoreFlow`（fn）：実戦と演出テストパネルの共通本体
+- `playCoreFlowVfx`（fn）
+
 ## public/src/ui/vfx/keywordSource.ts
 
 - `keywordSourceName`（fn）：ログの文から、キーワードの演出に出すカード名を取り出す。
@@ -4449,6 +4456,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `detectKeywordFromText`（fn）：4. キーワード効果ごとの専用演出（激突・神速・暴風・呪撃・粉砕・覚醒・聖命・強襲・装甲・氷壁・光芒 等）
 - `PASSIVE_KEYWORDS`（const）：常在効果キーワードは発動演出を出さない
 - `playKeywordVfx`（fn）
+
+## public/src/ui/vfx/kourin.ts
+
+- `KOURIN_TOTAL_MS`（const）
+- `KourinVfxParams`（型）
+- `playKourin`（fn）：実戦と演出テストパネルの共通本体
+- `playKourinVfx`（fn）
 
 ## public/src/ui/vfx/magic.ts
 
