@@ -2,7 +2,7 @@
 // スピリットカードをマジックカードとしても扱う判定と、マジック効果の列挙。
 // 手札・手元・デッキ・トラッシュ・オープン中（revealed）でのみマジック種別を追加し、フィールド上では追加しない（Q5431・Q5434・Q5437・Q5439）。
 import type { CardData, CardType, EffectDef, PlayerId } from "../../server/src/type"
-import type { Board } from "../board"
+import type { Board, EffectSourceContext } from "../board"
 import { card as cardDb } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { entryActive } from "./effectStop"
@@ -70,6 +70,23 @@ export function isMagicCard(
 // 場の外にあるカードがその種別か。マジックとしても扱うスピリットカードは spirit と magic の両方に当たる
 export function cardIsType(board: Board, ownerPid: PlayerId, cardData: CardData, type: CardType, zone: MagicCheckZone = "hand"): boolean {
     return cardData.type === type || (type === "magic" && isMagicCard(cardData, zone, board, ownerPid))
+}
+
+// F46-4（BS46-087・090・RV009〜RV012）：自分の指定色の効果でデッキからオープンされたとき、
+// 指定種別・指定系統のカードとしても扱う。オープン中（zone === "revealed"）かつ持ち主と色が一致したときだけ返す
+export function revealedAsEffect(
+    cardData: CardData,
+    ownerPid: PlayerId,
+    effectSource?: EffectSourceContext,
+): Extract<EffectDef, { kind: "revealedAs" }> | undefined {
+    if (effectSource === undefined || effectSource.pid !== ownerPid) return undefined
+    for (const e of cardData.effects) {
+        if (e.kind !== "revealedAs") continue
+        if (!effectSource.colors?.includes(e.byOwnColor)) continue
+        noteCoverage(e, "revealedAs")
+        return e
+    }
+    return undefined
 }
 
 // 使用を決めた時点で捕捉するマジック効果エントリの一覧。引数/action で解決まで運ぶ

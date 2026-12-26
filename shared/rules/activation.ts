@@ -97,11 +97,13 @@ export function payAssistCandidates(
     board: Board,
     pid: PlayerId,
     summoning: { cardId: string; flash: boolean },
-): { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true }[] {
-    const result: { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true }[] = []
+): { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true; grantMaxCount?: number; grantEffect?: { cardId: string; effectId: string } }[] {
+    const result: { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true; grantMaxCount?: number; grantEffect?: { cardId: string; effectId: string } }[] = []
     const player = board.players[pid]
     const summoned = card(summoning.cardId)
     const nexusExhaustable = canExhaustNexus(board, pid)
+    // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
+    const spiritsLocked = hasGlobalConstraint(board, "noExhaustByEffect")
     // summonPayByNexusExhaustForPid（BS23-084）：スピリット/ブレイヴの召喚で、回復状態のネクサスを1つ1コストとして疲労させられる
     if (nexusExhaustable && (summoned.type === "spirit" || summoned.type === "brave") && timedPlayerRules(board, pid).some((r) => r.type === "summonPayByNexusExhaustForPid")) {
         for (const nx of player.field.nexuses) if (!nx.isRested && !isWaiting(nx)) result.push({ instanceId: nx.instanceId, discount: 1, oncePerTurn: false, byRule: true, exactPerCost: true })
@@ -129,16 +131,44 @@ export function payAssistCandidates(
             }
         }
     }
+    // F46-24（BS46-079）：発生源が場にありレベル有効の間、pick に合うカード（アルティメット含む）を召喚するとき、
+    // 自分の回復状態のスピリット/アルティメット1体を疲労させて cost まで肩代わりできる（発生源1体につき1体まで）
+    {
+        let grantCount = 0
+        let grantDiscount = 0
+        let grantEffect: { cardId: string; effectId: string } | undefined
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "payAssistByExhaust" || effect.exhaustTarget !== "ownSpiritOrUltimate") continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                if (!cardMatchesSummonPick(summoned, effect.pick, board, pid)) continue
+                grantCount++
+                if (effect.cost > grantDiscount) grantDiscount = effect.cost
+                grantEffect ??= { cardId: source.cardId, effectId: effect.id }
+            }
+        }
+        if (grantCount > 0 && grantEffect !== undefined) {
+            for (const inst of [...player.field.spirits, ...player.field.ultimates]) {
+                if (inst.isRested || isWaiting(inst)) continue
+                if (spiritsLocked && player.field.spirits.includes(inst)) continue
+                if (result.some((r) => r.instanceId === inst.instanceId)) continue
+                result.push({ instanceId: inst.instanceId, discount: grantDiscount, oncePerTurn: false, grantMaxCount: grantCount, grantEffect })
+            }
+        }
+    }
     if (summoned.type !== "spirit") return result
     const used = player.payAssistUsedThisTurn ?? []
-    // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
-    const spiritsLocked = hasGlobalConstraint(board, "noExhaustByEffect")
     for (const inst of [...player.field.spirits, ...nexusInstances(player)]) {
         const isNexus = player.field.nexuses.includes(inst)
         if (inst.isRested || (spiritsLocked && player.field.spirits.includes(inst)) || (!nexusExhaustable && isNexus)) continue
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "payAssistByExhaust") continue
+            if (effect.exhaustTarget !== undefined) continue
             if (effect.via === "magic") continue // マジック使用時専用（BS19-054）。召喚の肩代わりには使えない
             if (!entryActive(board, pid, inst, effect, level)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue

@@ -78,6 +78,12 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "selfCantReturnOrSwap" // F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない（無効化不可 Q27196、煌臨元なら破棄 Q7482）
+          zones: ("field" | "trash" | "tegamoto")[] // 必須（空配列不可）
+          to: ("hand" | "deck")[] // 必須（空配列不可）
+      }
+    | {
+          id: string
           kind: "burstSetDiscardImmunity" // セットしているこのカードは相手によって破棄されない（BS39-RV006《封印中》。Q6321：表にして効果を発揮し、裏向きのセットに戻す）。判定は shared/rules/level.ts の isBurstSetDiscardImmune（drawDiscard の discardBurstOf が呼ぶ）。自分の効果・コストでの破棄は止めない
           condition?: { soulCoreIn: SoulCoreZoneCond } // 《封印中》＝自分のライフに[ソウルコア]がある間だけ
       }
