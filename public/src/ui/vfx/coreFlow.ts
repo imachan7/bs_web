@@ -195,10 +195,9 @@ function drawArcTrail(
     applyFreezeOrScheduleRemove(path, delayMs, durationMs, freezeMs)
 }
 
-function findCardByInstance(view: GameView, instanceId: string): CardData | null {
+function grandwalkerCardOf(view: GameView, instanceId: string): CardData | null {
     for (const pid of ["p1", "p2"] as const) {
-        const f = view.players[pid].field
-        const hit = [...f.grandwalkers, ...f.nexuses, ...f.spirits, ...f.ultimates].find((i) => i.instanceId === instanceId)
+        const hit = view.players[pid].field.grandwalkers.find((i) => i.instanceId === instanceId)
         if (hit) return master(hit.cardId)
     }
     return null
@@ -315,7 +314,7 @@ export function playCoreFlow(params: CoreFlowParams): void {
 
 export function playCoreFlowVfx(view: GameView, ev: Extract<GameEvent, { type: "coreFlow" }>, mode: VfxMode): void {
     const gwId = ev.reason === "oracle" ? ev.toInstanceId : Array.isArray(ev.fromInstanceIds) ? ev.fromInstanceIds[0] : undefined
-    const grandwalkerCard = gwId ? findCardByInstance(view, gwId) : null
+    const grandwalkerCard = gwId ? grandwalkerCardOf(view, gwId) : null
     playCoreFlow({
         reason: ev.reason,
         fromInstanceIds: ev.fromInstanceIds,
