@@ -118,17 +118,16 @@ console.log("=== 6. おまかせ抽選の絞り込み（shared の判定） ==="
     assert(decksPassingRegulation(candidates, NONE).length === 3, "制限なしでは全候補が残る")
 }
 
-console.log("=== 7. socket のランダムマッチ列は同じ選択同士だけ組む ===")
+console.log("=== 7. socket のランダムマッチ列は先に並んだ2人を組む ===")
 {
     const queue = new MatchQueue()
-    queue.add({ socketId: "s1", name: "アキラ", deck: "red", regulation: NONE })
-    queue.add({ socketId: "s2", name: "ユウキ", deck: "blue", regulation: KENJIN })
-    assert(queue.takePair() === null, "選択が違う2人は組まれない")
-    assert(queue.sizeFor(NONE) === 1 && queue.sizeFor(KENJIN) === 1, "待ち人数は選択ごとに数える")
-    queue.add({ socketId: "s3", name: "ミナ", deck: "green", regulation: NONE })
+    queue.add({ socketId: "s1", name: "アキラ", deck: "red" })
+    assert(queue.takePair() === null, "1人では組まれない")
+    queue.add({ socketId: "s2", name: "ユウキ", deck: "blue" })
+    queue.add({ socketId: "s3", name: "ミナ", deck: "green" })
     const pair = queue.takePair()
-    assert(pair?.[0]?.socketId === "s1" && pair?.[1]?.socketId === "s3", "同じ選択の2人が組まれる")
-    assert(queue.size === 1, "剣刃編の人は待ったまま")
+    assert(pair?.[0]?.socketId === "s1" && pair?.[1]?.socketId === "s2", "先に並んだ2人が組まれる")
+    assert(queue.size === 1, "3人目は待ったまま")
 }
 
 console.log("=== 8. 待ち合わせ（matchTickets）の分離と食い違い ===")
@@ -136,12 +135,10 @@ console.log("=== 8. 待ち合わせ（matchTickets）の分離と食い違い ==
     let rooms = 0
     const tickets = new MatchTickets(() => `match-${++rooms}`)
     const a = tickets.poll(undefined, "random", { regulation: NONE })
-    assert("ticket" in a && a.waiting === 1, "制限なしの1人目は待ち")
+    assert("ticket" in a && a.waiting === 1 && tickets.lobby().random === 1, "ランダムの1人目は待ち")
+    // 古い画面が条件を送ってきても、列を分けない（2026-12-26 ユーザー決定）
     const b = tickets.poll(undefined, "random", { regulation: KENJIN })
-    assert("ticket" in b && b.waiting === 1, "剣刃編の人は制限なしとは組まれず待ち")
-    assert(tickets.lobby().random === 2, "ロビーのランダム人数は合計")
-    const c = tickets.poll(undefined, "random", { regulation: NONE })
-    assert("roomId" in c && JSON.stringify(tickets.regulationForRoom(c.roomId)) === JSON.stringify(NONE), "制限なし同士が組まれ、部屋の選択が残る")
+    assert("roomId" in b && JSON.stringify(tickets.regulationForRoom(b.roomId)) === JSON.stringify(NONE), "ランダムは条件に関わらず組まれ、部屋は制限なし")
 
     const host = tickets.poll(undefined, "room:abc", { regulation: KENJIN })
     assert("ticket" in host, "合言葉ルームの1人目は待ち")

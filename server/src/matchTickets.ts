@@ -53,15 +53,14 @@ export class MatchTickets {
     }
 
     // 問い合わせ1回。相手が決まっていれば roomId、まだなら自分の ticket と待ち人数（自分を含む）を返す。
+    // ランダムマッチ（pool "random"）は条件を使わない1つの列（2026-12-26 ユーザー決定）。渡されても見ない
     // 知らない ticket（初回・期限切れ・サーバーの再起動後）は、新しく列の最後に並ぶ
-    poll(ticket: unknown, givenPool: string, opts: PollOpts = {}): PollResult {
+    poll(ticket: unknown, pool: string, opts: PollOpts = {}): PollResult {
         this.sweep()
-        // ランダムマッチは禁止・制限の選択ごとに待ち場所を分ける（同じ選択同士だけ組む）
-        const pool = givenPool === "random" ? `random:${regulationKey(opts.regulation ?? NO_REGULATION)}` : givenPool
         const id = typeof ticket === "string" && this.tickets.has(ticket) ? ticket : randomUUID()
         const t0 = this.now()
         const existing = this.tickets.get(id)
-        if (!existing && !opts.joinOnly && givenPool !== "random") {
+        if (!existing && !opts.joinOnly && pool !== "random") {
             // 合言葉・公開ルームは最初に待った人の選択がその部屋のもの。食い違う人は待ち始めで弾く
             // （相手が決まってから分かると、相手だけがルームに残されるため）
             const hostRegulation = this.poolRegulation(pool)
@@ -74,7 +73,7 @@ export class MatchTickets {
         const mine: Ticket = existing ?? {
             pool,
             // 入るだけの人は部屋の選択に従う（選んでいないため）
-            regulation: opts.joinOnly ? (this.poolRegulation(pool) ?? NO_REGULATION) : (opts.regulation ?? NO_REGULATION),
+            regulation: pool === "random" ? NO_REGULATION : opts.joinOnly ? (this.poolRegulation(pool) ?? NO_REGULATION) : (opts.regulation ?? NO_REGULATION),
             seenAt: 0,
             since: t0,
             host: opts.host,
@@ -115,7 +114,7 @@ export class MatchTickets {
         const rooms: { pool: string; name: string; since: number; regulation: Regulation; regulationLabel: string }[] = []
         for (const t of this.tickets.values()) {
             if (t.roomId !== undefined) continue
-            if (t.pool.startsWith("random:")) random++
+            if (t.pool === "random") random++
             else if (t.pool.startsWith("pub:") && t.host) {
                 rooms.push({
                     pool: t.pool,
