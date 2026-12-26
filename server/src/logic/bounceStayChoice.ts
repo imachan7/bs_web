@@ -12,6 +12,7 @@ import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { canPayCoresToLeaving, startCoresToLeaving } from "./reviveCoreDistribute"
+import { alsoOnReturnCovers } from "./bounceGate"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -109,8 +110,8 @@ function findBounceStayOffer(
         if (w?.kind !== "return" || w.resolving === true || w.to === "burst" || w.byOpponent !== true) continue
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
-            if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.alsoOnReturn !== true || effect.optional !== true) continue
-            if (w.to === "tegamoto" && effect.alsoOnReturnTegamoto !== true) continue
+            if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
+            if (!alsoOnReturnCovers(effect, w.to)) continue
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
             if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
             const key = offerKey(inst.instanceId, inst.instanceId, effect.id)
@@ -121,8 +122,10 @@ function findBounceStayOffer(
         for (const source of effectSources(state, ownerPid)) {
             const sourceLevel = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.alsoOnReturn !== true || effect.optional !== true) continue
-                if (w.to === "tegamoto" && effect.alsoOnReturnTegamoto !== true) continue
+                if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.optional !== true) continue
+                if (!alsoOnReturnCovers(effect, w.to)) continue
+                // CB04-070：もともと手元行きなら「手元に置く」確認は行き先が変わらないので聞かない
+                if (w.to === "tegamoto" && "toTegamoto" in effect.revived) continue
                 if (!entryActive(state, ownerPid, source, effect, sourceLevel)) continue
                 const isIncludedSelf = effect.includeSelf === true && source.instanceId === inst.instanceId
                 if (!isIncludedSelf && !matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
@@ -155,6 +158,7 @@ export function suspendBounceStayChoiceIfNeeded(
                         m.inst.waiting?.kind === "return" &&
                         m.inst.waiting.resolving !== true &&
                         m.inst.waiting.to !== "burst" &&
+                        alsoOnReturnCovers(offer.effect, m.inst.waiting.to) &&
                         m.inst.waiting.byOpponent === true &&
                         matchesTarget(state, offer.ownerPid, m.inst, offer.effect.filter, offer.source.instanceId) &&
                         !declined.includes(offerKey(m.inst.instanceId, offer.source.instanceId, offer.effect.id)),

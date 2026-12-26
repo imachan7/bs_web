@@ -1874,7 +1874,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/bounceGate.ts
 
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
-- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（PX13-01〜05）：相手の効果で手札・デッキに戻るとき、
+- `alsoOnReturnCovers`（fn）：alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキだけ。Q17032）
+- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
 
 ## server/src/logic/bounceRedirectChoice.ts
 

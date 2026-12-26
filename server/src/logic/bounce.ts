@@ -81,7 +81,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
         return false
     }
     // kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で戻されるときも復活して場に残る
-    if (to !== "burst" && to !== "tegamoto" && state.currentEffectSource?.pid !== undefined && state.currentEffectSource.pid !== ownerPid && reviveOnReturnStay(state, ownerPid, inst)) {
+    if (to !== "burst" && state.currentEffectSource?.pid !== undefined && state.currentEffectSource.pid !== ownerPid && reviveOnReturnStay(state, ownerPid, inst, to)) {
         return false
     }
     // 解決中の効果の持ち主が「このターンの間、自分の効果で手札に戻るスピリットは持ち主のデッキの上に戻る」を張っていれば、

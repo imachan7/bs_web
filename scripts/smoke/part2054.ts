@@ -282,4 +282,95 @@ console.log("=== 8. 動かない場面：自分の効果・バトルBP比較・�
     assert(onField(s6, "p1", k6.instanceId) === undefined && s6.players.p1.tegamoto.includes(KAMOME), "8e: 前提確認として実際に手元へ置かれる")
 }
 
+console.log("=== 9. 既存カードの手元行き：leave は残れる／handOrDeck は残れない（Q17032） ===")
+{
+    // 9a. BS45-023 テウメソス・フォックス（「フィールドを離れるとき」＝leave・任意）：手元行きでも聞かれて残れる
+    assert(getCard("BS45-023").name === "テウメソス・フォックス", "BS45-023確認")
+    const s1 = game("leave-tegamoto-optional", true)
+    const fox = put(s1, "p1", "BS45-023", 1)
+    s1.currentEffectSource = { pid: "p2", type: "magic" }
+    markBounce(s1, "p1", fox, "tegamoto")
+    delete s1.currentEffectSource
+    flushBounces(s1)
+    assert(s1.pendingChoice?.bounceStayChoice?.instanceId === fox.instanceId, "9a: 手元行きでも残すか聞かれる")
+    const err1 = handleAction(s1, "p1", { type: "resolveChoice", option: "フィールドに残る" })
+    assert(err1 === null, `9a 残る: ${err1}`)
+    const stayed1 = onField(s1, "p1", fox.instanceId)
+    assert(stayed1 !== undefined && stayed1.cores === 2 && stayed1.isRested, `9a: ボイドから1個置いて疲労状態で残る（cores=${stayed1?.cores}）`)
+    assert(!s1.players.p1.tegamoto.includes("BS45-023"), "9a: 手元へは行かない")
+
+    // 9b. PX13-01 焔聖獣イグニス・ティーガー（「手札かデッキに戻るとき」＝handOrDeck・強制）：手札行きは残るが手元行きは残れない
+    assert(getCard("PX13-01").name === "焔聖獣イグニス・ティーガー", "PX13-01確認")
+    const s2 = game("handordeck-hand")
+    const px2 = put(s2, "p1", "PX13-01", 1)
+    px2.isRested = true
+    s2.currentEffectSource = { pid: "p2", type: "magic" }
+    markBounce(s2, "p1", px2, "hand")
+    delete s2.currentEffectSource
+    flushBounces(s2)
+    assert(onField(s2, "p1", px2.instanceId) !== undefined && !px2.isRested, "9b: 前提確認として手札行きでは回復状態で残る")
+    assert(!s2.players.p1.hand.includes("PX13-01"), "9b: 手札へは行かない")
+
+    const s3 = game("handordeck-tegamoto")
+    const px3 = put(s3, "p1", "PX13-01", 1)
+    s3.currentEffectSource = { pid: "p2", type: "magic" }
+    markBounce(s3, "p1", px3, "tegamoto")
+    delete s3.currentEffectSource
+    flushBounces(s3)
+    assert(s3.pendingChoice === null, "9b: 手元行きでは聞かれない")
+    assert(onField(s3, "p1", px3.instanceId) === undefined && s3.players.p1.tegamoto.includes("PX13-01"), "9b: 前提確認として実際に手元へ置かれる")
+
+    // 9c. BS41-RV009 大天使ガブリエレン（leave・強制・Lv3）：手元行きでも疲労状態で残り1枚ドロー
+    assert(getCard("BS41-RV009").name === "大天使ガブリエレン", "BS41-RV009確認")
+    const s4 = game("leave-tegamoto-forced")
+    const gab = put(s4, "p1", "BS41-RV009", 5)
+    const deckBefore = s4.players.p1.deck.length
+    s4.currentEffectSource = { pid: "p2", type: "magic" }
+    markBounce(s4, "p1", gab, "tegamoto")
+    delete s4.currentEffectSource
+    flushBounces(s4)
+    assert(onField(s4, "p1", gab.instanceId) !== undefined && gab.isRested, "9c: 手元行きでも疲労状態で残る")
+    assert(!s4.players.p1.tegamoto.includes("BS41-RV009"), "9c: 手元へは行かない")
+    assert(s4.players.p1.deck.length === deckBefore - 1 && s4.players.p1.hand.length === 1, "9c: 残った直後に1枚ドロー")
+
+    // 9d. BS47-057 天星12宮 聖星使ジェミニック（leave・ownAll・強制）：対象の光導スピリットが手元行きでも疲労状態で残る
+    assert(getCard("BS47-057").name === "天星12宮 聖星使ジェミニック", "BS47-057確認")
+    const s5 = game("leave-tegamoto-ownall")
+    put(s5, "p1", "BS47-057", 3)
+    const target5 = put(s5, "p1", "BS47-057", 1)
+    s5.currentEffectSource = { pid: "p2", type: "magic" }
+    markBounce(s5, "p1", target5, "tegamoto")
+    delete s5.currentEffectSource
+    flushBounces(s5)
+    assert(onField(s5, "p1", target5.instanceId) !== undefined && target5.isRested, "9d: ownAll 強制でも手元行きで疲労状態で残る")
+    assert(!s5.players.p1.tegamoto.includes("BS47-057"), "9d: 手元へは行かない")
+
+    // 9e. CB04-070 デンライナー（leave だが revived が手元置き）：手札行きでは手元置きを聞き、手元行きでは聞かない
+    assert(getCard("CB04-070").name === "デンライナー" && getCard("CB04-064").name === "モモタロス", "CB04-070・CB04-064確認")
+    const s6 = game("leave-totegamoto-hand", true)
+    const nexus6 = createInstance("CB04-070", s6.turn, 1)
+    s6.players.p1.field.nexuses.push(nexus6)
+    const brave6 = put(s6, "p1", "CB04-064", 1)
+    s6.currentEffectSource = { pid: "p2", type: "magic" }
+    markBounce(s6, "p1", brave6, "hand")
+    delete s6.currentEffectSource
+    flushBounces(s6)
+    assert(s6.pendingChoice?.bounceStayChoice?.instanceId === brave6.instanceId, "9e: 手札行きでは手元に置くか聞かれる")
+    const err6 = handleAction(s6, "p1", { type: "resolveChoice", option: "手元に置く" })
+    assert(err6 === null, `9e 手元に置く: ${err6}`)
+    assert(onField(s6, "p1", brave6.instanceId) === undefined && s6.players.p1.tegamoto.includes("CB04-064"), "9e: 手札の代わりに手元へ置かれる")
+    assert(!s6.players.p1.hand.includes("CB04-064"), "9e: 手札へは行かない")
+
+    const s7 = game("leave-totegamoto-tegamoto", true)
+    const nexus7 = createInstance("CB04-070", s7.turn, 1)
+    s7.players.p1.field.nexuses.push(nexus7)
+    const brave7 = put(s7, "p1", "CB04-064", 1)
+    s7.currentEffectSource = { pid: "p2", type: "magic" }
+    markBounce(s7, "p1", brave7, "tegamoto")
+    delete s7.currentEffectSource
+    flushBounces(s7)
+    assert(s7.pendingChoice === null, "9e: もともと手元行きなら聞かれない")
+    assert(onField(s7, "p1", brave7.instanceId) === undefined && s7.players.p1.tegamoto.includes("CB04-064"), "9e: 前提確認として実際に手元へ置かれる")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part2054）")

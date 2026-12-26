@@ -160,8 +160,7 @@
           "byOpponentEffect": true
         },
         "alsoOnVanishByOpponent": true,
-        "alsoOnReturn": true,
-        "alsoOnReturnTegamoto": true,
+        "alsoOnReturn": "leave",
         "optional": true,
         "cost": {
           "handDiscardOne": true
