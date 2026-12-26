@@ -23,6 +23,7 @@ import { spiritHasFamily } from "./keywordState"
 export function tegamotoFieldSymbolUnits(player: BoardPlayer): SymbolMark[][] {
     const units: SymbolMark[][] = []
     for (const cardId of player.tegamoto) {
+        if (player.tegamotoSymbolBannedIdsContinuous?.includes(cardId)) continue
         const data = card(cardId)
         const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
         if (!effect) continue
@@ -86,7 +87,7 @@ function designatedSymbolColor(summonedCard: CardData): Color {
     return best
 }
 
-function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): (Color | { anyOf: Color[] })[] | undefined {
+function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): (SymbolMark | { anyOf: Color[] })[] | undefined {
     // 召喚の軽減計算の間だけの刻印（symbolFix summonReductionOnly）。
     // pick がある刻印は召喚中のカードが pick に合うときだけ固定する（BS30-068-1。召喚中のカードは
     // 軽減計算から引数で渡る）。pick が無い既存の刻印は従来どおりスピリットカードの召喚でのみ読む
@@ -170,7 +171,7 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
     const p = board.players[pid]
     let hasColor = false
     for (const inst of [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)]) {
-        if (inst.colorless) continue
+        if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
         const { units } = symbolUnitsOf(inst)
         if (units.length === 0) continue
         for (const u of units) {
@@ -181,6 +182,12 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
         }
         for (const g of grantedColorsOf(inst)) {
             if (g !== color) return false
+        }
+    }
+    for (const u of p.borrowedSymbolsContinuous ?? []) {
+        for (const sym of u) {
+            if (sym !== color) return false
+            hasColor = true
         }
     }
     for (const sym of tegamotoFieldSymbols(p)) {
@@ -196,7 +203,7 @@ export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readon
     const p = board.players[pid]
     let hasAny = false
     for (const inst of [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)]) {
-        if (inst.colorless) continue
+        if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
         const { units } = symbolUnitsOf(inst)
         if (units.length === 0) continue
         for (const u of units) {
@@ -207,6 +214,12 @@ export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readon
         }
         for (const g of grantedColorsOf(inst)) {
             if (!allowed.includes(g)) return false
+        }
+    }
+    for (const u of p.borrowedSymbolsContinuous ?? []) {
+        for (const sym of u) {
+            if (!allowed.includes(sym)) return false
+            hasAny = true
         }
     }
     for (const sym of tegamotoFieldSymbols(p)) {
@@ -326,10 +339,11 @@ export function instanceSymbolCount(inst: CardInstance): number {
     return units.length + (fixed ? 0 : inst.timedExtraSymbols ?? 0)
 }
 
-// 1つのシンボル単位に granted / ultimateAs を合成した「満たせる色の集合」（重複除去済み）
-function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[]): SymbolMark[] {
+// 1つのシンボル単位に granted / ultimateAs / alsoUltimate を合成した「満たせる色の集合」（重複除去済み）
+function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[], alsoUltimate = false): SymbolMark[] {
     if (u.length === 1 && u[0] === "ultimate") return ultimateAs.length > 0 ? [...new Set<SymbolMark>(["ultimate", ...ultimateAs])] : ["ultimate"]
-    return granted.length > 0 ? [...new Set<SymbolMark>([...u, ...granted])] : [...new Set<SymbolMark>(u)]
+    const extra: SymbolMark[] = alsoUltimate ? [...granted, "ultimate"] : granted
+    return extra.length > 0 ? [...new Set<SymbolMark>([...u, ...extra])] : [...new Set<SymbolMark>(u)]
 }
 
 // 軽減計算用：プレイヤーのフィールドにある指定色シンボルの数を数える。
@@ -347,7 +361,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         // 待機状態（破壊・消滅・戻す）のシンボルも軽減に使える（待機状態の統一。PENDING_STATE.md §1）
         // colorless（器S）：色とシンボルを無いものとして扱う個体は軽減の数からまるごと飛ばす
         // （BS13-011/015/052。docs/design/BS13_PLAN.md §1 #10）
-        if (inst.colorless) continue
+        if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
         const { units, fixed } = symbolUnitsOf(inst, forSummon, summonedCard)
         // 「このスピリットは◯色のスピリットとしても扱う」（colorAs / timedColors）を持つ個体は、
         // **そのシンボルを付与色のシンボルとしても数える**（2026-08-20 ユーザー確認）。
@@ -355,9 +369,10 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         // 「緑シンボル1つ」としても「白シンボル1つ」としても数える（置き換えではない）
         const grantedColors = grantedColorsOf(inst)
         const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
+        const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
         let matched = false
         for (const u of units) {
-            const eff = expandSymbolUnit(u, grantedColors, ultimateAs)
+            const eff = expandSymbolUnit(u, grantedColors, ultimateAs, alsoUltimate)
             if (skipGranted && eff.length > 1) continue
             if (eff.some((sym) => colors.includes(sym))) {
                 count++
@@ -365,9 +380,13 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
             }
         }
         if (matched && !fixed && inst.timedExtraSymbols) {
-            const firstEff = units[0] !== undefined ? expandSymbolUnit(units[0], grantedColors, ultimateAs) : []
+            const firstEff = units[0] !== undefined ? expandSymbolUnit(units[0], grantedColors, ultimateAs, alsoUltimate) : []
             if (!(skipGranted && firstEff.length > 1)) count += inst.timedExtraSymbols
         }
+    }
+    for (const unit of player.borrowedSymbolsContinuous ?? []) {
+        if (skipGranted && unit.length > 1) continue
+        if (unit.some((sym) => colors.includes(sym))) count++
     }
     for (const unit of tegamotoFieldSymbolUnits(player)) {
         if (skipGranted && unit.length > 1) continue
@@ -381,9 +400,10 @@ export function symbolUnitsForInstance(inst: CardInstance, forSummon = false, su
     if (inst.colorless) return []
     const granted = grantedColorsOf(inst)
     const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
+    const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
     const { units: rawUnits, fixed } = symbolUnitsOf(inst, forSummon, summonedCard)
     const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
-    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs))
+    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs, alsoUltimate))
     if (units.length > 0) for (let i = 0; i < extra; i++) units.push(units[0]!)
     return units
 }
@@ -402,10 +422,13 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
     const units: SymbolMark[][] = []
     for (const inst of [...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)]) {
         if (excludeInstanceIds?.has(inst.instanceId)) continue
-        if (inst.colorless) continue
+        if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
         for (const unit of symbolUnitsForInstance(inst, forSummon, summonedCard)) {
             if (unit.length > 1) units.push(unit)
         }
+    }
+    for (const unit of player.borrowedSymbolsContinuous ?? []) {
+        if (unit.length > 1) units.push(unit)
     }
     for (const unit of tegamotoFieldSymbolUnits(player)) {
         if (unit.length > 1) units.push(unit)
@@ -419,6 +442,10 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
 // 自分のフィールドのカードと、フィールドのものとして扱う手元のシンボル（tegamotoSymbolAsField）
 export function ownSymbolColorUnits(player: BoardPlayer): Color[][] {
     const units = symbolColorUnitsOf([...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)])
+    for (const unit of player.borrowedSymbolsContinuous ?? []) {
+        const c = onlyColors(unit)
+        if (c.length > 0) units.push(c)
+    }
     for (const unit of tegamotoFieldSymbolUnits(player)) {
         const c = onlyColors(unit)
         if (c.length > 0) units.push(c)
@@ -430,7 +457,7 @@ export function ownSymbolColorUnits(player: BoardPlayer): Color[][] {
 function symbolColorUnitsOf(insts: readonly CardInstance[]): Color[][] {
     const units: Color[][] = []
     for (const inst of insts) {
-        if (inst.colorless) continue
+        if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
         const { units: rawUnits, fixed } = symbolUnitsOf(inst)
         if (rawUnits.length === 0) continue
         const granted = grantedColorsOf(inst)
@@ -487,12 +514,15 @@ export function ownSpiritSymbolColorCount(board: Board, ownerPid: PlayerId, fami
     return maxColorCountFromUnits(symbolColorUnitsOf(spirits))
 }
 
-// 軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。
-// フィールドと違い個体（CardInstance）ではなくカードIDの列なので、カード静的な symbol だけで数える
-export function countTrashSymbols(player: BoardPlayer, colors: SymbolMark[]): number {
+// 軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05／BS45-063）。
+// フィールドと違い個体（CardInstance）ではなくカードIDの列なので、カード静的な symbol だけで数える。
+// cardTypes 指定時はその種別のカードだけ数える
+export function countTrashSymbols(player: BoardPlayer, colors: SymbolMark[], cardTypes?: readonly CardData["type"][]): number {
     let count = 0
     for (const cardId of player.trashCards) {
-        for (const sym of card(cardId).symbol) {
+        const c = card(cardId)
+        if (cardTypes !== undefined && !cardTypes.includes(c.type)) continue
+        for (const sym of c.symbol) {
             if (colors.includes(sym)) count++
         }
     }

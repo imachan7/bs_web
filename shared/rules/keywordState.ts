@@ -1,5 +1,5 @@
 // 盤面の付与効果を考慮したキーワード・系統の判定（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { referencedNexuses } from "./grandwalker"
+import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage, noteKeyword } from "../coverage"
 
@@ -581,6 +581,7 @@ export function flashSummonFromHandConditionMet(
     if (family !== undefined && !me.trashCards.some((id) => cardHasFamily(board, pid, card(id), family))) return false
     if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
     if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
+    if (c.grandwalkers !== undefined && matchingGrandwalkers(board, pid, c.grandwalkers).length === 0) return false
     if (c.count !== undefined) {
         const n = countFlashSummonCounter(board, pid, c.count)
         if (n === null || n < c.atLeast) return false

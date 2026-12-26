@@ -42,7 +42,8 @@ import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keywordReveal"
 import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
-import { isEffectPayPaid, isEffectPayReducible, isValidEffectPay, resolveEffectPay } from "../../../../shared/rules/effectPay"
+import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, isValidEffectPay, resolveEffectPay } from "../../../../shared/rules/effectPay"
+import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
 
 type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
@@ -178,7 +179,8 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
     }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
-    const zone = zoneOf(player, effectiveFrom(action))
+    const srcZone = effectiveFrom(action)
+    const zone = srcZone === "revealed" ? (state.revealedCards?.cardIds ?? []) : zoneOf(player, srcZone)
     // fromEvent：その回に破棄されたカード（state.lastDeckMill）だけ。同じ cardId が複数あるときは新しい方から枚数ぶん当てる
     const fromEventIdx = action.fromEvent ? millEventIndices(zone, state.lastDeckMill?.pid === zonePid ? state.lastDeckMill.cardIds : []) : undefined
     // onlyCardIds：同じ cardId が前からゾーンにあっても取り違えないよう、新しい方から枚数ぶん当てる
@@ -293,6 +295,8 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
         const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
         if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep)
         if (!isEffectPayPaid(action.pay) || action.pay === "fieldCoresOnly") return false
+        const gwSources = grandwalkerPaySources(state, pid, action.pay)
+        if (gwSources !== null && gwSources.length === 0) return false
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
         const reducible = isEffectPayReducible(action.pay)
@@ -899,7 +903,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return Array.isArray(base) ? base.map((n) => Math.max(0, n + delta)) : Math.max(0, (base ?? getCard(id).cost) + delta)
     }
     const friendPick = keyword === "friend" ? friendCostOverridePick(state, owner, self, action.pick) : action.pick
-    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self, "revealed") && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => !cardSelfImmuneInZone(state, zone.pid, x.id, "revealed", owner) && matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self, "revealed") && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string, doneBase?: string[]): void => {
@@ -1611,15 +1615,22 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         recordMoved(state, movedIds)
         const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
         if (toDeck) {
-            for (const id of movedIds) {
-                if (action.dest === "deckTop") {
+            if (action.dest === "deckTop") {
+                for (const id of movedIds) {
                     player.deck.unshift(id)
                     onDeckInsertAt(player, 0, 1)
-                } else player.deck.push(id)
+                }
+                const what = action.from === "hand" ? (!isSummonMove(action) && action.revealed ? `手札の${names}を見せて` : `手札${movedIds.length}枚`) : `トラッシュの${names}`
+                log(state, `${player.name}は${what}をデッキの上に戻した。`)
+            } else {
+                const fromZ = effectiveFrom(action)
+                const toDeckIds = pushDeckBottomWithTegamotoOffer(state, zonePid, movedIds, owner, ctx.srcColors, fromZ === "hand" || fromZ === "trash" || fromZ === "tegamoto" || fromZ === "deck" || fromZ === "revealed" ? fromZ : undefined)
+                if (toDeckIds.length > 0) {
+                    const deckNames = `「${toDeckIds.map((id) => getCard(id).name).join("、")}」`
+                    const what = action.from === "hand" ? (!isSummonMove(action) && action.revealed ? `手札の${deckNames}を見せて` : `手札${toDeckIds.length}枚`) : `トラッシュの${deckNames}`
+                    log(state, `${player.name}は${what}をデッキの下に戻した。`)
+                }
             }
-            // 手札は非公開なので名前を出さない
-            const what = action.from === "hand" ? (!isSummonMove(action) && action.revealed ? `手札の${names}を見せて` : `手札${movedIds.length}枚`) : `トラッシュの${names}`
-            log(state, `${player.name}は${what}をデッキの${action.dest === "deckTop" ? "上" : "下"}に戻した。`)
             return
         }
         if (action.dest === "trash") {

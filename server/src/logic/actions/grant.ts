@@ -43,6 +43,9 @@ import { summonDenial } from "../../../../shared/rules/summonGate"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 import { effectSources, timedRecordsOn } from "../../../../shared/rules"
 import { refreshLevelAsOverrides } from "../state/continuous"
+import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { takeLifeCores } from "../lifeCores"
+import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
 
 const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
@@ -704,22 +707,40 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     // 召喚できない・断ったときは何もしない（finishMagicUse が通常どおりトラッシュへ置く）
     if (action.to === "trash") {
         if (action.after.kind === "summonInstead" && !fromField) {
-            const canSummon = canSummonInstead()
+            const req = action.after.require
+            const lifeCost = req !== "none" ? req.payLifeCoreToTrash : 0
+            const canPay =
+                lifeCost === 0 ||
+                (player.life >= lifeCost &&
+                    lifeLossAllowed(state, { pid: owner, amount: lifeCost, cause: "cost", actorPid: owner, sourceType: "magic" }) >= lifeCost)
+            const canSummon = canPay && canSummonInstead()
+            const acceptLabel = lifeCost > 0 ? `ライフのコア${lifeCost}個をトラッシュに置いて召喚する` : "召喚する"
             if (chosenOption === undefined && canSummon && state.interactiveTargets) {
                 requestChoice(
                     state,
                     owner,
-                    `${sourceName}：${card.name}をトラッシュに置かずに、コストを支払わずに召喚しますか？`,
+                    lifeCost > 0
+                        ? `${sourceName}：自分のライフのコア${lifeCost}個を自分のトラッシュに置くことで、${card.name}をトラッシュに置かずにコストを支払わずに召喚しますか？`
+                        : `${sourceName}：${card.name}をトラッシュに置かずに、コストを支払わずに召喚しますか？`,
                     [],
                     false,
                     action,
                     self,
                     "option",
-                    ["召喚する", "トラッシュに置く"],
+                    [acceptLabel, "トラッシュに置く"],
                 )
                 return
             }
-            if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+            if (chosenOption === acceptLabel || (chosenOption === undefined && canSummon)) {
+                if (lifeCost > 0) {
+                    const { taken } = takeLifeCores(state, owner, lifeCost, "trash")
+                    if (taken < lifeCost) return
+                    recordLifeLoss(state, owner, taken, null, "cost", owner)
+                    log(state, `${player.name}は${sourceName}の効果で自分のライフのコア${taken}個をトラッシュに置いた。`)
+                    if (player.life <= 0 && settleLifeZero(state, owner) === "lost") return
+                    fireLifeReducedByEffect(state, owner, owner, taken, "magic", null)
+                    if (state.winner) return
+                }
                 summonInstead()
                 return
             }

@@ -1,6 +1,10 @@
 // デッキ破棄（mill）の上限とデッキ破棄の実行
 import { placeNexusOnField } from "../nexusZone"
-import { placeDenial } from "../summonGate"
+import { placeDenial, summonDenial } from "../summonGate"
+import { summonPayPlan } from "../summonCores"
+import { resolveEffectPay } from "../../../../shared/rules/effectPay"
+import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
+import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { takeFromTrash } from "./trash"
 import { onDeckRemoveTop } from "./deckFaceUp"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -20,7 +24,18 @@ import { handGainDenial } from "../handGate"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
 import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
 import { exhaustSpirit } from "../state/exhaust"
-import { emitEvent, recordPlayerRule, requestChoice, resolveAction } from "../EffectModules"
+import { emitEvent, recordPlayerRule, requestChoice, resolveAction, summonFreeFromTrashIndex } from "../EffectModules"
+
+// デッキの上から count 枚をトラッシュに置く（デッキ破棄ではないので millDeck を通さない。Q614・BS45-X06・Uトリガー・《神託》共通）
+export function placeDeckTopToTrash(state: GameState, targetPid: PlayerId, count: number): string[] {
+    const player = state.players[targetPid]
+    const n = Math.min(count, player.deck.length)
+    if (n <= 0) return []
+    const placed = player.deck.splice(0, n)
+    onDeckRemoveTop(player, n)
+    player.trashCards.push(...placed)
+    return placed
+}
 
 // globalConstraint "millCap"（BS05エターナルシールド）：pid自身のeffectSources（フィールド＋
 // このターンの仮想発生源。lendSelfThisTurnで貸与可）を走査し、レベル有効な millCap のうち
@@ -724,8 +739,19 @@ function trashToHandAvailable(state: GameState, pid: PlayerId, cardId: string): 
     return handGainDenial(state, { pid, from: "trash", cause: "effect" }) === null
 }
 
+function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: string, fixed: number): boolean {
+    if (trashFrozen(state) || trashCardEffectsDisabled(state, cardId, pid)) return false
+    if (!state.players[pid].trashCards.includes(cardId)) return false
+    if (summonDenial(state, { pid, cardId, from: "trash", cause: "effect", paid: true }) !== null) return false
+    const card = getCard(cardId)
+    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: true })
+    const maintain = summonMinCores(state, pid, card)
+    const toll = summonVoidToll(state, card, pid)
+    return summonPayPlan(state, pid, cost + maintain + toll, false, false) !== null
+}
+
 // 自分の◯◯の効果（《神託》の配置時含む）でデッキからトラッシュに置かれたカードのうち、
-// onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収へ渡す（BS44-086/088/092。Q614・Q25559）
+// onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収・自己召喚へ渡す（BS44-086/088/092・BS45-034。Q614・Q7353・Q25559）
 export function offerMilledSourceToHand(
     state: GameState,
     pid: PlayerId,
@@ -740,6 +766,11 @@ export function offerMilledSourceToHand(
             if (effect.kind !== "onMilledFromDeck" || effect.by !== "source") continue
             if (fromOracle && !effect.alsoOracle) continue
             if (!matchesDeckEffectSource(state, pid, effect.source, source)) continue
+            if (effect.then === "summonThis") {
+                if (!trashSummonFixedAvailable(state, pid, cardId, effect.pay.fixed)) continue
+                items.push({ pid, cardId, effectId: effect.id, summonPayFixed: effect.pay.fixed })
+                break
+            }
             if (!trashToHandAvailable(state, pid, cardId)) continue
             items.push({
                 pid,
@@ -765,14 +796,24 @@ export function stepOfferTrashToHand(
     action: OfferTrashToHandAction,
     chosenOption?: string,
 ): void {
+    const itemAvailable = (item: OfferTrashToHandAction["items"][number]): boolean =>
+        item.summonPayFixed !== undefined
+            ? trashSummonFixedAvailable(state, item.pid, item.cardId, item.summonPayFixed)
+            : trashToHandAvailable(state, item.pid, item.cardId)
+
     const moveOne = (item: OfferTrashToHandAction["items"][number]): void => {
-        if (!trashToHandAvailable(state, item.pid, item.cardId)) return
+        if (!itemAvailable(item)) return
         const player = state.players[item.pid]
         const idx = player.trashCards.lastIndexOf(item.cardId)
         if (idx === -1) return
-        if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
         const card = getCard(item.cardId)
         const entry = card.effects.find((e) => e.kind === "onMilledFromDeck" && e.id === item.effectId)
+        if (item.summonPayFixed !== undefined) {
+            if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
+            summonFreeFromTrashIndex(state, item.pid, card.name, idx, { effectPay: { fixed: item.summonPayFixed } })
+            return
+        }
+        if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
         if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
         player.hand.push(item.cardId)
         notifyHandGained(state, item.pid, 1, item.pid)
@@ -784,7 +825,8 @@ export function stepOfferTrashToHand(
 
     if (action.cursor > 0) {
         const prev = action.items[action.cursor - 1]
-        if (prev !== undefined && chosenOption === "手札に加える") {
+        const accept = prev !== undefined && (prev.summonPayFixed !== undefined ? chosenOption === "召喚する" : chosenOption === "手札に加える")
+        if (prev !== undefined && accept) {
             moveOne(prev)
             if (state.pendingChoice) {
                 if (action.cursor < action.items.length) {
@@ -802,18 +844,21 @@ export function stepOfferTrashToHand(
 
     for (let i = action.cursor; i < action.items.length; i++) {
         const item = action.items[i]!
-        if (!trashToHandAvailable(state, item.pid, item.cardId)) continue
+        if (!itemAvailable(item)) continue
         if (state.interactiveTargets) {
+            const isSummon = item.summonPayFixed !== undefined
             requestChoice(
                 state,
                 item.pid,
-                `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
+                isSummon
+                    ? `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを${item.summonPayFixed}コスト支払って召喚しますか？`
+                    : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
                 [],
                 false,
                 { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
                 null,
                 "option",
-                ["手札に加える", "手札に加えない"],
+                isSummon ? ["召喚する", "召喚しない"] : ["手札に加える", "手札に加えない"],
                 item.pid,
                 undefined,
                 { sourceCardId: item.cardId }, // 聞いているのはこのカード自身の効果。省くと、置いた側（《神託》など）の効果文が出る

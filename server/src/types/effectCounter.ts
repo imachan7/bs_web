@@ -13,6 +13,7 @@ export type EffectCounter =
     | "opponentHand" // 相手の手札枚数
     | { opponentHandCards: CardPick } // 相手の手札のうち pick に合う枚数。内容を見た効果（peekOpponentHand count:"all"）の続きでだけ使う
     | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（BS24-112「手札にある/手元に置いてあるカードが合計5枚以上」）
+    | "opponentTegamoto" // 相手の手元にあるカードの枚数（BS45-X03）
     | "ownSpiritsCostTotal" // 自分のスピリット/アルティメットの印刷コストの合計（合体中のブレイヴは含まない）
     | { ownFieldCostTotal: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットの今のコスト合計（Q5587）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）

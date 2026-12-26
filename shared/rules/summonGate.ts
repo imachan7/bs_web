@@ -5,7 +5,7 @@
 // 召喚条件のカウンタは Board で数えられる ownSpirits／ownLife／ownNexuses だけを共有で数え、
 // それ以外はサーバーが counted フックで従来の countEffectCounter を渡す。起動 pay の候補に
 // そういう召喚条件のカードが来る形は現行データに無く、validate の全カード走査でも落とす。
-import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import type { CardData, CardInstance, Color, EffectAction, EffectCounter, EffectDef, IfCond, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card as cardDataOf } from "../cardDb"
@@ -14,7 +14,7 @@ import { cantSummonByCostDenial, effectiveCost, zoneCardCostAs } from "../cost"
 import { braveCombinableWithHost, braveCombineCandidates } from "../summon"
 import { countSpiritsWeighted } from "./bp"
 import { isSpiritCard, matchesPick } from "./cardPick"
-import { canExhaustNexus, costExhaustLocked, timedPlayerRules, trashFrozen } from "./constraints"
+import { canExhaustNexus, costExhaustLocked, tegamotoCardsBanned, timedPlayerRules, trashFrozen } from "./constraints"
 import { isWaiting } from "./waiting"
 import { costSpendableField } from "./coreGate"
 import { entryActive } from "./effectStop"
@@ -33,7 +33,11 @@ import { triggerCounterFree } from "./triggerCounterFree"
 const card = cardDataOf
 
 export function summonConditionCounterSupported(counter: EffectCounter): boolean {
-    return counter === "ownLife" || counter === "ownNexuses" || (typeof counter === "object" && "ownSpirits" in counter)
+    return (
+        counter === "ownLife" ||
+        counter === "ownNexuses" ||
+        (typeof counter === "object" && ("ownSpirits" in counter || "grandwalkers" in counter))
+    )
 }
 
 function countSummonConditionCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
@@ -42,6 +46,9 @@ function countSummonConditionCounter(board: Board, pid: PlayerId, counter: Effec
     if (typeof counter === "object" && "ownSpirits" in counter) {
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(board, pid, pid, (s) => matchesTarget(board, pid, s, filter), undefined, filter)
+    }
+    if (typeof counter === "object" && "grandwalkers" in counter) {
+        return matchingGrandwalkers(board, pid, counter.grandwalkers).length
     }
     // supported でないカウンタは共有では数えない。サーバーは counted フックで従来判定へ戻す。
     return 0
@@ -362,6 +369,12 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             noteCoverage(effect, "globalConstraint")
             return "効果により、このカードは召喚できません"
         }
+    }
+
+    // 手元のカードの使用禁止（G45-32・BS45-X03・Q7426）：通常・効果召喚とも止める
+    if (a.from === "tegamoto") {
+        const tegamotoBan = tegamotoCardsBanned(board, a.pid, a.cardId)
+        if (tegamotoBan) return tegamotoBan
     }
 
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）

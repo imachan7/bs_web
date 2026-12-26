@@ -81,7 +81,8 @@ export function claimOnce(state: GameState, pid: PlayerId, inst: CardInstance, e
 
 // 発揮しなかったと分かったときの巻き戻し。発生源が場を離れて持ち主を引けない場合は戻せない（名前の枠は消費されたまま）
 export function revertOnceUsed(state: GameState, inst: CardInstance, effectId: string, slot: OnceSlot): void {
-    const effect = getCard(inst.cardId).effects.find((e) => e.id === effectId)
+    const baseId = effectId.includes("@") ? effectId.slice(0, effectId.indexOf("@")) : effectId
+    const effect = getCard(inst.cardId).effects.find((e) => e.id === baseId)
     if (effect && "onceScope" in effect && effect.onceScope === "name") {
         const pid = ownerPidOfInstance(state, inst)
         const used = pid && state.players[pid].onceByNameUsed

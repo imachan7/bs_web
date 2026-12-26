@@ -26,7 +26,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { zoneCardCostAs } from "../cost"
 import { isEndStepLocked } from "./endStepLock"
-import { isEffectPayPaid } from "./effectPay"
+import { isEffectPayPaid, grandwalkerPaySources } from "./effectPay"
 import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
@@ -258,6 +258,8 @@ export function activatedPayUnsupportedReason(action: PayAction): string | null 
         if (!ACTIVATED_PAY_TYPE_SET.has(a.type)) {
             return `起動 pay の ${side} に共有判定の範囲外の type "${a.type}" がある（対応は ${ACTIVATED_PAY_TYPES.join(" / ")} のみ。#1529）`
         }
+        // BS45-XX02-e2 等：cost の moveKourinOrigin で追加先の個体が決まり、then でその個体（filter.lastTarget）を回復させる形
+        if (side === "then" && a.type === "refresh" && a.filter?.lastTarget === true && Object.keys(a.filter).length === 1) continue
         if (!payActionSupportedForShared(a)) {
             return `起動 pay の ${side}（${a.type}）に共有判定で読めない形がある（記録を読む軸・相手の手札／デッキ内容・countCounter 等。#1529）`
         }
@@ -538,6 +540,8 @@ export function moveCardsPayableShared(
         return action.count === "all"
     }
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
+    const gwPay = grandwalkerPaySources(board, owner, action.pay)
+    if (gwPay !== null && gwPay.length === 0) return false
     if (
         (action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") &&
         action.dest === "hand" &&
@@ -796,7 +800,7 @@ function gatherPayableShared(board: Board, owner: PlayerId, self: CardInstance |
 // ---- removeCores ----
 
 type RemoveCoresActionShared = Extract<EffectAction, { type: "removeCores" }>
-type RemoveZone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
+type RemoveZone = "spirit" | "nexus" | "grandwalker" | "field" | "reserve" | "trash" | "life"
 const takesSpiritsShared = (from: RemoveZone[]): boolean => from.includes("spirit") || from.includes("field")
 const takesNexusesShared = (from: RemoveZone[]): boolean => from.includes("nexus") || from.includes("field")
 const takesNexusCandidatesShared = (from: RemoveZone[], filter: { kinds?: readonly string[] } | undefined): boolean =>
@@ -1328,10 +1332,12 @@ export function canPayResolveShared(
             if (action.count === "any") return true
             if (action.nexusOnly) {
                 const filter = action.filter as unknown as ResolvedTargetFilter | undefined
+                const player = board.players[owner]
+                const pool = action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
                 return (
                     !hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) &&
                     canExhaustNexus(board, owner) &&
-                    board.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined || matchesTarget(board, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
+                    pool.filter((n) => !n.isRested && (filter === undefined || matchesTarget(board, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
                 )
             }
             if (action.side === "own") {
@@ -1354,6 +1360,7 @@ export function canPayResolveShared(
         }
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
+            if (action.filter?.lastTarget === true) return true
             if (action.target === "self") return self !== null && refreshByEffectDenial(board, owner, self, srcType) === null
             if (action.eventTargetOnly) {
                 return ctx?.eventTarget !== undefined && board.players[owner].field.spirits.some((s) => s.instanceId === ctx.eventTarget && refreshByEffectDenial(board, owner, s, srcType) === null)

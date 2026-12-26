@@ -102,3 +102,18 @@ export function daikyoshuMillBonusTotal(state: GameState, ownerPid: PlayerId, sp
     }
     return total
 }
+
+// このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 Lv2）
+export function kyoshuIncludesGrandwalker(state: GameState, ownerPid: PlayerId, spirit: CardInstance): boolean {
+    for (const source of effectSources(state, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "kyoshuIncludeGrandwalker") continue
+            if (source.instanceId !== spirit.instanceId) continue
+            if (!entryActive(state, ownerPid, source, effect, level)) continue
+            noteCoverage(effect, "kyoshuIncludeGrandwalker")
+            return true
+        }
+    }
+    return false
+}

@@ -23,7 +23,7 @@ import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
 import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
-import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
+import { kyoshuAlternativePays, kyoshuIncludesGrandwalker, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
@@ -56,7 +56,7 @@ import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestCh
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireEffectHasCandidate } from "./fireEffect"
-import { lastTargetsOf, newRecordScope, withMovedProbe } from "../record"
+import { lastTargetsOf, newRecordScope, recordTargets, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
@@ -341,6 +341,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     soulDriveActivated: () => true,
     // fuuinActivated：封印の発揮を伝える内部専用（moveSoulCore ハンドラが移動・消滅の後ろに積む）
     fuuinActivated: () => true,
+    // reviveFinishInternal：reviveOnDestroy.cost.action の pay 完了後に場に残す内部専用（reviveCostHelpers）
+    reviveFinishInternal: () => true,
     // grandwalkerSkillActivated：【神技】の発揮を伝える内部専用（pay が then の後ろに積む）
     grandwalkerSkillActivated: () => true,
     useGrandwalkerSkill: (state, owner, _self, action) => {
@@ -360,6 +362,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     addOpenedToHand: () => true,
     // offerTrashToHand：トラッシュに置かれたカードの任意手札回収の内部専用（zones/mill.ts）
     offerTrashToHand: () => true,
+    // offerDeckBottomToTegamoto：デッキ下戻し時の任意手元置きの内部専用（zones/deckBottomToTegamoto.ts）
+    offerDeckBottomToTegamoto: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
@@ -604,10 +608,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.count === "any") return true
         if (action.nexusOnly) {
             const filter = action.filter as unknown as ResolvedTargetFilter | undefined
+            const player = state.players[owner]
+            const pool = action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
             return (
                 !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst) &&
                 canExhaustNexus(state, owner) &&
-                state.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
+                pool.filter((n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
             )
         }
         // 「効果では疲労しない」（BS19-099・BS23-071）はコストとしての疲労も止める（2026-11-09 ユーザー確認。Q22553）
@@ -665,6 +671,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {
         if (action.type !== "refresh") return false
         const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(state, owner, s, { by: "effect", sourceType: srcType })
+        if (action.filter?.lastTarget === true) return true
         if (action.target === "self") return self !== null && refreshByEffectDenial(state, owner, self, srcType) === null
         if (action.eventTargetOnly) {
             return eventTarget !== undefined && state.players[owner].field.spirits.some((s) => s.instanceId === eventTarget && refreshByEffectDenial(state, owner, s, srcType) === null)
@@ -1211,6 +1218,9 @@ function judgePay(
     if (action.costOnly) skipThen = true
     // revealOpen をコストにするとき、then はオープンした中身で決まるため事前判定しない（skipThen と同じ扱い。BS28-034-1）
     if (action.cost.type === "revealOpen") skipThen = true
+    if (isKyoshuNexusPay(action) && self !== null && c.type === "exhaust" && c.nexusOnly && kyoshuIncludesGrandwalker(state, owner, self)) {
+        c = { ...c, includeGrandwalker: true }
+    }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
     const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && c.type === "grandwalkerCores"
     // 「Nコスト支払う」はリザーブ＋フィールドのコアから払える。疲労で肩代わりできるネクサスがあれば、その分は払う数から引く
@@ -1877,10 +1887,11 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (action.tax && state.burstTaxUnpaid) state.burstTaxUnpaid--
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）
     if (action.oncePerTurn === true && self && payOnceKey !== undefined) markOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")
+    const outerTargets = lastTargetsOf(state)
     const scope = newRecordScope()
     const resolvedCost: EffectAction =
         cost.type === "combineOwnBrave" && cost.braveFromLastTarget === true && cost.braveFromLastTargetIds === undefined
-            ? { ...cost, braveFromLastTargetIds: lastTargetsOf(state) }
+            ? { ...cost, braveFromLastTargetIds: outerTargets }
             : cost
     // then には「そのスピリット」（イベント対象）、cost には払うと決めた個体を明示する
     const targetOf = (a: EffectAction): string | undefined => (a === then ? eventTargetId : a === resolvedCost ? paidId : undefined)
@@ -1903,6 +1914,10 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     resolveInOrder(state, tollCovered ? [then] : [resolvedCost, then], {
         resolve: (a) => {
             state.recordScope = scope
+            // cost が lastTargets を書いていないときだけ、pay より前に記録された対象（BS45-RV010 の回復させたスピリット等）を then へ引き継ぐ
+            if (a === then && outerTargets.length > 0 && state.lastTargets?.[scope] === undefined) {
+                recordTargets(state, outerTargets)
+            }
             const target = targetOf(a)
             const aSelf = selfOf(a)
             ctx.resolve(a, {
@@ -1922,6 +1937,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 action: a,
                 actorPid: owner,
                 recordScope: scope,
+                ...(a === then && outerTargets.length > 0 ? { fallbackLastTargets: outerTargets } : {}),
                 ...(aSelf === self && sourceCardId !== undefined ? { sourceCardId } : {}),
                 ...(targetOf(a) !== undefined ? { targetInstanceId: targetOf(a)! } : {}),
                 ...(aColors !== undefined ? { sourceColors: aColors } : {}),

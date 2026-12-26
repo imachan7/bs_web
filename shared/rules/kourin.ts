@@ -4,6 +4,7 @@
 // その回の重ね方（KourinMode）を引数で受けて判定する。省略時の既定は作らない。
 import type {
     CardInstance,
+    Color,
     EffectDef,
     KourinMode,
     PlayerId,
@@ -14,12 +15,12 @@ import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
-import { handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { handCardBanned, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "./constraints"
 import { handIgnoresBan } from "./handImmunity"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
-import { battlers, cardHasColor, currentLevel, effectSources, instBaseCost } from "./level"
+import { battlers, cardHasColor, currentLevel, effectSources, instBaseCost, instColors } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { globalConstraintsOf, printedSummonConditionMet } from "./summonGate"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
@@ -135,6 +136,14 @@ export function kourinTargetCostOptions(
 // 条件（filter）の判定。F4 のコスト扱いを選んだ場合は、そのコストで置き換えて見る
 // （併記ではない。本来のコスト・合体ブレイヴぶんは残らない）。
 // 持ち主が選ぶ形なので、本来のコストか選べるコスト扱いのどれかで条件を満たせば重ねられる
+function exactColorsMatch(a: readonly Color[], b: readonly Color[]): boolean {
+    const sa = new Set(a)
+    const sb = new Set(b)
+    if (sa.size !== sb.size) return false
+    for (const c of sa) if (!sb.has(c)) return false
+    return true
+}
+
 function matchesKourinCondition(
     board: Board,
     pid: PlayerId,
@@ -144,8 +153,16 @@ function matchesKourinCondition(
     // 重ねる先の種類は onto が正で filter.kinds は書かない（§4.5）。
     // 許可で広がった先（ネクサス・ブレイヴ）では実際の重ね先の種類で補う（§7.3）
     targetKind: "spirit" | "ultimate",
+    ignoreBraveCost = false,
 ): boolean {
-    const withKinds: TargetFilter = filter.kinds === undefined ? { ...filter, kinds: [targetKind] } : filter
+    const baseFilter: TargetFilter =
+        ignoreBraveCost && targetKind === "spirit" && card(target.cardId).type !== "brave" && filter.cost !== undefined
+            ? (() => {
+                  const { cost, ...rest } = filter
+                  return { ...rest, costIgnoringBraves: cost }
+              })()
+            : filter
+    const withKinds: TargetFilter = baseFilter.kinds === undefined ? { ...baseFilter, kinds: [targetKind] } : baseFilter
     if (matchesTarget(board, pid, target, withKinds as unknown as ResolvedTargetFilter)) return true
     if (filter.cost === undefined) return false
     const options = kourinTargetCostOptions(board, pid, kourinCardId, target)
@@ -233,6 +250,35 @@ export function canKourinOnto(
         return false
     }
 
+    // G45-14（BS45-058 Lv2・BS45-090 Lv1-2）：《煌臨》の色完全一致・対象種別・メインステップ禁止・ブレイヴコスト無視。
+    // 手札/手元の《煌臨》カードと煌臨元の双方が耐性を持つ場合のみ通過（Q7387・Q22875）。
+    // 手札・手元・効果による《煌臨》すべてが canKourinOnto を通るため1か所で止まる
+    let restrictIgnoreBraveCost = false
+    for (const p of ["p1", "p2"] as const) {
+        for (const { effect: gc, inst: gcInst } of globalConstraintsOf(board, p, "kourinRestrict", true)) {
+            if (gc.phase !== undefined && board.phase !== gc.phase) continue
+            if (gc.turn !== undefined && gc.turn !== "both" && (gc.turn === "own") !== (board.turnPlayer === p)) continue
+            const gcCard = card(gcInst.cardId)
+            const cardImmune = handIgnoresBan(board, pid, mode.from === "hand", p, gcCard.type, kourinCardId)
+            const targetImmune =
+                boardResistanceAgainst(board, pid, target, {
+                    op: "other",
+                    scope: "area",
+                    actorPid: p,
+                    sourceColors: gcCard.colors,
+                    sourceType: gcCard.type,
+                    sourceCardId: gcInst.cardId,
+                }) !== null
+            if (cardImmune && targetImmune) continue
+            noteCoverage(gc, "globalConstraint")
+            if (gc.constraint.forbidMainStep && board.phase === "main") return false
+            const ontoKind = targetType === "brave" ? "spirit" : targetType
+            if ((ontoKind !== "spirit" && ontoKind !== "nexus") || !gc.constraint.allowedOnto.includes(ontoKind)) return false
+            if (!exactColorsMatch(kourinCard.colors, instColors(target))) return false
+            if (gc.constraint.ignoreBraveCost) restrictIgnoreBraveCost = true
+        }
+    }
+
     // 条件。ignore は条件だけを外す。replace はもとの条件を残さず書き換える（Q22826）。
     // 重ねられる側の許可に付いた条件無視（BS43-085）も条件だけを外す
     if (mode.condition === "ignore") return true
@@ -260,7 +306,7 @@ export function canKourinOnto(
     if (effect.requireSummonCondition === true && !printedSummonConditionMet(board, pid, kourinCard)) return false
     const targetKind = targetType === "ultimate" ? "ultimate" : "spirit"
     const filter = mode.condition === "asPrinted" ? effect.filter : mode.condition.replace
-    if (matchesKourinCondition(board, pid, kourinCardId, target, filter, targetKind)) return true
+    if (matchesKourinCondition(board, pid, kourinCardId, target, filter, targetKind, restrictIgnoreBraveCost)) return true
     // 場の継続効果による《煌臨》条件の書き換え（F-W5。BS41-RV007-1 等）。
     // 「できる」なので、もとの条件か書き換えた条件のどちらかに合えば重ねられる。
     // 重ねる先の種類・[ソウルコア]・重ねるカードの制限は上で判定済みで、そのまま残る
@@ -270,7 +316,7 @@ export function canKourinOnto(
             if (e.kind !== "kourinConditionReplace") continue
             if (!entryActive(board, pid, source, e, srcLevel)) continue
             if (!matchesPick(kourinCardId, e.cardPick, undefined, source.cardId, board, pid)) continue
-            if (matchesKourinCondition(board, pid, kourinCardId, target, e.condition, targetKind)) {
+            if (matchesKourinCondition(board, pid, kourinCardId, target, e.condition, targetKind, restrictIgnoreBraveCost)) {
                 noteCoverage(e, "kourinConditionReplace")
                 return true
             }
@@ -318,6 +364,9 @@ export function kourinCheckCard(
 ): KourinCheckOk | string {
     if (mode.from === "hand") {
         const banned = handCardBanned(board, pid, cardId)
+        if (banned) return banned
+    } else if (mode.from === "tegamoto") {
+        const banned = tegamotoCardsBanned(board, pid, cardId)
         if (banned) return banned
     }
     // F45-2（BS45-007）：CardPick で絞る召喚/《煌臨》禁止（alsoBanKourin:true）。

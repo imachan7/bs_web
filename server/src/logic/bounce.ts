@@ -1,7 +1,7 @@
 // スピリットを手札・デッキに戻す（バウンス）：戻す待機・「戻るとき／戻ったとき」の誘発・まとめての移動
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
-import { cardSelfCantReturnOrSwap } from "../../../shared/rules/cardSelfImmunity"
+import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
@@ -9,6 +9,7 @@ import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { battlers } from "../../../shared/rules"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
+import { pushDeckBottomWithTegamotoOffer } from "./zones/deckBottomToTegamoto"
 import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from "../type"
 import { getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -351,9 +352,12 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 continue
             }
             const kourinOrigins = takeKourinOrigins(inst)
+            const originBlocked = (id: string, to: "hand" | "deck" | "tegamoto"): boolean =>
+                (to !== "tegamoto" && cardSelfCantReturnOrSwap(id, "field", to)) ||
+                (pb.sourcePid !== undefined && cardSelfImmuneInZone(state, pid, id, "kourinOrigin", pb.sourcePid))
             if (pb.to === "hand") {
-                const blockedOrigins = kourinOrigins.filter((id) => cardSelfCantReturnOrSwap(id, "field", "hand"))
-                const movingOrigins = kourinOrigins.filter((id) => !cardSelfCantReturnOrSwap(id, "field", "hand"))
+                const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "hand"))
+                const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "hand"))
                 if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
                 if (!isTokenCard(inst.cardId)) player.hand.push(inst.cardId, ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
@@ -372,15 +376,24 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 if (kourinOrigins.length > 0) player.trashCards.push(...kourinOrigins)
                 log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
             } else if (pb.to === "tegamoto") {
-                if (!isTokenCard(inst.cardId)) player.tegamoto.push(inst.cardId, ...kourinOrigins)
+                const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "tegamoto"))
+                const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "tegamoto"))
+                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
+                if (!isTokenCard(inst.cardId)) player.tegamoto.push(inst.cardId, ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
             } else {
                 const top = pb.to === "deckTop"
-                const blockedOrigins = kourinOrigins.filter((id) => cardSelfCantReturnOrSwap(id, "field", "deck"))
-                const movingOrigins = kourinOrigins.filter((id) => !cardSelfCantReturnOrSwap(id, "field", "deck"))
+                const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "deck"))
+                const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "deck"))
                 if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
                 if (!isTokenCard(inst.cardId)) {
-                    returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [inst.cardId, ...movingOrigins], top, pb.skipDeckOrderPick === true)
+                    const cards = [inst.cardId, ...movingOrigins]
+                    const srcColors = state.currentEffectSource?.colors
+                    if (!top && pb.sourcePid === pid && srcColors !== undefined && cards.some((id) => getCard(id).effects.some((e) => e.kind === "onDeckBottomToTegamoto" && srcColors.includes(e.byColor)))) {
+                        pushDeckBottomWithTegamotoOffer(state, pid, cards, pb.sourcePid, srcColors, "field")
+                    } else {
+                        returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, cards, top, pb.skipDeckOrderPick === true)
+                    }
                 }
                 log(state, `${prefix}${player.name}の${name}はデッキの一番${top ? "上" : "下"}に戻った。`)
                 emitEvent(state, {

@@ -2,7 +2,7 @@
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
+import { battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
@@ -154,7 +154,7 @@ function cardHasEndAttackStep(cardId: string, timing: string | undefined): boole
 // ライフ減少の原因：pid＝減らした側（コスト・自分の効果では持ち主）、sourceType＝減らしたカードの種別（相手のスピリットによるものかの判定に使う）。コストと、自分のライフを自分の効果で減らすもの（種別を使わない）は持たない
 export type LifeLossCause =
     | { pid: PlayerId; kind: "attack"; sourceType: CardType }
-    | { pid: PlayerId; kind: "effect"; sourceType: CardType | undefined }
+    | { pid: PlayerId; kind: "effect"; sourceType: CardType | undefined; sourceInst?: CardInstance }
     | { pid: PlayerId; kind: "cost" }
 
 // 上の extraItems の1件分。fieldEvent の誘発と同じ列に並ぶ
@@ -505,7 +505,8 @@ export function fireFieldEventTriggers(
             // entryActive はここでは呼ばない（phaseTurn 等の判定がこのループに無いため）
             if (instNonContinuousEffectsSuppressed(inst) && isNonContinuousEntry(effect)) continue
             // 個体ごとの枠は集める時点で取る。名前スコープ・主体ごとの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える／2体同時誘発で片方を断っても戻せる）
-            const onceKey = effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
+            const onceSubjectId = selfOverride?.inst.instanceId ?? (event === "ownLifeLost" && eventInfo?.lifeLossCause?.kind === "effect" ? eventInfo.lifeLossCause.sourceInst?.instanceId : undefined)
+            const onceKey = effect.oncePerTurnPerSubject && onceSubjectId !== undefined ? `${effect.id}@${onceSubjectId}` : effect.id
             if ((effect.oncePerTurn === true || effect.oncePerTurnPerSubject === true) && isOnceUsed(state, pid, inst, { id: onceKey, ...(effect.onceScope ? { onceScope: effect.onceScope } : {}) }, "triggeredUsedTurn")) continue
             if (effect.oncePerGameByName === true && (state.players[pid].usedOncePerGameNames ?? []).includes(getCard(inst.cardId).name)) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
@@ -765,6 +766,12 @@ export function fireFieldEventTriggers(
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (event === "ownNexusDestroyed" && eventInfo?.vanished === true && effect.alsoOnVanishByOpponent !== true) continue
             if (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true && effect.alsoOnReturnByOpponent !== true) continue
+            if (effect.lifeLossSourceFilter !== undefined) {
+                const cause = eventInfo?.lifeLossCause
+                if (cause?.kind !== "effect" || cause.pid !== pid || cause.sourceInst === undefined) continue
+                const onField = battlers(state.players[pid]).find((b) => b.instanceId === cause.sourceInst!.instanceId)
+                if (onField === undefined || !matchesTarget(state, pid, onField, effect.lifeLossSourceFilter, inst.instanceId)) continue
+            }
             if (effect.byOpponentEffectOnly) {
                 if (event === "ownLifeLost" || event === "ownLifeDamaged") {
                     if (!(eventInfo?.lifeLossCause !== undefined && eventInfo.lifeLossCause.pid !== pid && eventInfo.lifeLossCause.kind === "effect")) continue
@@ -1133,8 +1140,9 @@ export function fireFieldEventTriggers(
               ? findInstanceAnywhere(state, destroyGuard) ?? undefined
               : selfOverride?.inst
     // 「ターンに1回」を、集める時点ではなく発揮する時点で記録するか（同名で1回・主体ごとに1回の効果と、同時破壊の列の項目）
+    const onceSubjectId = selfOverride?.inst.instanceId ?? (event === "ownLifeLost" && eventInfo?.lifeLossCause?.kind === "effect" ? eventInfo.lifeLossCause.sourceInst?.instanceId : undefined)
     const onceKeyOf = (effect: Extract<EffectDef, { kind: "fieldEvent" }>): string =>
-        effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
+        effect.oncePerTurnPerSubject && onceSubjectId !== undefined ? `${effect.id}@${onceSubjectId}` : effect.id
     const claimsAtResolve = (e: Extract<PoolItem, { extra?: undefined }>): boolean =>
         e.effect.onceScope === "name" || e.effect.oncePerTurnPerSubject === true || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true))
     // 疲労した本人を「その誘発のまとまりの体」として渡す（同時疲労の束は derivedSettle が mergeKey で束ねるとき広げる）
