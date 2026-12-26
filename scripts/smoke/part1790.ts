@@ -188,7 +188,7 @@ console.log("=== 4. BS38-021 coreFloorByCost.selfOnly ===")
     assert(coreFloorFor(s, ult, "p2", "p1") === 3, "自分のアルティメットも相手効果に対して床3")
     assert(coreFloorFor(s, shLv1, "p2", "p1") === 0, "同名の別個体（Lv1）にはselfOnlyの床は掛からない")
     assert(coreFloorFor(s, shLv2, "p2", "p2") === 0, "自分の効果には床は掛からない")
-    resolveAction(s, "p1", null, { type: "removeCores", side: "opponent", from: ["field"], to: "reserve", target: "all", count: 2, filter: { kinds: ["ultimate"] } }, "テスト")
+    resolveAction(s, "p1", null, { type: "removeCores", side: "opponent", from: ["field"], to: "reserve", target: "all", count: 2, filter: { kinds: ["ultimate"] } }, undefined)
     assert(ult.cores === 3, `相手効果でコア2個除去しようとしても床3で止まる（残り ${ult.cores}）`)
 }
 

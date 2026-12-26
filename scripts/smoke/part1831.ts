@@ -142,9 +142,9 @@ console.log("=== 2. BSC26-044 怪獣王出現 ===")
     godzilla.isRested = true
     draw(s, "p2", 1)
     assert(!godzilla.isRested, "BSC26-044-e1: 相手がドローすると「ゴジラ」スピリット1体が回復する")
-    resolveAction(s, "p2", null, { type: "return", to: "hand", count: 1 }, "相手手札戻し")
+    resolveAction(s, "p2", null, { type: "return", to: "hand", count: 1 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === godzilla.instanceId), "BSC26-044-e2: 相手効果で手札に戻らない")
-    resolveAction(s, "p2", null, { type: "return", to: "deckBottom", count: 1 }, "相手デッキ戻し")
+    resolveAction(s, "p2", null, { type: "return", to: "deckBottom", count: 1 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === godzilla.instanceId), "BSC26-044-e2: 相手効果でデッキに戻らない")
 }
 
@@ -203,7 +203,7 @@ console.log("=== 6. BSC26-036 にせゴジラ ===")
     const s = game("036-vanish")
     const nise = put(s, "p1", NISE_GODZILLA, 1)
     s.players.p1.deck = [VANILLA, MECHAGODZILLA, VANILLA, VANILLA]
-    resolveAction(s, "p2", null, { type: "removeCores", side: "opponent", from: ["spirit"], to: "reserve", target: "all", count: 1 }, "相手コア除去", ["purple"], "magic")
+    resolveAction(s, "p2", null, { type: "removeCores", side: "opponent", from: ["spirit"], to: "reserve", target: "all", count: 1 }, undefined, ["purple"], "magic")
     assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === nise.instanceId), "にせゴジラが消滅する")
     assert(s.players.p1.hand.includes(MECHAGODZILLA), "BSC26-036-e3: 相手による消滅時でメカゴジラを手札に加える")
     assert(s.players.p1.trashCards.filter((id) => id === VANILLA).length === 2, "残った2枚は破棄される")
@@ -214,9 +214,9 @@ console.log("=== 7. BSC26-037 スーパーXII ===")
     // 超装甲：赤/紫 + バースト破棄→バウンス（動く）
     const s = game("037-hit")
     const sx2 = put(s, "p1", SUPER_X2, 2) // Lv2
-    resolveAction(s, "p2", null, { type: "destroy", count: 1 }, "相手赤破壊", ["red"], "spirit")
+    resolveAction(s, "p2", null, { type: "destroy", count: 1 }, undefined, ["red"], "spirit")
     assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === sx2.instanceId), "BSC26-037-e1: 超装甲：赤で破壊されない")
-    resolveAction(s, "p2", null, { type: "removeCores", side: "opponent", from: ["spirit"], to: "reserve", target: "all", count: 2 }, "相手紫アルティメット除去", ["purple"], "ultimate")
+    resolveAction(s, "p2", null, { type: "removeCores", side: "opponent", from: ["spirit"], to: "reserve", target: "all", count: 2 }, undefined, ["purple"], "ultimate")
     assert(sx2.cores === 2, "BSC26-037-e1: 超装甲：紫でアルティメットの効果も受けない")
     placeBurst(s, "p2", VANILLA)
     const oppSp = put(s, "p2", VANILLA, 1)
