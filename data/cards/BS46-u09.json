@@ -956,7 +956,13 @@
         "alsoOnReturn": true,
         "optional": true,
         "cost": {
-          "ownLifeAnyToLeaving": true
+          "coresToLeaving": {
+            "from": "ownLife",
+            "perTarget": 1,
+            "stayKinds": [
+              "spirit"
+            ]
+          }
         },
         "revived": {
           "keepState": true

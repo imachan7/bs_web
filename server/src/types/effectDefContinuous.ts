@@ -942,9 +942,12 @@ export type EffectDefContinuous =
           levels: number[] | null
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
           filter?: TargetFilter // ownAll・self（合体中ブレイヴのホスト含む）の絞り込み
+          alsoGrandwalkers?: GrandwalkerPick // target に加えてこの条件に合う創界神ネクサスすべてにもシンボルを追加する（G47-7・BS47-039）
           color: Color | { anyOf: Color[] } // anyOf は1つのシンボルが持つ色の候補（P17-06。省略時の既定は作らない）
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
+          summonReductionOnly?: true // 召喚の軽減計算の間だけ追加（G47-7・BS47-039）。ライフダメージ等の他のシンボル参照には効かない
+          summonedPick?: CardPick // summonReductionOnly と併用し、この条件に合うカードを召喚するときだけ追加する（G47-7・BS47-039）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
           condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）。keywordSpirit＝指定陣営のフィールドに指定キーワードを持つスピリットがいる間（BS44-008）
           uniqueByName?: true // 「この効果は重複しない」：同名の発生源は1回分だけ適用する（BSC28-024-1）

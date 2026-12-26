@@ -13,6 +13,7 @@ import { emitEvent, placeCoresOnSpirit } from "../EffectModules"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { normalLifeOf, takeLifeCores } from "../lifeCores"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { recordGrandwalkerCores } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
@@ -45,7 +46,7 @@ export function takeCoresFromGrandwalker(
     placeOpts?: { srcType?: CardType | undefined; srcExtraTypes?: CardType[] | undefined },
 ): number {
     const gwPlayer = state.players[gwOwner]
-    const takeable = grandwalkerTakeableCores(gwPlayer, gw, to)
+    const takeable = grandwalkerTakeableCores(state, gwOwner, gw, to, actorPid)
     const actual = Math.min(count, takeable)
     if (actual <= 0) return 0
     const normals = normalCoresOn(gwPlayer, gw)
@@ -78,13 +79,16 @@ export function takeCoresFromGrandwalker(
     if (to === "self" && destInst !== null) {
         emitEvent(state, { type: "coreFlow", pid: actorPid, reason: "kaihou", fromInstanceIds: [gw.instanceId], toInstanceId: destInst.instanceId, count: actual })
     }
+    if (to === "void" && actorPid !== gwOwner && actual > 0) {
+        fireFieldEventTriggers(state, gwOwner, "ownGrandwalkerCoresRemovedByOpponent", { pid: gwOwner, inst: gw }, undefined, undefined, actual)
+    }
     return actual
 }
 
 // 非対話で取る創界神を自動で選ぶ：取れるコア数が最も多いもの（同数は場の先頭側）
-function pickAutoTakeTarget(state: GameState, cands: { pid: PlayerId; inst: CardInstance }[], to: GrandwalkerCoreTo): { pid: PlayerId; inst: CardInstance } {
+function pickAutoTakeTarget(state: GameState, cands: { pid: PlayerId; inst: CardInstance }[], to: GrandwalkerCoreTo, actorPid: PlayerId): { pid: PlayerId; inst: CardInstance } {
     return cands.reduce((best, cur) =>
-        grandwalkerTakeableCores(state.players[cur.pid], cur.inst, to) > grandwalkerTakeableCores(state.players[best.pid], best.inst, to) ? cur : best,
+        grandwalkerTakeableCores(state, cur.pid, cur.inst, to, actorPid) > grandwalkerTakeableCores(state, best.pid, best.inst, to, actorPid) ? cur : best,
     )
 }
 
@@ -129,7 +133,7 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
     }
 
     const withDest = destInst !== null && action.to === "ownSpirit" ? { ...action, destSpiritId: destInst.instanceId } : action
-    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state.players[m.pid], m.inst, action.to)
+    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner)
     const matches = matchingGrandwalkers(state, owner, action.pick).filter((m) => takeableOf(m) > 0)
     if (matches.length === 0) {
         recordGrandwalkerCores(state, action.movedSoFar ?? 0)
@@ -225,7 +229,7 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
             )
             return
         } else {
-            chosen = pickAutoTakeTarget(state, cands, action.to)
+            chosen = pickAutoTakeTarget(state, cands, action.to, owner)
         }
         if (chosen === undefined) {
             recordGrandwalkerCores(state, 0)
@@ -303,7 +307,7 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
             )
             return
         }
-        const auto = pickAutoTakeTarget(state, cands, action.to)
+        const auto = pickAutoTakeTarget(state, cands, action.to, owner)
         const taken = takeCoresFromGrandwalker(state, auto.pid, auto.inst, 1, action.to, owner, destInst, sourceName, placeOpts)
         if (taken <= 0) {
             recordGrandwalkerCores(state, movedSoFar)

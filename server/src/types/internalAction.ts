@@ -35,6 +35,7 @@ import type { SummonedFrom } from "./cardInstance"
 import type { MoveKourinOriginAddAction, MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
 import type { IfCond, StackedOntoInfo } from "./ifCond"
+import type { MoveCardsSummonAction } from "./moveCardsAction"
 import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, KourinByEffectAction, PickedTargets, Runtime, SummonConditionExhaustChoice, SummonTail, UTriggerProgress } from "./effectAction"
 
 export type InternalAction =
@@ -189,3 +190,4 @@ export type InternalAction =
  | { type: "offerDeckBottomToTegamoto"; pid: PlayerId; cardIds: string[]; cursor: number } // 内部専用。onDeckBottomToTegamoto（G45-16・BS45-062）：自分の青の効果でデッキの下に戻すカードを1枚ずつオープンして手元に置くか聞く
  | { type: "onHandDiscardedByOpponentEffectInternal"; cardId: string; effectId: string; optional: boolean; action: EffectAction } // 内部専用。F44-12（BS44-032）：手札から相手の効果で破棄されたカード自身の効果解決と任意確認
  | { type: "stackFromHandOnOwnKourinInternal"; cardId: string; effectId: string; targetInstanceId: string; optional: boolean } // 内部専用。F44-4（BS44-011）：自分の《煌臨》時に手札から煌臨元カードとして追加する任意確認・実行
+ | { type: "grandwalkerSkillOpenSummon"; skillAction: MoveCardsSummonAction; phase: "pickSkill" | "pickSelf"; skillPicked: number[]; selfCursor: number; selfPicked: { index: number; pay: Exclude<EffectPay, "free">; effectId: string }[]; askingSkill?: true; askingSelf?: true } // 内部専用。G47-4（BS47-030/032・Q7575）：創界神【神技】のオープン召喚と openedBy(withSkillSummon) の同時宣言・同時召喚

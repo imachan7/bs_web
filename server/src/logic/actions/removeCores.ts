@@ -480,7 +480,7 @@ export function removeCoresTargetCandidateCount(
         if (from.includes("grandwalker")) {
             const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
             for (const gw of player.field.grandwalkers) {
-                if (grandwalkerTakeableCores(player, gw, gwTo) <= leaveAtLeast) continue
+                if (grandwalkerTakeableCores(state, pid, gw, gwTo, owner) <= leaveAtLeast) continue
                 candidates += 1
             }
         }
@@ -760,7 +760,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
                 for (const gw of state.players[pid].field.grandwalkers) {
                     if (excludeIds.includes(gw.instanceId)) continue
-                    if (grandwalkerTakeableCores(state.players[pid], gw, gwTo) <= (action.leaveAtLeast ?? 0)) continue
+                    if (grandwalkerTakeableCores(state, pid, gw, gwTo, owner) <= (action.leaveAtLeast ?? 0)) continue
                     list.push({ pid, inst: gw })
                 }
             }

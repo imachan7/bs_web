@@ -859,7 +859,7 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     if (cost.type === "takeGrandwalkerCores" && cost.upTo === true) {
         const matches = matchingGrandwalkers(state, owner, cost.pick)
         if (matches.length === 0) return 0
-        const takeables = matches.map((m) => grandwalkerTakeableCores(state.players[m.pid], m.inst, cost.to))
+        const takeables = matches.map((m) => grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner))
         const maxByShare = cost.share === "spread" ? takeables.reduce((a, b) => a + b, 0) : Math.max(...takeables)
         return cost.count === "all" ? maxByShare : Math.min(cost.count, maxByShare)
     }
@@ -1502,7 +1502,7 @@ function grandwalkerSkillCandidates(
     return matchingGrandwalkers(state, owner, cost.pick)
         .filter((m) => m.pid === owner)
         .filter((m) => {
-            const takeable = grandwalkerTakeableCores(state.players[m.pid], m.inst, cost.to)
+            const takeable = grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner)
             const delta = cost.count === "all" ? takeable : need
             return takeable >= need && usableGrandwalkerSkills(state, owner, m.inst, delta, canPayResolve).length > 0
         })

@@ -574,9 +574,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `printedSkillCount`（fn）：支払いに「このネクサスのコアN個をボイドに置く」を含む効果の、印刷された N。【神技】でなければ null
 - `canPayGrandwalkerSkill`（fn）：[ソウルコア]はボイドに置けないので数えない（Q22727）
 - `grandwalkerCoreRoom`（fn）：この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
-- `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）
+- `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
+- `isGrandwalkerSkillEffect`（fn）：解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）
 
 ## shared/rules/handGate.ts
 
@@ -2185,6 +2186,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `usableGrandwalkerSkills`（fn）：創界神ネクサス gw のコアが coresDelta 個減った状態で、useGrandwalkerSkill（paidBy:"treatedAsPaid"）により発揮できる【神技】…
 - `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
 
+## server/src/logic/grandwalkerSkillOpenSummon.ts
+
+- `tryGrandwalkerSkillOpenSummon`（fn）：moveRevealed から呼ばれる入口。公開ゾーンに【神技】同時召喚（withSkillSummon）の対象が1枚以上あるときだけ引き取る
+- `grandwalkerSkillOpenSummonHandler`（const）
+
 ## server/src/logic/handAbility.ts
 
 - `doUseHandAbility`（fn）
@@ -2540,11 +2546,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OpenedByKeywordLabelEntry`（型）
 - `OpenedBySourceEntry`（型）
 - `OpenedByAnyDeckOpenEntry`（型）
+- `OpenedByGrandwalkerSkillEntry`（型）
 - `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 - `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
 - `openedBySourceEntries`（fn）：オープンしたカードが持つ openedBy のうち、発生源のカード名（namesAs を含む）・持ち主の条件を満たすもの（BS38-002・006。Q6095・Q6105）
 - `openedByKeywordLabelEntries`（fn）：オープンしたカードが持つ openedBy のうち、キーワード効果名に指定語を含むもの（BS40-005。Q6362）
 - `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
+- `openedByGrandwalkerSkillEntries`（fn）：自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4・G47-6。BS47-030/032/034）
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `friendCostOverridePick`（fn）：F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。
@@ -2970,6 +2978,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）
 
+## server/src/logic/reviveCoreDistribute.ts
+
+- `CoresToLeavingSpec`（型）
+- `canPayCoresToLeaving`（fn）
+- `startCoresToLeavingForDestroy`（fn）
+- `startCoresToLeaving`（fn）
+- `resolveReviveCoreDistribute`（fn）
+
 ## server/src/logic/reviveCostHelpers.ts
 
 - `canPayDiscardUnderOne`（fn）：cost.discardUnderOne の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
@@ -2996,13 +3012,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `exhaustAnyCostCandidates`（fn）
 - `applyExhaustAnyCost`（fn）
-
-## server/src/logic/reviveLifeDistribute.ts
-
-- `canPayOwnLifeAnyToLeaving`（fn）
-- `startOwnLifeAnyToLeavingForDestroy`（fn）
-- `startOwnLifeAnyToLeaving`（fn）
-- `resolveReviveLifeDistribute`（fn）
 
 ## server/src/logic/revivePickMany.ts
 

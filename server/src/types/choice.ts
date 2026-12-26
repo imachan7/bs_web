@@ -171,7 +171,7 @@ export interface PendingChoice {
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
-    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
+    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; fromGrandwalkerSkill?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
     kind: "target" | "option" | "card" // target=フィールド上のインスタンスから選択／option=固定の選択肢ラベルから選択／card=自分の手札かトラッシュのカードから選択
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
@@ -319,13 +319,13 @@ export interface PendingChoice {
         order?: string[]
     }
     bounceRedirectChoice?: {
-        // 手札に戻る予定の個体をコスト支払い等でデッキの上/下へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）
+        // 手札に戻る予定の個体をコスト支払い等でデッキの上/下/除外へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）
         pid: PlayerId
         sourceInstanceId: string
         sourceCardId: string
         effectId: string
         targetIds: string[]
-        to: ("deckTop" | "deckBottom")[]
+        to: ("deckTop" | "deckBottom" | "excluded")[]
         cost?: EffectAction
         order?: string[]
     }
@@ -841,6 +841,7 @@ export type ResumeFrame =
           sourceCardId?: string // 発生源のカード（同上。名前と召喚時効果の印・「〜の効果で」の記録に使う）
           paidWithSoulCore?: true // 召喚／マジックのコスト支払いに[ソウルコア]を使った（部品 C。選択待ちをまたいで IfCond が読む）
           soulCoreAtLeave?: true // 破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1。選択待ちをまたいで IfCond の selfHasSoulCore が読む）
+          fromGrandwalkerSkill?: string // 創界神ネクサスの【神技】で解決中（G47-4・G47-6。revealOpen へ運ぶ）
           treatOwnLifeAs?: number // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1。バースト自身のフレームだけ）
           burstTrackId?: string // 起導で発動したバースト効果の追跡 id（バースト自身のフレームだけ）
           clearBurstTrackId?: string // 起導の then フレームに付け、解決後・空振り時に state.kidoBurstRemovedCounts[id] を消す（BSC21-X01-2）
@@ -969,7 +970,7 @@ export type ResumeFrame =
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"; byOpponent?: true }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true }[]
           index: number
       }
     | {

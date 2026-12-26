@@ -23,7 +23,7 @@ export type GlobalConstraintDef =
     | { type: "cantBlockByCost"; costs: number[] } // cantAttackByCost のブロック版（両陣営）
     | { type: "cantBounce"; by?: "effect"; to?: ("hand" | "deck")[]; target?: ResolvedTargetFilter } // 両陣営のスピリットは、フィールドから to（省略＝手札のみ。デッキへ戻すのは止めない）へ戻らない。by:"effect" は効果による戻し（「〜することで」の支払いとして戻すのも効果のうち。2026-11-07 ユーザー確認）だけを止め、省略は原因を問わない。target＝戻される側の絞り込み。phase/turn はエントリ直下を見る（bounceDenial）
     | { type: "opponentBounceToDeckBottom" } // 発生源の持ち主から見た相手のスピリット/アルティメットが手札に戻るとき、原因を問わず持ち主のデッキの下に戻る（BS31-X04-3。判定は bounceGate の bounceRedirectToDeckBottom 1か所。対象に取っていない効果なので戻される側の装甲は見ない。Q5340）
-    | { type: "bounceRedirect"; byEffectOf?: "own"; subjectSide: "opponent"; kinds?: ("spirit" | "ultimate")[]; to: ("deckTop" | "deckBottom")[]; cost?: EffectAction } // 手札に戻る予定の個体の行き先をデッキの上/下へ振り替える一般器（BS34-066-2 等）。to==="hand" のままの待機個体だけを対象にする。cost は既存の pay 判定・支払いを使い、順番選択は既存の bounceRedirectOrder を使う（Q22716：戻ることが決まった個体の振り替えは【超装甲】で防げない）
+    | { type: "bounceRedirect"; byEffectOf?: "own"; byOwnGrandwalkerSkill?: string; subjectSide: "opponent" | "any"; kinds?: ("spirit" | "ultimate")[]; to: ("deckTop" | "deckBottom" | "excluded")[]; cost?: EffectAction } // 手札に戻る予定の個体の行き先をデッキの上/下・除外へ振り替える一般器（BS34-066-2・BS47-041 等）。to==="hand" のままの待機個体だけを対象にする。cost は既存の pay 判定・支払いを使い、順番選択は既存の bounceRedirectOrder を使う（Q22716：戻ることが決まった個体の振り替えは【超装甲】で防げない）
     | { type: "opponentNexusesUnexhaustable"; phase?: Phase } // 発生源の持ち主から見た相手のネクサスは疲労させられない（【強襲】の疲労元等も止める）。phase 指定時はそのステップ中のみ
     | { type: "cantReduceOpponentLifeWhileSelfRefreshed" } // 発生源が自分のアタック中に回復状態なら、そのアタックの間は発生源自身が相手のライフを減らせない（同じ持ち主の別スピリット・アタック外の効果は止めない。2026-11-24 ユーザー確認。2026-09-02 の「広い読み」は撤回）
     | { type: "noDrawInMain" } // 両陣営とも、メインステップの間はドローできない
@@ -190,3 +190,4 @@ export type GlobalConstraintDef =
     | { type: "opponentNexusSymbolsZero"; target: ("nexus" | "grandwalker")[] } // G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）：発生源の持ち主から見た相手の対象ネクサス/創界神ネクサスのシンボルを0にする。発生源が場を離れたら即座に戻る
     | { type: "effectSummonSurcharge"; sourceColors: Color[]; cardTypes: ("spirit" | "brave" | "ultimate")[]; amount: number } // G46-3（BS46-020 Lv1-2）：お互い、sourceColors のいずれかの色を含む効果で cardTypes を召喚するとき、amount コスト余分に支払わなければ召喚できない（phase/turn はエントリ直下）。発生源の色は召喚の引数で渡す
     | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）
+    | { type: "grandwalkerCoreFloorByOpponent"; name: string; floor: number } // G47-3（BS47-029 Lv2 floor:4「3個以下にならない」／BS47-082 Lv5 floor:5「4個以下にならない」）：自分のカード名 name の創界神ネクサスすべては、相手の効果でコアが floor 個より少なくならない。grandwalkerTakeableCores の1か所だけで読む

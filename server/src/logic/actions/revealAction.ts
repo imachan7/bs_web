@@ -18,7 +18,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
+import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedByGrandwalkerSkillEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
 import { makeOpenBothAccelDeclareAction, makeRevealedAccelDeclareAction, stepDeclareRevealedAccel } from "../keywords/revealedAccel"
 import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
@@ -777,6 +777,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         pid: srcPid,
         cardIds: revealed,
         ...(action.keyword !== undefined ? { openedKeyword: action.keyword } : {}),
+        ...(ctx.fromGrandwalkerSkill !== undefined && from !== "burst" ? { openedByGrandwalkerSkill: { ownerPid: owner, name: ctx.fromGrandwalkerSkill } } : {}),
     }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId, state, srcPid, self, "revealed"))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
@@ -825,6 +826,16 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         // 召喚する対象の指定（後続の moveCards）より前に宣言を取り、発揮は派生の束へ積む
         const declare = makeRevealedAccelDeclareAction(ctx, revealed.map((cardId, index) => ({ pid: srcPid, cardId, index })))
         if (declare !== null) postOpen.push({ action: declare })
+    }
+    if (from !== "burst" && ctx.fromGrandwalkerSkill !== undefined && !state.pendingChoice) {
+        const gwName = ctx.fromGrandwalkerSkill
+        for (const cardId of revealed) {
+            for (const entry of openedByGrandwalkerSkillEntries(cardId, gwName, owner, srcPid)) {
+                if (entry.timing !== "immediate") continue
+                noteCoverage(entry, "openedBy")
+                postOpen.push({ action: entry.action, sourceCardId: cardId })
+            }
+        }
     }
     if (postOpen.length > 0) {
         resolveInOrder(state, postOpen, {
