@@ -866,6 +866,7 @@
         "id": "BS45-042-e1",
         "kind": "burst",
         "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": ["spirit"],
         "alsoOnKourin": true,
         "activateWhenDiscardedByOpponent": true,
         "action": {
