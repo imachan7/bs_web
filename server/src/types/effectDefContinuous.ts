@@ -364,11 +364,6 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "handSelfImmune" // 手札にあるこのカードは相手の効果を受けない（F14。BS40-X04。Q6423・Q6448〜Q6452）。読み手は shared/rules/handImmunity.ts の handCardSelfImmune
-          levels: null
-      }
-    | {
-          id: string
           kind: "magicAs" // N3（BS32-040 雪ガール・BS32-042 琵琶剣士ぼくぼく）：手札・手元・デッキ・トラッシュ・オープン中にあるこのスピリットカードをマジックカードとしても扱う（フィールド上は対象外）。読み手は shared/rules/magicAs.ts の isMagicCard
           levels: null
       }

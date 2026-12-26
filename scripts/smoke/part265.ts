@@ -125,10 +125,10 @@ console.log("=== BS10-X01 幻羅星龍ガイ・アスラ Lv4：アタック時�
 
 console.log("=== BS10-108 ルナティックシール：トラッシュにある間は一切の効果を受けない（自分の効果からも） ===")
 {
-    assert(isTrashCardProtected("BS10-108") === true, "isTrashCardProtectedはBS10-108を保護対象と判定する")
-    assert(isTrashCardProtected("BS01-114") === false, "通常のマジックカードは保護対象ではない")
-
     const s = base("lunatic-seal", false)
+    assert(isTrashCardProtected("BS10-108", s, "p1", "p1") === true, "isTrashCardProtectedはBS10-108を保護対象と判定する")
+    assert(isTrashCardProtected("BS01-114", s, "p1", "p1") === false, "通常のマジックカードは保護対象ではない")
+
     s.players.p1.trashCards.push("BS10-108") // トラッシュには回収候補がこれ1枚だけ
     s.players.p1.hand[0] = "BS02-072" // トリックスター：コスト6・召喚時recoverMagicFromTrash
 

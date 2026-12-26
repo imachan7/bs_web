@@ -864,8 +864,9 @@
     "effects": [
       {
         "id": "BS46-037-e1",
-        "kind": "handSelfImmune",
-        "levels": null
+        "kind": "cardSelfImmunity",
+        "zones": ["hand"],
+        "from": "opponent"
       },
       {
         "id": "BS46-037-e2",

@@ -341,7 +341,7 @@ export function collectMilledMagicToTegamoto(state: GameState, pid: PlayerId, mi
         if (!isMagicCard(getCard(cardId), "trash", state, pid)) continue
         const idx = player.trashCards.lastIndexOf(cardId)
         if (idx === -1) continue // onMilledFromDeck が先に取り除いたカード
-        if (takeFromTrash(state, pid, idx, "effect") === null) continue
+        if (takeFromTrash(state, pid, idx, { effectOf: pid }) === null) continue
         noteCoverage(effectSources(state, pid).flatMap((s) => getCard(s.cardId).effects).find((e) => e.kind === "milledMagicToTegamoto"), "milledMagicToTegamoto")
         player.tegamoto.push(cardId)
         moved.push(getCard(cardId).name)
@@ -675,7 +675,7 @@ export function resolveMilledFromDeck(
             // （onlyAlsoByUTrigger）でも同じ形で解決する
             if (effect.then === "returnThisToHand") {
                 noteCoverage(effect, "onMilledFromDeck")
-                if (takeFromTrash(state, pid, idx, "effect") !== null) {
+                if (takeFromTrash(state, pid, idx, { effectOf: pid }) !== null) {
                     const name = getCard(cardId).name
                     player.hand.push(cardId)
                     log(state, `${player.name}の${name}は、デッキからトラッシュに置かれたため手札に戻った。`)
@@ -683,7 +683,7 @@ export function resolveMilledFromDeck(
                 break
             }
             if (effect.then === "deployThisNexusFree" && placeDenial(cardId, false) !== null) break
-            if (takeFromTrash(state, pid, idx, "effect") === null) break
+            if (takeFromTrash(state, pid, idx, { effectOf: pid }) === null) break
             noteCoverage(effect, "onMilledFromDeck")
             const name = getCard(cardId).name
             if (effect.then === "deployThisNexusFree") {
@@ -770,7 +770,7 @@ export function stepOfferTrashToHand(
         const player = state.players[item.pid]
         const idx = player.trashCards.lastIndexOf(item.cardId)
         if (idx === -1) return
-        if (takeFromTrash(state, item.pid, idx, "effect") === null) return
+        if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
         const card = getCard(item.cardId)
         const entry = card.effects.find((e) => e.kind === "onMilledFromDeck" && e.id === item.effectId)
         if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")

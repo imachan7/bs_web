@@ -29,7 +29,8 @@ import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
 import { isMoveKourinOriginAdd, runMoveKourinOriginAdd } from "./kourinAdd"
-import { collectSummonTriggerItems, finishSummonSequence, summonFreeFromKourinOrigin } from "../summon"
+import { canPayKourinOriginSummon, collectSummonTriggerItems, finishSummonSequence, summonFreeFromKourinOrigin } from "../summon"
+import { isEffectPayPaid } from "../../../../shared/rules/effectPay"
 import { summonDenial } from "../summonGate"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
@@ -740,10 +741,11 @@ export interface MoveKourinOriginParams {
     movedCardIds?: string[]
     countAsAnswer?: number | undefined
     asCost?: true | undefined
-    summon?: { hostInstanceId: string; cardId: string; braveChoice?: "asked" | "spirit" | { hostId: string } } | undefined
+    summon?: { hostInstanceId: string; cardId: string; braveChoice?: "asked" | "spirit" | { hostId: string }; costPaid?: true } | undefined
     braveAnswerId?: string
     placeCores?: number | undefined
     placeSoulCore?: true | undefined
+    paidWithSoulCore?: true | undefined
     // reviveOnDestroy.cost 用：選択が要るなら聞かずに "pending" を返し、候補を返す
     askExternally?: true
 }
@@ -753,9 +755,15 @@ export function kourinOriginMoveCandidates(params: MoveKourinOriginParams): Kour
         params.state, params.owner, params.self, params.eventTargetId,
         params.action.source, params.action.dest, params.srcType, params.srcInstanceId,
     )
-    if (params.action.dest.to !== "summonFree") return candidates
-    // 召喚できないカードを選ばせると、選んだあとで不発になる
-    return candidates.filter((c) => summonDenial(params.state, { pid: params.owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null)
+    const dest = params.action.dest
+    if (dest.to !== "summonFree" && dest.to !== "summon") return candidates
+    const paid = dest.to === "summon" && isEffectPayPaid(dest.pay)
+    // 召喚できない・支払えないカードを選ばせると、選んだあとで不発になる
+    return candidates.filter(
+        (c) =>
+            summonDenial(params.state, { pid: params.owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect", ...(paid ? { paid: true as const } : {}) }) === null &&
+            (dest.to !== "summon" || canPayKourinOriginSummon(params.state, params.owner, c.cardId, dest.pay)),
+    )
 }
 
 function candidateKey(c: KourinOriginCandidate): string {
@@ -797,8 +805,11 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 ...(braveChoice !== undefined ? { braveChoice } : {}),
                 ...(params.placeCores !== undefined ? { placeCores: params.placeCores } : {}),
                 ...(params.placeSoulCore !== undefined ? { placeSoulCore: params.placeSoulCore } : {}),
-                ...(action.dest.to === "summonFree" && action.dest.exhausted ? { exhausted: true } : {}),
-                ...(action.dest.to === "summonFree" && action.dest.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                ...(params.paidWithSoulCore !== undefined ? { paidWithSoulCore: params.paidWithSoulCore } : {}),
+                ...(params.summon.costPaid ? { costPaid: true as const } : {}),
+                ...(action.dest.to === "summon" ? { pay: action.dest.pay } : {}),
+                ...((action.dest.to === "summonFree" || action.dest.to === "summon") && action.dest.exhausted ? { exhausted: true } : {}),
+                ...((action.dest.to === "summonFree" || action.dest.to === "summon") && action.dest.skipOnSummon ? { skipOnSummon: true as const } : {}),
             },
             (progress) => ({
                 type: "moveKourinOriginInternal" as const,
@@ -806,7 +817,12 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 ...(params.eventTargetId !== undefined ? { eventTargetId: params.eventTargetId } : {}),
                 doneCount: done,
                 movedCardIds: moved,
-                summon: { hostInstanceId: params.summon!.hostInstanceId, cardId: params.summon!.cardId, ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}) },
+                summon: {
+                    hostInstanceId: params.summon!.hostInstanceId,
+                    cardId: params.summon!.cardId,
+                    ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
+                    ...(progress.costPaid ? { costPaid: true as const } : {}),
+                },
             }),
         )
         if (result === "pending") return { status: "pending" }
@@ -878,7 +894,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
         recordMoved(state, moved)
         return { status: "failed" }
     }
-    if (action.dest.to === "summonFree") {
+    if (action.dest.to === "summonFree" || action.dest.to === "summon") {
         return applyMoveKourinOrigin({
             ...params,
             chosenKey: undefined,
@@ -1025,6 +1041,7 @@ const handlers = {
             ...(ctx.targetInstanceId !== undefined ? { braveAnswerId: ctx.targetInstanceId } : {}),
             ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
             ...(action.placeSoulCore !== undefined ? { placeSoulCore: action.placeSoulCore } : {}),
+            ...(action.paidWithSoulCore !== undefined ? { paidWithSoulCore: action.paidWithSoulCore } : {}),
         })
         if (result.status === "failed") ctx.state.effectFizzled = true
     },
