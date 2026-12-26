@@ -187,14 +187,7 @@
             {
               "type": "if",
               "cond": {
-                "count": {
-                  "minus": [
-                    "lastMoved",
-                    {
-                      "revealed": {}
-                    }
-                  ]
-                },
+                "count": "lastMoved",
                 "atMost": 0
               },
               "then": {

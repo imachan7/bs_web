@@ -37,7 +37,7 @@ import { effectiveCost } from "../../../../shared/cost"
 import { isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { activateBurstCard, burstCardIgnoresEffects, tryBurstReturnOnSelfDiscard } from "../keywords/burst"
 import { attachBrave } from "../brave"
-import { recordMoved } from "../record"
+import { lastMovedOf, recordMoved } from "../record"
 import { countedAmount } from "../counted"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
@@ -249,11 +249,17 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
     }
     const askCores = (cost: number, resume: typeof action, surcharge = false): boolean => {
         putBack()
+        // ここで「召喚しない」を選ぶと続きへ来ないので、動かしたカードの記録から外しておき、置くコアが決まった再開で入れ直す
+        const moved = lastMovedOf(state)
+        const at = moved.lastIndexOf(cardId)
+        if (at >= 0) recordMoved(state, moved.filter((_, i) => i !== at))
         if (askSummonCores(state, owner, card, cost, resume, surcharge, false, action.declinable === true)) return true
+        recordMoved(state, moved)
         takeOut()
         return false
     }
     if (action.fromRevealed || action.fromDeck || action.placeCores !== undefined) takeOut()
+    if (action.placeCores !== undefined) recordMoved(state, [...lastMovedOf(state), cardId])
     // 「召喚/配置できる」：ネクサスは配置、それ以外は召喚
     const dest: RevealDest = action.dest === "summonOrPlace" ? (card.type === "nexus" ? "placeNexus" : "summon") : (action.dest ?? "hand")
     switch (dest) {
