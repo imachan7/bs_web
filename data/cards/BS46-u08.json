@@ -1,0 +1,491 @@
+[
+  {
+    "cardId": "BS46-074",
+    "name": "ミョーオー・ザ・タイタス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：青＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\nこのスピリットが『自分のアタックステップ』に《煌臨》したとき、自分の青1色の創界神ネクサスのコア4個をボイドに置くことで、相手のデッキを上から10枚破棄する。\nLv2『このスピリットのアタック時』\n自分の青1色の創界神ネクサス1つにコアが6個以上置かれている間、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "BS46-074-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "blue",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS46-074-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "onlyColor": [
+                "blue"
+              ]
+            },
+            "to": "void",
+            "count": 4,
+            "share": "spread"
+          },
+          "then": {
+            "type": "discard",
+            "from": "deck",
+            "side": "opponent",
+            "count": 10
+          }
+        }
+      },
+      {
+        "id": "BS46-074-e3",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "onlyColor": [
+              "blue"
+            ],
+            "minCores": 6
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-078",
+    "name": "エジットの天使長ハトフェル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：天霊＆コスト2以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【召喚条件：自分のライフ6以下】\nLv3･Lv4･Lv5『このアルティメットの煌臨/アタック時』\n自分のライフのコア1個か、自分の黄1色の創界神ネクサスのコア2個をボイドに置くことで、このアルティメットは回復する。\nLv4･Lv5『自分のアタックステップ』\n自分のライフが増えたとき、このターンの間、このアルティメットはブロックされない。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS46-078-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": [
+            "天霊"
+          ],
+          "cost": {
+            "min": 2
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS46-078-e2a",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "自分のライフのコア1個をボイドに置いて回復する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "removeCores",
+                    "side": "own",
+                    "from": [
+                      "life"
+                    ],
+                    "to": "void",
+                    "count": 1
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分の黄1色の創界神ネクサスのコア2個をボイドに置いて回復する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "onlyColor": [
+                        "yellow"
+                      ]
+                    },
+                    "to": "void",
+                    "count": 2,
+                    "share": "spread"
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-078-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "自分のライフのコア1個をボイドに置いて回復する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "removeCores",
+                    "side": "own",
+                    "from": [
+                      "life"
+                    ],
+                    "to": "void",
+                    "count": 1
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分の黄1色の創界神ネクサスのコア2個をボイドに置いて回復する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "onlyColor": [
+                        "yellow"
+                      ]
+                    },
+                    "to": "void",
+                    "count": 2,
+                    "share": "spread"
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-078-e3",
+        "kind": "fieldEvent",
+        "event": "lifeCorePlaced",
+        "levels": [
+          4,
+          5
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "target": "self",
+          "content": [
+            {
+              "type": "unblockable"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-084",
+    "name": "鋼鉄聖鎧ブレイヴオウル",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nボイドからコア1個を系統：「オリン」を持つ自分の創界神ネクサスに置く。\n合体条件：コスト4以上\n【合体中】【超装甲：緑/黄/青】\nこのスピリットは、相手の緑/黄/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS46-084-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "family": "オリン"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS46-084-e2",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": null,
+        "whileCombined": true,
+        "colors": [
+          "green",
+          "yellow",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-RV007",
+    "name": "魂鬼",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\nボイドからコア1個を自分の紫1色の創界神ネクサスに置く。\nさらに、このスピリットに[ソウルコア]が置かれているとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS46-RV007-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "onlyColor": [
+                  "purple"
+                ]
+              },
+              "from": "void",
+              "count": 1,
+              "share": "one"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
