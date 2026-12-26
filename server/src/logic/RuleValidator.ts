@@ -437,13 +437,20 @@ export function validateSummon(
         noteCoverage(noFree, "noFreeSummon")
         return "コストを支払わなければ召喚できません"
     }
-    // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減で0になるコスト・無償化は払ったことにならない
+    // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減でminCost未満になるコスト・無償化・余分コストは払ったことにならない（Q20363・Q20364・Q20641・Q20642・Q20647）
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
-        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0)
-        if (sokuFree || isFlashFree || printedPaid <= 0) {
+        const surcharge = summonSurcharge(state, pid, card)
+        const printedPaid =
+            altSummon !== null
+                ? 0
+                : Math.max(
+                      0,
+                      effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0) - surcharge,
+                  )
+        if (sokuFree || isFlashFree || printedPaid < needsCost.minCost) {
             noteCoverage(needsCost, "summonNeedsCost")
-            return "1コスト以上支払わなければ召喚できません"
+            return `${needsCost.minCost}コスト以上支払わなければ召喚できません`
         }
     }
     const flashEntryForDiscard = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, flashZone) : undefined

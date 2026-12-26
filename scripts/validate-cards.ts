@@ -1143,6 +1143,7 @@ function checkFieldEventSubjects(cardId: string, node: unknown, add: (cardId: st
         }
         // stackedPick は《煌臨》の2イベント専用（他のイベントでは重ねたカードが渡らず無言で不発になる。#1914）
         if ("stackedPick" in obj && obj["event"] !== "ownKourinStacking" && obj["event"] !== "ownKourinStacked") add(cardId, `fieldEvent(${String(obj["event"])}) に stackedPick がある（ownKourinStacking／ownKourinStacked 専用）`)
+        if ("placedMagicPick" in obj && obj["event"] !== "ownFieldMagicPlaced") add(cardId, `fieldEvent(${String(obj["event"])}) に placedMagicPick がある（ownFieldMagicPlaced 専用）`)
         if ("alsoOnVanishByOpponent" in obj) {
             if (obj["event"] !== "ownSpiritDestroyed" && obj["event"] !== "ownNexusDestroyed") {
                 add(cardId, `fieldEvent(${String(obj["event"])}) に alsoOnVanishByOpponent がある（ownSpiritDestroyed／ownNexusDestroyed 専用）`)
@@ -1827,7 +1828,7 @@ const VALID_PICK_KEYS = (() => {
 // CardPick を受け取る欄の名前（型の宣言から洗ったもの。filter は
 // activateBurstIgnoringCondition のときだけ CardPick で、通常は TargetFilter）
 const PICK_FIELD_NAMES = new Set([
-    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "stackedPick",
+    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
     "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins",
@@ -2561,6 +2562,7 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
                     (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined)))
                     || (a["type"] === "destroyBrave" && a["side"] === undefined && a["allHosts"] !== true && a["allBraves"] !== true && a["recordHost"] !== true)
+                    || (a["type"] === "removeOneOfAnyType" && a["mode"] === "destroy" && Array.isArray(a["types"]) && a["types"].length === 1 && a["types"][0] === "brave" && a["imajinOnly"] !== true && a["maxBpFromSelf"] !== true && a["sameColorAsEventSubject"] !== true && a["colors"] === undefined && (a["count"] === undefined || a["count"] === 1) && a["all"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroyBrave" && thenObj["side"] === undefined && thenObj["allHosts"] !== true && thenObj["allBraves"] !== true && thenObj["recordHost"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["nexus"] === "only" && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["filter"] === undefined && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["anySide"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["highestCores"] !== true && thenObj["kindSwitch"] === undefined && thenObj["levelFilter"] === undefined)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] === true && !thenObj["nexus"])

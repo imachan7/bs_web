@@ -619,7 +619,7 @@ console.log("=== §5 【神技】を発揮したことは、解決し終えた�
     assert(s.players.p2.hand.length === 1 && s.players.p1.hand.length === 0, "解決し終えたら、「相手の【神技】」として相手の側だけが反応する")
     resolveAction(s, "p1", gw, { type: "draw", count: 1 })
     assert(s.players.p2.hand.length === 1, "【神技】でない効果では知らせない")
-    assert(grandwalkerSkillCost(3) === 3, "払う数は1か所で求める")
+    assert(grandwalkerSkillCost(s, "p1", gw, 3) === 3, "払う数は1か所で求める")
 }
 
 console.log("=== 「BPを+する」効果を止めるカード（BS04-086）は、創界神ネクサスの BP+ にも効く ===")

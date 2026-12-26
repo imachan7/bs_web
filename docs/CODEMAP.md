@@ -321,6 +321,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCardInHand`（fn）
 - `matchesPick`（fn）
 
+## shared/rules/cardPool.ts
+
+- `CardPoolRule`（型）
+- `CardPoolMark`（型）
+- `cardSetKey`（fn）：弾の絞り込み（seriesGroupOf）と同じ商品キー。BS・SD・BSC は弾そのもの、それ以外は「頭の英字@編の番号」
+- `isEmptyCardPoolRule`（fn）
+- `cardPoolMark`（fn）：カード1枚に付ける札（使えない時代・商品は "out"、禁止・制限は時代の改定と重なったら厳しいほう）
+- `cardPoolProblems`（fn）：デッキがカードプールのルールを通るか。問題をすべて配列で返す（問題がなければ空配列）
+
 ## shared/rules/cardSelfImmunity.ts
 
 - `SelfImmunityZone`（型）
@@ -387,11 +396,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noSummonTriggerByCost`（fn）：フィールド全体制約 noSummonTriggerByCost（両陣営）：コストがmaxCost以下のスピリットの
 - `noReductionBySummonCost`（fn）：フィールド全体制約 noReductionBySummonCost：本来のコストがmaxCost以下のスピリットカードを
 - `handReductionVoidFor`（fn）：フィールド全体制約 handReductionVoid（両陣営）：手札にあるカードの軽減シンボルを無いものとして扱う。
-- `hasMagicImmunity`（fn）：⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
-- `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
-- `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
-- `hasDestroyImmunity`（fn）
-- `hasTimedEffectDestroyImmunity`（fn）：期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
 - `hasTimedUnblockable`（fn）：この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
 - `timedContentsOn`（fn）
 - `uTriggerDestroyBpBonusOn`（fn）：この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
@@ -623,6 +627,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `imajinDualSwapHosts`（fn）：2体合体中の左右入れ替え（2026-12-21 ユーザー指定：スマホで左を押して交換を選んだとき、
 - `imajinPartnerHost`（fn）：異魔神ブレイヴに合体しているホストの「もう片方の枠」に合体しているホストを返す（2体合体していなければ null）。
 - `ownImajinHasTwoSpirits`（fn）：自分のフィールドに、系統：「異魔神」を持つブレイヴ1つに自分のスピリット2体が合体しているものがあるか（F10・BS36-075）
+
+## shared/rules/immunity.ts
+
+- `hasMagicImmunity`（fn）：⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
+- `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
+- `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
+- `hasDestroyImmunity`（fn）：actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
+- `hasTimedEffectDestroyImmunity`（fn）：期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
 
 ## shared/rules/immunityCondition.ts
 
@@ -1636,6 +1648,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `skipUnpayablePay`（fn）：任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
 - `markPays`（fn）：木の中の pay すべてに内部欄を付けた写しを返す（元は変えない）。
 - `markPayConfirmed`（fn）
+- `markGrandwalkerCoresTreatedAsPaid`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
 
 ## server/src/logic/actions/peekHand.ts
@@ -1721,6 +1734,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `revertActivatedUse`（fn）：起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
 - `doActivateAbility`（fn）：起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う。
+- `executeActivatedEffect`（fn）：起動能力（kind:"activated"）の回数記録・解決・取り消しの共通入口。
 
 ## server/src/logic/attackDeclared.ts
 
@@ -2147,6 +2161,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/grandwalker/skill.ts
 
+- `usableGrandwalkerSkills`（fn）：創界神ネクサス gw のコアが coresDelta 個減った状態で、useGrandwalkerSkill（paidBy:"treatedAsPaid"）により発揮できる【神技】…
 - `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
 
 ## server/src/logic/handAbility.ts
@@ -2852,6 +2867,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastDestroyedSymbolsOf`（fn）
 - `recordDestroyedLevel`（fn）
 - `lastDestroyedLevelOf`（fn）
+- `recordDestroyedFamilies`（fn）
+- `lastDestroyedFamiliesOf`（fn）
 - `lastDrawnCount`（fn）
 - `lastCoresCount`（fn）
 - `recordTargets`（fn）：直前に疲労させた個体（カードは動かないので lastMoved とは別に instanceId で持つ）
@@ -3755,6 +3772,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveSlotsText`（fn）：異魔神ブレイヴの左右の合体条件（braveSlots）。左右が同じなら1回だけ書く
 - `braveBpGain`（fn）：合体時に加算されるBP（braveLevels の最高値。cores は常に0なので levels は1件想定）
 
+## public/src/deck/logic/cardPoolLink.ts
+
+- `CARD_POOL_LINK_LIMITS`（const）
+- `DecodedCardPoolRule`（型）
+- `uniqueRuleName`（fn）：既存のルール名と重なる場合、「名前 (2)」「名前 (3)」… と連番を付けて上書きを避ける
+- `extractCardPoolRulePayload`（fn）：URL やハッシュから #r= の後ろの文字列を取り出す
+- `encodeCardPoolRuleLink`（fn）：ルールをリンクのペイロード文字列（"1.<base64url>"）にする
+- `decodeCardPoolRuleLink`（fn）：ペイロード文字列（または #r= 付き文字列）を検証してルールに戻す。壊れていたり上限を超えていたら null
+
 ## public/src/deck/logic/deckImport.ts
 
 - `ImportResult`（型）
@@ -3763,6 +3789,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/deckLink.ts
 
 - `DeckLinkEntry`（型）
+- `compressBase64Url`（fn）
+- `decompressBase64Url`（fn）
 - `encodeDeckString`（fn）：デッキの配列をリンク／文字列の形にする
 - `decodeDeckString`（fn）：リンク／文字列をデッキの配列に戻す。形がおかしければ Error を投げる（呼び出し側で理由を表示する）
 - `extractDeckLinkPayload`（fn）：貼られたテキストからリンクの種類と中身を取り出す。リンク（#d= / #ds= つき）でも文字列そのままでもよい
@@ -3821,10 +3849,26 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/state/buildEra.svelte.ts
 
+- `SavedCardPoolRule`（型）
+- `PoolSelection`（型）
+- `RuleModalMode`（型）
+- `customCardPoolRules`（const）
 - `buildEra`（const）
+- `ruleModal`（const）
+- `openCreateRuleModal`（fn）
+- `openEditRuleModal`（fn）
+- `openImportRuleModal`（fn）
+- `closeRuleModal`（fn）
+- `consumeLocationHashRuleLink`（fn）：ページを開いたとき／ハッシュが変わったときの #r= を処理する。該当があれば true
+- `setPoolSelection`（fn）
 - `setBuildEra`（fn）
+- `activeCustomRule`（fn）
+- `activeCardPoolRule`（fn）：画面の選択から判定用の CardPoolRule を組み立てる（改定データ未読込中は banlist を落としてエラーを出さない）
+- `activeRuleLabel`（fn）
+- `saveCustomRule`（fn）
+- `deleteCustomRule`（fn）
 - `eraMarkOf`（fn）
-- `buildEraProblems`（fn）：いまのデッキのうち、選んだ時代では使えないもの
+- `buildEraProblems`（fn）：いまのデッキのうち、選んだルールでは使えないもの
 
 ## public/src/deck/state/cards.svelte.ts
 

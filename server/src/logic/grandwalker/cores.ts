@@ -404,7 +404,45 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         }
     }
 
-    const matches = matchingGrandwalkers(state, owner, action.pick).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+    const selfEligible = (): boolean =>
+        action.orSelf === true &&
+        action.from !== "self" &&
+        self !== null &&
+        findInstanceAnywhere(state, self.instanceId) !== null &&
+        !coreIntakeRefused(self)
+
+    type PlaceDest = { pid: PlayerId; inst: CardInstance; isSelf: boolean }
+    const destinations = (): PlaceDest[] => [
+        ...(selfEligible() ? [{ pid: owner, inst: self!, isSelf: true }] : []),
+        ...matchingGrandwalkers(state, owner, action.pick)
+            .filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+            .map((m) => ({ ...m, isSelf: false })),
+    ]
+
+    const placeOntoDest = (dest: PlaceDest, n: number): number => {
+        if (!dest.isSelf) return placeOnto(dest.inst, n)
+        const actual = Math.min(n, availableFrom())
+        if (actual <= 0) return 0
+        const placeOpts = { srcType: ctx.srcType, srcExtraTypes: state.currentEffectSource?.extraSourceTypes, actorPid: owner }
+        switch (action.from) {
+            case "void":
+                placeCoresOnSpirit(state, dest.inst, actual, owner, { ...placeOpts, from: "void" })
+                return actual
+            case "ownTrash":
+                state.players[owner].trashCores -= actual
+                placeCoresOnSpirit(state, dest.inst, actual, owner, { ...placeOpts, from: "trash" })
+                return actual
+            case "ownLife": {
+                const { taken } = takeLifeCores(state, owner, actual, "instance", { toInstanceId: dest.inst.instanceId })
+                if (taken > 0) placeCoresOnSpirit(state, dest.inst, taken, owner, { ...placeOpts, from: "life" })
+                return taken
+            }
+            case "self":
+                return 0
+        }
+    }
+
+    const matches = destinations()
     if (matches.length === 0 || availableFrom() <= 0) {
         finish(action.movedSoFar ?? 0)
         return
@@ -413,14 +451,16 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     if (action.share === "each") {
         let total = 0
         for (const m of matches) {
-            total += placeOnto(m.inst, wanted)
+            total += placeOntoDest(m, wanted)
         }
         finish(total)
         return
     }
 
+    const promptTarget = action.orSelf === true ? "対象" : "創界神ネクサス"
+
     if (action.share === "one") {
-        let chosen: { pid: PlayerId; inst: CardInstance } | undefined
+        let chosen: PlaceDest | undefined
         if (targetInstanceId !== undefined && matches.some((m) => m.inst.instanceId === targetInstanceId)) {
             chosen = matches.find((m) => m.inst.instanceId === targetInstanceId)
         } else if (matches.length === 1) {
@@ -429,7 +469,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             requestChoice(
                 state,
                 owner,
-                `${sourceName}：コアを置く創界神ネクサスを選んでください`,
+                `${sourceName}：コアを置く${promptTarget}を選んでください`,
                 matches.map((m) => m.inst.instanceId),
                 false,
                 action,
@@ -438,14 +478,14 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             )
             return
         } else {
-            // 非対話：条件に合う創界神のうち場の先頭側
+            // 非対話：先頭側
             chosen = matches[0]
         }
         if (chosen === undefined) {
             finish(0)
             return
         }
-        const moved = placeOnto(chosen.inst, wanted)
+        const moved = placeOntoDest(chosen, wanted)
         finish(moved)
         return
     }
@@ -457,13 +497,13 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             finish(movedSoFar)
             return
         }
-        const cands = matchingGrandwalkers(state, owner, action.pick).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+        const cands = destinations()
         if (cands.length === 0) {
             finish(movedSoFar)
             return
         }
         if (cands.length === 1) {
-            const moved = placeOnto(cands[0]!.inst, left)
+            const moved = placeOntoDest(cands[0]!, left)
             finish(movedSoFar + moved)
             return
         }
@@ -471,7 +511,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             requestChoice(
                 state,
                 owner,
-                `${sourceName}：コアを置く創界神ネクサスを選んでください${left > 1 ? `（あと${left}個）` : ""}`,
+                `${sourceName}：コアを置く${promptTarget}を選んでください${left > 1 ? `（あと${left}個）` : ""}`,
                 cands.map((c) => c.inst.instanceId),
                 false,
                 { ...action, spreadRemaining: left, movedSoFar },
@@ -480,8 +520,8 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             )
             return
         }
-        // 非対話：条件に合う創界神のうち場の先頭側
-        const moved = placeOnto(cands[0]!.inst, 1)
+        // 非対話：先頭側
+        const moved = placeOntoDest(cands[0]!, 1)
         if (moved <= 0) {
             finish(movedSoFar)
             return
@@ -493,7 +533,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     if (action.spreadRemaining !== undefined && targetInstanceId !== undefined) {
         const chosen = matches.find((m) => m.inst.instanceId === targetInstanceId)
         if (chosen !== undefined) {
-            const moved = placeOnto(chosen.inst, 1)
+            const moved = placeOntoDest(chosen, 1)
             movedSoFar += moved
             step(action.spreadRemaining - (moved > 0 ? moved : 1))
             return

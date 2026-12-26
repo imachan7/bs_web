@@ -1,11 +1,13 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
-import type { CardInstance, EffectAction, GrandwalkerCoreTo, GrandwalkerPick, NexusKind, PlayerId } from "../../server/src/type"
+import type { CardInstance, EffectAction, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, NexusKind, PlayerId } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
+import { noteCoverage } from "../coverage"
 import { normalCoresOn } from "./coreGate"
+import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
-import { currentLevel, instColors } from "./level"
+import { currentLevel, effectSources, instColors } from "./level"
 import { cardNameContains, cardNameIs } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
@@ -46,8 +48,35 @@ export function nexusInstances<T = CardInstance>(player: NexusZones<T>): T[] {
 }
 
 // 【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08）はここで足す
-export function grandwalkerSkillCost(printed: number): number {
-    return printed
+export function grandwalkerSkillCost(
+    board: Board,
+    pid: PlayerId,
+    self: CardInstance,
+    printed: number,
+    skillLevels?: number[] | null,
+): number {
+    let cost = printed
+    for (const src of effectSources(board, pid)) {
+        const srcLv = currentLevel(src).level
+        for (const e of card(src.cardId).effects) {
+            if (e.kind !== "grandwalkerSkillCostSet") continue
+            if (!entryActive(board, pid, src, e, srcLv)) continue
+            if (!cardNameIs(self, e.name)) continue
+            if (e.from !== printed) continue
+            if (skillLevels !== undefined) {
+                if (skillLevels !== null && !skillLevels.includes(e.level)) continue
+            } else {
+                const matchingSkill = card(self.cardId).effects.find(
+                    (se): se is Extract<typeof se, { kind: "activated" }> =>
+                        se.kind === "activated" && (se as GrandwalkerEffectDef).ability === "skill" && printedSkillCount(se.action) === printed,
+                )
+                if (matchingSkill !== undefined && matchingSkill.levels !== null && !matchingSkill.levels.includes(e.level)) continue
+            }
+            noteCoverage(e, "grandwalkerSkillCostSet")
+            cost = e.to
+        }
+    }
+    return cost
 }
 
 // 支払いに「このネクサスのコアN個をボイドに置く」を含む効果の、印刷された N。【神技】でなければ null
@@ -59,8 +88,9 @@ export function printedSkillCount(action: EffectAction): number | null {
 }
 
 // [ソウルコア]はボイドに置けないので数えない（Q22727）
-export function canPayGrandwalkerSkill(player: BoardPlayer, self: CardInstance, printed: number): boolean {
-    return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && normalCoresOn(player, self) >= grandwalkerSkillCost(printed)
+export function canPayGrandwalkerSkill(board: Board, pid: PlayerId, self: CardInstance, printed: number): boolean {
+    const player = board.players[pid]
+    return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && normalCoresOn(player, self) >= grandwalkerSkillCost(board, pid, self, printed)
 }
 
 // この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）

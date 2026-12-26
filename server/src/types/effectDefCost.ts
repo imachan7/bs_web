@@ -146,8 +146,9 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "summonNeedsCost" // このカード自身の召喚条件：1コスト以上支払わなければ召喚できない（軽減で0になる場合・効果によるコストなしの召喚は不可。Q20363・Q20364）
+          kind: "summonNeedsCost" // このカード自身の召喚条件：minCostコスト以上支払わなければ召喚できない（軽減でminCost未満になる場合・効果によるコストなしの召喚・余分コストでの穴埋めは不可。Q20363・Q20364・Q20641・Q20642・Q20647）
           levels: null
+          minCost: number // 必要な最小支払いコスト（必須。1コスト以上なら 1、2コスト以上なら 2）
       }
     | {
           id: string
@@ -265,10 +266,11 @@ export type EffectDefCost =
           kind: "levelCostMod" // 発生源が場にありレベル有効の間、対象スピリット／ネクサスすべての「Lvコスト」（各レベルに必要なコア数）を変更する。
           // Lv1のコストも上がるので、コアが足りなくなった個体は維持コア割れで消滅する（2026-08-14確認。BS09-017蛇凰神バァラル）
           levels: number[] | null
-          target: "opponentAll" | "ownAll" | "opponentNexusesAll" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
+          target: "opponentAll" | "ownAll" | "opponentNexusesAll" | "ownGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
           kinds?: ("spirit" | "ultimate")[] // 対象の種類（省くと ["spirit"]。target が opponentNexusesAll のときは無視。BS41-RV004-4 は ["spirit", "ultimate"]）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
           color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
+          name?: string // 指定時はこのカード名と完全一致する対象のみ（BS44-073「カード名：「創界神アポローン」」。Q636）
           nameContains?: string // 指定時はこの文字列をカード名に含む（nameAsGrant 込み）スピリットのみ（CB01 FC1-5e・CB01-054-2）
           costIn?: number[] // 対象をこのコストのスピリットに限る（BS32-X02-2 の 0/2/4/7）。場の個体は instAllCosts、召喚・配置で置くコア数は印刷コストで見る（述語は shared/rules/summonLevelCost.ts の levelCostModCostIn 1か所）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { selfHasSoulCore: true } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2）／発生源に[ソウルコア]が置かれている間だけ（BS32-X02-2）。読みはどちらも entryActive 1か所
@@ -295,6 +297,15 @@ export type EffectDefCost =
                 setLevel?: never
             }
       ))
+    | {
+          id: string
+          kind: "grandwalkerSkillCostSet" // 自分の創界神ネクサスの指定Lvの【神技：from】を【神技：to】に変更する（BS44-075-3。Q22843：Lvの維持コア自体は変わらない）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
+          levels: number[] | null
+          name: string // 対象の創界神ネクサスのカード名（完全一致。必須）
+          level: number // 対象の【神技】のLv（必須）
+          from: number // 変更前の印刷された必要数（必須）
+          to: number // 変更後の必要数（必須）
+      }
     | {
           id: string
           kind: "alsoCostGrant" // 発生源が場にありレベル有効の間、持ち主のスピリットすべてを「コストNのスピリットとしても扱う」

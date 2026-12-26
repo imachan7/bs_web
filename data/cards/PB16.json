@@ -514,7 +514,8 @@
       {
         "id": "PB16-DD01-e1",
         "kind": "summonNeedsCost",
-        "levels": null
+        "levels": null,
+        "minCost": 1
       },
       {
         "id": "PB16-DD01-e2",

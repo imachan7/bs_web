@@ -20,7 +20,7 @@ import type { ExhaustCause } from "../exhaustGate"
 import type { CoreRemovalCause } from "../coreRemoval"
 import { countEffectCounter } from "../EffectModules"
 import { grantedTargetKinds } from "../targetKindsGrant"
-import { lastMovedOf, lastTargetsOf } from "../record"
+import { lastDestroyedFamiliesOf, lastMovedOf, lastTargetsOf } from "../record"
 
 // 耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
 // ActionCtx から組み立てる。**発生源の色と種別を渡し忘れると装甲やマジック耐性が無言で効かなくなる**ため、
@@ -33,7 +33,7 @@ export function attemptOf(
     ctx: ActionCtx,
     op: EffectAttempt["op"],
     scope: EffectAttempt["scope"],
-    extra?: { ignoreSuperArmor?: true },
+    extra?: { ignoreSuperArmor?: true; ignoreAllArmor?: true },
 ): EffectAttempt {
     return {
         op,
@@ -42,6 +42,7 @@ export function attemptOf(
         ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
         ...(extra?.ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+        ...(extra?.ignoreAllArmor ? { ignoreAllArmor: true as const } : {}),
     }
 }
 
@@ -109,7 +110,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // ソウルコアの置き先／移し元への参照は pay が束縛してから解決する。束縛されずに来たものは対象なし
@@ -135,6 +136,11 @@ export function normalizeFilter(
     }
     // sameFamilyAsHitCard は uTrigger の withUTriggerHits が family 軸へ解決済みのはず。
     // ここに残っているのは Uトリガーの外で書かれた誤用なので、対象なしにして空振りさせる（BS30-053-3）
+    if (sameFamilyAsLastDestroyed) {
+        const families = lastDestroyedFamiliesOf(ctx.state)
+        if (families.length === 0) return SELF_REQUIRED
+        resolved.family = families
+    }
     if (sameFamilyAsHitCard) return SELF_REQUIRED
     if (sameFamilyAsDestroyed) {
         // 同時破壊の列の途中は、同時に破壊された相手のスピリット全員の系統（両者のスピリットが同時に破壊されると、直近の記録は片方のぶんしか持たない）

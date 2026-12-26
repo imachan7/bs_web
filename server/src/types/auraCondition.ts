@@ -65,6 +65,7 @@ export type AuraCondition =
     | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある間（matchingGrandwalkers）
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っている間（MagicCondition の同名軸と同じ判定。名前の完全一致。BS24-043）
     | { ownFieldNameIncludes: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] } } // F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体がある間（BS46-RV001・069・RV002）
+    | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } } // カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが count 体以上いる間（costMod の同名軸と同じ数え方。BSC33-054）
     | { ownUltimateAtLeast: number; color?: Color }
     | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC18-030-3・032-3【歌】。F18）
     | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たす間
