@@ -12,7 +12,7 @@ import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
-import { eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
+import { emitEvent, eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
@@ -679,6 +679,9 @@ function stackKourin(
     kourins[pid] = mine
     clearOldCardFields(target)
     log(state, `${player.name}は${getCard(oldCardId).name}に${getCard(kourinCardId).name}を《煌臨》した。`)
+    const kourinFrom: "hand" | "tegamoto" | "trash" | "other" =
+        mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash" ? mode.from : "other"
+    emitEvent(state, { type: "kourin", pid, cardId: kourinCardId, cardName: getCard(kourinCardId).name, instanceId: target.instanceId, from: kourinFrom })
     refreshLevelAsOverrides(state)
 
     // 3. 合体条件・合体数上限の見直し（Q1034・Q1035・Q1045）

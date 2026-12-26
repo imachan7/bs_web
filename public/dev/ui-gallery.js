@@ -6925,6 +6925,141 @@ const SCENES = [
       c.notes.push("手札・トラッシュの両方から選べて、入れ替え完了まで進む OK")
     },
   },
+  // 《神託》（召喚から）・【界放】・《煌臨》（手札から）の演出を途中で止めて点検する（docs/design/VFX_GRANDWALKER_KOURIN.md §4）
+  {
+    id: "vfxOracle", name: "57a 《神託》（召喚から）演出の途中", phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-006"],
+        field: { spirits: spirits(2), nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 0 }] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      c.A.documentElement.dataset.vfxFreezeMs = "200"
+      await play(c, "BS44-006", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet", 4000)
+      await fillPay(c.A)
+      await sleep(120)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click()
+      await sleep(400)
+      const oracleBtn = [...c.A.querySelectorAll("#choice-options button")].find((b) => vis(b) && (b.textContent || "").includes("神託"))
+      if (oracleBtn) oracleBtn.click()
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-coreflow-orb", 6000)
+      const layer = c.A.getElementById("pc-vfx-layer")
+      const br = layer.getBoundingClientRect()
+      const spEl = c.A.querySelector('#my-spirits .card[data-card-id="BS44-006"]')
+      const gwEl = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
+      const sr = spEl.getBoundingClientRect()
+      const gr = gwEl.getBoundingClientRect()
+      const orb = c.A.querySelector("#pc-vfx-layer .pc-vfx-coreflow-orb")
+      const orbs = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-coreflow-orb")
+      const dSx = Math.abs(Number(orb.dataset.sx) - Math.round(sr.left - br.left + sr.width / 2))
+      const dSy = Math.abs(Number(orb.dataset.sy) - Math.round(sr.top - br.top + sr.height / 2))
+      const dEx = Math.abs(Number(orb.dataset.ex) - Math.round(gr.left - br.left + gr.width / 2))
+      const dEy = Math.abs(Number(orb.dataset.ey) - Math.round(gr.top - br.top + gr.height / 2))
+      const deferred = c.A.getElementById("game").classList.contains("vfx-choice-defer")
+      const tracker = c.A.getElementById("pc-vfx-chain-tracker")
+      if (dSx > 2 || dSy > 2 || dEx > 2 || dEy > 2) throw new Error(`粒の座標ずれ: start=(${dSx},${dSy}) end=(${dEx},${dEy})`)
+      if (deferred || tracker) throw new Error(`神託が操作・キューをブロックしている: defer=${deferred}`)
+      c.notes.push(`粒=${orbs.length}個 / 中心ずれ=(${dSx},${dSy})→(${dEx},${dEy})px / 非ブロック OK`)
+    },
+  },
+  {
+    id: "vfxKaihou", name: "57b 【界放】演出の途中", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: [GRIP],
+        field: { spirits: [{ cardId: "BS44-X01", cores: 3 }], nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 3 }] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS44-X01"].clickable', 1000)
+      c.A.documentElement.dataset.vfxFreezeMs = "260"
+      for (let i = 0; i < 12; i++) {
+        if (c.A.querySelector("#pc-vfx-layer .pc-vfx-coreflow-orb")) break
+        const btns = [...c.A.querySelectorAll("#choice-options button")].filter(vis)
+        if (btns.length === 0) {
+          await sleep(300)
+          continue
+        }
+        const kaihouBtn = btns.find((b) => (b.textContent || "").includes("創界神ネクサス"))
+        if (kaihouBtn) {
+          kaihouBtn.click()
+          await sleep(500)
+          break
+        }
+        const pickBtn = btns.find((b) => (b.textContent || "").includes("界放")) ?? btns[0]
+        pickBtn.click()
+        await sleep(500)
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-coreflow-orb", 6000)
+      const layer = c.A.getElementById("pc-vfx-layer")
+      const br = layer.getBoundingClientRect()
+      const gwEl = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
+      const spEl = c.A.querySelector('#my-spirits .card[data-card-id="BS44-X01"]')
+      const gr = gwEl.getBoundingClientRect()
+      const sr = spEl.getBoundingClientRect()
+      const orb = c.A.querySelector("#pc-vfx-layer .pc-vfx-coreflow-orb")
+      const orbs = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-coreflow-orb")
+      const dSx = Math.abs(Number(orb.dataset.sx) - Math.round(gr.left - br.left + gr.width / 2))
+      const dSy = Math.abs(Number(orb.dataset.sy) - Math.round(gr.top - br.top + gr.height / 2))
+      const dEx = Math.abs(Number(orb.dataset.ex) - Math.round(sr.left - br.left + sr.width / 2))
+      const dEy = Math.abs(Number(orb.dataset.ey) - Math.round(sr.top - br.top + sr.height / 2))
+      if (dSx > 2 || dSy > 2 || dEx > 2 || dEy > 2) throw new Error(`粒の座標ずれ: start=(${dSx},${dSy}) end=(${dEx},${dEy})`)
+      c.notes.push(`粒=${orbs.length}個 / 創界神→スピリット中心ずれ=(${dSx},${dSy})→(${dEx},${dEy})px OK`)
+    },
+  },
+  {
+    id: "vfxKourin", name: "57c 《煌臨》（手札から）演出の途中", turn: "opp", phase: "attack", expectNoStateVfx: true, // ③札の途中(1250ms)で静止するため②光(600..1100ms)は透過済み
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS39-XX01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-RV003", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card")
+      await waitSel(c.A, '#hand .card[data-card-id="BS39-XX01"].usable')
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+        await press(c.A, "煌臨")
+      } else {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      c.A.documentElement.dataset.vfxFreezeMs = "1250"
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-kourin-plate", 6000)
+      const plate = c.A.querySelector("#pc-vfx-layer .pc-vfx-kourin-plate")
+      const slides = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-kourin-slide")
+      if (slides.length > 0) throw new Error(`重なったあとに滑り込み絵が残っている（二重表示）: ${slides.length}`)
+      const pr = plate.getBoundingClientRect()
+      const hitSelectors = ["#choice-options", "#targeting-info", "#controls", "#action-bar"]
+      const overlaps = []
+      for (const sel of hitSelectors) {
+        const el = c.A.querySelector(sel)
+        if (!el || !vis(el)) continue
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0) continue
+        if (pr.left < r.right && pr.right > r.left && pr.top < r.bottom && pr.bottom > r.top) overlaps.push(sel)
+      }
+      if (overlaps.length > 0) throw new Error(`《煌臨》の札が操作UIに重なっている: ${overlaps.join(", ")}`)
+      c.notes.push(`札=${Math.round(pr.top)}..${Math.round(pr.bottom)}px / 二重絵なし(slide=0) / 重なりなし OK`)
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく

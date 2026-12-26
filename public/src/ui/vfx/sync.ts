@@ -12,7 +12,9 @@ import { blockObligationReason } from "../infoPanels"
 import { drawAttackVector, playDrawVfx, playEffectPlateVfx, playRevealCardsVfx, showPhaseRibbon } from "./battle"
 import { playBurstActivationVfx, playBurstDiscardVfx, playBurstSetVfx } from "./burst"
 import { COLOR_HEX, KEYWORD_VFX_MAP, activeAttackRibbonTimer, snap } from "./common"
+import { playCoreFlow, playCoreFlowVfx } from "./coreFlow"
 import { playKeywordVfx } from "./keywords"
+import { KOURIN_TOTAL_MS, playKourin, playKourinVfx } from "./kourin"
 import { playMagicCastVfx } from "./magic"
 import { centerInBoard, ensureLayers, playVfxQueue, resolveAceSpec, stopVfxQueue } from "./queue"
 import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx, playSoulCoreShatterVfx, resolveLeaveOrigin, resolveSoulCoreOrigin } from "./removal"
@@ -278,6 +280,54 @@ export function previewBattleVfx(kind: string): void {
             ?? resolveSoulCoreOrigin({ zone: "reserve" }, true)
             ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
         playSoulCoreShatterVfx(pos)
+        return
+    }
+    if (kind === "vfx-oracle" || kind === "vfx-kaihou") {
+        const gwEl =
+            document.querySelector<HTMLElement>("#my-nexuses .card.grandwalker") ??
+            document.querySelector<HTMLElement>("#my-nexuses .card") ??
+            document.querySelector<HTMLElement>("#opp-nexuses .card")
+        const spEl = document.querySelector<HTMLElement>("#my-spirits .card") ?? document.querySelector<HTMLElement>("#opp-spirits .card")
+        const gwId = gwEl?.dataset.instanceId
+        const spId = spEl?.dataset.instanceId
+        if (!gwId) return
+        const gwCard = gwEl?.dataset.cardId ? findSampleCard([gwEl.dataset.cardId]) : findSampleCard(["BS44-X09", "BS44-085"])
+        if (kind === "vfx-oracle") {
+            playCoreFlow({
+                reason: "oracle",
+                fromInstanceIds: spId ? [spId] : "trash",
+                toInstanceId: gwId,
+                count: 1,
+                isMine: true,
+                mode: currentVfxMode() === "off" ? "on" : currentVfxMode(),
+                grandwalkerCard: gwCard,
+            })
+        } else if (spId) {
+            playCoreFlow({
+                reason: "kaihou",
+                fromInstanceIds: [gwId],
+                toInstanceId: spId,
+                count: 2,
+                isMine: true,
+                mode: currentVfxMode() === "off" ? "on" : currentVfxMode(),
+                grandwalkerCard: gwCard,
+            })
+        }
+        return
+    }
+    if (kind === "vfx-kourin") {
+        const spEl = document.querySelector<HTMLElement>("#my-spirits .card") ?? document.querySelector<HTMLElement>("#opp-spirits .card")
+        const spId = spEl?.dataset.instanceId
+        if (!spId) return
+        const card = findSampleCard(["BS44-X01", "BS40-X01", "BS09-X35"])
+        playKourin({
+            card,
+            cardName: card?.name ?? "太陽神龍ライジング・アポロドラゴンX",
+            instanceId: spId,
+            from: "hand",
+            isMine: true,
+            mode: currentVfxMode() === "off" ? "on" : currentVfxMode(),
+        })
         return
     }
 
@@ -1096,6 +1146,26 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         derived: markDerived(),
                         run: () => { playCardEffectTrigger(view, ev, mode, detail, fallbackOrigin) },
                     })
+                    break
+                }
+                case "coreFlow": {
+                    // 《神託》・【界放】は操作やほかの演出を待たせず、その場で重ねて出す（VFX_GRANDWALKER_KOURIN.md §1）
+                    playCoreFlowVfx(view, ev, mode)
+                    break
+                }
+                case "kourin": {
+                    const card = master(ev.cardId)
+                    const name = displayCardName(card)
+                    queue.push({
+                        badge: tr`煌臨`,
+                        label: name,
+                        tone: "gold",
+                        holdMs: mode === "minimal" ? 700 : KOURIN_TOTAL_MS,
+                        noStretch: true,
+                        derived: markDerived(),
+                        run: () => playKourinVfx(view, ev, mode),
+                    })
+                    majorCutinShown = true
                     break
                 }
                 default:

@@ -114,6 +114,14 @@ export const STUDIO_SECTIONS: readonly StudioSection[] = [
         ],
     },
     {
+        title: "創界神・煌臨",
+        items: [
+            { id: "vfx-oracle", label: "《神託》コア飛来", tone: "gold" },
+            { id: "vfx-kaihou", label: "【界放】コア放出", tone: "red" },
+            { id: "vfx-kourin", label: "《煌臨》", tone: "gold" },
+        ],
+    },
+    {
         title: "破壊・消滅・領域移動・ドロー",
         items: [
             { id: "removal-destroy", label: "破壊（X字斬撃）", tone: "crimson" },
@@ -159,8 +167,9 @@ export function flashHideStudioForDemo(kind: string): void {
                         : kind.startsWith("ut-") ? 2500
                             : kind.startsWith("burst") ? 2280
                                 : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
-                                    : kind.startsWith("magic") ? 1400
-                                        : 1250
+                                    : kind === "vfx-kourin" ? 1900
+                                        : kind.startsWith("magic") ? 1400
+                                            : 1250
     panel.classList.add("playing-hidden")
     if (studioAutoHideTimer !== null) window.clearTimeout(studioAutoHideTimer)
     studioAutoHideTimer = window.setTimeout(() => {

@@ -9,7 +9,7 @@ import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardInstance, CardType, GameState, GrandwalkerCoreTo, PendingChoice, PlayerId } from "../../type"
 import { takeCoresFromSpirit } from "../coreRemoval"
 import { countedAmount } from "../counted"
-import { placeCoresOnSpirit } from "../EffectModules"
+import { emitEvent, placeCoresOnSpirit } from "../EffectModules"
 import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { normalLifeOf, takeLifeCores } from "../lifeCores"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
@@ -74,6 +74,9 @@ export function takeCoresFromGrandwalker(
             break
     }
     log(state, `${sourceName}：${getCard(gw.cardId).name}のコア${actual}個を${destLabelOf(to, destInst)}に置いた。（残り${gw.cores}個）`)
+    if (to === "self" && destInst !== null) {
+        emitEvent(state, { type: "coreFlow", pid: actorPid, reason: "kaihou", fromInstanceIds: [gw.instanceId], toInstanceId: destInst.instanceId, count: actual })
+    }
     return actual
 }
 
