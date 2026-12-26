@@ -88,7 +88,7 @@ function stampActivationLevel(action: EffectAction, level: number): EffectAction
 export function withSkillActivated(cost: EffectAction, then: EffectAction, self: CardInstance | null): EffectAction {
     if (self === null || !paysGrandwalkerCores(cost)) return then
     const stamped = stampActivationLevel(then, currentLevel(self).level)
-    return { type: "sequence", actions: [stamped, { type: "settleDerived" }, { type: "grandwalkerSkillActivated", source: structuredClone(self) }] }
+    return { type: "sequence", keepScope: true, actions: [stamped, { type: "settleDerived" }, { type: "grandwalkerSkillActivated", source: structuredClone(self) }] }
 }
 
 const grandwalkerSkillActivatedHandler: ActionHandler<"grandwalkerSkillActivated"> = (ctx, action) => {

@@ -69,6 +69,7 @@ function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInst
                 e.trigger === action.trigger &&
                 // dokubaOnly＝【毒刃】の節だけ（soryoOnly の soryoIds と同じ形の絞り込み。BS28-017・074）
                 (action.dokubaOnly !== true || e.keyword === "dokuba") &&
+                (action.effectId === undefined || e.id === action.effectId) &&
                 entryActive(state, owner, src, e, level),
         ),
     )
@@ -173,6 +174,7 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
         if (action.soryoOnly) ids = soryoIds(inst)
         // dokubaOnly＝【毒刃】の節だけに絞る（effectGroupsWithLabel が毒刃だけに絞ったグループの id すべて）
         if (action.dokubaOnly && ids === undefined) ids = effectGroupsWithLabel(state, owner, inst, action).flatMap((g) => g.ids)
+        if (action.effectId !== undefined && ids === undefined) ids = [action.effectId]
         if (action.trigger === "onSummon" && action.asAttackEffect === true) {
             log(state, `${sourceName}：『アタック時』効果として${getCard(inst.cardId).name}の『召喚時』効果を発揮させる。`)
             // Q6658：『アタック時』効果として発揮するため、fireSummonTrigger（召喚時封じ・summonEffectSources・resolvingSummonTriggerPid）を通さない

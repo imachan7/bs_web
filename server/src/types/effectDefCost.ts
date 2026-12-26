@@ -31,6 +31,14 @@ export type EffectDefCost =
       )
     | {
           id: string
+          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき（領域を問わない）、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02 魔界七将デストロードRV）
+          levels: null
+          color: Color
+          count: number
+          target: { cardType: "spirit"; nameContains: string }
+      }
+    | {
+          id: string
           kind: "fchangeCostAs" // 手札のこのカードは、自分の【Fチェンジ】の召喚候補を判定する時、自分か相手のライフが anyLifeAtMost 以下なら cost としても扱う（summon.ts の候補判定）
           levels: null
           cost: number

@@ -258,6 +258,8 @@ export function activatedPayUnsupportedReason(action: PayAction): string | null 
         if (!ACTIVATED_PAY_TYPE_SET.has(a.type)) {
             return `起動 pay の ${side} に共有判定の範囲外の type "${a.type}" がある（対応は ${ACTIVATED_PAY_TYPES.join(" / ")} のみ。#1529）`
         }
+        // BS45-XX02-e2 等：cost の moveKourinOrigin で追加先の個体が決まり、then でその個体（filter.lastTarget）を回復させる形
+        if (side === "then" && a.type === "refresh" && a.filter?.lastTarget === true && Object.keys(a.filter).length === 1) continue
         if (!payActionSupportedForShared(a)) {
             return `起動 pay の ${side}（${a.type}）に共有判定で読めない形がある（記録を読む軸・相手の手札／デッキ内容・countCounter 等。#1529）`
         }
@@ -798,7 +800,7 @@ function gatherPayableShared(board: Board, owner: PlayerId, self: CardInstance |
 // ---- removeCores ----
 
 type RemoveCoresActionShared = Extract<EffectAction, { type: "removeCores" }>
-type RemoveZone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
+type RemoveZone = "spirit" | "nexus" | "grandwalker" | "field" | "reserve" | "trash" | "life"
 const takesSpiritsShared = (from: RemoveZone[]): boolean => from.includes("spirit") || from.includes("field")
 const takesNexusesShared = (from: RemoveZone[]): boolean => from.includes("nexus") || from.includes("field")
 const takesNexusCandidatesShared = (from: RemoveZone[], filter: { kinds?: readonly string[] } | undefined): boolean =>
@@ -1358,6 +1360,7 @@ export function canPayResolveShared(
         }
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
+            if (action.filter?.lastTarget === true) return true
             if (action.target === "self") return self !== null && refreshByEffectDenial(board, owner, self, srcType) === null
             if (action.eventTargetOnly) {
                 return ctx?.eventTarget !== undefined && board.players[owner].field.spirits.some((s) => s.instanceId === ctx.eventTarget && refreshByEffectDenial(board, owner, s, srcType) === null)

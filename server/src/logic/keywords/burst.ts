@@ -27,6 +27,8 @@ import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached } from "../../../../shared/cost"
 import { recordMagicBurstUsed } from "../record"
 import { randomId } from "../../../../shared/randomId"
+import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
+import { matchesPick } from "../actions/revealAction"
 
 import { countNexusesWeighted, countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
 
@@ -713,7 +715,7 @@ function burstRecord(
         summonedInstanceId?: string
         summonedByEffectId?: string
     } | undefined,
-    origin: "set" | "uHand" | "trash",
+    origin: "set" | "uHand" | "hand" | "trash",
     extra?: { cardOwnerPid?: PlayerId; stayInTrash?: true; alsoOnSource?: DeclaredBurst["alsoOnSource"] },
 ): DeclaredBurst {
     // destroyedAsTarget：破壊された個体はもう場に無く、トラッシュには cardId でしか残らないので、
@@ -910,14 +912,13 @@ function uHandCandidates(
     eventColors: Color[] | undefined,
     eventInfo: EventBurstCheck["info"],
     handCardIds?: string[],
-): { cardId: string; effect: Extract<EffectDef, { kind: "burst" }> }[] {
+): { cardId: string; effect: Extract<EffectDef, { kind: "burst" }>; origin: "uHand" | "hand" }[] {
     const player = state.players[pid]
     // 「ターンに1回」は宣言時に消費する（Q896〜Q898）。使ったターンではもう候補にならない
-    if (player.uHandUsedThisTurn === state.turn) return []
-    const colors = uHandColors(state, pid)
-    if (colors.length === 0) return []
+    const uHandOpen = player.uHandUsedThisTurn !== state.turn
+    const colors = uHandOpen ? uHandColors(state, pid) : []
     const ids = handCardIds ?? player.hand
-    const out: { cardId: string; effect: Extract<EffectDef, { kind: "burst" }> }[] = []
+    const out: { cardId: string; effect: Extract<EffectDef, { kind: "burst" }>; origin: "uHand" | "hand" }[] = []
     for (const cardId of ids) {
         if (!player.hand.includes(cardId)) continue
         // 宣言済みで適用を待っているバーストは、同じ解決の中の次の条件で宣言し直さない
@@ -925,12 +926,22 @@ function uHandCandidates(
         const matched = matchBurstForEvent(state, pid, cardId, event, selfOverride, eventColors, eventInfo, true)
         if (!matched) continue
         const { effect } = matched
+        // BS45-055（G45-12）：手札から自身の効果で発動できるバースト（同名ターン1回・バースト発動不可には掛かる＝Q7377）
+        if (
+            effect.allowFromHand !== undefined &&
+            !isOnceNameUsed(state, pid, cardId, effect.id) &&
+            player.trashCards.some((tid) => matchesPick(tid, effect.allowFromHand!.cond.ownTrashHas, undefined, cardId, state, pid, null, "other")) &&
+            !burstActivationBlocked(state, pid, cardId, "hand", effect.event, eventInfo, false)
+        ) {
+            out.push({ cardId, effect, origin: "hand" })
+            continue
+        }
         // 手札のバーストカード自身の色が、【Uハンド】の色のどれかと合うこと
-        if (!colors.some((c) => getCard(cardId).colors.includes(c))) continue
+        if (colors.length === 0 || !colors.some((c) => getCard(cardId).colors.includes(c))) continue
         // 発動コストが払えない・無効化されるものは候補にしない（Q4・Q5 は宣言の時点で判定する）。
         // 相手の「バーストを発動できない」効果は受けない（Q896〜Q898の注記。ignoreProhibition）
         if (burstActivationBlocked(state, pid, cardId, "uHand", effect.event, eventInfo, true)) continue
-        out.push({ cardId, effect })
+        out.push({ cardId, effect, origin: "uHand" })
     }
     return out
 }
@@ -955,7 +966,7 @@ export function fireUHandOnEvent(
             eventBurstsFrame(state, [{ pid, event, ...(selfOverride !== undefined ? { subject: selfOverride } : {}), ...(eventColors !== undefined ? { colors: eventColors } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(eventInfo !== undefined ? { info: eventInfo } : {}), source: "hand", handCardIds: rest.map((r) => r.cardId) }]),
         ])
     }
-    const record = burstRecord(state, pid, first.cardId, first.effect, event, selfOverride, eventColors, targetInstanceId, eventInfo, "uHand")
+    const record = burstRecord(state, pid, first.cardId, first.effect, event, selfOverride, eventColors, targetInstanceId, eventInfo, first.origin)
     const distinctCosts = [...new Set(eventInfo?.costs ?? [])]
     noteCoverage(first.effect, "burst")
     // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
@@ -1100,12 +1111,16 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
         }
         player.uHandUsedThisTurn = state.turn
     } else if (record.origin === "hand") {
-        // 条件無視の手札バースト宣言（BS38-X06）：手札から抜く（【Uハンド】のターン1回枠は消費しない）
+        // 条件無視の手札バースト宣言（BS38-X06）または allowFromHand（BS45-055）：手札から抜く（【Uハンド】のターン1回枠は消費しない）
         const player = state.players[record.pid]
         const index = player.hand.indexOf(record.cardId)
         if (index !== -1) {
             player.hand.splice(index, 1)
             queueHandReduced(state, record.pid, 1)
+        }
+        const burstEntry = getCard(record.cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.allowFromHand?.oncePerTurnByName === true)
+        if (burstEntry) {
+            markOnceNameUsed(state, record.pid, record.cardId, burstEntry.id)
         }
     }
     payBurstActivationFee(state, record.pid, record.cardId, record.origin)
@@ -1212,7 +1227,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
         origin: { route: "declared", origin: d.origin },
         ...(d.cardOwnerPid !== undefined ? { cardOwnerPid: d.cardOwnerPid } : {}),
         ...(d.stayInTrash ? { stayInTrash: true as const } : {}),
-        ...(d.origin === "uHand" && conditionFailed ? { conditionFailed: true as const } : {}),
+        ...((d.origin === "uHand" || d.origin === "hand") && conditionFailed ? { conditionFailed: true as const } : {}),
         drawBaseline,
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...before],

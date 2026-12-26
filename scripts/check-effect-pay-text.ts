@@ -22,6 +22,7 @@ const EFFECT_PAY_ENTRY_KINDS = new Set([
     "freeSummonFromHandOnOwnDeckMill",
     "trashSummonOnNameSummoned",
     "beforeOwnLifeDamagedFromHand",
+    "burstSetSummonOnAttack",
 ])
 
 const UNSUPPORTED_FIXED_ACTION_TYPES = new Set([
@@ -80,11 +81,23 @@ function collectFromEffects(effects: unknown): {
                 }
             }
         } else if (rec.type === "redirectUsedMagic") {
-            // F47-27：after.pay に固定額を書けるようになった。pay が無い形は従来どおり書けない部品
             const after = rec.after as Record<string, unknown> | undefined
             if (after !== undefined && after.kind === "summonInstead" && after.pay !== undefined) {
+                // F47-27：after.pay に固定額を書ける
                 moveCards.push({ dest: "summon", pay: after.pay, costOverride: undefined })
                 if (!isValidEffectPay(after.pay)) invalidPays.push(after.pay)
+            } else if (
+                after !== undefined &&
+                after.kind === "summonInstead" &&
+                typeof after.require === "object" &&
+                after.require !== null &&
+                typeof (after.require as Record<string, unknown>).payLifeCoreToTrash === "number"
+            ) {
+                // BS45-051 等：「自分のライフからNコスト支払って召喚できる」（payLifeCoreToTrash: N）
+                entryFixed.push({
+                    kind: "redirectUsedMagic",
+                    pay: { fixed: (after.require as Record<string, unknown>).payLifeCoreToTrash },
+                })
             } else {
                 unsupportedActions.push(rec.type)
             }

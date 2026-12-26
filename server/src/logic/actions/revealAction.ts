@@ -7,6 +7,7 @@ import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainDenial } from "../handGate"
+import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { cardHasAccel, isMagicCard, revealedAsEffect } from "../../../../shared/rules"
@@ -610,7 +611,13 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     }
     if (rest === "trash" || rest === "hand" || rest === "excluded") {
         const zone = state.revealedCards
-        const ids = zone ? zone.cardIds : []
+        const rawIds = zone ? zone.cardIds : []
+        const immuneIds = rest !== "trash" ? rawIds.filter((id) => cardSelfImmuneInZone(state, action.destPid, id, "revealed", owner)) : []
+        const ids = immuneIds.length > 0 ? rawIds.filter((id) => !cardSelfImmuneInZone(state, action.destPid, id, "revealed", owner)) : rawIds
+        if (immuneIds.length > 0) {
+            destPlayer.trashCards.push(...immuneIds)
+            log(state, `${immuneIds.map((id) => getCard(id).name).join("・")}は相手の効果を受けないためトラッシュに置かれた。`)
+        }
         if (ids.length > 0) {
             if (rest === "excluded") {
                 destPlayer.excludedCards.push(...ids)
@@ -638,7 +645,14 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     // orderBy:"deckOwner" のときだけデッキの持ち主が選ぶ。「オープンしたカードは相手がデッキの下に戻す」BSC31-028・029）
     const toTop = rest === "deckTop"
     const placed = action.placed ?? 0
-    const pool = action.pool ? [...action.pool] : [...(state.revealedCards?.cardIds ?? [])]
+    const rawPool = action.pool ? [...action.pool] : [...(state.revealedCards?.cardIds ?? [])]
+    // 相手の効果を受けないオープン中カード（BS45-051・Q7373）はデッキへ戻さずトラッシュに置く
+    const immuneDeck = action.pool === undefined ? rawPool.filter((id) => cardSelfImmuneInZone(state, action.destPid, id, "revealed", owner)) : []
+    const pool = immuneDeck.length > 0 ? rawPool.filter((id) => !cardSelfImmuneInZone(state, action.destPid, id, "revealed", owner)) : rawPool
+    if (immuneDeck.length > 0) {
+        destPlayer.trashCards.push(...immuneDeck)
+        log(state, `${immuneDeck.map((id) => getCard(id).name).join("・")}は相手の効果を受けないためトラッシュに置かれた。`)
+    }
     // 選択待ちの間は表示のために公開中へ戻しているので、再開時も必ず消す（残すとエンジンの後始末が同じカードをもう一度戻す）
     delete state.revealedCards
     if (chosenOrder !== undefined) {

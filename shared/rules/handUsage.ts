@@ -46,6 +46,7 @@ import {
     flashSummonPayableInstanceIds,
     handAccelUseDenial,
     handCardBanned,
+    tegamotoCardsBanned,
     handSizeOf,
     isMagicCard,
     magicColorBanned,
@@ -626,7 +627,7 @@ export function tegamotoUsageOptions(
     // 2. マジック（メイン効果／フラッシュ効果。magicAs のスピリット等も含む）
     if (isMagicCard(m, "tegamoto", board, pid)) {
         options.push(
-            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamoto", fieldCores, pendingDenial, null),
+            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamoto", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid, cardId)),
         )
     }
 

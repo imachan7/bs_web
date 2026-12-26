@@ -33,7 +33,7 @@ export function attemptOf(
     ctx: ActionCtx,
     op: EffectAttempt["op"],
     scope: EffectAttempt["scope"],
-    extra?: { ignoreSuperArmor?: true; ignoreAllArmor?: true },
+    extra?: { ignoreSuperArmor?: true; ignoreAllArmor?: true; pierce?: "all" },
 ): EffectAttempt {
     return {
         op,
@@ -43,6 +43,7 @@ export function attemptOf(
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
         ...(extra?.ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
         ...(extra?.ignoreAllArmor ? { ignoreAllArmor: true as const } : {}),
+        ...(extra?.pierce ? { pierce: extra.pierce } : {}),
     }
 }
 
