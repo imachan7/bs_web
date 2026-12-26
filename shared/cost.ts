@@ -1575,6 +1575,7 @@ export function effectiveCost(
     asMagic?: boolean, // N3：スピリットカードをマジックとして使用するときのコスト計算なら true（省略時は cardData.type === "magic"）
     effectSummon = false,
     millDeckCount = 0,
+    effectSourceColors?: readonly Color[],
 ): number {
     const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
@@ -1707,7 +1708,7 @@ base = Math.max(totalCost - reduction, 0)
     return Math.max(
         base +
             costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon) +
-            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon) : summonSurcharge(board, pid, cardData, effectSummon)) +
+            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon) : summonSurcharge(board, pid, cardData, effectSummon, effectSourceColors)) +
             opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
         0,
     )
@@ -1850,8 +1851,38 @@ export function magicFreeUseSurcharge(board: Board, usingPid: PlayerId, cardData
     return costModSurcharge(board, usingPid, cardData, true) + opponentMagicCostIncrease(board, usingPid, cardData, true)
 }
 
-export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon = false): number {
-    return opponentSummonCostIncrease(board, usingPid, cardData) + costModSurcharge(board, usingPid, cardData, false, effectSummon)
+export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon = false, effectSourceColors?: readonly Color[]): number {
+    return (
+        opponentSummonCostIncrease(board, usingPid, cardData) +
+        costModSurcharge(board, usingPid, cardData, false, effectSummon) +
+        (effectSummon && effectSourceColors !== undefined && effectSourceColors.length > 0
+            ? effectSummonSurcharge(board, cardData, effectSourceColors)
+            : 0)
+    )
+}
+
+// G46-3（BS46-020 Lv1-2）：指定色を含む効果で対象種別のカードを召喚するときの余分コスト合計（お互い）。
+// 発生源の色は state の一時欄ではなく呼び出しの引数 effectSourceColors から受け取る
+function effectSummonSurcharge(board: Board, cardData: CardData, effectSourceColors: readonly Color[]): number {
+    let total = 0
+    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, ownerPid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "effectSummonSurcharge") continue
+                if (!entryActive(board, ownerPid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (!effect.constraint.cardTypes.includes(cardData.type as "spirit" | "brave" | "ultimate")) continue
+                if (!effect.constraint.sourceColors.some((c) => effectSourceColors.includes(c))) continue
+                noteCoverage(effect, "globalConstraint")
+                total += effect.constraint.amount
+            }
+        }
+    }
+    return total
 }
 
 // マジック使用時の余分コスト（asSurcharge:true。ソウルコア1個でコスト全額を払うときも余分コストは別に払う）

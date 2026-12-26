@@ -2154,6 +2154,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/grandwalker/cores.ts
 
 - `takeCoresFromGrandwalker`（fn）：創界神ネクサスからコアを減らす唯一の入口。[ソウルコア]はボイドに置けないので to:"void" では数えない（Q22727）
+- `leaveGrandwalkerToTrash`（fn）：創界神ネクサスが破壊などでフィールドを離れてトラッシュへ置かれる共通処理（docs/design/GRANDWALKER.md 62・69行：通常コアはボイドへ、[ソウルコア]はリ…
 
 ## server/src/logic/grandwalker/oracle.ts
 
@@ -2188,7 +2189,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handFreeSummon.ts
 
-- `coresGainedFromVoidHandItems`（fn）：相手の効果でボイドからコアが増えたとき、手札の「コストを支払わずに召喚できる」すべて（Q5531・Q5537・Q27214）
+- `coresGainedFromVoidHandItems`（fn）：相手の効果（または own:true なら自分の効果・《神託》）でボイドからコアが増えたとき、手札の「召喚できる」すべて（Q5531・Q5537・Q27214・G46-8）
 - `awakenVanishHandItems`（fn）：【覚醒】で自分のスピリットが消滅したとき、手札の「コストを支払わずに召喚できる」すべて（Q5512）
 - `opponentVanishedByOwnEffectHandItems`（fn）：自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
 - `LeftFieldHandCause`（型）：自分のスピリットがフィールドを離れたこと（破壊／相手の効果で手札・デッキに戻る）で、
@@ -3184,7 +3185,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonPreludeResolution`（型）：召喚前の疲労に対する「コストを払って防ぐ」確認の途中経過（state に置かず action / 引数で運ぶ）
 - `validateSummonPreludeAndCost`（fn）：validateSummon 向け：payOff・summonPrelude の検証・破壊返還コア・assist 前の基本コスト計算をまとめる
 - `prepareSummonPreludeBeforeMove`（fn）：盤面を動かす前に、summonPrelude で疲労させる相手がコストを払って防げるかを確認し、
-- `executeSummonPreludes`（fn）：召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
+- `resolvePreludeDiscardCardIds`（fn）：召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
+- `executeSummonPreludes`（fn）
 
 ## server/src/logic/summonSurcharge.ts
 

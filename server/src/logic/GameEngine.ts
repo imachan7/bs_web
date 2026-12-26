@@ -61,7 +61,7 @@ import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
 import { destroyCombinedBrave, separateBravesCantCombine, swapImajinSlots } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
-import { executeSummonPreludes, prepareSummonPreludeBeforeMove, type SummonPreludeResolution } from "./summonPrelude"
+import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDiscardCardIds, type SummonPreludeResolution } from "./summonPrelude"
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
@@ -850,6 +850,8 @@ export function doSummon(
     const { maintain, discardPaid, discardIds, paidWithSoulCore } = payPlan
     const paidOriginalCost = !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
+    // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
+    const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
     if (tegamotoSource !== undefined) {
@@ -892,8 +894,8 @@ export function doSummon(
         // 読み替えるとリザーブから引かれて負になっていた（2026-12-03 ユーザー指摘）
         if (payOff.payBy !== "exhaust") paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
     }
-    // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：破壊・疲労は支払いより先に解決する（2026-11-08 ユーザー確認）
-    executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount, preludePreventedKeys)
+    // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：破壊・疲労・破棄は支払いより先に解決する（2026-11-08 ユーザー確認）
+    executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount, preludePreventedKeys, preludeDiscardCards)
     const { placedFromField, millFallbackSoulMaintain, soulTrashed } = executeSummonCorePay(
         state, pid, payPlan, cost, isSoulSoku, soulSokuBase, soulSokuFromReserve, paySources, paySoulCoreFromReserve,
     )

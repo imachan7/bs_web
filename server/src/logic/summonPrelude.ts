@@ -27,7 +27,7 @@ import { takeLifeCores } from "./lifeCores"
 import { payAutoPlan } from "./payCost"
 import { destroyTargetsBatch } from "./removal"
 import { exhaustSpirit } from "./state/exhaust"
-import { notifyHandGained } from "./fieldEventTriggers"
+import { notifyHandGained, queueHandReduced } from "./fieldEventTriggers"
 import { takeFromTrash } from "./zones/trash"
 import { findExhaustPrevention, payExhaustPreventCost, preventExhaustByPay } from "./state/exhaustPrevent"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
@@ -57,6 +57,7 @@ export function validateSummonPreludeAndCost(
         useSurchargeOnly: boolean
         payOffInstanceId: string | undefined
         payOffBlocked: boolean
+        summoningHandIndex?: number
     },
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; costBeforeAssist: number } {
     const payOffCheck = validateSummonPayOff(state, pid, cardId, opts.payOffInstanceId, opts.payOffBlocked)
@@ -67,7 +68,7 @@ export function validateSummonPreludeAndCost(
         ...(opts.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
         ...(opts.useOptionalCost !== undefined ? { costOverride: opts.useOptionalCost } : {}),
         ...(opts.millDeckCount !== undefined && opts.millDeckCount > 0 ? { millDeckCount: opts.millDeckCount } : {}),
-    })
+    }, opts.summoningHandIndex)
     if ("error" in check) return check
     const card = getCard(cardId)
     const costBeforeAssist = opts.sokuFree
@@ -267,6 +268,29 @@ export function prepareSummonPreludeBeforeMove(
 
 // 召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
 // 検証（候補・数の範囲・支払い可否）は validateSummon で済んでいる前提
+// 召喚カードを手札から抜く前に、summonPrelude の手札破棄対象（hand:<位置>）をカードID列へ解決しておく
+export function resolvePreludeDiscardCardIds(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    preludeTargets: SummonPreludeTarget[] | undefined,
+    summoningHandIndex?: number,
+): Record<string, string[]> {
+    const out: Record<string, string[]> = {}
+    if (!preludeTargets || preludeTargets.length === 0) return out
+    const hand = state.players[pid].hand
+    for (const spec of summonPreludeSpecs(state, pid, cardId, summoningHandIndex)) {
+        if (spec.op !== "discard") continue
+        const ids = preludeTargetOf(spec, preludeTargets)
+        if (ids.length === 0) continue
+        const key = `${spec.effectId}::${spec.sourceInstanceId ?? ""}`
+        out[key] = ids
+            .map((id) => hand[Number(id.slice("hand:".length))])
+            .filter((c): c is string => c !== undefined)
+    }
+    return out
+}
+
 export function executeSummonPreludes(
     state: GameState,
     pid: PlayerId,
@@ -274,6 +298,7 @@ export function executeSummonPreludes(
     preludeTargets: SummonPreludeTarget[] | undefined,
     preludeDiscount: number,
     preventedKeys?: ReadonlySet<string>,
+    preludeDiscardCards?: Record<string, string[]>,
 ): void {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const specs = summonPreludeSpecs(state, pid, cardId)
@@ -353,6 +378,22 @@ export function executeSummonPreludes(
                     },
                     "ownFirst",
                 )
+            }
+        } else if (spec.op === "discard") {
+            const key = `${spec.effectId}::${spec.sourceInstanceId ?? ""}`
+            const cardIds = preludeDiscardCards?.[key] ?? []
+            const player = state.players[pid]
+            const discarded: string[] = []
+            for (const cid of cardIds) {
+                const at = player.hand.indexOf(cid)
+                if (at === -1) continue
+                player.hand.splice(at, 1)
+                player.trashCards.push(cid)
+                discarded.push(cid)
+            }
+            if (discarded.length > 0) {
+                log(state, `${player.name}は${spec.sourceName}の効果で手札の${discarded.map((id) => getCard(id).name).join("、")}を破棄した。`)
+                queueHandReduced(state, pid, discarded.length)
             }
         } else {
             const _exhaustive: never = spec.op

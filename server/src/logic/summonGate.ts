@@ -1,6 +1,6 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
-import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
 import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { matchesPick } from "../../../shared/rules/cardPick"
@@ -415,6 +415,28 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             if (a.from === "tegamoto" && cardSelfImmuneInZone(state, a.pid, a.cardId, "tegamoto", p)) continue
             noteCoverage(effect, "globalConstraint")
             return "効果により、このカードは召喚できません"
+        }
+    }
+
+    // G46-9（BS46-044 Lv2）：お互い、指定発生源（バースト/【アクセル】/創界神ネクサス）の効果以外でスピリットカードを召喚できない。
+    // ブレイヴ・アルティメット・《煌臨》は止めない
+    if (card.type === "spirit") {
+        const src = state.currentEffectSource
+        const isBurst = a.cause === "effect" && (a.viaBurstAction === true || src?.burst === true)
+        const isAccel = a.cause === "effect" && src?.usedVia === "accel"
+        const isGrandwalker = a.cause === "effect" && src?.cardId !== undefined && nexusKindRules(src.cardId).zone === "grandwalkers"
+        for (const p of both) {
+            for (const { effect } of globalConstraintsOf(state, p, "spiritSummonSourceOnly", true)) {
+                if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
+                const ok =
+                    (isBurst && effect.constraint.allowed.includes("burst")) ||
+                    (isAccel && effect.constraint.allowed.includes("accel")) ||
+                    (isGrandwalker && effect.constraint.allowed.includes("grandwalker"))
+                if (ok) continue
+                noteCoverage(effect, "globalConstraint")
+                return "効果により、このスピリットカードは召喚できません"
+            }
         }
     }
 

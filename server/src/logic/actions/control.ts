@@ -1358,7 +1358,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             log(state, `${sourceName}：【バースト転召】で、コアをボイドに置いた後も召喚できる自分のスピリットがいないため、${card.name}を召喚できなかった。`)
             return
         }
-        if (!action.payCost && !canPayFreeSummonSurcharge(state, owner, card, minMaintain, true)) {
+        if (!action.payCost && !canPayFreeSummonSurcharge(state, owner, card, minMaintain, true, false, undefined, ctx.srcColors)) {
             log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
             return
         }
@@ -1411,7 +1411,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         // 合体先選択の共通ゲート（#1476）。スピリット状態の維持コアが払えないときは、
         // 合体が唯一の召喚の形なので選ばないを出さない
         const canSpiritState =
-            action.payCost === true || canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+            action.payCost === true || canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true, false, undefined, ctx.srcColors)
         const asked = askBraveCombineChoice(state, owner, cardId, { ...action, combineChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { canSpiritState })
         if (asked) {
             if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
@@ -1463,7 +1463,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     // 無いカード）。バースト確認では paySources を渡せないため、支払い元はリザーブのみ（決定的簡略化）
     // payCost でなくても、相手の転召の祭壇などの余分は払う（2026-10-15）
     if (action.surchargePrepaid) state.summonSurchargePaid = owner
-    const costAt = (n: number) => (action.payCost ? effectiveCost(state, owner, card, false, [], false, false, false, undefined, undefined, undefined, true, n) : 0)
+    const costAt = (n: number) => (action.payCost ? effectiveCost(state, owner, card, false, [], false, false, false, undefined, undefined, undefined, true, n, ctx.srcColors) : 0)
     let millDeckCount = action.millDeckCount ?? 0
     if (action.payCost === true && action.placeCores === undefined && action.millDeckCount === undefined) {
         const millRes = askSummonMillCount({
@@ -1484,24 +1484,24 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
     const fullCost = costAt(millDeckCount)
     const cost = action.placeCores !== undefined ? 0 : fullCost
-    const owed = action.payCost ? fullCost : surchargeOwed(state, owner, card, true)
+    const owed = action.payCost ? fullCost : surchargeOwed(state, owner, card, true, true, ctx.srcColors)
     const surchargeOnly = !action.payCost && owed > 0
     const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
     // 余分コスト（BS43-012 等）が掛かるバースト召喚は、払わずに召喚しないことも選べる（Q6893）。
     // 他のバースト効果はこの召喚より前に解決済みで、断ったらカードはトラッシュへ行く
     if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true || surchargeOnly, false, undefined, surchargeOnly)) return
-    if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card, owner) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
+    if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card, owner) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, ctx.srcColors)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return
     }
-    if (!action.payCost && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: true })) return
+    if (!action.payCost && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: true, effectSourceColors: ctx.srcColors })) return
     if (player.burst === cardId) {
         player.burst = null
         player.burstSet = false
     }
     if (action.payCost) payVoidToll(state, owner, card)
     const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
-    const paid = action.payCost ? undefined : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (placeSoul ? 1 : 0))
+    const paid = action.payCost ? undefined : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (placeSoul ? 1 : 0), false, undefined, ctx.srcColors)
     const placedFromField = paid?.placedFromField ?? 0
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)

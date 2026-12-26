@@ -1,0 +1,1226 @@
+[
+  {
+    "cardId": "BS46-005",
+    "name": "サンダー・Z・ゴリラ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「皇獣」を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3『自分のアタックステップ』\nカード名に「Z」を含む自分のスピリットすべてをBP+5000する。\nLv3\n相手の創界神ネクサスすべてのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS46-005-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "皇獣",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS46-005-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          },
+          "filter": {
+            "nameContains": "Z"
+          },
+          "amount": 5000
+        }
+      },
+      {
+        "id": "BS46-005-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "constraint": {
+          "type": "opponentNexusSymbolsZero",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-010",
+    "name": "龍星の狩人ロクシアース",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分が系統：「星竜」を持つスピリットを召喚したとき、手札にあるこのカードをコスト3として召喚できる。\nLv1･Lv2『このスピリットのアタック時』\nBP4000以下の相手のスピリット1体を破壊する。\nLv2\n系統：「オリン」を持つ自分の創界神ネクサスすべてのコア1個につき、このスピリットの「BP破壊効果」の上限を+1000する。",
+    "effects": [
+      {
+        "id": "BS46-010-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSummoned",
+        "summonedBy": "any",
+        "subjectFilter": {
+          "family": "星竜"
+        },
+        "zones": [
+          "hand"
+        ],
+        "pay": {
+          "as": 3
+        }
+      },
+      {
+        "id": "BS46-010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 4000
+          }
+        }
+      },
+      {
+        "id": "BS46-010-e3",
+        "kind": "destroyBpThresholdBonus",
+        "levels": [
+          2
+        ],
+        "sourceScope": "self",
+        "amount": 1000,
+        "amountCounter": {
+          "grandwalkerCores": {
+            "side": "own",
+            "family": "オリン"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-020",
+    "name": "ゴッドシーカー 司書ドール†レナ†",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "呪鬼",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神ヘラ」1枚と、系統：「界渡」/「化神」を持つ紫のスピリットカード1枚と、系統：「界渡」を持つ紫のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2『お互いのアタックステップ』\nお互い、緑/白/青の効果でスピリットカード/ブレイヴカードを召喚するとき、3コスト余分に支払わなければ召喚できない。",
+    "effects": [
+      {
+        "id": "BS46-020-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "創界神ヘラ"
+                },
+                {
+                  "cardType": "spirit",
+                  "color": "purple",
+                  "family": [
+                    "界渡",
+                    "化神"
+                  ]
+                },
+                {
+                  "cardType": "brave",
+                  "color": "purple",
+                  "family": "界渡"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-020-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "effectSummonSurcharge",
+          "sourceColors": [
+            "green",
+            "white",
+            "blue"
+          ],
+          "cardTypes": [
+            "spirit",
+            "brave"
+          ],
+          "amount": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-021",
+    "name": "デスウォーリアー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの破壊時』\n自分のトラッシュにある系統：「呪鬼」を持つコスト4のスピリットカード1枚を、1コスト支払って召喚できる。\nこの効果で《神託》は発揮されない。",
+    "effects": [
+      {
+        "id": "BS46-021-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 1
+          },
+          "skipOracle": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "呪鬼",
+            "cost": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-023",
+    "name": "謎神メジェド",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このカード/スピリットは系統：「魔影」/「幽魔」/「夜族」/「呪鬼」/「冥主」/「死竜」/「妖蛇」/「無魔」/「魔神」を得る。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローできる。\nさらに、同じカード名の相手の創界神ネクサスがそれぞれ1つだけになるように破壊できる。",
+    "effects": [
+      {
+        "id": "BS46-023-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "魔影"
+      },
+      {
+        "id": "BS46-023-e2",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "幽魔"
+      },
+      {
+        "id": "BS46-023-e3",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "夜族"
+      },
+      {
+        "id": "BS46-023-e4",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "呪鬼"
+      },
+      {
+        "id": "BS46-023-e5",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "冥主"
+      },
+      {
+        "id": "BS46-023-e6",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "死竜"
+      },
+      {
+        "id": "BS46-023-e7",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "妖蛇"
+      },
+      {
+        "id": "BS46-023-e8",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "無魔"
+      },
+      {
+        "id": "BS46-023-e9",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "魔神"
+      },
+      {
+        "id": "BS46-023-e10",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1,
+              "optional": true
+            },
+            {
+              "type": "destroyGrandwalker",
+              "side": "opponent",
+              "keepPerName": 1,
+              "optional": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-024",
+    "name": "デスハーピィ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のスピリット1体を破壊できる。\nこの効果で破壊したとき、相手のスピリット1体を相手が破壊する。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n自分の手札/トラッシュにある系統：「呪鬼」を持つコスト5のスピリットカード1枚を、1コスト支払って召喚できる。\nこの効果で《神託》は発揮されない。",
+    "effects": [
+      {
+        "id": "BS46-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "chooserIsTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-024-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 1
+          },
+          "skipOracle": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "呪鬼",
+            "cost": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-025",
+    "name": "デスカースメーカー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\n相手のスピリットのコア1個を相手のリザーブに置ける。\nまたは、相手の手元のカード1枚を破棄できる。\nLv1･Lv2『このスピリットの破壊時』\n自分の手札/トラッシュにある系統：「呪鬼」を持つコスト6のスピリットカード1枚を、1コスト支払って召喚できる。\nこの効果で《神託》は発揮されない。",
+    "effects": [
+      {
+        "id": "BS46-025-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリットのコア1個を相手のリザーブに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "from": [
+                    "spirit"
+                  ],
+                  "to": "reserve",
+                  "count": 1,
+                  "target": "one"
+                }
+              ]
+            },
+            {
+              "label": "相手の手元のカード1枚を破棄する",
+              "actions": [
+                {
+                  "type": "discard",
+                  "side": "opponent",
+                  "from": "tegamoto",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-025-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリットのコア1個を相手のリザーブに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "from": [
+                    "spirit"
+                  ],
+                  "to": "reserve",
+                  "count": 1,
+                  "target": "one"
+                }
+              ]
+            },
+            {
+              "label": "相手の手元のカード1枚を破棄する",
+              "actions": [
+                {
+                  "type": "discard",
+                  "side": "opponent",
+                  "from": "tegamoto",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-025-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 1
+          },
+          "skipOracle": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "呪鬼",
+            "cost": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-041",
+    "name": "セブンシスターズ メロペー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "界渡",
+      "機獣",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分の《神託》か効果でボイドからコアが増えたとき、1コスト支払って召喚できる。\nLv2『このスピリットのブロック時』\nボイドからコア1個をこのスピリットに置く。\nさらに、自分の手札にある、カード名に「セブンシスターズ」を含むスピリットカード1枚を、1コスト支払って召喚できる。",
+    "effects": [
+      {
+        "id": "BS46-041-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "coresGainedFromVoid",
+        "ownerSide": "own",
+        "alsoOracle": true,
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "BS46-041-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "count": 1,
+              "upTo": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "セブンシスターズ"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-044",
+    "name": "鋼鉄機士クセノフォン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「機人」を持つ自分のスピリットすべてに“【重装甲：赤/白】このスピリットは、相手の赤/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。\nLv2『お互いのアタックステップ』\nお互い、バースト/【アクセル】/創界神ネクサスの効果でしかスピリットカードを召喚できない。",
+    "effects": [
+      {
+        "id": "BS46-044-e1",
+        "kind": "keywordGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "familyFilter": "機人",
+        "keyword": "heavyArmor",
+        "colors": [
+          "red",
+          "white"
+        ]
+      },
+      {
+        "id": "BS46-044-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "spiritSummonSourceOnly",
+          "allowed": [
+            "burst",
+            "accel",
+            "grandwalker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-056",
+    "name": "太陽の守護蟲ケプリ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "界渡",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「想獣」を持つコスト2/8の自分のスピリットが相手の効果でフィールドを離れるとき、自分のライフのコア1個ずつを、それらのスピリットに置ける。\nこの効果でコアを置いたスピリットは同じ状態でフィールドに残る。\nLv2･Lv3『相手のメインステップ』\n相手のネクサス/創界神ネクサスすべてのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS46-056-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": "想獣",
+          "cost": {
+            "in": [
+              2,
+              8
+            ]
+          }
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": true,
+        "optional": true,
+        "cost": {
+          "ownLifeAnyToLeaving": true
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "BS46-056-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "main",
+        "turn": "opponent",
+        "constraint": {
+          "type": "opponentNexusSymbolsZero",
+          "target": [
+            "nexus",
+            "grandwalker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-073",
+    "name": "ダマスカス・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "god",
+      "god"
+    ],
+    "family": [
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のネクサスがある間、手札にあるこのカードをコスト4にする。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにある青1色のネクサスカード1枚を手札に戻す。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個を自分の青1色のネクサスに置く。\nLv3『このスピリットのアタック時』\n自分のネクサス/創界神ネクサス1つを疲労させることで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS46-073-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 4,
+        "scope": "self",
+        "fromHandOnly": true,
+        "condition": {
+          "ownNexusAtLeast": 1
+        }
+      },
+      {
+        "id": "BS46-073-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "nexus",
+            "onlyColor": [
+              "blue"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS46-073-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "count": 1,
+          "filter": {
+            "onlyColor": "blue"
+          }
+        }
+      },
+      {
+        "id": "BS46-073-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "includeGrandwalker": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-076",
+    "name": "天空の双璧グリフ・ヴァルチャー",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "family": "爪鳥"
+        }
+      },
+      "atLeast": 1
+    },
+    "summonConditionText": "自分の爪鳥スピリット1体以上",
+    "effect": "【召喚条件：自分の爪鳥スピリット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4『このアルティメットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「爪鳥」を持つカードすべてを、1コストずつ支払って好きなだけ召喚する。\n残ったカードは破棄する。\nこの効果で《神託》は発揮されない。\nLv4『このアルティメットのアタック時』\nこのターンの間、系統：「爪鳥」を持つ自分のスピリット/アルティメットすべては、BP比べでは破壊されない。",
+    "effects": [
+      {
+        "id": "BS46-076-e1",
+        "kind": "summonConditionIgnoreSelf",
+        "levels": null,
+        "from": "revealed"
+      },
+      {
+        "id": "BS46-076-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": "all",
+              "upTo": true,
+              "pay": {
+                "fixed": 1
+              },
+              "skipOracle": true,
+              "pick": {
+                "family": "爪鳥"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-076-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "all": true,
+          "filter": {
+            "family": "爪鳥",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "noBpCompareDestroy"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

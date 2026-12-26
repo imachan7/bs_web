@@ -454,7 +454,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             // placeCores が付いていれば、置くコアの選択待ちでコストと余分は払い済み（summonCores.ts）
             const maintain = hostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
-            const costAt = (n: number) => (isPaid ? resolveEffectPay(state, owner, card, action.pay!, { fromHand: false, origin: "deck", effectSummon: true, millDeckCount: n }).cost : 0)
+            const costAt = (n: number) => (isPaid ? resolveEffectPay(state, owner, card, action.pay!, { fromHand: false, origin: "deck", effectSummon: true, millDeckCount: n, ...(ctx.srcColors !== undefined ? { effectSourceColors: ctx.srcColors } : {}) }).cost : 0)
             let millDeckCount = action.millDeckCount ?? 0
             if (reducible && action.placeCores === undefined && action.millDeckCount === undefined && ctx.paySources === undefined) {
                 const millRes = askSummonMillCount({
@@ -478,20 +478,20 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const fullCost = costAt(millDeckCount)
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.surchargePrepaid) state.summonSurchargePaid = owner
-            const owed = isPaid ? fullCost : surchargeOwed(state, owner, card, true)
+            const owed = isPaid ? fullCost : surchargeOwed(state, owner, card, true, true, ctx.srcColors)
             const surchargeOnly = !isPaid && owed > 0
             const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
             if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
             const toll = summonVoidToll(state, card, owner)
-            const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)
+            const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, ctx.srcColors)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
             }
-            if (!isPaid && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true })) return
+            if (!isPaid && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true, effectSourceColors: ctx.srcColors })) return
             if (isPaid) payVoidToll(state, owner, card)
             const autoPlan = isPaid && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
             let placedFromField = 0
@@ -499,7 +499,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             let soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
             let soulTrashed = false
             if (!isPaid) {
-                const paid = payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (soulMaintain ? 1 : 0))
+                const paid = payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (soulMaintain ? 1 : 0), false, undefined, ctx.srcColors)
                 placedFromField = paid?.placedFromField ?? 0
                 soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
             } else if (autoPlan) {
@@ -520,6 +520,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             // skipOnSummon（F16）：自身の『召喚時』だけ止める（noOnSummon を fireSummonSequence が読む。
             // 他のカードの「召喚されたとき」は通常どおり。noSummonEffects は全部止める別物）
             if (action.skipOnSummon) inst.noOnSummon = true
+            if (action.skipOracle) inst.noOracle = true
             if (action.returnToDeckBottomAtEndStep) inst.returnToDeckBottomAtEndStep = true
             if (action.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
             const braveHost = hostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === hostId)

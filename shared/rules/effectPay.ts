@@ -4,7 +4,7 @@
 import type { Board } from "../board"
 import { effectiveCost, summonSurcharge } from "../cost"
 import { matchingGrandwalkers } from "./grandwalker"
-import type { CardData, CardInstance, PlayerId } from "../../server/src/type"
+import type { CardData, CardInstance, Color, PlayerId } from "../../server/src/type"
 import type { EffectPay } from "../../server/src/types/effectPay"
 
 export type { EffectPay }
@@ -24,6 +24,7 @@ export type EffectPayOpts = {
     effectSummon?: boolean
     millDeckCount?: number
     paidAsIf?: number
+    effectSourceColors?: readonly Color[]
 }
 
 export function isValidEffectPay(pay: unknown): pay is EffectPay {
@@ -92,6 +93,7 @@ export function resolveEffectPay(
             false,
             opts.effectSummon ?? false,
             opts.millDeckCount ?? 0,
+            opts.effectSourceColors,
         )
         return {
             cost: Math.max(0, base - (opts.paidAsIf ?? 0)),
@@ -115,7 +117,7 @@ export function resolveEffectPay(
     }
     if (typeof pay === "object" && pay !== null && "fixed" in pay && !("as" in pay)) {
         // 「Nコスト支払って」：軽減シンボル・コスト減は効かず、余分コスト（summonSurcharge）だけが後に乗る（Q1822・CONFIRMED_RULES）
-        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false)
+        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSourceColors)
         return {
             cost: Math.max(0, pay.fixed) + surcharge,
             reducible: false,
@@ -138,6 +140,7 @@ export function resolveEffectPay(
             false,
             opts.effectSummon ?? false,
             opts.millDeckCount ?? 0,
+            opts.effectSourceColors,
         )
         return {
             cost: Math.max(0, base - (opts.paidAsIf ?? 0)),
@@ -148,7 +151,7 @@ export function resolveEffectPay(
     }
     if (typeof pay === "object" && pay !== null && "fromGrandwalker" in pay) {
         // 召喚コスト自体は創界神ネクサスのコアからボイドへ払うため、リザーブ・通常フィールド側のコストは余分コストのみ（BS45-092）
-        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false)
+        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSourceColors)
         return {
             cost: surcharge,
             reducible: false,

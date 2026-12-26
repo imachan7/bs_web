@@ -285,14 +285,14 @@ function viaSoryo(action: MoveCards): boolean {
 }
 
 // 払えるか（自動で選ぶときに払えないカードを避ける。pay:"cost" の召喚は候補そのものから外す＝旧 summonFromTrashFree.payCost と同じ）
-function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: string, soryo = false, self: CardInstance | null = null): boolean {
+function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: string, soryo = false, self: CardInstance | null = null, effectSourceColors?: readonly Color[]): boolean {
     const player = state.players[pid]
     const card = getCard(cardId)
     const fieldCores = costSpendableField(state, pid)
     if (action.dest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
-        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep)
+        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep, effectSourceColors)
         if (!isEffectPayPaid(action.pay) || action.pay === "fieldCoresOnly") return false
         const gwSources = grandwalkerPaySources(state, pid, action.pay)
         if (gwSources !== null && gwSources.length === 0) return false
@@ -308,6 +308,7 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
             ...(origin !== undefined ? { origin } : {}),
             effectSummon: true,
             millDeckCount: maxMill,
+            ...(effectSourceColors !== undefined ? { effectSourceColors } : {}),
         })
         const totalNeed = minCores + cost + summonVoidToll(state, card, pid)
         if (action.payRequirement === "soulCore") {
@@ -374,6 +375,8 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...paidOpts,
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+            ...(action.skipOracle ? { skipOracle: true as const } : {}),
+            ...(ctx.srcColors !== undefined ? { effectSourceColors: ctx.srcColors } : {}),
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             summonedBy: action.summonedBy ?? "freeEffect",
             ...(pid !== ctx.owner ? { byEffectActorPid: ctx.owner } : {}),
@@ -398,6 +401,8 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...paidOpts,
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+            ...(action.skipOracle ? { skipOracle: true as const } : {}),
+            ...(ctx.srcColors !== undefined ? { effectSourceColors: ctx.srcColors } : {}),
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             summonedBy: action.summonedBy ?? "freeEffect",
             ...(pid !== ctx.owner ? { byEffectActorPid: ctx.owner } : {}),
@@ -421,6 +426,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(isEffectPayPaid(action.pay) ? { pay: action.pay } : {}),
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+            ...(action.skipOracle ? { skipOracle: true as const } : {}),
             ...(action.skipTensho ? { tensho: "none" as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
@@ -444,6 +450,8 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...paidOpts,
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+            ...(action.skipOracle ? { skipOracle: true as const } : {}),
+            ...(ctx.srcColors !== undefined ? { effectSourceColors: ctx.srcColors } : {}),
             ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
@@ -643,7 +651,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const choosable = cands.filter(
         (j) =>
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
-            (action.dest !== "summon" || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined)) : isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self) : false)) &&
+            (action.dest !== "summon" || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors) : isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self, ctx.srcColors) : false)) &&
             (!(action.dest === "placeNexus" && isPaidMove(action)) || affordable(state, pid, action, zone[j]!, false, self)) &&
             (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
@@ -682,7 +690,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         deliver(choosable[choosable.length - 1]!)
         return
     }
-    const pool = choosable.filter((j) => affordable(state, pid, action, zone[j]!, viaSoryo(action), self))
+    const pool = choosable.filter((j) => affordable(state, pid, action, zone[j]!, viaSoryo(action), self, ctx.srcColors))
     const best = (pool.length > 0 ? pool : choosable).reduce((b, j) => (getCard(zone[j]!).cost >= getCard(zone[b]!).cost ? j : b))
     deliverAskingHost(best)
 }
@@ -850,6 +858,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...(isSummonMove(action) && action.tensho !== undefined ? { tensho: action.tensho } : {}),
         ...(isSummonMove(action) && action.noSummonEffects ? { noSummonEffects: true as const } : {}),
         ...(isSummonMove(action) && action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+        ...(isSummonMove(action) && action.skipOracle ? { skipOracle: true as const } : {}),
         ...(action.orHand ? { orHand: true as const } : {}),
         ...(isSummonMove(action) && action.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
         ...(isSummonMove(action) && action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
@@ -879,7 +888,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         if (dest !== "summon" && dest !== "summonOrPlace" && dest !== "placeNexus") return true
         if (!isEffectPayPaid(action.pay)) return true
         const card = getCard(id)
-        const { cost } = resolveEffectPay(state, owner, card, action.pay, { fromHand: false, origin: "deck", effectSummon: card.type !== "nexus" })
+        const { cost } = resolveEffectPay(state, owner, card, action.pay, { fromHand: false, origin: "deck", effectSummon: card.type !== "nexus", ...(ctx.srcColors !== undefined ? { effectSourceColors: ctx.srcColors } : {}) })
         return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
@@ -1332,7 +1341,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 if (!zone) return []
                 return zone.cardIds
                     .map((id, i) => ({ id, i }))
-                    .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self))
+                    .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self, "revealed"))
                     .map((x) => x.i)
             }
             return moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
@@ -1421,8 +1430,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             // 非対話：両ゾーンを通してコスト最大（同コストは from 側優先）。払えない候補は避ける
             const pool = entries.filter((e) =>
                 action.pay === "free"
-                    ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined))
-                    : affordable(state, zonePid, { ...action, pendingZone: e.zone }, e.cardId, viaSoryo(action), self),
+                    ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors)
+                    : affordable(state, zonePid, { ...action, pendingZone: e.zone }, e.cardId, viaSoryo(action), self, ctx.srcColors),
             )
             const best = (pool.length > 0 ? pool : entries).reduce((b, e) => (getCard(e.cardId).cost > getCard(b.cardId).cost ? e : b))
             const { asked: _a, alsoFromCandidateKeys: _k, ...rest } = action

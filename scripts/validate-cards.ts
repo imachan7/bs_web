@@ -2082,7 +2082,7 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
         add(id, "創界神ネクサスに oracle か、効果文の《神託》が無い")
         return
     }
-    const terms = [...heading.matchAll(/〔([^〕]*)〕/g)].map((m) => m[1]!)
+    const terms = [...heading.matchAll(/〔([^〕]*)〕/g)].flatMap((m) => m[1]!.split("、").filter((s) => s.length > 0))
     if (terms.length !== c.oracle.targets.length) add(id, `《神託》の〔…〕が${terms.length}個だが、oracle.targets は${c.oracle.targets.length}個`)
     terms.forEach((term, i) => {
         const min = term.match(/コスト(\d+)以上/)?.[1]
@@ -2266,7 +2266,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         const effectTextNfkc = String(c.effect ?? "").normalize("NFKC")
         const hasOracleCoreGainText = effectTextNfkc.includes("《神託》か効果でボイドからコアが増え")
         const hasAlsoOracleFieldEvent = (c.effects as { kind?: string; event?: string; alsoOracle?: unknown }[]).some(
-            (e) => e.kind === "fieldEvent" && e.event === "coresGainedFromVoid" && e.alsoOracle === true,
+            (e) => (e.kind === "fieldEvent" || e.kind === "freeSummonFromHand") && e.event === "coresGainedFromVoid" && e.alsoOracle === true,
         )
         if (hasOracleCoreGainText && !hasAlsoOracleFieldEvent) {
             add(id, "効果文に「《神託》か効果でボイドからコアが増え」があるが、alsoOracle: true の coresGainedFromVoid が無い")

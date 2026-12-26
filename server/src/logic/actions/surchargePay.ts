@@ -17,7 +17,8 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
     // 同じ召喚の余分は払い済み。batch の「払い済み」の印を立てて、召喚側が二重に請求しないようにする
     // 余分の無い召喚（置くコアの選択だけを挟んだ再開）では印を立てない。同じ効果の次の1体の余分が無料になってしまう
     const zoneCard = action.zone === "hand" ? state.players[owner].hand[action.index] : action.zone === "tegamoto" ? state.players[owner].tegamoto[action.index] : state.players[owner].trashCards[action.index]
-    if (zoneCard !== undefined && summonSurcharge(state, owner, getCard(zoneCard), true) > 0) state.summonSurchargePaid = owner
+    const effectSourceColors = action.effectSourceColors ?? ctx.srcColors
+    if (zoneCard !== undefined && summonSurcharge(state, owner, getCard(zoneCard), true, effectSourceColors) > 0) state.summonSurchargePaid = owner
     // 合体先選択の答え（#1476）：選択待ちからの再開なら targetInstanceId を運べる形に直す
     const braveChoice =
         action.braveChoice === "asked" && zoneCard !== undefined
@@ -56,6 +57,8 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.placeSoulCore ? { placeSoulCore: true as const } : {}),
         ...(action.paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
         ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+        ...(action.skipOracle ? { skipOracle: true as const } : {}),
+        ...(effectSourceColors !== undefined ? { effectSourceColors } : {}),
         ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
         ...(action.exhausted ? { exhausted: true as const } : {}),
         ...(action.declinable ? { declinable: true as const } : {}),

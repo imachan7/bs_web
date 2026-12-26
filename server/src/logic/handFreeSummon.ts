@@ -65,18 +65,29 @@ function canPayHandSummon(
         fromHand: zone === "hand",
         ...(origin !== undefined ? { origin } : {}),
         effectSummon: true,
+        effectSourceColors: card.colors,
     })
     const need = cost + minMaintain + summonVoidToll(state, card, pid)
     return summonPayPlan(state, pid, need) !== null
 }
 
-// 相手の効果でボイドからコアが増えたとき、手札の「コストを支払わずに召喚できる」すべて（Q5531・Q5537・Q27214）
-export function coresGainedFromVoidHandItems(state: GameState, pid: PlayerId, gained: number): FieldEventExtraItem[] {
+// 相手の効果（または own:true なら自分の効果・《神託》）でボイドからコアが増えたとき、手札の「召喚できる」すべて（Q5531・Q5537・Q27214・G46-8）
+export function coresGainedFromVoidHandItems(
+    state: GameState,
+    pid: PlayerId,
+    gained: number,
+    causeSide: "own" | "opponent" = "opponent",
+    byOracle = false,
+): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     for (const cardId of state.players[pid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "coresGainedFromVoid")
-        if (!effect || effect.kind !== "freeSummonFromHand") continue
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "coresGainedFromVoid") continue
+        const wantSide = effect.ownerSide ?? "opponent"
+        if (wantSide !== causeSide) continue
+        if (byOracle && effect.alsoOracle !== true) continue
+        if (effect.pay !== "free" && !canPayHandSummon(state, pid, getCard(cardId), "hand", effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
         noteCoverage(effect, "freeSummonFromHand")
         const then = effect.then === undefined ? undefined : withCoresGainedCount(effect.then, gained)
         items.push({
@@ -304,18 +315,19 @@ export function tryFreeSummonOnHandDiscard(
     if (state.winner) return false
     // 破棄されてトラッシュに置かれた後に発揮するため、トラッシュでの効果封じも受ける（Q7346）
     if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, targetPid, cardId) !== null || trashCardEffectsDisabled(state, cardId, targetPid)) return false
-    const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnDiscarded")
-    if (!effect || effect.kind !== "freeSummonFromHandOnDiscarded") return false
-    if (effect.by === "opponentSpirit") {
-        if (sourceType !== "spirit" || sourcePid === targetPid) return false
-    } else if (effect.by === "opponent") {
-        if (sourcePid === targetPid) return false
-    } else if (effect.by === "ownEffect") {
-        if (sourcePid !== targetPid) return false
-    } else {
-        const _exhaustive: never = effect.by
+    const matchesDiscardBy = (by: Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }>["by"]): boolean => {
+        if (by === "opponentSpirit") return sourceType === "spirit" && sourcePid !== targetPid
+        if (by === "opponent") return sourcePid !== targetPid
+        if (by === "ownEffect") return sourcePid === targetPid
+        if (by === "any") return true
+        const _exhaustive: never = by
         throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)
     }
+    const effect = getCard(cardId).effects.find(
+        (e): e is Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }> =>
+            e.kind === "freeSummonFromHandOnDiscarded" && matchesDiscardBy(e.by),
+    )
+    if (!effect) return false
     const player = state.players[targetPid]
     const card = getCard(cardId)
     if (!canPayHandSummon(state, targetPid, card, "trash", effect.pay, handSummonMinMaintain(state, targetPid, card))) return false
@@ -649,11 +661,12 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
         const summonOpts = isEffectPayPaid(info.pay) || info.then !== undefined ? { ...paidOpts, ...thenOpts } : undefined
         summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index, summonOpts)
     } else if (info.zone === "tegamoto") {
-        const summonOpts = isEffectPayPaid(info.pay) || info.then !== undefined ? { ...paidOpts, ...thenOpts } : undefined
+        const srcColors = getCard(info.cardId).colors
+        const summonOpts = { ...paidOpts, ...thenOpts, effectSourceColors: srcColors }
         summonFreeFromTegamotoIndex(state, info.pid, getCard(info.cardId).name, index, undefined, summonOpts)
     } else if (isEffectPayPaid(info.pay)) {
         // 有償版（コスト◯として／◯コスト支払って／コストを支払って召喚できる）：支払いは summonFreeFromHandIndex の effectPay 経路
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectPay: info.pay, ...thenOpts })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectPay: info.pay, effectSourceColors: getCard(info.cardId).colors, ...thenOpts })
     } else if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
         // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
         const hosts = braveCombineCandidates(state, info.pid, info.cardId)
@@ -673,9 +686,9 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
             })
             return true
         }
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? thenOpts : undefined)
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}) })
     } else {
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? thenOpts : undefined)
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}) })
     }
     if (state.pendingChoice) return true
     return zoneList.filter((id) => id === info.cardId).length < before

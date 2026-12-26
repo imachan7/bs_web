@@ -484,7 +484,7 @@ export function destroyBpThresholdBonusFor(
             if (effect.kind !== "destroyBpThresholdBonus") continue
             if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
-            total += effect.amount
+            total += effect.amountCounter !== undefined ? effect.amount * countEffectCounter(state, ownerPid, source, effect.amountCounter, srcType) : effect.amount
         }
     }
     return total
@@ -1185,6 +1185,7 @@ export function countEffectCounter(
     if (counter === "lastPlacedCores") return lastPlacedCoresOf(state)
     if (counter === "lastGrandwalkerCores") return lastGrandwalkerCoresOf(state)
     if (typeof counter === "object" && "grandwalkers" in counter) return matchingGrandwalkers(state, owner, counter.grandwalkers).length
+    if (typeof counter === "object" && "grandwalkerCores" in counter) return matchingGrandwalkers(state, owner, counter.grandwalkerCores).reduce((sum, m) => sum + m.inst.cores, 0)
     if (counter === "lastEmptiedSpirits") return lastEmptiedSpiritsOf(state)
     if (counter === "lastDrawn") return lastDrawnCount(state)
     if (counter === "lastNexusCost") return lastNexusCostOf(state)
@@ -1588,8 +1589,9 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
         entries.push({ pid, gained, lifeUp, places, info })
     }
     const totalGained = entries.reduce((sum, e) => sum + Math.max(0, e.gained), 0)
-    const handTargetPid = src !== undefined && totalGained > 0 ? opponentOf(src.pid) : undefined
-    let handDelivered = false
+    const oppHandTargetPid = src !== undefined && totalGained > 0 ? opponentOf(src.pid) : undefined
+    const ownHandTargetPid = src !== undefined && totalGained > 0 ? src.pid : undefined
+    const handDelivered = new Set<PlayerId>()
     for (const { pid, gained, lifeUp, places, info } of entries) {
         if (gained > 0) {
             noteVoidCoreGained(state, pid)
@@ -1601,8 +1603,16 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
             }
             state.lastCoresGained = { gainerPid: pid, places: places.filter((p) => p.n > 0) }
             for (const w of ["p1", "p2"] as PlayerId[]) {
-                const extra = !handDelivered && w === handTargetPid ? coresGainedFromVoidHandItems(state, w, totalGained) : undefined
-                if (extra !== undefined) handDelivered = true
+                let extra = undefined
+                if (!handDelivered.has(w)) {
+                    if (w === oppHandTargetPid) {
+                        extra = coresGainedFromVoidHandItems(state, w, totalGained, "opponent", false)
+                        handDelivered.add(w)
+                    } else if (w === ownHandTargetPid && pid === w) {
+                        extra = coresGainedFromVoidHandItems(state, w, gained, "own", false)
+                        handDelivered.add(w)
+                    }
+                }
                 fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, gained, info, undefined, extra)
             }
         }

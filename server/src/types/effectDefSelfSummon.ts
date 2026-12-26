@@ -6,7 +6,7 @@ export type EffectDefSelfSummon =
     | {
           id: string
           kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときに召喚できる）
-          by: "opponentSpirit" | "opponent" | "ownEffect" // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）
+          by: "opponentSpirit" | "opponent" | "ownEffect" | "any" // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果（BS45-032-1）
           levels: null // 手札のカードにレベルは無いので常にnull
@@ -68,6 +68,8 @@ export type EffectDefSelfSummon =
           phase?: Phase // ownMagicUsed 限定
           turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
           magicPick?: CardPick // ownMagicUsed 限定
+          ownerSide?: "own" | "opponent" // coresGainedFromVoid 限定：誰の効果でコアが増えたときか（省略＝相手の効果。"own"＝自分の効果/《神託》。G46-8・BS46-041）
+          alsoOracle?: true // coresGainedFromVoid 限定：《神託》で自分の創界神ネクサスにコアが置かれたときも誘発する（G46-8・BS46-041）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
           uniqueByName?: never
       }

@@ -72,7 +72,7 @@ function phaseTurnMatches(
     pid: PlayerId,
     phaseTurn: { phase: string; turn: "own" | "opponent" | "both" },
 ): boolean {
-    if (board.phase !== phaseTurn.phase) return false
+    if (phaseTurn.phase !== "any" && board.phase !== phaseTurn.phase) return false
     if (phaseTurn.turn === "own" && board.turnPlayer !== pid) return false
     if (phaseTurn.turn === "opponent" && board.turnPlayer === pid) return false
     return true

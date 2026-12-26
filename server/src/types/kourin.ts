@@ -85,7 +85,7 @@ export type KourinOntoGrant =
 export type KourinTargetCostAs = {
     cost: { set: number } | { add: number }
     kourinCardFilter: TargetFilter
-    phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } | null
+    phaseTurn: { phase: Phase | "any"; turn: "own" | "opponent" | "both" } | null
     whileAttacking: boolean
 } & ({ target: "self" } | { target: "ownAll"; targetFilter: TargetFilter })
 

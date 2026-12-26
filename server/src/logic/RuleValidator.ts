@@ -408,6 +408,7 @@ export function validateSummon(
         preludeTargets, paySources, exReductionSymbols, fromTegamoto, useOptionalCost, millDeckCount,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isFlashFree,
+        ...(fromTegamoto !== true ? { summoningHandIndex: handIndex } : {}),
     })
     if ("error" in preludeCheck) return preludeCheck.error
     const { destroyIds: preludeDestroyIds, returned: preludeReturned, costBeforeAssist } = preludeCheck

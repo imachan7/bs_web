@@ -11,6 +11,7 @@ import type { OracleArrivalKind } from "../../types/grandwalkerAction"
 import { matchesPick } from "../actions/revealAction"
 import { emitEvent, resolveAction, spiritHasFamily } from "../EffectModules"
 import { fireFieldEventTriggers, type FieldEventExtraItem } from "../fieldEventTriggers"
+import { coresGainedFromVoidHandItems } from "../handFreeSummon"
 import { findInstanceAnywhere, getCard, log } from "../GameState"
 import { claimOnce, isOnceUsed } from "../oncePerTurn"
 import { requestActivationConfirm, requestChoice } from "../targeting"
@@ -81,7 +82,7 @@ export function oracleArrivalItems(state: GameState, pid: PlayerId, arrived: Car
     for (const gw of state.players[pid].field.grandwalkers) {
         if (placedTogether.includes(gw.instanceId) || !canReceive(state, pid, gw, kind)) continue
         const fromInstanceIds = arrived
-            .filter((inst) => inst.instanceId !== gw.instanceId && oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick)))
+            .filter((inst) => inst.instanceId !== gw.instanceId && inst.noOracle !== true && oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick)))
             .map((inst) => inst.instanceId)
         if (fromInstanceIds.length === 0) continue
         out.push(itemOf(state, pid, gw, { type: "oracleArrival", kind, fromInstanceIds }))
@@ -129,7 +130,8 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     if (added > 0) {
         emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: [...action.fromInstanceIds], toInstanceId: self.instanceId, count: added })
         for (const w of ["p1", "p2"] as PlayerId[]) {
-            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true })
+            const extra = w === owner ? coresGainedFromVoidHandItems(state, w, added, "own", true) : undefined
+            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true }, undefined, extra)
         }
     }
 }
@@ -209,7 +211,8 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     if (added > 0) {
         emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: "trash", toInstanceId: self.instanceId, count: added })
         for (const w of ["p1", "p2"] as PlayerId[]) {
-            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true })
+            const extra = w === owner ? coresGainedFromVoidHandItems(state, w, added, "own", true) : undefined
+            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true }, undefined, extra)
         }
     }
     fireFieldEventTriggers(state, owner, "ownOraclePlaced", { pid: owner, inst: self }, undefined, undefined, undefined, { oraclePlacedCardIds: placed })

@@ -38,6 +38,7 @@ import {
     costExhaustLocked,
     hasGlobalConstraint,
     lifeLossAllowed,
+    ownBurstDiscardBlocked,
     timedPlayerRules,
 } from "./constraints"
 import { coreIntakeRefused } from "./coreIntake"
@@ -134,6 +135,7 @@ export const ACTIVATED_PAY_TYPES = [
     "chooseActionMode",
     "returnLastUsedMagicToHand",
     "revealOpen",
+    "setBurstFromHand",
     "trashReturnToHandInternal",
 ] as const
 
@@ -201,6 +203,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
             if (action.forcedTargetPid !== undefined) return false
             return true
+        case "setBurstFromHand":
+            return action.then === undefined && (action.pick === undefined || !pickUnsupported(action.pick))
         case "moveKourinOrigin":
             // 召喚の可否（summonDenial・維持コア）はサーバー判定。共有では trash/hand/kourinOrigin 行きだけ。
             // 足す形（BS43-008）は手札・トラッシュ・場・自身・イベント対象からだけ共有で判定する
@@ -1152,6 +1156,17 @@ export function canPayResolveShared(
         case "discard":
             if (action.from === "deck") return false
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
+        case "setBurstFromHand": {
+            const p = board.players[owner]
+            if (p.burstSet && ownBurstDiscardBlocked(board, owner)) return false
+            if (timedPlayerRules(board, owner).some((r) => r.type === "noBurstSetForPid")) return false
+            const hand = p.hand ?? []
+            const cards = action.from === "tegamoto" ? p.tegamoto : action.from === "trash" ? p.trashCards : action.from === "handAndTegamoto" ? [...hand, ...p.tegamoto] : hand
+            return cards.some((cardId) =>
+                card(cardId).effects.some((e) => e.kind === "burst") &&
+                matchesPick(cardId, action.pick, undefined, self?.cardId, board, owner),
+            )
+        }
         case "moveKourinOrigin":
             return action.source.from === "kourinOrigin"
                 ? kourinOriginPayable(board, owner, self, ctx?.eventTarget, action.source, action.dest, srcType, self?.instanceId)
