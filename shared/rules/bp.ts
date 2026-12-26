@@ -277,6 +277,23 @@ export function yamiOugiConditionIgnored(board: Board, pid: PlayerId): boolean {
     return false
 }
 
+// F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体があるか（BS46-RV001・069・RV002）
+export function ownFieldNameIncludes(
+    board: Board,
+    ownerPid: PlayerId,
+    spec: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] },
+): boolean {
+    const player = board.players[ownerPid]
+    const list: CardInstance[] = []
+    if (spec.kinds.includes("spirit")) list.push(...player.field.spirits)
+    if (spec.kinds.includes("ultimate")) list.push(...player.field.ultimates)
+    if (spec.kinds.includes("brave")) {
+        list.push(...player.field.spirits.filter((s) => card(s.cardId).type === "brave"), ...player.field.combinedBraves)
+    }
+    if (spec.kinds.includes("nexus")) list.push(...referencedNexuses(player))
+    return list.some((inst) => cardNameContains(inst, spec.nameContains))
+}
+
 export function checkAuraCondition(
     board: Board,
     sourcePid: PlayerId,
@@ -369,7 +386,7 @@ export function checkAuraCondition(
     }
     if ("ownSpiritMatches" in condition) {
         const filter = condition.ownSpiritMatches as unknown as ResolvedTargetFilter
-        return fieldCandidates(player, filter).some((s) => matchesTarget(board, sourcePid, s, filter))
+        return fieldCandidates(player, filter).some((s) => matchesTarget(board, sourcePid, s, filter, sourceInst?.instanceId))
     }
     if ("opponentSpiritMatches" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -420,6 +437,9 @@ export function checkAuraCondition(
     if ("ownFieldHasAllNames" in condition) {
         const names = new Set([...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)].map((s) => card(s.cardId).name))
         return condition.ownFieldHasAllNames.every((n) => names.has(n))
+    }
+    if ("ownFieldNameIncludes" in condition) {
+        return ownFieldNameIncludes(board, sourcePid, condition.ownFieldNameIncludes)
     }
     if ("selfSpiritCores" in condition) {
         if (sourceInst === undefined) return false

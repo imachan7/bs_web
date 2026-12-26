@@ -23,6 +23,7 @@ import {
     ownAllHaveFamily,
     ownAllHaveTeam,
     ownFamilyNameKindsAtLeast,
+    ownFieldNameIncludes,
     ownFieldOnlyColor,
     ownFieldOnlySelfAndNamed,
     ownTeamAtLeast,
@@ -228,6 +229,8 @@ export function triggeredConditionMet(
             .map((n) => getCard(n.cardId).name),
         )
         return kinds.size >= count
+    } else if ("ownFieldNameIncludes" in cond) {
+        return ownFieldNameIncludes(state, owner, cond.ownFieldNameIncludes)
     } else if ("ownFamilyNameKindsAtLeast" in cond) {
         // F14：指定系統の自分のスピリットの異なるカード名の種類数（BSC16-X01-3）
         return ownFamilyNameKindsAtLeast(state, owner, cond.ownFamilyNameKindsAtLeast)

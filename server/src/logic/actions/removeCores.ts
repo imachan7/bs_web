@@ -1,7 +1,7 @@
 // コアを「取り除く」器（R5。旧 coreRemove 系28種の統合先。旧ハンドラは data 移行が済むまで cores.ts に残す）。
 // スキーマは docs/design/CORE_UNIFY_REMOVE.md §3。
 import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
-import { takeCoreGainAllowance } from "../coreGainCap"
+import { lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { fireLifeLostTriggers, fireLifeReducedByEffect } from "../lifeReducedTriggers"
@@ -1504,6 +1504,13 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
 }
 
 function dispatchByTarget(ctx: ActionCtx, action: RemoveCoresAction): void {
+    if (action.to === "life") {
+        const blocked = lifeNonSoulCoreBlockedByEffect(ctx.state, ctx.owner)
+        if (blocked !== null) {
+            log(ctx.state, `${ctx.sourceName}：${blocked}ため発動しなかった。`)
+            return
+        }
+    }
     if (action.from.includes("life") && action.side === "opponent" && (typeof action.downTo === "number" || typeof action.count === "number")) {
         resolveOpponentLifeDownTo(ctx, action)
         return

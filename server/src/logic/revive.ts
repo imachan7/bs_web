@@ -57,7 +57,7 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToLife, payVoidOneToSelf, runReviveThen } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, runReviveThen } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -1277,6 +1277,9 @@ function tryReviveOnDestroy(
         if (effect.cost?.voidOneToLife) {
             return payVoidOneToLife(state, ownerPid, inst, source)
         }
+        if (effect.cost?.trashNonSoulOneToLife) {
+            return payTrashNonSoulOneToLife(state, ownerPid, inst)
+        }
         if (effect.cost?.revealHandCard) {
             const pick = effect.cost.revealHandCard
             const indices = player.hand.flatMap((id, i) =>
@@ -1474,6 +1477,7 @@ function tryReviveOnDestroy(
         if (cost.exhaustOwnNexusOne) return !canExhaustNexus(state, ownerPid) || player.field.nexuses.every((n) => n.isRested) ? "疲労させられる自分のネクサスがない" : null
         if (cost.voidOneToSelf) return canPayVoidOneToSelf(state, ownerPid, inst, source)
         if (cost.voidOneToLife) return canPayVoidOneToLife(state, ownerPid, inst, source)
+        if (cost.trashNonSoulOneToLife) return canPayTrashNonSoulOneToLife(state, ownerPid)
         if (cost.revealHandCard) {
             const pick = cost.revealHandCard
             const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid, undefined, "hand"))
@@ -1697,7 +1701,7 @@ function tryReviveOnDestroy(
                     finishReplacedLifeLoss(state, ownerPid, placed)
                 }
             } else {
-                const placed = coreGainBlocked(state, "void", "reserve", instColors(inst)) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
+                const placed = coreGainBlocked(state, "void", "reserve", instColors(inst), ownerPid) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
                 player.reserve += placed
                 log(state, `${sourceName}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
             }
@@ -1854,7 +1858,7 @@ function tryReviveOnDestroy(
                         finishReplacedLifeLoss(state, ownerPid, placed)
                     }
                 } else {
-                    const placed = coreGainBlocked(state, "void", "reserve", instColors(source)) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
+                    const placed = coreGainBlocked(state, "void", "reserve", instColors(source), ownerPid) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
                     player.reserve += placed
                     log(state, `${getCard(source.cardId).name}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
                 }
