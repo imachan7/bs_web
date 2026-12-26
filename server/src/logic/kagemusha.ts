@@ -41,7 +41,7 @@ export function kagemushaEffectOf(cardId: string): Extract<RedirectEffect, { to:
 }
 
 // 画面・ログに出す効果名（【真・影武者】は【影武者】として扱わない。Q12128）
-function kagemushaLabelOf(cardId: string): string {
+export function kagemushaLabelOf(cardId: string): string {
     return kagemushaEffectOf(cardId)?.keyword === "shinKagemusha" ? "【真・影武者】" : "【影武者】"
 }
 
@@ -131,6 +131,7 @@ function canSummonKagemusha(state: GameState, holder: PlayerId, cardId: string):
 
 // ids の中に、この【影武者】の includes 条件（例：ソウルコアが置かれている自分のスピリット）または場の緩和条件を満たす自分のスピリットが含まれるか
 function kagemushaIncludesMatch(state: GameState, holder: PlayerId, srcType: CardType | undefined, ids: string[], effect: RedirectEffect, srcExtraTypes?: CardType[]): boolean {
+    if (effect.to === "summonedAndRedesignate") return false // コア除去の指定し直しは coreRemoveRedirect.ts が扱う（BS47-033）
     if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) return false
     if (effect.phase !== undefined && state.phase !== effect.phase) return false
     if (!effectSourceTypeMatches(effect.sourceTypes as never, srcType, srcExtraTypes)) return false
@@ -765,4 +766,18 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
         ...(frame.waitingEvent !== undefined ? { waitingEvent: frame.waitingEvent } : {}),
     }
     reenterOriginal(state, info, undefined, currentTargetId)
+}
+
+// コア除去の指定し直し（coreRemoveRedirect.ts）の確認で【影武者】／【煌空蝉】が選ばれたときの入口。
+// 同じ指定の段で使うものを1回の確認で選ぶため、提示済みの状態から通常の流れへ渡す
+export function startKagemushaPresented(state: GameState, info: KagemushaResume, presented: string[]): void {
+    askAddMoreOrOrder(state, info, presented)
+}
+
+export function startKourinOriginRedirect(
+    state: GameState,
+    info: KagemushaResume,
+    pick: NonNullable<KagemushaResume["kourinOptions"]>[number],
+): void {
+    launchKourinOriginRedirectSummon(state, info, pick)
 }
