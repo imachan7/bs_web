@@ -1389,7 +1389,7 @@
         max-width: min(680px, 86vw);
         white-space: pre-wrap;
         overflow-wrap: anywhere;
-        max-height: 6.5em;
+        max-height: 8.7em; /* 6行ちょうど（行の途中で切らない） */
         overflow-y: auto;
     }
     .card.effect-source-active {
@@ -6676,7 +6676,7 @@
     }
     .choice-ctx-excerpt {
         max-width: 90vw;
-        max-height: 5.5em;
+        max-height: 5.8em;
         font-size: 10.5px;
     }
     .choice-ctx-prompt {

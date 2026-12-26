@@ -6324,6 +6324,44 @@ const SCENES = [
     },
   },
   // カードから選ぶ欄（CARD_PICK.md §5）：候補7枚以上・同じカード3枚・長い効果文・断れない・見ているだけの人
+  {
+    id: "rensaConfirm", name: "48z 任意の確認に、いま聞いている効果の文が出る（【連鎖】つき）", turn: "me", phase: "main",
+    board: () => ({
+      me: base({ reserve: 14, hand: ["SD44-X02"], trashCores: 3, field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [], grandwalkers: [{ cardId: "BS44-X09", cores: 1 }] } }),
+      opp: base({ burst: "BS14-092", field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="SD44-X02"]')
+      for (let i = 0; i < 14; i++) {
+        if (c.A.querySelector(".choice-ctx-prompt")?.textContent.includes("創界神ネクサスにコアを置きますか")) {
+          await sleep(4500) // 召喚の演出が終わるまで
+          const text = c.A.querySelector(".choice-ctx-excerpt")?.textContent ?? ""
+          if (!text.includes("自分の白の創界神ネクサス1つに置ける")) throw new Error(`聞いている効果の文が出ていない：${text}`)
+          c.notes.push("効果の文 OK")
+          return
+        }
+        if (!(await pressOpt(c.A, "召喚", 500)) && !(await pressOpt(c.A, "次へ", 500)) && !(await pressOpt(c.A, "決定", 500)) && !(await pressOpt(c.A, "確定", 500))) await sleep(500)
+      }
+      throw new Error("コアを置くかの確認が出ない")
+    },
+  },
+  {
+    // スマホは、アタックできるスピリットを押すとすぐアタックになる。起動できる能力もあるときは、欄で「アタックする」と並べて選ばせる
+    id: "activateWhileAttack", name: "48y アタックできるスピリットの起動（【オンステージ】）", turn: "me", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 5, hand: ["BSC16-002"], field: { spirits: [{ cardId: "BSC16-001", cores: 1 }], nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const card = '#my-spirits .card[data-card-id="BSC16-001"]'
+      if (!isMobile(c)) { await waitSel(c.A, `${card} .activate-badge`); return }
+      await clickSel(c.A, card, 600)
+      if (c.A.querySelector("#battle-info .battle-hint, .battle-attacker")) throw new Error("押しただけでアタックになった")
+      await find(c.A, "アタックする", "#card-dock-buttons button")
+      await find(c.A, "起動", "#card-dock-buttons button")
+      c.notes.push("アタックする／起動 が並ぶ")
+    },
+  },
   { id: "pickMany7", name: "49a カードから選ぶ欄：候補9枚（横送り）", turn: "opp", phase: "attack", board: () => trashPickBoard(["BS43-011", "SD41-004", "BS03-021", "SD41-002", "BS03-019", "BS09-X36", "BS02-X06", "BS41-018", "SD41-006", GRIP]), run: trashPickRun },
   { id: "pickSame3", name: "49b カードから選ぶ欄：同じカード3枚", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-004", "SD41-004", "SD41-004", "BS03-021"]), run: trashPickRun },
   {
@@ -7031,6 +7069,46 @@ const SCENES = [
       if (!c.A.querySelector(`#opp-spirits .card[data-card-id="${GRIP}"]`)) throw new Error("召喚されたグリプ・ハンズが場に残っていない")
       if (!c.A.querySelector('#hand .card[data-card-id="BS44-RV009"]')) throw new Error("ソーンプリズンが手札に戻っていない")
       if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+    },
+  },
+  // BSC33-052-1（F47-43）：【オンステージ】で召喚するカードを選ぶ前に
+  // 「コストを支払わずに」を「1コスト支払って」に変更するか聞かれ、変更して召喚まで進む
+  {
+    id: "keywordPayRewriteOnstage", name: "64a 支払い書き換え：オンステージの変更確認→1コストで召喚 BSC33-052", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        hand: ["BSC33-010"],
+        field: { spirits: [{ cardId: "BSC33-010", cores: 1 }], nexuses: [{ cardId: "BSC33-052", cores: 0 }] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-010"]', 600)
+        ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
+      } else await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-010"] .activate-badge', 800)
+      // 召喚するカードの選択より先に、変更の確認が出る
+      await find(c.A, "1コスト支払って召喚する", "#choice-options button", 4000)
+      await find(c.A, "コストを支払わずに召喚する", "#choice-options button")
+      if ([...c.A.querySelectorAll("#choice-options .card-pick-card")].some(vis)) throw new Error("変更の確認より先に召喚するカードの選択が出ている")
+      await press(c.A, "1コスト支払って召喚する", 800)
+      // 候補が1枚だけだと自動で選ばれて支払い画面に進む。候補選択が出たら手札を押す
+      if ([...c.A.querySelectorAll('#hand .card.targetable[data-card-id="BSC33-010"]')].some(vis)) {
+        await clickSel(c.A, '#hand .card.targetable[data-card-id="BSC33-010"]', 800)
+      }
+      for (let i = 0; i < 14; i++) {
+        const summoned = c.A.querySelector('#my-spirits .card[data-card-id="BSC33-010"]')
+        const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
+        if (summoned && !choices) break
+        if (await pressOpt(c.A, "召喚", 800)) continue
+        if (await paySpreadFromReserve(c.A)) continue
+        if (await acceptChoice(c.A)) continue
+        await sleep(400)
+      }
+      if (!c.A.querySelector('#my-spirits .card[data-card-id="BSC33-010"]')) throw new Error("変更して召喚したオージェリア・ディーンが場にいない")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+      c.notes.push("選ぶ前に変更確認→変更して1コストで召喚まで完走 OK")
     },
   },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える

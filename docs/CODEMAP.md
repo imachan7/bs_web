@@ -685,6 +685,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bofuCountFor`（fn）：このスピリットが持つ【暴風】の実効指定数（静的keywordのcount + bofuCountBonus合計）。
 - `keywordGrantTargetMatches`（fn）：keywordGrant の付与先の絞り込み（装甲の色を組み直す continuous.ts もここを呼ぶ。2か所で欄の読み落としがあった）
 
+## shared/rules/keywordSummonPayRewrite.ts
+
+- `KeywordSummonPayRewrite`（型）
+- `keywordSummonPayRewrite`（fn）：持ち主の場に有効な書き換えがあれば、その支払いを返す（無ければ null）。
+- `keywordSummonPayRewriteKeyword`（fn）：summonedBy の文字列が書き換え対象のキーワードか。対象は無償召喚の経路を持つ
+
 ## shared/rules/kourin.ts
 
 - `KourinEffect`（型）
@@ -1661,6 +1667,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markGrandwalkerCoresTreatedAsPaid`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
 
+## server/src/logic/actions/payConfirm.ts
+
+- `payConfirmText`（fn）：払う確認の文とボタンの文字は組で作る（別々に条件を並べるとずれる。#2185）。
+
 ## server/src/logic/actions/payPaidValues.ts
 
 - `needsPaidSpirit`（fn）：then が払ったスピリットの値（合計コスト・実効BP・色）を要るか（BS11-076 の budget.atLeast・BS36-008 の budget.fromPaidBp・…
@@ -2476,6 +2486,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownEffectSummonRefreshed`（fn）：F13（BSC28-X05-2）：自分の効果で指定種別のカードを召喚するとき、回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
 
+## server/src/logic/keywords/keywordSummonPayRewrite.ts
+
+- `askKeywordSummonPayRewrite`（fn）：書き換えを聞くべき場面なら確認を出して true（呼び出し側は解決を止める）。
+
 ## server/src/logic/keywords/keywordSummonReport.ts
 
 - `KeywordThenRepeat`（型）
@@ -2695,7 +2709,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/lifeDamageReplace.ts
 
-- `startLifeDamageReplace`（fn）：置換が成立しうるなら引き取る。複数当たるときは減るコアが最も多い1つだけを提示する
+- `startLifeDamageReplace`（fn）
 
 ## server/src/logic/lifeGate.ts
 

@@ -64,6 +64,7 @@
                 "maxBp": 13000
               }
             },
+            { "type": "settleDerived" },
             {
               "type": "summon",
               "from": "burst"
@@ -170,6 +171,7 @@
               "target": "one",
               "count": 3
             },
+            { "type": "settleDerived" },
             {
               "type": "summon",
               "from": "burst"
@@ -266,6 +268,7 @@
               "type": "exhaust",
               "count": 3
             },
+            { "type": "settleDerived" },
             {
               "type": "summon",
               "from": "burst"
@@ -380,6 +383,7 @@
                 }
               ]
             },
+            { "type": "settleDerived" },
             {
               "type": "summon",
               "from": "burst"
@@ -540,6 +544,7 @@
                 }
               }
             },
+            { "type": "settleDerived" },
             {
               "type": "summon",
               "from": "burst"
