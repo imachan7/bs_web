@@ -145,7 +145,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -331,7 +331,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
     settleDerived: () => true,
     // この効果発揮後の行き先なので、払えるかの判定には関わらない（COST_MODEL の A と B は効果の本体）
-    redirectUsedMagic: () => true,
+    redirectUsedMagic: (state, owner, _self, action) => {
+        if (action.type !== "redirectUsedMagic") return false
+        if (action.to !== "hand") return true
+        return action.magicUseId !== undefined && (state.magicsInUse ?? []).some((e) => e.id === action.magicUseId && e.pid === owner && e.dest === undefined)
+    },
+    endCurrentStep: () => true,
     // soulDriveActivated：ソウルドライブの発揮を伝える内部専用（pay が then の後ろに積む）
     soulDriveActivated: () => true,
     // fuuinActivated：封印の発揮を伝える内部専用（moveSoulCore ハンドラが移動・消滅の後ろに積む）
@@ -1617,6 +1622,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             ? `${sourceName}：相手の手札をすべて破棄しますか？`
             : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)
             ? `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`
+            : action.then.type === "redirectUsedMagic" && action.then.to === "hand" && action.cost.type === "removeCores" && typeof action.cost.count === "number"
+            ? `${sourceName}：${action.cost.count}コスト支払って手札に戻しますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`
         requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId })
         return

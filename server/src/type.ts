@@ -197,7 +197,7 @@ export type GameEvent =
     | { seq: number; type: "mill"; pid: PlayerId; cardIds: string[] } // デッキを上から破棄した（コストの破棄も含む）。破棄したカードはトラッシュに表向きで置かれる公開情報。画面が枚数を1枚ずつ減らし、カードを並べて見せる
     | { seq: number; type: "lifeDamage"; pid: PlayerId; amount: number } // ライフのコアが減った（このpidが被弾した側）
     // logAt（magic・burst）＝出した時点の state.log の行数。画面の効果の通知が、前の効果の中身をここで切る（2026-11-25）
-    | { seq: number; type: "magic"; pid: PlayerId; cardName: string; cardId?: string; timing?: "main" | "flash" | "triggerCounter"; logAt: number } // マジック使用。画面が使った効果の文面を出す
+    | { seq: number; type: "magic"; pid: PlayerId; cardName: string; cardId?: string; timing?: "main" | "flash" | "triggerCounter" | "zeroCounter"; logAt: number } // マジック使用。画面が使った効果の文面を出す
     // 【Uトリガー】で置いた札と判定。pid＝アルティメットの持ち主。cost は置いた札の印刷コスト、ultimateCost は判定に使った今のコスト。
     // guarded＝【トリガーカウンター】でヒットがガードされた（置いた札の判定は変わらないので、同じ内容でもう一度出る）
     | { seq: number; type: "uTrigger"; pid: PlayerId; ultimateName: string; ultimateCost: number; placed: { cardId: string; cost: number; hit: "hit" | "miss" | "guard" }[]; guarded?: true; logAt: number }

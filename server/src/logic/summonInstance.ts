@@ -36,6 +36,7 @@ export function summonRestBlocked(state: GameState, pid: PlayerId, inst: CardIns
 // 異魔神ブレイヴは疲労できないため、疲労召喚の効果を受けても回復状態で召喚する（Q573）
 export function createSummoned(state: GameState, pid: PlayerId, cardId: string, cores: number, from: SummonedFrom, by?: Parameters<typeof createInstance>[3], exhausted?: true, byEffectActorPid?: PlayerId): CardInstance {
     const inst = createInstance(cardId, state.turn, cores, by, from)
+    if (byEffectActorPid !== undefined) inst.summonedByEffectActor = byEffectActorPid
     if (byEffectActorPid !== undefined && state.currentEffectSource?.instanceId !== undefined) {
         inst.summonedByEffectSourceId = state.currentEffectSource.instanceId
     }

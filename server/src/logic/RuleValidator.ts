@@ -762,7 +762,7 @@ export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: Ca
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 // 場の効果の制限・カード自身の「自分のターンでは使えない」「ターンに1回」・使用条件（RULES_BATSPI_WIKI §6。#510）
-export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
+export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
     // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
@@ -831,7 +831,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     // ownTurnForbidden：発生源の持ち主のターン中はこのマジックを使用できない（battle/main どちらの経路でも宣言自体を拒否）
     if (
         state.turnPlayer === pid &&
-        card.effects.some((e) => e.kind === "magic" && e.timing === "flash" && e.ownTurnForbidden)
+        card.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.ownTurnForbidden)
     ) {
         return "このマジックは自分のターンでは使用できません"
     }

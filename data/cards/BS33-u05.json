@@ -46,7 +46,8 @@
     ],
     "actionTypes": [
      "endAttackStep",
-     "endAttackStepAfterBattle"
+     "endAttackStepAfterBattle",
+     "endCurrentStep"
     ],
     "cost": {
      "type": "moveSoulCore",

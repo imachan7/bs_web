@@ -175,7 +175,9 @@ export type GlobalConstraintDef =
     | { type: "attackRequiresHandDiscard"; count: number; maxCost: number; side: "opponent" } // F31-9：発生源の持ち主から見た相手の、今のコストが maxCost 以下のスピリットがアタックするとき（アタックするかわりの起動能力を含む）、相手は手札 count 枚を破棄しなければ宣言できない。個数・上限・陣営は必須。判定は attackHandDiscardRequirement（BSC31-052-1。Q23654・Q26951）
     | { type: "ignoreYamiOugiCondition" } // F44-18：発生源の持ち主のスピリットすべての【闇奥義・地獄/天獄】は、条件（ownCardsOnlyColor）を無視して発揮する（タイミングは通常どおり。BS44-053 Lv3・Q7232・Q7233）
     | { type: "cantEndAttackStepByEffect"; side: "opponent" | "both" } // S4：効果でアタックステップを終了できない（side:"opponent"＝発生源の持ち主の相手／"both"＝お互い。条件はエントリの condition に書く。実行点 forceEndTurnIfFlagged・endAttackStep・endAttackStepAfterBattle の1関数 attackStepEndBlockedByEffect で止める。Q7506）
-    | { type: "opponentFreeSpiritSummonImmediateDiscard"; count: number; burst: "excluded" } // F44-20：相手がバースト効果以外でコストを支払わずにスピリットを召喚したとき、召喚時効果より先に相手の手札 count 枚を内容を見ないでただちに破棄する（BS44-060 Lv1-2・Q7244。discardHand の random:true 共通処理を通す）
+    | { type: "opponentFreeSpiritSummonImmediateDiscard"; count: number; burst: "excluded" }
+    | { type: "opponentFreeSpiritSummonReturnDeckBottom"; count: 1; burst: "excluded" }
+    | { type: "opponentFreeSummonedCores"; cardTypes: ("spirit" | "brave")[]; burst: "excluded"; cores: number; to: "life" | "self" } // 相手がバースト効果以外でコストを支払わずに cardTypes を召喚したとき、1体につきボイドから cores 個を自分のライフ／このネクサスに置く（通常の派生。SD44-008・SD44-CP02） // BS44-079 Lv1-2：相手がバースト効果以外でコストを支払わずにスピリットを召喚したとき、そのスピリット1体をただちにデッキの下に戻す（同時召喚は持ち主が1体選ぶ。Q22846） // F44-20：相手がバースト効果以外でコストを支払わずにスピリットを召喚したとき、召喚時効果より先に相手の手札 count 枚を内容を見ないでただちに破棄する（BS44-060 Lv1-2・Q7244。discardHand の random:true 共通処理を通す）
     | { type: "opponentHandLimit"; max: number } // F44-11：相手の手札は max+1 枚以上にならず、すでに max+1 枚以上のとき max 枚になるように相手が破棄する（BS44-030 Lv2-3・Q7192〜Q7196。手札増加は shared/rules/handGate.ts で1か所に止め、超過破棄は ruleProcessing.ts で手札耐性を尊重して行う）
     | { type: "noDrawByEffectSource"; colors: Color[]; sourceTypes: CardType[] } // F45-9（BS45-024）：発生源の色が colors のいずれかを含み、種別が sourceTypes に含まれる効果（バースト・創界神ネクサス含む）で、お互いドローできない（Q7332〜Q7334）
     | { type: "bpMinusSingleToAll" } // F45-22（BS45-RV004）：発生源の持ち主が相手のスピリット/アルティメット1体を対象とした「BP-効果」を発揮するとき、その対象をすべてにする

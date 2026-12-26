@@ -1,0 +1,863 @@
+[
+  {
+    "cardId": "BS45-RV012",
+    "name": "インパクトロア",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【トリガーカウンター】\n手札にあるこのカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが青のカードなら、バトルしている相手のアルティメット1体を破壊する。\nフラッシュ：\nブレイヴのコストを無視して、コスト4以下の相手のスピリット2体を破壊する。\nこの効果で破壊したスピリット1体につき、相手の創界神ネクサスのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS45-RV012-e1",
+        "kind": "magic",
+        "keyword": "triggerCounter",
+        "timing": "triggerCounter",
+        "action": {
+          "type": "if",
+          "cond": {
+            "uTriggerHitCard": {
+              "color": "blue"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ],
+              "inBattle": true
+            }
+          }
+        }
+      },
+      {
+        "id": "BS45-RV012-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "costIgnoringBraves": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent"
+              },
+              "count": 1,
+              "countCounter": "lastDestroyedCount",
+              "to": "void",
+              "share": "spread"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-RV001",
+    "name": "刀の覇王ムサシード・アシュライガー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "覇皇",
+      "界渡",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、このターンの間、このスピリットをBP+10000する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のブレイヴ/ネクサス1つを破壊する。\nLv3『このスピリットのアタック時』\nバトル終了時、相手のライフのコア1個をリザーブに置く。\nさらに、ターンに1回、自分の赤の創界神ネクサスのコア1個をボイドに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS45-RV001-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": ["spirit", "ultimate"],
+        "action": {
+          "type": "summon",
+          "from": "burst",
+          "thenBuffSelf": 10000
+        }
+      },
+      {
+        "id": "BS45-RV001-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeOneOfAnyType",
+          "mode": "destroy",
+          "types": [
+            "brave",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS45-RV001-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeOneOfAnyType",
+          "mode": "destroy",
+          "types": [
+            "brave",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS45-RV001-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "action": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      },
+      {
+        "id": "BS45-RV001-e5",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "atBattleEnd",
+          "withSelf": true,
+          "action": {
+            "type": "pay",
+            "cost": {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "color": "red"
+              },
+              "count": 1,
+              "to": "void",
+              "share": "one"
+            },
+            "then": {
+              "type": "refresh",
+              "target": "self"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-RV003",
+    "name": "リーディング・オリックス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットが相手の効果でフィールドを離れるとき、ボイドからコア2個を自分の白1色の創界神ネクサスに置く。\nLv2･Lv3\n自分のアタックステップ終了後、自分のフィールドに白以外のスピリット/アルティメット/ネクサスがないとき、ドローステップを行う。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS45-RV003-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfOnly": true,
+        "selfMode": "source",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "onlyColor": [
+              "white"
+            ]
+          },
+          "from": "void",
+          "count": 2,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS45-RV003-e2",
+        "kind": "extraStepAfterAttackStep",
+        "levels": [
+          2,
+          3
+        ],
+        "fixedStep": "draw",
+        "condition": {
+          "ownFieldStrictlyOnlyColor": "white"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-10thX01",
+    "name": "究極神皇アルティメット・エグゼ・ティーガ",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god",
+      "god"
+    ],
+    "family": [
+      "神皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 27000
+      }
+    ],
+    "symbol": [
+      "red",
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "10thX",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤の創界神ネクサス1つ以上】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\n【WUトリガー】Lv4･Lv5『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、自分はデッキから1枚ドローする。\n【ダブルヒット】：さらに、Uトリガーが2回ヒットしたら、このアルティメットのシンボル1つにつき、相手のライフのコア1個を相手のリザーブに置く。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤の創界神ネクサス1つ以上",
+    "summonCondition": {
+      "count": {
+        "grandwalkers": {
+          "side": "own",
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS45-10thX01-e1",
+        "kind": "constraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BS45-10thX01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": "uTriggerHits"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "lifeCrush",
+                  "count": 1,
+                  "countCounter": "selfSymbols",
+                  "dest": "reserve"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-CP01",
+    "name": "馬神 トッパ",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔古竜/界渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕自分はデッキから2枚ドローする。\n【神域】\nLv2『自分のアタックステップ』\nカード名に「ジーク」を含む自分のスピリットすべてに赤のシンボル1つを追加する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "古竜",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS45-CP01-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      },
+      {
+        "id": "BS45-CP01-e2",
+        "kind": "symbolAddGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "ジーク"
+        },
+        "color": "red",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-X05",
+    "name": "星天使女神イシスター",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate",
+      "ultimate",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 4,
+        "bp": 22000
+      },
+      {
+        "level": 5,
+        "cores": 7,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\n【界放：2】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n自分の黄の創界神ネクサスのコア2個か、自分のライフのコア1個をこのアルティメットに置ける。\nそうしたとき、相手のスピリット2体を手札に戻し、相手のライフのコア1個を相手のトラッシュに置く。\nLv4･Lv5『自分のアタックステップ』\n自分のライフが減ったとき、このアルティメットは回復する。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS45-X05-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kaihou",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "自分の黄の創界神ネクサスのコア2個をこのアルティメットに置く",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "color": "yellow"
+                  }
+                },
+                "atLeast": 1
+              },
+              "actions": [
+                {
+                  "type": "sequence",
+                  "actions": [
+                    {
+                      "type": "takeGrandwalkerCores",
+                      "pick": {
+                        "side": "own",
+                        "color": "yellow"
+                      },
+                      "count": 2,
+                      "upTo": true,
+                      "to": "self",
+                      "share": "spread"
+                    },
+                    {
+                      "type": "if",
+                      "cond": {
+                        "count": "lastGrandwalkerCores",
+                        "atLeast": 2
+                      },
+                      "then": {
+                        "type": "sequence",
+                        "actions": [
+                          {
+                            "type": "return",
+                            "to": "hand",
+                            "count": 2,
+                            "filter": {
+                              "kinds": [
+                                "spirit"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "lifeCrush",
+                            "count": 1,
+                            "dest": "trash"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "自分のライフのコア1個をこのアルティメットに置く",
+              "cond": {
+                "count": "ownLife",
+                "atLeast": 1
+              },
+              "actions": [
+                {
+                  "type": "sequence",
+                  "actions": [
+                    {
+                      "type": "placeCores",
+                      "from": "life",
+                      "to": "self",
+                      "count": 1
+                    },
+                    {
+                      "type": "if",
+                      "cond": {
+                        "count": "lastPlacedCores",
+                        "atLeast": 1
+                      },
+                      "then": {
+                        "type": "sequence",
+                        "actions": [
+                          {
+                            "type": "return",
+                            "to": "hand",
+                            "count": 2,
+                            "filter": {
+                              "kinds": [
+                                "spirit"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "lifeCrush",
+                            "count": 1,
+                            "dest": "trash"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-X05-e2",
+        "kind": "fieldEvent",
+        "event": "ownLifeLost",
+        "levels": [
+          4,
+          5
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-XX01",
+    "name": "創神獣ユナイト・ホーン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "化神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト3以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【煌臨中】\nLv1･Lv2･Lv3『自分のメインステップ』\n自分の《神託》でトラッシュにカードを置いたとき、そのカードすべてを手札に加えられる。\nこの効果はターンに1回しか使えない。\n【界放：1】\nLv3『このスピリットのアタック時』\nこのスピリットの煌臨元カード1枚を破棄するか、自分の創界神ネクサスのコア1個をこのスピリットに置くことで、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "BS45-XX01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "any",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS45-XX01-e2",
+        "kind": "fieldEvent",
+        "event": "ownOraclePlaced",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "phase": "main",
+        "turn": "own",
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "onlyEventCard": true,
+          "dest": "hand",
+          "count": "all"
+        }
+      },
+      {
+        "id": "BS45-XX01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kaihou",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "このスピリットの煌臨元カード1枚を破棄する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "moveKourinOrigin",
+                    "source": {
+                      "from": "kourinOrigin",
+                      "host": "self",
+                      "pick": {},
+                      "count": {
+                        "kind": "exact",
+                        "count": 1
+                      },
+                      "position": "choose"
+                    },
+                    "dest": {
+                      "to": "trash"
+                    }
+                  },
+                  "then": {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "target": "self",
+                    "content": [
+                      {
+                        "type": "unblockable"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分の創界神ネクサスのコア1個をこのスピリットに置く",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own"
+                    },
+                    "count": 1,
+                    "to": "self",
+                    "share": "spread"
+                  },
+                  "then": {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "target": "self",
+                    "content": [
+                      {
+                        "type": "unblockable"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

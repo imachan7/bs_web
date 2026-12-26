@@ -761,6 +761,7 @@ export function resumeTriggerBatch(
             const hiddenFlags = groups.map((g, i) => {
                 const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
                 if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                if (first?.action.type === "zeroCounterWindow") return true
                 const src = rawCards[i]
                 return src !== null && src !== undefined && !isCardVisibleTo(state, frame.askPid, src.cardId)
             })
@@ -1356,6 +1357,7 @@ function isHiddenOriginChoice(pc: PendingChoice): boolean {
     return (
         pc.burstActivate !== undefined ||
         pc.kagemusha !== undefined ||
+        (pc.zeroCounter !== undefined && pc.zeroCounter.stage !== "order") ||
         pc.magicEntryChoice !== undefined ||
         pc.provocationUse !== undefined ||
         pc.summonTakeover !== undefined ||
@@ -1456,7 +1458,7 @@ function pendingChoiceFor(state: GameState, viewer: Viewer): PendingChoice | nul
 function cardPickOf(state: GameState, viewer: Viewer): { cardPick?: CardPickView } {
     const pc = state.pendingChoice
     if (!pc) return {}
-    const hidden = isHiddenOriginChoice(pc) && pc.kagemusha === undefined
+    const hidden = isHiddenOriginChoice(pc) && pc.kagemusha === undefined && pc.zeroCounter?.stage !== "order"
     const cardPick = cardPickViewFor(state, viewer.kind === "player" ? viewer.pid : null, withChoiceSourceCard(state, pc), (id) => !hidden && isPublicSourceCard(state, id))
     return cardPick ? { cardPick } : {}
 }

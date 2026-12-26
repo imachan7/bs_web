@@ -9,6 +9,8 @@ import { Color, SymbolMark, CardType, ResolvedTargetFilter, TriggerEvent, Player
 
 // 期間つき継続効果（timedEffect）の内容。bp の amountCounter は、全体ルールでは計算のたびに数え直す（ダークパワーの Q&A）。
 // countOnce は「〜した回数」のように再計算すると意味が変わるカウンタ（lastFunsaiSpirits 等）用：解決時に固定する（旧 selfBuff と同じ）
+type BattleResultTrigger = "onBattleWin" | "onBattleDestroy" | "onBattleLose"
+
 export type TimedContent =
     | CantRefreshDef // 寿命 nextRefresh では by:"step"＝次のリフレッシュステップで回復しない
     | { type: "combineLimitBonus"; amount: number } // 合体できるブレイヴの上限数を増やす（combineLimitFor が読む。期間 battle で、バトル後にあふれた分は separateBravesOverLimit が分離する）
@@ -20,7 +22,9 @@ export type TimedContent =
     | { type: "blockableWhileRested" } // この個体のアタックを、相手は疲労状態のスピリット/アルティメットでもブロックできる（BS35-X03【飛翔】・Q5829・Q5830。「回復状態でないとブロックできない」ルールを変更する効果のため耐性を見ない。期間は battle）
     | { type: "opponentMustBlock"; includeUltimate?: true; shinGekitotsu?: true } // このスピリットのアタックに対し、相手は可能ならば必ずブロックする（アタックする側に掛ける。【激突】を与えるのではないので「【激突】を持つ」には数えない）。includeUltimate＝アルティメットにもブロック義務が掛かる。shinGekitotsu＝真・激突由来（BS31-004-1 の指定はこの印のある記録と連刃だけに付く。「相手は可能ならブロックする」だけの効果には付けない）
     | { type: "mustBlock" } // 可能ならばブロックしなければならない（期間は battle。その個体でブロックできるなら、ライフで受ける・ほかの個体でブロックは検証で拒否する。26RSD03-007）
-    | { type: "grantTrigger"; trigger: TriggerEvent; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter?: TargetFilter; optional?: true } // 誘発効果を与える（期間は turn、または自分1体に限り battle。1体は自分のスピリットから選ぶ）。targetFilter＝イベントの相手役（onBlocked ならブロッカー）が合うときだけ発火。optional＝「〜できる」：発火したとき持ち主に発動するかを聞く（2026-11-06 ユーザー確認：任意効果の聞き方に揃える）
+    | { type: "grantTrigger"; trigger: Exclude<TriggerEvent, BattleResultTrigger>; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter?: TargetFilter; optional?: true } // 誘発効果を与える（期間は turn、または自分1体に限り battle。1体は自分のスピリットから選ぶ）。targetFilter＝イベントの相手役（onBlocked ならブロッカー）が合うときだけ発火。optional＝「〜できる」：発火したとき持ち主に発動するかを聞く（2026-11-06 ユーザー確認：任意効果の聞き方に揃える）
+    // BP比較の結果で働く誘発を与えるときは、相手の種類（スピリットだけか、アルティメットも含むか）を必ず書く。省くとアルティメットに勝ったときも働いていた（2026-12-26、メテオストームなど10枚）
+    | { type: "grantTrigger"; trigger: BattleResultTrigger; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter: TargetFilter & { kinds: ("spirit" | "ultimate")[] }; optional?: true }
     | { type: "grantEntry"; cardId: string; effectId: string } // 別カードの誘発エントリ1つを、この個体の効果として持つ（条件・eventTarget・optional ごと。イリテバンが借りた結果連動型。#505）
     | { type: "grantEntry"; entry: Extract<EffectDef, { kind: "fieldEvent" }> } // 実行時に絞り込みを束縛した fieldEvent エントリを、この個体の効果として持つ
     | { type: "uTriggerDestroyBpBonus"; amount: number } // そのアルティメット（BS26-004 はスピリット）自身の効果による「BP◯以下を破壊する」（数値の上限）の上限を足す（destroyBpThresholdBonus の期間つき版。SJ14-27-3。アルティメットの破壊効果はUトリガーのヒット効果だけなので、Uトリガーに絞らず self の数値上限の破壊すべてに乗る）

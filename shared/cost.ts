@@ -1510,7 +1510,13 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             }
             const toCost = effect.toOwnSpiritsCost
             const toFamily = effect.toOwnSpiritsFamily
-            const targets = toCost === undefined && toFamily === undefined ? 1
+            const targets = effect.alsoToOwnName !== undefined
+                ? new Set([
+                      source.instanceId,
+                      ...battlers(board.players[pid]).filter((s) => cardNameIs(s, effect.alsoToOwnName!)).map((s) => s.instanceId),
+                      ...nexusInstances(board.players[pid]).filter((s) => cardNameIs(s, effect.alsoToOwnName!)).map((s) => s.instanceId),
+                  ]).size
+                : toCost === undefined && toFamily === undefined ? 1
                 : board.players[pid].field.spirits.filter((s) =>
                     (toCost === undefined || instMatchesCostFilter(s, { in: [toCost] })) &&
                     (toFamily === undefined || matchesFamilyFilter(board, pid, s, toFamily))).length

@@ -2024,6 +2024,18 @@ for (const card of targets) {
                 )
                 fired++
             }
+            const zeroEntries = effects.filter((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === "zeroCounter")
+            if (zeroEntries.length > 0) {
+                const zb = buildBoard(card)
+                hooks.setup?.(zb.s, card)
+                const target = zb.s.players.p2.field.spirits[0]
+                shoot(
+                    `${card.cardId} magic:zeroCounter`,
+                    () => resolveMagic(zb.s, "p1", card.cardId, "zeroCounter", target?.instanceId),
+                    zb.s,
+                )
+                fired++
+            }
             // バーストとして発動（条件の出来事は起こさず、条件を無視する発動の口を使う）
             if (hasBurst) {
                 const target = s.players.p2.field.spirits[0]

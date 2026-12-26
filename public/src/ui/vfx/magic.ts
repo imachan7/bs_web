@@ -17,7 +17,7 @@ import { sideWord } from "../spectate"
 export function playMagicCastVfx(
     card: CardData | null,
     cardName: string,
-    timing: "main" | "flash" | "triggerCounter" | undefined,
+    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | undefined,
     isMine: boolean,
     mode: VfxMode,
     fromBurst = false,
@@ -28,8 +28,9 @@ export function playMagicCastVfx(
     const color: Color = card?.colors[0] ?? "red"
     const c2: Color = card?.colors[1] ?? color
     const hex = COLOR_HEX[color]
-    const isFlash = timing === "flash" || timing === "triggerCounter"
+    const isFlash = timing === "flash" || timing === "triggerCounter" || timing === "zeroCounter"
     const isTriggerCounter = timing === "triggerCounter"
+    const isZeroCounter = timing === "zeroCounter"
 
     // 幾何学魔法陣リング（minimalでも中央に一瞬展開して視認性を確保）
     const seal = document.createElement("div")
@@ -93,8 +94,10 @@ export function playMagicCastVfx(
 
     const kindBadge = document.createElement("span")
     kindBadge.className = "pc-vfx-magic-kind"
-    kindBadge.textContent = isTriggerCounter
-        ? tr`トリガーカウンター発動`
+    kindBadge.textContent = isZeroCounter
+        ? tr`ゼロカウンター発動`
+        : isTriggerCounter
+            ? tr`トリガーカウンター発動`
         : fromBurst
             ? (isFlash ? tr`バースト後・フラッシュ発揮` : tr`バースト後・メイン発揮`)
             : (isFlash ? tr`フラッシュ発動` : tr`メインマジック発動`)
@@ -136,11 +139,11 @@ export function buildMagicSealCrest(color: Color, isFlash: boolean): HTMLElement
     return box
 }
 
-export function extractMagicSummary(card: CardData | null, timing: "main" | "flash" | undefined): string {
+export function extractMagicSummary(card: CardData | null, timing: "main" | "flash" | "zeroCounter" | undefined): string {
     if (!card?.effect) return ""
     const raw = displayEffectSection(card, () => {
         const text = card.effect
-        const marker = timing === "flash" ? "フラッシュ：" : timing === "main" ? "メイン：" : ""
+        const marker = timing === "flash" ? "フラッシュ：" : timing === "main" ? "メイン：" : timing === "zeroCounter" ? "■" : ""
         const idx = marker ? text.indexOf(marker) : -1
         return idx >= 0 ? text.slice(idx + marker.length) : text
     })
