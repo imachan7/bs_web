@@ -1025,7 +1025,7 @@
                 "hit": [
                   {
                     "type": "timedEffect",
-                    "duration": "turn",
+                    "duration": "battle",
                     "target": "self",
                     "content": [
                       {
