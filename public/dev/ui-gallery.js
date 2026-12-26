@@ -5715,12 +5715,8 @@ const SCENES = [
     }),
     run: async (c) => {
       await waitSel(c.A, '#hand .card[data-card-id="BS46-X01"].usable')
-      if (isMobile(c)) {
-        await clickSel(c.A, '#hand .card[data-card-id="BS46-X01"]')
-        await press(c.A, "煌臨")
-      } else {
-        await clickSel(c.A, '#hand .card[data-card-id="BS46-X01"]')
-      }
+      await clickSel(c.A, '#hand .card[data-card-id="BS46-X01"]')
+      await press(c.A, "煌臨")
       await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
       await clickSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
       await press(c.A, "創界神ネクサスのコア1個をスピリットに置く")
