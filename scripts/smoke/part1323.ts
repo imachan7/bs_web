@@ -2,7 +2,7 @@
 // 符号化は CompressionStream を使うため非同期。ランナーの集計（summary）は同期に走るので、
 // 非同期側の失敗はこのパート内で数えて process.exitCode に反映する（失敗があっても合格扱いにしないため）
 import { deflateRawSync } from "node:zlib"
-import { assert, getCard } from "./helpers"
+import { assert, asyncPart, getCard } from "./helpers"
 import { loadAllCards } from "../../data/loadCards"
 import { DECK_RECIPES } from "../../data/constants"
 import { deckCopyLimit } from "../../shared/deckLimit"
@@ -79,7 +79,7 @@ function makeFortyCardDeck(): DeckLinkEntry {
     return { name: "測定用デッキ", cards }
 }
 
-void (async () => {
+asyncPart((async () => {
     let failures = 0
     const check = (cond: boolean, label: string): void => {
         if (!cond) failures++
@@ -153,4 +153,4 @@ void (async () => {
         return
     }
     console.log("すべてのチェックに合格しました 🎉（part1323）")
-})()
+})())
