@@ -292,7 +292,7 @@ function freeSummonSubjects(state: GameState, entries: { instanceId: string; own
     })
 }
 
-// 無償召喚の割り込み窓（BS41-069・BS44-060・BS44-079・【ゼロカウンター】）を1か所で集める。
+// 無償召喚に割り込む効果（BS41-069・BS44-060・BS44-079・【ゼロカウンター】）を1か所で集める。
 // 見るのは召喚効果の持ち主（Q26941）で、応答するのはその相手。スピリットだけに反応するものと
 // ブレイヴにも反応する【ゼロカウンター】をここで分ける。
 function collectFreeSummonWindowItems(state: GameState, subjects: ZeroCounterSubject[], ctx: FreeSummonContext): { immediate: CollectedTrigger[]; derived: CollectedTrigger[] } {
@@ -368,7 +368,7 @@ function collectFreeSummonWindowItems(state: GameState, subjects: ZeroCounterSub
         }
         return false
     })
-    items.push(zeroCounterWindowItem(state, responderPid, ctx.actorPid, subjects, ctx.groupId))
+    items.push(zeroCounterWindowItem(state, responderPid, ctx.actorPid, subjects))
     return { immediate: items, derived }
 }
 
@@ -634,7 +634,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             }
         }
     }
-    // 相手がバースト効果以外でコストを支払わずにスピリット／ブレイヴを召喚したときの割り込み窓。
+    // 相手がバースト効果以外でコストを支払わずにスピリット／ブレイヴを召喚したときに割り込む効果。
     // 召喚した効果の解決中は割り込まず、効果の出口で派生より先に解決する（Q1156・#2147）。
     let derivedFreeItems: CollectedTrigger[] = []
     if (

@@ -3326,6 +3326,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `zeroCounterEntryOf`（fn）
 - `zeroCounterCandidateUsable`（fn）
 - `zeroCounterCandidates`（fn）
+- `zeroCounterFrameSkipped`（fn）：預けた列から取り出すときの「見送り」（使えるカードが無い）。項目はフレームで運ばれるので、action から判定し直す
 - `zeroCounterWindowItem`（fn）
 - `runZeroCounterWindow`（fn）
 - `resolveZeroCounterChoice`（fn）

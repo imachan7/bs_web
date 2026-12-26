@@ -18,6 +18,7 @@ import {
 } from "./helpers"
 import type { GameAction, GameState, PlayerId } from "./helpers"
 import { zeroCounterCandidates } from "../../server/src/logic/zeroCounter"
+import { discardWaitingEffectsForStepEnd } from "../../server/src/logic/stepEnd"
 
 const Z085 = "BS44-085" // シャーマニックドロー（ゼロ：破壊／メイン：2ドロー＋オープン）
 const Z087 = "BS44-087" // イビルオラクル（ゼロ：破壊／フラッシュ：コア除去）
@@ -210,6 +211,22 @@ console.log("=== 3. ステップ終了型：メインステップを終え、召
     assert(onField(s, "p1", DRAW_SPIRIT), "召喚されたスピリット自体は場に残る")
     assert(s.players.p1.hand.length === 0, "解決待ちだった召喚時ドローは捨てられた")
     assert(s.players.p2.hand.includes(ZRV009) && s.players.p2.reserve === reserveBefore - 2, "2コスト支払って手札に戻った")
+}
+
+console.log("=== 3b. 破壊・手札に戻るのが決まっていたカードは、場に残さず行き先へ移す（誘発は発揮しない） ===")
+{
+    const s = game("zero-step-end-waiting")
+    s.players.p1.reserve = 0
+    s.players.p1.hand = []
+    const dead = putSpirit(s, "p1", DRAW_SPIRIT, 2)
+    const back = putSpirit(s, "p1", COST0, 1)
+    dead.waiting = { kind: "destroy", event: "a" }
+    back.waiting = { kind: "return", event: "b", to: "hand" }
+    discardWaitingEffectsForStepEnd(s)
+    assert(!onField(s, "p1", DRAW_SPIRIT) && s.players.p1.trashCards.includes(DRAW_SPIRIT), "破壊が決まっていたスピリットはトラッシュへ")
+    assert(!onField(s, "p1", COST0) && s.players.p1.hand.includes(COST0), "戻すのが決まっていたスピリットは手札へ")
+    assert(s.players.p1.reserve === 3, `コアはリザーブへ（実際:${s.players.p1.reserve}）`)
+    assert(s.pendingChoice === null && s.derivedItems === undefined, "誘発した効果は残らない")
 }
 
 console.log("=== 4. ステップ終了型：アタックステップでも終える ===")

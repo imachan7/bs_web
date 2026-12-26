@@ -40,10 +40,9 @@
               "cost": {
                 "type": "removeCores",
                 "side": "own",
-                "from": [
-                  "reserve"
-                ],
+                "from": ["field", "reserve"],
                 "to": "trash",
+                "target": "spread",
                 "count": 1
               },
               "then": {
@@ -139,10 +138,9 @@
               "cost": {
                 "type": "removeCores",
                 "side": "own",
-                "from": [
-                  "reserve"
-                ],
+                "from": ["field", "reserve"],
                 "to": "trash",
+                "target": "spread",
                 "count": 1
               },
               "then": {
@@ -227,10 +225,9 @@
               "cost": {
                 "type": "removeCores",
                 "side": "own",
-                "from": [
-                  "reserve"
-                ],
+                "from": ["field", "reserve"],
                 "to": "trash",
+                "target": "spread",
                 "count": 1
               },
               "then": {
@@ -290,10 +287,9 @@
             "cost": {
               "type": "removeCores",
               "side": "own",
-              "from": [
-                "reserve"
-              ],
+              "from": ["field", "reserve"],
               "to": "trash",
+              "target": "spread",
               "count": 2
             },
             "then": {
@@ -349,10 +345,9 @@
             "cost": {
               "type": "removeCores",
               "side": "own",
-              "from": [
-                "reserve"
-              ],
+              "from": ["field", "reserve"],
               "to": "trash",
+              "target": "spread",
               "count": 2
             },
             "then": {
@@ -413,10 +408,9 @@
             "cost": {
               "type": "removeCores",
               "side": "own",
-              "from": [
-                "reserve"
-              ],
+              "from": ["field", "reserve"],
               "to": "trash",
+              "target": "spread",
               "count": 2
             },
             "then": {

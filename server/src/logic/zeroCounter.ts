@@ -58,21 +58,13 @@ export function zeroCounterCandidateUsable(state: GameState, pid: PlayerId, card
     return true
 }
 
-export function zeroCounterCandidates(state: GameState, pid: PlayerId, subjects: ZeroCounterSubject[], excludePresented: string[] = []): string[] {
-    const excluded = new Map<string, number>()
-    for (const id of excludePresented) excluded.set(id, (excluded.get(id) ?? 0) + 1)
-    const seenExcluded = new Map<string, number>()
-    const out: string[] = []
-    for (const cardId of state.players[pid].hand) {
-        const ex = excluded.get(cardId) ?? 0
-        const seen = seenExcluded.get(cardId) ?? 0
-        if (seen < ex) {
-            seenExcluded.set(cardId, seen + 1)
-            continue
-        }
-        if (zeroCounterCandidateUsable(state, pid, cardId, subjects)) out.push(cardId)
-    }
-    return out
+export function zeroCounterCandidates(state: GameState, pid: PlayerId, subjects: ZeroCounterSubject[]): string[] {
+    return state.players[pid].hand.filter((cardId) => zeroCounterCandidateUsable(state, pid, cardId, subjects))
+}
+
+// 預けた列から取り出すときの「見送り」（使えるカードが無い）。項目はフレームで運ばれるので、action から判定し直す
+export function zeroCounterFrameSkipped(state: GameState, action: EffectAction): boolean {
+    return action.type === "zeroCounterWindow" && action.stage === "present" && zeroCounterCandidates(state, action.responderPid, action.subjects).length === 0
 }
 
 export function zeroCounterWindowItem(
@@ -80,15 +72,17 @@ export function zeroCounterWindowItem(
     responderPid: PlayerId,
     actorPid: PlayerId,
     subjects: ZeroCounterSubject[],
-    groupId?: string,
 ): CollectedTrigger {
     const action: PresentAction = { type: "zeroCounterWindow", stage: "present", responderPid, actorPid, subjects }
     return {
-        key: `zeroCounterWindow:${groupId ?? subjects.map((s) => s.instanceId).join(",")}:${responderPid}`,
+        key: `zeroCounterWindow:${responderPid}`,
         label: "相手の無償召喚への割り込み",
         frame: { kind: "action", selfInstanceId: null, actorPid: responderPid, action },
+        // 使えるカードが無ければ列に並べない（並べると、ほかの割り込みと重なったときに順番を聞いてしまう）
+        skip: () => zeroCounterFrameSkipped(state, action),
         run: () => runZeroCounterWindow(state, action),
-        ...(groupId !== undefined ? { mergeKey: `zeroCounterWindow:${groupId}:${responderPid}`, subjectIds: subjects.map((s) => s.instanceId) } : {}),
+        // 1つの効果で何体召喚しても、聞くのは1回（預ける列の側で subjects をまとめる）
+        mergeKey: `zeroCounterWindow:${responderPid}`,
     }
 }
 
@@ -296,5 +290,3 @@ export const zeroCounterWindowHandler: ActionHandler<"zeroCounterWindow"> = (ctx
     if (action.stage === "present") runZeroCounterWindow(ctx.state, action)
     else resolvePresented(ctx.state, action)
 }
-
-export { opponentOf }

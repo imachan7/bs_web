@@ -5,6 +5,7 @@ import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { ActionHandler } from "./actions/types"
 import type { EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
+import { zeroCounterFrameSkipped } from "./zeroCounter"
 import { pushResumeFrames, resolveInOrder, setWaitingEvent } from "./GameState"
 import { runActionFrame } from "./choice"
 import type { DestroyEntry } from "./removal"
@@ -126,6 +127,10 @@ function holdInLane(state: GameState, effectId: string, items: CollectedTrigger[
     for (const f of frames) {
         if (f.mergeKey !== undefined && seen.has(f.mergeKey)) {
             const kept = target.items.find((x) => x.mergeKey === f.mergeKey)
+            if (kept?.frame.kind === "action" && f.frame.kind === "action" && kept.frame.action.type === "zeroCounterWindow" && f.frame.action.type === "zeroCounterWindow") {
+                kept.frame = { ...kept.frame, action: { ...kept.frame.action, subjects: [...kept.frame.action.subjects, ...f.frame.action.subjects] } }
+                continue
+            }
             if (kept?.subjectIds !== undefined && f.subjectIds !== undefined) {
                 const ids = [...new Set([...kept.subjectIds, ...f.subjectIds])]
                 kept.frame = { ...kept.frame, action: widenEventTargets(kept.frame.action, kept.subjectIds, ids) }
@@ -171,6 +176,7 @@ function takeLane(state: GameState, effectId: string, lane: "beforeDerived" | "d
         key: x.key,
         label: x.label,
         frame: x.frame,
+        skip: () => zeroCounterFrameSkipped(state, x.frame.action),
         run: () => {
             runActionFrame(state, x.frame.actorPid ?? state.turnPlayer, x.frame)
             setWaitingEvent(state, undefined)
@@ -247,6 +253,7 @@ function settleAll(state: GameState, effectId: string, recordTo?: string, separa
         const before = takeLane(state, effectId, "beforeDerived")
         if (before.items.length === 0 || state.winner) break
         resolveInOrder(state, before.items, {
+            skip: (i) => i.skip?.() === true,
             resolve: (i) => i.run(),
             frame: (i) => i.frame,
             askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },

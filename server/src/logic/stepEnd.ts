@@ -2,7 +2,7 @@
 // 解決待ちの効果を捨てる場所はここ1か所にまとめ、then（この効果発揮後）を解決してから次のステップへ進む。
 import type { EffectAction, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import type { ActionCtx, ActionHandler } from "./actions/types"
-import { getCard, log, pushResumeFrames } from "./GameState"
+import { log, pushResumeFrames } from "./GameState"
 import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { attackStepUnavailable, battlers } from "../../../shared/rules"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
@@ -10,6 +10,9 @@ import { nextStep } from "../../../shared/rules/stepOrder"
 import { interceptActionTaxNegate } from "./actionTaxNegate"
 import { driveTurnStart, endTurn, toAttackPhase } from "./PhaseManager"
 import { discardPresentedZeroCounters } from "./zeroCounter"
+import { moveReturned } from "./bounce"
+import { flushBraveKeeps } from "./brave"
+import { commitPendingDestruction, commitPendingNexusDestruction } from "./removal"
 
 type EndCurrentStepAction = Extract<EffectAction, { type: "endCurrentStep" }>
 
@@ -39,18 +42,35 @@ export function discardWaitingEffectsForStepEnd(state: GameState): void {
     delete state.derivedItems
     delete state.declaredBursts
     delete state.pendingBurstDestroyQueue
+    delete state.effectDrawStreak
+    commitWaitingCards(state)
     delete state.pendingHandGainedQueue
     delete state.pendingHandReducedQueue
-    delete state.effectDrawStreak
-    // 破壊・消滅・戻す待機は効果そのものではないが、誘発の列を捨てた後は確定先が無い。
-    // 待機印だけ外し、個体は場に残す（ステップ終了で解決待ち効果が発揮されない形に寄せる）。
+    for (const p of presented) discardPresentedZeroCounters(state, p.pid, p.cardIds)
+}
+
+// 破壊・消滅・戻すが決まって待機しているカードは、効果ではないので捨てない。誘発を解決せずに、行き先へ移す
+// （Q1148 が解決しないとするのは「解決待ちになっている効果」。待機の決まりは CONFIRMED_RULES §1）。
+// 合体していたブレイヴを残すかの確認で中断することがある（呼び出し側が続きを積む）
+function commitWaitingCards(state: GameState): void {
+    const returnEvents = new Set<string>()
+    delete state.destroyGroup
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
-        for (const inst of [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]) {
-            if (inst.waiting !== undefined) delete inst.waiting
+        for (const inst of [...battlers(player), ...nexusInstances(player)]) {
+            const w = inst.waiting
+            if (w === undefined) continue
+            if (w.kind === "return") returnEvents.add(w.event)
+            else if (battlers(player).includes(inst)) commitPendingDestruction(state, pid, inst, true)
+            else commitPendingNexusDestruction(state, pid, inst)
         }
+        const bw = player.burstWaiting
+        if (bw !== undefined) returnEvents.add((bw.event ??= "stepEnd"))
     }
-    for (const p of presented) discardPresentedZeroCounters(state, p.pid, p.cardIds)
+    for (const event of returnEvents) moveReturned(state, event)
+    // 移した結果として新しく並んだ効果（トラッシュへ置かれたときなど）も、解決待ちの効果なので捨てる
+    delete state.derivedItems
+    flushBraveKeeps(state)
 }
 
 const SEGMENT_FOR_NEXT: Partial<Record<Phase, number>> = {
@@ -110,6 +130,13 @@ export const endCurrentStepHandler: ActionHandler<"endCurrentStep"> = (ctx: Acti
     }
     log(state, `${sourceName}：ただちにこのステップを終了させる。`)
     discardWaitingEffectsForStepEnd(state)
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [
+            { kind: "action", selfInstanceId: null, actorPid: owner, action: action.then, ...(ctx.srcColors ? { sourceColors: ctx.srcColors } : {}), ...(ctx.srcType ? { sourceType: ctx.srcType } : {}), ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) },
+            { kind: "action", selfInstanceId: null, actorPid: owner, action: { type: "endCurrentStepTransition", phase } },
+        ])
+        return
+    }
     ctx.resolve(action.then)
     if (state.winner) return
     if (state.pendingChoice) {
@@ -129,5 +156,3 @@ export const endCurrentStepHandler: ActionHandler<"endCurrentStep"> = (ctx: Acti
 export const endCurrentStepTransitionHandler: ActionHandler<"endCurrentStepTransition"> = (ctx, action) => {
     transitionAfterStepEnd(ctx.state, action.phase)
 }
-
-export { getCard }
