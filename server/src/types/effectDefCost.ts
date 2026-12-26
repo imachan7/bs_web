@@ -358,7 +358,8 @@ export type EffectDefCost =
           levels: null
           // setCost＝総コストを setTo にする（そこから軽減できる）。oncePerTurnName＝同じカード名でターンに1回（この注記で setTo になった状態で召喚したら1回。2026-10-10 ユーザー確認）
           mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "setCost" | "millDeckUpTo"
-          from?: "tegamoto" // 指定時はその領域から召喚するときだけ有効（BS37-023：自分の手元にあるこのカードを召喚するとき）
+          from?: "hand" | "tegamoto" // 指定時はその領域から召喚するときだけ有効（BS37-023：手元／BS47-060：手札）
+          effectSummonOnly?: true // 効果で召喚するときだけ有効（BS47-060「手札にあるこのカードを効果で召喚するとき、コスト2にする」。通常召喚・対象選択のコスト判定には効かない Q7620）
           viaSoryo?: true // 【操霊】で召喚する時だけ有効
           condition?:
               | { ownAttacksAtLeast: number }

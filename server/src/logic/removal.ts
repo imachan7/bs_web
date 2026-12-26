@@ -1401,7 +1401,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
                 .filter((b) => !player.field.spirits.some((s) => s.instanceId === b.instanceId))
                 .reduce((sum, b) => sum + b.cost, 0)
             costs.push(m.hostCost + braveCost)
-            memberInfos.push({ colors: m.colors, cost: m.hostCost + braveCost, families: m.families, name: m.name, ...(m.namesAs !== undefined ? { namesAs: m.namesAs } : {}) })
+            memberInfos.push({ type: getCard(m.cardId).type, colors: m.colors, cost: m.hostCost + braveCost, families: m.families, name: m.name, ...(m.namesAs !== undefined ? { namesAs: m.namesAs } : {}) })
             destroyedBp = Math.max(destroyedBp, m.destroyedBp)
             byOpponentEffect ||= m.byOpponentEffect
             vanishedByOpponentEffect ||= m.vanishedByOpponent === true

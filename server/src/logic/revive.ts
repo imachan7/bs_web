@@ -46,6 +46,7 @@ import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand
 import { leftByOpponent } from "./leaveCause"
 import { unpayableLine } from "./actions/pay"
 import { canDiscardBurstOf, discardBurstOf, ownHandDiscardModFor } from "./actions/drawDiscard"
+import { tryBurstReturnOnSelfDiscard } from "./keywords/burst"
 import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
 import { moveSoulCore, normalReserveOf, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
@@ -1106,10 +1107,12 @@ function tryReviveOnDestroy(
         // バーストがセットされていなければ支払い不可＝不発
         if (effect.cost?.discardOwnBurst) {
             if (player.burst === null) return false
-            player.trashCards.push(player.burst)
+            const discardedBurst = player.burst
+            player.trashCards.push(discardedBurst)
             player.burst = null
             player.burstSet = false
             log(state, `${player.name}は${getCard(inst.cardId).name}のコストとして自分のバーストを破棄した。`)
+            tryBurstReturnOnSelfDiscard(state, ownerPid, discardedBurst)
             return true
         }
         // BSC30-012サトリモンキLv3：「相手のバースト1つを破棄できる。そうしたとき〜残る」。
@@ -1567,12 +1570,15 @@ function tryReviveOnDestroy(
             soulCoreLeavesField(player, inst)
             player.reserve += inst.cores
             detachBravesOnLeave(state, ownerPid, inst)
-            if (player.burst !== null) {
-                player.trashCards.push(player.burst)
+            const replacedBurst = player.burst
+            if (replacedBurst !== null) {
+                player.trashCards.push(replacedBurst)
             }
             player.burst = inst.cardId
             player.burstSet = true
             delete player.burstRevealedCardId
+            // 押し出された旧バーストも「自分でバーストをセットするときに破棄」（Q25570）なので手札に戻せる確認を出す
+            if (replacedBurst !== null) tryBurstReturnOnSelfDiscard(state, ownerPid, replacedBurst)
         } else if ("toHand" in revived || "handOrDeckTop" in revived) {
             // 手札を増やせないときは手札に戻る効果自体が発揮しないので、振り替えもしない（Q5341）。
             // 振り替えの判定は場を離れる前に行い、行き先選択へは印で運ぶ
