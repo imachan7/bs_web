@@ -352,6 +352,7 @@ function summonedByEffect(inst: CardInstance): boolean {
 export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean, exhaust?: SummonExhaustAnswer, oppFreeSummonChecked?: boolean, takeover?: SummonEffectRef, oracleHandled?: boolean): void {
     if (state.winner) return
     if (summonedByEffect(inst) && inst.summonedByEffectActor === undefined) inst.summonedByEffectActor = state.currentEffectSource?.pid ?? pid
+    if (summonedByEffect(inst) && inst.summonedByEffectSourceId === undefined && state.currentEffectSource?.instanceId !== undefined) inst.summonedByEffectSourceId = state.currentEffectSource.instanceId
     if (state.summonBatch) {
         state.summonBatch.push({ instanceId: inst.instanceId, ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) })
         return
@@ -652,6 +653,8 @@ export function collectSummonTriggerItems(
             // 器AG：summonedSpiritAsTarget指定時に、召喚されたスピリット自身をactionTargetIdとして渡す
             // （selfMode:"source"と組み合わせ、self=発生源自身・target=召喚されたスピリットを両立させる。BS13-053モクバオー）
             sourceInstanceId: inst.instanceId,
+            // ownSpiritSummoned の bySelfEffectOnly 用：この召喚を起こした効果の発生源（BS45-008-3）
+            ...(inst.summonedByEffectSourceId !== undefined ? { effectSourceInstanceId: inst.summonedByEffectSourceId } : {}),
         }
         // anySpiritSummoned は両陣営から見える版。subjectSide で主体の陣営を絞る（BS18-064）
         const events = [

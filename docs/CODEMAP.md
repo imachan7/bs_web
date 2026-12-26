@@ -947,6 +947,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonAttempt`（型）
 - `countSummonsThisTurn`（fn）：このターンに召喚したカードの記録のうち、条件に合うものの数（#1812）。
 - `placeDenial`（fn）：ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
+- `globalConstraintsOf`（fn）
 - `summonConditionIgnoreExhaustSources`（fn）：発生源を疲労させることで召喚条件を無視できる発生源（SD36-005）。条件を満たしている・条件が無いときは空
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 - `printedSummonConditionMet`（fn）：召喚条件を無視する効果を見ない、印刷された条件だけの判定（【召喚/煌臨条件】の《煌臨》側も使う）
@@ -1081,6 +1082,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isCombinedWithSymbollessBrave`（fn）：ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant …
 - `matchesTarget`（fn）
 - `resolveSelfRelative`（fn）：self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。
+- `instPrimaryName`（fn）：場の個体の基本カード名（nameAsGrant の replace:true による置換が掛かっていればそちらを返す。F45-7・BS45-014 Lv2）
 - `cardNameContains`（fn）：カード名に指定文字列を含むか。「カード名に『◯◯』と入っているスピリット」の共通判定。
 - `cardNameIs`（fn）：カード名の完全一致（部分一致しない）。「〜として扱う」名も一致とみなす
 - `trashCardNameMatches`（fn）：トラッシュ（インスタンスを持たない、cardIdだけのゾーン）のカード名照合。cardNameContainsのトラッシュ版。
@@ -1420,6 +1422,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveBattleResolveActions`（fn）：atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
 - `clearBattle`（fn）：バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
 - `drawDenial`（fn）：ドローそのものを止める制約の理由（止まらなければ null）。draw の入口と「ドローすることで」のコストの判定が同じものを通す
+- `drawActionDenied`（fn）：引く側が全員「ドローできない」か。ドローだけの召喚時効果がこれで止まるときは、発揮したことにならない（Q7334。BS45-024）
 - `draw`（fn）：デッキからドローする。引けない場合は相手の勝利（デッキアウト）
 - `rawLevel`（fn）：コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。
 - `coresForLevel`（fn）：召喚／配置でそのレベルにするために置くコア数。存在しないレベルを指定された場合は null を返す
@@ -2173,6 +2176,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicUsedHandItems`（fn）：自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582）。
 - `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、〜召喚できる」。
 - `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札の「コストを支払わずに召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
+- `opponentKourinEffectResolvedHandItems`（fn）：相手の『このスピリットの煌臨時』効果が発揮したとき（finishSummonEffect の S3 通知と同じ時点。BS45-040-1・Q7356）。
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
 - `resumeHandFreeSummonAfterReturn`（fn）：アタッカーを手札に戻し終わったあとの続き（attackEndedZoneFreeSummonInternal の afterReturn）。
 - `declineHandFreeSummon`（fn）
@@ -2899,7 +2903,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyReviveCostPick`（fn）：「フィールドに残る」のコストの選択（reviveCostPick）に答えたときの後処理。
 - `declineReviveConfirm`（fn）：保留していた復活の確認で「復活させない」が選ばれたときの後処理。見送っていた破壊をここで行う
 - `stayOnFieldRevived`（fn）：「残る」の後始末。reviveOnDestroy の revived:{rested} と action "remainOnFieldSelf"（破壊時効果の中で
-- `finishReviveAfterSummon`（fn）：reviveOnDestroy.cost.summonBraveFromHand でブレイヴの召喚が完了した直後に、
+- `finishReviveAfterSummon`（fn）：reviveOnDestroy.cost.summonBraveFromHand / summonSpiritFromHand で召喚が完了した直後に、
 - `canPayOpponentMillCount`（fn）：pickMany の発生源が、この個体を戻す候補にできるか（revivePickMany.ts が使う。判定は破壊時の走査と同じ）
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）
@@ -2917,6 +2921,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canPayHandDiscardMany`（fn）：cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い
 - `applyHandDiscardMany`（fn）：cost.handDiscardMany の実行。対話で選択が要るときは remaining と nextPicked を返し、呼び出し元が suspend する
 - `runReviveThen`（fn）：reviveOnDestroy の then 解決。thenOnlyIfSourceOnField は発生源が場に残っているときだけ（BSC31-045 / Q12200）、
+- `summonSpiritFromHandCandidates`（fn）：F45-17（BS45-X04）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
+- `startReviveSummonSpiritFromHand`（fn）：F45-17（BS45-X04）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInternal で残す
 
 ## server/src/logic/reviveDrawCost.ts
 

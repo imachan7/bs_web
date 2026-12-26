@@ -491,6 +491,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelCostBonusByLevelContinuous
             delete inst.levelCostMinByLevelContinuous
             delete inst.namesAsContinuous
+            delete inst.nameReplacedContinuous
             delete inst.colorsAsContinuous
             delete inst.colorOnlyAsContinuous
             delete inst.colorOverrideContinuous
@@ -1022,10 +1023,14 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     const combinedBrave = player.field.combinedBraves.find((b) => b.instanceId === source.instanceId)
                     if (effect.whileCombined && combinedBrave) {
                         for (const host of hostsForWhileCombined(player, source, effect.whileCombined)) {
-                            if (!host.namesAsContinuous) host.namesAsContinuous = []
                             noteCoverage(effect, "nameAsGrant")
-                            if (!host.namesAsContinuous.includes(effect.nameIncludes)) {
-                                host.namesAsContinuous.push(effect.nameIncludes)
+                            if (effect.replace === true) {
+                                host.nameReplacedContinuous = effect.nameIncludes
+                            } else {
+                                if (!host.namesAsContinuous) host.namesAsContinuous = []
+                                if (!host.namesAsContinuous.includes(effect.nameIncludes)) {
+                                    host.namesAsContinuous.push(effect.nameIncludes)
+                                }
                             }
                         }
                         continue
@@ -1039,10 +1044,14 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         // 系統の絞り込み（BS29-068 翡翠の老木 Lv2「系統：殻人」。付与も考慮する matchesFamilyFilter）
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
-                        if (!spirit.namesAsContinuous) spirit.namesAsContinuous = []
                         noteCoverage(effect, "nameAsGrant")
-                        if (!spirit.namesAsContinuous.includes(effect.nameIncludes)) {
-                            spirit.namesAsContinuous.push(effect.nameIncludes)
+                        if (effect.replace === true) {
+                            spirit.nameReplacedContinuous = effect.nameIncludes
+                        } else {
+                            if (!spirit.namesAsContinuous) spirit.namesAsContinuous = []
+                            if (!spirit.namesAsContinuous.includes(effect.nameIncludes)) {
+                                spirit.namesAsContinuous.push(effect.nameIncludes)
+                            }
                         }
                     }
                     continue

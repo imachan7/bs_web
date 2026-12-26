@@ -333,3 +333,31 @@ export type EffectDefSelfSummon =
           reviveDestroyedIfName?: never
           reviveAllDestroyedOwn?: never
       }
+    | {
+          // F45-14：「手札にあるこのカードは、相手の『このスピリットの煌臨時』効果が発揮したとき、
+          // 相手のスピリット1体を手札に戻すことで、Nコスト支払って召喚できる」（BS45-040-1・Q7356）。
+          // 提示時点は S3（finishSummonEffect → opponentSummonEffectResolved の fromKourin:true）と同じ。
+          // 召喚前コストは省略すると意味が変わるので必須
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentKourinEffectResolved"
+          pay: EffectPay
+          cost: { kind: "returnOpponentSpiritToHand" }
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          uniqueByName?: never
+      }

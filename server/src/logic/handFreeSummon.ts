@@ -1,5 +1,6 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
 import { cardNameIs, handCardBanned, hostsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
@@ -23,6 +24,7 @@ import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
 import { doKourinByMode } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
+import { targetableSpirits } from "./targeting"
 
 function effectPayPhrase(pay: EffectPay): string {
     if (pay === "free") return "コストを支払わずに"
@@ -386,6 +388,36 @@ export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: Lif
     return items
 }
 
+function bounceableOppSpiritsForHandCard(state: GameState, pid: PlayerId, cardId: string): CardInstance[] {
+    const oppPid = opponentOf(pid)
+    const card = getCard(cardId)
+    const src = { pid, type: card.type, colors: card.colors, cardId }
+    return targetableSpirits(state, oppPid).filter((sp) => sharedBounceDenial(state, oppPid, sp, "hand", true, src) === null)
+}
+
+// 相手の『このスピリットの煌臨時』効果が発揮したとき（finishSummonEffect の S3 通知と同じ時点。BS45-040-1・Q7356）。
+// 相手のスピリット1体を手札に戻すことで pay の方法で召喚できる手札のカードすべてを列に並べる
+export function opponentKourinEffectResolvedHandItems(state: GameState, pid: PlayerId): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    const player = state.players[pid]
+    for (const cardId of player.hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentKourinEffectResolved")
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentKourinEffectResolved") continue
+        if (effect.cost.kind === "returnOpponentSpiritToHand" && bounceableOppSpiritsForHandCard(state, pid, cardId).length === 0) continue
+        if (!canPayHandSummon(state, pid, getCard(cardId), "hand", effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        items.push({
+            key: `handFreeSummonOnOppKourinResolved:${pid}:${cardId}`,
+            label: effectPayLabel(cardId, "hand", effect.pay),
+            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay, returnOpponentSpiritAsCost: true },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
+    }
+    return items
+}
+
 type ZoneCandidate = Omit<HandFreeSummonInfo, "remainingZoneCandidates">
 
 // 候補1枚の召喚結果。failedAfterReturn＝アタッカーを手札に戻すコストは払ったが召喚できなかった
@@ -489,6 +521,66 @@ function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyRe
         }
         info = { ...info, returnCostPaid: true }
     }
+    // 相手のスピリット1体を手札に戻すことで召喚する（BS45-040-1・Q7356）：戻せなければ召喚しない
+    if (info.returnOpponentSpiritAsCost === true && info.returnCostPaid !== true) {
+        const oppPid = opponentOf(info.pid)
+        const cands = bounceableOppSpiritsForHandCard(state, info.pid, info.cardId)
+        if (cands.length === 0) {
+            declineHandFreeSummon(state, info)
+            return "failed"
+        }
+        const chosen =
+            info.returnOpponentSpiritId !== undefined
+                ? cands.find((sp) => sp.instanceId === info.returnOpponentSpiritId)
+                : cands.length === 1 || !state.interactiveTargets
+                  ? cands[0]
+                  : undefined
+        if (chosen === undefined) {
+            if (info.returnOpponentSpiritId !== undefined) {
+                declineHandFreeSummon(state, info)
+                return "failed"
+            }
+            suspend(state, {
+                pid: info.pid,
+                kind: "target",
+                prompt: `${getCard(info.cardId).name}：手札に戻す相手のスピリットを1体選んでください`,
+                candidates: cands.map((sp) => sp.instanceId),
+                optional: false,
+                sourceCardId: info.cardId,
+                action: { type: "attackEndedZoneFreeSummonInternal", stage: "afterReturn", info },
+                selfInstanceId: null,
+            })
+            return "summoned"
+        }
+        const card = getCard(info.cardId)
+        const prevSrc = state.currentEffectSource
+        state.currentEffectSource = { pid: info.pid, type: card.type, colors: card.colors, cardId: info.cardId }
+        let ok = false
+        try {
+            ok = returnSpiritToHand(state, oppPid, chosen, card.name)
+        } finally {
+            if (prevSrc === undefined) delete state.currentEffectSource
+            else state.currentEffectSource = prevSrc
+        }
+        if (!ok) {
+            declineHandFreeSummon(state, info)
+            return "failed"
+        }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: info.pid,
+                action: { type: "attackEndedZoneFreeSummonInternal", stage: "afterReturn", info: { ...info, returnOpponentSpiritId: chosen.instanceId, returnCostPaid: true } },
+            }])
+            return "summoned"
+        }
+        if (state.players[oppPid].field.spirits.some((sp) => sp.instanceId === chosen.instanceId)) {
+            declineHandFreeSummon(state, info)
+            return "failed"
+        }
+        info = { ...info, returnOpponentSpiritId: chosen.instanceId, returnCostPaid: true }
+    }
     if (info.returnAttackerAsCost && info.returnCostPaid !== true && info.attackerInstanceId !== undefined) {
         const attacker = findBattler(state.players[info.pid], info.attackerInstanceId)
         if (!attacker) {
@@ -529,6 +621,10 @@ export function resumeHandFreeSummonAfterReturn(state: GameState, info: HandFree
         return
     }
     if (info.destroyBraveInstanceId !== undefined && findAliveBraveOnField(state, opponentOf(info.pid), info.destroyBraveInstanceId) !== null) {
+        declineHandFreeSummon(state, info)
+        return
+    }
+    if (info.returnOpponentSpiritAsCost === true && info.returnOpponentSpiritId !== undefined && state.players[opponentOf(info.pid)].field.spirits.some((sp) => sp.instanceId === info.returnOpponentSpiritId)) {
         declineHandFreeSummon(state, info)
         return
     }
@@ -625,9 +721,16 @@ export function declineHandFreeSummon(state: GameState, info: HandFreeSummonInfo
 export function resolveAttackEndedZoneFreeSummonInternal(
     state: GameState,
     action: Extract<EffectAction, { type: "attackEndedZoneFreeSummonInternal" }>,
+    targetInstanceId?: string,
 ): void {
     if (action.stage === "afterReturn") {
-        if (action.info) resumeHandFreeSummonAfterReturn(state, action.info)
+        if (action.info) {
+            if (action.info.returnOpponentSpiritAsCost === true && action.info.returnCostPaid !== true && targetInstanceId !== undefined) {
+                applyZoneCandidate(state, { ...action.info, returnOpponentSpiritId: targetInstanceId })
+                return
+            }
+            resumeHandFreeSummonAfterReturn(state, action.info)
+        }
         return
     }
     const candidates = action.candidates ?? []
@@ -1436,6 +1539,7 @@ export function resolveHandFreeSummon(
     zone: "hand" | "trash" | "tegamoto" = "hand",
     destroyBraveInstanceId?: string,
     trashCardId?: string, // 手札（cardId）のかわりに、トラッシュのこのカードを召喚することも選べる
+    returnOpponentSpiritAsCost?: true,
 ): void {
     if (state.pendingChoice || state.winner) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
@@ -1445,6 +1549,8 @@ export function resolveHandFreeSummon(
     if (index === -1) return
     // 相手のブレイヴを破壊して召喚する形（BS42-069-1・Q6769）：対象のブレイヴが既に場に無い／破壊待機中なら不発
     if (destroyBraveInstanceId !== undefined && findAliveBraveOnField(state, opponentOf(pid), destroyBraveInstanceId) === null) return
+    // 相手のスピリット1体を手札に戻して召喚する形（BS45-040-1・Q7356）：戻せる相手スピリットがいなければ不発
+    if (returnOpponentSpiritAsCost === true && bounceableOppSpiritsForHandCard(state, pid, cardId).length === 0) return
     const card = getCard(cardId)
     const combineHosts = card.type === "brave" ? braveCombineCandidates(state, pid, cardId) : []
     const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, pid, card)
@@ -1473,19 +1579,40 @@ export function resolveHandFreeSummon(
             prompt:
                 destroyBraveInstanceId !== undefined
                     ? `${card.name}：相手のブレイヴを破壊して${zoneLabel}から${payPhrase}召喚しますか？`
-                    : `${card.name}：${zoneLabel}から${payPhrase}召喚しますか？`,
+                    : returnOpponentSpiritAsCost === true
+                      ? `${card.name}：相手のスピリット1体を手札に戻して${zoneLabel}から${payPhrase}召喚しますか？`
+                      : `${card.name}：${zoneLabel}から${payPhrase}召喚しますか？`,
             candidates: [],
             options: ["召喚する"],
             optional: true,
             confirm: true,
-            handFreeSummon: { pid, cardId, zone, pay, ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}), ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}) },
+            sourceCardId: cardId,
+            handFreeSummon: {
+                pid,
+                cardId,
+                zone,
+                pay,
+                ...(then !== undefined ? { then } : {}),
+                ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}),
+                ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}),
+                ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
+            },
             action: { type: "noop" },
             selfInstanceId: null,
         })
         return
     }
-    if (destroyBraveInstanceId !== undefined) {
-        applyZoneCandidate(state, { pid, cardId, zone, pay, ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}), destroyBraveInstanceId })
+    if (destroyBraveInstanceId !== undefined || returnOpponentSpiritAsCost === true) {
+        applyZoneCandidate(state, {
+            pid,
+            cardId,
+            zone,
+            pay,
+            ...(then !== undefined ? { then } : {}),
+            ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}),
+            ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}),
+            ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
+        })
         return
     }
     const isPaid = isEffectPayPaid(pay)

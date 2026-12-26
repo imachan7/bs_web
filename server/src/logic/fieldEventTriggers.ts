@@ -6,7 +6,7 @@ import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
-import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
@@ -302,6 +302,8 @@ export function fireFieldEventTriggers(
         // 同上：その効果を発揮したスピリットのインスタンスID（byOpponentSpiritEffectOnly 指定時の対象決定に使う。BS10-012/BS10-014）。
         // event: "ownSpiritSummoned" 限定：**召喚されたスピリット自身**のインスタンスID（summonedSpiritAsTarget が読む。BS13-053モクバオー）
         sourceInstanceId?: string
+        // event: "ownSpiritSummoned" 限定：この召喚を起こした効果の発生源の個体ID（bySelfEffectOnly が読む。BS45-008-3）
+        effectSourceInstanceId?: string
         families?: string[]
         magicCost?: number
         magicTiming?: "main" | "flash"
@@ -613,7 +615,7 @@ export function fireFieldEventTriggers(
             // 発生源が合体中のブレイヴならホストの効果も「このスピリットの効果」であり、
             // その逆（発生源がホストでブレイヴの効果）も同じ（BS21_PLAN §2 の8）
             if (effect.bySelfEffectOnly) {
-                const causeId = eventInfo?.sourceInstanceId
+                const causeId = event === "ownSpiritSummoned" ? eventInfo?.effectSourceInstanceId : eventInfo?.sourceInstanceId
                 if (causeId === undefined) continue
                 const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
                 const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
@@ -1070,8 +1072,15 @@ export function fireFieldEventTriggers(
     type PoolItem =
         | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string }
         | { extra: FieldEventExtraItem }
-    // 手札の「自分のライフが減ったとき召喚できる」は、ownLifeLost の列に同じ項目として並ぶ（2026-12-23 ユーザー確認）
-    const extras = event === "ownLifeLost" ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause)] : (extraItems ?? [])
+    // 手札の「自分のライフが減ったとき召喚できる」は、ownLifeLost の列に同じ項目として並ぶ（2026-12-23 ユーザー確認）。
+    // 手札の「相手の『このスピリットの煌臨時』効果が発揮したとき召喚できる」（BS45-040-1・Q7356）は、
+    // S3（opponentSummonEffectResolved の fromKourin:true）と同じ時点の列に並ぶ
+    const extras =
+        event === "ownLifeLost"
+            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause)]
+            : event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true && eventInfo?.summonSourceType === "spirit"
+              ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
+              : (extraItems ?? [])
     // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
     // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が

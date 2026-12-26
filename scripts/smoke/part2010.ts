@@ -98,14 +98,14 @@ console.log("=== 1. BS44-045 巨砲母艦マザー・パイア（e1 バースト
     const s = game("bs44-045-e1-ok")
     placeBurst(s, "p1", MOTHER)
     s.players.p1.trashCards.push(KIJUU)
-    resolveAction(s, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 }, "テスト破棄")
+    resolveAction(s, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 }, undefined)
     assert(s.players.p1.burst === MOTHER, "045-e1 働く：トラッシュに機獣があれば破棄されない")
 
     // e1 働かない：トラッシュに機獣がなければ破棄される
     const s2 = game("bs44-045-e1-ng")
     placeBurst(s2, "p1", MOTHER)
     s2.players.p1.trashCards.push(VANILLA)
-    resolveAction(s2, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 }, "テスト破棄")
+    resolveAction(s2, "p2", null, { type: "discard", from: "burst", side: "opponent", count: 1 }, undefined)
     assert(s2.players.p1.burst === null, "045-e1 働かない：機獣が無ければ破棄される")
 
     // e2 働く：ライフ減少後に無償召喚→手札のバーストをセットできる
@@ -172,7 +172,7 @@ console.log("=== 3. BS44-052 水の天使エフエル（e1 無償召喚不可 / 
     const s = game("bs44-052-e1")
     put(s, "p1", EFUEL, 1)
     s.players.p2.hand = [VANILLA]
-    resolveAction(s, "p2", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: "free" }, "テスト無償召喚")
+    resolveAction(s, "p2", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: "free" }, undefined)
     assert(s.players.p2.field.spirits.length === 0, "052-e1 働く：バースト以外の無償召喚は不可")
 
     // e2 働く：相手の効果で破壊されたとき、ボイドからライフに1個置いて疲労状態で残る
@@ -277,7 +277,7 @@ console.log("=== 6. BS44-083 サファイアの海上ピラミッド（e1 トラ
     refreshLevelAsOverrides(s)
     s.players.p2.trashCards = [VANILLA]
     s.players.p2.hand = []
-    resolveAction(s, "p2", null, { type: "moveCards", from: "trash", dest: "hand", count: 1 }, "テスト回収")
+    resolveAction(s, "p2", null, { type: "moveCards", from: "trash", dest: "hand", count: 1 }, undefined)
     assert(s.players.p2.hand.length === 0, "083-e1 働く：トラッシュから回収できない")
 
     // e2 働く：Lv2×2枚重複（Q22850）で青カード2枚をデッキ下に戻し、通常1+2=3枚ドロー
@@ -505,7 +505,7 @@ console.log("=== 10. BS44-060 砂海の処刑人ハイエナム（e1 バース�
         "p2",
         null,
         { type: "summon", from: "hand", nameIncludes: getCard(VANILLA).name },
-        "テスト無償召喚",
+        undefined,
     )
     // 手札3枚 → 1枚召喚で2枚 → ハイエナムで1枚破棄されて残り1枚
     assert(s1.players.p2.hand.length === 1, `060-e1 働く：無償召喚で即座に手札1枚破棄（hand=${s1.players.p2.hand.length}）`)
@@ -522,7 +522,7 @@ console.log("=== 10. BS44-060 砂海の処刑人ハイエナム（e1 バース�
         "p2",
         null,
         { type: "summon", from: "hand", nameIncludes: getCard(VANILLA).name },
-        "テスト無償召喚",
+        undefined,
     )
     assert(s2.players.p2.hand.length === 1, `060-e1 働かない（手札耐性）：共通破棄処理経由のため手札耐性で防がれる（hand=${s2.players.p2.hand.length}）`)
     assert(s2.players.p2.trashCards.length === 0, "060-e1 働かない（手札耐性）：トラッシュは0枚")
@@ -640,7 +640,7 @@ console.log("=== 11. BS44-048 百碗巨神機ブリアレオース（e1 ライ�
     put(s5, "p2", VANILLA, 1)
     put(s5, "p2", VANILLA, 1)
     put(s5, "p2", VANILLA, 1)
-    resolveAction(s5, "p1", null, { type: "summon", from: "hand", nameIncludes: getCard(BRIAREOS).name }, "テスト無償召喚")
+    resolveAction(s5, "p1", null, { type: "summon", from: "hand", nameIncludes: getCard(BRIAREOS).name }, undefined)
     assert(s5.players.p2.field.spirits.length === 3, `048-e2 働かない：無償召喚ではバウンス発揮しない（残り=${s5.players.p2.field.spirits.length}）`)
 }
 

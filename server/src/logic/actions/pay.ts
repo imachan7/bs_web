@@ -709,7 +709,16 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const card = getCard(cardId)
         if (card.type === "nexus") return true
         if (card.type !== "spirit" && card.type !== "brave") return false
-        return !burstTenshoUnpayable(state, owner, card) && canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+        return (
+            summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", viaBurstAction: true, mayCombine: true }) === null &&
+            !burstTenshoUnpayable(state, owner, card) &&
+            canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+        )
+    },
+    resetSelfBurst: (state, owner, _self, action) => {
+        if (action.type !== "resetSelfBurst") return false
+        const cost = typeof action.pay === "object" && "fixed" in action.pay ? action.pay.fixed : 0
+        return cost === 0 || costPayPlan(state, owner, cost) !== null
     },
     moveCards: (state, owner, self, action, srcColors, srcType) => action.type === "moveCards" && moveCardsPayable(state, owner, self, action, srcType, srcColors),
     moveCoresFromSpirit: (state, owner, self, action, srcColors, srcType) => action.type === "moveCoresFromSpirit" && moveCoresFromSpiritPayable(state, owner, self, action, srcColors, srcType),
@@ -838,6 +847,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
     setBurstFromHand: "手札にセットできるバーストがない",
+    resetSelfBurst: "コストを支払えない",
     peekOpponentHand: "相手の手札がない",
     peekOpponentBurst: "相手がバーストをセットしていない",
     timedEffect: "指定できるスピリットがいない",
