@@ -183,6 +183,7 @@ function hasCounter(action: EffectAction): boolean {
 // フックで渡す場合だけ true（クライアント・起動 pay の validate では false）
 export function payActionSupportedForShared(action: EffectAction, hasCounted = false): boolean {
     if (!ACTIVATED_PAY_TYPE_SET.has(action.type)) return false
+    if (needsPaidSpirit(action)) return false // 払ったスピリットの値を見る形は、サーバーだけが判定する（X13-17）
     if (!hasCounted && hasCounter(action)) return false
     const filter = (action as { filter?: TargetFilter }).filter
     if (filterHasRecordAxis(filter)) return false
