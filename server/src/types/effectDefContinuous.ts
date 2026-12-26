@@ -1,7 +1,6 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrandwalkerPick, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
-import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { DateRange } from "../../../shared/rules/dateRange"
