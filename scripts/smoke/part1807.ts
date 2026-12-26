@@ -164,7 +164,7 @@ console.log("=== 2. 別カード：連鎖の1段目でシンボルが増えて�
                 then: { type: "draw", count: 1 },
             },
         ],
-    }, "テスト連鎖")
+    }, undefined)
     assert(magoo.cores === 3, `2c: 1段目のコア置きでマ・グーがLv2になる（cores=${magoo.cores}）`)
     assert(countSymbols(s.players.p1, ["red"]) === 2, "2c: 解決後は赤シンボル2になっている")
     assert(s.players.p1.hand.length === handBefore, "2c: 連鎖1段目で別個体のLvが上がってシンボルが増えても2段目は発揮しない")
@@ -276,7 +276,7 @@ console.log("=== 5. BS38-022 の究極シンボル（" + '"ultimate"' + " もス
                 then: { type: "draw", count: 1 },
             },
         ],
-    }, "テスト究極連鎖")
+    }, undefined)
     assert(countSymbols(s.players.p1, ["ultimate"]) === 2, "5c: 1段目のアルティメット召喚で極シンボルが2になった")
     assert(s.players.p1.hand.length === handAfterSummon, `5c: 開始時の極シンボル1が控えられているので2段目[極][極]は不発（hand=${s.players.p1.hand.length}）`)
 }

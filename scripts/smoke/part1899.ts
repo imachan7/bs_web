@@ -246,7 +246,7 @@ console.log("=== 3a. BS41-069: 相手の無償召喚で召喚時より先に召�
     s.players.p1.hand = [DRAW_SPIRIT, BRAVE_SUMMON, IMAJIN, VANILLA]
     s.players.p1.deck = [BRAVE_SUMMON, VANILLA, VANILLA] // 先頭にブレイヴ：マーベラスが先ならドローしたこのブレイヴは残る
     s.players.p2.hand = [MARVELOUS]
-    resolveAction(s, "p1", null, { type: "summon", from: "hand", costFilter: { max: 5 } }, "テスト効果")
+    resolveAction(s, "p1", null, { type: "summon", from: "hand", costFilter: { max: 5 } }, undefined)
     assert(s.players.p2.field.spirits.some((sp) => sp.cardId === MARVELOUS), "マーベラスが手札から無償召喚された")
     assert(s.players.p1.trashCards.filter((id) => id === BRAVE_SUMMON || id === IMAJIN).length === 2, "元々手札にあったブレイヴ2枚が破棄された")
     assert(s.players.p1.hand.includes(VANILLA), "スピリットカードは破棄されない")
@@ -259,7 +259,7 @@ console.log("=== 3b. BS41-069: 対話モードでも召喚時より先に召喚�
     s.players.p1.hand = [DRAW_SPIRIT, BRAVE_SUMMON, VANILLA]
     s.players.p1.deck = [IMAJIN, VANILLA]
     s.players.p2.hand = [MARVELOUS]
-    resolveAction(s, "p1", null, { type: "summon", from: "hand", costFilter: { max: 5 } }, "テスト効果")
+    resolveAction(s, "p1", null, { type: "summon", from: "hand", costFilter: { max: 5 } }, undefined)
     // まず p1 が召喚するカードと維持コアを選ぶ（DRAW_SPIRIT は hand[0]）
     while (s.pendingChoice?.pid === "p1") {
         const ch = s.pendingChoice
@@ -283,7 +283,7 @@ console.log("=== 3b2. BS41-069: 確認で止まった後も、相手側の「手
     s.players.p1.hand = ["BS12-033"] // コグマル（星魂・効果なし）
     s.players.p1.deck = [NEXUS, VANILLA]
     s.players.p2.hand = [MARVELOUS]
-    resolveAction(s, "p1", null, { type: "summon", from: "hand", costFilter: { max: 5 } }, "テスト効果")
+    resolveAction(s, "p1", null, { type: "summon", from: "hand", costFilter: { max: 5 } }, undefined)
     while (s.pendingChoice?.pid === "p1") {
         const ch = s.pendingChoice
         if (ch.kind === "card") handleAction(s, "p1", { type: "resolveChoice", cardIndex: 0 })
@@ -327,10 +327,10 @@ console.log("=== 3d. BS41-069 Lv1-3: お互いバースト以外の無償召喚�
     s.players.p1.hand = [VANILLA]
     s.players.p2.hand = [VANILLA]
     // 相手の効果無償召喚は不可
-    resolveAction(s, "p1", null, { type: "summon", from: "hand" }, "テスト効果")
+    resolveAction(s, "p1", null, { type: "summon", from: "hand" }, undefined)
     assert(!s.players.p1.field.spirits.some((sp) => sp.cardId === VANILLA), "相手の無償召喚が禁止される")
     // 自分の効果無償召喚も不可（お互い）
-    resolveAction(s, "p2", null, { type: "summon", from: "hand" }, "テスト効果")
+    resolveAction(s, "p2", null, { type: "summon", from: "hand" }, undefined)
     assert(!s.players.p2.field.spirits.some((sp) => sp.cardId === VANILLA), "自分の無償召喚も禁止される")
     // バーストによる無償召喚は許可（burst:"allowed"）
     const atk = putSpirit(s, "p1", VANILLA, 1)

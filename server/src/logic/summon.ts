@@ -22,7 +22,7 @@ import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, type Ef
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
 import type { SummonEffectRef } from "../types/summonEffectRef"
-import { heldEffectId, holdDerived, takeCostItems } from "./derivedSettle"
+import { heldEffectId, holdBeforeDerived, holdDerived, takeCostItems } from "./derivedSettle"
 import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
@@ -430,7 +430,11 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         }
     }
     // 相手の効果でスピリットがコストを支払わずに召喚されたとき（バースト効果は除く）。
-    // 召喚されたスピリットの『召喚時』より先に手札から召喚して解決する（Q6600・BS41-069-1）
+    // 召喚されたスピリットの『召喚時』より先に手札から召喚して解決する（Q6600・BS41-069-1）。
+    // ただし召喚した効果の解決中は割り込まない（Q1156・#2147）：効果の出口まで「派生より先」の列に預け、
+    // 効果が終わったとき（「この効果発揮後」の区切りを含む）に派生より先に解決する。
+    // 条件（コスト不払い・バーストでない・手札にある）は召喚の時点で見て項目に固定する。
+    // 解決の時点で手札に無くなっていれば resolveHandFreeSummon が空振りする
     if (
         oppFreeSummonChecked !== true &&
         !state.winner &&
@@ -442,6 +446,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         !summonedByBurst(state, pid)
     ) {
         refreshLevelAsOverrides(state)
+<<<<<<< HEAD
         const oppPid = opponentOf(pid)
         const oppFreeItems = [...opponentSpiritFreeSummonedHandItems(state, oppPid)]
         // F44-20（BS44-060）：相手がバースト効果以外で無償召喚したとき、召喚時効果より先に相手の手札をランダム破棄する（Q7244）
@@ -472,6 +477,13 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             return false
         })
         if (oppFreeItems.length > 0) {
+=======
+        const oppFreeItems = opponentSpiritFreeSummonedHandItems(state, opponentOf(pid))
+        const windowHoldId = heldEffectId(state)
+        if (oppFreeItems.length > 0 && windowHoldId !== undefined) {
+            holdBeforeDerived(state, windowHoldId, oppFreeItems)
+        } else if (oppFreeItems.length > 0) {
+>>>>>>> origin/main
             const savedSoku = state.summoningBySoku
             const savedFromHand = state.summoningFromHand
             const savedPaid = state.summoningPaid

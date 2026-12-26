@@ -124,7 +124,7 @@ console.log("=== 2. 動かない場面：ボイド行き spread ではソウル�
         "p1",
         null,
         { type: "removeCores", side: "opponent", from: ["nexus", "reserve"], to: "void", target: "spread", count: 2 },
-        "テスト",
+        undefined,
     )
     assert(s.players.p2.reserve === 1 && s.players.p2.soulCore?.zone === "reserve", "ボイド行き spread ではリザーブのソウルコアが動かない")
 

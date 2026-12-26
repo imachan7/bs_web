@@ -155,7 +155,7 @@ console.log("=== 1. 《神託》コア増（coresGainedFromVoid + alsoOracle: tr
         from: "void",
         count: 1,
         share: "one",
-    }, "テスト")
+    }, undefined)
     assert(gw.cores === 2, "創界神にコア+1はされる")
     assert(effectiveBp(s, "p1", hippo) === baseBp, "Q623: 《神託》以外での創界神コア増では BS44-039 は発火しない")
 }
@@ -249,15 +249,15 @@ console.log("=== 4. 統一絞り込み（BS44-086 / 088 / 092 / 077） ===")
     const whtSp = put(s, "p1", HIPPO, 1)
 
     s.players.p1.deck.unshift(MAGFLAME)
-    resolveAction(s, "p1", redSp, { type: "reveal", count: 1 }, "テスト")
+    resolveAction(s, "p1", redSp, { type: "reveal", count: 1 }, undefined)
     assert(s.players.p1.hand.includes(MAGFLAME) && gwRed.cores === 1, "赤効果オープンで BS44-086 が手札に入り+1コアなし")
 
     s.players.p1.deck.unshift(SNAKEVIS)
-    resolveAction(s, "p1", purSp, { type: "reveal", count: 1 }, "テスト")
+    resolveAction(s, "p1", purSp, { type: "reveal", count: 1 }, undefined)
     assert(s.players.p1.hand.includes(SNAKEVIS) && gwPur.cores === 1, "紫効果オープンで BS44-088 が手札に入り+1コアなし")
 
     s.players.p1.deck.unshift(ARTEMIC)
-    resolveAction(s, "p1", whtSp, { type: "reveal", count: 1 }, "テスト")
+    resolveAction(s, "p1", whtSp, { type: "reveal", count: 1 }, undefined)
     assert(s.players.p1.hand.includes(ARTEMIC) && gwWht.cores === 1, "白効果オープンで BS44-092 が手札に入り+1コアなし")
 }
 {
@@ -267,7 +267,7 @@ console.log("=== 4. 統一絞り込み（BS44-086 / 088 / 092 / 077） ===")
     const gwMulti = put(s, "p1", LOLO, 1)
     const redSp = put(s, "p1", DINO, 1)
     s.players.p1.deck.unshift(MAGFLAME)
-    resolveAction(s, "p1", redSp, { type: "discard", from: "deck", side: "own", count: 1 }, "テスト")
+    resolveAction(s, "p1", redSp, { type: "discard", from: "deck", side: "own", count: 1 }, undefined)
     assert(s.players.p1.hand.includes(MAGFLAME) && !s.players.p1.trashCards.includes(MAGFLAME), "赤効果破棄で BS44-086 が手札に入る")
     assert(gwRed.cores === 2 && gwMulti.cores === 1, "赤単色創界神のみ +1コア、6色ロロには乗らない")
 }
@@ -278,9 +278,9 @@ console.log("=== 4. 統一絞り込み（BS44-086 / 088 / 092 / 077） ===")
     const purpleSp = put(s, "p1", SNAKE, 1)
     const oppRedSp = put(s, "p2", DINO, 1)
     s.players.p1.deck.unshift(MAGFLAME, MAGFLAME)
-    resolveAction(s, "p1", purpleSp, { type: "discard", from: "deck", side: "own", count: 1 }, "テスト")
+    resolveAction(s, "p1", purpleSp, { type: "discard", from: "deck", side: "own", count: 1 }, undefined)
     assert(!s.players.p1.hand.includes(MAGFLAME) && s.players.p1.trashCards.includes(MAGFLAME), "紫効果では赤の BS44-086 は誘発しない")
-    resolveAction(s, "p2", oppRedSp, { type: "discard", from: "deck", side: "opponent", count: 1 }, "テスト")
+    resolveAction(s, "p2", oppRedSp, { type: "discard", from: "deck", side: "opponent", count: 1 }, undefined)
     assert(!s.players.p1.hand.includes(MAGFLAME), "相手の赤効果では自分の BS44-086 は誘発しない")
 }
 {
@@ -329,15 +329,15 @@ console.log("=== 4. 統一絞り込み（BS44-086 / 088 / 092 / 077） ===")
     const wolf = put(s, "p1", WOLF, 1)
     const dino = put(s, "p1", DINO, 1)
     s.players.p1.deck.unshift(ROAD)
-    resolveAction(s, "p1", dino, { type: "reveal", count: 1 }, "テスト")
+    resolveAction(s, "p1", dino, { type: "reveal", count: 1 }, undefined)
     assert(s.players.p1.field.nexuses.length === 0, "非剣獣のオープンでは BS44-077 は配置されない")
 
     s.players.p1.deck.unshift(ROAD)
-    resolveAction(s, "p1", wolf, { type: "discard", from: "deck", side: "own", count: 1 }, "テスト")
+    resolveAction(s, "p1", wolf, { type: "discard", from: "deck", side: "own", count: 1 }, undefined)
     assert(s.players.p1.field.nexuses.length === 0, "剣獣の破棄（オープンではない）でも BS44-077 は配置されない")
 
     s.players.p1.deck.unshift(ROAD)
-    resolveAction(s, "p1", wolf, { type: "reveal", count: 1 }, "テスト")
+    resolveAction(s, "p1", wolf, { type: "reveal", count: 1 }, undefined)
     assert(s.players.p1.field.nexuses.some((n) => n.cardId === ROAD), "剣獣スピリットのオープンで BS44-077 がノーコスト配置")
     assert(
         summonDenial(s, { pid: "p1", cardId: DINO, from: "hand", cause: "effect" }) !== null &&

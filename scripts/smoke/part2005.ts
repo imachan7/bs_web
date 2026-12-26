@@ -218,12 +218,12 @@ console.log("=== 1. S2: burstSetImmunity（from・condition・Q7171・Q7170・Q7
         const keep = game(`set-immune-${cardId}`)
         keep.players.p2.burst = cardId
         keep.players.p2.trashCards = [trash] // 自分自身と同じ系統を条件に見るので、同じカードを置く
-        resolveAction(keep, "p1", null, { type: "discard", from: "burst", side: "opponent" }, "テスト", ["white"], "spirit")
+        resolveAction(keep, "p1", null, { type: "discard", from: "burst", side: "opponent" }, undefined, ["white"], "spirit")
         assert(keep.players.p2.burst === cardId, `${cardId}: トラッシュに条件のカードがあれば、相手の効果で破棄されない`)
         const lose = game(`set-lose-${cardId}`)
         lose.players.p2.burst = cardId
         lose.players.p2.trashCards = [VANILLA_RED]
-        resolveAction(lose, "p1", null, { type: "discard", from: "burst", side: "opponent" }, "テスト", ["white"], "spirit")
+        resolveAction(lose, "p1", null, { type: "discard", from: "burst", side: "opponent" }, undefined, ["white"], "spirit")
         assert(lose.players.p2.burst === null, `${cardId}: 条件のカードが無ければ破棄される`)
     }
 }
