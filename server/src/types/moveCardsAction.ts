@@ -55,6 +55,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     noSummonEffects?: true
     returnToDeckBottomAtEndStep?: true
     atEndStep?: EffectAction
+    lv1CostZeroThisTurn?: true // 「このターンの間Lv1コスト0として召喚」（BS44-026・Q7187）。置くコア0個を許し、召喚直後にこのターンの間 levelCostSet{level:1,value:0} を記録する
     payRequirement?: "soulCore"
     fullReduction?: true
     reserveOnly?: true
