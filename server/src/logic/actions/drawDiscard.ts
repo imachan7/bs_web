@@ -11,7 +11,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
-import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
+import { burstCardIgnoresEffects, fireDiscardedBurstCheck, tryBurstReturnOnSelfDiscard } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, drawEffectBonusFor, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
@@ -372,7 +372,10 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     log(state, `${sourceName}：${player.name}のバーストを破棄した。`)
     // 「セットしている自分のバーストが相手によって破棄されたとき」（BS28）。自分の効果・自分のコストでの破棄では出ない。
     // バーストの発動・オープン・召喚でエリアを空にする場合は破棄ではないので、ここ（discard アクション）からだけ出す
-    if (discarderPid === pid) return
+    if (discarderPid === pid) {
+        tryBurstReturnOnSelfDiscard(state, pid, cardId)
+        return
+    }
     if (sourceInst !== null && sourceInst !== undefined) (sourceInst.burstsDiscardedBySelf ??= []).push(cardId)
     // 破棄されたカード自身は場にいないので、仮想発生源を発生源として渡す（043-1 の selfOnly が働くため。grant.ts の pushVirtualSource と同じ形）
     const virtualInst = createInstance(cardId, state.turn, 0)
