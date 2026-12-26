@@ -4727,6 +4727,23 @@ const SCENES = [
       await clickSel(c.A, "#mat-tegamoto-self", 600)
     },
   },
+  {
+    id: "tegamotoBraveSummon",
+    name: "31d 手元のブレイヴ SD44-RV003 を召喚するとき、合体先を選ぶ場面（#2180）",
+    board: () => ({ me: base({ reserve: 10, tegamoto: ["SD44-RV003"], field: { spirits: [{ cardId: "BS13-X01", cores: 1 }], nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 600)
+      await clickSel(c.A, '#tegamoto-panel .card[data-card-id="SD44-RV003"], #tegamoto-panel [data-card-id="SD44-RV003"]', 600)
+      await pressOpt(c.A, "召喚する", 600)
+      await find(c.A, "スピリット状態で召喚", "#choice-options button")
+      await find(c.A, "に合体", "#choice-options button")
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS13-X01"].targetable')
+      // 枠の付いた合体先を押しても選べる
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS13-X01"].targetable', 900)
+      if (c.A.querySelector("[data-brave-summon]")) throw new Error("合体先を押しても召喚方法の選択が残っている")
+      c.notes.push("手元ブレイヴ：単体／合体先の選択肢と、合体先を押して選ぶ OK")
+    },
+  },
   // ホバー／長押しの詳細でも【封印時】だけの行が見出しとして強調される（#1761）
   {
     id: "fuuinTooltip",
