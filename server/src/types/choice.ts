@@ -211,7 +211,7 @@ export interface PendingChoice {
         // （doResolveChoice が resolveMagicEffects を呼び直す）。BS02鏡の回廊Lv2／今後の【氷壁】
         casterPid: PlayerId // マジックの使用者
         cardId: string
-        timing: "main" | "flash" | "triggerCounter"
+        timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
@@ -236,7 +236,7 @@ export interface PendingChoice {
         casterSourceColors?: Color[]
         casterSourceType?: CardType
         casterSourceInstanceId?: string
-        action: Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" }>
+        action: Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" | "endCurrentStep" }>
         checkedIds: string[]
     }
     // 手札/トラッシュのカード自身による召喚の確認待ち（kind:"freeSummonFromHand" 等）。
@@ -621,7 +621,7 @@ export interface PendingChoice {
         // 1周目が解決しきってから聞く（『効果発揮後』なので順序が決まっている）
         casterPid: PlayerId
         cardId: string
-        timing: "main" | "flash" | "triggerCounter"
+        timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
@@ -672,7 +672,7 @@ export interface PendingChoice {
             | {
                   kind: "effectUse"
                   cardId: string
-                  timing: "main" | "flash" | "triggerCounter"
+                  timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
                   paidCost: boolean
                   usedVia?: "majutsu" | "mainStepStart"
                   inUse?: true
@@ -747,6 +747,17 @@ export interface PendingChoice {
         effectId: string
     }
     action: EffectAction // 選択後に resolveAction する本体
+    zeroCounter?: {
+        // 【ゼロカウンター】の提示・追加提示・解決順の選択待ち（action は解決しない）。提示前は相手画面に手札有無を見せない
+        stage: "present" | "addMore" | "order"
+        responderPid: PlayerId
+        actorPid: PlayerId
+        subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "brave" }[]
+        presented: string[]
+        candidates: string[]
+        ordered?: string[]
+        remaining?: string[]
+    }
     kagemusha?: KagemushaResume // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定の選択待ち（action は解決しない）
     actorPid?: PlayerId // action を「誰の効果として」解決するか。省略時は pid（選択者自身）。
     // **選択者と実行者が別**のケースで使う（BS02-012 ケンドラゴス：相手に色を選ばせて、破壊は発生源の持ち主の効果として行う）

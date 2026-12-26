@@ -99,7 +99,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
                     ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
                     ...(exhausted ? { exhausted: true as const } : {}),
                 }
-                if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, opts)
+                if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, { ...opts, ...(pid !== owner ? { byEffectActorPid: owner } : {}) })
                 else summonFreeFromTrashIndex(state, pid, sourceName, j, { ...opts, ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}), ...(pid !== owner ? { byEffectActorPid: owner } : {}) })
             } else {
                 const msg = `moveWithPicks: dest:"summon" は from:"${from}" に未対応（${sourceName}）`

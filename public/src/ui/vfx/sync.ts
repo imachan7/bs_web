@@ -904,11 +904,11 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 case "magic": {
                     const card = ev.cardId ? master(ev.cardId) : null
                     const name = card ? displayCardName(card) : trMessage(ev.cardName)
-                    const isCounter = ev.timing === "triggerCounter"
+                    const isCounter = ev.timing === "triggerCounter" || ev.timing === "zeroCounter"
                     const rawDetail = extractLogDetail(ev.logAt)
                     const detail = rawDetail !== undefined ? trMessage(rawDetail) : undefined
                     queue.push({
-                        badge: isCounter ? tr`Tカウンター` : ev.timing === "flash" ? tr`フラッシュ` : tr`マジック`,
+                        badge: ev.timing === "zeroCounter" ? tr`ゼロカウンター` : isCounter ? tr`Tカウンター` : ev.timing === "flash" ? tr`フラッシュ` : tr`マジック`,
                         label: name,
                         detail,
                         tone: isCounter ? "blue" : "gold",

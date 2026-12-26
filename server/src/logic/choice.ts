@@ -84,6 +84,7 @@ import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
+import { resolveZeroCounterChoice } from "./zeroCounter"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 import { applySummonEffectTakeover } from "./summonEffectTakeover"
 
@@ -771,6 +772,14 @@ function resolveChoiceInner(
         if (option !== undefined) {
             applyNexusReviveConfirm(state, entry)
         }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 【ゼロカウンター】の提示・追加提示・解決順（#2147）
+    if (pending.zeroCounter) {
+        const err = resolveZeroCounterChoice(state, pending, option)
+        if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }

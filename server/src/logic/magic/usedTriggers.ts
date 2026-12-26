@@ -28,6 +28,9 @@ export function bindMagicUseId(a: EffectAction, magicUseId: string | undefined, 
     if (a.type === "pay") {
         return { ...a, then: bindMagicUseId(a.then, magicUseId, summonInsteadOfTegamoto) }
     }
+    if (a.type === "endCurrentStep") {
+        return { ...a, then: bindMagicUseId(a.then, magicUseId, summonInsteadOfTegamoto) }
+    }
     if (a.type === "chooseActionMode") {
         return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => bindMagicUseId(x, magicUseId, summonInsteadOfTegamoto)) })) }
     }

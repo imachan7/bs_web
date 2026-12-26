@@ -86,10 +86,14 @@ const COMBINED_HEADER_RE = /^【合体時】/
 
 function extractBlockHeaders(text: string): string[] {
     const headers: string[] = []
+    // 「Lv1･Lv2」だけの行のすぐ下の「フラッシュ：」は、同じ1つの効果の見出し（SD43-CP01 の【神技】）
+    let prevIsLevelOnly = false
     for (const line of text.split("\n")) {
         const trimmed = line.trim()
         if (!trimmed) continue
-        if (BLOCK_HEADER_RE.test(trimmed) || COMBINED_HEADER_RE.test(trimmed)) {
+        const continues = prevIsLevelOnly && /^フラッシュ/.test(trimmed)
+        prevIsLevelOnly = /^Lv\d(･Lv\d)*$/.test(trimmed)
+        if (!continues && (BLOCK_HEADER_RE.test(trimmed) || COMBINED_HEADER_RE.test(trimmed))) {
             headers.push(trimmed.slice(0, 80))
         }
     }

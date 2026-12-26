@@ -142,6 +142,7 @@ function headingTimingWords(entry: EffectDef): string[] {
         if ("timing" in entry) {
             if (entry.timing === "main") return ["メイン"]
             if (entry.timing === "flash") return ["フラッシュ"]
+            if (entry.timing === "zeroCounter") return ["【ゼロカウンター】"]
         }
         return []
     }

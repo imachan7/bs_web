@@ -6902,6 +6902,81 @@ const SCENES = [
       if (summoned < 2) throw new Error(`1コスト支払って召喚したコマンド・コリーが場に揃っていない: ${summoned}体`)
     },
   },
+  // 【ゼロカウンター】：相手の無償召喚に割り込んで提示し、破壊して1コストで手札に戻る（BS44-085）
+  {
+    id: "zeroCounterUseReturn", name: "63a 【ゼロカウンター】提示→破壊→1コストで手札に戻る BS44-085", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 3, hand: ["BS44-085", "BS44-RV009"], field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ reserve: 4, trashCores: 4, hand: ["BS02-096", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-096"]')
+      await press(c.B, "メイン効果を使う")
+      for (let i = 0; i < 6 && ![...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ")); i++) {
+        if (await pressOpt(c.B, "この支払いで確定", 500)) continue
+        if (await pressOpt(c.B, "決定", 500)) continue
+        if (!(await acceptChoice(c.B))) await sleep(400)
+      }
+      // 候補が1枚だけだと自動で召喚まで進み、ゼロカウンターの確認が先に出る
+      if ([...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ"))) await pickCard(c.B, "グリプ・ハンズ")
+      for (let i = 0; i < 6 && ![...c.A.querySelectorAll("#choice-options button")].some((e) => vis(e) && (e.textContent || "").includes("シャーマニックドロー")); i++) {
+        if (!(await acceptChoice(c.B))) await sleep(400)
+      }
+      await find(c.A, "シャーマニックドロー", "#choice-options button", 4000)
+      if ((c.B.body.textContent || "").includes("シャーマニックドロー") || c.B.querySelector('[data-card-id="BS44-085"]')) throw new Error("提示前に相手画面へゼロカウンターが漏れている")
+      await press(c.A, "シャーマニックドロー", 800)
+      for (let i = 0; i < 14; i++) {
+        const grip = c.A.querySelector(`#opp-spirits .card[data-card-id="${GRIP}"]`)
+        const back = c.A.querySelector('#hand .card[data-card-id="BS44-085"]')
+        const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
+        if (!grip && back && !choices) break
+        if (grip && grip.classList.contains("targetable")) { grip.click(); await sleep(700); continue }
+        if (await pressOpt(c.A, "発動する", 700)) continue
+        if (await pressOpt(c.A, "この支払いで確定", 700)) continue
+        if (await acceptChoice(c.A)) continue
+        await sleep(400)
+      }
+      if (c.A.querySelector(`#opp-spirits .card[data-card-id="${GRIP}"]`)) throw new Error("無償召喚されたグリプ・ハンズが破壊されていない")
+      if (!c.A.querySelector('#hand .card[data-card-id="BS44-085"]')) throw new Error("シャーマニックドローが手札に戻っていない")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+    },
+  },
+  // 【ゼロカウンター】ステップ終了型：メインステップを終えて2コストで手札に戻る（BS44-RV009）
+  {
+    id: "zeroCounterStepEnd", name: "63b 【ゼロカウンター】ステップ終了→2コストで手札に戻る BS44-RV009", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 3, hand: ["BS44-RV009"], field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ reserve: 4, trashCores: 4, hand: ["BS02-096", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-096"]')
+      await press(c.B, "メイン効果を使う")
+      for (let i = 0; i < 6 && ![...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ")); i++) {
+        if (await pressOpt(c.B, "この支払いで確定", 500)) continue
+        if (await pressOpt(c.B, "決定", 500)) continue
+        if (!(await acceptChoice(c.B))) await sleep(400)
+      }
+      // 候補が1枚だけだと自動で召喚まで進み、ゼロカウンターの確認が先に出る
+      if ([...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ"))) await pickCard(c.B, "グリプ・ハンズ")
+      for (let i = 0; i < 6 && ![...c.A.querySelectorAll("#choice-options button")].some((e) => vis(e) && (e.textContent || "").includes("ソーンプリズン")); i++) {
+        if (!(await acceptChoice(c.B))) await sleep(400)
+      }
+      await find(c.A, "ソーンプリズン", "#choice-options button", 4000)
+      await press(c.A, "ソーンプリズン", 800)
+      for (let i = 0; i < 14; i++) {
+        const back = c.A.querySelector('#hand .card[data-card-id="BS44-RV009"]')
+        const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
+        if (back && !choices) break
+        if (await pressOpt(c.A, "発動する", 700)) continue
+        if (await pressOpt(c.A, "この支払いで確定", 700)) continue
+        if (await acceptChoice(c.A)) continue
+        await sleep(400)
+      }
+      if (!c.A.querySelector(`#opp-spirits .card[data-card-id="${GRIP}"]`)) throw new Error("召喚されたグリプ・ハンズが場に残っていない")
+      if (!c.A.querySelector('#hand .card[data-card-id="BS44-RV009"]')) throw new Error("ソーンプリズンが手札に戻っていない")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+    },
+  },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
   {
     id: "negatarosSwap", name: "56a 合体時アタック時に手札/トラッシュから入れ替えを選ぶ CB04-057 ネガタロス", phase: "attack",

@@ -1,0 +1,180 @@
+[
+  {
+    "cardId": "SD44-008",
+    "name": "氷刃の大空洞",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のターン』\n相手が、バースト効果以外でコストを支払わずにスピリットを召喚したとき、そのスピリット1体につき、ボイドからコア1個を自分のライフに置く。\nLv2『相手のターン』\n相手のスピリット/マジックの効果で相手の手札が増えたとき、増えたカード1枚につき、自分はデッキから1枚ドローできる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD44-008-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "opponent",
+        "constraint": {
+          "type": "opponentFreeSummonedCores",
+          "cardTypes": [
+            "spirit"
+          ],
+          "burst": "excluded",
+          "cores": 1,
+          "to": "life"
+        }
+      },
+      {
+        "id": "SD44-008-e2",
+        "kind": "fieldEvent",
+        "event": "opponentHandAdded",
+        "levels": [
+          2
+        ],
+        "turn": "opponent",
+        "sourceTypes": [
+          "spirit",
+          "magic"
+        ],
+        "repeatPerCount": true,
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD44-CP02",
+    "name": "白夜王ヤイバ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔機獣/剣使/界渡＆コスト3以上〕〔剣刃＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕相手のスピリット1体を手札に戻す。\n【神域】\nLv2\n相手が、バースト効果以外でコストを支払わずにスピリット/ブレイヴを召喚したとき、ボイドからコア4個をこのネクサスに置く。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "SD44-CP02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SD44-CP02-e2",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "opponentFreeSummonedCores",
+          "cardTypes": [
+            "spirit",
+            "brave"
+          ],
+          "burst": "excluded",
+          "cores": 4,
+          "to": "self"
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "機獣",
+            "剣使",
+            "界渡"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "family": [
+            "剣刃"
+          ]
+        }
+      ],
+      "limit": null
+    }
+  }
+]
