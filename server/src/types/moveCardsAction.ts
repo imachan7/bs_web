@@ -39,10 +39,10 @@ export type MoveCardsCount =
     | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
 
 export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
-    // from 単独の手元召喚は summon の onlyFrom:"tegamoto" が持つので、こちらの from に手元は書けない。
+    // from:"tegamoto" は pay:{ fixed: N } や skipOracle 等を併用する手元召喚用（G47-10・BS47-048）。
     // alsoFrom:"tegamoto" は「手元/トラッシュにある〜を召喚できる」（BS42-021-2）で、
     // 候補は置き場名つきの同じ一覧で出す
-    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
+    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
     orderBy?: never // 戻す順番を決める人は、オープンしたカードをデッキへ戻す枝だけ（下の MoveCardsOtherAction）
     alsoFrom?: "trash" | "tegamoto"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。alsoFrom のゾーン決定後に付ける
@@ -76,6 +76,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     revealCostDeltas?: Runtime<Record<number, number>> // 内部用。keywordRevealCostMod（BSC28-051-3）で確定した公開インデックスごとのコスト増減値
     revealCostModAsking?: Runtime<true> // 内部用。keywordRevealCostMod の選択待ちからの再開を示す
     revealCostModDone?: Runtime<true> // 内部用。keywordRevealCostMod の割り込みを終えたことを示す
+    keywordPayRewriteDecided?: Runtime<true> // 内部用。【フレンド】の「コストを支払わずに」を有償に変更するかを決めた印（BSC33-052-1。変更したときは pay が有償の支払いに差し替わり、変更しなかったときは pay:"free" のままこの印だけ付く。未設定＝まだ決めていないので解決の入口で選ぶ前に聞く）
 } & (
     // 召喚の枝では pay を必須にする（省略による無償召喚への既定フォールバックを型で塞ぐ）。
     // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は
@@ -163,7 +164,19 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     }
     | {
         from: "revealed"
+        dest: "tegamoto"
+        fillTo: number // 自分の手元が fillTo 枚になるまで、対象すべてを手元に置ける（Q26796：空き>=対象枚数なら全置き/全断り、空き<対象枚数なら空き枚数だけ選ぶか全断り。G47-10・BS47-048）
+        pay?: never
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+        random?: never
+        orderBy?: never
+    }
+    | {
+        from: "revealed"
         dest: "hand" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        fillTo?: never
         pay?: never
         keyword?: never
         picks?: never

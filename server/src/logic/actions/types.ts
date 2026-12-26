@@ -52,6 +52,7 @@ export interface ActionCtx {
     suppressOpponentBurst?: boolean | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
+    fromGrandwalkerSkill?: string | undefined // 創界神ネクサスの【神技】で解決中（G47-4・G47-6。revealOpen へ運ぶ）
     // 効果解決中に[ソウルコア]が持ち主のトラッシュへ新たに置かれたとき、一番外側の resolveAction へ通知する（BS34-X03-1）
     notifySoulCoreTrashed?: (pid: PlayerId) => void
     // 効果解決中の再入（同一アクションの繰り返し・別アクションへの委譲）に使う。
@@ -82,6 +83,7 @@ export interface ResolveOpts {
     suppressOpponentBurst?: boolean | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
+    fromGrandwalkerSkill?: string | undefined
     notifySoulCoreTrashed?: ((pid: PlayerId) => void) | undefined
 }
 

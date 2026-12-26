@@ -641,7 +641,7 @@ const RULES: RuleDef[] = [
         matchHeader: true,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
-                if (e.kind === "burst" && e.alsoOnKourin !== true) {
+                if (e.kind === "burst" && e.event === "opponentSummonEffectResolved" && e.alsoOnKourin !== true) {
                     return { entryId: e.id, detail: `「召喚/煌臨時』発揮後」のバーストなのに alsoOnKourin:true が無い` }
                 }
             }
