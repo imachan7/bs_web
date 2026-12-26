@@ -194,6 +194,7 @@ export interface CardInstance {
     effectsDisabledContinuous?: boolean // このスピリットが持つ効果すべてを発揮させない（kind:"spiritEffectsDisabledGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、shared/rules の effectSources・activeConstraints・
     // spiritHasKeyword と EffectModules.fireTrigger が参照する（BS07ルナースラッシュ）
+    negatedDuringAction?: true // 効果の解決中だけ効果を無効化（G46-16・BS46-094。withOpponentEffectsNegated が立てて終了時に外す）
     asSpiritThisTurn?: { cost: number; family: string[]; levels: LevelDef[] }
     // このターンの間だけ「スピリットとして扱われている」ネクサスに載る上書き（action:"treatOwnNexusesAsSpiritsThisTurn"。BS03ゴーレムクラフト）。
     // **付くのは field.nexuses から field.spirits へ移されたネクサスのインスタンスだけ**で、ターン終了時に元へ戻す目印も兼ねる。

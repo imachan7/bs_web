@@ -1,5 +1,5 @@
 // キーワードの定義・レベルと BP・ブレイヴの合成・盤面の位置（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
@@ -227,6 +227,7 @@ export function isBurstSetImmune(
         const viewed = trashCountLimit !== undefined && trashCountLimit < trash.length ? trash.slice(0, trashCountLimit) : trash
         if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) return false
     }
+    if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
     noteCoverage(found, "burstSetImmunity")
     return true
 }
@@ -282,7 +283,7 @@ export function instHasNoEffectsExceptAccel(inst: CardInstance): boolean {
 // **発揮を止める箇所は必ずこの述語を通すこと**（effectSources / activeConstraints / spiritHasKeyword /
 // EffectModules.fireTrigger の4か所。片方だけを直接見ると、もう一方の軸が無言ですり抜ける）
 export function instEffectsSuppressed(inst: CardInstance): boolean {
-    return inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true || inst.asSpiritThisTurn !== undefined
+    return inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true || inst.negatedDuringAction === true || inst.asSpiritThisTurn !== undefined
 }
 
 // この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。

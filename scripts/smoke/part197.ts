@@ -610,7 +610,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 : undefined
             // ownBurstActivated／opponentBurstActivated の burstColor（条件・if の両方。BS33-025-2）と
             // burstActivatedVia（BS34-065-1）、maxCostAsBurstEvent（BS38-044-2。F17）は発動したバーストの情報を渡す
-            const burstCond = entry["condition"] as { burstColor?: string; burstActivatedVia?: "kido"; sourceType?: string } | undefined
+            const burstCond = entry["condition"] as { burstColor?: string; burstActivatedVia?: "kido"; sourceType?: string; burstIsSBurst?: true } | undefined
+            if (burstCond?.burstIsSBurst === true) {
+                s.lastBurstActivated = { pid: "p1", cardId: "BS32-007", summoned: false }
+            }
             const actionJson = JSON.stringify(entry["action"] ?? {})
             const burstColorOf = burstCond?.burstColor
                 ?? (actionJson.match(/"burstColor":"(\w+)"/)?.[1])
