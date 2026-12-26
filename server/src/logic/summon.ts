@@ -446,7 +446,6 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         !summonedByBurst(state, pid)
     ) {
         refreshLevelAsOverrides(state)
-<<<<<<< HEAD
         const oppPid = opponentOf(pid)
         const oppFreeItems = [...opponentSpiritFreeSummonedHandItems(state, oppPid)]
         // F44-20（BS44-060）：相手がバースト効果以外で無償召喚したとき、召喚時効果より先に相手の手札をランダム破棄する（Q7244）
@@ -476,14 +475,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             })
             return false
         })
-        if (oppFreeItems.length > 0) {
-=======
-        const oppFreeItems = opponentSpiritFreeSummonedHandItems(state, opponentOf(pid))
         const windowHoldId = heldEffectId(state)
         if (oppFreeItems.length > 0 && windowHoldId !== undefined) {
             holdBeforeDerived(state, windowHoldId, oppFreeItems)
         } else if (oppFreeItems.length > 0) {
->>>>>>> origin/main
             const savedSoku = state.summoningBySoku
             const savedFromHand = state.summoningFromHand
             const savedPaid = state.summoningPaid
