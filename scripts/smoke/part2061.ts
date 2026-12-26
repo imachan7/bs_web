@@ -1,5 +1,5 @@
 // smoke パート2061（#2186：演出の列が終わった知らせの中で次の列が始まっても、途中で消されず、終わりの知らせが必ず届く）
-import { assert } from "./helpers"
+import { assert, asyncPart } from "./helpers"
 
 // 画面の部品を Node で動かすための最小の代役。時計は手で進める
 let now = 0
@@ -62,7 +62,4 @@ async function main(): Promise<void> {
 
     console.log("すべてのチェックに合格しました 🎉（part2061）")
 }
-main().catch((e) => {
-    console.log(`  ❌ ${(e as Error).stack}`)
-    process.exit(1)
-})
+asyncPart(main())
