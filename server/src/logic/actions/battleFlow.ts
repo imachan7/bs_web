@@ -1,5 +1,7 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { COLOR_LABELS } from "../../../../data/constants"
+import { refreshLevelAsOverrides } from "../state/continuous"
 import { placeNexusOnField } from "../nexusZone"
 import { canTakeBattleRole, setBattler } from "../battler"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
@@ -319,7 +321,8 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         // 相手のライフのコアをリザーブへ（doTakeLife と同様の処理）。ライフ0以下で勝敗が決まる
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）
-        const baseCount = action.upToChosen ?? (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax) : action.count)
+        if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
+        const baseCount = action.upToChosen ?? (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count || 1, action.countCounter, srcType, action.countMax) : action.count)
         const count = action.upToChosen ?? (baseCount > 0 ? baseCount + spiritEffectLifeLossBonus(state, owner, srcType) : 0)
         const finishNoCrush = (): void => {
             if (resolveOpenedWithLifeCrush(ctx)) {
@@ -1600,6 +1603,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
             self,
             undefined,
             { sourceCardId },
+            "アタックする",
         )
         if (nextActions.length > 0) {
             pushResumeFrames(

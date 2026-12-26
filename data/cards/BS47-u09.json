@@ -767,5 +767,730 @@
                 }
             }
         ]
+    },
+    {
+        "cardId": "BS47-017",
+        "name": "デスナイトウォーカー",
+        "type": "spirit",
+        "colors": [
+            "purple"
+        ],
+        "cost": 5,
+        "reduction": [
+            "purple",
+            "purple",
+            "purple"
+        ],
+        "family": [
+            "呪鬼"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 6000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 9000
+            }
+        ],
+        "symbol": [
+            "purple"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「呪鬼」を持つコスト4/6のスピリットカード1枚ずつを、1コストずつ支払って召喚できる。\nこの効果で《神託》は発揮されない。\nLv2･Lv3『このスピリットのアタック時』\n相手のリザーブ/スピリットのコア2個を相手のトラッシュに置く。",
+        "effects": [
+            {
+                "id": "BS47-017-e1",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "dest": "summon",
+                    "count": 2,
+                    "picks": [
+                        {
+                            "cardType": "spirit",
+                            "family": [
+                                "呪鬼"
+                            ],
+                            "cost": 4
+                        },
+                        {
+                            "cardType": "spirit",
+                            "family": [
+                                "呪鬼"
+                            ],
+                            "cost": 6
+                        }
+                    ],
+                    "picksOptional": true,
+                    "pay": {
+                        "fixed": 1
+                    },
+                    "skipOracle": true
+                }
+            },
+            {
+                "id": "BS47-017-e2",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "removeCores",
+                    "side": "opponent",
+                    "from": [
+                        "reserve",
+                        "spirit"
+                    ],
+                    "to": "trash",
+                    "count": 2,
+                    "target": "spread"
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-022",
+        "name": "鬼刃デスエスパーダ",
+        "type": "spirit",
+        "colors": [
+            "purple"
+        ],
+        "cost": 7,
+        "reduction": [
+            "purple",
+            "purple",
+            "purple",
+            "god"
+        ],
+        "family": [
+            "界渡",
+            "呪鬼"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 6000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 10000
+            }
+        ],
+        "symbol": [
+            "purple"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手による自分のスピリット破壊後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚/破壊時』\n自分の手札/トラッシュにある系統：「呪鬼」を持つコスト6/9のスピリットカード1枚を、1コスト支払って召喚できる。\nこの効果で《神託》は発揮されない。",
+        "effects": [
+            {
+                "id": "BS47-022-e1",
+                "kind": "burst",
+                "event": "ownSpiritDestroyed",
+                "byOpponentEffectOnly": true,
+                "activateWhenDiscardedByOpponent": true,
+                "action": {
+                    "type": "summon",
+                    "from": "burst"
+                }
+            },
+            {
+                "id": "BS47-022-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "alsoFrom": "trash",
+                    "dest": "summon",
+                    "count": 1,
+                    "pick": {
+                        "cardType": "spirit",
+                        "family": [
+                            "呪鬼"
+                        ],
+                        "costIn": [
+                            6,
+                            9
+                        ]
+                    },
+                    "pay": {
+                        "fixed": 1
+                    },
+                    "skipOracle": true
+                }
+            },
+            {
+                "id": "BS47-022-e3",
+                "kind": "triggered",
+                "trigger": "onDestroy",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "alsoFrom": "trash",
+                    "dest": "summon",
+                    "count": 1,
+                    "pick": {
+                        "cardType": "spirit",
+                        "family": [
+                            "呪鬼"
+                        ],
+                        "costIn": [
+                            6,
+                            9
+                        ]
+                    },
+                    "pay": {
+                        "fixed": 1
+                    },
+                    "skipOracle": true
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-099",
+        "name": "バインディングホルス",
+        "type": "magic",
+        "colors": [
+            "green"
+        ],
+        "cost": 4,
+        "reduction": [
+            "green",
+            "ultimate"
+        ],
+        "family": [],
+        "levels": [],
+        "symbol": [],
+        "flash": true,
+        "rarity": "R",
+        "limited": false,
+        "effect": "自分のカード名：「ゴッドシーカー 天空鳥キジバトゥーラ」の効果でデッキからオープンされたか、自分のカード名：「創界神ホルス」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\n相手のスピリット/アルティメット3体を疲労させる。\nその後、自分のカード名：「創界神ホルス」のコア2個をボイドに置くことで、疲労状態の相手のスピリット/アルティメット1体を手札に戻す。",
+        "effects": [
+            {
+                "id": "BS47-099-e1",
+                "kind": "openedBy",
+                "levels": null,
+                "by": "sourceDeckOpen",
+                "source": {
+                    "side": "own",
+                    "cardName": "ゴッドシーカー 天空鳥キジバトゥーラ"
+                },
+                "timing": "immediate",
+                "dest": "hand",
+                "optional": true,
+                "thenIfAdded": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            },
+            {
+                "id": "BS47-099-e2",
+                "kind": "onMilledFromDeck",
+                "levels": null,
+                "by": "source",
+                "source": {
+                    "side": "own",
+                    "cardName": "創界神ホルス"
+                },
+                "alsoOracle": true,
+                "alsoFromRevealed": true,
+                "optional": true,
+                "then": "returnThisToHand",
+                "thenIfAddedFromTrash": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            },
+            {
+                "id": "BS47-099-e3",
+                "kind": "magic",
+                "timing": "flash",
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "exhaust",
+                            "count": 3,
+                            "filter": {
+                                "kinds": [
+                                    "spirit",
+                                    "ultimate"
+                                ]
+                            }
+                        },
+                        {
+                            "type": "pay",
+                            "confirmAtResolve": true,
+                            "cost": {
+                                "type": "takeGrandwalkerCores",
+                                "pick": {
+                                    "side": "own",
+                                    "name": "創界神ホルス"
+                                },
+                                "to": "void",
+                                "count": 2,
+                                "share": "one"
+                            },
+                            "then": {
+                                "type": "return",
+                                "to": "hand",
+                                "count": 1,
+                                "filter": {
+                                    "kinds": [
+                                        "spirit",
+                                        "ultimate"
+                                    ],
+                                    "rested": true
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-100",
+        "name": "シシャノショドリーム",
+        "type": "magic",
+        "colors": [
+            "white"
+        ],
+        "cost": 4,
+        "reduction": [
+            "white",
+            "ultimate"
+        ],
+        "family": [],
+        "levels": [],
+        "symbol": [],
+        "flash": true,
+        "rarity": "C",
+        "limited": false,
+        "effect": "自分のカード名：「ゴッドシーカー 聖刻騎兵スポッター・シェネウト」の効果でデッキからオープンされたか、自分のカード名：「創界神トト」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\nこのターンの間、相手の効果とコスト4以上の相手のスピリット/アルティメットのアタックでは、自分のライフは1以下にならない。\nさらに、自分のカード名：「創界神トト」のコア2個をボイドに置くことで、相手のスピリット/アルティメット1体をデッキの下に戻す。",
+        "effects": [
+            {
+                "id": "BS47-100-e1",
+                "kind": "openedBy",
+                "levels": null,
+                "by": "sourceDeckOpen",
+                "source": {
+                    "side": "own",
+                    "cardName": "ゴッドシーカー 聖刻騎兵スポッター・シェネウト"
+                },
+                "timing": "immediate",
+                "dest": "hand",
+                "optional": true,
+                "thenIfAdded": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            },
+            {
+                "id": "BS47-100-e2",
+                "kind": "onMilledFromDeck",
+                "levels": null,
+                "by": "source",
+                "source": {
+                    "side": "own",
+                    "cardName": "創界神トト"
+                },
+                "alsoOracle": true,
+                "alsoFromRevealed": true,
+                "optional": true,
+                "then": "returnThisToHand",
+                "thenIfAddedFromTrash": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            },
+            {
+                "id": "BS47-100-e3",
+                "kind": "magic",
+                "timing": "flash",
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "timedEffect",
+                            "duration": "turn",
+                            "side": "own",
+                            "content": [
+                                {
+                                    "type": "playerRule",
+                                    "rule": {
+                                        "type": "lifeGuard",
+                                        "from": "effect",
+                                        "byOpponentOnly": true,
+                                        "floor": 2
+                                    }
+                                },
+                                {
+                                    "type": "playerRule",
+                                    "rule": {
+                                        "type": "lifeGuard",
+                                        "from": "attack",
+                                        "byOpponentOnly": true,
+                                        "source": {
+                                            "kinds": [
+                                                "spirit",
+                                                "ultimate"
+                                            ],
+                                            "cost": {
+                                                "min": 4
+                                            }
+                                        },
+                                        "floor": 2
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "type": "pay",
+                            "confirmAtResolve": true,
+                            "cost": {
+                                "type": "takeGrandwalkerCores",
+                                "pick": {
+                                    "side": "own",
+                                    "name": "創界神トト"
+                                },
+                                "to": "void",
+                                "count": 2,
+                                "share": "one"
+                            },
+                            "then": {
+                                "type": "return",
+                                "to": "deckBottom",
+                                "count": 1,
+                                "filter": {
+                                    "kinds": [
+                                        "spirit",
+                                        "ultimate"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-102",
+        "name": "パニッシュメントポセイドン",
+        "type": "magic",
+        "colors": [
+            "blue"
+        ],
+        "cost": 5,
+        "reduction": [
+            "blue",
+            "blue",
+            "god"
+        ],
+        "family": [],
+        "levels": [],
+        "symbol": [],
+        "flash": true,
+        "rarity": "C",
+        "limited": false,
+        "effect": "自分のカード名：「ゴッドシーカー 神海賊バンドウス」の効果でデッキからオープンされたか、自分のカード名：「創界神ポセイドン」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\nブレイヴのコストを無視して、コスト合計7まで相手のスピリット/アルティメットを好きなだけ破壊する。\nさらに、自分のカード名：「創界神ポセイドン」のコア1個をボイドに置くことで、この効果で破壊したスピリット/アルティメット1体につき、相手のデッキを上から2枚、可能な限り破棄する。",
+        "effects": [
+            {
+                "id": "BS47-102-e1",
+                "kind": "openedBy",
+                "levels": null,
+                "by": "sourceDeckOpen",
+                "source": {
+                    "side": "own",
+                    "cardName": "ゴッドシーカー 神海賊バンドウス"
+                },
+                "timing": "immediate",
+                "dest": "hand",
+                "optional": true,
+                "thenIfAdded": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            },
+            {
+                "id": "BS47-102-e2",
+                "kind": "onMilledFromDeck",
+                "levels": null,
+                "by": "source",
+                "source": {
+                    "side": "own",
+                    "cardName": "創界神ポセイドン"
+                },
+                "alsoOracle": true,
+                "alsoFromRevealed": true,
+                "optional": true,
+                "then": "returnThisToHand",
+                "thenIfAddedFromTrash": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            },
+            {
+                "id": "BS47-102-e3",
+                "kind": "magic",
+                "timing": "flash",
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "destroy",
+                            "count": "any",
+                            "budget": {
+                                "by": "costIgnoringBraves",
+                                "amount": 7
+                            },
+                            "filter": {
+                                "kinds": [
+                                    "spirit",
+                                    "ultimate"
+                                ]
+                            }
+                        },
+                        {
+                            "type": "pay",
+                            "confirmAtResolve": true,
+                            "cost": {
+                                "type": "takeGrandwalkerCores",
+                                "pick": {
+                                    "side": "own",
+                                    "name": "創界神ポセイドン"
+                                },
+                                "to": "void",
+                                "count": 1,
+                                "share": "one"
+                            },
+                            "then": {
+                                "type": "discard",
+                                "from": "deck",
+                                "side": "opponent",
+                                "count": 2,
+                                "countCounter": "lastDestroyedCount",
+                                "asMany": true
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-X07",
+        "name": "創界神ホルス",
+        "type": "nexus",
+        "colors": [
+            "green"
+        ],
+        "cost": 2,
+        "reduction": [
+            "green"
+        ],
+        "family": [
+            "創界神",
+            "エジット"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 0,
+                "bp": 0
+            },
+            {
+                "level": 2,
+                "cores": 6,
+                "bp": 0
+            }
+        ],
+        "symbol": [
+            "god"
+        ],
+        "flash": false,
+        "rarity": "X",
+        "limited": false,
+        "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔爪鳥/界渡/化神＆コスト3以上〕〔爪鳥＆アルティメット〕\n◆対象の自分のスピリット/アルティメットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは緑/究極としても扱う。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕自分のデッキを上から3枚オープンする。\nその中の系統：「爪鳥」を持つカード1枚を、1コスト支払って召喚できる。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果で《神託》は発揮されない。\n【神域】\nLv2『お互いのアタックステップ』\nターンに1回、このネクサスの【神技：4】を【神技：1】に変更する。",
+        "nexusKind": "grandwalker",
+        "oracle": {
+            "targets": [
+                {
+                    "cardType": [
+                        "spirit",
+                        "ultimate"
+                    ],
+                    "family": [
+                        "爪鳥",
+                        "界渡",
+                        "化神"
+                    ],
+                    "cost": {
+                        "min": 3
+                    }
+                },
+                {
+                    "cardType": "ultimate",
+                    "family": [
+                        "爪鳥"
+                    ]
+                }
+            ],
+            "limit": null
+        },
+        "coreLimit": null,
+        "effects": [
+            {
+                "id": "BS47-X07-e1",
+                "kind": "colorAs",
+                "ability": null,
+                "levels": [
+                    1,
+                    2
+                ],
+                "colors": [
+                    "green"
+                ],
+                "alsoUltimateSymbol": true
+            },
+            {
+                "id": "BS47-X07-e2",
+                "kind": "activated",
+                "ability": "skill",
+                "timing": "flash",
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "both"
+                },
+                "levels": [
+                    1,
+                    2
+                ],
+                "action": {
+                    "type": "pay",
+                    "cost": {
+                        "type": "grandwalkerCores",
+                        "count": 4
+                    },
+                    "then": {
+                        "type": "sequence",
+                        "actions": [
+                            {
+                                "type": "revealOpen",
+                                "count": 3
+                            },
+                            {
+                                "type": "moveCards",
+                                "from": "revealed",
+                                "dest": "summon",
+                                "count": 1,
+                                "optional": true,
+                                "pick": {
+                                    "family": [
+                                        "爪鳥"
+                                    ]
+                                },
+                                "pay": {
+                                    "fixed": 1
+                                },
+                                "skipOracle": true
+                            },
+                            {
+                                "type": "moveCards",
+                                "from": "revealed",
+                                "dest": "deckBottom",
+                                "count": "all"
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS47-X07-e3",
+                "kind": "grandwalkerSkillCostSet",
+                "ability": "domain",
+                "levels": [
+                    2
+                ],
+                "name": "創界神ホルス",
+                "level": 1,
+                "from": 4,
+                "to": 1,
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "both"
+                },
+                "oncePerTurn": true,
+                "selfOnly": true
+            }
+        ]
     }
 ]

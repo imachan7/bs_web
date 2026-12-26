@@ -3,7 +3,7 @@
 // - kind:"beforeOwnLifeDamagedFromHand"（BS38-073）：相手の効果によるライフ減少時、手札から破棄して減少を上限以下に抑え、直後にコストを払ってフラッシュ効果を発揮（Q25489）
 // - kind:"lifeDamageDeckMillGuard"（BS35-X04）：相手によるライフ減少時（アタック・効果の両方）、デッキ上 N 枚破棄（Q5832）
 // - TimedContent "lifeLossDeckExcludeGuard"（BSC33-056）：このターンの間、相手によるライフ減少時にデッキ上を除外して色判定（Q26214）
-import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, PlayerId, TimedContent } from "../type"
+import type { CardInstance, EffectAction, EffectDef, EffectPay, GameState, OptionCard, PlayerId, TimedContent } from "../type"
 import type { ActionHandler } from "./actions/types"
 import { COLOR_LABELS } from "../../../data/constants"
 import { noteCoverage } from "../../../shared/coverage"
@@ -22,7 +22,7 @@ import { applyMoveKourinOrigin } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { inUseOf } from "./magic/inUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
-import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex } from "./summon"
+import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
 import { placeMagicCardOnField } from "./zones/fieldMagic"
 import { summonDenial } from "./summonGate"
 import { requestChoice } from "./targeting"
@@ -40,7 +40,9 @@ const declineOptionFor = (candidates: GuardCandidate[]): string =>
           ? DECLINE_USE
           : DECLINE_DISCARD
 
-export type HandLifeGuardThenPay = { pid: PlayerId; cardId: string; timing: "flash" | "main" }
+export type HandLifeGuardThenPay =
+    | { pid: PlayerId; cardId: string; timing: "flash" | "main" }
+    | { pid: PlayerId; cardId: string; summonSelf: Exclude<EffectPay, "free">; skipOracle?: true }
 
 export type EffectLifeGuardResult =
     | { kind: "guarded" }
@@ -332,7 +334,16 @@ function applyGuardCandidate(
             log(state, `${player.name}は手札の${c.name}を破棄し、効果によるライフの減少を${c.effect.maxDamage}に抑えた。`)
         }
         const thenPay: HandLifeGuardThenPay | undefined =
-            c.effect.thenPay !== "none" ? { pid: targetPid, cardId, timing: c.effect.thenPay } : undefined
+            c.effect.thenPay === "none"
+                ? undefined
+                : typeof c.effect.thenPay === "object"
+                  ? {
+                        pid: targetPid,
+                        cardId,
+                        summonSelf: c.effect.thenPay.summonSelf,
+                        ...(c.effect.thenPay.skipOracle === true ? { skipOracle: true as const } : {}),
+                    }
+                  : { pid: targetPid, cardId, timing: c.effect.thenPay }
         if (c.effect.maxDamage <= 0) {
             finishHandLifeGuardThenPay(state, thenPay)
             return { kind: "guarded" }
@@ -657,9 +668,56 @@ export function resolveAttackLifeDamageGuardChoice(
 }
 
 function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay, chosenOption: string | undefined): void {
-    const { pid, cardId, timing } = thenPay
+    const { pid, cardId } = thenPay
     if (state.winner) return
     const card = getCard(cardId)
+    if ("summonSelf" in thenPay) {
+        const player = state.players[pid]
+        const trashIndex = player.trashCards.lastIndexOf(cardId)
+        if (trashIndex < 0) return
+        const denial = summonDenial(state, { pid, cardId, from: "trash", cause: "effect", paid: true })
+        if (denial !== null) {
+            log(state, `${card.name}：${denial}：召喚できなかった。`)
+            return
+        }
+        const { cost } = resolveEffectPay(state, pid, card, thenPay.summonSelf, {
+            fromHand: false,
+            effectSummon: true,
+            effectSourceColors: card.colors,
+        })
+        if (player.reserve + costSpendableField(state, pid) < summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid)) {
+            log(state, `${card.name}：コストのコアが足りないため召喚しなかった。`)
+            return
+        }
+        if (state.interactiveTargets && chosenOption === undefined) {
+            requestChoice(
+                state,
+                pid,
+                `${card.name}：コスト${cost}を支払ってこのカードを召喚しますか？`,
+                [],
+                true,
+                {
+                    type: "handLifeGuardThenPay",
+                    pid,
+                    cardId,
+                    summonSelf: thenPay.summonSelf,
+                    ...(thenPay.skipOracle === true ? { skipOracle: true as const } : {}),
+                },
+                null,
+                "option",
+                [`コスト${cost}を支払って召喚する`],
+                pid,
+            )
+            return
+        }
+        summonFreeFromTrashIndex(state, pid, card.name, trashIndex, {
+            effectPay: thenPay.summonSelf,
+            ...(thenPay.skipOracle === true ? { skipOracle: true as const } : {}),
+            effectSourceColors: card.colors,
+        })
+        return
+    }
+    const { timing } = thenPay
     if (timing === "flash" && timedAllFlashLocked(state, pid)) {
         log(state, `${card.name}：効果により、このバトルの間フラッシュ効果を発揮できない。`)
         return
@@ -699,7 +757,7 @@ export function finishHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGu
                 kind: "action",
                 actorPid: thenPay.pid,
                 selfInstanceId: null,
-                action: { type: "handLifeGuardThenPay", pid: thenPay.pid, cardId: thenPay.cardId, timing: thenPay.timing },
+                action: { type: "handLifeGuardThenPay", ...thenPay },
             },
         ])
         return
@@ -707,7 +765,7 @@ export function finishHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGu
     runHandLifeGuardThenPay(state, thenPay, undefined)
 }
 
-// beforeOwnLifeDamagedFromHand（BS38-073）で手札から破棄した直後、コストを支払ってフラッシュ/メイン効果を発揮する
+// beforeOwnLifeDamagedFromHand（BS38-073 / G47-8 BS47-040）で手札から破棄した直後、コストを支払ってフラッシュ/メイン効果を発揮または自身を召喚する
 export const handLifeGuardThenPayHandler: ActionHandler<"handLifeGuardThenPay"> = (ctx, action) => {
     runHandLifeGuardThenPay(ctx.state, action, ctx.chosenOption)
 }

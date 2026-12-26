@@ -575,6 +575,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
         const voidCore = action.to === "hand" ? action.voidCoreToOwnTrashIfOpponent : undefined
         const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         const bounceOne = (pid: PlayerId, nexus: CardInstance): void => {
+            const srcId = self?.instanceId ?? state.currentEffectSource?.instanceId
             if (
                 nexusImmune ||
                 boardResistanceAgainst(state, pid, nexus, {
@@ -583,6 +584,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
                     actorPid: owner,
                     ...(srcType !== undefined ? { sourceType: srcType } : {}),
                     ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                    ...(srcId !== undefined ? { sourceInstanceId: srcId } : {}),
                     ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
                 }) !== null
             ) {
@@ -892,6 +894,7 @@ function returnAllTargetsToHand(
                     if (isReturnWaiting(nexus)) continue
                     if (!instMatchesCostFilter(nexus, action.costFilter)) continue
                     if (nexusFilter && !matchesTarget(state, pid, nexus, nexusFilter, self?.instanceId)) continue
+                    const srcId = self?.instanceId ?? state.currentEffectSource?.instanceId
                     if (
                         nexusImmune ||
                         boardResistanceAgainst(state, pid, nexus, {
@@ -900,6 +903,7 @@ function returnAllTargetsToHand(
                             actorPid: owner,
                             ...(srcType !== undefined ? { sourceType: srcType } : {}),
                             ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                            ...(srcId !== undefined ? { sourceInstanceId: srcId } : {}),
                             ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
                         }) !== null
                     ) {
@@ -977,6 +981,20 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeNexus) {
             for (const n of state.players[targetPid].field.nexuses) {
                 if (ordered.includes(n.instanceId) || isReturnWaiting(n)) continue
+                const srcId = self?.instanceId ?? state.currentEffectSource?.instanceId
+                const resisted = boardResistanceAgainst(state, targetPid, n, {
+                    op: "bounce",
+                    scope: "area",
+                    actorPid: owner,
+                    ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                    ...(srcId !== undefined ? { sourceInstanceId: srcId } : {}),
+                    ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                })
+                if (resisted !== null) {
+                    if (logResisted) log(state, `${getCard(n.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
+                    continue
+                }
                 const denied = bounceDenial(state, targetPid, n, "deckBottom")
                 if (denied) {
                     if (logResisted) log(state, `${getCard(n.cardId).name}は${sourceName}の効果でデッキの下に戻らなかった（${denied}）。`)
@@ -1158,7 +1176,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // 選択の再入を受けるので、選び直しのたびに数え直さない。leaveCount では解決値が「残す体数」で
         // 0も意味を持つ（全員戻す）ため、不発にしない
         if ("countCounter" in action && action.countCounter !== undefined) {
-            const n = countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType)
+            const max = action.to === "deckBottom" ? action.countMax : undefined
+            const n = countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, max)
             const leave = action.to === "deckBottom" && action.leaveCount === true
             if (n <= 0 && !leave) {
                 log(state, `${sourceName}：カウントが0のためデッキに戻さなかった。`)
@@ -1624,6 +1643,107 @@ function returnToTegamotoHandler(
     recordMoved(state, moved)
 }
 
+const RETURN_EACH_DEST_LABEL: Record<"hand" | "deckTop" | "deckBottom" | "tegamoto", string> = {
+    hand: "手札に戻す",
+    deckTop: "デッキの上に戻す",
+    deckBottom: "デッキの下に戻す",
+    tegamoto: "手元に置く",
+}
+
+// parts の対象を先に1体ずつすべて選び（同一個体の重複選択可）、選び終えてから同時にそれぞれの行き先へ戻す。
+// 同じ個体が重なったときは先に書いた part が優先され、後の part は不発になる（G47-18・BS47-CP03・Q7671・Q27526）
+function returnEachHandler(
+    ctx: ActionCtx,
+    action: Extract<EffectAction, { type: "returnEach" }>,
+): void {
+    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
+    const parts = action.parts
+    const poolFor = (part: (typeof parts)[number]): CardInstance[] => {
+        const resolved = part.filter !== undefined ? normalizeFilter(ctx, { filter: part.filter }) : undefined
+        const filter = resolved !== SELF_REQUIRED ? resolved : undefined
+        return pickEnemyCandidates(
+            state,
+            opp,
+            Infinity,
+            (s) => (filter === undefined || matchesTarget(state, opp, s, filter, self?.instanceId)) && bounceDenial(state, opp, s, part.to, false) === null,
+            srcColors,
+            srcType,
+            "bounce",
+            filter,
+        )
+    }
+    const pickedIds: (string | null)[] = [...(action.pickedIds ?? [])]
+    let idx = action.partIndex ?? 0
+    if (action.partIndex !== undefined && pickedIds.length === action.partIndex && action.partIndex < parts.length) {
+        const pool = poolFor(parts[action.partIndex]!)
+        const chosen = targetInstanceId !== undefined && pool.some((s) => s.instanceId === targetInstanceId) ? targetInstanceId : (pool[0]?.instanceId ?? null)
+        pickedIds.push(chosen)
+        idx = action.partIndex + 1
+    }
+    while (idx < parts.length) {
+        const part = parts[idx]!
+        const pool = poolFor(part)
+        if (pool.length === 0) {
+            pickedIds.push(null)
+        } else if (state.interactiveTargets && pool.length >= 2) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：${RETURN_EACH_DEST_LABEL[part.to]}相手のスピリット/アルティメットを選んでください`,
+                pool.map((s) => s.instanceId),
+                false,
+                { ...action, partIndex: idx, pickedIds },
+                self,
+                "target",
+            )
+            return
+        } else if (pool.length === 1) {
+            pickedIds.push(pool[0]!.instanceId)
+        } else {
+            const others = pool.filter((s) => !pickedIds.includes(s.instanceId))
+            const candidates = others.length > 0 ? others : pool
+            pickedIds.push(candidates.reduce((best, s) => (effectiveBp(state, opp, s) > effectiveBp(state, opp, best) ? s : best)).instanceId)
+        }
+        idx += 1
+    }
+    const uniqueIds = [...new Set(pickedIds.filter((id): id is string => id !== null))]
+    if (uniqueIds.length === 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：戻す対象がいなかった。`)
+        return
+    }
+    const allPoolIds = [...new Set(parts.flatMap((p) => poolFor(p).map((s) => s.instanceId)))]
+    const applyAction: Extract<EffectAction, { type: "returnEach" }> = {
+        ...action,
+        partIndex: parts.length,
+        pickedIds,
+    }
+    const passed = gatePickedTargets(
+        ctx,
+        applyAction,
+        uniqueIds,
+        allPoolIds,
+        (id) => findSpiritAny(state, id) ?? undefined,
+        attemptOf(ctx, "bounce", "targeted"),
+        (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+        (pid) => pid === owner,
+    )
+    if (passed === null) return
+    const moved: string[] = []
+    const applied = new Set<string>()
+    for (let i = 0; i < parts.length; i += 1) {
+        const id = pickedIds[i] ?? null
+        if (id === null || applied.has(id) || !passed.includes(id)) continue
+        const found = findSpiritAny(state, id)
+        if (found && markBounce(state, found.pid, found.inst, parts[i]!.to, sourceName)) {
+            applied.add(id)
+            moved.push(found.inst.cardId)
+        }
+    }
+    flushBounces(state, passed)
+    recordMoved(state, moved)
+}
+
 const handlers = {
     return: (ctx, action) =>
         action.to === "hand"
@@ -1635,6 +1755,7 @@ const handlers = {
                     ? returnSelfToTegamoto(ctx)
                     : returnToTegamotoHandler(ctx, action)
                 : returnToDeckBottomHandler(ctx, action),
+    returnEach: returnEachHandler,
     returnToHandEachHeavyArmorColor: returnToHandEachHeavyArmorColorHandler,
     returnToBurst: returnToBurstHandler,
 } satisfies Partial<ActionRegistry>

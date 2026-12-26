@@ -2355,7 +2355,6 @@
     "keyword": "rensa",
     "trigger": "onAttack",
     "levels": [
-     1,
      2
     ],
     "optional": false,

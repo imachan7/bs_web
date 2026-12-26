@@ -5019,6 +5019,7 @@
       {
         "id": "BS39-050-e1",
         "kind": "trashReturnOnNameSummoned",
+        "on": ["summoned"],
         "levels": null,
         "family": "神皇",
         "optional": true
@@ -12168,6 +12169,8 @@
       {
         "id": "BS39-XX01-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -12302,6 +12305,8 @@
       {
         "id": "BS39-XX02-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

@@ -97,6 +97,7 @@ export interface Board {
     magicSideDecision?: { sourceInstanceId: string; keepPid: PlayerId | null }
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（使用済みは公開情報）
     coreGainCountThisTurn?: Record<PlayerId, number> // coreGainCap の累計（置いたコア数は公開の出来事から数えられる）
+    coreGainCountByEffect?: Record<string, number> // coreGainCap(perEffect) の効果ごと累計（同上）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // symbolWhenSummoning.opponentSpiritVanishedThisTurn をクライアントの軽減計算も読む
     handUseDenials?: Record<string, string> // 手札・手元の使い方ごとの、コア支払い以外の使用不可理由（viewFor が本人にだけ載せる）
     players: Record<PlayerId, BoardPlayer>
@@ -106,6 +107,7 @@ export interface Board {
 // Board には無い一時状態なので、必要な判定には引数で明示的に渡す（#1529）。
 // 起動能力の宣言時点（ボタン表示・validateActivateAbility）では未設定＝undefined で両者が一致する
 export interface EffectSourceContext {
+    effectId?: string
     pid: PlayerId
     type?: CardType
     extraSourceTypes?: CardType[]

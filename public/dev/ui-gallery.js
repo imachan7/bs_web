@@ -5686,6 +5686,49 @@ const SCENES = [
       await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-XX01"] [data-kourin-origins]')
     },
   },
+  // 《神煌臨》（BS46-X01）：重ねる先 → 支払い方 → 創界神 → コアを置くスピリット（PC・スマホ両方で最後まで進む）
+  {
+    id: "godKourinFlow",
+    name: "35e 《神煌臨》創界神のコアで重ねる流れ（BS46-X01）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS46-X01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS46-009", cores: 2 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+          grandwalkers: [
+            { cardId: "BS44-X07", cores: 3 },
+            { cardId: "BS44-X08", cores: 2 },
+          ],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#hand .card[data-card-id="BS46-X01"].usable')
+      await clickSel(c.A, '#hand .card[data-card-id="BS46-X01"]')
+      await press(c.A, "煌臨")
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await press(c.A, "創界神ネクサスのコア1個をスピリットに置く")
+      await waitSel(c.A, '#my-nexuses .card[data-card-id="BS44-X08"].targetable')
+      await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X08"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await acceptChoice(c.A)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-X01"] [data-kourin-origins]')
+      c.notes.push("《神煌臨》4段選択（重ねる先→支払い方→創界神→スピリット）完了 OK")
+    },
+  },
   {
     id: "kourinUnder",
     name: "35c 煌臨元カード（端が見える）と毒刃（札だけ）の見分け",
@@ -6324,6 +6367,44 @@ const SCENES = [
     },
   },
   // カードから選ぶ欄（CARD_PICK.md §5）：候補7枚以上・同じカード3枚・長い効果文・断れない・見ているだけの人
+  {
+    id: "rensaConfirm", name: "48z 任意の確認に、いま聞いている効果の文が出る（【連鎖】つき）", turn: "me", phase: "main",
+    board: () => ({
+      me: base({ reserve: 14, hand: ["SD44-X02"], trashCores: 3, field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [], grandwalkers: [{ cardId: "BS44-X09", cores: 1 }] } }),
+      opp: base({ burst: "BS14-092", field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="SD44-X02"]')
+      for (let i = 0; i < 14; i++) {
+        if (c.A.querySelector(".choice-ctx-prompt")?.textContent.includes("創界神ネクサスにコアを置きますか")) {
+          await sleep(4500) // 召喚の演出が終わるまで
+          const text = c.A.querySelector(".choice-ctx-excerpt")?.textContent ?? ""
+          if (!text.includes("自分の白の創界神ネクサス1つに置ける")) throw new Error(`聞いている効果の文が出ていない：${text}`)
+          c.notes.push("効果の文 OK")
+          return
+        }
+        if (!(await pressOpt(c.A, "召喚", 500)) && !(await pressOpt(c.A, "次へ", 500)) && !(await pressOpt(c.A, "決定", 500)) && !(await pressOpt(c.A, "確定", 500))) await sleep(500)
+      }
+      throw new Error("コアを置くかの確認が出ない")
+    },
+  },
+  {
+    // スマホは、アタックできるスピリットを押すとすぐアタックになる。起動できる能力もあるときは、欄で「アタックする」と並べて選ばせる
+    id: "activateWhileAttack", name: "48y アタックできるスピリットの起動（【オンステージ】）", turn: "me", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 5, hand: ["BSC16-002"], field: { spirits: [{ cardId: "BSC16-001", cores: 1 }], nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const card = '#my-spirits .card[data-card-id="BSC16-001"]'
+      if (!isMobile(c)) { await waitSel(c.A, `${card} .activate-badge`); return }
+      await clickSel(c.A, card, 600)
+      if (c.A.querySelector("#battle-info .battle-hint, .battle-attacker")) throw new Error("押しただけでアタックになった")
+      await find(c.A, "アタックする", "#card-dock-buttons button")
+      await find(c.A, "起動", "#card-dock-buttons button")
+      c.notes.push("アタックする／起動 が並ぶ")
+    },
+  },
   { id: "pickMany7", name: "49a カードから選ぶ欄：候補9枚（横送り）", turn: "opp", phase: "attack", board: () => trashPickBoard(["BS43-011", "SD41-004", "BS03-021", "SD41-002", "BS03-019", "BS09-X36", "BS02-X06", "BS41-018", "SD41-006", GRIP]), run: trashPickRun },
   { id: "pickSame3", name: "49b カードから選ぶ欄：同じカード3枚", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-004", "SD41-004", "SD41-004", "BS03-021"]), run: trashPickRun },
   {
@@ -7303,6 +7384,41 @@ const SCENES = [
       c.notes.push("見えない段：粒=0個 / 縁の光(vfx-coreflow-rim)=ON OK")
     },
   },
+  // トラッシュからの《煌臨》（SD45-CP01 ホウオウモン）。トラッシュを開いて「煌臨」を押し、場のスピリットを選んで完了する
+  {
+    id: "trashKourin",
+    name: "54a SD45-CP01 トラッシュから《煌臨》して重ねる",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        soulCore: "reserve",
+        hand: [GRIP, FILL[0]],
+        trashCards: ["SD45-CP01", "BS01-002"],
+        field: {
+          spirits: [
+            { cardId: "SD45-005", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content [data-trash-kourin]")
+      await clickSel(c.A, "#trash-content [data-trash-kourin]", 350)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD45-005"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD45-005"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD45-CP01"] [data-kourin-origins]')
+    },
+  },
 ]
 
 // スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく
@@ -8263,6 +8379,29 @@ function startMotionWatch(frame) {
   }
 }
 
+
+// BS47-033 剣獣女王メーディア（F47-4）：相手のコア除去で剣獣が対象→手札から1コスト召喚→対象を指定し直す
+SCENES.push({
+  id: "medeiaCoreRedirect", name: "43 メーディア：コア除去の対象を指定し直す", turn: "opp",
+  board: () => ({
+    me: base({ reserve: 5, hand: ["BS47-033"], field: { spirits: [{ cardId: "BS01-053", cores: 2 }, { cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ reserve: 5, hand: ["BS04-095"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, '#hand .card[data-card-id="BS04-095"]')
+    await press(c.B, "メイン効果を使う")
+    await pressOpt(c.B, "この支払いで確定")
+    await sleep(400)
+    ;(await find(c.B, "リーヴォルフ", ".targetable")).click(); await sleep(700)
+    await pickCard(c.A, "剣獣女王メーディア")
+    // 召喚で置くコアを1個、リザーブから払う
+    if (isMobile(c)) for (let i = 0; i < 4; i++) { if (!(await acceptChoice(c.A))) break }
+    else { await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋"); await press(c.A, "召喚", 900) }
+    ;(await find(c.A, "ロクケラトプス", ".targetable")).click(); await sleep(900)
+    if (![...c.A.querySelectorAll("#my-spirits .card")].some((e) => (e.textContent || "").includes("剣獣女王メーディア"))) throw new Error("メーディアが場に出ていない")
+  },
+})
+
 // 1枚ごとの上限。部屋に入れないまま止まると、後ろの場面が全部作られなかった
 const CELL_LIMIT_MS = 90000
 async function build(scene, size, cell, head) {
@@ -8685,6 +8824,22 @@ for (const id of ["lampOpen", "orderOpen", "originPickTrash", "accelPickHandOrFi
     },
   )
 }
+
+SCENES.push({
+  id: "tegamotoSoulCoreToTrash",
+  name: "31e 手元の BS47-050 を[ソウルコア]をトラッシュに置いて召喚する（F47-12）",
+  board: () => ({
+    me: base({ reserve: 2, soulCore: "reserve", tegamoto: ["BS47-050"], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+    opp: base(),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 600)
+    await clickSel(c.A, '#tegamoto-panel .card[data-card-id="BS47-050"], #tegamoto-panel [data-card-id="BS47-050"]', 600)
+    await pressOpt(c.A, "[ソウルコア]をトラッシュに置いて召喚する", 600)
+    await waitSel(c.A, "#choice-options .pay-sheet")
+    c.notes.push("手元 BS47-050：ソウルコアをトラッシュに置いて召喚する → 支払いシートが開く OK")
+  },
+})
 
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })

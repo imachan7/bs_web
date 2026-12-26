@@ -3,7 +3,7 @@ import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/g
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
-import type { CardInstance, CardType, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardInstance, CardType, Color, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
 import { imajinPartnerHost, battlers, fieldCandidates, isMagicCard } from "../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
@@ -37,6 +37,7 @@ export function countEffectCounter(
     if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length
     if (counter === "ownHand") return state.players[owner].hand.length
     if (counter === "ownSetBursts") return state.players[owner].burstSet ? 1 : 0
+    if (counter === "topKourinOriginCost") return self?.kourinOrigins?.[0] ? getCard(self.kourinOrigins[0]).cost : 0
     if (counter === "ownSpiritsCostTotal") return battlers(state.players[owner]).reduce((n, s) => n + getCard(s.cardId).cost, 0)
     if (counter === "lastDestroyedChimei") return lastMovedOf(state).filter((id) => chimeiBase(id) > 0).reduce((n, id) => n + chimeiBase(id) + chimeiBonus(state, owner), 0)
     if (counter === "ownOtherSpirits") {
@@ -63,6 +64,14 @@ export function countEffectCounter(
     if (counter === "opponentFieldColors") return opponentFieldColorCount(state, owner)
     if (counter === "opponentFieldColorsWithUltimates") return opponentFieldColorCount(state, owner, false, true)
     if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(state, owner, true)
+    if (counter === "ownMonoColorSpiritDistinctColors") {
+        const monoColors = new Set<Color>()
+        for (const s of state.players[owner].field.spirits) {
+            const c = instColors(s)
+            if (c.length === 1) monoColors.add(c[0]!)
+        }
+        return monoColors.size
+    }
     if (counter === "ownFieldSpiritColors") return fieldColorCount(state, owner, true)
     if (counter === "ownSymbolColors") return ownSymbolColorCount(state.players[owner])
     if (counter === "ownDistinctTeamSpirits") return ownDistinctTeamSpiritCount(state, owner)

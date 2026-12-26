@@ -4,7 +4,7 @@ import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
-import { hasUsableTrashAccel, type HandUsageOption } from "../../shared/rules/handUsage"
+import { hasUsableTrashAccel, hasUsableTrashKourin, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
 import { summonPayOffOptions } from "../../shared/summonPayOff"
@@ -242,7 +242,7 @@ export interface UiState extends ChoiceFilterUi {
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
     combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string; selfSwapHostId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側。selfSwapHostId＝片方だけ合体中の異魔神で、自身をもう一度押すと左右入れ替えになるホスト
     // 《煌臨》の相手選択モード（KOURIN.md）：煌臨元のスピリットを選ぶ状態
-    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[]; fromTegamoto?: true } | null
+    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[]; fromTegamoto?: true; fromTrash?: true } | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -1615,7 +1615,10 @@ export function render(view: GameView, ui: UiState): void {
     // 自分のトラッシュのEXシンボル枚数（《継召》の素材）。黄色バッジでボタン右下に、色ごとの内訳も並べる
     const myTrashExCount = view.players[you].trashCards.filter((id) => master(id).symbolEx === true).length
     const trashBtn = $("btn-toggle-trash")
-    trashBtn.classList.toggle("usable", (view.trashSummonable?.length ?? 0) > 0 || (!spectating && hasUsableTrashAccel(view, you)))
+    trashBtn.classList.toggle(
+        "usable",
+        (view.trashSummonable?.length ?? 0) > 0 || (!spectating && (hasUsableTrashAccel(view, you) || hasUsableTrashKourin(view, you))),
+    )
     const exBadge = trashBtn.querySelector<HTMLDivElement>(".count-badge.ex-badge")
     if (myTrashExCount > 0) {
         const badge = exBadge ?? document.createElement("div")

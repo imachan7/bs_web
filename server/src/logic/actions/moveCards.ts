@@ -933,17 +933,18 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return Array.isArray(base) ? base.map((n) => Math.max(0, n + delta)) : Math.max(0, (base ?? getCard(id).cost) + delta)
     }
     const friendPick = keyword === "friend" ? friendCostOverridePick(state, owner, self, action.pick) : action.pick
-    const candidates = (pay: MoveCards["pay"] = action.pay): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => !cardSelfImmuneInZone(state, zone.pid, x.id, "revealed", owner) && matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self, "revealed") && payable(x.id, pay) && summonable(x.id, pay) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const candidates = (pay: MoveCards["pay"] = action.pay): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => !cardSelfImmuneInZone(state, zone.pid, x.id, "revealed", owner) && matchesPick(x.id, friendPick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self, "revealed") && payable(x.id, pay) && summonable(x.id, pay) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id)) && (action.costBudget === undefined || zoneCardCost(state, action, zone.pid, x.id) <= action.costBudget)).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string, doneBase?: string[]): void => {
         const id = zone.cardIds[i]
         if (id === undefined) return
         const left = typeof action.count === "number" ? action.count - 1 : 0
+        const nextBudget = action.costBudget !== undefined ? { costBudget: action.costBudget - zoneCardCost(state, action, zone.pid, id) } : {}
         // count:"all" の1枚ずつ送る経路（done あり）は、送った分を積んで同じ手順へ戻る
         const done = doneBase ?? action.done
         const afterOf = (rest: MoveCards): MoveCards | undefined =>
-            action.count === "all" && done !== undefined ? { ...rest, done: [...done, id] } : left > 0 ? { ...rest, count: left, upTo: true as const, done: [...(done ?? []), id] } : undefined
+            action.count === "all" && done !== undefined ? { ...rest, ...nextBudget, done: [...done, id] } : left > 0 ? { ...rest, ...nextBudget, count: left, upTo: true as const, done: [...(done ?? []), id] } : undefined
         if (isSummonMove(action)) {
             const { combineIndex: _c, asked: _asked, ...rest } = action
             const { hosts, excludedAll } = hostId === undefined && action.combineIndex === undefined && getCard(id).type === "brave" && state.interactiveTargets ? directCombineHosts(state, owner, id, action) : { hosts: [], excludedAll: false }
@@ -1198,6 +1199,19 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             return
         }
         let ids = cands.map((i) => zone.cardIds[i]!)
+        if (action.costBudget !== undefined && !state.interactiveTargets) {
+            let remaining = action.costBudget
+            const pickedIdx: number[] = []
+            for (;;) {
+                const best = cands
+                    .filter((i) => !pickedIdx.includes(i) && zoneCardCost(state, action, zone.pid, zone.cardIds[i]!) <= remaining)
+                    .reduce<number | undefined>((b, i) => (b === undefined || zoneCardCost(state, action, zone.pid, zone.cardIds[i]!) > zoneCardCost(state, action, zone.pid, zone.cardIds[b]!) ? i : b), undefined)
+                if (best === undefined) break
+                pickedIdx.push(best)
+                remaining -= zoneCardCost(state, action, zone.pid, zone.cardIds[best]!)
+            }
+            ids = pickedIdx.map((i) => zone.cardIds[i]!)
+        }
         if (action.pick?.distinctNames === true) {
             const seen = new Set<string>()
             ids = ids.filter((id) => {
@@ -1231,6 +1245,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             (isPaidMove(action) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus")) ||
             (state.interactiveTargets &&
                 (action.upTo === true ||
+                    action.costBudget !== undefined ||
                     ((dest === "summon" || dest === "summonOrPlace") && ids.some((id) => getCard(id).type === "brave"))))
         if (sequential) {
             const done = action.done ?? []
@@ -1249,11 +1264,14 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 if ((dest === "summon" || dest === "summonOrPlace") && done.length > 0 && state.summonBatch !== undefined) flushSummonBatch(state, owner)
                 return
             }
-            if (state.interactiveTargets && action.upTo === true) {
+            if (state.interactiveTargets && (action.upTo === true || action.costBudget !== undefined)) {
                 suspend(state, {
                     pid: owner,
                     kind: "card",
-                    prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください（好きなだけ。選ばずに終えることもできる）`,
+                    prompt:
+                        action.costBudget !== undefined
+                            ? `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください（残りコスト${action.costBudget}まで。選ばずに終えることもできる）`
+                            : `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください（好きなだけ。選ばずに終えることもできる）`,
                     candidates: [],
                     cardZone: "reveal",
                     cardIndices: pickable,
@@ -1425,7 +1443,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             kind: "option",
             prompt: `${sourceName}：${destVerb(action.dest, action.from).endsWith("する") ? `${destVerb(action.dest, action.from).slice(0, -2)}しますか` : `${destVerb(action.dest, action.from)}か`}？`,
             candidates: [],
-            options: ["発動する"],
+            options: [destVerb(action.dest, action.from)],
             optional: true,
             confirm: true,
             action: confirmed,
@@ -1635,6 +1653,23 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     const zonePid = action.side === "opponent" ? opp : owner
     const player = state.players[zonePid]
+    // G47-19（BS47-CP05）：デッキの上からN枚をゲームから除外する（公開ゾーン excludedCards へ）
+    if (!isSummonMove(action) && action.from === "deck" && action.dest === "excluded") {
+        const count = typeof action.count === "number" ? action.count : player.deck.length
+        if (count <= 0 || player.deck.length === 0) {
+            recordMoved(state, [])
+            if (player.deck.length === 0) log(state, `${sourceName}：${player.name}のデッキがなかった。`)
+            return
+        }
+        const n = Math.min(count, player.deck.length)
+        const movedIds = player.deck.splice(0, n)
+        onDeckRemoveAt(player, 0, movedIds.length)
+        player.excludedCards.push(...movedIds)
+        recordMoved(state, movedIds)
+        const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
+        log(state, `${player.name}はデッキの上から${movedIds.length}枚（${names}）をゲームから除外した。`)
+        return
+    }
     // random 指定（手札→デッキ下。BS42-X04-2）：内容を見ないで無作為に選びデッキの下へ戻す（自己耐性カードは公開して手札に残す）
     if (!isSummonMove(action) && action.random === true && action.from === "hand" && action.dest === "deckBottom") {
         const count = typeof action.count === "number" ? action.count : player.hand.length

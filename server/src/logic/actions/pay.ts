@@ -25,6 +25,7 @@ import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuIncludesGrandwalker, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
+import { normalLifeOf } from "../lifeCores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
 import { cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
@@ -47,6 +48,7 @@ import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, swapLifeSo
 import { fuuinDenial } from "../keywords/fuuinGate"
 import { usableGrandwalkerSkills, withSkillActivated } from "../grandwalker/skill"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { payConfirmText } from "./payConfirm"
 import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
 import { normalReserveOf } from "../soulCore"
@@ -55,7 +57,7 @@ import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestCh
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireEffectHasCandidate } from "./fireEffect"
-import { lastTargetsOf, newRecordScope, recordTargets, withMovedProbe } from "../record"
+import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, newRecordScope, recordDestroyedCount, recordTargets, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { needsPaidSpirit, paidValuesOf, bindPaidValues, paidSpiritCandidates, needsPaidSource, bindPaidSourceCost, paidSourceInstance, needsPaidDestination, bindPaidDestination, paidDestinationCandidates } from "./payPaidValues"
 import { zoneCardCostAs } from "../../../../shared/cost"
@@ -149,7 +151,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "discardAndFireSummonAsSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -304,6 +306,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     endAttackStepAfterBattle: () => true,
     // 「このターン終了後、『自分のターン』をもう1回行う」は予約するだけなので、いつでも成立する（BS41-X01【連覇】）
     extraTurnAfterThis: () => true,
+    // 創界神ヘラ【神技：4】：破棄は任意のため常に成立する（Q22915）
+    discardAndFireSummonAsSkill: () => true,
     // 「次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う」（BS42-X05-3）
     swapOpponentSteps: () => true,
     // バトルをただちに終了させる：バトル中のときだけ成立する（BSC22-094-1）
@@ -513,6 +517,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "timedEffect") return false
         if (action.target === "self" || action.target === "braveHost") return self !== null
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
+        // 直前に選んだ個体が記録済みなら、その個体がいるかで決める（BS45-RV010。相手のスピリットを探していた）。
+        // 使う前の判定やコストの側で決まる形では記録がまだ無いので、下の filter での判定に進む
+        if (action.target === "lastTargets") {
+            const ids = state.lastTargets?.[currentRecordScope(state)]
+            if (ids !== undefined) return ids.some((id) => findSpiritAny(state, id) !== null)
+        }
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap")) return true
@@ -790,15 +800,19 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (!found || found.pid === owner) return false
         return true
     },
-    // lifeCrush：相手のライフがcount以上で、ライフを減らす制限（lifeLossAllowed）に全部は止められない
+    // lifeCrush：相手のライフがcount以上で、ライフを減らす制限（lifeLossAllowed）でも指定数ぶん減らせる（Q7666）
     lifeCrush: (state, owner, self, action, _srcColors, srcType) => {
         if (action.type !== "lifeCrush") return false
         const opp = opponentOf(owner)
+        if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
         const count =
             action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+                ? countedAmount(state, owner, self, action.count || 1, action.countCounter, srcType)
                 : action.count
-        return count > 0 && state.players[opp].life >= count && lifeLossAllowed(state, { pid: opp, amount: count, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 }) > 0
+        if (count <= 0) return false
+        const availableLife = action.dest === "void" ? normalLifeOf(state, opp) : state.players[opp].life
+        const allowed = lifeLossAllowed(state, { pid: opp, amount: count, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
+        return action.upTo ? availableLife >= 1 && allowed > 0 : availableLife >= count && allowed >= count
     },
     // negateLifeDamageFromTarget：印を置く相手（対象未指定なら pickEnemyByBp の自動選択と同じ候補）が存在する
     negateLifeDamageFromTarget: (state, owner, _self, action, srcColors, srcType) => {
@@ -1341,19 +1355,29 @@ export function markPays(
     fields: { confirmed?: true; grandwalkerCoresTreatedAsPaid?: true; onceRevert?: { instanceId: string; effectId: string } },
     skipRevealOpenConfirmed = false,
 ): EffectAction {
-    const walk = (v: unknown): unknown => {
-        if (Array.isArray(v)) return v.map(walk)
+    // lead：使うと決めた時点で払うことも決まる、先頭の pay か。sequence の2つ目以降と pay の then の中は別の選択なので、確認済みにせず解決のときに聞く
+    // （「さらに、〜することで」が聞かれずに払われていた。BS45-RV010。2026-12-27）
+    const walk = (v: unknown, lead: boolean): unknown => {
+        if (Array.isArray(v)) return v.map((x) => walk(x, lead))
         if (v !== null && typeof v === "object") {
             const out: Record<string, unknown> = {}
-            for (const [k, x] of Object.entries(v)) out[k] = walk(x)
-            if (out.type === "pay" && ((out.tax === undefined && out.confirmAtResolve !== true) || out.confirmed === true)) {
-                if (!(skipRevealOpenConfirmed && (out.cost as { type?: string } | undefined)?.type === "revealOpen")) Object.assign(out, fields)
+            const isPay = (v as { type?: unknown }).type === "pay"
+            for (const [k, x] of Object.entries(v)) {
+                // modes は選んだこと自体が払う決定なので、中の先頭は確認済みにする（BSC30-X04）
+                out[k] = k === "actions" && Array.isArray(x) ? x.map((a, i) => walk(a, lead && i === 0)) : walk(x, k === "modes" || (lead && !(isPay && k === "then")))
+            }
+            if (isPay && ((out.tax === undefined && out.confirmAtResolve !== true) || out.confirmed === true)) {
+                const cost = out.cost as { type?: string; count?: unknown } | undefined
+                const { confirmed, ...rest } = fields
+                // 「好きなだけ」は0個を選べば払わずに済むので、重ねて聞かない
+                const decided = lead || cost?.count === "any" || out.confirmed === true
+                if (!(skipRevealOpenConfirmed && cost?.type === "revealOpen")) Object.assign(out, rest, decided && confirmed ? { confirmed } : {})
             }
             return out
         }
         return v
     }
-    return walk(action) as EffectAction
+    return walk(action, true) as EffectAction
 }
 
 export function markPayConfirmed(action: EffectAction): EffectAction {
@@ -1526,21 +1550,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
         // 税・confirmAtResolve は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
         const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve ? { confirmed: true as const } : {}) }
-        const prompt = action.tax
-            ? `${action.tax.source}：${action.tax.phrase}なければ、${action.tax.target}の効果を発揮できません。${action.tax.verb}ますか？`
-            // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
-            : action.cost.type === "revealOpen"
-            ? `${sourceName}：デッキをオープンしますか？`
-            : action.cost.type === "excludeDeckAndTrash"
-            ? `${sourceName}：デッキ${Math.max(0, state.players[owner].deck.length - action.cost.deckRemaining)}枚・トラッシュ${state.players[owner].trashCards.length}枚をゲームから除外します。発動しますか？`
-            : action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all"
-            ? `${sourceName}：相手の手札をすべて破棄しますか？`
-            : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)
-            ? `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`
-            : action.then.type === "redirectUsedMagic" && action.then.to === "hand" && action.cost.type === "removeCores" && typeof action.cost.count === "number"
-            ? `${sourceName}：${action.cost.count}コスト支払って手札に戻しますか？`
-            : `${sourceName}：コストを支払って効果を発揮しますか？`
-        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId })
+        const { prompt, accept } = payConfirmText(state, owner, sourceName, action, soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost))
+        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId }, accept)
         return
     }
     const verdict = judge()
@@ -1800,7 +1811,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）
     if (action.oncePerTurn === true && self && payOnceKey !== undefined) markOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")
     const outerTargets = lastTargetsOf(state)
+    const outerDestroyedCount = lastDestroyedCountOf(state)
     const scope = newRecordScope()
+    if (outerDestroyedCount > 0) recordDestroyedCount(state, outerDestroyedCount, scope)
     const resolvedCost: EffectAction =
         cost.type === "combineOwnBrave" && cost.braveFromLastTarget === true && cost.braveFromLastTargetIds === undefined
             ? { ...cost, braveFromLastTargetIds: outerTargets }

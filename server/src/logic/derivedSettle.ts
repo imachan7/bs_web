@@ -28,7 +28,8 @@ export function hasPendingFramesOfEffect(state: GameState, effectId: string): bo
         (f) =>
             (f.kind === "action" && f.effectId === effectId) ||
             (f.kind === "destroyBatch" && f.context?.effectId === effectId) ||
-            (f.kind === "kagemushaStep" && f.effectId === effectId),
+            (f.kind === "kagemushaStep" && f.effectId === effectId) ||
+            (f.kind === "coreRemoveRedirectStep" && f.resume.effectId === effectId),
     )
 }
 
@@ -41,7 +42,8 @@ export function hasPendingEffectFrames(state: GameState): boolean {
         (f) =>
             (f.kind === "action" && f.effectId !== undefined) ||
             (f.kind === "destroyBatch" && f.context?.effectId !== undefined) ||
-            (f.kind === "kagemushaStep" && f.effectId !== undefined),
+            (f.kind === "kagemushaStep" && f.effectId !== undefined) ||
+            (f.kind === "coreRemoveRedirectStep" && f.resume.effectId !== undefined),
     )
 }
 
@@ -454,7 +456,7 @@ export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx, action
 }
 
 // bindEventTargets が書いた instanceIn / waitingEventSubjects（from と同じ並びのもの）を ids に置き換える
-function widenEventTargets(action: EffectAction, from: string[], ids: string[]): EffectAction {
+export function widenEventTargets(action: EffectAction, from: string[], ids: string[]): EffectAction {
     const widen = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(widen)
         if (v === null || typeof v !== "object") return v
@@ -468,7 +470,7 @@ function widenEventTargets(action: EffectAction, from: string[], ids: string[]):
 }
 
 // collectBraveNexusItems が直接 items へ積んだ項目も、holdDerived と同じ mergeKey＋subjectIds で1項目に束ねる
-function mergeCollectedByKey(state: GameState, items: CollectedTrigger[]): void {
+export function mergeCollectedByKey(state: GameState, items: CollectedTrigger[]): void {
     const keptByKey = new Map<string, CollectedTrigger>()
     for (let i = 0; i < items.length; ) {
         const cur = items[i]!

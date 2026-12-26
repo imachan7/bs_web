@@ -18,6 +18,7 @@ export type EffectCounter =
     | { ownFieldCostTotal: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットの今のコスト合計（Q5587）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）
     | "ownSetBursts" // 自分のセットしているバーストの枚数（0 か 1。召喚条件「自分のバーストがセットされている」用。BS38-049）
+    | "topKourinOriginCost" // このスピリット（self）の1番上の煌臨元カードのコスト（無ければ0。G46-22・BS46-X05）
     | "lastDestroyedChimei" // 直前に破壊したカードの【地鳴】で指定された枚数（効果で増えたぶん込み。26RBS01-125）
     | "opponentCoresTotal" // 相手のフィールド・リザーブ・トラッシュのコアの合計（ownCoresTotal の相手版）
     | { div: [EffectCounter, number] } // 1つ目 ÷ 2つ目（切り捨て）。「◯2体につき1体」（26RDB01-052）
@@ -113,6 +114,7 @@ export type EffectCounter =
     | "opponentFieldColorsWithUltimates" // 相手フィールドのスピリット/アルティメット/ネクサスの色の種類数（重複除く。BS32-026）
     | "opponentFieldSpiritColors" // opponentFieldColorsのスピリット限定版（ネクサスを含めない。BS15共通器）
     | "ownFieldSpiritColors" // 自分のフィールドのスピリットの色の種類数（重複除く。多色1体は色の数だけ数える。ネクサスは含めない。fieldColorCount を自分側で使う）
+    | "ownMonoColorSpiritDistinctColors" // G46-30（BS46-XX01）：色が異なる自分の色1色のスピリットの数（多色スピリットは除外し、単色スピリットが持つ色の種類数を数える）
     | "ownSymbolColors" // 自分のフィールドのシンボルから作れる異なる色の最大数（1シンボル1色・究極シンボル除外。ownSymbolColorCount。Q26613・Q16780・Q16781）
     | "ownDistinctTeamSpirits" // チーム名が異なる自分のスピリット数（チーム無しは除外・2チーム持ちは二部マッチングで最大化。ownDistinctTeamSpiritCount。BSC23-039-2・Q11846）
     | { ownSpiritSymbolColors: FamilyFilter } // 系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）

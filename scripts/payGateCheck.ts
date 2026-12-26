@@ -23,6 +23,7 @@ const GATE_KINDS = new Set([
     "summonEffectTakeover", // summonEffectTakeover.ts が召喚して引き取るかを必ず聞く（P17-17）
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
+    "targetNegateByTegamotoToHand", // targetNegate.ts が手元から戻すカード（使わない含む）を対話で必ず聞く（F47-10・BS47-045）
     "exhaustPreventByPay",
     "coreFloorByPay",
     "vanishSaveByPay",

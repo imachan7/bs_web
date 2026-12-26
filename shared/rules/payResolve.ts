@@ -36,6 +36,7 @@ import {
     canExhaustNexus,
     coresToOpponentReserveGoToTrash,
     costExhaustLocked,
+    grandwalkerCorePlacementBlocked,
     hasGlobalConstraint,
     lifeLossAllowed,
     ownBurstDiscardBlocked,
@@ -135,6 +136,7 @@ export const ACTIVATED_PAY_TYPES = [
     "grandwalkerCores",
     "placeGrandwalkerCores",
     "takeGrandwalkerCores",
+    "discardAndFireSummonAsSkill",
     "chooseActionMode",
     "returnLastUsedMagicToHand",
     "revealOpen",
@@ -187,6 +189,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return head.every((a, i) => {
                 // 同じ sequence の前の処理が記録した対象だけを見る形。候補の有無は前の処理で判定できる
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && "lastTargetMatches" in a.cond) return true
                 return payActionSupportedForShared(a, hasCounted)
             })
         }
@@ -247,10 +250,11 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             if (action.from !== "hand") return false
             return !pickUnsupported(action.pick)
         case "moveCards": {
+            if (action.from === "deck" && action.dest === "excluded") return true
             if (action.from === "deck" || action.from === "revealed") return false
             if (action.side === "opponent") return false
             if (action.fromEvent || action.lastMovedOnly || action.onlyEventCard || action.onlyCardIds !== undefined || action.hitCardOnly) return false
-            if ("picks" in action && action.picks !== undefined) return false
+            if ("picks" in action && action.picks !== undefined) return action.picksOptional === true && action.dest === "summon" && !action.picks.some(pickUnsupported)
             return !pickUnsupported(action.pick)
         }
         case "moveSoulCore":
@@ -579,7 +583,15 @@ export function moveCardsPayableShared(
         return false
     }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    if (action.from === "deck" && action.dest === "excluded") {
+        const need = typeof action.count === "number" ? action.count : 1
+        return need >= 1 && deckCountOf(board.players[zonePid]) >= need
+    }
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, zonePid))
+    if ("picks" in action && action.picks !== undefined && action.picksOptional === true && action.dest === "summon") {
+        const { picks, picksOptional: _po, ...rest } = action
+        return picks.some((p) => moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).length >= 1 || (action.alsoFrom !== undefined && moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom }, undefined, self?.cardId, ctx).length >= 1))
+    }
     const primaryCands =
         action.from === "fieldMagic"
             ? []
@@ -754,22 +766,15 @@ function coreGainAllowedShared(
                 if (!entryActive(board, sourcePid, source, effect, level)) continue
                 const c = effect.constraint
                 if (c.side !== "both" && sourcePid === a.pid) continue
-                if (
-                    c.sourceTypes !== undefined &&
-                    !effectSourceTypeMatches(
-                        c.sourceTypes,
-                        a.srcType,
-                        a.srcType !== undefined && ctx?.effectSource?.type === a.srcType ? ctx.effectSource.extraSourceTypes : undefined,
-                    )
-                ) {
-                    continue
-                }
+                if (c.sourceTypes !== undefined && !effectSourceTypeMatches(c.sourceTypes, a.srcType, a.srcType !== undefined && ctx?.effectSource?.type === a.srcType ? ctx.effectSource.extraSourceTypes : undefined)) continue
+                if (c.sourceColors !== undefined && !(a.srcColors ?? ctx?.effectSource?.colors)?.some((col) => c.sourceColors!.includes(col))) continue
                 if (!c.from.includes(a.from as "void" | "trash") || !c.to.includes(a.to as "life" | "field" | "reserve")) continue
                 if (effect.phase !== undefined && effect.phase !== board.phase) continue
                 if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
                 if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
                 noteCoverage(effect, "globalConstraint")
-                remaining = Math.min(remaining, c.max - (board.coreGainCountThisTurn?.[a.pid] ?? 0))
+                const used = c.perEffect ? (ctx?.effectSource?.effectId ? (board.coreGainCountByEffect?.[`${ctx.effectSource.effectId}:${a.pid}`] ?? 0) : 0) : (board.coreGainCountThisTurn?.[a.pid] ?? 0)
+                remaining = Math.min(remaining, c.max - used)
             }
         }
     }
@@ -1118,7 +1123,7 @@ export function canPayResolveShared(
 ): boolean {
     switch (action.type) {
         case "grandwalkerCores":
-            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count)
+            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount)
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
             if (action.to === "ownSpirit" && !board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId))) return false
@@ -1136,24 +1141,43 @@ export function canPayResolveShared(
             const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
             if (need < 1) return false
             const selfOk = action.orSelf === true && self !== null && !coreIntakeRefused(self)
-            const matches = matchingGrandwalkers(board, owner, action.pick).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+            const matches = grandwalkerCorePlacementBlocked(board)
+                ? []
+                : matchingGrandwalkers(board, owner, action.pick).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
             if (matches.length === 0 && !selfOk) return false
             if (action.from === "void") return true
             const totalRoom = matches.reduce((sum, m) => sum + grandwalkerCoreRoom(m.inst), 0) + (selfOk ? Infinity : 0)
             const maxRoom = selfOk ? Infinity : Math.max(...matches.map((m) => grandwalkerCoreRoom(m.inst)))
-            const required =
+            const fullRequired =
                 action.share === "each"
                     ? matches.reduce((sum, m) => sum + Math.min(need, grandwalkerCoreRoom(m.inst)), 0) + (selfOk ? need : 0)
                     : action.share === "spread"
                       ? Math.min(need, totalRoom)
                       : Math.min(need, maxRoom)
+            const required = action.upTo === true ? Math.min(1, fullRequired) : fullRequired
             if (required < 1) return false
             if (action.from === "ownTrash") return normalTrashOf(board.players[owner]) >= required
-            if (action.from === "self") return self !== null && normalCoresOn(board.players[owner], self) >= required
+            if (action.from === "self") {
+                if (self === null) return false
+                const avail =
+                    card(self.cardId).type === "nexus"
+                        ? normalCoresOn(board.players[owner], self)
+                        : coreRemovalAllowed(board, {
+                              ownerPid: owner,
+                              target: self,
+                              amount: self.cores,
+                              cause: "effect",
+                              actorPid: owner,
+                              sourceType: srcType,
+                              soulMode: "normalOnly",
+                          })
+                return avail >= required
+            }
             const p = board.players[owner]
-            const normalLife = Math.max(0, p.life - (p.soulCore?.zone === "life" ? 1 : 0))
+            // Q19542：ライフの[ソウルコア]は創界神ネクサスには置けないが、orSelf の自身には置ける
+            const lifePool = selfOk ? p.life : Math.max(0, p.life - (p.soulCore?.zone === "life" ? 1 : 0))
             return (
-                normalLife >= required &&
+                lifePool >= required &&
                 lifeLossAllowed(board, { pid: owner, amount: required, cause: "effect", actorPid: owner, sourceInstance: self ?? undefined }) >= required
             )
         }
@@ -1167,9 +1191,11 @@ export function canPayResolveShared(
                     e.kind === "triggered" && e.trigger === action.trigger && entryActive(board, owner, src, e, level)))
         }
         case "lifeCrush": {
-            const opp = opponentOf(owner)
-            return board.players[opp].life >= 1 &&
-                lifeLossAllowed(board, { pid: opp, amount: 1, cause: "effect", actorPid: owner, sourceInstance: self ?? undefined }) >= 1
+            if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
+            const opp = opponentOf(owner), p = board.players[opp], count = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count || 1, action.countCounter, ctx) : action.count
+            const avail = action.dest === "void" ? Math.max(0, p.life - (p.soulCore?.zone === "life" ? 1 : 0)) : p.life
+            const allowed = count > 0 ? lifeLossAllowed(board, { pid: opp, amount: count, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 }) : 0
+            return count > 0 && (action.upTo ? avail >= 1 && allowed >= 1 : avail >= count && allowed >= count)
         }
         case "draw": {
             const count =
@@ -1289,6 +1315,7 @@ export function canPayResolveShared(
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && "lastTargetMatches" in a.cond) return true
                 return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
             })
         }
@@ -1296,6 +1323,24 @@ export function canPayResolveShared(
             const player = board.players[owner]
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
             if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLifeShared(board, owner, 1, self))) return false
+            const soul = player.soulCore
+            if (soul?.zone === "instance") {
+                const fromInst = battlers(player).find((s) => s.instanceId === soul.instanceId)
+                if (
+                    fromInst !== undefined &&
+                    coreRemovalAllowed(board, {
+                        ownerPid: owner,
+                        target: fromInst,
+                        amount: 1,
+                        cause: "effect",
+                        actorPid: owner,
+                        sourceType: srcType,
+                        soulMode: "soulOnly",
+                    }) < 1
+                ) {
+                    return false
+                }
+            }
             if (!moveSoulCoreFromFilterOkShared(board, owner, self, action.fromFilter)) return false
             if (action.to !== "instance") return true
             return moveSoulCoreDestinationCandidatesShared(board, owner, self, action).length > 0
@@ -1534,6 +1579,8 @@ export function canPayResolveShared(
         case "endBattle":
             return board.battle !== null
         case "extraTurnAfterThis":
+            return true
+        case "discardAndFireSummonAsSkill":
             return true
         case "swapOpponentSteps":
             return true

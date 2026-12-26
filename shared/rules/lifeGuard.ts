@@ -51,6 +51,7 @@ function guardIndividual(g: LifeGuardDef, sourceInstance: CardInstance | undefin
     if (!sourceInstance) return undefined
     const type = card(sourceInstance.cardId).type
     if (type === "spirit") return sourceInstance
+    if (type === "nexus" && g.per === "spiritOrNexus") return sourceInstance
     if (type === "ultimate" && g.source !== undefined && filterIncludesKind(g.source, "ultimate")) return sourceInstance
     return undefined
 }
@@ -60,7 +61,7 @@ function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery): boolean {
     if (g.from === "effect" && q.cause !== "effect") return false
     if (g.byOpponentOnly && q.actorPid === q.pid) return false
     if (g.effectSource?.sourceTypes && !effectSourceTypeMatches(g.effectSource.sourceTypes, q.sourceType, q.extraSourceTypes)) return false
-    if (g.per === "spirit" && !guardIndividual(g, q.sourceInstance)) return false
+    if ((g.per === "spirit" || g.per === "spiritOrNexus") && !guardIndividual(g, q.sourceInstance)) return false
     // spiritPerAttack：バトル中だけ。減らすのがスピリット（アルティメットは対象外）でなければ当たらない
     if (g.per === "spiritPerAttack" && (!board.battle || !q.sourceInstance || card(q.sourceInstance.cardId).type !== "spirit")) return false
     if (g.per === "sourceWhileActive" && !q.sourceInstance) return false
@@ -92,7 +93,7 @@ export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; 
         if (g.max !== undefined) {
             const dealt = g.total
                 ? (g.used ?? 0)
-                : g.per === "spirit"
+                : g.per === "spirit" || g.per === "spiritOrNexus"
                   ? (guardIndividual(g, q.sourceInstance)?.lifeDealtThisTurn?.[q.pid] ?? 0)
                   : g.per === "spiritPerAttack"
                     ? (q.sourceInstance ? (board.battle?.lifeDealtByInstance?.[q.sourceInstance.instanceId]?.[q.pid] ?? 0) : 0)

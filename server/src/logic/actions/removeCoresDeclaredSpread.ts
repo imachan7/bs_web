@@ -7,6 +7,7 @@ import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { findSpiritAny, requestChoice } from "../EffectModules"
 import { settleTargets } from "../designation"
 import { attemptOf } from "./filter"
+import { askCoreRemoveRedirect } from "../coreRemoveRedirect"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type Dest = "reserve" | "trash" | "void" | "life"
@@ -169,6 +170,11 @@ export function resolveDeclaredSpread(ctx: ActionCtx, action0: RemoveCoresAction
 
         const execList: { id: string; count: number }[] = []
         if (fieldDeclaredIds.length > 0) {
+            // BS47-033（F47-4）：配分宣言で剣獣に割り当てられたら、場の分の配分を指定し直せる
+            if (!(action.coreRedirect !== undefined && "offered" in action.coreRedirect)) {
+                const allocation = fieldDeclaredIds.flatMap((id) => Array.from({ length: plan[id]! }, () => id))
+                if (askCoreRemoveRedirect(ctx, action, "spread", fieldDeclaredIds, allMatchingFieldIds(ctx, ops), allocation)) return
+            }
             const settled = settleTargets(
                 ctx,
                 action,

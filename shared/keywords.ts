@@ -171,6 +171,8 @@ export const KEYWORD_REGISTRY = {
     mugenEn: { label: "無限焔", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック撃破でライフ貫通＆回復", color: "#D9432F", style: "clash" } },
     // 挙動は pay のコスト lineUp＋keywords/myUnit.ts
     myUnit: { label: "マイユニット", grant: "labelOnly", labeled: true, vfx: { caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" } },
+    // SD47-002。挙動は swapReserveSoulCoreWithLifeCore（keywords/fuuinGate.ts の applyNazoFuuin）。《封印》として扱い、ライフ増減・バーストは起きない（Q17030・Q17031）
+    nazofuuin: { label: "謎封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアとライフを入れ替える", color: "#E6A635", style: "soul" } },
     // 起動効果（activated の attackInstead）に付ける
     onstage: { label: "オンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" } },
     // 挙動は activated（flashBattle・1コスト支払いで神皇1回復＋fromMaxCoresSelf 動的ブロック不可。Q6288〜Q6290）
@@ -202,6 +204,10 @@ export const KEYWORD_REGISTRY = {
     shinGekitotsu: { label: "真・激突", grant: "paired", labeled: true, vfx: { caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" } },
     // 手札とトラッシュから系統「神皇」のスピリット1枚ずつを無償召喚（Q6285）
     shingun: { label: "神軍", grant: "labelOnly", labeled: true, vfx: { caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" } },
+    // SD47-X03。挙動は triggered（onBattleEnd・heading:"attack"）の chooseActionMode（1コスト支払い／自緑創界神1コア移動→回復。Q17042）
+    shinhishou: { label: "神飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時コストか創界神コアで回復", color: "#5EB870", style: "speed" } },
+    // SD46-X02。挙動は triggered（onAttack）の revealOpen 2→placeGrandwalkerCores→lifeCrush→手札回収。【砲撃】としては扱わない（Q17023・Q17024）
+    shinhogeki: { label: "神砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "封印中オープンして創界神コア+1＆ライフ減少", color: "#E05232", style: "crush" } },
     // CB02（FC2-1a）。step（attack開始時）の pay（自身手札戻し→手札無償召喚）。Q1120〜Q1126
     shinka: { label: "進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し成熟期へ進化", color: "#E07A2B", style: "awaken" } },
     // BSC30-011。【影武者】とは別枠（Q12128）。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"shinKagemusha"）

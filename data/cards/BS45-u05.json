@@ -24,6 +24,7 @@
         "id": "BS45-091-e1",
         "kind": "burst",
         "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": ["spirit"],
         "alsoOnKourin": true,
         "action": {
           "type": "destroy",

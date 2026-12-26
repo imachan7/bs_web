@@ -58,7 +58,7 @@ console.log("=== 1. F59: BSC24-X02 宇宙恐竜ゼットン（破壊できなか
     handleAction(s, "p1", { type: "nextPhase" })
     handleAction(s, "p1", { type: "attack", instanceId: zetton.instanceId })
     assert(s.pendingChoice !== null && s.pendingChoice.confirm === true, "1a: 破壊対象不在で任意ドロー確認が出る")
-    handleAction(s, "p1", { type: "resolveChoice", option: "発動する" })
+    handleAction(s, "p1", { type: "resolveChoice", option: "ドローする" })
     assert(s.players.p1.hand.length === handBefore + 3, `1a: 承認で3枚ドロー（実際=${s.players.p1.hand.length - handBefore}）`)
 
     // 1b. 動く（対話あり・スキップ）：確認をスキップすればドローしない

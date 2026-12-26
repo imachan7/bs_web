@@ -143,6 +143,8 @@
       {
         "id": "BS45-008-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -866,6 +868,7 @@
         "id": "BS45-042-e1",
         "kind": "burst",
         "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": ["spirit"],
         "alsoOnKourin": true,
         "activateWhenDiscardedByOpponent": true,
         "action": {
@@ -1130,6 +1133,8 @@
       {
         "id": "BS45-X04-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

@@ -88,7 +88,7 @@ try {
         attack(s, a.instanceId)
         assert(takeLife(s) === null, "ライフで受ける")
         assert(s.pendingChoice?.confirm === true && s.pendingChoice.pid === "p1", "アタック側に確認が出る")
-        assert(handleAction(s, "p1", { type: "resolveChoice", option: "発動する" }) === null, "置換を選ぶ")
+        assert(handleAction(s, "p1", { type: "resolveChoice", option: "置く" }) === null, "置換を選ぶ")
         assert(s.players.p2.life === 4, "ライフは4")
         assert(s.players.p2.reserve === 13, "コア3個が相手のリザーブへ")
         assert(s.players.p2.hand.length === handBefore + 1, "ownLifeDamaged が誘発した")
@@ -102,7 +102,7 @@ try {
         const a = put(s, "p1", ROKU)
         attack(s, a.instanceId)
         takeLife(s)
-        assert(handleAction(s, "p1", { type: "resolveChoice", option: "発動する" }) === null, `ライフ${from}で置換を選ぶ`)
+        assert(handleAction(s, "p1", { type: "resolveChoice", option: "置く" }) === null, `ライフ${from}で置換を選ぶ`)
         assert(s.players.p2.life === to, `ライフ${from}→${to}`)
     }
     {
@@ -145,7 +145,7 @@ try {
         attack(s, a.instanceId)
         takeLife(s)
         assert(s.pendingChoice?.confirm === true, "系統が合う地竜のアタックには確認が出る")
-        handleAction(s, "p1", { type: "resolveChoice", option: "発動する" })
+        handleAction(s, "p1", { type: "resolveChoice", option: "置く" })
         assert(s.players.p2.life === 4, "地竜のアタックで7→4")
 
         const t = game("c5b", 7, true)

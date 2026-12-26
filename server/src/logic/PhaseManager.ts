@@ -10,6 +10,7 @@ import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFr
 import { attackStepSkippedFor, attackStepUnavailable, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { nextStep } from "../../../shared/rules/stepOrder"
+import { ownAllBattlersNameIncludes } from "../../../shared/rules/level"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
@@ -211,8 +212,11 @@ function turnStartSegments(state: GameState): (() => void)[] {
                 delete nexus.coresLinkedTo
                 delete nexus.coresOverride
             }
-            // 「次の自分のスタートステップまで」の記録は、置いた側のスタートステップ開始時に切れる（BS39-RVX02）
-            state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOwnStart" && r.ownerPid === pid))
+            // 「次の自分のスタートステップまで」の記録は、置いた側のスタートステップ開始時に切れる（BS39-RVX02）。
+            // 「次の相手のスタートステップまで」の記録は、置いた側の相手のスタートステップ開始時に切れる（F47-18・BS47-075）
+            state.timedEffects = state.timedEffects.filter(
+                (r) => !(r.until === "nextOwnStart" && r.ownerPid === pid) && !(r.until === "nextOpponentStart" && r.ownerPid !== pid),
+            )
             fireStepTriggers(state, "start")
         },
         // コアステップ①：コアを置くより前に発火する効果（「コアを置かないことで〜する」）。
@@ -273,6 +277,8 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (state.winner) return // デッキ切れ敗北時はステップ誘発を発火させない
             fireStepTriggers(state, "draw", undefined, "enter", "after")
         },
+        // ドローステップ③：追加ドローステップの判定点（driveTurnStart が DRAW_REPEAT_SEGMENT で処理。F47-8・BS47-038）
+        () => {},
         // リフレッシュステップ①：コアを戻すより前に発火する効果（【呪縛】Q5939）。
         // コアステップ・ドローステップと同じく区間を分け、選択待ちなら再開はコア戻し本体から
         () => {
@@ -397,6 +403,14 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
                 i = CORE_BEFORE_SEGMENT - 1
                 continue
             }
+            if (
+                i === DRAW_REPEAT_SEGMENT &&
+                !stepSkippedByRule(state, state.turnPlayer, "draw") &&
+                tryRepeatDrawStep(state, state.turnPlayer)
+            ) {
+                i = DRAW_BEFORE_SEGMENT - 1
+                continue
+            }
             if (!runSegment(i)) return
         }
     } else if (fromIndex <= MAIN_SEGMENT) {
@@ -411,6 +425,14 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
                     tryRepeatCoreStep(state, state.turnPlayer)
                 ) {
                     i = CORE_BEFORE_SEGMENT - 1
+                    continue
+                }
+                if (
+                    i === DRAW_REPEAT_SEGMENT &&
+                    !stepSkippedByRule(state, state.turnPlayer, "draw") &&
+                    tryRepeatDrawStep(state, state.turnPlayer)
+                ) {
+                    i = DRAW_BEFORE_SEGMENT - 1
                     continue
                 }
                 if (!runSegment(i)) return
@@ -457,24 +479,43 @@ const CORE_BEFORE_SEGMENT = 1
 const CORE_REPEAT_SEGMENT = 4
 const DRAW_BEFORE_SEGMENT = 5
 const DRAW_GAIN_SEGMENT = 6
-const REFRESH_BEFORE_SEGMENT = 7
-const REFRESH_END_SEGMENT = 9
-const MAIN_SEGMENT = 10
+const DRAW_REPEAT_SEGMENT = 7
+const REFRESH_BEFORE_SEGMENT = 8
+const REFRESH_END_SEGMENT = 10
+const MAIN_SEGMENT = 11
 const STEP_SEGMENT_RANGE: Record<TurnStartStep, readonly [number, number]> = {
     start: [0, 0],
     core: [CORE_BEFORE_SEGMENT, CORE_REPEAT_SEGMENT],
-    draw: [DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT],
+    draw: [DRAW_BEFORE_SEGMENT, DRAW_REPEAT_SEGMENT],
     refresh: [REFRESH_BEFORE_SEGMENT, REFRESH_END_SEGMENT],
     main: [MAIN_SEGMENT, MAIN_SEGMENT],
 }
 function stepOfSegment(index: number): TurnStartStep {
     if (index === 0) return "start"
     if (index <= CORE_REPEAT_SEGMENT) return "core"
-    if (index <= DRAW_GAIN_SEGMENT) return "draw"
+    if (index <= DRAW_REPEAT_SEGMENT) return "draw"
     if (index <= REFRESH_END_SEGMENT) return "refresh"
     return "main"
 }
 const EXTRA_STEP_SEGMENTS = { ドローステップ: [DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT], リフレッシュステップ: [REFRESH_BEFORE_SEGMENT, REFRESH_END_SEGMENT], メインステップ: [MAIN_SEGMENT, MAIN_SEGMENT] } as const
+
+function tryRepeatDrawStep(state: GameState, pid: PlayerId): boolean {
+    if (state.extraDrawStepDoneThisTurn === true) return false
+    const player = state.players[pid]
+    for (const inst of [...battlers(player), ...nexusInstances(player)]) {
+        const level = currentLevel(inst).level
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "extraDrawStepAfterDrawStep") continue
+            if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
+            if (!ownAllBattlersNameIncludes(state, pid, effect.condition.ownAllBattlersNameIncludes)) continue
+            noteCoverage(effect, "extraDrawStepAfterDrawStep")
+            state.extraDrawStepDoneThisTurn = true
+            log(state, `${getCard(inst.cardId).name}の効果で、${player.name}は追加でドローステップを1回行う。`)
+            return true
+        }
+    }
+    return false
+}
 export const EXTRA_STEP_OPTIONS = Object.keys(EXTRA_STEP_SEGMENTS) as (keyof typeof EXTRA_STEP_SEGMENTS)[]
 
 // BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
@@ -700,6 +741,7 @@ export function toAttackPhase(state: GameState): void {
     delete state.gx08ExtraMain
     endStepScoped(state)
     state.phase = "attack"
+    state.attackStepSeq = (state.attackStepSeq ?? 0) + 1
     // 「次の『相手のアタックステップ』開始時まで」は、記録を置いた側の相手がアタックステップに入った時点で切れる
     state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOpponentAttackStep" && r.ownerPid !== state.turnPlayer))
     log(state, `${state.players[state.turnPlayer].name}はアタックステップに移行した。`)
@@ -922,9 +964,10 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
     // 「次のリフレッシュステップで」等の記録だけはターンをまたいで残す（ただしこのターンプレイヤーの skipSteps はターン終了で消費）
-    state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, state.turnPlayer) && (r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || ((r.until === "nextOpponentTurn" || r.until === "nextOpponentEndStep") && r.ownerPid === state.turnPlayer)))
+    state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, state.turnPlayer) && (r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || r.until === "nextOpponentStart" || ((r.until === "nextOpponentTurn" || r.until === "nextOpponentEndStep") && r.ownerPid === state.turnPlayer) || (r.until === "nextOwnEndStep" && r.ownerPid !== state.turnPlayer)))
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
+    delete state.extraDrawStepDoneThisTurn
     delete state.extraMainStep
     delete state.gx08ExtraMain
     delete state.inExtraAttackStep
@@ -961,6 +1004,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     state.millCountThisTurn = { p1: 0, p2: 0 }
     delete state.millCountThisTurnBrave
     state.coreGainCountThisTurn = { p1: 0, p2: 0 }
+    state.coreGainCountByEffect = {}
     state.millCountThisTurnMutual = { p1: 0, p2: 0 }
 
     // PX18 時統べる幻龍神アマテラス：atTurnEnd（ターン終了時効果）の解決で extraAttackStep が
@@ -1005,6 +1049,10 @@ function resetPerTurnPlayerState(state: GameState): void {
             delete inst.attackedThisTurn
             inst.blockConstraintNegatedThisTurn = false
             inst.tempAlsoCosts = []
+            delete inst.lifeDealtThisTurn
+            delete inst.lifeDealtGuardedThisTurn
+        }
+        for (const inst of nexusInstances(state.players[pid])) {
             delete inst.lifeDealtThisTurn
             delete inst.lifeDealtGuardedThisTurn
         }

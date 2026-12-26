@@ -130,6 +130,15 @@ function collectFromEffects(effects: unknown): {
                 "fixed" in (((rec.cost as Record<string, unknown>).summonSpiritFromHand as Record<string, unknown>).pay as object)
             ) {
                 entryFixed.push({ kind, pay: ((rec.cost as Record<string, unknown>).summonSpiritFromHand as Record<string, unknown>).pay })
+            } else if (
+                kind === "beforeOwnLifeDamagedFromHand" &&
+                typeof rec.thenPay === "object" &&
+                rec.thenPay !== null &&
+                typeof (rec.thenPay as Record<string, unknown>).summonSelf === "object" &&
+                (rec.thenPay as Record<string, unknown>).summonSelf !== null &&
+                "fixed" in ((rec.thenPay as Record<string, unknown>).summonSelf as object)
+            ) {
+                entryFixed.push({ kind, pay: (rec.thenPay as Record<string, unknown>).summonSelf })
             } else if (UNSUPPORTED_FIXED_KINDS.has(kind)) {
                 unsupportedKinds.push(kind)
             }

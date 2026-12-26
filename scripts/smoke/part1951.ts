@@ -478,7 +478,7 @@ console.log("=== 6. 既存カードの直し：相手の手札すべてを破棄
             `016: 破棄の確認が出る（実際: ${s.pendingChoice?.prompt ?? "なし"}）`,
         )
         assert(s.players.p1.field.spirits.some((x) => x.cardId === C016), "016: 破棄確認の時点で召喚は済んでいる")
-        if (accept) answer(s, "p1", { option: "発動する" })
+        if (accept) answer(s, "p1", { option: "破棄する" })
         else answer(s, "p1", {})
         assert(s.players.p1.field.spirits.some((x) => x.cardId === C016), "016: 断っても召喚はそのまま")
         assert(s.players.p2.hand.length === (accept ? 3 : 5), `016: ${accept ? "承諾で3枚" : "断れば5枚のまま"}（実際:${s.players.p2.hand.length}）`)
@@ -497,7 +497,7 @@ console.log("=== 6. 既存カードの直し：相手の手札すべてを破棄
             s.pendingChoice?.kind === "option" && s.pendingChoice.prompt.includes("相手の手札をすべて破棄しますか？"),
             `083: 破棄の確認が出る（実際: ${s.pendingChoice?.prompt ?? "なし"}）`,
         )
-        if (accept) answer(s, "p1", { option: "発動する" })
+        if (accept) answer(s, "p1", { option: "破棄する" })
         else answer(s, "p1", {})
         // フラッシュ支払い確認が出たら断る
         if (s.pendingChoice !== null) answer(s, "p1", {})
@@ -524,7 +524,7 @@ console.log("=== 6. 既存カードの直し：相手の手札すべてを破棄
             `055: バースト発動後に破棄の確認が出る（実際: ${s.pendingChoice?.prompt ?? "なし"}）`,
         )
         assert(s.players.p1.field.spirits.some((x) => x.cardId === C013), "055: 破棄確認の時点でSバーストの召喚は済んでいる")
-        if (accept) answer(s, "p1", { option: "発動する" })
+        if (accept) answer(s, "p1", { option: "破棄する" })
         else answer(s, "p1", {})
         assert(s.players.p1.field.spirits.some((x) => x.cardId === C013), "055: 断ってもSバーストの召喚はそのまま")
         assert(s.players.p2.hand.length === (accept ? 2 : 5), `055: ${accept ? "承諾で2枚" : "断れば5枚のまま"}（実際:${s.players.p2.hand.length}）`)

@@ -106,6 +106,7 @@ export interface CardInstance {
     magicFreeUseCount?: number // 同上：magicFreeUseTurn === state.turn の間だけ有効な、そのターンに実際に無償使用した回数（「ターンに2回しか使えない」の実測カウント。confirmで断った・候補が無かった場合は増えない）
     oncePerTurnMagicCount?: { turn: number; p1: number; p2: number } // magicRestriction:"oncePerTurnAll" の個体ごとの使用回数（Q1911・Q2055・Q3027：召喚後かつ効果有効中に使った回数だけを数える。turn が一致しない間は0扱い）
     triggeredUsedTurn?: Record<string, number> // kind:"triggered" の oncePerTurn 用。effectId -> 最後に発揮したターン番号（stepUsedTurnと同型。BS11-032 天王神獣スレイ・ウラノス）
+    triggeredUsedAttackStep?: Record<string, number> // kind:"triggered" の oncePerAttackStep 用（F47-14・BS47-081）。effectId -> 最後に発揮したアタックステップ通し番号（GameState.attackStepSeq）
     triggeredUsedCount?: Record<string, { turn: number; count: number }> // kind:"fieldEvent" の maxPerTurn 用。effectId -> そのターンに発揮した回数（BS19-X06「ターンに3回まで」）
     stepUsedTurn?: Record<string, number> // kind:"step" の oncePerTurn 用。effectId -> 最後に発揮したターン番号（activatedUsedTurnと同型。BS10-008 火星神龍アレス・ドラグーン）
     tempAlsoCosts: number[] // このターンの間、実コストに加えてこれらのコストとしても扱われる（ターン終了でリセット。道化師クラン）
@@ -162,6 +163,7 @@ export interface CardInstance {
     lentChoiceFamily?: string // 貸与（lendSelfThisTurn 相当）の際にプレイヤーが選んだ系統。仮想発生源にのみ載り、kind:"familyGrant" の familyFromChoice が読む（音鳥クルーク）
     lentChoiceInstanceId?: string // 貸与（targetChoiceLendThisTurn）の際にプレイヤーが選んだ対象インスタンスID（陣営を問わない）。仮想発生源にのみ載り、kind:"vanillaAsGrant"/"spiritEffectsDisabledGrant" のtarget:"chosenInstance"が読む（BS12-081メロディアスハープ）
     lentPaidWithSoulCore?: true // 貸与したマジック等のコスト支払いに[ソウルコア]を使った印。仮想発生源にのみ載り、fieldEvent の誘発が paidWithSoulCore の引数として運ぶ（BS31-105-1）
+    lentFromAccel?: true // 【アクセル】の効果で置かれた仮想発生源の印（BS46-030 の効果発揮中の【アクセル】/マジック無効化が読む）
     levelAsEffectsOnly?: true // levelAsContinuous による置き換えが**効果の発揮判定にだけ効く**目印（kind:"levelAs" の effectsOnly）。
     // 立っていると shared/rules.ts の displayLevel（表示・他カードから見えるレベル）はこの置き換えを無視する。
     // BS03ウッド・ゴレム「相手のネクサスすべてのLv2効果は発揮されない」＝Lv1にするわけではない

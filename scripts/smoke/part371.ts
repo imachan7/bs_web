@@ -40,6 +40,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     skipAttackStepNextTurn: "p2",
     noBurstSetForPid: "p2",
     noFuuinForPid: "p2",
+    forbidSoulCoreKourin: "p2",
     redirectAttackLifeDamageToOpponent: "p1",
     nexusDeployByReserveOneCoreForPid: "p1",
     spiritEffectLifeLossBonusForPid: "p1",

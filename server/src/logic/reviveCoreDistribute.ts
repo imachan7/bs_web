@@ -12,6 +12,7 @@ import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { takeLifeCores } from "./lifeCores"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
+import { moveSoulCore, soulCoreInReserve } from "./soulCore"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 export type CoresToLeavingSpec = NonNullable<NonNullable<ReviveEffect["cost"]>["coresToLeaving"]>
@@ -22,6 +23,9 @@ function availableCores(state: GameState, pid: PlayerId, source: CardInstance | 
         if (player.life <= 0) return 0
         if (source && !canPayLife(state, lifeCostQuery(pid, 1, source))) return 0
         return player.life
+    }
+    if (spec.from === "ownReserve") {
+        return state.players[pid].reserve
     }
     const gws = matchingGrandwalkers(state, pid, spec.from.grandwalker)
     let total = 0
@@ -52,6 +56,15 @@ function takeOneCoreToTarget(
         if (source) recordLifeLoss(state, pid, taken, source, "cost")
         log(state, `${player.name}はライフのコア${taken}個を${getCard(target.cardId).name}に置いた。（残りライフ${player.life}）`)
         return taken
+    }
+    if (spec.from === "ownReserve") {
+        if (player.reserve <= 0) return 0
+        const takeSoul = soulCoreInReserve(player) && player.reserve === 1
+        player.reserve -= 1
+        target.cores += 1
+        if (takeSoul) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId })
+        log(state, `${player.name}はリザーブのコア1個を${getCard(target.cardId).name}に置いた。（残りリザーブ${player.reserve}）`)
+        return 1
     }
     const gws = matchingGrandwalkers(state, pid, spec.from.grandwalker).filter(
         (g) => grandwalkerTakeableCores(state, g.pid, g.inst, "ownSpirit", pid) > 0,
@@ -123,7 +136,11 @@ function suspendCoreDistribute(
             ? placedTotal === 0
                 ? `${sourceName}：ライフのコアを置くスピリットを選んでください（残りライフ${remCores}）`
                 : `${sourceName}：さらにライフのコアを置くスピリットを選んでください（残りライフ${remCores}）`
-            : placedTotal === 0
+            : spec.from === "ownReserve"
+              ? placedTotal === 0
+                  ? `${sourceName}：リザーブのコアを置く対象を選んでください（残りリザーブ${remCores}）`
+                  : `${sourceName}：さらにリザーブのコアを置く対象を選んでください（残りリザーブ${remCores}）`
+              : placedTotal === 0
                 ? `${sourceName}：創界神のコアを置く対象を選んでください（残りコア${remCores}）`
                 : `${sourceName}：さらに創界神のコアを置く対象を選んでください（残りコア${remCores}）`
     const selectable = spec.perTarget === 1 ? candidates.filter((id) => !placedIds.includes(id)) : candidates

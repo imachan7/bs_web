@@ -59,6 +59,7 @@ import {
     payAssistCandidates,
     timedFlashLocked,
     timedMagicLocked,
+    trashCardEffectsDisabled,
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
@@ -223,7 +224,8 @@ function buildSummonOption(
     const mode: SummonMode = modeDef?.mode ?? { kind: "normal" }
     const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
     const isSoulSoku = mode.kind === "soulSoku"
-    const soulSokuSurcharge = isSoulSoku ? summonSurcharge(board, pid, m, false, []) : 0
+    const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
+    const soulSokuSurcharge = isSoulSoku || isSoulCoreToTrash ? summonSurcharge(board, pid, m, false, []) : 0
     const shinsokuAliasIds = isSoulSoku ? sokuPayableInstanceIds(board, pid, "shinsokuName") : null
     const soulOnAlias = isSoulSoku && player.soulCore?.zone === "instance" && shinsokuAliasIds!.has(player.soulCore.instanceId)
     const soulSokuAliasCores = isSoulSoku
@@ -232,22 +234,23 @@ function buildSummonOption(
               .reduce((sum, i) => sum + i.cores, 0)
         : 0
     const soulSokuReady = isSoulSoku && (soulInReserve || soulOnAlias)
-    const flashSummonable = mode.kind !== "normal"
+    const soulCoreToTrashReady = isSoulCoreToTrash && (soulInReserve || player.soulCore?.zone === "instance")
+    const flashSummonable = mode.kind !== "normal" && mode.kind !== "soulCoreToTrash"
 
-    const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
+    const cost = isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
     const minLvCores = minLevelCores(m)
     const need = cost + minLvCores
-    const millSpec = reserveOnlyLabel === undefined && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
+    const millSpec = reserveOnlyLabel === undefined && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
-    const hasPrelude = !isSoulSoku && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
+    const hasPrelude = !isSoulSoku && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
     const minCostWithMill = hasPrelude
         ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
         : maxMill > 0
           ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
           : cost
-    const soulReserveDiscount = !isSoulSoku && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
+    const soulReserveDiscount = !isSoulSoku && !isSoulCoreToTrash && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
     const soulAnyDiscount =
-        !isSoulSoku && (soulInReserve || player.soulCore?.zone === "instance")
+        !isSoulSoku && !isSoulCoreToTrash && (soulInReserve || player.soulCore?.zone === "instance")
             ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true)
             : 0
     const minNeedWithMill = minCostWithMill + minLvCores
@@ -264,21 +267,21 @@ function buildSummonOption(
         timingDenial ??
         serverDenial
 
-    const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
     const handDiscardMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
             ? Math.min(minCostWithMill, Math.max(0, handSizeOf(player) - (isHand ? 1 : 0)))
             : 0
     const nexusMillMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
             ? minCostWithMill
             : 0
     const nexusReserveOneCoreMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && m.type === "nexus" && canPayNexusCostByReserveOneCore(board, pid) && reserve >= 1
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "nexus" && canPayNexusCostByReserveOneCore(board, pid) && reserve >= 1
             ? Math.max(0, minCostWithMill - 1)
             : 0
     const assistMax =
-        reserveOnlyLabel === undefined && !isSoulSoku
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash
             ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
             : 0
     const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + Math.max(nexusMillMax, nexusReserveOneCoreMax) + assistMax)
@@ -289,7 +292,7 @@ function buildSummonOption(
             ? reserve - (soulInReserve ? 1 : 0) >= need
             : mode.kind === "resshinsoku" ||
               extras.altReady ||
-              (isSoulSoku
+              (isSoulSoku || isSoulCoreToTrash
                   ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
                   : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
     const usableField =
@@ -300,7 +303,9 @@ function buildSummonOption(
             ? soulSokuReady &&
               reserve + soulSokuAliasCores - 1 >= minLvCores &&
               reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
-            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
+            : isSoulCoreToTrash
+              ? soulCoreToTrashReady && reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
+              : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
 
     return {
         kind: "summon",
@@ -574,7 +579,7 @@ export function handUsageOptions(
     // 6. 《煌臨》（kind:"kourin"）
     const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
-        : m.effects.find((e) => e.kind === "kourin")
+        : m.effects.find((e) => e.kind === "kourin" && e.from.includes("hand"))
     if (kourinEff && kourinEff.kind === "kourin") {
         const checked = kourinCheck(board, pid, handIndex)
         const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
@@ -631,10 +636,10 @@ export function tegamotoUsageOptions(
         )
     }
 
-    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：alsoFromTegamoto:true を持つカードだけ）
+    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：from に "tegamoto" を持つカードだけ）
     const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
-        : m.effects.find((e) => e.kind === "kourin" && e.alsoFromTegamoto === true)
+        : m.effects.find((e) => e.kind === "kourin" && e.from.includes("tegamoto"))
     if (kourinEff && kourinEff.kind === "kourin") {
         const checked = kourinCheck(board, pid, tegamotoIndex, undefined, "tegamoto")
         const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
@@ -721,6 +726,47 @@ export function hasUsableTrashAccel(board: Board, pid: PlayerId, ctx?: HandUsage
     const trash = board.players[pid].trashCards
     for (let i = 0; i < trash.length; i++) {
         if (trashAccelOptions(board, pid, i, ctx).some((o) => o.usable || o.usableField)) return true
+    }
+    return false
+}
+
+// トラッシュから直接《煌臨》できるカード（from に "trash" を持つ。SD45-CP01）の選択肢一覧
+export function trashKourinOptions(
+    board: Board,
+    pid: PlayerId,
+    trashIndex: number,
+    ctx?: HandUsageContext,
+): Extract<HandUsageOption, { kind: "kourin" }>[] {
+    const player = board.players[pid]
+    const cardId = player.trashCards[trashIndex]
+    if (!cardId || trashCardEffectsDisabled(board, cardId, pid)) return []
+    const m = card(cardId)
+    const kourinEff = m.effects.find((e) => e.kind === "kourin" && e.from.includes("trash"))
+    if (!kourinEff || kourinEff.kind !== "kourin") return []
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+    const checked = kourinCheck(board, pid, trashIndex, undefined, "trash")
+    const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
+    const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
+    return [
+        {
+            kind: "kourin",
+            label: "煌臨",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            candidateIds,
+            action: { type: "kourin", handIndex: trashIndex, targetInstanceId: candidateIds[0] ?? "", fromTrash: true },
+        },
+    ]
+}
+
+export function hasUsableTrashKourin(board: Board, pid: PlayerId, ctx?: HandUsageContext): boolean {
+    const trash = board.players[pid].trashCards
+    for (let i = 0; i < trash.length; i++) {
+        if (trashKourinOptions(board, pid, i, ctx).some((o) => o.usable)) return true
     }
     return false
 }

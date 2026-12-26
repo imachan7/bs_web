@@ -8,7 +8,7 @@ import * as os from "node:os"
 import * as path from "node:path"
 import express from "express"
 import sharp from "sharp"
-import { assert } from "./helpers"
+import { assert, asyncPart } from "./helpers"
 import { encodeDeckString, extractDeckLinkPayload } from "../../public/src/deck/logic/deckLink"
 import { buildDeckPageHtml, OG_HEIGHT, OG_WIDTH, registerDeckOgRoutes, renderDeckOgPng } from "../../server/src/deckOgImage"
 
@@ -16,7 +16,7 @@ import { buildDeckPageHtml, OG_HEIGHT, OG_WIDTH, registerDeckOgRoutes, renderDec
 const probe = extractDeckLinkPayload("https://bs-web-battle.app/d/2.abcDEF_-123")
 assert(probe?.kind === "d" && probe.payload === "2.abcDEF_-123", "/d/ リンクから payload を取り出せる")
 
-void (async () => {
+asyncPart((async () => {
     let failures = 0
     const check = (cond: boolean, label: string): void => {
         if (!cond) failures++
@@ -104,6 +104,6 @@ void (async () => {
         fs.rmSync(tmp, { recursive: true, force: true })
     }
     if (failures > 0) process.exitCode = 1
-})()
+})())
 
 console.log("すべてのチェックに合格しました 🎉（part1350）")

@@ -173,8 +173,11 @@ export function resistanceAgainst(
     const meisaiToll = tryMeisaiToll(state, targetOwnerPid, target, burstAware)
     if (meisaiToll) return meisaiToll
     // ④ コストを払って受けない耐性（円卓）。③同様、盤面の耐性を全部見たあとに判定する（先に払うと、元々防げていた対象化にまで手札を使ってしまう）。
-    // 「一切の効果で防げない」なら払っても防げないので聞かない。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
-    if (attempt.pierce !== undefined) return null
+    // 「一切の効果で防げない」なら防げない（Q7603：対話で手元戻しコストを払った場合も decision を消費しつつ貫通させる）。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
+    if (attempt.pierce !== undefined) {
+        if (state.payNegateDecision?.targetInstanceId === target.instanceId) delete state.payNegateDecision
+        return null
+    }
     return tryPayableTargetNegate(state, targetOwnerPid, target, burstAware)
 }
 
@@ -267,10 +270,10 @@ export function askPayToNegateIfNeeded(
     // 非対話（テスト・自動解決）では聞かない。従来どおり払える限り自動で払う
     if (!state.interactiveTargets) return false
     if (attempt.probing) return false
-    if (attempt.scope !== "targeted") return false
+    if (attempt.scope !== "targeted" && attempt.scope !== "area") return false
     if (attempt.actorPid === targetOwnerPid) return false
     if (attempt.sourceType === undefined) return false
-    if (askMeisaiPayIfNeeded(state, targetOwnerPid, target, attempt, resume, self, sourceName)) return true
+    if (attempt.scope === "targeted" && askMeisaiPayIfNeeded(state, targetOwnerPid, target, attempt, resume, self, sourceName)) return true
     // すでに答えが出ている（＝この中断から戻ってきた）なら聞き直さない
     if (state.payNegateDecision?.targetInstanceId === target.instanceId) return false
     // 盤面だけで決まる耐性で既に防げているなら、コストを使わせない（tryPayableTargetNegate と同じ順序）
@@ -323,25 +326,36 @@ export function destroyedCoresGoToTrash(state: GameState): boolean {
     return false
 }
 
-// 破壊されたスピリットの通常コアのうちボイドへ送る個数（kind: "destroyedCoresPartialToVoid"、BSC22-101 古龍の縄張り）。
-// アルティメットは対象外。発生源が複数あればそれぞれの count を合算する
-export function destroyedCoresPartialVoidCount(state: GameState, destroyedOwnerPid: PlayerId, inst: CardInstance): number {
-    if (getCard(inst.cardId).type !== "spirit") return 0
+// 破壊されたスピリット／アルティメットの通常コアのうちボイドへ送る個数（kind: "destroyedCoresPartialToVoid"、BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。
+// perSpirit＝個体ごとにボイドへ送る個数（BSC22-101）、perBatch＝同時破壊バッチ全体での上限（BS46-X05・Q7534・2体あれば合算 Q7535）
+export function destroyedCoresPartialVoidCount(
+    state: GameState,
+    destroyedOwnerPid: PlayerId,
+    inst: CardInstance,
+    byBpZero: boolean,
+): { perSpirit: number; perBatch: number } {
+    const cardType = getCard(inst.cardId).type
+    if (cardType !== "spirit" && cardType !== "ultimate") return { perSpirit: 0, perBatch: 0 }
     const pid = opponentOf(destroyedOwnerPid)
-    let total = 0
+    let perSpirit = 0
+    let perBatch = 0
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyedCoresPartialToVoid") continue
             if (effect.side !== "opponent") continue
+            if (cardType === "ultimate" && effect.includeUltimates !== true) continue
             if (!entryActive(state, pid, source, effect, level)) continue
             if (effect.turn === "own" && pid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && pid === state.turnPlayer) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.onlyByBpZeroDestroy === true && !byBpZero) continue
             noteCoverage(effect, "destroyedCoresPartialToVoid")
-            total += effect.count
+            if (effect.perBatch === true) perBatch += effect.count
+            else perSpirit += effect.count
         }
     }
-    return total
+    return { perSpirit, perBatch }
 }
 
 // summonCostHandDiscardPay：「スピリットカード**1枚**の召喚に」なので、手札破棄で支払った時点で貸与を使い切る（仮想発生源を1つ取り除く）。
@@ -1362,6 +1376,7 @@ export function resolveAction(
         usedVia: activeUsedVia,
         paidWithSoulCore,
         soulCoreAtLeave,
+        ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         suppressOpponentBurst,
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
@@ -1419,6 +1434,7 @@ export function resolveAction(
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
         ...(magicSlot !== undefined ? { magicSlot } : {}),
+        ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。

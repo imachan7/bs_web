@@ -399,7 +399,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     }
 
     // コストで絞る召喚禁止（BS33-004-1）。通常・効果・バーストを問わず、現在のコストで判定する
-    const byCost = cantSummonByCostDenial(state, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" ? a.from : "other", a.currentCost)
+    const byCost = cantSummonByCostDenial(state, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" || a.from === "burst" ? a.from : "other", a.currentCost)
     if (byCost) return byCost
 
     // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める

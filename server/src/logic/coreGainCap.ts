@@ -18,10 +18,31 @@ export function coreGainAllowance(
     srcType: CardType | undefined,
     from: string,
     to: string,
+    srcColors?: Color[] | undefined,
 ): number {
-    if (from !== "void" && from !== "trash") return Infinity
-    if (to !== "life" && to !== "field" && to !== "reserve") return Infinity
+    return coreGainAllowanceDetail(state, pid, srcType, from, to, srcColors).remaining
+}
+
+function effectCoreGainKey(state: GameState, pid: PlayerId): string | null {
+    const eid = state.currentEffectSource?.effectId
+    return eid !== undefined ? `${eid}:${pid}` : null
+}
+
+export function coreGainAllowanceDetail(
+    state: GameState,
+    pid: PlayerId,
+    srcType: CardType | undefined,
+    from: string,
+    to: string,
+    srcColors?: Color[] | undefined,
+): { remaining: number; hasTurnCap: boolean; hasPerEffectCap: boolean } {
+    if (from !== "void" && from !== "trash") return { remaining: Infinity, hasTurnCap: false, hasPerEffectCap: false }
+    if (to !== "life" && to !== "field" && to !== "reserve") return { remaining: Infinity, hasTurnCap: false, hasPerEffectCap: false }
     let remaining = Infinity
+    let hasTurnCap = false
+    let hasPerEffectCap = false
+    const colors = srcColors ?? state.currentEffectSource?.colors
+    const effectKey = effectCoreGainKey(state, pid)
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, sourcePid)) {
             const level = currentLevel(source).level
@@ -33,6 +54,7 @@ export function coreGainAllowance(
                 // sourceTypes 省略＝原因を問わない（効果によらない動きも含む）。指定時は
                 // 効果の発生源種別で絞る（srcType が無い＝効果によらない動きは対象外）
                 if (c.sourceTypes !== undefined && !effectSourceTypeMatches(c.sourceTypes, srcType, srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined)) continue
+                if (c.sourceColors !== undefined && (colors === undefined || !colors.some((col) => c.sourceColors!.includes(col)))) continue
                 if (!c.from.includes(from as "void" | "trash") || !c.to.includes(to as "life" | "field" | "reserve")) continue
                 // エントリ直下の phase / turn（「お互いのメインステップ」など。hasGlobalConstraint は
                 // この軸を見ないので、ここで先回りして見る。refreshBlockedByRule と同じ形）
@@ -40,17 +62,31 @@ export function coreGainAllowance(
                 if (effect.turn === "own" && state.turnPlayer !== sourcePid) continue
                 if (effect.turn === "opponent" && state.turnPlayer === sourcePid) continue
                 noteCoverage(effect, "globalConstraint")
-                remaining = Math.min(remaining, c.max - (state.coreGainCountThisTurn[pid] ?? 0))
+                if (c.perEffect) {
+                    hasPerEffectCap = true
+                    const used = effectKey !== null ? (state.coreGainCountByEffect[effectKey] ?? 0) : 0
+                    remaining = Math.min(remaining, c.max - used)
+                } else {
+                    hasTurnCap = true
+                    remaining = Math.min(remaining, c.max - (state.coreGainCountThisTurn[pid] ?? 0))
+                }
             }
         }
     }
-    return Math.max(remaining, 0)
+    return { remaining: Math.max(remaining, 0), hasTurnCap, hasPerEffectCap }
 }
 
 // 実際に置けた個数を累計へ足す（制限が掛かる配置だけ呼べばよいが、掛からない配置で呼んでも無害ではないので
 // allowance が有限のときだけ呼ぶこと）
-export function recordCoreGain(state: GameState, pid: PlayerId, count: number): void {
-    state.coreGainCountThisTurn[pid] = (state.coreGainCountThisTurn[pid] ?? 0) + count
+export function recordCoreGain(state: GameState, pid: PlayerId, count: number, flags?: { turn?: boolean; perEffect?: boolean }): void {
+    if (count <= 0) return
+    if (flags === undefined || flags.turn) {
+        state.coreGainCountThisTurn[pid] = (state.coreGainCountThisTurn[pid] ?? 0) + count
+    }
+    if (flags === undefined || flags.perEffect) {
+        const key = effectCoreGainKey(state, pid)
+        if (key !== null) state.coreGainCountByEffect[key] = (state.coreGainCountByEffect[key] ?? 0) + count
+    }
 }
 
 // 配置1回ぶんの入口：requested のうち置いてよい個数を返し、累計に加える
@@ -61,11 +97,12 @@ export function takeCoreGainAllowance(
     from: string,
     to: string,
     requested: number,
+    srcColors?: Color[] | undefined,
 ): number {
-    const allowed = coreGainAllowance(state, pid, srcType, from, to)
+    const { remaining: allowed, hasTurnCap, hasPerEffectCap } = coreGainAllowanceDetail(state, pid, srcType, from, to, srcColors)
     if (allowed === Infinity) return requested
     const n = Math.min(requested, allowed)
-    recordCoreGain(state, pid, n)
+    recordCoreGain(state, pid, n, { turn: hasTurnCap, perEffect: hasPerEffectCap })
     return n
 }
 
@@ -110,5 +147,5 @@ export function coreGainBlocked(state: GameState, from: string, to: string, srcC
 // 置いてよい個数（0〜count）。禁止と、黒き聖杯・魂の海塔の上限をまとめて見る。累計には足さない（足すのは takeCoreGainAllowance）
 export function coreGainAllowed(state: GameState, a: { pid: PlayerId; from: string; to: string; count: number; srcType?: CardType | undefined; srcColors?: Color[] | undefined }): number {
     if (coreGainBlocked(state, a.from, a.to, a.srcColors, a.pid)) return 0
-    return Math.max(0, Math.min(a.count, coreGainAllowance(state, a.pid, a.srcType, a.from, a.to)))
+    return Math.max(0, Math.min(a.count, coreGainAllowance(state, a.pid, a.srcType, a.from, a.to, a.srcColors)))
 }

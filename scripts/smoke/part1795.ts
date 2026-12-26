@@ -56,6 +56,17 @@ console.log("=== 4. 1つに決まらないときは推測せず候補の節を�
     }
 }
 
+console.log("=== 4b. 【連鎖】は直前の効果の続きとして、本体の効果文ごと出す（BS19-006-e1） ===")
+{
+    const text = triggerOrderEffectText(getCard("BS19-006"), "BS19-006-e1")
+    assert(/^Lv.*『/.test(text) && text.includes("相手のスピリット1体を破壊する") && text.includes("【連鎖"), `本体の見出しから【連鎖】まで続けて出る（実際: ${text.split("\n")[0]}）`)
+    // 【連鎖】は見出しの Lv で見る（Q774・Q775）。見出しに Lv1 が無いのにデータだけ Lv1 から発揮していた5枚
+    for (const [id, eid] of [["BS21-036", "e2"], ["BS21-043", "e2"], ["BS21-X03", "e3"], ["BS21-X05", "e3"], ["BS24-032", "e2"]] as const) {
+        const e = getCard(id).effects.find((x) => x.id === `${id}-${eid}`) as { levels?: number[] }
+        assert(e.levels?.includes(1) === false, `${id} の【連鎖】は Lv1 では発揮しない`)
+    }
+}
+
 console.log("=== 5. 全カード×全エントリで一意特定の Lv 食い違いが0件 ===")
 {
     const summary = checkEffectSections()
