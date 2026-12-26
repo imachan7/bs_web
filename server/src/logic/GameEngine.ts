@@ -146,10 +146,6 @@ import {
     validateAttack,
     validateBlock,
     validateEndTurn,
-    validateCombineBrave,
-    validateExchangeBrave,
-    validateSwapImajinSlot,
-    validateDetachBrave,
     validateMoveCore,
     validateSwapSoulCore,
     validatePass,
@@ -162,6 +158,7 @@ import {
     blockerDesignateOffer,
     designatedBlockers,
 } from "./RuleValidator"
+import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "./validateBrave"
 import { doCastMagic } from "./magic/cast"
 import { effectActiveAtLevel } from "./EffectModules"
 import { doResolveChoice } from "./choice"

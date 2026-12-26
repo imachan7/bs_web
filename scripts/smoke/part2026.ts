@@ -408,6 +408,7 @@ console.log("=== 7. BS46-087（ゼウスの神鳴神殿）＆ 8. BS46-090（ラ�
         "magic",
     )
     assert(s2.players.p1.field.spirits.length === 0, "F46-4 Q22903 動かない: ネクサスはブレイヴとして召喚できない")
+    assert(!s2.players.p1.trashCards.includes(BS46_087), "F46-4 Q22903 動かない: 召喚の候補にならず、オープンされたまま残る（召喚を試みてトラッシュに落ちない）")
 
     // F46-4 動かない：青の効果でオープンした BS46-087 はブレイヴカード扱いにならない
     const s3 = game("p2026-087-3")

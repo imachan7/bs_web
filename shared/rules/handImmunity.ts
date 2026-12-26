@@ -34,6 +34,7 @@ export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: Car
             if (effect.constraint.type !== "handImmuneForPid") continue
             if (!entryActive(board, targetPid, source, effect, level)) continue
             // ネクサスの効果は既定では防がない＝意図的（BS12-067）。includeNexus指定時のみ防ぐ（BS14-082五角形の砦）
+            if (sourceType === "nexus" && !effect.constraint.includeNexus) continue
             noteCoverage(effect, "globalConstraint")
             return true
         }
